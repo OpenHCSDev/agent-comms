@@ -4323,7 +4323,7 @@ class UnrecordedHeadVerdict(HeadVerdict, declared_name=None):
     """No decision is recorded on this exact head."""
 
 
-class UnderReviewHeadVerdict(OrderReviewHeadVerdict, HeadVerdict):
+class UnderReviewHeadVerdict(OrderReviewHeadVerdict):
     state = "pending"
 
     def description(self, reviewer: str, subject: str) -> str:

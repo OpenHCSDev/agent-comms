@@ -25,7 +25,6 @@ from agent_comms.storage.typed_table import (
     DurableStore,
     ForeignKey,
     StoreRows,
-    TypedTable,
     WithoutRowid,
 )
 from agent_comms.transport.request import tool_field
@@ -177,7 +176,7 @@ class MessageFilesRows(StoreRows):
 
 
 @dataclass(frozen=True, slots=True)
-class FileContentRow(MessageFilesRows, WithoutRowid, TypedTable):
+class FileContentRow(MessageFilesRows, WithoutRowid):
     """Bytes stored once per digest, as the base64 text the sender uploaded."""
 
     sha256: Annotated[str, Column(primary_key=True)]
@@ -185,7 +184,7 @@ class FileContentRow(MessageFilesRows, WithoutRowid, TypedTable):
 
 
 @dataclass(frozen=True, slots=True)
-class MessageFileRow(MessageFilesRows, WithoutRowid, TypedTable):
+class MessageFileRow(MessageFilesRows, WithoutRowid):
     seq: Annotated[int, Column(primary_key=True)]
     position: Annotated[int, Column(primary_key=True)]
     message_id: MessageId

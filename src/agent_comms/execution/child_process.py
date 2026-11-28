@@ -846,7 +846,7 @@ class ForcedStopOutcome(ChildOutcome):
 
 
 @dataclass(frozen=True)
-class FailedToStartOutcome(UnsuccessfulChildOutcome, ChildOutcome):
+class FailedToStartOutcome(UnsuccessfulChildOutcome):
     error: str
 
     @property
@@ -1799,7 +1799,7 @@ class ForkedProcessPool(ExitStack, ProcessPoolExecutor, ParentLifeline):
 
 
 @dataclass(frozen=True)
-class DetachedExitOutcome(UnsuccessfulChildOutcome, ChildOutcome):
+class DetachedExitOutcome(UnsuccessfulChildOutcome):
     """Exit observed; a non-parent cannot claim an exit code."""
 
     @property
