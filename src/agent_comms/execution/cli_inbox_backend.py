@@ -40,9 +40,6 @@ class CliInboxRuntime(UnwrittenRuntimeLocation):
 
     path: str = ""
 
-    def is_resumable(self) -> bool:
-        return False
-
     def require_forkable(self) -> None:
         pass
 

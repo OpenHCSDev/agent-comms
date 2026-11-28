@@ -202,3 +202,7 @@ keyword-binders = [
 derived-spellings = [
     { family = "agent_comms.nominal.declared_family:DeclaredFamily", rule = "agent_comms.nominal.declared_family:declared_words", affix = "affix", spelling = "declared_name" },
 ]
+# Stdlib-only fast-path hook: importing agent_comms at module top level runs Core on every tool call.
+forbidden-imports = [
+    { from = "agent_comms_hooks.antigravity", to = ["agent_comms"] },
+]

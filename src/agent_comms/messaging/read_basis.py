@@ -601,12 +601,16 @@ class Conversation(DeclaredFamily, affix="Conversation"):
     def in_targets(self, targets: Collection[str], snapshot: RegistryProvenance) -> bool: ...
 
 
-@dataclass(frozen=True, slots=True)
-class AllConversation(Conversation):
-    """An explicit whole-bus read applies to every conversation in this source."""
+class NamedConversation(Conversation, declared_name=None):
+    """A conversation whose identity does not depend on per-incarnation DM resolution."""
 
-    def resolved(self, snapshot: RegistryProvenance):
+    def resolved(self, snapshot: RegistryProvenance) -> Self:
         return self
+
+
+@dataclass(frozen=True, slots=True)
+class AllConversation(NamedConversation):
+    """An explicit whole-bus read applies to every conversation in this source."""
 
     def scope(self, snapshot: RegistryProvenance) -> AllChannelDisplayScope:
 
@@ -623,11 +627,8 @@ class AllConversation(Conversation):
 
 
 @dataclass(frozen=True, slots=True)
-class ChannelConversation(Conversation):
+class ChannelConversation(NamedConversation):
     target: str
-
-    def resolved(self, snapshot: RegistryProvenance) -> ChannelConversation:
-        return self
 
     def scope(self, snapshot: RegistryProvenance) -> ChannelDisplayScope:
         return ChannelDisplayScope(self.target, frozenset((self.target,)))
