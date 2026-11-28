@@ -62,7 +62,7 @@ class SelectedWakeSegment(WireSources, InstructionSegment):
             obligations=tuple(obligations),
             relevance=relevance,
             sent_outcomes=sent_outcomes,
-            work_context=owner.wake_context(goals),
+            work_context=goals.wake_context(owner),
         )
 
     def input_segments(self, files: tuple[MessageFile, ...]) -> tuple[ContextSegment, ...]:
