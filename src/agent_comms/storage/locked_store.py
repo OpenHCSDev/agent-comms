@@ -467,23 +467,11 @@ class RootFile:
     @classmethod
     def declaring_owner(cls) -> type[RootFile]:
         """A locking store can inherit its filename from a location-only declaration."""
-        if issubclass(cls, StoreLockFile):
-            return cls
-        stores = tuple(
-            owner
-            for owner in StoreLockFile.members_with(cls)
-            if issubclass(owner, RootFile)
-            and owner.filename == cls.filename
-            and owner.root_directory == cls.root_directory
-        )
+        stores = tuple((owner for owner in StoreLockFile.members_with(cls) if issubclass(owner, RootFile) and owner.filename == cls.filename and (owner.root_directory == cls.root_directory)))
         if not stores:
             return cls
-        roots = tuple(
-            owner
-            for owner in stores
-            if not any(other is not owner and issubclass(owner, other) for other in stores)
-        )
-        (owner,) = roots
+        roots = tuple((owner for owner in stores if not any((other is not owner and issubclass(owner, other) for other in stores))))
+        owner, = roots
         return owner
 
     @classmethod
@@ -825,6 +813,10 @@ class LockedFile(DrainedWriters, RootFile, StoreLockOwner, declared_name=None):
     def copy_group(cls, source: Path, target: Path) -> frozenset[Path]:
         with cls.read_guard(source):
             return super().copy_group(source, target)
+
+    @classmethod
+    def declaring_owner(cls):
+        return super(RootFile, cls).declaring_owner()
 
 
 @dataclass(frozen=True, slots=True, eq=False, repr=False)
@@ -1486,6 +1478,10 @@ class CopyingStore(RootFile, RankedStoreLock, declared_name=None):
     def _copy_sources(*sources: CopyingStore) -> tuple[DocumentBytes, ...]:
         with CopyingStore._capturing_sources(*sources) as captured:
             return captured
+
+    @classmethod
+    def declaring_owner(cls):
+        return super(RootFile, cls).declaring_owner()
 
 
 class DocumentTransactions(CopyingStore, JsonDocument[T], FileTransactions, declared_name=None):

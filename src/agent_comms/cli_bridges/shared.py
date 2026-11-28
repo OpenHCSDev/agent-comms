@@ -1182,9 +1182,9 @@ class IncomingFrame(ABC):
     @property
     def route(self) -> str:
         """The reply line, under a message whose sender hears each reply (a person)."""
-        if not self.reply_route or not self.message.sender_role.hears_each_reply():
+        if not self.reply_route:
             return ''
-        return '\n' + self.reply_route.format(target=self.message.exact_reply_target)
+        return self.message.sender_role.format_reply_route(self)
 
     OWED_PREFIX: ClassVar[str] = 'Comms owed · '
     """How a reminder starts: no header (`HEADER_PREFIX`), so a transcript reads it as text

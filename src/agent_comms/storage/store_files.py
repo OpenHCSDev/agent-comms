@@ -275,6 +275,10 @@ class StoreLockFile(StoreOwner, declared_name=None):
 
     __slots__ = ()
 
+    @classmethod
+    def declaring_owner(cls):
+        return cls
+
 
 class StoreGuard:
     """Explicit-path lock behavior without a file-declaration or wire family."""

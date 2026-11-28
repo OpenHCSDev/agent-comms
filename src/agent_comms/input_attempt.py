@@ -217,6 +217,10 @@ class InputAttempt(LifecycleCapability, ConsumptionEvidence, DeclaredFamily, aff
         """The bus message this input delivered into the lease's turn."""
         return input_origin.UndeliveredInput()
 
+    def started_for_owners(self, key):
+        """Report whether this attempt counts as started for any of the given owners."""
+        return ()
+
 
 class InputDeliveryScope(DeclaredFamily, affix="InputDeliveryScope"):
     """The queue evidence available to this delivery read, not an input outcome."""
@@ -526,6 +530,9 @@ class StartedInput(KnownInputState, SentInput):
 
     def record_context(self, context: NativeContextProof) -> InputTransition:
         return MovedInput(self._transition(ContextConsumedInput, context=context))
+
+    def started_for_owners(self, key):
+        return (key,)
 
 
 @dataclass(frozen=True)

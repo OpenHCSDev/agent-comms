@@ -495,6 +495,10 @@ class InboxDebt(ABC):
         """A tick's share of this debt."""
         await inputs.drain_inbox(session_id)
 
+    def schedule_observation(self, state) -> None:
+        """Signal observation readiness when inbox changed or this debt asks again."""
+        pass
+
 
 class HeldInboxDebt(InboxDebt):
     """An inbox debt carrying the last observed private state."""
@@ -523,6 +527,9 @@ class DrainOwed(HeldInboxDebt):
 
     def confirmed(self) -> InboxDebt:
         return InboxSettled(self.held)
+
+    def schedule_observation(self, state) -> None:
+        state.observation_ready.set()
 
 
 @dataclass(frozen=True, slots=True)
@@ -867,8 +874,10 @@ class InputObservation(BusSessionsRuntime, ABC):
                         if state.observing():
                             # Pending producers have their own completion wake;
                             # only an explicit local request owes another tick.
-                            if inbox_changed or state.inbox.asks_again:
+                            if inbox_changed:
                                 state.observation_ready.set()
+                            else:
+                                state.inbox.schedule_observation(state)
                             state.observation_watcher = watcher
         finally:
             self.root_observer = BackgroundTask()

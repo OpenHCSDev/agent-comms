@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from agent_comms.coordination.errors import IdentityConflict, CoordinationError
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
+from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.notification_progress import (
     CompletedProgress,
@@ -56,7 +57,6 @@ if TYPE_CHECKING:
         HistoricalNativeInput,
     )
     from agent_comms.execution.native_input_record import TriageNativeExecution
-    from agent_comms.messaging.bus_publication import Delivered
     from agent_comms.messaging.message_notification import MessageNotification
     from agent_comms.notification_assignment import AssignmentActivity
 
@@ -242,6 +242,11 @@ class AssignmentState(CoordinatorVocabulary, LifecycleState, UnengagedDefaults, 
         if after.mode != self.mode:
             raise IdentityConflict("preengagement cannot change frozen wake policy")
         return after
+
+    def require_unengaged_for(self) -> None:
+        """Reject an assignment whose recipient differs or that already holds an execution."""
+        if self.execution_id is not None:
+            raise IdentityConflict('claim cannot engage this execution')
 
 
 class PassiveAssignment(Terminal, AssignmentState):

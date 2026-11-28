@@ -250,9 +250,7 @@ class OrderEditRead[Result](OrderRead[Result]):
                   workplaces: Mapping[ThreadIncarnation, EditWorkplaces]) -> Iterator[Self]:
         """The reads a verdict can still clear: an order whose PR merged has no head left to
         judge, so its edits are nobody's review and its transcript is never read."""
-        return (replace(read, progress=progress[read.todo.id])
-                for read in cls.for_orders(root, holds, workplaces)
-                if progress[read.todo.id].for_verdict())
+        return (_item for read in cls.for_orders(root, holds, workplaces) for _item in progress[read.todo.id].select_judgeable(read))
 
     @classmethod
     def for_orders(cls, root: Path, holds: Iterable[LiveHold],

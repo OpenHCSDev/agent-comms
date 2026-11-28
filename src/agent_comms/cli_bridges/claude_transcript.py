@@ -14,6 +14,7 @@ from agent_comms.cli_bridges.claude_protocol import (
     ClaudeMonitorFrame,
     ClaudeRecord,
     ClaudeSession,
+    ReportedVersion,
     SubagentProgress,
 )
 from agent_comms.cli_bridges.cli_protocol import TaggedWire
@@ -78,7 +79,7 @@ class ClaudeJsonLines(JsonLines[ClaudeRecord]):
                        raw: bytes) -> Iterator[RuntimeUpdate]:
         if (located := state.located(record.cwd)) is not None:
             yield located
-        for update in (*state.version_reported(record.version), *record.updates(state)):
+        for update in (*state.version_reported(ReportedVersion.from_optional(record.version)), *record.updates(state)):
             yield from update.during(state.phase)
 
 

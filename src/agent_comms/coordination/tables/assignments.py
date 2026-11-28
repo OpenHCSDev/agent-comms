@@ -12,6 +12,7 @@ from agent_comms.coordination.contracts import (
     MAX_IDENTIFIER_CHARS,
     POLICY_VERSION,
     RESOLVER_VERSION,
+    OptionalBoundedText,
     require_bounded,
     require_nonempty,
     require_optional_nonempty,
@@ -220,7 +221,7 @@ class WakeAssignment(
         ):
             require_nonempty(value, field)
             require_bounded(value, field, MAX_IDENTIFIER_CHARS)
-        require_optional_nonempty(self.lifecycle.exact_target, "exact_target", MAX_IDENTIFIER_CHARS)
+        require_optional_nonempty(OptionalBoundedText.from_optional(self.lifecycle.exact_target), "exact_target", MAX_IDENTIFIER_CHARS)
         if self.lifecycle.execution_id is not None:
             validate_execution_id(self.lifecycle.execution_id)
         if self.wire_seq <= 0 or self.revision <= 0:

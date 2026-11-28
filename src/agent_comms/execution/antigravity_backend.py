@@ -291,7 +291,7 @@ class AntigravityAcpBackend(
                     thought_level=self._applied_thinking,
                 )
                 last_phase: TurnPhase = state.phase
-                yield NativePhaseChanged(last_phase, self._process.require_process_identity())
+                yield NativePhaseChanged(last_phase, self._process._state.require_identity())
                 live = await self._process.open_prompt(session_id, content.acp_prompt_blocks())
                 inbox_task: asyncio.Task[TurnInboxItem] = asyncio.create_task(delivery.inbox.get())
                 frames_task: asyncio.Task[tuple[AcpPromptFrame, ...]] = asyncio.create_task(
@@ -324,7 +324,7 @@ class AntigravityAcpBackend(
                                 if quiet is not None:
                                     last_phase = quiet
                                     yield NativePhaseChanged(
-                                        last_phase, self._process.require_process_identity()
+                                        last_phase, self._process._state.require_identity()
                                     )
                             stall_budget = state.phase.silence_budget(
                                 model_wait=self.MODEL_STALL_SECONDS,
@@ -356,7 +356,7 @@ class AntigravityAcpBackend(
                             if state.phase != last_phase:
                                 last_phase = state.phase
                                 yield NativePhaseChanged(
-                                    last_phase, self._process.require_process_identity()
+                                    last_phase, self._process._state.require_identity()
                                 )
                             inbox_task = asyncio.create_task(delivery.inbox.get())
                         if frames_task in done:
@@ -370,7 +370,7 @@ class AntigravityAcpBackend(
                                 if state.phase != last_phase:
                                     last_phase = state.phase
                                     yield NativePhaseChanged(
-                                        last_phase, self._process.require_process_identity()
+                                        last_phase, self._process._state.require_identity()
                                     )
                             frames_task = asyncio.create_task(live.next_frames())
                 except asyncio.CancelledError:
@@ -384,7 +384,7 @@ class AntigravityAcpBackend(
                                 await pending_task
                     live.close()
                 yield NativePhaseChanged(
-                    SettlingStatsPhase(), self._process.require_process_identity()
+                    SettlingStatsPhase(), self._process._state.require_identity()
                 )
                 yield events.StreamSettled()
                 yield events.Done(text=state.full_text, ok=True)

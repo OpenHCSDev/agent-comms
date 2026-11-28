@@ -123,8 +123,7 @@ class AcpEventConsumer(MroDispatch):
             kind=AcpToolAction.kind(event.kind),
             status="in_progress",
         )
-        if event.args is not None:
-            start_update.raw_input = event.args
+        event.apply_raw_input(start_update)
         await client.publish_update(
             session_id=session_id,
             update=start_update,

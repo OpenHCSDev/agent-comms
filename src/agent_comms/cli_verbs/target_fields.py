@@ -29,10 +29,6 @@ class TargetField:
         return editor(plan, value)
 
     @property
-    def annotation(self) -> object:
-        return self.plan.annotation
-
-    @property
     def name(self) -> str:
         return self.plan.key
 
@@ -68,7 +64,7 @@ class TargetField:
         return self
 
     def value_schema(self) -> dict[str, JsonValue]:
-        return FieldCodec.value_schema(self.annotation)
+        return FieldCodec.value_schema(self.plan.annotation)
 
     def json_schema(self) -> dict[str, JsonValue]:
         return {**self.value_schema(), 'multiline': self.multiline,
@@ -104,7 +100,7 @@ class ChoiceTargetField(TargetField):
 
     async def prepare(self, catalogs: ConfigCatalogSource,
                       selection: object) -> ChoiceTargetField:
-        decoder = field_codec.compile_decoder(self.annotation)
+        decoder = field_codec.compile_decoder(self.plan.annotation)
         options = (CatalogChoice(
                        name=label, value=decoder.encode_editor(decoder.decode(value)))
                    for label, value in decoder.editor_choices())
@@ -145,5 +141,5 @@ class CatalogTargetField(ChoiceTargetField):
         return replace(self, options=tuple(options))
 
     def value_schema(self) -> dict[str, JsonValue]:
-        return {**FieldCodec.value_schema(self.annotation),
+        return {**FieldCodec.value_schema(self.plan.annotation),
                 'configuration': FieldCodec.encode(self.catalog)}

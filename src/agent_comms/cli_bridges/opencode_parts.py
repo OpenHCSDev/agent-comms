@@ -45,6 +45,13 @@ class MessageTime(WireModel):
     created: int | float
     completed: int | float | None = None
 
+    async def snapshot_when_completed(self, info, stream) -> tuple[RuntimeUpdate, ...]:
+        """Fetch and snapshot the OpenCode message once this timestamp records completion."""
+        if self.completed is None:
+            return ()
+        saved = await stream.connection.message(info.id)
+        return stream.snapshot(saved)
+
 
 class RoleHeader(WireHeader):
     @model_validator(mode='before')

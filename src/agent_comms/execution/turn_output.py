@@ -136,9 +136,7 @@ class TurnOutput(SessionOutputCallbacks):
             diagnostic={
                 **self.diagnostic,
                 **(
-                    {"exit_code": session.native.proc.returncode}
-                    if session.native.proc.returncode is not None
-                    else {}
+                    session.native.proc.exit_code_diagnostic()
                 ),
             },
         )

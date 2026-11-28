@@ -114,11 +114,9 @@ class ExecutionStore(RecoveryReader):
             exact_target = source.delivery.message.exact_reply_target
             routes.setdefault(exact_target, None)
             assignment.lifecycle.require_engageable()
-            if (
-                assignment.recipient_lookup != owner_lookup
-                or assignment.lifecycle.execution_id is not None
-            ):
-                raise IdentityConflict("claim cannot engage this execution")
+            if assignment.recipient_lookup != owner_lookup:
+                raise IdentityConflict('claim cannot engage this execution')
+            assignment.lifecycle.require_unengaged_for()
             decision = EngagedAssignment.build(
                 assignment.lifecycle.mode, execution_id, exact_target
             )

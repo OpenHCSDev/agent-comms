@@ -11,7 +11,6 @@ import shutil
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from agent_comms.coordination.errors import IdentityConflict, PublicationActivationBlocked
 from agent_comms.execution.launch_runtime import LaunchRuntime
@@ -24,12 +23,9 @@ from agent_comms.installer.native_package import (
     pinned_native_package,
 )
 from agent_comms.nominal.field_codec import RootId
+from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import BusRevisionReader, RegistryFile
 from agent_comms.storage.private_path import PrivateDirectoryRole
-
-if TYPE_CHECKING:
-    from agent_comms.registry.threads import Thread
-
 
 class RootLaunch(ABC):
     """Native launch policy derived from the registry's existing authority."""

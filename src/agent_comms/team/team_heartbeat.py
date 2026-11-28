@@ -43,6 +43,7 @@ from agent_comms.team.standing_rules import (
     TeamInputs,
 )
 from agent_comms.team.team_hud import (
+    PreviousTeamHud,
     RetainedTeamBoard,
     TeamBoardPublicationStore,
     TeamHud,
@@ -356,7 +357,7 @@ class TeamHeartbeatEffects(TeamService):
                 plan = TeamPlan(board.phases)
                 for delivery in deliveries:
                     hud = board.for_delivery(delivery).retaining_rendering(
-                        retained_huds.get(delivery.packet.teammate)
+                        PreviousTeamHud.from_optional(retained_huds.get(delivery.packet.teammate))
                     )
                     recipient = delivery.packet.teammate
                     huds[recipient] = hud

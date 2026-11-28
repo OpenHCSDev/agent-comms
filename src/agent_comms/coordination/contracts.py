@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from abc import ABC
+from dataclasses import dataclass
 from typing import Final
 
 RESOLVER_VERSION: Final = "resolver-v1"
@@ -32,11 +34,35 @@ def require_bounded(value: str, field: str, maximum: int) -> None:
         raise ValueError(f"{field} exceeds {maximum} characters")
 
 
-def require_optional_nonempty(value: str | None, field: str, maximum: int) -> None:
-    if value is None:
-        return
-    require_nonempty(value, field)
-    require_bounded(value, field, maximum)
+class OptionalBoundedText(ABC):
+    """An optional non-empty bounded text value validated at a coordination contract."""
+
+    def require_optional_nonempty(self, field: str, maximum: int) -> None:
+        pass
+
+    @classmethod
+    def from_optional(cls, value: str | None) -> OptionalBoundedText:
+        return AbsentOptionalBoundedText() if value is None else HeldOptionalBoundedText(value)
+
+
+@dataclass(frozen=True)
+class AbsentOptionalBoundedText(OptionalBoundedText):
+    """Absent `OptionalBoundedText` carrying no value."""
+
+
+@dataclass(frozen=True)
+class HeldOptionalBoundedText(OptionalBoundedText):
+    """Held `OptionalBoundedText` carrying its present value."""
+
+    value: str
+
+    def require_optional_nonempty(self, field: str, maximum: int) -> None:
+        require_nonempty(self.value, field)
+        require_bounded(self.value, field, maximum)
+
+
+def require_optional_nonempty(value: OptionalBoundedText, field: str, maximum: int) -> None:
+    value.require_optional_nonempty(field, maximum)
 
 
 def validate_execution_id(execution_id: str) -> None:

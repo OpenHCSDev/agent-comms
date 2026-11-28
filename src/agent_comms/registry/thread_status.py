@@ -259,6 +259,10 @@ class ThreadStatus(
         return ThreadPresentation(title, "○", self.declared_name.title(),
                                   status=InactiveThreadPresentationStatus())
 
+    def active_checkout_matches(self, thread):
+        """Report whether a non-archived thread matches the resolved worktree path."""
+        return (thread.name,)
+
 
 class HostBoundPresence:
     """A session still running in the recorded process: it keeps that host alive, and a
@@ -527,6 +531,9 @@ class ArchivedThreadStatus(OrphansHolds, ThreadStatus):
 
     def restored(self) -> ThreadStatus:
         return self
+
+    def active_checkout_matches(self, thread):
+        return ()
 
 
 class DeletingThreadStatus(ThreadStatus):

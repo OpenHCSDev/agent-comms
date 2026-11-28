@@ -33,6 +33,7 @@ from agent_comms.messaging.bus_read import UiRead
 from agent_comms.messaging.channel_targets import TeammatesTag, ThreadTarget
 from agent_comms.messaging.initial_origin import HumanOrigin
 from agent_comms.messaging.message_page import MessagePageRequest
+from agent_comms.registry.threads import PreviousThreadRegistration
 from agent_comms.messaging.messages import ConversationRole, InfoKind, Message
 from agent_comms.messaging.read_basis import DMDisplayScope
 from agent_comms.nominal.field_codec import FieldCodec, OrderId
@@ -152,7 +153,7 @@ def test_heartbeat_delivery_preserves_membership_board_history_and_direct_messag
     assert result.delivery is selected.heartbeat_delivery is mode
     assert selected == replace(original, heartbeat_delivery=mode)
     assert FieldCodec.decode(Thread, FieldCodec.encode(selected)) == selected
-    assert selected.for_registration(selected.name, selected).heartbeat_delivery is mode
+    assert selected.for_registration(selected.name, PreviousThreadRegistration.from_optional(selected)).heartbeat_delivery is mode
     assert selected in comms.registry.snapshot().team_project.colleagues(comms.registry.snapshot())
 
     now = time.time()

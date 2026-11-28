@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Literal
 from agent_comms.coordination.assignment_states import AssignmentState, TriagePendingAssignment
 from agent_comms.coordination.contracts import validate_execution_id
 from agent_comms.coordination.errors import IdentityConflict, UnrecordedNativeContext
+from agent_comms.coordination.session import NativeCapture
 from agent_comms.coordination.tables.assignments import ExecutionAssignmentLink, WakeAssignment
 from agent_comms.coordination.tables.executions import ExecutionRecord
 from agent_comms.coordination.tables.participants import OwnerGenerations, OwnerRecord
@@ -425,6 +426,12 @@ class NativeContextReference(DeclaredFamily, affix="Reference"):
         """The first verified entry is immutable; later settlement does not own it."""
         row.write_context(db, context)
 
+    def recover_unproven(self, current, loss, store, stage, boundary: NativeCapture) -> None:
+        """Fail triage claims only when this context reference lacks session proof."""
+        loss.require_input_loss(current)
+        with boundary.registry_cut.current(), store.session.writing() as db:
+            stage.fail_claims(store, db)
+
 
 @dataclass(frozen=True)
 class UnrecordedNativeInputReference(NativeContextReference):
@@ -479,6 +486,9 @@ class NativeInputReference(NativeContextReference, PositiveNativeIntegerBounds):
 
     def require_recorded_input(self, owner: CursorOwner, db: sqlite3.Connection) -> None:
         owner.require_recorded_reference(db, self)
+
+    def recover_unproven(self, current, loss, store, stage, boundary: NativeCapture) -> None:
+        pass
 
 
 class NativeInputRecord(OwnerRecord, ABC):

@@ -1271,6 +1271,10 @@ class AttachedChild(ChildProcess):
         except TimeoutError:
             return TimedOutOutcome(await self.stop())
 
+    def exit_code_diagnostic(self):
+        """Return the exit-code diagnostic mapping when the child has exited."""
+        return {'exit_code': self.returncode} if self.returncode is not None else {}
+
 
 class HandedOffAttachedChild(AttachedChild):
     """The gate was reaped; resident completion has no parent exit status."""

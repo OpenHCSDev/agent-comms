@@ -20,12 +20,12 @@ from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ThinkingChoice, ThinkingLevel
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, SingleFieldValue, SubclassUnion
+from agent_comms.team.rule_deal import OffDealMode, UndealtRecord
 from agent_comms.transport.native_tool_mode import NativeToolMode
 
 if TYPE_CHECKING:
     from agent_comms.execution.owner_lifecycle import OwnerLifecycle
     from agent_comms.execution.channel_coding_tools import CodingToolOwner
-    from agent_comms.team.rule_deal import UndealtRecord
     from agent_comms.registry.thread_model import ThreadModel
 
 logger = logging.getLogger(__name__)
@@ -332,7 +332,6 @@ class ClmLocalProvider(ModelProvider, declared_name="clm-local"):
     def undealt(cls, record: UndealtRecord) -> UndealtRecord:
         """No papers, rules or audit by default (Tristan, 2026-11-20): the deal is context the
         checkpoint never saw and its window cannot hold, and its audit is not its protocol."""
-        from agent_comms.team.rule_deal import OffDealMode
 
         return replace(record, mode=OffDealMode)
 

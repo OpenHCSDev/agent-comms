@@ -641,19 +641,7 @@ class RepositoryReads:
         retained: dict[Path, CheckoutHistory] = {}
         successors: dict[int, CheckoutHistory] = {}
         for common_dir, history in previous._histories.items():
-            if history.source_revision is None:
-                continue
-            try:
-                successor = (
-                    history
-                    if history.sources_current()
-                    else history.following(CheckoutHistory.capture(history.checkout, history))
-                )
-                retained[common_dir] = successor
-                successors[id(history)] = successor
-            except (GitCommandError, OSError):
-                # A later requested acquisition owns reporting its unreadable source.
-                continue
+            history.retain_if_observed(retained, common_dir, successors)
         reads = cls()
         reads._histories = retained
         reads._worktree_histories = {
@@ -1773,4 +1761,15 @@ class CheckoutHistory:
 
     def count(self, head: str, *excluded: str) -> int:
         return (self.ancestors(head) & ~self.ancestors(*excluded)).bit_count()
+
+    def retain_if_observed(self, retained, common_dir, successors) -> None:
+        """Retain and refresh this checkout history only when it has an observed source revision."""
+        if self.source_revision is None:
+            return
+        try:
+            successor = self if self.sources_current() else self.following(CheckoutHistory.capture(self.checkout, self))
+            retained[common_dir] = successor
+            successors[id(self)] = successor
+        except (GitCommandError, OSError):
+            return
 

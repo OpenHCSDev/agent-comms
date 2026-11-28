@@ -420,8 +420,7 @@ class TeamPings(PingLines):
                  delivery: type[HeartbeatDelivery] = OnHeartbeatDelivery) -> TeamDelivery:
         """Only the recipient's actual publications decide which lines are new."""
         announced = {ping.key: ping for packet in published for ping in packet.handled}
-        new = (tuple(ping for ping in self.handled if announced.get(ping.key) != ping)
-               if delivery.publishes() else ())
+        new = (delivery.published_entries(self, announced))
         wakes = delivery.publishes() and (
             self.open_wakes or any(not ping.parked(self.stopped_threads) for ping in new)
         )

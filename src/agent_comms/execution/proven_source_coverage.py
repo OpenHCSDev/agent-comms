@@ -214,6 +214,12 @@ class ProvenSourceCoverage:
             return self.inputs
         return tuple(item for item in self.inputs if item.source_seq <= through_seq)
 
+    def stops_coverage(self, covered, owner: SourceCoverage, inputs, no_wake, prefix):
+        """Report whether this coverage page is blocked or has no more sources."""
+        if self.blocked_seq is not None or not self.more_sources:
+            return ProvenSourceCoverage(owner.wire_root_id, owner.recipient_lookup, covered, tuple(inputs), tuple(no_wake), self.blocked_seq, self.more_sources, source_prefix=prefix)
+        return None
+
 
 class SourceCoverage:
     """Canonical SQLite prefix reader bound to one stable recipient.
@@ -362,18 +368,6 @@ class SourceCoverage:
                 covered = page.covered_seq
                 inputs.extend(page.inputs)
                 no_wake.extend(page.no_wake_seqs)
-                if (
-                    page.blocked_seq is not None
-                    or not page.more_sources
-                ):
-                    return ProvenSourceCoverage(
-                        self.wire_root_id,
-                        self.recipient_lookup,
-                        covered,
-                        tuple(inputs),
-                        tuple(no_wake),
-                        page.blocked_seq,
-                        page.more_sources,
-                        source_prefix=prefix,
-                    )
+                if (_found := page.stops_coverage(covered, self, inputs, no_wake, prefix)) is not None:
+                    return _found
             raise IdentityConflict("source coverage exceeded bounded canonical page budget")

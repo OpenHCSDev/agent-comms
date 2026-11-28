@@ -27,6 +27,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
 from contextlib import suppress
+from dataclasses import dataclass
 from functools import partial
 from struct import Struct
 from typing import ClassVar, NoReturn
@@ -227,6 +228,32 @@ class ForkedWorker:
             time.sleep(0.0005)
 
 
+class WorkerInitializer(ABC):
+    """An optional worker-process initializer invoked before serving calls."""
+
+    def initialize(self, initargs: tuple[object, ...]) -> None:
+        pass
+
+    @classmethod
+    def from_optional(cls, value: Callable[..., object] | None) -> WorkerInitializer:
+        return AbsentWorkerInitializer() if value is None else HeldWorkerInitializer(value)
+
+
+@dataclass(frozen=True)
+class AbsentWorkerInitializer(WorkerInitializer):
+    """Absent `WorkerInitializer` carrying no value."""
+
+
+@dataclass(frozen=True)
+class HeldWorkerInitializer(WorkerInitializer):
+    """Held `WorkerInitializer` carrying its present value."""
+
+    value: Callable[..., object]
+
+    def initialize(self, initargs: tuple[object, ...]) -> None:
+        self.value(*initargs)
+
+
 class ForkedTemplate:
     """The application forked once, into a process with one thread that forks each worker.
 
@@ -306,7 +333,7 @@ class ForkedTemplate:
             if pid == 0:
                 control.close()
                 application_end.close()
-                _leave(partial(cls._work, worker_end, initializer, initargs))
+                _leave(partial(cls._work, worker_end, WorkerInitializer.from_optional(initializer), initargs))
             worker_end.close()
             try:
                 socket.send_fds(control, [PID.pack(pid)], [application_end.fileno()])
@@ -316,10 +343,9 @@ class ForkedTemplate:
                 application_end.close()
 
     @staticmethod
-    def _work(stream: socket.socket, initializer: Callable[..., object] | None,
+    def _work(stream: socket.socket, initializer: WorkerInitializer,
               initargs: tuple[object, ...]) -> None:
-        if initializer is not None:
-            initializer(*initargs)
+        initializer.initialize(initargs)
         _serve_calls(stream)
 
     def worker(self, initializer: Callable[..., object] | None,

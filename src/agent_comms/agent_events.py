@@ -156,6 +156,11 @@ class ToolStart(ToolEvent):
         title = ToolDeclaration.caption(name, ToolDeclaration.record(name, arguments, call_id=call_id))
         return cls(call_id, name, title, arguments, declaration.declared_action())
 
+    def apply_raw_input(self, start_update) -> None:
+        """Attach raw input args to the tool-call start update when present."""
+        if self.args is not None:
+            start_update.raw_input = self.args
+
 
 @dataclass(frozen=True)
 class ToolProgress(ToolEvent):

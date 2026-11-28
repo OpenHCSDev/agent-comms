@@ -16,6 +16,11 @@ class HeartbeatDelivery(DeclaredFamily, affix="HeartbeatDelivery"):
     def publishes(cls) -> bool:
         return False
 
+    @classmethod
+    def published_entries(cls, owner, announced):
+        """Select newly changed team pings only when this delivery policy publishes updates."""
+        return ()
+
 
 class OnHeartbeatDelivery(HeartbeatDelivery):
     """Execute the packet owner's publication, retaining its notice or wake behavior."""
@@ -27,6 +32,10 @@ class OnHeartbeatDelivery(HeartbeatDelivery):
     @classmethod
     def publishes(cls) -> bool:
         return True
+
+    @classmethod
+    def published_entries(cls, owner, announced):
+        return tuple((ping for ping in owner.handled if announced.get(ping.key) != ping))
 
 
 class OffHeartbeatDelivery(HeartbeatDelivery):

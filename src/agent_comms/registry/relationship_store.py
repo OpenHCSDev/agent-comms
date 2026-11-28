@@ -205,10 +205,13 @@ class RelationshipEntry:
         """A fresh navigation target must retain its identity and incarnation."""
         if not self.available or self.identity != earlier.identity:
             return False
-        if earlier.person is None:
+        return earlier.person_matches(self)
+
+    def person_matches(self, owner: RelationshipEntry) -> bool:
+        """Check that a current relationship entry preserves the earlier person incarnation."""
+        if self.person is None:
             return True
-        return (self.person is not None
-                and self.person.thread.incarnation == earlier.person.thread.incarnation)
+        return owner.person is not None and owner.person.thread.incarnation == self.person.thread.incarnation
 
 
 @dataclass(frozen=True, slots=True)

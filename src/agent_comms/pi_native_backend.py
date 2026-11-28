@@ -15,7 +15,7 @@ import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import ClassVar, Self
 
 from agent_comms import agent_events as events
 from agent_comms.agent_backend import (
@@ -27,7 +27,10 @@ from agent_comms.agent_backend import (
     ServedAgentBackend,
     ServedRuntimeLocation,
 )
+from agent_comms.comms import Comms
+from agent_comms.config_options import ConfigOptions
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution import backend
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.backend_declarations import (
     PiNativeBackendDeclaration,
@@ -44,6 +47,8 @@ from agent_comms.execution.native_session_files import (
     NativeSessionFiles,
     NativeSessionLocks,
 )
+from agent_comms.execution.native_session_prepare import NativeSessionPreparation
+from agent_comms.execution.owned_turn import TurnDelivery
 from agent_comms.execution.persistent_pi_session import (
     PersistentPiSession as PersistentPiSession,
 )
@@ -59,18 +64,13 @@ from agent_comms.execution.private_nk_entrypoint import RootLaunch
 from agent_comms.execution.selected.session import SavedSelectedSession
 from agent_comms.execution.session_revision import SessionObservation, SessionRevision
 from agent_comms.execution.turn_inbox import InputContent
+from agent_comms.execution.turn_runner import TurnRunner
 from agent_comms.installer.active_route import resolve_comms_route
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.pi_payloads import PiResponseData, StateData
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
-
-if TYPE_CHECKING:
-    from agent_comms.comms import Comms
-    from agent_comms.config_options import ConfigOptions
-    from agent_comms.execution.owned_turn import TurnDelivery
-    from agent_comms.execution.turn_runner import TurnRunner
-    from agent_comms.registry.threads import Thread
-
+from agent_comms.registry.threads import Thread
+from agent_comms.team.pi_rule_gate import PiRuleGate
 
 # The event kinds Pi 0.85.1 writes to RPC stdout, as built for Core. Sources,
 # all in @earendil-works/pi-coding-agent 0.85.1 as patched by stack/:
@@ -174,10 +174,6 @@ class PiNativeBackend(
 
     async def prepare(self, thread: Thread, *, open_native=None) -> StateData:
         """Launch (or reuse) and attest the idle child for ``thread``'s saved session."""
-        from agent_comms.execution.native_session_prepare import (
-            NativeSessionPreparation,
-        )
-        from agent_comms.team.pi_rule_gate import PiRuleGate
 
         if open_native is None:
             open_native = NativeSessionPreparation.open
@@ -235,8 +231,6 @@ class PiNativeBackend(
             yield event
 
     def _turn_events(self, thread, content, delivery, images, package):
-        from agent_comms.execution import backend
-        from agent_comms.team.pi_rule_gate import PiRuleGate
 
         return backend.stream_agent_events(
             self.configuration.launch.binary,
@@ -265,7 +259,6 @@ class PiNativeBackend(
         )
 
     async def abort[Result](self, owner: asyncio.Task[Result]) -> None:
-        from agent_comms.execution import backend
 
         await backend.terminate_task_process(owner)
 

@@ -6,7 +6,7 @@ import json
 import pytest
 
 from agent_comms.execution.owner_protocol import OwnerLine, OwnerPermissionRequest
-from agent_comms.execution.pi_wire import McpLiveAcknowledgement
+from agent_comms.execution.pi_wire import LiveStatusClaim, McpLiveAcknowledgement
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.transport.runtime_server import SocketClient
 
@@ -32,24 +32,34 @@ def test_live_receipt_rejects_stale_input_malformed_and_ambiguous_claims():
         ],
     }
 
-    assert McpLiveAcknowledgement.from_status(json.dumps(valid), input_id) == FieldCodec.decode(
+    assert McpLiveAcknowledgement.from_status(
+        LiveStatusClaim.from_optional(json.dumps(valid)), input_id
+    ) == FieldCodec.decode(
         McpLiveAcknowledgement,
         valid,
     )
-    assert McpLiveAcknowledgement.from_status(json.dumps(valid), "b" * 32) is None
+    assert McpLiveAcknowledgement.from_status(
+        LiveStatusClaim.from_optional(json.dumps(valid)), "b" * 32
+    ) is None
     assert (
         McpLiveAcknowledgement.from_status(
-            json.dumps(valid).replace('"version": 1', '"version": 1, "version": 1'),
+            LiveStatusClaim.from_optional(
+                json.dumps(valid).replace('"version": 1', '"version": 1, "version": 1')
+            ),
             input_id,
         )
         is None
     )
     valid["servers"][0]["calls"] = "automatic"
     valid["servers"][0]["state"] = "denied"
-    assert McpLiveAcknowledgement.from_status(json.dumps(valid), input_id) is None
+    assert McpLiveAcknowledgement.from_status(
+        LiveStatusClaim.from_optional(json.dumps(valid)), input_id
+    ) is None
     valid["servers"][0]["calls"] = "unavailable"
     valid["servers"][0]["id"] = "\x1b[2J"
-    assert McpLiveAcknowledgement.from_status(json.dumps(valid), input_id) is None
+    assert McpLiveAcknowledgement.from_status(
+        LiveStatusClaim.from_optional(json.dumps(valid)), input_id
+    ) is None
 
 
 async def test_explicit_owner_cancellation_is_not_swallowed_by_socket_permission():
