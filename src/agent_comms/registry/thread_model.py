@@ -4,31 +4,46 @@ from abc import (
     ABC,
     abstractmethod,
 )
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import ClassVar, Self
+from typing import Annotated, ClassVar, Self
 
 from pydantic import JsonValue
+from python_introspect.choices import AnnotationChoices
 
-from agent_comms.execution.native_arguments import NativeArguments, ProviderChoice, SelectedModel
+from agent_comms.execution.native_arguments import (
+    ModelProvider,
+    NativeArguments,
+    ProviderChoice,
+    SelectedModel,
+)
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingChoice
 from agent_comms.nominal.field_codec import (
+    Argument,
     DecoderPlan,
     ExternalField,
+    FieldCodec,
     SubclassUnion,
     WireValue,
     boundary_decoder,
     compile_decoder,
 )
-from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice
+from agent_comms.registry.thread_text import AbsentText, TextChoice
 
 
 class ModelSelection(TextChoice):
     """A model's spelling and native arguments, shared by saved values and requests."""
 
+    __slots__ = ()
     discovers_thinking_levels: ClassVar[bool] = True
+
+    def __copy__(self) -> Self:
+        return self
+
+    def __deepcopy__(self, memo: object) -> Self:
+        del memo
+        return self
 
     @abstractmethod
     def native(self, arguments: NativeArguments) -> NativeArguments: ...
@@ -77,19 +92,96 @@ class CliInboxSelection(ExternalField, WireValue, ModelSelection):
         raise ValueError(f"Expected {cls.wire_value!r}")
 
 
-@dataclass(frozen=True, slots=True)
-class NamedModel(GivenText, ModelSelection):
+    def __eq__(self, other: object) -> bool:
+        return type(self) is type(other)
+
+    def __hash__(self) -> int:
+        return hash(type(self))
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}()"
+
+    def __str__(self) -> str:
+        return self.wire_value
+
+
+class NamedModel(ExternalField, WireValue, ModelSelection):
+    """Atomic model name value object (not a nested config dataclass for ObjectState)."""
+
+    __slots__ = ("text",)
     text: str
 
-    def __post_init__(self) -> None:
-        if not self.text.strip():
+    def __init__(self, text: str) -> None:
+        if type(text) is not str or not text.strip():
             raise ValueError("Thread model cannot be empty.")
+        object.__setattr__(self, "text", text)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        raise AttributeError(f"{type(self).__name__} is immutable")
+
+    def __eq__(self, other: object) -> bool:
+        return type(self) is type(other) and self.text == other.text
+
+    def __hash__(self) -> int:
+        return hash((type(self), self.text))
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self.text!r})"
+
+    def __str__(self) -> str:
+        return self.text
+
+    def otherwise[Default](self, default: Default) -> str:
+        return self.text
+
+    def require(self, missing: str) -> str:
+        return self.text
+
+    def texts(self) -> tuple[str, ...]:
+        return (self.text,)
 
     def native(self, arguments: NativeArguments) -> NativeArguments:
         return arguments.with_model(self.text)
 
+    @classmethod
+    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
+        return compile_decoder(str)
+
+    @classmethod
+    def decode_external_value(cls, value: object, record: Mapping[str, object]) -> object:
+        return cls.from_wire(value)
+
+    @classmethod
+    def schema(cls) -> dict[str, JsonValue]:
+        return FieldCodec.value_schema(str)
+
+    @classmethod
+    def argument_options(cls, argument: Argument) -> dict[str, object]:
+        return compile_decoder(str).argument_options(argument)
+
+    def to_wire(self) -> str:
+        return self.text
+
+    @classmethod
+    def from_wire(cls, data: object) -> Self:
+        return cls(FieldCodec.decode(str, data))
+
 
 class UnselectedModel(AbsentText, ModelSelection):
+    __slots__ = ()
+
+    def __eq__(self, other: object) -> bool:
+        return type(self) is type(other)
+
+    def __hash__(self) -> int:
+        return hash(type(self))
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}()"
+
+    def __str__(self) -> str:
+        return ""
+
     def native(self, arguments: NativeArguments) -> NativeArguments:
         return arguments
 
@@ -136,10 +228,11 @@ class ThreadModel(SubclassUnion, ModelSelection, affix="Model"):
         return native_create(spec)
 
 
-@dataclass(frozen=True, slots=True)
 class DeclaredModel(NamedModel, ThreadModel):
-    def __post_init__(self) -> None:
-        super().__post_init__()
+    __slots__ = ()
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
         if self.text == CliInboxSelection.wire_value:
             raise ValueError(f"{CliInboxSelection.wire_value!r} selects CLI inbox, not a native model.")
 
@@ -157,9 +250,10 @@ class DeclaredModel(NamedModel, ThreadModel):
         return DeclaredModel(provider.qualified(self.text))
 
 
-@dataclass(frozen=True, slots=True)
 class CliInboxThreadModel(CliInboxSelection, ThreadModel):
     """Explicit CLI-inbox selection in a thread model slot (e.g. + New Session or Configure)."""
+
+    __slots__ = ()
 
     def applied(self, previous: ThreadModel) -> CliInboxThreadModel:
         return self
@@ -181,8 +275,9 @@ class CliInboxThreadModel(CliInboxSelection, ThreadModel):
         return cli_inbox_create(spec)
 
 
-@dataclass(frozen=True, slots=True)
 class UndeclaredModel(UnselectedModel, ThreadModel):
+    __slots__ = ()
+
     def applied(self, previous: ThreadModel) -> ThreadModel:
         return previous
 
@@ -194,6 +289,75 @@ class UndeclaredModel(UnselectedModel, ThreadModel):
 
     def qualified_by(self, provider: ProviderChoice) -> UndeclaredModel:
         return self
+
+
+class _ThreadModelChoiceSequence(Sequence[object]):
+    """Declared model choices that still admit any valid runtime-discovered ``ThreadModel``."""
+
+    __slots__ = ("_items",)
+
+    def __init__(self, items: tuple[ThreadModel, ...]) -> None:
+        self._items = items
+
+    def __contains__(self, value: object) -> bool:
+        return isinstance(value, ThreadModel)
+
+    def __getitem__(self, index):
+        return self._items[index]
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+
+class ThreadModelChoices(AnnotationChoices):
+    """Provider-driven choice set for ``ThreadModel`` fields in ``ConfigWindow`` and forms."""
+
+    _sources: ClassVar[list[Callable[[], Sequence[tuple[str, ThreadModel]]]]] = []
+
+    @classmethod
+    def register_source(
+        cls,
+        source: Callable[[], Sequence[tuple[str, ThreadModel]]],
+    ) -> None:
+        if source not in cls._sources:
+            cls._sources.append(source)
+
+    def labelled_choices(self) -> tuple[tuple[str, ThreadModel], ...]:
+        seen: dict[ThreadModel, str] = {UndeclaredModel(): "Default (no override)"}
+        for source in self._sources:
+            for label, model in source():
+                seen.setdefault(model, label)
+        for provider in ModelProvider.members_with(ModelProvider):
+            provider_name = provider.declared_name
+            if not provider_name:
+                continue
+            for model_id, display_label, _description in provider.catalog_models():
+                model = DeclaredModel(f"{provider_name}/{model_id}")
+                seen.setdefault(model, display_label)
+        seen.setdefault(CliInboxThreadModel(), CliInboxSelection.choice_label)
+        return tuple((label, model) for model, label in seen.items())
+
+    def choices(self) -> Sequence[object]:
+        return _ThreadModelChoiceSequence(tuple(model for _, model in self.labelled_choices()))
+
+    def label(self, choice: object) -> str:
+        for display_label, model in self.labelled_choices():
+            if model == choice:
+                return display_label
+        text = str(choice)
+        return text if text else "Default (no override)"
+
+    def __eq__(self, other: object) -> bool:
+        return type(self) is type(other)
+
+    def __hash__(self) -> int:
+        return hash(type(self))
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}()"
+
+
+ThreadModelField = Annotated[ThreadModel, ThreadModelChoices()]
 
 
 class CatalogSelection(ABC):

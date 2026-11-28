@@ -19,13 +19,16 @@ from typing import Annotated
 from objectstate import (
     GlobalConfigBase,
     LazyDataclassFactory,
+    ObjectState,
     ResolvedField,
     ScopeKey,
     config_context,
     get_base_config_type,
+    mark_global_config_type,
     resolve_with_provenance,
     set_base_config_type,
 )
+from objectstate.lazy_factory import bind_lazy_resolution_to_class
 from pydantic import JsonValue
 from python_introspect import FieldLabel
 from python_introspect.validation import validate_annotated_dataclass
@@ -41,7 +44,7 @@ from agent_comms.registry.agent_settings_wire import (
     ScopedSettingsProjection,
 )
 from agent_comms.registry.native_settings import NativeThreadDefaults
-from agent_comms.registry.thread_settings import ThreadSettings
+from agent_comms.registry.thread_settings import CliInboxSettings, ThreadConfig, ThreadSettings
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.team.rule_deal import RuleGateSettings
 
@@ -59,12 +62,93 @@ def _default_thread_settings() -> ThreadSettings:
 class GlobalAgentSettings(GlobalConfigBase):
     """Single declared root for all agent settings groups and their global defaults."""
 
-    thread: Annotated[ThreadSettings, FieldLabel("Thread settings")] = field(
+    thread: Annotated[ThreadSettings, FieldLabel("Native thread settings")] = field(
         default_factory=_default_thread_settings
+    )
+    cli_inbox: Annotated[CliInboxSettings, FieldLabel("CLI inbox settings")] = field(
+        default_factory=CliInboxSettings
     )
     rule_gate: Annotated[RuleGateSettings, FieldLabel("Rule gate settings")] = field(
         default_factory=RuleGateSettings
     )
+
+
+mark_global_config_type(GlobalAgentSettings)
+
+# Register sub-config lazy types before creating AgentSettingsConfig so ObjectState
+# and pyqt_reactive.ConfigWindow see properly typed recursive lazy fields (OpenHCS blueprint).
+def _lazy_config_class(config_type: type) -> type:
+    bind_lazy_resolution_to_class(config_type)
+    return LazyDataclassFactory.make_lazy_simple(config_type)
+
+
+LazyThreadConfig = _lazy_config_class(ThreadConfig)
+LazyThreadSettings = _lazy_config_class(ThreadSettings)
+LazyCliInboxSettings = _lazy_config_class(CliInboxSettings)
+LazyRuleGateSettings = _lazy_config_class(RuleGateSettings)
+AgentSettingsConfig = LazyDataclassFactory.make_lazy_simple(
+    GlobalAgentSettings,
+    lazy_class_name="AgentSettingsConfig",
+)
+
+
+def lazy_config_type_for(config_type: type) -> type:
+    """Return the registered ``objectstate`` lazy dataclass for a thread or agent config type."""
+    return LazyDataclassFactory.make_lazy_simple(config_type)
+
+
+def build_scoped_object_state(
+    scope: AgentSettingsScope,
+    *,
+    overrides: Mapping[str, JsonValue] = (),
+    parent_state: ObjectState | None = None,
+    config_type: type | None = None,
+    scope_id: str | None = None,
+) -> ObjectState:
+    """Create a real ``ObjectState`` for ``scope`` ready for ``pyqt_reactive.ConfigWindow``.
+
+    Global scopes bind concrete ``GlobalAgentSettings``; child scopes bind lazy
+    ``AgentSettingsConfig`` (or a ``Thread`` subclass's lazy config dataclass such as
+    ``LazyThreadSettings`` / ``LazyCliInboxSettings``) with only authored overrides set.
+    """
+    _ensure_base_config_registered()
+    target_scope_id = scope.scope_id if scope_id is None else scope_id
+    override_map = dict(overrides)
+    if config_type is not None:
+        lazy_type = lazy_config_type_for(config_type)
+        plans = {plan.name: plan for plan in FieldCodec.field_plans(config_type)}
+        decoded = {
+            name: FieldCodec.decode(plans[name].annotation, raw_value)
+            for name, raw_value in override_map.items()
+            if raw_value is not None and name in plans
+        }
+        return ObjectState(
+            lazy_type(**decoded),
+            scope_id=target_scope_id,
+            parent_state=parent_state,
+        )
+
+    def build_global() -> ObjectState:
+        layer_object, = _decode_layer(scope, override_map)
+        return ObjectState(layer_object, scope_id=target_scope_id, parent_state=parent_state)
+
+    def build_scoped() -> ObjectState:
+        by_path = _field_schema_by_path()
+        grouped: dict[str, dict[str, object]] = {group.name: {} for group in _group_schemas()}
+        for dotted_path, raw_value in override_map.items():
+            if raw_value is None or dotted_path not in by_path:
+                continue
+            group, plan = by_path[dotted_path]
+            grouped[group.name][plan.name] = FieldCodec.decode(plan.annotation, raw_value)
+        instance = AgentSettingsConfig(
+            **{
+                group.name: group.lazy_type(**grouped[group.name])
+                for group in _group_schemas()
+            }
+        )
+        return ObjectState(instance, scope_id=target_scope_id, parent_state=parent_state)
+
+    return scope.build_layer(for_global=build_global, for_scoped=build_scoped)
 
 
 @dataclass(frozen=True, slots=True)
