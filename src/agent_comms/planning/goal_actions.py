@@ -293,24 +293,33 @@ class GoalReportAction(TransitionGoalAction):
         return super().change(goal, ctx)
 
 
+class ActivatingGoalAction(TransitionGoalAction, declared_name=None):
+    """A goal transition action whose next state is active."""
+
+    def next_state(self, goal: Goal, ctx: GoalActionContext) -> GoalState:
+        return ActiveGoal()
+
+
 @dataclass(frozen=True, kw_only=True)
 class ActiveGoalAction(
-    GoalReportAction, ModelInvocable, OwnerInvocable, RuntimeInvocable, OwnerControlInvocable,
+    ActivatingGoalAction,
+    GoalReportAction,
+    ModelInvocable,
+    OwnerInvocable,
+    RuntimeInvocable,
+    OwnerControlInvocable,
     PeerInvocable,
 ):
     @classmethod
     async def after_update(cls, scheduler: object, session_id: object) -> None:
         await scheduler.schedule_goal(session_id)
 
-    def next_state(self, goal: Goal, ctx: GoalActionContext) -> GoalState:
-        return ActiveGoal()
-
     def before_transition(self, goal: Goal, ctx: GoalActionContext) -> None:
         ctx.goals.resume_goal_generation(goal.id, ctx.thread.executing)
 
 
 @dataclass(frozen=True, kw_only=True)
-class CompliedGoalAction(TransitionGoalAction, OwnerInvocable):
+class CompliedGoalAction(ActivatingGoalAction, TransitionGoalAction, OwnerInvocable):
     """The teammate complied, so a unit its chokehold paused works again. The compliant answer
     is a witness the way an order is: a generation an interruption left unresolved continues
     as a fresh order continues it (continue_work), where a status-only resume is refused.
@@ -322,9 +331,6 @@ class CompliedGoalAction(TransitionGoalAction, OwnerInvocable):
         """Lifting the heartbeat's hold restores the goal it paused. Its problems may close
         during the hold, and that must not keep this unit, or the units after it, held."""
 
-    def next_state(self, goal: Goal, ctx: GoalActionContext) -> GoalState:
-        return ActiveGoal()
-
     def before_transition(self, goal: Goal, ctx: GoalActionContext) -> None:
         ctx.goals.comply_goal_generation(
             goal.id, ComplianceDecision(self.witness), ctx.thread.executing,
@@ -332,15 +338,17 @@ class CompliedGoalAction(TransitionGoalAction, OwnerInvocable):
 
 
 @dataclass(frozen=True, kw_only=True)
-class StandbyGoalAction(GoalReportAction, ModelInvocable, RuntimeInvocable):
+class StandbyGoalAction(
+    ActivatingGoalAction,
+    GoalReportAction,
+    ModelInvocable,
+    RuntimeInvocable,
+):
     wait_for: tuple[str, ...] = ()
     reviewed_inputs: tuple[Annotated[InputKey, InputKeyText], ...] = ()
     def complete_wait(self, ctx: GoalActionContext) -> None:
         pass
 
-
-    def next_state(self, goal: Goal, ctx: GoalActionContext) -> GoalState:
-        return ActiveGoal()
 
     def prepare(self, goals: GoalActionStore, name: str, actor: type) -> GoalAction[Goal]:
         ctx = GoalActionContext(goals, goals.require_thread(name), actor)
@@ -513,7 +521,13 @@ def required_block_reason(reason: str | None) -> str:
 
 
 @dataclass(frozen=True, kw_only=True)
-class RetryGoalAction(TransitionGoalAction, ModelInvocable, OwnerInvocable, RuntimeInvocable):
+class RetryGoalAction(
+    ActivatingGoalAction,
+    TransitionGoalAction,
+    ModelInvocable,
+    OwnerInvocable,
+    RuntimeInvocable,
+):
     """Retry a blocked goal: the unit itself, its teammate or the owner; authorize_retry fences
     every attempt against the unresolved one."""
 
@@ -527,9 +541,6 @@ class RetryGoalAction(TransitionGoalAction, ModelInvocable, OwnerInvocable, Runt
         authority: Authority, goal: Goal,
     ) -> GoalDeclaration:
         return await source.retry_goal_control(authority, goal)
-
-    def next_state(self, goal: Goal, ctx: GoalActionContext) -> GoalState:
-        return ActiveGoal()
 
     def require_transition(self, goal: Goal, state: GoalState, ctx: GoalActionContext) -> None:
         """A blocked goal leaves its state machine only through the attempt ledger's retry."""

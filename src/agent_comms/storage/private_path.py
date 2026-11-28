@@ -196,14 +196,14 @@ class PrivateRole(FilesystemRole):
 class NonBlockingFilesystemRole(PrivateRole, declared_name=None):
     """A filesystem role opened with O_NONBLOCK."""
 
+    permissions = 0o600
+
     @classmethod
     def kind_flags(cls) -> int:
         return os.O_NONBLOCK
 
 
 class PrivateFileRole(NonBlockingFilesystemRole):
-    permissions = 0o600
-
     @classmethod
     def accepts_kind(cls, mode: int) -> bool:
         return stat.S_ISREG(mode)
@@ -246,8 +246,6 @@ class PrivateDirectoryRole(PrivateRole):
 
 
 class PrivateSocketRole(NonBlockingFilesystemRole):
-    permissions = 0o600
-
     @classmethod
     def accepts_kind(cls, mode: int) -> bool:
         return stat.S_ISSOCK(mode)
