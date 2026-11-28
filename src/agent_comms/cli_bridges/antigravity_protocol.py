@@ -102,10 +102,6 @@ class AntigravityCatchUp(CatchUpReadingPhase, AntigravityReaderPhase):
     pending: tuple[StatusUpdate, ...] = ()
     latest_info: tuple[RuntimeInfoObserved, ...] = ()
 
-    def status(self, update: StatusUpdate) -> tuple[RuntimeUpdate, ...]:
-        self.pending = (update,)
-        return ()
-
     def window_ended(self, session: AntigravitySession) -> tuple[RuntimeUpdate, ...]:
         session.phase = AntigravityLive()
         return (*self.latest_info, *self.pending)

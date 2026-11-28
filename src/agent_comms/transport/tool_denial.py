@@ -9,5 +9,5 @@ class SelectedToolDenied(ToolRefusedError):  # noqa: N818 - nominal fail-closed 
     """A rejected request, including duplicate or uncertain prior consumption."""
 
 
-class StorageDenied(SelectedToolDenied, ToolRefusedError):  # noqa: N818 - existing nominal refusal
+class StorageDenied(SelectedToolDenied):  # noqa: N818 - existing nominal refusal
     """The storage preflight refused an operation before it executed, or found no room for it."""

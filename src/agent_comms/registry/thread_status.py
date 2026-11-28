@@ -518,7 +518,18 @@ class HiddenThreadStatus(ThreadStatus, declared_name=None):
         return False
 
 
-class ServiceThreadStatus(PublishingPresence, HiddenThreadStatus):
+class UnrestorableThreadStatus(ThreadStatus, declared_name=None):
+    """A thread status that remains unchanged when restoration is requested."""
+
+    def restored(self) -> ThreadStatus:
+        return self
+
+
+class ServiceThreadStatus(
+    UnrestorableThreadStatus,
+    PublishingPresence,
+    HiddenThreadStatus,
+):
     """A service can publish, but has no executable roster row or owner controls."""
 
     def external_registered(self, thread: PresenceThread, now: float) -> ThreadStatus:
@@ -527,11 +538,8 @@ class ServiceThreadStatus(PublishingPresence, HiddenThreadStatus):
     def after_heartbeat(self, name: str) -> ThreadStatus:
         return self
 
-    def restored(self) -> ThreadStatus:
-        return self
 
-
-class ArchivedThreadStatus(OrphansHolds, VacantThreadStatus):
+class ArchivedThreadStatus(UnrestorableThreadStatus, OrphansHolds, VacantThreadStatus):
 
     def require_checkout_adoption(self) -> None:
         """Only retired declarations can surrender their checkout grants."""
@@ -541,9 +549,6 @@ class ArchivedThreadStatus(OrphansHolds, VacantThreadStatus):
 
     def in_view(self, visibility: RosterVisibility) -> bool:
         return visibility.archived
-
-    def restored(self) -> ThreadStatus:
-        return self
 
     def active_checkout_matches(self, thread):
         return ()

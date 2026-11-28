@@ -162,11 +162,6 @@ class RoomLedger(TypedStore, DurableTables, RuntimeWriter):
             connection.close()
             raise
 
-    @classmethod
-    def schema_change(cls, path: Path) -> WriterOwnedFile:
-        """The host-wide ledger is carried under its writer lock, outside any one bus."""
-        return WriterOwnedFile()
-
     def dead_claims(self):
         # Dead/replaced processes cannot hold room, but are never replayed.
         with self.snapshot() as db:

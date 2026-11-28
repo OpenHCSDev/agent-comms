@@ -104,20 +104,31 @@ class HookRequest[Event: ClaudeHook](SessionRequest[HookReply], SessionHookProgr
         return reply
 
 
-@dataclass(frozen=True)
-class ReadGateRequest(ReadGateProgram, HookRequest[GatedCall], declared_name=ReadGateProgram.wire_name()):
+class GatedHookRequest(HookRequest, declared_name=None):
+    """A hook request decoded into a gated call via its declared event_type."""
+
     def decode_event(self, comms: Comms, binding: Binding, output: ResidentHookOutput) -> GatedCall:
         return self.event_type().of(self.payload, output=output, comms=comms, binding=binding)
 
+
+@dataclass(frozen=True)
+class ReadGateRequest(
+    GatedHookRequest,
+    ReadGateProgram,
+    HookRequest[GatedCall],
+    declared_name=ReadGateProgram.wire_name(),
+):
     def run_hook(self, event: GatedCall, comms: Comms, binding: Binding) -> None:
         event.judge()
 
 
 @dataclass(frozen=True)
-class ReminderRequest(ReminderProgram, HookRequest[ReminderCall], declared_name=ReminderProgram.wire_name()):
-    def decode_event(self, comms: Comms, binding: Binding, output: ResidentHookOutput) -> ReminderCall:
-        return self.event_type().of(self.payload, output=output, comms=comms, binding=binding)
-
+class ReminderRequest(
+    GatedHookRequest,
+    ReminderProgram,
+    HookRequest[ReminderCall],
+    declared_name=ReminderProgram.wire_name(),
+):
     def run_hook(self, event: ReminderCall, comms: Comms, binding: Binding) -> None:
         event.warn(*event.take(comms, binding, event.completed()))
 

@@ -375,10 +375,6 @@ class CatchUp(CatchUpReadingPhase, ClaudeReaderPhase):
         self.latest_tools = (update,)
         return ()
 
-    def status(self, update: StatusUpdate) -> tuple[RuntimeUpdate, ...]:
-        self.pending = (update,)
-        return ()
-
     def window_ended(self, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
         session.phase = Live()
         return (*self.latest_tools, *self.latest_info, *self.pending)
