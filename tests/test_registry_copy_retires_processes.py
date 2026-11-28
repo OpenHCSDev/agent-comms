@@ -2,7 +2,7 @@
 
 import os
 
-from agent_comms.execution.child_process import NoProcess, ProcessIdentity
+from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.threads import NativeThread

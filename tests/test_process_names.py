@@ -8,11 +8,8 @@ from typing import cast
 
 import pytest
 
-from agent_comms.execution.child_process import (
-    ForkedProcessPool,
-    ProcessName,
-    SpawnedHelper,
-)
+from agent_comms.execution.child_process import ForkedProcessPool, SpawnedHelper
+from agent_comms.execution.process_identity import ProcessName
 from agent_comms.execution.remote_core_process import RemoteReadProcess
 from agent_comms.transport.remote_core import RemoteCoreAccess
 

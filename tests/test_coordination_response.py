@@ -45,7 +45,7 @@ from agent_comms.coordination.tables.executions import (
 )
 from agent_comms.coordination.tables.publications import PublicationEvidence, PublicationIntents
 from agent_comms.coordination.tables.responses import ResponseObligation
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_origin import WireInputOrigin
 from agent_comms.execution.selected.source_batch import SelectedSource
 from agent_comms.input_disposition import InputDispositions

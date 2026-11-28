@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRoot
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.transcript_sources import ExternalTranscript

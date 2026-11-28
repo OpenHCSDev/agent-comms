@@ -38,7 +38,7 @@ from agent_comms.coordination.errors import (
 )
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import join_retirement
+from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.publication_measurements import WorkCpu
 from agent_comms.input_disposition import DeliveryOverview
 from agent_comms.messaging.bus_read import CapturesTranscriptPage, OwnerScopedRead, UiRead

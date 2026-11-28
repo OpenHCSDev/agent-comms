@@ -25,7 +25,7 @@ from agent_comms.coordination.optional_awareness_projection import OptionalAware
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.coordination.tables.executions import WireOrigin
 from agent_comms.coordination.tables.responses import ResponseObligation
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.selected.source_batch import SelectedSource
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.messages import NoticeRole

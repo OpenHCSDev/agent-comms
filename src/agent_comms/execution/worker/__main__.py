@@ -14,12 +14,9 @@ from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.service_passes import ServicePassStore
 from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.context_state import LlamaSlotHost
-from agent_comms.execution.child_process import (
-    GitChildren,
-    OwnedGitOpening,
-    ProcessName,
-    join_retirement,
-)
+from agent_comms.execution.async_retirement import join_retirement
+from agent_comms.execution.child_process import GitChildren, OwnedGitOpening
+from agent_comms.execution.process_identity import ProcessName
 from agent_comms.execution.launch_root import LaunchRoot, started
 from agent_comms.execution.native_arguments import TurnHost
 from agent_comms.execution.root_runtime import RootRuntimeStore

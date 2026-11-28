@@ -16,7 +16,7 @@ from collections.abc import Iterator
 import pytest
 
 from agent_comms.comms import wire
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.registry.activity import ReadyDrainReadiness
 from agent_comms.team.standing import UnitDeaf
 from test_cli import cli  # noqa: F401  (the installed-root command line fixture)

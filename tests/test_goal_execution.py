@@ -14,7 +14,8 @@ import pytest
 from agent_comms import agent_events as events
 from agent_comms.comms import Comms, wire
 from agent_comms.execution.acp_failure import NativeTurnError
-from agent_comms.execution.child_process import ChildOutcome, ProcessIdentity
+from agent_comms.execution.child_process import ChildOutcome
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.owned_turn import OwnedTurn
 from agent_comms.execution.turn_failure import NativeChildSignaled
 from agent_comms.nominal.field_codec import FieldCodec, GoalId

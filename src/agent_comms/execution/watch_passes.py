@@ -6,7 +6,7 @@ from contextlib import AbstractContextManager
 from functools import partial
 
 from agent_comms.comms import Comms
-from agent_comms.execution.child_process import AsyncWork
+from agent_comms.execution.async_retirement import AsyncWork
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.storage.watch_phase import WatchPhase
 

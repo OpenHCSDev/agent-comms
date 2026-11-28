@@ -5,7 +5,7 @@ from contextvars import Context
 from functools import partial
 from typing import ClassVar
 
-from agent_comms.execution.child_process import AsyncWork
+from agent_comms.execution.async_retirement import AsyncWork
 from agent_comms.execution.publication_measurements import WorkCpu
 from agent_comms.installer.native_build_inputs import GitLaunch
 from agent_comms.storage.maintenance_barrier import MaintenanceHolder

@@ -24,12 +24,8 @@ from pathlib import Path
 from typing import ClassVar
 
 from agent_comms.bus_context import BusContext
-from agent_comms.execution.child_process import (
-    OutlivesLauncherLifetime,
-    Platform,
-    ProcessIdentity,
-    SpawnedProcess,
-)
+from agent_comms.execution.child_process import OutlivesLauncherLifetime, Platform, SpawnedProcess
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.nominal.declared_family import DeclaredFamily

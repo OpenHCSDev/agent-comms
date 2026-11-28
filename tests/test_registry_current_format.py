@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.nominal.field_codec import FieldCodec, GoalId
 from agent_comms.planning.goal_states import (
     BlockedGoal,

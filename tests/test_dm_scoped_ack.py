@@ -10,7 +10,7 @@ import pytest
 
 from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
 from agent_comms.coordination.errors import DMPaintedBoundChanged, DMScopeChanged, TranscriptChanged
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.messaging.message_page import PageBounds
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.messaging.read_basis import DMSelection, EmptyTail

@@ -23,7 +23,7 @@ from agent_comms.cli_bridges.shared import Binding, Options, Serve, StoredBindin
 from agent_comms.comms import wire
 from agent_comms.context_segments.wake import SelectedWakeSegment
 from agent_comms.context_store import ContextEntry
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.native_session_reopen import PiSessionId
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.context_provenance import JournalProvenance, WireProvenance

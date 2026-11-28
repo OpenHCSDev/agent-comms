@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from typing import Annotated
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_key import InputKey, InputKeyText
 from agent_comms.execution.reported_turn import ReportedTurnState
 from agent_comms.nominal import field_codec

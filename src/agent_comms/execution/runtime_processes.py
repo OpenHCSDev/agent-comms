@@ -7,7 +7,7 @@ from abc import abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from agent_comms.execution.child_process import IdentityMismatchError, Platform, ProcessIdentity
+from agent_comms.execution.process_identity import IdentityMismatchError, ProcessPlatform, ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.nominal.declared_family import DeclaredFamily
 
@@ -318,7 +318,7 @@ class RuntimeProcesses:
         return tuple(line for outcome in self.outcomes for line in outcome.unread())
 
     @classmethod
-    def imports(cls, platform: Platform, identity: ProcessIdentity, directory: Path,
+    def imports(cls, platform: ProcessPlatform, identity: ProcessIdentity, directory: Path,
                 command: RuntimeReference) -> tuple[RuntimeProcessOutcome, ...]:
         """What this process can import from inside the installation.
 
@@ -350,7 +350,7 @@ class RuntimeProcesses:
               proc: Path = Path("/proc")) -> RuntimeProcesses:
         """Read references below this exact directory; grants no stop authority."""
         outcomes: list[RuntimeProcessOutcome] = []
-        platform = Platform.current()
+        platform = ProcessPlatform.current()
         observer = ProcessIdentity.capture(os.getpid())
         for entry in proc.iterdir():
             if not entry.name.isdecimal():

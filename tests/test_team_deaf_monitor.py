@@ -19,10 +19,7 @@ from agent_comms.cli_bridges.shared import (
     Serve,
     StoredBinding,
 )
-from agent_comms.execution.child_process import (
-    NoProcess,
-    ProcessIdentity,
-)
+from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.messaging.channel_targets import CommsTag
 from agent_comms.messaging.messages import Addressed
 from agent_comms.nominal.field_codec import FieldCodec

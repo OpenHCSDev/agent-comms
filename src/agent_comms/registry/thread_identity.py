@@ -37,7 +37,7 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.registry.cli_options import JsonFlagRecord
 
 if TYPE_CHECKING:
-    from agent_comms.execution.child_process import ProcessIdentity
+    from agent_comms.execution.process_identity import ProcessIdentity
     from agent_comms.messaging.messages import Message
     from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger
     from agent_comms.registry.registry_provenance import RegistryProvenance

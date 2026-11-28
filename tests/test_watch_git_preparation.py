@@ -21,9 +21,12 @@ import pytest
 from agent_comms.comms import Comms
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.service_passes import ServicePassStore
-from agent_comms.execution.child_process import (
+from agent_comms.execution.async_retirement import (
     AsyncWork,
     ChildRetirementFailed,
+    join_retirement,
+)
+from agent_comms.execution.child_process import (
     GitChildPermission,
     GitChildren,
     ObservedProcess,
@@ -31,7 +34,6 @@ from agent_comms.execution.child_process import (
     ReadWork,
     SpawnedProcess,
     SynchronousProcess,
-    join_retirement,
 )
 from agent_comms.execution.watch_passes import Watch
 from agent_comms.installer.native_build_inputs import (

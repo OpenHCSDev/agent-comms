@@ -30,7 +30,7 @@ from typing import Annotated, Literal, Self
 from pydantic import JsonValue
 
 from agent_comms.errors import OutsideRegistrySlice, RelationViolationError, UnregisteredThreadError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_ingress import InputRegistry
 from agent_comms.execution.native_input_owner import NativeOwnerRegistry
 from agent_comms.execution.restart_refusals import (

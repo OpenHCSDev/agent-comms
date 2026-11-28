@@ -24,7 +24,7 @@ from agent_comms.config_option import (
 from agent_comms.config_options import ConfigOptions, ConfigurationChanges
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import IdentityConflict, Refused
-from agent_comms.execution.child_process import join_retirement
+from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.controller import SessionUpdateSink
 from agent_comms.execution.native_arguments import NativeArguments
 from agent_comms.execution.native_failures import NativePiUnavailable

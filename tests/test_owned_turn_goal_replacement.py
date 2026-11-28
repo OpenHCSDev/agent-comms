@@ -10,7 +10,7 @@ import pytest
 from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.backend import TurnSession
 from agent_comms.execution.channel_coding_tools import OrdinaryGoalRule
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.controller import NO_CONTROLLER
 from agent_comms.execution.owned_send import OwnedSend
 from agent_comms.execution.owned_turn import OwnedTurn

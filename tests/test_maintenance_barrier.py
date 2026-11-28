@@ -33,7 +33,7 @@ import pytest
 
 from agent_comms.comms import wire
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.send_outcome import GrantedSend, HeldSend
 from agent_comms.execution.turn_item import (
     NativeItemId,

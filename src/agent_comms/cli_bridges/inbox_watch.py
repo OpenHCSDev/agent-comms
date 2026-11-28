@@ -50,7 +50,7 @@ from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.messaging.agent_inbox import NoWait, TakenInputPosition, TakenInputStart
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_route_counts import BusRouteCounts

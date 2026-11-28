@@ -17,7 +17,7 @@ from typing import IO, TYPE_CHECKING, ClassVar, Self, cast
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
 from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.owner_protocol import OwnerLine
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, SingleFieldValue, SubclassUnion
 from agent_comms.registry.registration import RegistryBus

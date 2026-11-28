@@ -24,7 +24,7 @@ from agent_comms.coordination.errors import IdentityConflict, Refused, StaleRevi
 from agent_comms.coordination.session import ReadNativeCoordinationSession
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.controller import NO_CONTROLLER, Controller
 from agent_comms.execution.image_input import ImageInput
 from agent_comms.execution.input_key import AcpInputKey, InputKey

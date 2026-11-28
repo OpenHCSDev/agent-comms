@@ -49,7 +49,7 @@ from agent_comms.execution.backend_declarations import (
     AntigravitySessionDeclaration,
 )
 from agent_comms.execution.backend_query import TurnInputContent
-from agent_comms.execution.child_process import ProcessState
+from agent_comms.execution.process_identity import ProcessState
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.runtime_observations import (
     AgentInfo,

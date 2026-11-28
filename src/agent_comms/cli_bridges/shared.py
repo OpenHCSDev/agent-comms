@@ -100,12 +100,8 @@ from agent_comms.coordination.errors import (
 )
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
-from agent_comms.execution.child_process import (
-    OutlivesLauncherLifetime,
-    Platform,
-    ProcessIdentity,
-    SpawnedProcess,
-)
+from agent_comms.execution.child_process import OutlivesLauncherLifetime, Platform, SpawnedProcess
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.delivers_input import DeliversInput
 from agent_comms.execution.launch_runtime import LaunchRuntime, RunningSource
 from agent_comms.execution.turn_item import NoSourceTurn, SourceTurn

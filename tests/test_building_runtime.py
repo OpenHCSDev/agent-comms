@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.runtime_processes import RuntimeProcesses
 from agent_comms.installer.building_runtime import BuildingRuntime

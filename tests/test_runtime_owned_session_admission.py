@@ -15,7 +15,7 @@ from agent_comms.execution.acp import CommsAgent
 from agent_comms.comms import wire
 from agent_comms.coordination.errors import Refused
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.owner_protocol import OwnerFailure, OwnerLine
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 from agent_comms.projects.checkouts import Checkout

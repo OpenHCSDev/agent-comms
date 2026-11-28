@@ -7,7 +7,7 @@ from typing import Annotated
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.cli_commands import NameArgument, _tags
 from agent_comms.cli_verbs.cli_result import CliResult, RegisteredResult
-from agent_comms.execution.child_process import NoProcess, ProcessIdentity, ProcessState
+from agent_comms.execution.process_identity import NoProcess, ProcessIdentity, ProcessState
 from agent_comms.nominal.field_codec import Argument, Normalize
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_text import NoParent, NoThreadText, ThreadParent, ThreadText

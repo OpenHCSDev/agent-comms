@@ -7,10 +7,11 @@ from dataclasses import replace
 from typing import TextIO
 
 from agent_comms.execution.child_process import (
+    ObservedProcess,
     OutlivesLauncherLifetime,
-    ProcessIdentity,
     SpawnedProcess,
 )
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.root_runtime import (
     HostRetirement,
@@ -34,6 +35,9 @@ class RootHostStore(RootRuntimeStore, HostRetirement, declared_name=None):
         """Retire this root's physical host only after its logical owners detached."""
         return self.read().host.retired_through(self)
 
+    def stop_host(self, process: ProcessIdentity) -> None:
+        ObservedProcess(process).stop_sync()
+
     def host_retired_once_ownerless(self) -> RootHost:
         """Keep the registry cut current through the host write: no new owner may
         attach between the ownership decision and the physical retirement.
@@ -41,7 +45,9 @@ class RootHostStore(RootRuntimeStore, HostRetirement, declared_name=None):
         with RegistryStore.at(self.path.parent).current_snapshot() as cut:
             def retire(data: RootRuntime) -> DocumentChange[RootRuntime, RootHost]:
                 if data.host.retire(
-                    self.path.parent, lambda process: not cut.snapshot.process_owners(process),
+                    self.path.parent,
+                    lambda process: not cut.snapshot.process_owners(process),
+                    self,
                 ):
                     data = replace(data, host=NoRootHost())
                 return DocumentChange(data, data.host)

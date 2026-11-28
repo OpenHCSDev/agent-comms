@@ -13,7 +13,7 @@ import agent_comms.agent_events as events
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import ReadableStore
 from agent_comms.coordination.errors import StaleFence
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.owned_turn import OwnedTurn
 from agent_comms.execution.queued_input import DeliveredInput
 from agent_comms.execution.turn_input_source import NoTurnAcceptance

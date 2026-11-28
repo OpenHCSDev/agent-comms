@@ -19,10 +19,7 @@ from agent_comms.cli_bridges.hook_requests import SkillRequest
 from agent_comms.cli_bridges.monitor import InspectSession, VerifySession
 from agent_comms.cli_bridges.session_watch import LiveWatch, SessionRefusedError, WatchClaim
 from agent_comms.cli_bridges.shared import Binding, Serve
-from agent_comms.execution.child_process import (
-    IdentityMismatchError,
-    ProcessIdentity,
-)
+from agent_comms.execution.process_identity import IdentityMismatchError, ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.root_runtime import RootRuntime
 from agent_comms.projects.checkouts import Checkout

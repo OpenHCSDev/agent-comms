@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import Platform, ProcessIdentity
+from agent_comms.execution.process_identity import ProcessPlatform, ProcessIdentity
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_proof import NativeInputProof
@@ -118,7 +118,7 @@ class SessionFiles:
             freed += path.lstat().st_size
             path.unlink()
         if self.session.parent.is_dir():
-            Platform.current().sync_directory(self.session.parent)
+            ProcessPlatform.current().sync_directory(self.session.parent)
         return freed
 
 
@@ -217,11 +217,11 @@ class NativeSessionFiles(NativeSessionIdentity, NativeTranscriptFiles, ObservedS
             for path in reversed(missing):
                 path.mkdir(mode=0o700, exist_ok=True)
                 cls.require_private_directory(path)
-                Platform.current().sync_directory(path.parent)
+                ProcessPlatform.current().sync_directory(path.parent)
             cls.require_private_directory(directory)
             parent = directory.parent
             while True:
-                Platform.current().sync_directory(parent)
+                ProcessPlatform.current().sync_directory(parent)
                 if parent == parent.parent:
                     break
                 try:

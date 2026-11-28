@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from agent_comms.errors import StaleAttemptError, UnresolvedAttemptError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.turn_failure import BackendFailed, FailedTurnResolution, FinalStopMissing
 from agent_comms.execution.turn_lease import FinishedTurn, StoredTurnRecord, TurnLeaseFence
 from agent_comms.nominal.field_codec import GoalId, TurnId

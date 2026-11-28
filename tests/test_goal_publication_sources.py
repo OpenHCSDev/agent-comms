@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from agent_comms.acp_extension import GoalChangedUpdate, decode_updates
 from agent_comms.cli_bridges.runtime_updates import ThreadOutput
 from agent_comms.comms import wire
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_drain import UnreadRegistry
 from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.execution.turn_phase import IdlePhase, ToolRunningPhase

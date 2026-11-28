@@ -54,16 +54,16 @@ from agent_comms.comms import Comms, client_wire, wire
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.service_passes import ServicePassStore
 from agent_comms.errors import UnexposedToolError
+from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.child_process import (
     GitChildren,
     HelperStart,
     OutlivesLauncherLifetime,
     OwnedGitOpening,
     Platform,
-    ProcessIdentity,
     SpawnedProcess,
-    join_retirement,
 )
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.forkserver_helper import ForkserverHelper
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms_hooks import ToolRefusedError

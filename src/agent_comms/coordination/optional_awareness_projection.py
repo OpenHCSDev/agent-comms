@@ -46,7 +46,7 @@ from agent_comms.coordination.tables.executions import ExecutionRecord
 from agent_comms.coordination.tables.participants import OwnerGenerations
 from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.context_provenance import ResourceProvenance, WireProvenance
 from agent_comms.execution.turn_context import ContextSegment, InstructionFile

@@ -11,7 +11,7 @@ from pydantic import JsonValue
 
 from agent_comms.comms import Comms, wire
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.launch_runtime import CallingThreadUnavailable
 from agent_comms.execution.thread_launch import ThreadLaunch

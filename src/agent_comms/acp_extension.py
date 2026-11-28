@@ -19,7 +19,7 @@ from agent_comms.execution.acp_failure import (
 )
 from agent_comms.execution.session_updates import AgentCommsUpdate, UpdateBatch
 from agent_comms.text_route_update import TextRouteUpdate
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.context_reading import ContextReading
 from agent_comms.execution.input_origin import InputOrigin, UnattributedInputOrigin
 from agent_comms.execution.native_output import NativeOutputScope

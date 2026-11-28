@@ -9,7 +9,7 @@ import pytest
 from agent_comms.comms import wire
 from agent_comms.coordination.errors import StaleFence
 from agent_comms.coordination.response import LiveResponseOwner
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.pi_vocabulary import HighThinkingLevel
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.turn_lease import NoTurnLease

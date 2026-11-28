@@ -21,7 +21,7 @@ from agent_comms.coordination.service_passes import (
     ServicePassStore,
 )
 from agent_comms.errors import RejectedEnforcementError, RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity, ResidentMemory
+from agent_comms.execution.process_identity import ProcessIdentity, ResidentMemory
 from agent_comms.execution.root_runtime import RootRuntimeStore
 from agent_comms.execution.turn_bound import LastTurns
 from agent_comms.execution.turn_digests import (

@@ -31,11 +31,8 @@ from nominal_refactor_advisor import audit
 
 import agent_comms
 from agent_comms.coordination import schema as coordination_schema
-from agent_comms.execution.child_process import (
-    ForkedProcessPool,
-    ProcessName,
-    SpawnedProcess,
-)
+from agent_comms.execution.child_process import ForkedProcessPool, SpawnedProcess
+from agent_comms.execution.process_identity import ProcessName
 from agent_comms.execution.launch_runtime import RestoredRuntime
 from agent_comms.installer.core_stamp import WheelStamp
 from agent_comms.installer.probes.carry import Carry

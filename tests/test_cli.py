@@ -33,7 +33,7 @@ from agent_comms.cli_verbs.start import StartCliCommand
 from agent_comms.cli_verbs.stop import StopCliCommand
 from agent_comms.comms import wire
 from agent_comms.errors import UnregisteredThreadError
-from agent_comms.execution.child_process import NoProcess, ProcessIdentity
+from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
 from agent_comms.execution.owner_lifecycle import OwnerStartResult
 from agent_comms.execution.pi_vocabulary import ServiceTier

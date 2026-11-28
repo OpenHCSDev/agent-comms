@@ -11,7 +11,7 @@ from agent_comms.cli_runtime import CliInvocation
 from agent_comms.comms import Comms, wire
 from agent_comms.errors import UnreceivedAnswerError
 from agent_comms.execution.check_root import CheckRoot
-from agent_comms.execution.child_process import NoProcess
+from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.execution.turn_item import (

@@ -10,7 +10,7 @@ from agent_comms.context_segments.wake_values import (
     WakeGoalContext,
     WakeWorkContext,
 )
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.goal_actions import (
     BlockedGoalAction,

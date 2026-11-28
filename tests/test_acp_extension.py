@@ -47,7 +47,7 @@ from agent_comms.execution.acp_failure import (
     InputFailedUpdate,
     RequestFailedUpdate,
 )
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.context_reading import UnmeasuredContext
 from agent_comms.execution.native_output import AssistantOutput, NativeRecordLocation
 from agent_comms.execution.native_record_file import PresentSessionCut

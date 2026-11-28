@@ -71,7 +71,7 @@ from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.diagnostics import record_terminal_failure
 from agent_comms.execution.launch_runtime import (
     InstalledSource,

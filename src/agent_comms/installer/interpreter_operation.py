@@ -22,7 +22,7 @@ from typing import ClassVar, cast
 
 from typing_extensions import TypeForm
 
-from agent_comms.execution.child_process import Platform
+from agent_comms.execution.process_identity import ProcessPlatform
 from agent_comms.execution.launch_root import started
 from agent_comms.installer.native_build_inputs import GitLaunch
 from agent_comms.installer.runtime_wire import CrossesRuntimes
@@ -92,7 +92,7 @@ class ProcessLauncherPhase(LauncherPhase):
         return LaunchedPhase(LauncherPhase)
 
     def started_at(self, now: float) -> float:
-        platform = Platform.current()
+        platform = ProcessPlatform.current()
         return platform.started_at(platform.identity(os.getpid()))
 
 

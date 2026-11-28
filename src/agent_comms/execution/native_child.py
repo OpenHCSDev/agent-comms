@@ -10,13 +10,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn, Self
 
-from agent_comms.execution.child_process import (
-    AttachedChild,
-    ChildOutcome,
-    NoProcess,
-    ProcessState,
-    join_retirement,
-)
+from agent_comms.execution.async_retirement import join_retirement
+from agent_comms.execution.child_process import AttachedChild, ChildOutcome
+from agent_comms.execution.process_identity import NoProcess, ProcessState
 from agent_comms.execution.launch_runtime import INHERITED_ENVIRONMENT
 from agent_comms.execution.native_attestation import NativeAttestation, PendingAttestation
 from agent_comms.execution.native_failures import NativePiUnavailable, NativeRequestFailure

@@ -29,7 +29,7 @@ from typing import ClassVar
 from agent_comms.comms import Comms
 from agent_comms.conversational_slop import ResponseContext, SlopVerdict, verify_all
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity, ProcessName
+from agent_comms.execution.process_identity import ProcessIdentity, ProcessName
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.provider_records import ParsedThinking
 from agent_comms.installer.active_route import resolve_comms_route

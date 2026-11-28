@@ -16,7 +16,7 @@ from agent_comms.cli_bridges.history import History
 from agent_comms.cli_verbs.cli_commands import ThreadDeleted
 from agent_comms.coordination.errors import CoordinationError
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import (
+from agent_comms.execution.process_identity import (
     NO_PROCESS,
     ProcessIdentity,
     ProcessState,

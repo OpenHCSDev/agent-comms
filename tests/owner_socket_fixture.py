@@ -16,10 +16,8 @@ from contextlib import asynccontextmanager
 import pytest
 
 from agent_comms.comms import Comms
-from agent_comms.execution.child_process import (
-    ProcessIdentity,
-    SpawnedProcess,
-)
+from agent_comms.execution.child_process import SpawnedProcess
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.storage.private_path import PrivateSocketRole

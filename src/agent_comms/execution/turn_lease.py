@@ -11,7 +11,7 @@ from typing import Annotated, ClassVar
 from pydantic import JsonValue
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity, ProcessState
+from agent_comms.execution.process_identity import ProcessIdentity, ProcessState
 from agent_comms.execution.reported_turn import NoReportedTurn, ReportedTurn, ReportedTurnState
 from agent_comms.execution.turn_phase import IdlePhase, PreparingPhase, TurnPhase
 from agent_comms.execution.turn_registry import TurnRegistry

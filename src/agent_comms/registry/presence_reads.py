@@ -2,7 +2,7 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
 
-from agent_comms.execution.child_process import ProcessIdentity, ProcessState
+from agent_comms.execution.process_identity import ProcessIdentity, ProcessState
 from agent_comms.registry.thread_identity import OwnerIdentity, ThreadIncarnation, ThreadRole
 
 

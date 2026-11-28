@@ -7,7 +7,8 @@ from contextlib import asynccontextmanager
 
 import pytest
 
-from agent_comms.execution.child_process import ChildRetirementFailed, ReadWork
+from agent_comms.execution.async_retirement import ChildRetirementFailed
+from agent_comms.execution.child_process import ReadWork
 
 
 class HeldFactory:

@@ -20,7 +20,7 @@ from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution import pi_events as pi
 from agent_comms.execution.context_reading import ContextUsage
-from agent_comms.execution.child_process import NoProcess, ProcessState
+from agent_comms.execution.process_identity import NoProcess, ProcessState
 from agent_comms.execution.controller import Controller
 from agent_comms.execution.goal_scheduler import GoalScheduler
 from agent_comms.execution.image_input import ImageInput

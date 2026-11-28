@@ -15,12 +15,8 @@ from pathlib import Path
 import pytest
 
 from agent_comms.comms import Comms
-from agent_comms.execution.child_process import (
-    NoResidentManager,
-    Platform,
-    ProcessIdentity,
-    ResidentManager,
-)
+from agent_comms.execution.child_process import NoResidentManager, Platform, ResidentManager
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.registry.thread_identity import ThreadIncarnation, ThreadIncarnationRecord
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.file_observation import FileRevision

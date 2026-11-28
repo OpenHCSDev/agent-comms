@@ -14,7 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
-from agent_comms.execution.child_process import ProcessIdentity, ResidentManager
+from agent_comms.execution.child_process import ResidentManager
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.systemd_unit import SystemdUnit
 from agent_comms.nominal.declared_family import DeclaredFamily

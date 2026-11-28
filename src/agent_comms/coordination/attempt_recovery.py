@@ -33,7 +33,7 @@ from agent_comms.coordination.tables.attempts import AttemptRecord
 from agent_comms.coordination.tables.executions import CurrentExecutions
 from agent_comms.coordination.tables.recovery import RecoveryAudit
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_record import FullNativeExecution, TriageNativeExecution

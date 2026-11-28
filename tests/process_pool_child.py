@@ -3,11 +3,8 @@ import os
 import sys
 from pathlib import Path
 
-from agent_comms.execution.child_process import (
-    ForkedProcessPool,
-    ProcessName,
-    SpawnedProcess,
-)
+from agent_comms.execution.child_process import ForkedProcessPool, SpawnedProcess
+from agent_comms.execution.process_identity import ProcessName
 from process_tree_fixture import TREE
 
 if __name__ == "__main__":

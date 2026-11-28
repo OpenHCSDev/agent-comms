@@ -12,7 +12,7 @@ import pytest
 from agent_comms import agent_events as events
 from agent_comms.coordination.errors import Refused
 from agent_comms.errors import UnresolvedAttemptError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.goal_turn_permit import NoLaunchPermit
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.owned_turn import TurnGoalAccount

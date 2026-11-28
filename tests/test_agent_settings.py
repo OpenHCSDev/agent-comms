@@ -15,7 +15,7 @@ from python_introspect.choices import declared_annotation_choices
 from python_introspect.jsonable import RegisteredClassChoices, registered_class_from_key
 
 from agent_comms.cli_verbs.new import NewThreadCliCommand
-from agent_comms.execution.child_process import NO_PROCESS, ProcessIdentity
+from agent_comms.execution.process_identity import NO_PROCESS, ProcessIdentity
 from agent_comms.execution.pi_vocabulary import (
     HighThinkingLevel,
     LowThinkingLevel,

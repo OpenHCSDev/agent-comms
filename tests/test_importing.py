@@ -44,7 +44,7 @@ from agent_comms.cli_bridges.opencode_protocol import OpenCodeStream, Session
 from agent_comms.cli_bridges.runtime_updates import FinishedItem, TurnEnded
 from agent_comms.comms import Comms
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import NO_PROCESS
+from agent_comms.execution.process_identity import NO_PROCESS
 from agent_comms.execution.imported_messages import (
     ImportedMessage,
     ImportedReply,

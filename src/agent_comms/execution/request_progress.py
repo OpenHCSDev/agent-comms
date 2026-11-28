@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.pi_wire import PiPayload
 from agent_comms.execution.turn_item import NativeTurnIdText
 from agent_comms.nominal import field_codec

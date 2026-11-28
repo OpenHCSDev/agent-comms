@@ -9,13 +9,12 @@ from pathlib import Path
 from typing import Annotated
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import (
+from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.process_identity import (
     NoProcess,
-    ObservedProcess,
     ProcessIdentity,
     ProcessState,
 )
-from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.messaging.recorded_bus import RecordedBus, RecordedBusIdentity
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import PathText, WireOmitDefault
@@ -95,12 +94,17 @@ class HostRetirement(FileStore, ABC):
     @abstractmethod
     def host_retired_once_ownerless(self) -> RootHost: ...
 
+    @abstractmethod
+    def stop_host(self, process: ProcessIdentity) -> None: ...
+
 
 class RootHost(DeclaredFamily, affix="RootHost"):
     def observed(self, root: Path) -> ProcessState:
         return NoProcess()
 
-    def retire(self, root: Path, ready: Callable[[ProcessIdentity], bool]) -> bool:
+    def retire(
+        self, root: Path, ready: Callable[[ProcessIdentity], bool], retirement: HostRetirement,
+    ) -> bool:
         return True
 
     def retired_through(self, store: HostRetirement) -> RootHost:
@@ -123,13 +127,15 @@ class RecordedRootHost(RootHost):
     process: ProcessIdentity
     bus: RecordedBus
 
-    def retire(self, root: Path, ready: Callable[[ProcessIdentity], bool]) -> bool:
+    def retire(
+        self, root: Path, ready: Callable[[ProcessIdentity], bool], retirement: HostRetirement,
+    ) -> bool:
         observed = self.observed(root)
         if observed.alive():
             process = observed.require()
             if not ready(process):
                 return False
-            ObservedProcess(process).stop_sync()
+            retirement.stop_host(process)
         return True
 
     def retired_through(self, store: HostRetirement) -> RootHost:

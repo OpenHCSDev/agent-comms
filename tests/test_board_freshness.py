@@ -12,10 +12,7 @@ import pytest
 
 from agent_comms.cli_bridges.codex_connection import CodexConnection
 from agent_comms.coordination.service_passes import ServicePassStore
-from agent_comms.execution.child_process import (
-    NoProcess,
-    ProcessIdentity,
-)
+from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.turn_digests import OrderEditCountReadings
 from agent_comms.messaging.messages import InfoKind, Message
 from agent_comms.messaging.revision_views import TeamBoardView
