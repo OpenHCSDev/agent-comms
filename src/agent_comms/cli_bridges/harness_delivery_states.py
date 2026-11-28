@@ -21,10 +21,10 @@ from agent_comms.coordination.assignment_states import AssignmentState
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.notification_progress import (
-    ConsumptionEvidence,
     ConsumingProgress,
     DeliveryProgress,
     HarnessConsumedProgress,
+    PassthroughConsumptionEvidence,
 )
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import TranscriptRecordId
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class MonitorEvidence(ConsumptionEvidence, DeclaredFamily):
+class MonitorEvidence(PassthroughConsumptionEvidence, DeclaredFamily):
     """Unsent and terminal observations cannot accept another delivery."""
 
     async def confirm(self, bridge: TranscriptConfirmsDelivery, delivery: HarnessDelivery,
@@ -51,9 +51,6 @@ class MonitorEvidence(ConsumptionEvidence, DeclaredFamily):
         """The outcome this observation proves, with the observation that proves it; one that
         proves nothing leaves the recorded outcome."""
         return recorded, self
-
-    def consumed_progress(self, progress: DeliveryProgress) -> DeliveryProgress:
-        return progress
 
     def claim_handoff(self, state: AssignmentState) -> tuple[type[AssignmentState], ...]:
         return state.harness_handoff()

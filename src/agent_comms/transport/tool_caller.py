@@ -119,8 +119,15 @@ class ToolCaller(ReadAuthority):
         return AgentOrigin()
 
 
+class NonDirectiveToolCaller(ToolCaller):
+    """A tool caller that imposes no directive requirement."""
+
+    def require_directive(self, comms: BusContext, body: str) -> None:
+        ...
+
+
 @dataclass(frozen=True)
-class NoThreadCaller(OperatorOutcomes, ToolCaller):
+class NoThreadCaller(OperatorOutcomes, NonDirectiveToolCaller):
     def history_viewer(self, named: str) -> DisplayViewer:
         """Omitted participant means an anonymous channel read, not an agent identity."""
         return FieldCodec.decode(DisplayViewer, named or None)
@@ -146,9 +153,6 @@ class NoThreadCaller(OperatorOutcomes, ToolCaller):
     def from_flag(self) -> tuple[str, ...]:
         return ()
 
-    def require_directive(self, comms: BusContext, body: str) -> None:
-        """A caller with no thread gives no directive."""
-
 
 @dataclass(frozen=True)
 class HumanCaller(NoThreadCaller):
@@ -159,7 +163,7 @@ class HumanCaller(NoThreadCaller):
 
 
 @dataclass(frozen=True)
-class ThreadCaller(ToolCaller):
+class ThreadCaller(NonDirectiveToolCaller):
     name: str
 
     def teammate(self) -> ThreadCaller:
@@ -213,9 +217,6 @@ class ThreadCaller(ToolCaller):
         """The thread this caller is, whoever it acts for: what is started for a caller is
         told to that caller."""
         return comms.registry.require(self.name).incarnation
-
-    def require_directive(self, comms: BusContext, body: str) -> None:
-        """A unit's or a script's send is a message, not a directive."""
 
 
 @dataclass(frozen=True)

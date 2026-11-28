@@ -905,6 +905,13 @@ class DatedStandingRule(StandingRule, declared_name=None):
         return self.began() >= after
 
 
+class SinceDatedStandingRule(DatedStandingRule, declared_name=None):
+    """A dated standing rule whose start timestamp is stored in self.since."""
+
+    def began(self) -> float:
+        return self.since
+
+
 @dataclass(frozen=True)
 class OwedAnswer(IndependentStandingRule, FamilyScan, declared_name=None):
     """A question or delivery awaiting the teammate; each member owns what clears it
@@ -1302,8 +1309,15 @@ class HeadReviewTimerUp(OrderHeadReviewCommands, ReviewTimerUp):
     """A timer with a current PR head offers only that order's accepted verdicts."""
 
 
+class DueAtDatedStandingRule(DatedStandingRule, declared_name=None):
+    """A dated standing rule whose start timestamp is stored in self.due_at."""
+
+    def began(self) -> float:
+        return self.due_at
+
+
 @dataclass(frozen=True)
-class DeliveredHeadReview(HeldOrderLine, DatedStandingRule):
+class DeliveredHeadReview(HeldOrderLine, DueAtDatedStandingRule):
     """A recorded delivery waits on a review of its current ready PR head."""
 
     repo: RepositoryName
@@ -1338,9 +1352,6 @@ class DeliveredHeadReview(HeldOrderLine, DatedStandingRule):
             )
         )
 
-    def began(self) -> float:
-        return self.due_at
-
     def subjects(self) -> tuple[HeartbeatSubject, ...]:
         return (*super().subjects(), HeadSubject(PullRequestHead(self.repo, self.pr, self.head)))
 
@@ -1351,7 +1362,12 @@ class DeliveredHeadReview(HeldOrderLine, DatedStandingRule):
 
 
 @dataclass(frozen=True)
-class UnreviewedHead(HeadLine, HeadReviewCommands, DatedStandingRule, declared_name=None):
+class UnreviewedHead(
+    HeadLine,
+    HeadReviewCommands,
+    DueAtDatedStandingRule,
+    declared_name=None,
+):
     """One ready head waiting too long for a decision; a reviewing mark is not one."""
     due_at: float
     seconds: ClassVar[int] = 10 * 60
@@ -1385,9 +1401,6 @@ class UnreviewedHead(HeadLine, HeadReviewCommands, DatedStandingRule, declared_n
     @abstractmethod
     def for_head(cls, request: PullRequestHead, due: float, todos: Sequence[Todo]) -> tuple[Self, ...]:
         return (cls(request=request, due_at=due),)
-
-    def began(self) -> float:
-        return self.due_at
 
     def line(self) -> str:
         return (f"JUDGE {self.request.repo.to_wire()}#{self.request.pr} {self.request.head[:9]} is sitting"
@@ -1601,7 +1614,7 @@ class ChurningPullRequest(IdlePullRequest):
 
 
 @dataclass(frozen=True)
-class HuntDue(ReasonedStandingRule, DatedStandingRule, FamilyScan):
+class HuntDue(ReasonedStandingRule, SinceDatedStandingRule, FamilyScan):
     """Its scan picks the located member when a hot file is known; the members share it."""
 
     since: float
@@ -1649,9 +1662,6 @@ class HuntDue(ReasonedStandingRule, DatedStandingRule, FamilyScan):
     def line(self) -> str:
         return ("HUNT nothing hot found in any held order's production source. so what's slow?"
                 " -> hunt it and order the fix this wake")
-
-    def began(self) -> float:
-        return self.since
 
 
 @dataclass(frozen=True)
@@ -1718,7 +1728,12 @@ class DirectiveUnacted(OwnerFlaggedStandingRule, OwedAnswer, DatedStandingRule):
 
 
 @dataclass(frozen=True)
-class ServicePassFailing(FailingPass, IndependentStandingRule, DatedStandingRule, FamilyScan):
+class ServicePassFailing(
+    FailingPass,
+    IndependentStandingRule,
+    SinceDatedStandingRule,
+    FamilyScan,
+):
     """A Core service watch whose newest pass failed; the connector's log reaches nobody."""
 
     watch: str
@@ -1735,9 +1750,6 @@ class ServicePassFailing(FailingPass, IndependentStandingRule, DatedStandingRule
         return tuple(cls(watch=watch, since=failed.since, error=failed.error,
                          failed_at=failed.failed_at)
                      for watch, failed in sorted(passes.failing.items()))
-
-    def began(self) -> float:
-        return self.since
 
     def line(self) -> str:
         return self.failure_line(self.watch)

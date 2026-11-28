@@ -175,7 +175,15 @@ class RecordedTranscript(TranscriptEvent):
     routing: Routing = NoTurnRouting()
 
 
-class TextTranscript(TranscriptEvent):
+class TextSizedTranscriptEvent(TranscriptEvent, declared_name=None):
+    """A transcript event whose text_size is the length of self.text."""
+
+    @property
+    def text_size(self) -> int:
+        return len(self.text)
+
+
+class TextTranscript(TextSizedTranscriptEvent, TranscriptEvent):
     text: str
 
     def activity_items(self) -> tuple[TranscriptEvent, ...]:
@@ -193,10 +201,6 @@ class TextTranscript(TranscriptEvent):
         return ContextTranscript(self.text, timestamp=self.timestamp, position=self.position)
 
     starts_activity = True
-
-    @property
-    def text_size(self) -> int:
-        return len(self.text)
 
 
 @dataclass(frozen=True)
@@ -501,7 +505,7 @@ class ToolStartTranscript(ToolTranscript):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ToolEndTranscript(ToolTranscript):
+class ToolEndTranscript(TextSizedTranscriptEvent, ToolTranscript):
     def sent_reports(self) -> tuple[SentTranscript, ...]:
         return self.sent_message.sent_reports()
 
@@ -516,10 +520,6 @@ class ToolEndTranscript(ToolTranscript):
     @property
     def result_parts(self):
         return self.parts_for(self.text, self.diff, self.sent_message)
-
-    @property
-    def text_size(self) -> int:
-        return len(self.text)
 
     def without_tool_result(self, tool_name: str) -> TranscriptEvent:
         """A tool never embeds a prior rendering of its own transcript read.

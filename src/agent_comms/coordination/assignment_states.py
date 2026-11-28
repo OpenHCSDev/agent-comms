@@ -341,7 +341,19 @@ class ChangedNotification:
         )
 
 
-class TriagePendingAssignment(PreengagementTarget, PendingNotification, AssignmentState):
+class BoundedTriageAssignment(AssignmentState, declared_name=None):
+    """An assignment state whose wake mode is BoundedTriageWake."""
+
+    @property
+    def mode(self):
+        return BoundedTriageWake()
+
+
+class TriagePendingAssignment(
+    PreengagementTarget,
+    PendingNotification,
+    BoundedTriageAssignment,
+):
     def wake_frame(self, source: Delivered, obligation: ResponseObligation | None) -> tuple[str, str]:
         if obligation is not None:
             raise IdentityConflict("bounded triage cannot inherit a response obligation")
@@ -353,10 +365,6 @@ class TriagePendingAssignment(PreengagementTarget, PendingNotification, Assignme
 
     def harness_ignore(self) -> tuple[type[AssignmentState], ...]:
         return (IgnoredAssignment,)
-
-    @property
-    def mode(self):
-        return BoundedTriageWake()
 
     @classmethod
     def successors(cls):
@@ -376,12 +384,13 @@ class FullPendingAssignment(PreengagementTarget, PendingNotification, Assignment
         return EngagedAssignment, DeferredAssignment, FailedAssignment
 
 
-class IgnoredAssignment(ChangedNotification, PreengagementTarget, Terminal, AssignmentState):
+class IgnoredAssignment(
+    ChangedNotification,
+    PreengagementTarget,
+    Terminal,
+    BoundedTriageAssignment,
+):
     notification_state = IgnoredProgress
-
-    @property
-    def mode(self):
-        return BoundedTriageWake()
 
     @property
     def verdict(self):

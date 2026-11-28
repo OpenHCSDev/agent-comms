@@ -24,12 +24,12 @@ from agent_comms.agent_backend import (
     RuntimeLocation,
 )
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.unstarted_runtime import ExternalTranscriptLocation
+from agent_comms.execution.unstarted_runtime import UnwrittenRuntimeLocation
 from agent_comms.nominal.field_codec import AcpSessionId
 
 
 @dataclass(frozen=True)
-class CliInboxRuntime(ExternalTranscriptLocation):
+class CliInboxRuntime(UnwrittenRuntimeLocation):
     """Runtime location for a CLI-inbox thread.
 
     ``path`` is empty for a pure CLI inbox, or holds a preserved native Pi session
@@ -45,9 +45,6 @@ class CliInboxRuntime(ExternalTranscriptLocation):
 
     def require_forkable(self) -> None:
         pass
-
-    def last_written(self) -> float:
-        return 0.0
 
     async def compact(self, operation):
         return FailedCompaction("A CLI-inbox thread compacts in its own CLI session.")

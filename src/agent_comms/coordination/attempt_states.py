@@ -281,13 +281,19 @@ class ModelStalledAttempt(LiveAttempt):
         )
 
 
-class AbortingAttempt(LiveAttempt):
+class RetryableFailureAttempt(LiveAttempt, declared_name=None):
+    """An attempt state that transitions to either retry or unsuccessful terminal."""
+
     @classmethod
     def successors(cls):
         return (
             UnsuccessfulTerminal,
             RetryingAttempt,
         )
+
+
+class AbortingAttempt(RetryableFailureAttempt):
+    pass
 
 
 class RetryingAttempt(LiveAttempt):
@@ -302,13 +308,8 @@ class RetryingAttempt(LiveAttempt):
         )
 
 
-class ProviderUnavailableAttempt(LiveAttempt):
-    @classmethod
-    def successors(cls):
-        return (
-            UnsuccessfulTerminal,
-            RetryingAttempt,
-        )
+class ProviderUnavailableAttempt(RetryableFailureAttempt):
+    pass
 
 
 class SucceededAttempt(TerminalAttempt):

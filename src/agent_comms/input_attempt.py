@@ -14,8 +14,8 @@ import agent_comms.execution.input_origin as input_origin
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.reported_turn import ReportedTurnState
 from agent_comms.messaging.notification_progress import (
-    ConsumptionEvidence,
     DeliveryProgress,
+    PassthroughConsumptionEvidence,
     ShownToModelProgress,
 )
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -99,7 +99,12 @@ class UnchangedInput(InputTransition):
 
 
 @dataclass(frozen=True)
-class InputAttempt(LifecycleCapability, ConsumptionEvidence, DeclaredFamily, affix="Input"):
+class InputAttempt(
+    LifecycleCapability,
+    PassthroughConsumptionEvidence,
+    DeclaredFamily,
+    affix="Input",
+):
     def counts_as_started(self) -> bool:
         return False
 
@@ -159,9 +164,6 @@ class InputAttempt(LifecycleCapability, ConsumptionEvidence, DeclaredFamily, aff
 
     def model_contexts(self) -> tuple[NativeContextProof, ...]:
         return ()
-
-    def consumed_progress(self, progress: DeliveryProgress) -> DeliveryProgress:
-        return progress
 
     def context_committed(
         self,

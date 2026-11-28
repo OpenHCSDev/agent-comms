@@ -8,13 +8,12 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_result import PresenceExcludedReply
 from agent_comms.execution.process_identity import NoProcess, ProcessState
 from agent_comms.execution.runtime_info import RuntimeInfo
 from agent_comms.messaging.pending_count_source import PendingCountSource
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
-    FieldCodec,
     JsonShapeFamily,
     JsonShapeMember,
     PresenceExclude,
@@ -83,7 +82,7 @@ class UncountedRead(InboxRead):
 
 
 @dataclass(frozen=True, slots=True)
-class ThreadRecord(CliResult):
+class ThreadRecord(PresenceExcludedReply):
     """A thread's wire record; every reader of one thread writes these fields from here."""
 
     thread: Annotated[Thread, WireInline()]
@@ -146,9 +145,6 @@ class ThreadRecord(CliResult):
             )
             for thread, goal in zip(threads, executions, strict=True)
         )
-
-    def to_wire(self) -> object:
-        return FieldCodec.project(self, PresenceExclude)
 
     def compact_text(self) -> str:
         bits = [f"{self.thread.name} [{self.status.declared_name}]"]

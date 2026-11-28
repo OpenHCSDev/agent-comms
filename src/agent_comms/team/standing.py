@@ -81,6 +81,7 @@ from agent_comms.team.standing_rules import (
     OwedAnswer,
     OwnerFlaggedStandingRule,
     ReasonedStandingRule,
+    SinceDatedStandingRule,
     StandingRule,
     UndatedStandingRule,
     UrgentStandingRule,
@@ -687,7 +688,12 @@ class WaitingUnownedWheelSpin(UnownedWheelSpin):
 
 
 @dataclass(frozen=True)
-class HeartbeatSilent(IndependentStandingRule, DatedStandingRule, FamilyScan, declared_name=None):
+class HeartbeatSilent(
+    IndependentStandingRule,
+    SinceDatedStandingRule,
+    FamilyScan,
+    declared_name=None,
+):
     """A missing or stale successful pass, independent of whether a DM needed sending."""
 
     seconds: ClassVar[float] = TeamPass.completion_ceiling()
@@ -720,9 +726,6 @@ class HeartbeatSilent(IndependentStandingRule, DatedStandingRule, FamilyScan, de
                     found.append(rule)
         return tuple(found)
 
-    def began(self) -> float:
-        return self.since
-
 
 @dataclass(frozen=True)
 class MissedHeartbeat(HeartbeatSilent):
@@ -744,7 +747,11 @@ class HeartbeatNotStarted(HeartbeatSilent):
 
 
 @dataclass(frozen=True)
-class InboxUnavailable(IndependentStandingRule, DatedStandingRule, declared_name=None):
+class InboxUnavailable(
+    IndependentStandingRule,
+    SinceDatedStandingRule,
+    declared_name=None,
+):
     """A thread nothing can reach: every message sent to it waits undelivered.
 
     Each member owns how its inbox reports the pause; the window and the date are shared.
@@ -767,9 +774,6 @@ class InboxUnavailable(IndependentStandingRule, DatedStandingRule, declared_name
             rule for rule in cls.paused(comms, snapshot=snapshot)
             if rule.since < now
         )
-
-    def began(self) -> float:
-        return self.since
 
 
 @dataclass(frozen=True)

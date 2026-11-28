@@ -32,3 +32,10 @@ class ExactTaskFact(DeclaredFamily, affix="TaskFact"):
 
     def for_owner(self, owner, registry) -> ExactTaskFact:
         return self
+
+
+class SingleSourceTaskFact(ExactTaskFact, declared_name=None):
+    """An exact task fact backed by a single wire source message."""
+
+    def wire_sources(self):
+        return (self.source,)

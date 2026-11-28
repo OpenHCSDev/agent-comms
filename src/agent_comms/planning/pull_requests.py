@@ -202,17 +202,21 @@ class RefusedCarryMergeBlock(MergeBlock):
         return "restore the repository's write access or drop it from the teammate's repos"
 
 
-@dataclass(frozen=True)
-class BehindMergeBlock(MergeBlock):
-    def what(self) -> str:
-        return 'BEHIND: head is behind its base'
+class QueueMergeBlock(MergeBlock, declared_name=None):
+    """A merge block whose remedy is to wait in or enter the merge queue."""
 
     def remedy(self) -> str:
         return 'queue'
 
 
 @dataclass(frozen=True)
-class WaitingMergeBlock(MergeBlock):
+class BehindMergeBlock(QueueMergeBlock):
+    def what(self) -> str:
+        return 'BEHIND: head is behind its base'
+
+
+@dataclass(frozen=True)
+class WaitingMergeBlock(QueueMergeBlock):
     """The grace period belongs to the cause, not to a second standing rule."""
     seconds: ClassVar[int] = 3 * 60
 
@@ -222,9 +226,6 @@ class WaitingMergeBlock(MergeBlock):
 
     def what(self) -> str:
         return 'required checks finished but the armed head has not merged'
-
-    def remedy(self) -> str:
-        return 'queue'
 
 
 @dataclass(frozen=True)

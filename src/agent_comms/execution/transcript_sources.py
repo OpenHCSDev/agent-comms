@@ -96,7 +96,16 @@ from agent_comms.transcript.transcript_events import (
 from agent_comms.transport.tool_declaration import ToolDeclaration
 
 
-class WireFrontier(DeclaredFamily, ResolvesSentReports, affix="WireFrontier"):
+class UnassignedSentReportResolver(ResolvesSentReports):
+    """A sent-report resolver for sources without sender assignment qualification."""
+
+    def resolve_sent(
+        self, messages: tuple[SentTranscript, ...],
+    ) -> tuple[SentTranscript | PublishedSentMessage, ...]:
+        return tuple(messages)
+
+
+class WireFrontier(DeclaredFamily, UnassignedSentReportResolver, affix="WireFrontier"):
     """The wire coordinate owns cursor construction, bounds and source authority."""
 
     sequence: int
@@ -121,11 +130,6 @@ class WireFrontier(DeclaredFamily, ResolvesSentReports, affix="WireFrontier"):
 
     def require_native(self) -> None:
         """An unassigned position carries only the native coordinate."""
-
-    def resolve_sent(
-        self, messages: tuple[SentTranscript, ...],
-    ) -> tuple[SentTranscript | PublishedSentMessage, ...]:
-        return tuple(messages)
 
 
 @dataclass(frozen=True)
@@ -398,7 +402,11 @@ class CapturedTranscriptAppend:
     events: tuple[TranscriptEvent, ...]
 
 
-class TranscriptSource(TranscriptHistorySource, ReadsPublishedMessages, ResolvesSentReports):
+class TranscriptSource(
+    TranscriptHistorySource,
+    ReadsPublishedMessages,
+    UnassignedSentReportResolver,
+):
     """Recorded items alone carry no assigned-wire or publication authority.
 
     Native and external stores supply their original records. An assigned
@@ -515,10 +523,6 @@ class TranscriptSource(TranscriptHistorySource, ReadsPublishedMessages, Resolves
 
     def sent_messages(self, references: Iterable[MessageReference]) -> dict[MessageReference, Message]:
         return {}
-
-    def resolve_sent(self, messages: tuple[SentTranscript, ...]):
-        """Records without a sender assignment cannot qualify Send reports."""
-        return tuple(messages)
 
     frontier = NoWireFrontier()
 
@@ -656,8 +660,15 @@ class TranscriptCursor(DeclaredFamily, affix="TranscriptCursor"):
         return self.at_offset(prefix.offset)
 
 
+class NoOpReadTranscriptCursor(TranscriptCursor, declared_name=None):
+    """A transcript cursor with no displayed messages to mark read."""
+
+    def mark_read(self, reads: MarksSourceRead[RecordsCut], viewer: str, runtime: TranscriptRuntime) -> None:
+        ...
+
+
 @dataclass(frozen=True, slots=True)
-class UnreadTranscriptCursor(TranscriptCursor):
+class UnreadTranscriptCursor(NoOpReadTranscriptCursor, TranscriptCursor):
     """No source has been read; this is not a source position or a read mark."""
 
     def contains(self, other: TranscriptCursor) -> bool:
@@ -696,9 +707,6 @@ class UnreadTranscriptCursor(TranscriptCursor):
 
     def with_frontier(self, frontier: WireFrontier) -> TranscriptCursor:
         return self
-
-    def mark_read(self, reads: MarksSourceRead[RecordsCut], viewer: str, runtime: TranscriptRuntime) -> None:
-        """Nothing has been drawn, so there is nothing to acknowledge."""
 
 
 class FileTranscriptCursor(TranscriptCursor, declared_name=None):

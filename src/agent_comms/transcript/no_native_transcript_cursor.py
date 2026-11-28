@@ -3,10 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 
 from agent_comms.agent_backend import RuntimeLocation
-from agent_comms.execution.transcript_cursor_reads import MarksSourceRead, TranscriptRuntime
-from agent_comms.execution.transcript_record_base import RecordsCut
 from agent_comms.execution.transcript_sources import (
     FileTranscriptCursor,
+    NoOpReadTranscriptCursor,
     NoWireFrontier,
     TranscriptCursor,
     WireFrontier,
@@ -15,7 +14,7 @@ from agent_comms.storage.file_observation import FileIdentity, MissingFile
 
 
 @dataclass(frozen=True, slots=True)
-class NoNativeTranscriptCursor(FileTranscriptCursor):
+class NoNativeTranscriptCursor(NoOpReadTranscriptCursor, FileTranscriptCursor):
     """A thread owns no native read mark, even while showing an inherited source."""
 
     source: RuntimeLocation = field(kw_only=True)
@@ -29,6 +28,3 @@ class NoNativeTranscriptCursor(FileTranscriptCursor):
 
     def with_frontier(self, frontier: WireFrontier) -> TranscriptCursor:
         return replace(self, wire=frontier)
-
-    def mark_read(self, reads: MarksSourceRead[RecordsCut], viewer: str, runtime: TranscriptRuntime) -> None:
-        """There is no painted native transcript to acknowledge."""

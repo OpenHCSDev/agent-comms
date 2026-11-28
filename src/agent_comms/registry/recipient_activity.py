@@ -51,9 +51,8 @@ class RecipientActivity(
         return displayed or notification.state.shown_when_offline()
 
 
-@dataclass(frozen=True)
-class OnlineRecipientActivity(RecipientActivity):
-    """An online recipient without a live native turn lease (for example an active CLI bridge)."""
+class NotifyingRecipientActivity(RecipientActivity, declared_name=None):
+    """A recipient activity state that displays assignment notifications."""
 
     def shows_notification(
         self, notification: AssignmentNotice[DeliveryProgress], *, displayed: bool,
@@ -62,18 +61,18 @@ class OnlineRecipientActivity(RecipientActivity):
 
 
 @dataclass(frozen=True)
-class RecordedRecipientActivity(RecipientActivity):
+class OnlineRecipientActivity(NotifyingRecipientActivity):
+    """An online recipient without a live native turn lease (for example an active CLI bridge)."""
+
+
+@dataclass(frozen=True)
+class RecordedRecipientActivity(NotifyingRecipientActivity):
     """Durable history supplies no current process, readiness or inbox check."""
 
     def displayed_recipient(self, notification, source, reads, document, snapshot) -> tuple[ThreadIncarnation, ...]:
         return reads.historical_displayed_recipient(
             source.message, notification.recipient_identity, snapshot, document=document
         )
-
-    def shows_notification(
-        self, notification: AssignmentNotice[DeliveryProgress], *, displayed: bool,
-    ) -> bool:
-        return True
 
 
 @dataclass(frozen=True)

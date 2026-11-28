@@ -43,7 +43,7 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.storage.typed_table import (
     LOCAL_TABLE_SOURCE,
-    SqlStorage,
+    ExplicitSqlStorage,
     TableSource,
     TextStorage,
     sql_literal,
@@ -80,14 +80,10 @@ class RecordedNativePosition(NativeInputPosition, JsonShapeMember):
         return self.value
 
 
-class NativeStageStorage(SqlStorage):
+class NativeStageStorage(ExplicitSqlStorage):
     """A nullable stage column keeps the execution family's generated name CHECK."""
 
     sql_type = "TEXT"
-
-    @classmethod
-    def accepts(cls, annotation: object) -> bool:
-        return False  # Declared on the column; a NativeColumn names no family itself.
 
     @classmethod
     def constraints(cls, column: str, annotation: object = None) -> tuple[str, ...]:
