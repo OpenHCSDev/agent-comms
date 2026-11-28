@@ -18,6 +18,7 @@ from agent_comms.errors import UnregisteredThreadError
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.transcript_routes import TranscriptRoutes
 from agent_comms.messaging.bus import Bus
+from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.messaging.channel_targets import CommandTarget, NamedTarget, ThreadTarget
 from agent_comms.messaging.channels import Channel
 from agent_comms.messaging.display_references import (
@@ -803,3 +804,11 @@ class HistoryArchive(SingleFileStore, CarriedDocument[tuple[HistorySource, ...]]
                           for thread in source.provenance.threads.values()
                           if senders.includes(thread, source.provenance))
         return tuple(result)
+
+
+class HistoricalBusReader(BusReader):
+    """Read-only bus access with its historical archive, independent of publication."""
+
+    def __init__(self, root: Path, registry):
+        super().__init__(root, registry)
+        self.history = HistoryArchive.at(self.bus.path.parent)

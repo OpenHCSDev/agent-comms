@@ -29,15 +29,12 @@ class BusResources(ActivitySource):
         yield self.bus.activity_clocks()
 
 
-class PublishedBus[Writes](BusResources):
-    """The live resources; historical clients add their own independent data."""
+class BusCatalog(BusResources):
+    """The live bus, read ledger, and channel catalog reads independent of publication."""
 
-    @abstractmethod
-    def __init__[Registry](self, root: Path, registry: Registry, publisher: type[Writes]) -> None: ...
+    __slots__ = ()
 
-    publisher: Writes
     _channels: ChannelCatalog
-
 
     def require_channel(self, target: str) -> Channel:
         return self.channel_in(self._channels.read_shared(), target)
@@ -51,3 +48,12 @@ class PublishedBus[Writes](BusResources):
     def channel_declarations(self):
         with self.opened_activity() as activity:
             return self._channels.read_shared().views(activity)
+
+
+class PublishedBus[Writes](BusCatalog):
+    """The live resources; historical clients add their own independent data."""
+
+    @abstractmethod
+    def __init__[Registry](self, root: Path, registry: Registry, publisher: type[Writes]) -> None: ...
+
+    publisher: Writes

@@ -8,6 +8,7 @@ import pytest
 
 from agent_comms.history_views import HistoryViews
 from agent_comms.messaging.message_bus import MessageBus
+from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.messaging.published_bus import PublishedBus
 from agent_comms.planning.goal_management import Goals
 from agent_comms.planning.goal_presentation import GoalExecutionControls, GoalSnapshot
@@ -50,7 +51,8 @@ def test_presentation_sources_are_actual_nominal_providers() -> None:
     goal_alias = get_type_hints(BusPresentation.__init__)["goals"]
     goal_source = get_origin(goal_alias)
     owner, snapshot_contract, registry_contract, activity_contract = get_args(goal_alias)
-    assert bus_source in MessageBus.__bases__
+    assert issubclass(MessageBus, bus_source)
+    assert bus_source in BusReader.__bases__
     assert issubclass(Goals, goal_source)
     assert goal_source in GoalSnapshotReader.__bases__
     assert not isabstract(MessageBus)
