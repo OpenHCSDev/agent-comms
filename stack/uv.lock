@@ -9,9 +9,11 @@ overrides = [
     { name = "metaclass-registry", git = "https://github.com/OpenHCSDev/metaclass-registry?branch=main" },
     { name = "nominal-refactor-advisor", git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main" },
     { name = "polystore", git = "https://github.com/OpenHCSDev/polystore?branch=main" },
+    { name = "pycodify", git = "https://github.com/OpenHCSDev/pycodify?branch=main" },
     { name = "python-introspect", git = "https://github.com/OpenHCSDev/python-introspect?branch=main" },
     { name = "textual", extras = ["syntax"], git = "https://github.com/OpenHCSDev/textual.git?branch=main" },
     { name = "ui-theme", git = "https://github.com/OpenHCSDev/ui-theme.git?branch=main" },
+    { name = "zmqruntime", git = "https://github.com/OpenHCSDev/ZMQRuntime.git?branch=main" },
 ]
 
 [[package]]
@@ -1522,11 +1524,7 @@ wheels = [
 [[package]]
 name = "pycodify"
 version = "0.2.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/21/e5/a6d7f8d724b41c1385941d72011a4c9e3a989b3f80e24a8a052b95956b1d/pycodify-0.2.1.tar.gz", hash = "sha256:872539cd676038525ee70b74ac6dfddfe1a310c8f756f444a32c05676c23f798", size = 29199, upload-time = "2026-10-12T07:20:24.628Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e0/14/bba29c6e8766fa1b6ba90e0ae83d58e78b073f1fbd04e20383823d933e9c/pycodify-0.2.1-py3-none-any.whl", hash = "sha256:b3286d925fed2ef4dc5e65cebdb7a2939e3a38a7ce07b4e705bdaa6fd47928bf", size = 12402, upload-time = "2026-10-12T07:20:23.722Z" },
-]
+source = { git = "https://github.com/OpenHCSDev/pycodify?branch=main#4495224c06fdd80fd410c28acb287027101f9fb2" }
 
 [[package]]
 name = "pyconify"
@@ -2685,7 +2683,7 @@ wheels = [
 [[package]]
 name = "zmqruntime"
 version = "0.6.6"
-source = { registry = "https://pypi.org/simple" }
+source = { git = "https://github.com/OpenHCSDev/ZMQRuntime.git?branch=main#687aa873388103ee91d0427e624ca7ad9576a886" }
 dependencies = [
     { name = "annotated-types" },
     { name = "metaclass-registry" },
@@ -2695,8 +2693,4 @@ dependencies = [
     { name = "python-introspect" },
     { name = "pyzmq" },
     { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/20/7e/e1c98ab8c240a912cc5abf4a9d4810020a448b09637f42b175a66b0cc9c8/zmqruntime-0.6.6.tar.gz", hash = "sha256:7d887e06bcac16de6da73dad3a0724ea1c7cfff0be63ed895b6704a7196a70be", size = 728548, upload-time = "2026-11-17T00:56:34.551Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/ea/1e/c0a609491b6b3cb0686bd80c7a41b6e2ece50a06dc293840045c8c8a4e1e/zmqruntime-0.6.6-py3-none-any.whl", hash = "sha256:8c9ab03a9ff4f6c1ca6f8a7ae54e4f48d36f8749a2fc5d1a7e54ff72b0c3a0eb", size = 99037, upload-time = "2026-11-17T00:56:32.838Z" },
 ]
