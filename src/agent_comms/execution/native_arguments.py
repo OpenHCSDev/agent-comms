@@ -9,10 +9,10 @@ import shlex
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from functools import reduce
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Self
 
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.execution.context_sizes import ContextSizes
@@ -20,7 +20,6 @@ from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ThinkingChoice, ThinkingLevel
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, SingleFieldValue, SubclassUnion
-from agent_comms.team.rule_deal import OffDealMode, UndealtRecord
 from agent_comms.transport.native_tool_mode import NativeToolMode
 
 if TYPE_CHECKING:
@@ -196,6 +195,13 @@ class ClientHost(TurnHost):
 TurnHost.here = ClientHost()
 
 
+class UndealtRuleDeal(ABC):
+    """A session's undealt rule-gate record, owning how it disables its own mode."""
+
+    @abstractmethod
+    def disabled(self) -> Self: ...
+
+
 class ModelProvider(DeclaredFamily, affix="Provider"):
     """Provider declarations own the native extensions and the action space their models
     require."""
@@ -222,7 +228,7 @@ class ModelProvider(DeclaredFamily, affix="Provider"):
         return mode
 
     @classmethod
-    def undealt(cls, record: UndealtRecord) -> UndealtRecord:
+    def undealt[Record: UndealtRuleDeal](cls, record: Record) -> Record:
         """The rule-gate settings a never-dealt thread on this provider starts from."""
         return record
 
@@ -329,11 +335,11 @@ class ClmLocalProvider(ModelProvider, declared_name="clm-local"):
         return ContextLanguageModelMode(owner)
 
     @classmethod
-    def undealt(cls, record: UndealtRecord) -> UndealtRecord:
+    def undealt[Record: UndealtRuleDeal](cls, record: Record) -> Record:
         """No papers, rules or audit by default (Tristan, 2026-11-20): the deal is context the
         checkpoint never saw and its window cannot hold, and its audit is not its protocol."""
 
-        return replace(record, mode=OffDealMode)
+        return record.disabled()
 
     # The conversations' recorded contexts and the slot's holder: durable state, outside the
     # bus root, which is carried between bus versions by its own roster.
