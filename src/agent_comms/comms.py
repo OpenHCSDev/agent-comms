@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from agent_comms.agent_backend import TurnInputAcknowledger
 from agent_comms.bus_context import BusContext
-from agent_comms.installer.harness_install import HarnessSession
+from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.config_option import ConfigurationCatalogs
 from agent_comms.execution.context_assembly import ContextAssembly

@@ -346,7 +346,7 @@ def test_cli_bridges_discovery_avoids_packaging():
             "-c",
             (
                 "import sys; "
-                "from agent_comms.installer.harness_install import HarnessSession; "
+                "from agent_comms.execution.harness_session import HarnessSession; "
                 "assert 'claude_bridge' in HarnessSession.__registry__; "
                 "assert 'packaging' not in sys.modules"
             ),

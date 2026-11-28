@@ -335,18 +335,3 @@ class OpenCodeHarness(InstalledHarness, declared_name="opencode"):
 
         merge_json(tui, add_plugin)
         return (tui,)
-
-
-class HarnessSession(DeclaredFamily, affix="History", discovery_package="agent_comms.cli_bridges"):
-    """A harness session's declared readers and bridges, selected by their capabilities.
-
-    The root sits beside its harnesses, below the coordinator tables, so a coordinator row
-    can name the bridge that made a delivery attempt by this declaration."""
-
-    harness: ClassVar[type[Harness]]
-
-
-class AntigravityAcpSession(HarnessSession, declared_name="antigravity_acp"):
-    """Native multiplexed Antigravity ACP runtime delivery acknowledgement identity."""
-
-    harness = AntigravityHarness

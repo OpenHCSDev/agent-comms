@@ -105,7 +105,7 @@ from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.delivers_input import DeliversInput
 from agent_comms.execution.launch_runtime import LaunchRuntime, RunningSource
 from agent_comms.execution.turn_item import NoSourceTurn, SourceTurn
-from agent_comms.installer.harness_install import HarnessSession
+from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.installer.refusals import UpgradeRefused
 from agent_comms.messaging.message_files import MessageFile

@@ -17,7 +17,7 @@ from agent_comms.coordination.assignment_store import AssignmentStore
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.session import NativeCapture, NativeCoordinationSession
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
-from agent_comms.installer.harness_install import HarnessSession
+from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.errors import (
     CommittedMessageError,
     RelationViolationError,
