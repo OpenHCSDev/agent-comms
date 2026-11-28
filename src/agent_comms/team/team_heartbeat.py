@@ -464,13 +464,20 @@ class TeamHeartbeat(
                     ),
                 ))
                 current = retained_huds.get(thread.incarnation)
-                if current is not None:
-                    changed_huds.append(replace(
+                open_pings = update.open_pings(actions)
+                stopped = update.stopped(snapshot)
+                changed_huds.append(
+                    replace(
                         current,
                         packets=(update,),
-                        open_pings=update.open_pings(actions),
-                        stopped=update.stopped(snapshot),
-                    ))
+                        open_pings=open_pings,
+                        stopped=stopped,
+                    )
+                    if current is not None
+                    else TeamHud.for_failure(
+                        thread.incarnation, update, open_pings, stopped
+                    )
+                )
                 publications.append((update, sections))
             self._retained_board = None
             TeamBoardPublicationStore.write_all(
