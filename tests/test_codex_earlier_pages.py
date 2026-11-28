@@ -6,7 +6,8 @@ from contextlib import suppress
 import pytest
 from aiohttp import web
 
-from agent_comms.cli_bridges.cli_protocol import WATCH_LINE
+from agent_comms.cli_bridges.cli_protocol import WatchLine
+from agent_comms.cli_bridges.wire_models import WireModel
 from agent_comms.cli_bridges.codex import CodexBridge, CodexOptions
 from agent_comms.cli_bridges.codex_protocol import BusClientId, BusInput, ItemsPage
 from agent_comms.cli_bridges.delivery_outcome import AcceptedOutcome
@@ -18,6 +19,8 @@ from agent_comms.execution.transcript_sources import EarlierThan, Through
 from agent_comms.messaging.messages import InfoKind, Message
 from agent_comms.nominal.field_codec import MessageId
 from agent_comms.projects.checkouts import Checkout
+
+WATCH_LINE = WireModel.adapter(WatchLine.declared_union())
 from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.transcript.external_transcript_rows import EarlierPage, ExternalItemRow
 from conftest import installed_comms
