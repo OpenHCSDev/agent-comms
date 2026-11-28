@@ -1385,7 +1385,7 @@ class PublishedSQLiteFile(SQLiteFile):
 
 
 
-class BusStoreFile(BusFile, SQLiteFile):
+class BusStoreFile(BusFile, PublishedSQLiteFile):
     """Bus database location usable by route and launcher modules without importing Bus."""
 
     __slots__ = ()
