@@ -1456,13 +1456,12 @@ for raw in sys.stdin:
 
 
 @pytest.mark.asyncio
-async def test_antigravity_acp_transitions_silent_post_reply_to_background_wait_and_recovers(
+async def test_antigravity_acp_holds_a_background_task_prompt_into_the_next_turn(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """When agy acp holds session/prompt open silently after final reply text (e.g. a forgotten
-    background task or stopped child), AntigravityAcpBackend must move out of ReplyingPhase into
-    BackgroundTaskWaitPhase and cancel/fail with ModelStalled once the stall budget expires."""
-    from agent_comms.execution.turn_failure import ModelStalled
+    """agy holds session/prompt open after the reply while a background task runs. Past the
+    hold budget the turn settles with its reply, nothing is cancelled (cancelling kills the
+    task), and the next turn continues the held prompt on the same session."""
     from agent_comms.execution.turn_phase import (
         BackgroundTaskWaitPhase,
         NativePhaseChanged,
@@ -1470,57 +1469,65 @@ async def test_antigravity_acp_transitions_silent_post_reply_to_background_wait_
     )
 
     cancel_marker = tmp_path / "cancelled.txt"
-    hung_bg_server = f"""
-import json, sys, threading, time, uuid
+    prompts_log = tmp_path / "prompts.txt"
+    held_bg_server = f"""
+import json, sys, uuid
 
 cancel_path = {str(cancel_marker)!r}
-cancelled = threading.Event()
+prompts_path = {str(prompts_log)!r}
+open_prompts = []
 
-def reader():
-    for raw in sys.stdin:
-        if not raw.strip():
-            continue
-        msg = json.loads(raw)
-        method = msg.get("method")
-        rid = msg.get("id")
-        params = msg.get("params") or {{}}
-        def send(payload):
-            sys.stdout.write(json.dumps(payload) + "\\n")
-            sys.stdout.flush()
-        if method == "initialize":
-            send({{"jsonrpc": "2.0", "id": rid, "result": {{"protocolVersion": 1}}}})
-        elif method in ("session/new", "session/resume"):
-            sid = params.get("sessionId") or str(uuid.uuid4())
-            send({{"jsonrpc": "2.0", "id": rid, "result": {{"sessionId": sid, "configOptions": []}}}})
-        elif method == "session/cancel":
-            with open(cancel_path, "w", encoding="utf-8") as fh:
-                fh.write("cancelled")
-            cancelled.set()
-        elif method == "session/prompt":
-            sid = params["sessionId"]
-            for update in (
-                {{"sessionUpdate": "tool_call", "toolCallId": "bg-1", "name": "run_command", "title": "run_command", "rawInput": {{"CommandLine": "sleep 999"}}}},
-                {{"sessionUpdate": "tool_call_update", "toolCallId": "bg-1", "name": "run_command", "status": "completed", "rawOutput": "Tool is running as a background task with task id: conv/task-999"}},
-                {{"sessionUpdate": "agent_message_chunk", "content": {{"type": "text", "text": "Reply already written"}}}},
-            ):
-                send({{"jsonrpc": "2.0", "method": "session/update", "params": {{"sessionId": sid, "update": update}}}})
-            # Hold session/prompt open silently, simulating a hung background task.
-        elif rid is not None:
-            send({{"jsonrpc": "2.0", "id": rid, "result": {{}}}})
+def send(payload):
+    sys.stdout.write(json.dumps(payload) + "\\n")
+    sys.stdout.flush()
 
-reader()
+def update(sid, body):
+    send({{"jsonrpc": "2.0", "method": "session/update", "params": {{"sessionId": sid, "update": body}}}})
+
+for raw in sys.stdin:
+    if not raw.strip():
+        continue
+    msg = json.loads(raw)
+    method = msg.get("method")
+    rid = msg.get("id")
+    params = msg.get("params") or {{}}
+    if method == "initialize":
+        send({{"jsonrpc": "2.0", "id": rid, "result": {{"protocolVersion": 1}}}})
+    elif method in ("session/new", "session/resume"):
+        sid = params.get("sessionId") or str(uuid.uuid4())
+        send({{"jsonrpc": "2.0", "id": rid, "result": {{"sessionId": sid, "configOptions": []}}}})
+    elif method == "session/cancel":
+        with open(cancel_path, "w", encoding="utf-8") as fh:
+            fh.write("cancelled")
+    elif method == "session/prompt":
+        sid = params["sessionId"]
+        open_prompts.append(rid)
+        with open(prompts_path, "a", encoding="utf-8") as fh:
+            fh.write(sid + "\\n")
+        if len(open_prompts) == 1:
+            update(sid, {{"sessionUpdate": "tool_call", "toolCallId": "bg-1", "name": "run_command", "title": "run_command", "rawInput": {{"CommandLine": "sleep 999"}}}})
+            update(sid, {{"sessionUpdate": "tool_call_update", "toolCallId": "bg-1", "name": "run_command", "status": "completed", "rawOutput": "Tool is running as a background task with task id: conv/task-999"}})
+            update(sid, {{"sessionUpdate": "agent_message_chunk", "content": {{"type": "text", "text": "Reply already written"}}}})
+            # Hold the prompt open while the background task runs.
+        else:
+            update(sid, {{"sessionUpdate": "agent_message_chunk", "content": {{"type": "text", "text": "Second reply"}}}})
+            for held in open_prompts:
+                send({{"jsonrpc": "2.0", "id": held, "result": {{"stopReason": "end_turn"}}}})
+            open_prompts.clear()
+    elif rid is not None:
+        send({{"jsonrpc": "2.0", "id": rid, "result": {{}}}})
 """
     monkeypatch.setattr(AntigravityAcpBackend, "REPLY_QUIET_SECONDS", 0.08)
-    monkeypatch.setattr(AntigravityAcpBackend, "POST_REPLY_STALL_SECONDS", 0.25)
+    monkeypatch.setattr(AntigravityAcpBackend, "POST_REPLY_HOLD_SECONDS", 0.25)
 
     class _FakeRunner:
         pass
 
     runner = _FakeRunner()
     process = AntigravityAcpPool.for_runner(
-        runner, command=(sys.executable, "-u", "-c", hung_bg_server),
+        runner, command=(sys.executable, "-u", "-c", held_bg_server),
     )
-    backend = AntigravityAcpBackend.for_worker(runner, AcpSessionId("hung-bg"))
+    backend = AntigravityAcpBackend.for_worker(runner, AcpSessionId("held-bg"))
 
     class _StartListener:
         started_events = (events.OriginalInputStarted(),)
@@ -1529,40 +1536,47 @@ reader()
             del native_id, text
             return True
 
-    delivery = SimpleNamespace(
-        worktree=str(tmp_path),
-        send_boundary=NO_SEND_BOUNDARY,
-        input_start=_StartListener(),
-        inbox=TurnInbox(),
-    )
+    def delivery():
+        return SimpleNamespace(
+            worktree=str(tmp_path),
+            send_boundary=NO_SEND_BOUNDARY,
+            input_start=_StartListener(),
+            inbox=TurnInbox(),
+        )
+
     loc = AntigravitySession.fresh_in(tmp_path)
     thread = NativeThread(
-        "agy-hung", frozenset(), Checkout(tmp_path),
+        "agy-held", frozenset(), Checkout(tmp_path),
         backend=AntigravityAcpBackend,
         model=DeclaredModel("antigravity/gemini-4-neon"),
         thinking_level=HighThinkingLevel,
         session_file=RegistrySessionLocation.from_path(loc.path, tmp_path),
     )
     try:
-        emitted = await asyncio.wait_for(
-            _collect_backend_events(backend, thread, "run bg task", delivery),
-            timeout=5.0,
+        first = await asyncio.wait_for(
+            _collect_backend_events(backend, thread, "run bg task", delivery()), timeout=5.0,
+        )
+        second = await asyncio.wait_for(
+            _collect_backend_events(backend, thread, "next goal turn", delivery()), timeout=5.0,
         )
     finally:
         await process.shutdown()
 
-    phases = [ev.phase for ev in emitted if isinstance(ev, NativePhaseChanged)]
+    phases = [ev.phase for ev in first if isinstance(ev, NativePhaseChanged)]
     assert any(isinstance(phase, ReplyingPhase) for phase in phases)
     bg_phases = [phase for phase in phases if isinstance(phase, BackgroundTaskWaitPhase)]
     assert bg_phases, f"Expected transition to BackgroundTaskWaitPhase, saw: {phases!r}"
     assert bg_phases[0].tasks == ("conv/task-999",)
     assert bg_phases[0].summary == "Waiting on background task (1)"
-    done_events = [ev for ev in emitted if isinstance(ev, events.Done)]
-    assert len(done_events) == 1
-    assert done_events[0].ok is False
-    assert isinstance(done_events[0].failure, ModelStalled)
-    assert "background task" in done_events[0].text
-    assert cancel_marker.is_file()
+    assert [(ev.ok, ev.text) for ev in first if isinstance(ev, events.Done)] == [
+        (True, "Reply already written")
+    ]
+    assert [(ev.ok, ev.text) for ev in second if isinstance(ev, events.Done)] == [
+        (True, "Second reply")
+    ]
+    assert not cancel_marker.exists()
+    sessions = prompts_log.read_text(encoding="utf-8").split()
+    assert len(sessions) == 2 and sessions[0] == sessions[1]
 
 
 async def _collect_backend_events(backend, thread, text, delivery):

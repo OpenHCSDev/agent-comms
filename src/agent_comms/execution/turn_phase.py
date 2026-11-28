@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, ClassVar, Self
 
@@ -27,6 +28,18 @@ class StallExempt:
 
     def model_progress(self) -> TurnPhase:
         return self
+
+
+class SilenceEndings[Ending](ABC):
+    """The endings a backend gives a stream silent past its phase's budget."""
+
+    @classmethod
+    @abstractmethod
+    def stalled(cls, message: str) -> Ending: ...
+
+    @classmethod
+    @abstractmethod
+    def held(cls) -> Ending: ...
 
 
 class NoModelWait:
@@ -162,6 +175,10 @@ class TurnPhase(DeclaredFamily, affix="Phase"):
     def stall_message(self, budget: float) -> str:
         return f"Model produced no RPC progress for {budget:g} seconds."
 
+    def silence_ending[Ending](self, budget: float, endings: type[SilenceEndings[Ending]]) -> Ending:
+        """How a stream silent past this phase's budget ends: a stall cancels the turn."""
+        return endings.stalled(self.stalled().stall_message(budget))
+
     def phase_effects(self, agents: AgentActivity, lease: TurnLeaseFence) -> None:
         agents.publish_phase()
 
@@ -254,10 +271,13 @@ class ReplyingPhase(ModelWaitPhase):
 
 @dataclass(frozen=True)
 class BackgroundTaskWaitPhase(StallExempt, Excursion):
-    """Reply text stopped streaming, but a background task still holds the ACP turn open."""
+    """Reply text stopped streaming, but a background task still holds the ACP turn open.
+
+    agy holds ``session/prompt`` open while the task runs and wakes the model when it
+    ends, so silence here is the model waiting, never a stall: past the budget the turn
+    ends with its reply and the next turn continues the held prompt."""
 
     tasks: tuple[str, ...] = ()
-    stall_reason = "background_task_no_progress"
     activity_state = ActivityState.WORKING
     label = "Waiting on background task"
 
@@ -273,11 +293,9 @@ class BackgroundTaskWaitPhase(StallExempt, Excursion):
         del model_wait
         return post_reply_wait
 
-    def stall_message(self, budget: float) -> str:
-        return (
-            f"Antigravity ACP turn produced no progress for {budget:g} seconds "
-            "while waiting on a background task."
-        )
+    def silence_ending[Ending](self, budget: float, endings: type[SilenceEndings[Ending]]) -> Ending:
+        del budget
+        return endings.held()
 
 
 class SettlingStatsPhase(NonFollowupTurnPhase):

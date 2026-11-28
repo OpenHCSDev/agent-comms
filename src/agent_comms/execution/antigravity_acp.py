@@ -551,7 +551,37 @@ def resolve_agy_binary() -> str:
     return "agy"
 
 
-class AcpLivePrompt:
+class AcpTurnPrompt(ABC):
+    """The ``session/prompt`` a backend's next turn continues: a held live prompt or none."""
+
+    @abstractmethod
+    async def continue_with(
+        self,
+        process: AntigravityAcpProcess,
+        session_id: AcpSessionId,
+        blocks: Sequence[Mapping[str, object]],
+    ) -> AcpLivePrompt: ...
+
+    @abstractmethod
+    def close(self) -> None: ...
+
+
+class NoLivePrompt(AcpTurnPrompt):
+    """No prompt outlived the previous turn; the next turn opens its own."""
+
+    async def continue_with(
+        self,
+        process: AntigravityAcpProcess,
+        session_id: AcpSessionId,
+        blocks: Sequence[Mapping[str, object]],
+    ) -> AcpLivePrompt:
+        return await process.open_prompt(session_id, blocks)
+
+    def close(self) -> None:
+        pass
+
+
+class AcpLivePrompt(AcpTurnPrompt):
     """One live ``session/prompt`` turn on ``agy acp`` supporting concurrent mid-turn steers."""
 
     def __init__(
@@ -565,6 +595,9 @@ class AcpLivePrompt:
         self._session_id = session_id
         self._queue = queue
         self._in_flight: set[Task[dict[str, JsonValue]]] = {initial_task}
+        # One read outlives each next_frames call: a turn that stops reading a held
+        # prompt never takes a frame with it.
+        self._reading: Task[AcpQueueItem] = asyncio.create_task(queue.get())
         self._last_stop_reason: str = ""
         self._finished = False
 
@@ -581,6 +614,17 @@ class AcpLivePrompt:
             name=f"antigravity-steer-{str(self._session_id)[:8]}",
         )
         self._in_flight.add(task)
+
+    async def continue_with(
+        self,
+        process: AntigravityAcpProcess,
+        session_id: AcpSessionId,
+        blocks: Sequence[Mapping[str, object]],
+    ) -> AcpLivePrompt:
+        """A prompt held open by agy past its reply takes the next turn's input as a steer."""
+        del process, session_id
+        self.steer(blocks)
+        return self
 
     def _drain_queued_nowait(self) -> list[AcpPromptFrame]:
         frames: list[AcpPromptFrame] = []
@@ -600,24 +644,21 @@ class AcpLivePrompt:
                 result = AcpPromptResultWire.model_validate(await task)
                 if result.stop_reason:
                     self._last_stop_reason = result.stop_reason
+            if self._reading.done():
+                frames = [*self._reading.result().frames(), *self._drain_queued_nowait()]
+                self._reading = asyncio.create_task(self._queue.get())
+                return tuple(frames)
             if not self._in_flight:
                 self._finished = True
+                self._reading.cancel()
                 queued = self._drain_queued_nowait()
                 queued.append(AcpResultFrame(self._last_stop_reason))
                 return tuple(queued)
-            if not self._queue.empty():
-                return tuple(self._drain_queued_nowait())
-            get_task: Task[AcpQueueItem] = asyncio.create_task(self._queue.get())
-            wait_set: set[Task[object]] = {*self._in_flight, get_task}
-            done, _ = await asyncio.wait(wait_set, return_when=asyncio.FIRST_COMPLETED)
-            if get_task in done:
-                return tuple(get_task.result().frames())
-            get_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await get_task
+            await asyncio.wait({*self._in_flight, self._reading}, return_when=asyncio.FIRST_COMPLETED)
 
     async def cancel_and_close(self) -> None:
         self._finished = True
+        self._reading.cancel()
         with suppress(AcpRpcError):
             await self._process.cancel(self._session_id)
         for task in list(self._in_flight):
@@ -632,6 +673,7 @@ class AcpLivePrompt:
 
     def close(self) -> None:
         self._finished = True
+        self._reading.cancel()
         self._process._session_queues.pop(self._session_id, None)
 
 
