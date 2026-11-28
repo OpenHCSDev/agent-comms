@@ -722,7 +722,7 @@ class ClaudeRecord(TaggedWire, HistoryRecord, affix=""):
         """What this record adds to the session's ledger; most records add nothing."""
 
 
-class AssistantBlock(TaggedWire, ABC, affix="", declared_name=None):
+class AssistantBlock(TaggedWire, affix="", declared_name=None):
 
     @classmethod
     def undeclared_tag(cls, tag: str) -> str:
@@ -877,7 +877,7 @@ class AssistantRecord(ClaudeRecord, TimedRecord, declared_name='assistant'):
                      for progress in block.subagent_progress(self))
 
 
-class ResultPart(TaggedWire, ABC, affix=""):
+class ResultPart(TaggedWire, affix=""):
 
     @abstractmethod
     def result_text(self) -> str: ...
@@ -902,7 +902,7 @@ class KindHeader(WireHeader):
     type: str = Field(alias='kind')
 
 
-class PromptOrigin(TaggedWire, ABC, affix=""):
+class PromptOrigin(TaggedWire, affix=""):
     """Who wrote a prompt. Only a person's prompt is shown live as input;
     another agent's message is conversation history the live view hides."""
     header = KindHeader
@@ -928,7 +928,7 @@ class PromptOrigin(TaggedWire, ABC, affix=""):
         return ()
 
 
-class Prompting(PromptOrigin, ABC, declared_name=None):
+class Prompting(PromptOrigin, declared_name=None):
     """An origin whose text is a request to the model."""
 
     def request(self, text: str) -> str:
@@ -1008,7 +1008,7 @@ class Originated(WireModel):
         return self.origin.delivered(self.prompt_text())
 
 
-class UserBlock(TaggedWire, ABC, affix=""):
+class UserBlock(TaggedWire, affix=""):
 
     def ends_turn(self) -> bool:
         return False
@@ -1188,7 +1188,7 @@ class UserMessage(ContentBlocks):
         return '\n'.join(text for block in self.content if (text := block.prompt_text()))
 
 
-class PromptRecord(ClaudeRecord, TimedRecord, ABC, declared_name=None):
+class PromptRecord(ClaudeRecord, TimedRecord, declared_name=None):
     """The first prompt after retirement owns the turn; promptId may be reused."""
 
     promptId: NativeTurnId
@@ -1270,7 +1270,7 @@ class SubtypeHeader(WireHeader):
     type: str = Field(alias='subtype')
 
 
-class SystemEvent(TaggedWire, ABC, affix=""):
+class SystemEvent(TaggedWire, affix=""):
     header = SubtypeHeader
 
     @classmethod
@@ -1413,7 +1413,7 @@ class SystemRecord(ClaudeRecord, declared_name='system'):
         return self.subtype.ends_turn()
 
 
-class MetadataRecord(ClaudeRecord, ABC, declared_name=None):
+class MetadataRecord(ClaudeRecord, declared_name=None):
     pass
 
 
@@ -1425,7 +1425,7 @@ class DataFlowRecords(MetadataRecord, declared_name="data-flow-records"):
     """The harness's own record of which tools moved data; no model input or turn boundary."""
 
 
-class AttachmentPayload(OpenWire, ABC, affix=""):
+class AttachmentPayload(OpenWire, affix=""):
 
     @abstractmethod
     def updates(self, record: TimedRecord, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]: ...

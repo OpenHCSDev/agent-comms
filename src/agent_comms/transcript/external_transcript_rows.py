@@ -176,10 +176,16 @@ class NoItems:
 
 
 @dataclass(frozen=True)
-class ExternalPageRow(TypedRow):
+class TranscriptItemRow:
+    """A transcript row keyed by thread, turn identifier, and item identifier."""
+
     thread: Annotated[ThreadLookup, Column(primary_key=True)]
     turn_id: Annotated[NativeTurnId, Column(primary_key=True)]
     item_id: Annotated[NativeItemId, Column(primary_key=True)]
+
+
+@dataclass(frozen=True)
+class ExternalPageRow(TranscriptItemRow, TypedRow):
     seq: int
     earlier: ExternalPage = field(default_factory=NoEarlierPage, kw_only=True)
 

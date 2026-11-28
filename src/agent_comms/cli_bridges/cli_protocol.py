@@ -131,7 +131,7 @@ class DeclaredMembers:
         return handler(family.declared_union())
 
 
-class OpenWire(TaggedWire, ABC, declared_name=None):
+class OpenWire(TaggedWire, declared_name=None):
     """A family whose source adds kinds freely: a tag it does not declare decodes as its
     member tagged 'foreign', which carries no conversation."""
 

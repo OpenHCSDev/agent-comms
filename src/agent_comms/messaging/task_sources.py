@@ -100,8 +100,19 @@ class OwnerRequestAttachment(TaskAttachment):
             goals.todos.record_directive(request, directive)
 
 
+class TaskRevisionSource:
+    """A task source that revises an earlier record and retains its root source."""
+
+    def revises_after(self, previous: messages.Message) -> bool:
+        return True
+
+
 @dataclass(frozen=True)
-class UserTaskSupersession(TaskAttachment, declared_name="user_supersession"):
+class UserTaskSupersession(
+    TaskRevisionSource,
+    TaskAttachment,
+    declared_name="user_supersession",
+):
     """The human's exact correction stays on its original enclosing messages.Message.
 
     This event retires a declared choice; it does not infer replacement valid
@@ -128,9 +139,6 @@ class UserTaskSupersession(TaskAttachment, declared_name="user_supersession"):
         if self.change.original not in originals:
             return None
         return self.root_source(message, originals)
-
-    def revises_after(self, previous: messages.Message) -> bool:
-        return True
 
     def require_publication(self, sender: str, registry: TaskRegistry[TaskOwner], original_source: MessageReferencesRead[messages.Message]) -> None:
         registry.require(sender).role.require_user(
@@ -291,7 +299,7 @@ class Subtask(ModelTaskDeclaration):
 
 
 @dataclass(frozen=True, kw_only=True)
-class HumanConstraintPin(ScopedTaskDeclaration):
+class HumanConstraintPin(TaskRevisionSource, ScopedTaskDeclaration):
     """Original human wording is referenced, never copied into a pin's body."""
     subject: MessageReference
     source_user: ThreadIncarnation
@@ -322,9 +330,6 @@ class HumanConstraintPin(ScopedTaskDeclaration):
     def require_user_revision(self, sender: str, registry: RegistryNames[ThreadIdentitySource]) -> None:
         if self.author.resolved(registry) != registry.require(sender).incarnation:
             raise RelationViolationError("A USER cannot revise another human's constraint")
-
-    def revises_after(self, previous: messages.Message) -> bool:
-        return True
 
     def lineage_reference(self, root: messages.Message) -> MessageReference:
         return self.subject

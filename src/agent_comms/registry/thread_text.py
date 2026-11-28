@@ -39,10 +39,11 @@ class TextChoice(ABC):
     def texts(self) -> tuple[str, ...]: ...
 
 
-class GivenText(SingleFieldValue, TextChoice):
-    """The given member: its declared ``text`` field is the whole wire value."""
+class RequiredTextChoice:
+    """A non-empty text selection that returns itself for fallback and requirement checks."""
 
     __slots__ = ()
+
     text: str
 
     def otherwise[Default](self, default: Default) -> str:
@@ -53,6 +54,12 @@ class GivenText(SingleFieldValue, TextChoice):
 
     def texts(self) -> tuple[str, ...]:
         return (self.text,)
+
+
+class GivenText(RequiredTextChoice, SingleFieldValue, TextChoice):
+    """The given member: its declared ``text`` field is the whole wire value."""
+
+    __slots__ = ()
 
 
 class DefaultWhenAbsent:

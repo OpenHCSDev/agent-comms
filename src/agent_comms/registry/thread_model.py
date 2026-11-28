@@ -30,7 +30,7 @@ from agent_comms.nominal.field_codec import (
     boundary_decoder,
     compile_decoder,
 )
-from agent_comms.registry.thread_text import AbsentText, TextChoice
+from agent_comms.registry.thread_text import AbsentText, RequiredTextChoice, TextChoice
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,11 +191,10 @@ class CliInboxSelection(ExternalField, WireValue, ModelSelection):
         return self.wire_value
 
 
-class NamedModel(ExternalField, WireValue, ModelSelection):
+class NamedModel(RequiredTextChoice, ExternalField, WireValue, ModelSelection):
     """Atomic model name value object (not a nested config dataclass for ObjectState)."""
 
     __slots__ = ("text",)
-    text: str
 
     def __init__(self, text: str) -> None:
         if type(text) is not str or not text.strip():
@@ -216,15 +215,6 @@ class NamedModel(ExternalField, WireValue, ModelSelection):
 
     def __str__(self) -> str:
         return self.text
-
-    def otherwise[Default](self, default: Default) -> str:
-        return self.text
-
-    def require(self, missing: str) -> str:
-        return self.text
-
-    def texts(self) -> tuple[str, ...]:
-        return (self.text,)
 
     def native(self, arguments: NativeArguments) -> NativeArguments:
         return arguments.with_model(self.text)

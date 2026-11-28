@@ -7,7 +7,7 @@ commands do not own coordination, backend or identity lifecycles.
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
@@ -98,12 +98,12 @@ from agent_comms.ui_model.observation import SubscribeTranscript
 from agent_comms.working_memory.working_memory_labels import ModelLabel
 
 
-class OwnedRead[Result: ToolResult = ToolResult](OwnerScopedRead[Result], ABC):
+class OwnedRead[Result: ToolResult = ToolResult](OwnerScopedRead[Result]):
     @abstractmethod
     async def owned(self, ctx: AttachedRuntimeRequestContext) -> Result: ...
 
 
-class OwnerLiveRead[Result: ToolResult = ToolResult](OwnedRead[Result], ABC):
+class OwnerLiveRead[Result: ToolResult = ToolResult](OwnedRead[Result]):
     """This subfamily has no answer without the selected live native owner."""
 
     def unavailable(self, comms: Comms, owner: ThreadIncarnation) -> Result:

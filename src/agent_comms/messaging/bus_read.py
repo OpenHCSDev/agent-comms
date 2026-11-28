@@ -1,10 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-from abc import (
-    ABC,
-    abstractmethod,
-)
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
@@ -60,7 +57,8 @@ class CapturesTranscriptPage(UiRead):
 
 
 class OwnerScopedRead[Result: ToolResult = ToolResult](
-    BusRead[Result], ThreadReadTool[Result], ABC,
+    BusRead[Result],
+    ThreadReadTool[Result],
 ):
     """The captured registration selects live evidence or the declared unavailable answer."""
 

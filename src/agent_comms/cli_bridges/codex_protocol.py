@@ -75,7 +75,7 @@ from agent_comms.transport.native_tools import FilePatchTool
 from agent_comms.transport.tool_declaration import ToolDeclaration
 
 
-class UserInput(TaggedWire, ABC, affix=""):
+class UserInput(TaggedWire, affix=""):
 
     @property
     @abstractmethod
@@ -258,7 +258,7 @@ class ResumeThread(RequestParams):
     excludeTurns: bool = True
 
 
-class ThreadStatus(TaggedWire, ABC, affix=""):
+class ThreadStatus(TaggedWire, affix=""):
     """What Codex says its thread is doing; the bridge reports it on attaching."""
 
     def update(self) -> RuntimeUpdate:
@@ -378,7 +378,7 @@ class RpcNotification(RpcReply):
 RPC_RESPONSE = WireModel.adapter(RpcSuccess | RpcRequestFailure | RpcConnectionFailure | RpcNotification)
 
 
-class Item(TaggedWire, ABC, affix=""):
+class Item(TaggedWire, affix=""):
     wire_tag: ClassVar[str]
 
     @classmethod
@@ -471,7 +471,7 @@ class UserItem(Item):
         return self.clientId.completed(self, turn_id, events)
 
 
-class ToolItem(ToolCallItem, Item, ABC):
+class ToolItem(ToolCallItem, Item):
     def accumulator(self, started_at: EventTime) -> ToolDraft:
         return ToolDraft(started_at, (self.call.started(self.id, started_at.recorded_at('Codex tool start')),))
 
@@ -531,7 +531,7 @@ class CommandItem(ToolItem):
         return self.status == 'completed' and self.exitCode == 0
 
 
-class ToolContentPart(TaggedWire, ABC, affix=""):
+class ToolContentPart(TaggedWire, affix=""):
 
     @property
     @abstractmethod
@@ -733,7 +733,7 @@ class WebSearchItem(ToolCallItem, Item):
         return ToolRunningPhase(tools=((self.call_id, f'Searching: {self.query}'),))
 
 
-class PatchChange(TaggedWire, ABC, affix=""):
+class PatchChange(TaggedWire, affix=""):
 
     @abstractmethod
     def patch(self, path: str, content: str) -> ToolDiff | NoToolDiff: ...
@@ -936,7 +936,7 @@ class TurnFinished(TranscriptNotification, declared_name='turn/completed'):
         return self.turn.finished()
 
 
-class ItemNotification(TranscriptNotification, ABC):
+class ItemNotification(TranscriptNotification):
     turnId: str
 
     @property
@@ -963,7 +963,7 @@ class Completed(ItemNotification, declared_name='item/completed'):
                          completedAtMs=self.completedAtMs).publication()
 
 
-class TextDelta(ItemNotification, ABC, declared_name=None):
+class TextDelta(ItemNotification, declared_name=None):
     item_id: NativeItemId = Field(alias='itemId')
     delta: str
     def section(self) -> int:

@@ -24,7 +24,12 @@ from pathlib import Path
 from typing import ClassVar
 
 from agent_comms.bus_context import BusContext
-from agent_comms.execution.child_process import OutlivesLauncherLifetime, Platform, SpawnedProcess
+from agent_comms.execution.child_process import (
+    ExitCodeSummary,
+    OutlivesLauncherLifetime,
+    Platform,
+    SpawnedProcess,
+)
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.messaging.channel_targets import ThreadTarget
@@ -64,12 +69,8 @@ class RunOutcome(DeclaredFamily, affix="Outcome"):
 
 
 @dataclass(frozen=True)
-class ExitedOutcome(RunOutcome):
-    code: int
-
-    @property
-    def summary(self) -> str:
-        return f"exited with code {self.code}"
+class ExitedOutcome(ExitCodeSummary, RunOutcome):
+    pass
 
 
 @dataclass(frozen=True)

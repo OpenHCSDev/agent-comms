@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from abc import ABC
 from dataclasses import (
     dataclass,
     field,
@@ -90,7 +89,7 @@ class RolloutItemHeader(WireHeader):
         return {'type': '/'.join(part for part in (value.get('type'), value.get('role')) if part)}
 
 
-class RolloutItem(OpenWire, ABC, affix=""):
+class RolloutItem(OpenWire, affix=""):
     header = RolloutItemHeader
 
     def updates(self, state: RolloutState, position: int, timestamp: float) -> tuple[RuntimeUpdate, ...]:
@@ -107,7 +106,7 @@ class ForeignItem(RolloutItem, declared_name='foreign'):
     """Reasoning, searches and other items that are not portable conversation."""
 
 
-class MessageItem(RolloutItem, ABC, declared_name=None):
+class MessageItem(RolloutItem, declared_name=None):
     content: list[ContentPart]
 
     @field_validator('content', mode='before')
@@ -135,7 +134,7 @@ class AssistantMessageItem(MessageItem, declared_name='message/assistant'):
         return (HiddenItem((AssistantTranscript(self.text, position=position, timestamp=timestamp),)),)
 
 
-class InstructionMessage(MessageItem, ABC, declared_name=None):
+class InstructionMessage(MessageItem, declared_name=None):
     """Instructions the source session ran under: kept as references to their bytes, never as
     messages, because they were that session's instructions and are not this thread's."""
 
