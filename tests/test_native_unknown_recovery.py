@@ -14,7 +14,8 @@ from pathlib import Path
 import pytest
 
 from agent_comms.cli_runtime import CliInvocation
-from agent_comms.cli_bridges.cli_protocol import WATCH_LINE, CoreError
+from agent_comms.cli_bridges.cli_protocol import CoreError, WatchLine
+from agent_comms.cli_bridges.wire_models import WireModel
 from agent_comms.comms import wire
 from agent_comms.coordination.attempt_recovery import RecoveryMonitorCapability, VerifiedOwnerLoss
 from agent_comms.coordination.coordinator import Coordination
@@ -246,7 +247,7 @@ def test_recover_owner_refuses_a_conflicting_input_identity(released_starting, c
     with pytest.raises(RecoveryBlocked) as blocked:
         RecoveryMonitorCapability.recover_owners(wire(released_starting).owners, (owner,))
     assert CliInvocation().invoke(["--root", str(released_starting), "start", "--name", "beta"], sys.stdout) == 1
-    assert WATCH_LINE.validate_json(capsys.readouterr().out) == CoreError.from_exception(blocked.value)
+    assert WireModel.adapter(WatchLine.declared_union()).validate_json(capsys.readouterr().out) == CoreError.from_exception(blocked.value)
     with Coordination(released_starting / "coordination.sqlite3") as store:
         assert store.get(execution_id) == before
         assert input_evidence(store) == inputs
