@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from objectstate import ScopeKey
+from objectstate import ObjectStateRegistry, ScopeKey
 from python_introspect.choices import declared_annotation_choices
 from python_introspect.jsonable import RegisteredClassChoices, registered_class_from_key
 
@@ -25,7 +25,14 @@ from agent_comms.execution.pi_vocabulary import (
 )
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.agent_settings import (
+    AgentSettings,
+    AgentSettingsConfig,
+    GlobalAgentSettings,
+    LazyCliInboxSettings,
+    LazyThreadSettings,
+    build_scoped_object_state,
+)
 from agent_comms.registry.agent_settings_store import AgentSettingsStore
 from agent_comms.registry.agent_settings_wire import (
     AgentOnlySettingsScope,
@@ -37,8 +44,21 @@ from agent_comms.registry.agent_settings_wire import (
     ThreadSettingsScope,
 )
 from agent_comms.registry.native_settings import NativeThreadDefaults
-from agent_comms.registry.thread_model import CliInboxThreadModel, DeclaredModel
-from agent_comms.registry.thread_settings import ContextEditPolicy
+from agent_comms.registry.thread_model import (
+    CliInboxThreadModel,
+    DeclaredModel,
+    ThreadModelField,
+    UndeclaredModel,
+)
+from agent_comms.registry.thread_settings import (
+    CliInboxSettings,
+    CliTransportMode,
+    CliWakePolicy,
+    ContextEditPolicy,
+    ThreadConfig,
+    ThreadSettings,
+)
+from agent_comms.registry.threads import ExternalThread, ForkThread, NativeThread, ServiceThread, SubagentThread
 from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.team.pi_rule_gate import PiThreadGate
 from agent_comms.team.rule_deal import (
@@ -58,20 +78,23 @@ from tests.conftest import ui_core_read
 
 def test_scope_keys_match_objectstate_scope_key_contract() -> None:
     cases = (
-        (GlobalSettingsScope(), ScopeKey("")),
-        (ProjectSettingsScope("agent-comms"), ScopeKey.of("project", "agent-comms")),
+        (GlobalSettingsScope(), ScopeKey(""), "Global"),
+        (ProjectSettingsScope("agent-comms"), ScopeKey.of("project", "agent-comms"), "Project agent-comms"),
         (
             ChannelSettingsScope("agent-comms", "#comms"),
             ScopeKey.of("project", "agent-comms", "channel", "#comms"),
+            "Channel #comms",
         ),
         (
             ThreadSettingsScope("agent-comms", "comms-a"),
             ScopeKey.of("project", "agent-comms", "thread", "comms-a"),
+            "Thread comms-a",
         ),
-        (AgentOnlySettingsScope("solo"), ScopeKey.of("agent", "solo")),
+        (AgentOnlySettingsScope("solo"), ScopeKey.of("agent", "solo"), "Agent solo"),
     )
-    for scope, expected_key in cases:
+    for scope, expected_key, expected_label in cases:
         assert scope.scope_id == str(expected_key)
+        assert scope.label == expected_label
         assert AgentSettingsScope.parse(scope.scope_id) == scope
 
     for bad in ("project", "project::", "project::a::unknown::b", "unknown::x", "::a"):
@@ -296,3 +319,116 @@ def test_declared_family_exposes_registry_key_for_registered_class_choices() -> 
     assert labelled["default (no override)"] is NoThinkingOverride
     assert labelled["high"] is HighThinkingLevel
     assert labelled["low"] is LowThinkingLevel
+
+    model_choices = declared_annotation_choices(ThreadModelField)
+    assert model_choices is not None
+    model_labelled = dict(model_choices.labelled_choices())
+    assert model_labelled["Default (no override)"] == UndeclaredModel()
+    assert model_labelled["CLI inbox"] == CliInboxThreadModel()
+    assert model_labelled[str(NativeThreadDefaults.model)] == NativeThreadDefaults.model
+    assert DeclaredModel("anthropic/claude-opus-4-6") in model_choices.choices()
+    assert "not-a-thread-model" not in model_choices.choices()
+
+
+def test_thread_subclasses_expose_inherited_config_dataclasses_and_objectstate_leaves(
+    tmp_path: Path,
+) -> None:
+    """NativeThread vs ExternalThread (CLI inbox) inherit ThreadConfig and bind cleanly to ObjectState."""
+    assert issubclass(ThreadSettings, ThreadConfig)
+    assert issubclass(CliInboxSettings, ThreadConfig)
+    assert NativeThread.config_type is ThreadSettings
+    assert ExternalThread.config_type is CliInboxSettings
+    assert NativeThread.tab_kind_label == "Native"
+    assert ExternalThread.tab_kind_label == "CLI Inbox"
+    assert SubagentThread.tab_kind_label == "Subagent"
+    assert ForkThread.tab_kind_label == "Fork"
+    assert ServiceThread.tab_kind_label == "Service"
+
+    native = NativeThread(
+        "pi-worker",
+        frozenset(),
+        Checkout(tmp_path),
+        model=DeclaredModel("openai/gpt-5.4"),
+        thinking_level=LowThinkingLevel,
+        service_tier=ServiceTier.PRIORITY,
+    )
+    cli = ExternalThread(
+        "claude-worker",
+        frozenset(),
+        Checkout(tmp_path),
+        model=DeclaredModel("anthropic/claude-opus-4-6"),
+    )
+    assert isinstance(native.thread_config(), ThreadSettings)
+    assert native.thread_config().model == DeclaredModel("openai/gpt-5.4")
+    assert native.thread_config().thinking_level is LowThinkingLevel
+    assert isinstance(cli.thread_config(), CliInboxSettings)
+    assert cli.thread_config().model == DeclaredModel("anthropic/claude-opus-4-6")
+    assert cli.thread_config().wake_policy is CliWakePolicy.IMMEDIATE
+    assert cli.thread_config().transport is CliTransportMode.ZMQ_IPC
+
+    ObjectStateRegistry.clear()
+    try:
+        # Atomic ThreadModel values stay leaves in ObjectState (never descending into thread.model.text).
+        global_state = build_scoped_object_state(GlobalSettingsScope())
+        ObjectStateRegistry.register(global_state)
+        assert "thread.model" in global_state.parameters
+        assert "thread.model.text" not in global_state.parameters
+        assert "cli_inbox.wake_policy" in global_state.parameters
+        assert "cli_inbox.transport" in global_state.parameters
+        assert "rule_gate.mode" in global_state.parameters
+
+        # Recursive lazy AgentSettingsConfig holds LazyThreadSettings / LazyCliInboxSettings.
+        lazy_root = AgentSettingsConfig()
+        assert isinstance(lazy_root.thread, LazyThreadSettings)
+        assert isinstance(lazy_root.cli_inbox, LazyCliInboxSettings)
+
+        project_state = build_scoped_object_state(
+            ProjectSettingsScope("agent-comms"),
+            overrides={
+                "thread.thinking_level": "low",
+                "cli_inbox.wake_policy": "coalesced",
+                "cli_inbox.transport": "zmq_tcp",
+            },
+            parent_state=global_state,
+        )
+        ObjectStateRegistry.register(project_state)
+        native_state = build_scoped_object_state(
+            ThreadSettingsScope("agent-comms", "pi-worker"),
+            overrides={"service_tier": "priority"},
+            parent_state=project_state,
+            config_type=NativeThread.config_type,
+        )
+        ObjectStateRegistry.register(native_state)
+        cli_state = build_scoped_object_state(
+            ThreadSettingsScope("agent-comms", "claude-worker"),
+            overrides={"wake_policy": "manual"},
+            parent_state=project_state,
+            config_type=ExternalThread.config_type,
+        )
+        ObjectStateRegistry.register(cli_state)
+        assert native_state.get_current_values()["service_tier"] is ServiceTier.PRIORITY
+        assert native_state.parameters["thinking_level"] is None
+        assert native_state.get_resolved_value("thinking_level") is LowThinkingLevel
+        assert native_state.get_provenance("thinking_level") == (
+            "project::agent-comms",
+            ThreadSettings,
+        )
+        assert cli_state.get_current_values()["wake_policy"] is CliWakePolicy.MANUAL
+        assert cli_state.parameters["transport"] is None
+        assert cli_state.get_resolved_value("transport") is CliTransportMode.ZMQ_TCP
+        assert cli_state.get_provenance("transport") == (
+            "project::agent-comms",
+            CliInboxSettings,
+        )
+    finally:
+        ObjectStateRegistry.clear()
+
+    # CLI inbox settings persist and cascade through AgentSettingsStore like thread/rule_gate.
+    settings = AgentSettings.at(tmp_path)
+    settings.update_scope(
+        ProjectSettingsScope("agent-comms"),
+        {"cli_inbox.wake_policy": "coalesced", "cli_inbox.transport": "zmq_tcp"},
+    )
+    resolved = settings.resolve(ThreadSettingsScope("agent-comms", "claude-worker"))
+    assert resolved.values.cli_inbox.wake_policy is CliWakePolicy.COALESCED
+    assert resolved.values.cli_inbox.transport is CliTransportMode.ZMQ_TCP

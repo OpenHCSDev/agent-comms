@@ -107,11 +107,13 @@ from agent_comms.registry.thread_presentation import (
 )
 from agent_comms.registry.thread_reads import ThreadCheckoutSource, ThreadOwnerSource
 from agent_comms.registry.thread_settings import (
+    CliInboxSettings,
     ContextEditPolicy,
     ContextEditSetting,
     ModelSetting,
     ServiceTierSetting,
     ThinkingSetting,
+    ThreadConfig,
     ThreadSettings,
 )
 from agent_comms.registry.thread_status import ServiceThreadStatus, ThreadStatus
@@ -295,11 +297,12 @@ class ModelChoice(NextTurnSetting, SubclassUnion, ModelSelection, affix="Model")
     ) -> None: ...
 
 
-@dataclass(frozen=True, slots=True)
 class ChosenModel(NamedModel, ModelChoice):
-    def __post_init__(self) -> None:
+    __slots__ = ()
+
+    def __init__(self, text: str) -> None:
         """A choice the owner cannot launch is refused here, not at the next wake."""
-        NamedModel.__post_init__(self)
+        super().__init__(text)
         SelectedModel.decode(self.text)
 
     def configured(self, thread: Thread) -> Thread:
@@ -331,9 +334,10 @@ class ChosenModel(NamedModel, ModelChoice):
         )
 
 
-@dataclass(frozen=True, slots=True)
 class CliInboxModelChoice(CliInboxSelection, ModelChoice):
     """Selecting CLI inbox switches a native Pi thread onto a CLI inbox without losing identity."""
+
+    __slots__ = ()
 
     def configured(self, thread: Thread) -> Thread:
         return replace(thread, model=CliInboxThreadModel())
@@ -353,8 +357,9 @@ class CliInboxModelChoice(CliInboxSelection, ModelChoice):
         await owner.switch_to_cli_inbox(thread)
 
 
-@dataclass(frozen=True, slots=True)
 class KeptModel(UnselectedModel, KeptSetting, ModelChoice):
+    __slots__ = ()
+
     def apply_to_thread(
         self, threads: ThreadConfigurationTarget, original: Thread, configuration: NextTurnConfiguration,
     ) -> Thread:
@@ -1070,6 +1075,16 @@ class Thread(
         """Settle answered remote deliveries when an external thread replies."""
         pass
 
+    config_type: ClassVar[type[ThreadConfig]] = ThreadConfig
+    tab_kind_label: ClassVar[str] = "Thread"
+
+    def thread_config(self) -> ThreadConfig:
+        """Concrete inherited config dataclass owned by this thread kind."""
+        return ThreadConfig(
+            model=self.model,
+            context_edit_policy=self.context_edit_policy,
+        )
+
     def join_forking_caller(self, join_child: Callable[[], None]) -> None:
         """How a connector ForkingCaller binds onto this already-registered thread."""
         del join_child
@@ -1081,6 +1096,16 @@ class Thread(
 class NativeThread(Thread):
     __slots__ = ()
     required_refusal = "This participant checks its CLI inbox; it has no native prompt transport."
+    config_type: ClassVar[type[ThreadConfig]] = ThreadSettings
+    tab_kind_label: ClassVar[str] = "Native"
+
+    def thread_config(self) -> ThreadSettings:
+        return ThreadSettings(
+            model=self.model,
+            thinking_level=self.thinking_level,
+            service_tier=self.service_tier,
+            context_edit_policy=self.context_edit_policy,
+        )
 
     def native_command_available(self, command: type[ThreadCommandAvailability],
                                  status: ThreadStatus) -> bool:
@@ -1124,9 +1149,17 @@ class NativeThread(Thread):
 class ExternalThread(Thread):
     __slots__ = ()
     required_refusal = "Only an external CLI can publish a bridge process."
+    config_type: ClassVar[type[ThreadConfig]] = CliInboxSettings
+    tab_kind_label: ClassVar[str] = "CLI Inbox"
     backend: Annotated[
         type[AgentBackend], WireOmitDefault(), RegistrationPolicy(InheritThreadBackend)
     ] = CliInboxBackend
+
+    def thread_config(self) -> CliInboxSettings:
+        return CliInboxSettings(
+            model=self.model,
+            context_edit_policy=self.context_edit_policy,
+        )
 
     def external_command_available(self, command: type[ThreadCommandAvailability],
                                    status: ThreadStatus) -> bool:
@@ -1221,6 +1254,7 @@ class ServiceThread(NoChannelInbox, Thread):
     """A platform publisher has neither a prompt executor nor a CLI bridge."""
 
     __slots__ = ()
+    tab_kind_label: ClassVar[str] = "Service"
 
     def registered_status(self, requested: ThreadStatus) -> ThreadStatus:
         return ServiceThreadStatus()
@@ -1233,6 +1267,7 @@ class SubagentThread(ExternalThread, declared_name="subagent_execution"):
 
     __slots__ = ()
     required_refusal = "This thread is not a declared subagent."
+    tab_kind_label: ClassVar[str] = "Subagent"
 
     def serving_its_own_session(self) -> ExternalThread:
         """A child works inside its parent's turn and never binds a process of its own, so one
@@ -1286,6 +1321,7 @@ class ForkThread(NoChannelInbox, SubagentThread, declared_name="fork_execution")
 
     __slots__ = ()
     required_refusal = "This thread is not a declared teammate fork."
+    tab_kind_label: ClassVar[str] = "Fork"
 
     def forks(self) -> tuple[Thread, ...]:
         return (self,)

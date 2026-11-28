@@ -5,7 +5,7 @@ from typing import ClassVar
 
 from agent_comms.execution.pi_vocabulary import HighThinkingLevel, ThinkingLevelField
 from agent_comms.registry.cli_options import JsonFlagRecord
-from agent_comms.registry.thread_model import DeclaredModel
+from agent_comms.registry.thread_model import DeclaredModel, ThreadModelChoices
 from agent_comms.registry.thread_settings import ThreadSettings
 
 
@@ -16,3 +16,8 @@ class NativeThreadDefaults(ThreadSettings, JsonFlagRecord):
     value_flag: ClassVar[str] = "--native-settings"
     model: DeclaredModel = DeclaredModel("openai-codex/gpt-6.1-sol")
     thinking_level: ThinkingLevelField = HighThinkingLevel
+
+
+ThreadModelChoices.register_source(
+    lambda: ((str(NativeThreadDefaults.model), NativeThreadDefaults.model),)
+)

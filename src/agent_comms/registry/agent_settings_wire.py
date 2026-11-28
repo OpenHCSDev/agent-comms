@@ -40,6 +40,12 @@ class AgentSettingsScope(ABC):
     @abstractmethod
     def scope_id(self) -> str: ...
 
+    @property
+    @abstractmethod
+    def label(self) -> str:
+        """Plain-English display label for this scope."""
+        ...
+
     def ancestry(self, *, channel: str = "") -> tuple[AgentSettingsScope, ...]:
         """Ordered scopes from global root down to this scope (inclusive)."""
         del channel
@@ -88,6 +94,10 @@ class GlobalSettingsScope(AgentSettingsScope):
     def scope_id(self) -> str:
         return ""
 
+    @property
+    def label(self) -> str:
+        return "Global"
+
     def ancestry(self, *, channel: str = "") -> tuple[AgentSettingsScope, ...]:
         del channel
         return (self,)
@@ -114,6 +124,10 @@ class ProjectSettingsScope(AgentSettingsScope):
     def scope_id(self) -> str:
         return self.separator.join(("project", self.project))
 
+    @property
+    def label(self) -> str:
+        return f"Project {self.project}"
+
 
 @dataclass(frozen=True, slots=True)
 class ChannelSettingsScope(AgentSettingsScope):
@@ -129,6 +143,10 @@ class ChannelSettingsScope(AgentSettingsScope):
     @property
     def scope_id(self) -> str:
         return self.separator.join(("project", self.project, "channel", self.channel))
+
+    @property
+    def label(self) -> str:
+        return f"Channel {self.channel}"
 
     def ancestry(self, *, channel: str = "") -> tuple[AgentSettingsScope, ...]:
         del channel
@@ -160,6 +178,10 @@ class ThreadSettingsScope(ThreadOwnedScope):
     def scope_id(self) -> str:
         return self.separator.join(("project", self.project, "thread", self.thread))
 
+    @property
+    def label(self) -> str:
+        return f"Thread {self.thread}"
+
     def ancestry(self, *, channel: str = "") -> tuple[AgentSettingsScope, ...]:
         layers: list[AgentSettingsScope] = [
             GlobalSettingsScope(),
@@ -186,6 +208,10 @@ class AgentOnlySettingsScope(ThreadOwnedScope):
     @property
     def scope_id(self) -> str:
         return self.separator.join(("agent", self.thread))
+
+    @property
+    def label(self) -> str:
+        return f"Agent {self.thread}"
 
     def renamed_thread(self, old_name: str, new_name: str) -> AgentSettingsScope:
         return AgentOnlySettingsScope(new_name) if self.thread == old_name else self

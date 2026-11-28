@@ -10,7 +10,7 @@ from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ServiceTier,
 from agent_comms.nominal.configuration_record import ConfigurationRecord
 from agent_comms.nominal.field_codec import Catalog, Description, RegistrationPolicy
 from agent_comms.nominal.registration_inheritance import InheritApplied, InheritPrevious
-from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
+from agent_comms.registry.thread_model import ThreadModelField, UndeclaredModel
 
 
 class ConfigurationSlot(Catalog):
@@ -47,13 +47,44 @@ class ContextEditPolicy(StrEnum):
         return {"CLM_CONTEXT_EDIT_POLICY": self.value}
 
 
+class CliWakePolicy(StrEnum):
+    """How incoming bus messages wake an external CLI-inbox session."""
+
+    IMMEDIATE = "immediate"
+    COALESCED = "coalesced"
+    MANUAL = "manual"
+
+
+class CliTransportMode(StrEnum):
+    """Shared transport layer used between an external CLI bridge and the comms server."""
+
+    ZMQ_IPC = "zmq_ipc"
+    ZMQ_TCP = "zmq_tcp"
+    DIRECT_SOCKET = "direct_socket"
+
+
 @dataclass(frozen=True)
-class ThreadSettings(ConfigurationRecord):
+class ThreadConfig(ConfigurationRecord):
+    """Shared base configuration inherited by every thread execution kind."""
+
     model: Annotated[
-        ThreadModel, ConfigurationSlot(ModelSetting), FieldLabel("Model"),
+        ThreadModelField, ConfigurationSlot(ModelSetting), FieldLabel("Model"),
         Description("Model for this thread; a running turn switches at its next model call"),
         RegistrationPolicy(InheritApplied),
     ] = field(default_factory=UndeclaredModel)
+    context_edit_policy: Annotated[
+        ContextEditPolicy,
+        ConfigurationSlot(ContextEditSetting),
+        FieldLabel("Context edits"),
+        Description("Whether every agent turn must apply an accepted live-context edit"),
+        RegistrationPolicy(InheritPrevious),
+    ] = field(default=ContextEditPolicy.OPTIONAL, kw_only=True)
+
+
+@dataclass(frozen=True)
+class ThreadSettings(ThreadConfig):
+    """Native Pi / managed-runtime thread configuration inheriting ``ThreadConfig``."""
+
     thinking_level: Annotated[
         ThinkingLevelField, ConfigurationSlot(ThinkingSetting), FieldLabel("Thinking level"),
         Description("Thinking level for this thread; a running turn switches at its next model call"),
@@ -64,10 +95,21 @@ class ThreadSettings(ConfigurationRecord):
         Description("Provider request service tier, applied from this thread's next turn"),
         RegistrationPolicy(InheritPrevious),
     ] = field(default_factory=ServiceTier.default, kw_only=True)
-    context_edit_policy: Annotated[
-        ContextEditPolicy,
-        ConfigurationSlot(ContextEditSetting),
-        FieldLabel("Context edits"),
-        Description("Whether every agent turn must apply an accepted live-context edit"),
+
+
+@dataclass(frozen=True)
+class CliInboxSettings(ThreadConfig):
+    """External CLI-inbox thread configuration (Claude, Codex, OpenCode) inheriting ``ThreadConfig``."""
+
+    wake_policy: Annotated[
+        CliWakePolicy,
+        FieldLabel("Wake policy"),
+        Description("How incoming bus messages wake this external CLI session"),
         RegistrationPolicy(InheritPrevious),
-    ] = field(default=ContextEditPolicy.OPTIONAL, kw_only=True)
+    ] = field(default=CliWakePolicy.IMMEDIATE, kw_only=True)
+    transport: Annotated[
+        CliTransportMode,
+        FieldLabel("CLI transport"),
+        Description("Transport layer connecting this CLI session to the comms server"),
+        RegistrationPolicy(InheritPrevious),
+    ] = field(default=CliTransportMode.ZMQ_IPC, kw_only=True)
