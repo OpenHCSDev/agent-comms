@@ -268,6 +268,10 @@ class ThreadConfigurationTarget(Protocol):
         self, original: Thread, configuration: NextTurnConfiguration,
     ) -> Thread: ...
 
+    def fork_for_model_switch(
+        self, original: Thread, configuration: NextTurnConfiguration,
+    ) -> NativeThread: ...
+
     def switch_to_cli_inbox(self, name: str) -> ExternalThread: ...
 
     def switch_to_native(self, name: str) -> NativeThread: ...
@@ -1061,6 +1065,8 @@ class Thread(
     def apply_chosen_model(
         self, threads: ThreadConfigurationTarget, configuration: NextTurnConfiguration,
     ) -> Thread:
+        if configuration.model.crosses_provider_from(self.model):
+            return threads.fork_for_model_switch(self, configuration)
         return threads.set_thread_configuration(self, configuration)
 
     def apply_kept_model(
@@ -1182,6 +1188,8 @@ class ExternalThread(Thread):
     def apply_chosen_model(
         self, threads: ThreadConfigurationTarget, configuration: NextTurnConfiguration,
     ) -> Thread:
+        if configuration.model.crosses_provider_from(self.model):
+            return threads.fork_for_model_switch(self, configuration)
         native = threads.switch_to_native(self.name)
         return threads.set_thread_configuration(native, configuration)
 

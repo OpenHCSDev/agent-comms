@@ -5,6 +5,7 @@ from abc import (
     abstractmethod,
 )
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
@@ -32,6 +33,16 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.registry.thread_text import AbsentText, TextChoice
 
 
+@dataclass(frozen=True, slots=True)
+class ProviderCatalogChoice:
+    """One model choice declared by a ``ModelProvider`` or registered catalog source."""
+
+    value: str
+    name: str
+    description: str | None = None
+    provider: str = ""
+
+
 class ModelSelection(TextChoice):
     """A model's spelling and native arguments, shared by saved values and requests."""
 
@@ -47,6 +58,81 @@ class ModelSelection(TextChoice):
 
     @abstractmethod
     def native(self, arguments: NativeArguments) -> NativeArguments: ...
+
+    def provider_name(self) -> str | None:
+        """Normalized provider identifier for a provider-qualified model, or ``None``."""
+        return None
+
+    def crosses_provider_from(self, current: ModelSelection) -> bool:
+        """True when both selections declare concrete providers and those providers differ."""
+        current_provider = current.provider_name()
+        target_provider = self.provider_name()
+        return (
+            current_provider is not None
+            and target_provider is not None
+            and current_provider != target_provider
+        )
+
+    @classmethod
+    def crosses_provider_values(cls, current_wire: str, target_wire: str) -> bool:
+        """Decide whether switching from ``current_wire`` to ``target_wire`` crosses providers."""
+        if (
+            not current_wire
+            or not target_wire
+            or current_wire == CliInboxSelection.wire_value
+            or target_wire == CliInboxSelection.wire_value
+            or "/" not in current_wire
+            or "/" not in target_wire
+        ):
+            return False
+        return (
+            SelectedModel.decode(current_wire).provider
+            != SelectedModel.decode(target_wire).provider
+        )
+
+    @classmethod
+    def provider_catalog_choices(cls) -> tuple[ProviderCatalogChoice, ...]:
+        """Generic provider-driven model catalog across every declared ``ModelProvider``."""
+        seen: dict[str, ProviderCatalogChoice] = {}
+        for source in ThreadModelChoices._sources:
+            for label, model in source():
+                wire = model.to_wire() if isinstance(model, WireValue) else str(model)
+                if not wire:
+                    continue
+                seen.setdefault(
+                    wire,
+                    ProviderCatalogChoice(
+                        value=wire,
+                        name=label,
+                        description=None,
+                        provider=model.provider_name() or "",
+                    ),
+                )
+        for provider in ModelProvider.members_with(ModelProvider):
+            provider_name = provider.declared_name
+            if not provider_name:
+                continue
+            for model_id, display_label, description in provider.catalog_models():
+                qualified = f"{provider_name}/{model_id}"
+                seen.setdefault(
+                    qualified,
+                    ProviderCatalogChoice(
+                        value=qualified,
+                        name=display_label,
+                        description=description,
+                        provider=provider_name,
+                    ),
+                )
+        seen.setdefault(
+            CliInboxSelection.wire_value,
+            ProviderCatalogChoice(
+                value=CliInboxSelection.wire_value,
+                name=CliInboxSelection.choice_label,
+                description=CliInboxSelection.choice_description,
+                provider="",
+            ),
+        )
+        return tuple(seen.values())
 
 
 class CliInboxSelection(ExternalField, WireValue, ModelSelection):
@@ -142,6 +228,11 @@ class NamedModel(ExternalField, WireValue, ModelSelection):
 
     def native(self, arguments: NativeArguments) -> NativeArguments:
         return arguments.with_model(self.text)
+
+    def provider_name(self) -> str | None:
+        if "/" not in self.text:
+            return None
+        return SelectedModel.decode(self.text).provider
 
     @classmethod
     def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:

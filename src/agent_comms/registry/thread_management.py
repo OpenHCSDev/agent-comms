@@ -564,6 +564,59 @@ class ThreadManagement(BusThreads):
         ThreadCatalog.publish(updated, self.root)
         return updated
 
+    def fork_for_model_switch(
+        self, original: Thread, configuration: NextTurnConfiguration,
+    ) -> NativeThread:
+        """Convert a cross-provider model switch into a forked child thread.
+
+        Preserves the parent thread's original provider, model, and session file
+        untouched, while declaring a forked child ``NativeThread`` carrying
+        ``ForkedParent(original.name)``, inherited child tags, the target provider's
+        backend, and a fresh session location.
+        """
+        if not original.independent_threads():
+            raise RelationViolationError(
+                f"Thread {original.name!r} is a subagent; only independent threads can fork "
+                "on cross-provider model switch."
+            )
+        target_provider = configuration.model.provider_name()
+        if target_provider is None:
+            raise ValueError(
+                "Cross-provider model fork requires a provider-qualified model selection."
+            )
+        base_slug = RegistryNames.thread_slug(f"{original.name}-{target_provider}")
+        with self.registry.store.editing() as edit:
+            current = edit.document.require(original.name)
+            if current.incarnation != original.incarnation:
+                raise RelationViolationError(
+                    f"Thread {original.name!r} changed while forking for model switch."
+                )
+            fork_name = base_slug
+            suffix = 2
+            while fork_name in edit.document:
+                fork_name = f"{base_slug}-{suffix}"
+                suffix += 1
+            seed = NativeThread(
+                name=fork_name,
+                tags=DeclaredTag.for_child(current.tags),
+                worktree=current.worktree,
+                parent=ForkedParent(current.name),
+                model=UndeclaredModel(),
+                thinking_level=current.thinking_level,
+                service_tier=current.service_tier,
+                context_edit_policy=current.context_edit_policy,
+            )
+            configured = configuration.configured(seed)
+            fresh = configured.backend.new_location(self.root, configured.worktree.path)
+            saved = RegistrySessionLocation.from_path(fresh.read_key, self.root)
+            child = replace(configured, session_file=saved)
+            self.registry.require_declaration_available(child, StoppedThreadStatus())
+            forked = NativeThread.stored(
+                self.registry._declare_in(edit, child, StoppedThreadStatus())
+            )
+        ThreadCatalog.publish(forked, self.root)
+        return forked
+
     def native_launch_arguments(
         self, thread: Thread, arguments: NativeArguments, package: Path,
     ) -> tuple[str, ...]:
