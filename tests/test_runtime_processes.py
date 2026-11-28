@@ -6,12 +6,9 @@ import sys
 from contextlib import ExitStack
 from pathlib import Path
 
-from agent_comms.execution.child_process import (
-    Platform,
-    ProcessIdentity,
-    SpawnedProcess,
-)
+from agent_comms.execution.child_process import SpawnedProcess
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.process_identity import ProcessIdentity, ProcessPlatform
 from agent_comms.execution.runtime_processes import (
     RuntimeProcesses,
     RuntimeProcessOutcome,
@@ -63,7 +60,7 @@ def test_runtime_process_family(tmp_path, monkeypatch):
         assert outcome.process == ProcessIdentity.capture(children[0].pid)
         assert outcome.process.prefix == old.prefix
         assert outcome.process.application.process == ProcessIdentity.capture(os.getpid())
-        assert outcome.process.application.name == Platform.current().process_name(os.getpid())
+        assert outcome.process.application.name == ProcessPlatform.current().process_name(os.getpid())
         # Resolving the interpreter would collapse both runtimes onto the shared Python.
         assert old.interpreter.resolve() == target.interpreter.resolve()
         assert str(children[0].pid) in outcome.line()
@@ -87,7 +84,7 @@ def test_runtime_process_family(tmp_path, monkeypatch):
         raise PermissionError("process command line denied")
 
     with monkeypatch.context() as denied:
-        denied.setattr(type(Platform.current()), "arguments", denied_arguments)
+        denied.setattr(type(ProcessPlatform.current()), "arguments", denied_arguments)
         (unknown,) = RuntimeProcesses.observe(target, proc).outcomes
     assert isinstance(unknown, UnreadableRuntimeProcess)
     assert unknown.pid == os.getpid()

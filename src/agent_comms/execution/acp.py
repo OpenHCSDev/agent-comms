@@ -68,7 +68,7 @@ from agent_comms.coordination.working_memory_worker import AnnotationWorker
 from agent_comms.execution import manual_compaction_bridge
 from agent_comms.execution.acp_failure import NativeTurnError
 from agent_comms.execution.acp_request_consumer import AcpRequestConsumer
-from agent_comms.execution.child_process import ProcessName
+from agent_comms.execution.process_identity import ProcessName
 from agent_comms.execution.controller import (
     ACP_PERMISSION_TIMEOUT_SECONDS,
     CancelledOutcome,

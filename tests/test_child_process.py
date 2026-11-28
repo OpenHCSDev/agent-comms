@@ -16,27 +16,29 @@ from pathlib import Path
 import pytest
 
 import agent_comms
+from agent_comms.execution.async_retirement import ChildRetirementFailed
 from agent_comms.execution.child_process import (
-    STOP_GRACE_SECONDS,
     AttachedChild,
     BoundedRun,
     ChildOutcome,
-    ChildRetirementFailed,
     DetachedExitOutcome,
     DiesWithLauncherLifetime,
     ExitedOutcome,
     FailedToStartOutcome,
     ForcedStopOutcome,
-    GroupMember,
-    IdentityMismatchError,
     ObservedProcess,
     ParentLifeline,
     Platform,
-    ProcessIdentity,
     ResidentManager,
     SpawnedProcess,
     SynchronousProcess,
     TimedOutOutcome,
+)
+from agent_comms.execution.process_identity import (
+    STOP_GRACE_SECONDS,
+    GroupMember,
+    IdentityMismatchError,
+    ProcessIdentity,
 )
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.native_build_inputs import ConfiguredChildStdio, DetachedChildStdio

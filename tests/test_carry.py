@@ -19,7 +19,7 @@ from agent_comms.cli_verbs.cli_command import TargetBatchResult
 from agent_comms.cli_verbs.stop import StopCliCommand
 from agent_comms.comms import wire
 from agent_comms.coordination.coordinator import Coordination
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.launch_runtime import LaunchRuntime, RestoredRuntime
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary

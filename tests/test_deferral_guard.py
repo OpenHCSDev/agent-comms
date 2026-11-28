@@ -17,7 +17,7 @@ from agent_comms.cli_bridges.hook_deferral import FutureOrder, Later, NextTick, 
 from agent_comms.cli_bridges.hook_requests import HookReply, StopRequest
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.comms import Comms
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.turn_item import (
     NativeItemId,
     NativeTurnId,

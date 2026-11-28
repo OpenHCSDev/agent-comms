@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from agent_comms.coordination.participant_store import ParticipantStore
 from agent_comms.coordination.session import CoordinationSession
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessRestart
+from agent_comms.execution.process_identity import ProcessRestart
 from agent_comms.planning.goals import GoalDeclaration, NoGoal
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_status import ThreadStatus

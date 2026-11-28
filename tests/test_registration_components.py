@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.messaging.routing import NoTurnRouting
 from agent_comms.messaging.snapshot_slices import ThreadSlice
 from agent_comms.nominal.field_codec import FieldCodec, TurnId

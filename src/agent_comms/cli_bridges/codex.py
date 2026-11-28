@@ -49,7 +49,7 @@ from agent_comms.cli_bridges.shared import (
     Watch,
     run_bridge,
 )
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.host_services.codex_inbox import CodexInboxService
 from agent_comms.messaging.messages import Message

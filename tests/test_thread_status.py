@@ -13,7 +13,7 @@ from agent_comms.cli_verbs.tools import ToolsCliCommand
 from agent_comms.comms import wire
 from agent_comms.coordination.errors import StaleRevision
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
-from agent_comms.execution.child_process import NoProcess, ProcessIdentity
+from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.pi_vocabulary import ServiceTier
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.nominal.field_codec import FieldCodec

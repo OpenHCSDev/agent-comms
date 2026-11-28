@@ -11,7 +11,7 @@ from pathlib import Path
 
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity, ProportionalMemory, ResidentMemory
+from agent_comms.execution.process_identity import ProcessIdentity, ProportionalMemory, ResidentMemory
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 from agent_comms.registry.registry_document import RegistryEntry
 from agent_comms.registry.registry_store import RegistryReadCounts

@@ -19,7 +19,7 @@ from agent_comms.coordination.database import CoordinationStore, ReadableStore
 from agent_comms.coordination.errors import StaleFence
 from agent_comms.coordination.private_runtime_schema import PrivateCoordinatorTable
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import NoProcess, Platform
+from agent_comms.execution.process_identity import NoProcess, ProcessPlatform
 from agent_comms.execution.input_ingress import InputAuthorityCut, InputRegistryStore
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.session_file import RegistrySessionLocation
@@ -466,7 +466,7 @@ class RegistryStore(
         destination.mkdir(mode=0o700, parents=True, exist_ok=True)
         with self.guarded_read():
             self.copy_file(self.path, copied.path)
-            Platform.current().sync_file(copied.path)
+            ProcessPlatform.current().sync_file(copied.path)
         copied.rows.withdraw_namespace()
         copied.mark_historical()
         return copied.read_revision()

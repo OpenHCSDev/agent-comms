@@ -16,7 +16,7 @@ from agent_comms.agent_events import ToolStart
 from agent_comms.comms import wire
 from agent_comms.coordination.session import NativeCapture
 from agent_comms.execution.channel_coding_tools import CodingToolSocket
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.pi_events import ToolExecutionEnd, ToolExecutionStart
 from agent_comms.execution.provider_records import (
     ReportedText,

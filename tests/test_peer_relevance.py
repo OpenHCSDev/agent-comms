@@ -8,7 +8,7 @@ import pytest
 from agent_comms.context_segments.awareness import AwarenessSegment
 from agent_comms.context_segments.partner_activity import PartnerActivitySegment
 from agent_comms.context_segments.relationships import RelationshipsSegment
-from agent_comms.execution.child_process import NoProcess
+from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.turn_context import (
     CoordinationSegment,
     NextContextTurn,

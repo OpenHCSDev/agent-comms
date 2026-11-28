@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.messaging.bus import ClaimRecord
 from agent_comms.messaging.envelope_claim_transitions import (
     ClaimConflict,

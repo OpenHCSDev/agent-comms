@@ -9,7 +9,7 @@ from pathlib import Path
 
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.cli_bridges.shared import Serve
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms_hooks import ClaudeTranscriptHook
 from agent_comms_hooks.watch import SessionEndpoint, SkillText
 

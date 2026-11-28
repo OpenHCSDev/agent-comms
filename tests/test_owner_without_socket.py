@@ -7,7 +7,7 @@ import os
 
 import pytest
 
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.transport.owner_connection import OwnerConnection
 

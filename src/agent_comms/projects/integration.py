@@ -15,7 +15,8 @@ from typing import Annotated, ClassVar
 
 import agent_comms
 from agent_comms.cli_verbs.declared_verb import DeclaredOptions
-from agent_comms.execution.child_process import STOP_GRACE_SECONDS, ResidentManager, SpawnedProcess
+from agent_comms.execution.child_process import ResidentManager, SpawnedProcess
+from agent_comms.execution.process_identity import STOP_GRACE_SECONDS
 from agent_comms.execution.launch_runtime import CheckoutSource, RestoredRuntime
 from agent_comms.execution.systemd_unit import AgentsSlice
 from agent_comms.execution.test_lease import LeaseStart, TestLease

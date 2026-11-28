@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution import launch_runtime
 from agent_comms.execution.thread_launch import ThreadLaunch
-from agent_comms.execution.child_process import NoProcess, Platform, ProcessIdentity, ProcessState
+from agent_comms.execution.process_identity import NoProcess, ProcessPlatform, ProcessIdentity, ProcessState
 from agent_comms.execution.native_arguments import (
     ConfiguredBinary,
     InheritedArguments,
@@ -62,7 +62,7 @@ class RetainedOwnerLaunch(DeclaredReply):
     ) -> RetainedOwnerLaunch:
         thread = selection.require_current(snapshot)
         process = selection.process
-        platform = Platform.current()
+        platform = ProcessPlatform.current()
         platform.require(process)
         result = FieldCodec.decode(cls, OwnerConnection.exchange(
             root, process, ReadOwnerLaunchRuntimeRequest(thread=thread.name, owner=selection.identity),

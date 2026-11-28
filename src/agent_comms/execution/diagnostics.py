@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms.execution.child_process import Platform
+from agent_comms.execution.process_identity import ProcessPlatform
 from agent_comms.execution.native_failures import NativeRequestFailure
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.nominal.field_codec import (
@@ -158,6 +158,6 @@ class DiagnosticDocument(RuntimeFile, PatternFile, MroDispatch):
     def write(cls, root: Path, name: str, document: dict) -> Path:
         path = cls.path_in(root, name=name)
         path.parent.mkdir(mode=0o700, exist_ok=True)
-        Platform.current().sync_directory(root)
+        ProcessPlatform.current().sync_directory(root)
         AtomicFile(path).write_text(json.dumps(document, indent=2) + "\n")
         return path.resolve()

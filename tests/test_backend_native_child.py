@@ -4,10 +4,7 @@ import asyncio
 
 import pytest
 
-from agent_comms.execution.child_process import (
-    ChildRetirementCancelled,
-    ChildRetirementError,
-)
+from agent_comms.execution.async_retirement import ChildRetirementCancelled, ChildRetirementError
 from agent_comms.execution.native_child import RetiringNative
 from native_backend_fixture import native_backend_fixture
 

@@ -14,10 +14,7 @@ from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.tables.executions import NoPointedExecution
 from agent_comms.display_order import LastActivityThreadSort
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import (
-    NoProcess,
-    ProcessIdentity,
-)
+from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.turn_lease import NoTurnRecord
 from agent_comms.messaging.channel_targets import CommandTarget

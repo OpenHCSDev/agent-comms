@@ -27,7 +27,7 @@ from agent_comms.acp_extension import (
 from agent_comms.comms import wire
 from agent_comms.coordination.errors import Refused
 from agent_comms.errors import UnregisteredThreadError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.context_reading import ContextUsage, UnmeasuredContext
 from agent_comms.execution.native_arguments import GivenArguments
 from agent_comms.execution.pi_vocabulary import ServiceTier

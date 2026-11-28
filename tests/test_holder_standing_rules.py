@@ -23,7 +23,7 @@ from agent_comms.errors import (
     ThreadNotVisibleError,
     TodoError,
 )
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_arguments import GivenBinary

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from agent_comms.cli_bridges.codex_protocol import ItemStream, RpcNotification
 from agent_comms.cli_bridges.runtime_updates import ThreadOutput
 from agent_comms.comms import client_wire
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry import activity
 from agent_comms.registry.activity import ActivityState

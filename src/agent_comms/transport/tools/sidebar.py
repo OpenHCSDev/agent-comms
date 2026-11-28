@@ -25,7 +25,7 @@ from agent_comms.context_store import (
     ContextManifestReference,
 )
 from agent_comms.display_order import ChannelSort, ThreadSort
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_origin import HumanInputOrigin
 from agent_comms.execution.session_revision import SessionObservation
 from agent_comms.execution.transcript_sources import TranscriptCursor

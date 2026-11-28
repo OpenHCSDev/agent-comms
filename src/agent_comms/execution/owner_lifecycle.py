@@ -24,7 +24,7 @@ import agent_comms.execution.worker
 from agent_comms.cli_verbs.cli_result import TargetEditResult
 from agent_comms.coordination.attempt_recovery import RecoveryMonitorCapability
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import Platform, ProcessIdentity
+from agent_comms.execution.process_identity import ProcessPlatform, ProcessIdentity
 from agent_comms.execution.diagnostics import OwnerProcessOutput
 from agent_comms.execution.input_key import AcpInputKey, InputKey
 from agent_comms.execution.launch_root import LaunchRoot
@@ -115,7 +115,7 @@ class OwnerRestartSelection:
     def capture(cls, snapshot: RegistrySnapshot, name: str):
         owner = snapshot.require_active(name)
         process = owner.require_process()
-        platform = Platform.current()
+        platform = ProcessPlatform.current()
         platform.require(process)
         interpreter = process.arguments()[0]
         if not interpreter:

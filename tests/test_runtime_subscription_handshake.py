@@ -12,7 +12,7 @@ from agent_comms.execution.acp import CommsAgent
 from agent_comms.comms import wire
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import CoordinationReadUnavailable
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.owner_protocol import OwnerAnnouncement
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.nominal.field_codec import AcpSessionId, MalformedRecord

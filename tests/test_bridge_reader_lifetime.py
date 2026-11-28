@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ActivityState
 from agent_comms.registry.thread_status import NoBridgeThreadStatus

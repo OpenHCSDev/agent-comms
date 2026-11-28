@@ -43,7 +43,7 @@ from agent_comms.execution.antigravity_acp_events import (
     AcpWireModel,
     AntigravityAcpUpdate,
 )
-from agent_comms.execution.child_process import NoProcess, Platform, ProcessIdentity, ProcessState
+from agent_comms.execution.process_identity import NoProcess, ProcessPlatform, ProcessIdentity, ProcessState
 from agent_comms.execution.native_session_files import SessionFiles
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, NominalSpelling, NominalText
@@ -361,7 +361,7 @@ class AntigravitySessionFiles(SessionFiles):
                 if entry.is_file() or entry.is_symlink():
                     freed += entry.lstat().st_size
             shutil.rmtree(brain)
-            Platform.current().sync_directory(brain.parent)
+            ProcessPlatform.current().sync_directory(brain.parent)
         return freed
 
 

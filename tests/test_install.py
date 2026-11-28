@@ -11,10 +11,7 @@ from pathlib import Path
 from agent_comms.cli_runtime import CliInvocation
 from agent_comms.cli_verbs.install import InstallCliCommand
 from agent_comms.comms import wire
-from agent_comms.execution.child_process import (
-    NoProcess,
-    ProcessIdentity,
-)
+from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.installer.active_route import ActiveRoute, read_active_route
 from agent_comms.installer.route_publication import route_new_bus
 from agent_comms.installer.backup import bus_files

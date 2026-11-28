@@ -34,7 +34,8 @@ from agent_comms.config_options import ConfigOptions
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import Refused
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity, join_retirement
+from agent_comms.execution.async_retirement import join_retirement
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.controller import NO_CONTROLLER, NoController
 from agent_comms.execution.input_key import InputKey, InputKeyText
 from agent_comms.execution.thread_launch import ThreadLaunch

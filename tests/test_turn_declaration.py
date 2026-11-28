@@ -3,10 +3,7 @@
 import pytest
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import (
-    NoProcess,
-    ProcessIdentity,
-)
+from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.reported_turn import NoReportedTurn
 from agent_comms.execution.turn_lease import (
     ActiveTurn,

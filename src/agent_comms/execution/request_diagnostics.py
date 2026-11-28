@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.execution.child_process import ProcessState
+from agent_comms.execution.process_identity import ProcessState
 from agent_comms.execution.publication_measurements import (
     CoordinatorRun,
     CoordinatorWait,

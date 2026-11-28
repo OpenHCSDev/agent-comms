@@ -28,7 +28,7 @@ from agent_comms.acp_extension import (
 )
 from agent_comms.comms import Comms, wire
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey, BusInputKey
 from agent_comms.execution.queued_input import AcceptedTurn, QueuedInput, QueuedInputContext
 from agent_comms.execution.runtime import present_session

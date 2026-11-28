@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from io import BufferedReader
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import ClassVar
+from typing import ClassVar, Self
 
 from agent_comms.nominal.declared_family import DeclaredFamily
 
@@ -316,12 +316,16 @@ class AndroidHostFilesystem(LinuxHostFilesystem):
         return False  # A byte copy would not deliver the inode sharing this operation promises.
 
 
-class HostPlatform(HostFilesystem, DeclaredFamily, affix="HostPlatform"):
-    """Lightweight OS declaration for callers needing only filesystem or socket operations."""
+class CurrentPlatform:
+    """Resolve the current OS member of a platform DeclaredFamily."""
 
     @classmethod
-    def current(cls) -> HostPlatform:
-        return cls.member_named(sys.platform)()
+    def current(cls) -> Self:
+        return cls.member_named(sys.platform)()  # type: ignore[attr-defined]
+
+
+class HostPlatform(CurrentPlatform, HostFilesystem, DeclaredFamily, affix="HostPlatform"):
+    """Lightweight OS declaration for callers needing only filesystem or socket operations."""
 
 
 class LinuxHostPlatform(LinuxHostFilesystem, HostPlatform):

@@ -25,7 +25,7 @@ from typing import (
 )
 
 from agent_comms.errors import TodoError
-from agent_comms.execution.child_process import ResidentMemory
+from agent_comms.execution.process_identity import ResidentMemory
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, MalformedRecord, ValueDirective
 from agent_comms.planning.problem_number import ProblemNumber

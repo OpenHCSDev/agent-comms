@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Annotated, ClassVar
 
 from agent_comms.coordination.tables.refusals import SendRefusal
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingLevelField
 from agent_comms.messaging.channels import Channel, SavedView, ViewMatch
 from agent_comms.messaging.history_result import HistoryPageResult

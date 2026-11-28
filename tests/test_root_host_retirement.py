@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.root_host_store import RootHostStore
 from agent_comms.execution.root_runtime import (
     NoRootHost,

@@ -14,7 +14,7 @@ from typing import Annotated, ClassVar, Protocol
 from agent_comms.agent_backend import AgentBackend, NewThreadBackend, RuntimeLocation
 from agent_comms.context_segments.wake_values import WakeWorkContext, WakeWorkSource
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import NoProcess, ProcessIdentity, ProcessState
+from agent_comms.execution.process_identity import NoProcess, ProcessIdentity, ProcessState
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend
 from agent_comms.execution.thread_launch import ThreadLaunch, ThreadLaunchSource
 from agent_comms.execution.native_arguments import SelectedModel

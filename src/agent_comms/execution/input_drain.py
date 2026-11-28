@@ -30,7 +30,7 @@ from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.participant_store import ParticipantSnapshot
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
-from agent_comms.execution.child_process import join_retirement
+from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.controller import SessionUpdateSink
 from agent_comms.execution.cursor_owner import CursorOwner, CursorState
 from agent_comms.execution.drain_failures import (

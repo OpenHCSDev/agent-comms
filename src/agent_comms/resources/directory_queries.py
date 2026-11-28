@@ -6,7 +6,7 @@ The old ``DirectoryUsers`` / ``FreeDirectories`` pair in
 antipattern. Here the modes are declared members of a :class:`DirectoryQuery`
 family; the CLI dispatches by iterating that family.
 
-Process-stat parsing is delegated to :class:`LinuxPlatform` in
+Process-stat parsing is delegated to :class:`LinuxProcessPlatform` in
 ``child_process``: one owner for ``/proc/*/stat`` reading, and the
 kernel-thread filter uses the new ``flags`` field added to
 :class:`LinuxProcessRecord`.
@@ -23,7 +23,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TextIO
 
-from agent_comms.execution.child_process import LinuxPlatform
+from agent_comms.execution.process_identity import LinuxProcessPlatform
 from agent_comms.nominal.declared_family import DeclaredFamily
 
 
@@ -131,7 +131,7 @@ class ProcessPathWalk:
             os.fsencode(command.name),
         }
         self.ancestors: set[tuple[int, int]] = set()
-        self.platform = LinuxPlatform()
+        self.platform = LinuxProcessPlatform()
         pid = os.getpid()
         while pid:
             try:

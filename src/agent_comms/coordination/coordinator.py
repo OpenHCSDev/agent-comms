@@ -27,7 +27,7 @@ from agent_comms.coordination.session import (
 )
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
-from agent_comms.execution.child_process import join_retirement
+from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.publication_measurements import (
     CoordinatorRun,
     CoordinatorWait,

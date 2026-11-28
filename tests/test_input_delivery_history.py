@@ -17,10 +17,7 @@ from agent_comms.acp_extension import (
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.errors import ReloadRequired, StaleFence
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.child_process import (
-    NoProcess,
-    ProcessIdentity,
-)
+from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey, BusInputKey
 from agent_comms.execution.reported_turn import ReportedTurn
 from agent_comms.input_attempt import (

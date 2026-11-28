@@ -9,7 +9,7 @@ from functools import partial
 from typing import Annotated
 
 from agent_comms.cli_verbs.cli_result import CliResult
-from agent_comms.execution.child_process import NoProcess, ProcessState
+from agent_comms.execution.process_identity import NoProcess, ProcessState
 from agent_comms.execution.runtime_info import RuntimeInfo
 from agent_comms.messaging.pending_count_source import PendingCountSource
 from agent_comms.nominal.declared_family import DeclaredFamily

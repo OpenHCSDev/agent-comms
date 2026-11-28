@@ -10,7 +10,7 @@ import os
 from agent_comms.comms import wire
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.tables.executions import NoPointedExecution
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.turn_phase import CancellingPhase, ShutdownPhase
 from agent_comms.execution.turn_terminal import InstallStopped, OperatorStopped, OwnerStop
 from agent_comms.messaging.messages import InfoKind, Message

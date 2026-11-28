@@ -13,7 +13,7 @@ from agent_comms.coordination.response_acknowledgement import (
     canonical_publication_key,
     public_envelope_digest,
 )
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_runtime import RestoredRuntime
 from agent_comms.execution.native_arguments import NativeArguments
 from agent_comms.messaging.audience_manifest import freeze_audience

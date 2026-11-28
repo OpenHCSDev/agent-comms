@@ -37,7 +37,7 @@ from agent_comms.execution.backend_query import (
     ContextCommitProof,
     TurnInputContent,
 )
-from agent_comms.execution.child_process import NoProcess, ProcessState
+from agent_comms.execution.process_identity import NoProcess, ProcessState
 from agent_comms.execution.history_view import OwnHistory
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import ModelProvider

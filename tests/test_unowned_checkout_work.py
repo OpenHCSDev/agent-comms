@@ -15,7 +15,7 @@ import pytest
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.service_passes import ServicePassStore
 from agent_comms.errors import TodoError
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.turn_item import (
     NativeItemId,

@@ -13,7 +13,8 @@ from typing import ClassVar, NoReturn, Self, cast
 from pydantic import JsonValue
 
 from agent_comms.bus_context import BusContext
-from agent_comms.execution.child_process import AsyncWork, ReadWork
+from agent_comms.execution.async_retirement import AsyncWork
+from agent_comms.execution.child_process import ReadWork
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, ToolCallId
 from agent_comms.nominal.served_declaration import ServesDeclaration

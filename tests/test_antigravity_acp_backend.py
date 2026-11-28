@@ -31,7 +31,7 @@ from agent_comms.execution.antigravity_acp_events import (
     AntigravityAcpUpdate,
 )
 from agent_comms.execution.antigravity_backend import AntigravityAcpBackend, AntigravitySession
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.native_arguments import AntigravityProvider, NativeArguments, SelectedModel
 from agent_comms.execution.pi_vocabulary import HighThinkingLevel
 from agent_comms.execution.runtime_observations import AgentInfo, ContextInfo
@@ -325,7 +325,7 @@ async def test_shared_acp_process_multiplexes_two_backends_and_streams_events(tm
 
 
 def test_switch_to_native_and_attach_session_for_antigravity_thread(tmp_path: Path, comms) -> None:
-    from agent_comms.execution.child_process import NoProcess
+    from agent_comms.execution.process_identity import NoProcess
     from agent_comms.registry.thread_status import NoBridgeThreadStatus
     from agent_comms.registry.threads import ExternalThread
 
@@ -401,7 +401,7 @@ async def test_comms_agent_drains_and_runs_two_turns_on_antigravity_acp(
     from bus_record_fixture import prepare_native_comms
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.child_process import ProcessIdentity
+    from agent_comms.execution.process_identity import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
     from agent_comms.nominal.field_codec import ToolCallId
     from agent_comms.registry.threads import NextTurnConfiguration
@@ -515,7 +515,7 @@ async def test_five_concurrent_antigravity_threads_wake_without_lock_starvation(
     from bus_record_fixture import prepare_native_comms
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.child_process import ProcessIdentity
+    from agent_comms.execution.process_identity import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
     from agent_comms.messaging.channel_targets import ChannelTarget
     from agent_comms.messaging.message_notification import MessageNotification
@@ -642,7 +642,7 @@ async def test_antigravity_acp_turn_publishes_external_transcript_items_and_draf
     from bus_record_fixture import prepare_native_comms
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.child_process import ProcessIdentity
+    from agent_comms.execution.process_identity import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
     from agent_comms.nominal.field_codec import ToolCallId
     from agent_comms.registry.threads import NextTurnConfiguration
@@ -778,7 +778,7 @@ async def test_antigravity_acp_steers_dm_during_active_persistent_goal(
     from bus_record_fixture import prepare_native_comms
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.child_process import ProcessIdentity
+    from agent_comms.execution.process_identity import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
     from agent_comms.messaging.message_notification import MessageNotification
     from agent_comms.messaging.notification_evidence import AllOutcomes
@@ -855,7 +855,7 @@ async def test_antigravity_acp_ignores_unmentioned_channel_post_and_settles_rece
     from bus_record_fixture import prepare_native_comms
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.child_process import ProcessIdentity
+    from agent_comms.execution.process_identity import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
     from agent_comms.messaging.notification_evidence import AllOutcomes
     from agent_comms.messaging.notification_progress import IgnoredProgress
@@ -929,7 +929,7 @@ async def test_antigravity_acp_suppresses_ignore_channel_reply_without_posting(
     from bus_record_fixture import prepare_native_comms
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.child_process import ProcessIdentity
+    from agent_comms.execution.process_identity import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
     from agent_comms.messaging.channel_targets import ChannelTarget
     from agent_comms.messaging.message_notification import MessageNotification
@@ -1169,7 +1169,7 @@ async def test_antigravity_acp_waking_dm_survives_restart_before_turn_starts(
     from bus_record_fixture import prepare_native_comms
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.child_process import ProcessIdentity
+    from agent_comms.execution.process_identity import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
     from agent_comms.messaging.message_notification import MessageNotification
     from agent_comms.messaging.notification_evidence import AllOutcomes
@@ -1306,7 +1306,7 @@ async def test_collective_channel_post_steers_running_goal_turn_without_hijackin
     from bus_record_fixture import prepare_native_comms
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.child_process import ProcessIdentity
+    from agent_comms.execution.process_identity import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
     from agent_comms.messaging.channel_targets import ChannelTarget
     from agent_comms.messaging.message_notification import MessageNotification

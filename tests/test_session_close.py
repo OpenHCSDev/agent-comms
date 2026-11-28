@@ -10,7 +10,7 @@ from acp.schema import SessionInfoUpdate
 
 from agent_comms.execution.acp import CommsAgent, CommsClient
 from agent_comms.comms import wire
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.controller import CancelledOutcome
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout

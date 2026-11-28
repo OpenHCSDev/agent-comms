@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.execution.child_process import ProcessIdentity
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey, BusInputKey
 from agent_comms.execution.reported_turn import ReportedTurn
 from agent_comms.input_attempt import BoundUnknownInput

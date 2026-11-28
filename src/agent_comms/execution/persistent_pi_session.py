@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 
-from agent_comms.execution.child_process import ProcessState
+from agent_comms.execution.process_identity import ProcessState
 from agent_comms.execution.native_child import (
     BorrowedNative,
     EmptyNative,

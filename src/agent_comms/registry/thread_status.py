@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from agent_comms.errors import RelationViolationError, ThreadNotStoppedError, ThreadNotVisibleError
-from agent_comms.execution.child_process import (
+from agent_comms.execution.process_identity import (
     ProcessFence,
     ProcessIdentity,
     ProcessSighting,
