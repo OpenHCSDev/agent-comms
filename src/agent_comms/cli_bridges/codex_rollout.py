@@ -17,17 +17,14 @@ from agent_comms.cli_bridges.codex_records import (
     RolloutState,
 )
 from agent_comms.cli_bridges.history import CodexHistory, JsonLinesFile, OfflineHistory
-from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate
+from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, UnpublishedRuntimeUpdate
 from agent_comms.nominal.field_codec import StoredSessionId
 
 
 @dataclass(frozen=True)
-class HistoricalInstruction(RuntimeUpdate):
+class HistoricalInstruction(UnpublishedRuntimeUpdate):
     """Where one instruction of the source session is, so its exact text can be read later."""
     source: CodexRolloutProvenance
-
-    def publish(self, output) -> None:
-        pass
 
     def add_to(self, history) -> None:
         history.instructions.add(self.source)

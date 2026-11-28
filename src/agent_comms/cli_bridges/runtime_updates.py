@@ -403,6 +403,13 @@ class RuntimeUpdate(ABC):
         return list(reversed(kept))
 
 
+class UnpublishedRuntimeUpdate(RuntimeUpdate):
+    """A runtime update whose publish step is a no-op."""
+
+    def publish(self, output: ThreadOutput) -> None:
+        pass
+
+
 class StatusUpdate(RuntimeUpdate):
     """Reader phases decide when current activity is published."""
 
@@ -546,55 +553,43 @@ class EarlierPublishedPage(PublishedPage):
 
 
 @dataclass(frozen=True)
-class HiddenItem(RuntimeUpdate):
+class HiddenItem(UnpublishedRuntimeUpdate):
     """Conversation the live view does not show, because the thread shows it another way
     (a bus delivery) or because only the person's own prompts are shown; history keeps it."""
 
     events: tuple[TranscriptEvent, ...]
-
-    def publish(self, output: ThreadOutput) -> None:
-        pass
 
     def add_to(self, history: ImportBuffer) -> None:
         history.add(self.events)
 
 
 @dataclass(frozen=True)
-class Summarized(RuntimeUpdate):
+class Summarized(UnpublishedRuntimeUpdate):
     """The harness replaced everything before this point with a summary (compaction)."""
 
     text: str
-
-    def publish(self, output: ThreadOutput) -> None:
-        pass
 
     def add_to(self, history: ImportBuffer) -> None:
         history.summarize(self.text)
 
 
 @dataclass(frozen=True)
-class SessionFacts(RuntimeUpdate):
+class SessionFacts(UnpublishedRuntimeUpdate):
     """Which session this is, where it ran and its title; a later fact replaces an earlier one."""
 
     source_id: str = ""
     project: str = ""
     title: ThreadText = NoThreadText()
 
-    def publish(self, output: ThreadOutput) -> None:
-        pass
-
     def add_to(self, history: ImportBuffer) -> None:
         history.describe(self)
 
 
 @dataclass(frozen=True)
-class EarlierRequest(RuntimeUpdate):
+class EarlierRequest(UnpublishedRuntimeUpdate):
     """The newest request before the selected history, looked up only if that history has none."""
 
     find: Callable[[], str] = field(compare=False)
-
-    def publish(self, output: ThreadOutput) -> None:
-        pass
 
     def add_to(self, history: ImportBuffer) -> None:
         if not history.latest_request:
@@ -602,13 +597,10 @@ class EarlierRequest(RuntimeUpdate):
 
 
 @dataclass(frozen=True)
-class HistoryNotice(RuntimeUpdate):
+class HistoryNotice(UnpublishedRuntimeUpdate):
     """Something about the source that an imported conversation should say it left out."""
 
     text: str
-
-    def publish(self, output: ThreadOutput) -> None:
-        pass
 
     def add_to(self, history: ImportBuffer) -> None:
         history.notices.add(self.text)

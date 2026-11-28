@@ -398,11 +398,15 @@ class IdleThreadStatus(ActiveThreadPresence):
     pass
 
 
-class StoppedPresence(Visible, ThreadStatus, declared_name=None):
-    def is_stopped(self) -> bool:
-        return True
+class VacantThreadStatus(ThreadStatus, declared_name=None):
+    """A thread status representing a vacant thread slot."""
 
     def is_vacant(self) -> bool:
+        return True
+
+
+class StoppedPresence(Visible, VacantThreadStatus, declared_name=None):
+    def is_stopped(self) -> bool:
         return True
 
     def registered(self, thread: PresenceThread, last_seen: float) -> ThreadStatus:
@@ -523,15 +527,12 @@ class ServiceThreadStatus(PublishingPresence, ThreadStatus):
         return self
 
 
-class ArchivedThreadStatus(OrphansHolds, ThreadStatus):
+class ArchivedThreadStatus(OrphansHolds, VacantThreadStatus):
 
     def require_checkout_adoption(self) -> None:
         """Only retired declarations can surrender their checkout grants."""
 
     def is_archived(self) -> bool:
-        return True
-
-    def is_vacant(self) -> bool:
         return True
 
     def in_view(self, visibility: RosterVisibility) -> bool:

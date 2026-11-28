@@ -98,22 +98,21 @@ class TrackedTerminal(ABC):
     def require_response(self, parts: list[str]) -> str: ...
 
 
-class EmptyAnswerTrackedTerminal(TrackedTerminal):
-    """An observed empty final is a model outcome, not a missing native response."""
+class NotificationIgnoringTerminal(TrackedTerminal):
+    """A tracked terminal that leaves its state unchanged on notification events."""
 
     def notification(self, parts: list[str]) -> TrackedTerminal:
         return self
+
+
+class EmptyAnswerTrackedTerminal(NotificationIgnoringTerminal):
+    """An observed empty final is a model outcome, not a missing native response."""
 
     def require_response(self, parts: list[str]) -> str:
         raise NativeEmptyAnswer()
 
 
-class PendingTrackedTerminal(TrackedTerminal):
-    def notification(self, parts):
-        # A following bus message cannot answer an already completed request,
-        # but neither can it erase a final answer still owed after a tool round.
-        return self
-
+class PendingTrackedTerminal(NotificationIgnoringTerminal):
     def require_response(self, parts):
         raise NativePiUnavailable("Native Pi has no unique authoritative completed response")
 
@@ -162,7 +161,7 @@ class AnsweredTrackedTerminal(TrackedTerminal):
         return NotifiedTrackedTerminal(self.text)
 
 
-class NotificationTrackedTerminal(TrackedTerminal):
+class NotificationTrackedTerminal(NotificationIgnoringTerminal):
     """Notice handling cannot answer or revise the original requested task."""
 
     def answered(self, text: str) -> TrackedTerminal:
@@ -172,9 +171,6 @@ class NotificationTrackedTerminal(TrackedTerminal):
         return self
 
     def tool_round(self):
-        return self
-
-    def notification(self, parts):
         return self
 
 
