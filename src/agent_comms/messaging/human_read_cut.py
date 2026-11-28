@@ -19,4 +19,4 @@ class HumanReadCut:
 
     @cached_property
     def document(self) -> ReadDocument:
-        return self.ledger.read()
+        return self.ledger.read_shared()
