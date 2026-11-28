@@ -34,6 +34,7 @@ from python_introspect.validation import validate_annotated_dataclass
 
 from agent_comms.execution.compaction_redeal import CompactionRedeal
 from agent_comms.execution.context_reading import ContextUsage
+from agent_comms.execution.native_arguments import UndealtRuleDeal
 from agent_comms.nominal.configuration_record import ConfigurationRecord
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
@@ -841,11 +842,14 @@ class DealRecord(RuleGateSettings, DealPromptRecord):
 
 
 @dataclass(frozen=True)
-class UndealtRecord(DealRecord):
+class UndealtRecord(DealRecord, UndealtRuleDeal):
     """The record of a session with no deal on disk: nothing dealt, nothing due."""
 
     dealt: tuple[Path, ...] = ()
     due: AuditDue = AuditDue(())
+
+    def disabled(self) -> Self:
+        return replace(self, mode=OffDealMode)
 
     def for_model(self, provider) -> DealRecord:
         """A session never dealt starts from its model's defaults (ModelProvider.undealt)."""

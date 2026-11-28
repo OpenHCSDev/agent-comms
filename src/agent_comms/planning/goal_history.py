@@ -20,7 +20,6 @@ from agent_comms.planning.goal_ledger import FailedTurnEvidence
 from agent_comms.planning.goal_scope import GoalScope
 from agent_comms.planning.goals import GoalDeclaration, NoGoal
 from agent_comms.planning.recorded_goal_revision import RecordedGoalRevision, RevisionKind
-from agent_comms.registry.registry_privacy import PrivateRegistry
 from agent_comms.storage.locked_store import DurableFile
 from agent_comms.storage.store_files import AtomicFile
 from agent_comms.storage.typed_table import (
@@ -224,13 +223,8 @@ class GoalHistoryStore(DurableFile, ReconciledFile):
 
     def _sync_visible_registry(self) -> None:
         """Adopt a visible post-crash registry value before attesting an intent."""
-        targets = [self.registry_path]
-        guard = PrivateRegistry.path_in(self.registry_path.parent)
-        if guard.exists():
-            targets.append(guard)
         try:
-            for target in targets:
-                AtomicFile(target).sync()
+            AtomicFile(self.registry_path).sync()
         except OSError as error:
             raise GoalHistoryError("Cannot sync visible goal authority.") from error
 
