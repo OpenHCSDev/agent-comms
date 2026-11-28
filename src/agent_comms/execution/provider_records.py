@@ -145,8 +145,15 @@ class ParsedThinking:
         return cls(thinking="\n\n".join(parts), visible=remaining.strip())
 
 
+class ToolRoundAllowedContent(PiContent, declared_name=None):
+    """A Pi content block permitted inside a tool round."""
+
+    def require_tool_round_allowed(self) -> None:
+        pass
+
+
 @dataclass(frozen=True)
-class TextContent(PiContent):
+class TextContent(ToolRoundAllowedContent):
     def text_parts(self) -> tuple[str, ...]:
         return (self.text,)
 
@@ -170,8 +177,6 @@ class TextContent(PiContent):
     text_signature: Annotated[
         PiField[str | PiOmitted], WireName("textSignature")
     ] = PiOmitted()
-    def require_tool_round_allowed(self) -> None:
-        pass
 
 
     @property
@@ -180,7 +185,7 @@ class TextContent(PiContent):
 
 
 @dataclass(frozen=True)
-class ThinkingContent(PiContent):
+class ThinkingContent(ToolRoundAllowedContent):
     def assistant_transcript(self, position: int, timestamp: float):
         return [ThinkingTranscript(self.thinking, position=position, timestamp=timestamp)]
 
@@ -188,8 +193,6 @@ class ThinkingContent(PiContent):
     thinking_signature: Annotated[
         PiField[str | PiOmitted], WireName("thinkingSignature")
     ] = PiOmitted()
-    def require_tool_round_allowed(self) -> None:
-        pass
 
 
     @property
@@ -198,7 +201,7 @@ class ThinkingContent(PiContent):
 
 
 @dataclass(frozen=True)
-class ToolCallContent(PiContent, declared_name="toolCall"):
+class ToolCallContent(ToolRoundAllowedContent, declared_name="toolCall"):
     def tool_calls(self) -> tuple[ToolCallContent, ...]:
         return (self,)
 
@@ -211,8 +214,6 @@ class ToolCallContent(PiContent, declared_name="toolCall"):
     id: ToolCallId
     name: str
     arguments: object
-    def require_tool_round_allowed(self) -> None:
-        pass
 
 
 

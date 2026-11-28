@@ -193,12 +193,16 @@ class PrivateRole(FilesystemRole):
             path, cls.create_flags, refusal, dir_fd=dir_fd, mode=cls.permissions), "wb")
 
 
-class PrivateFileRole(PrivateRole):
-    permissions = 0o600
+class NonBlockingFilesystemRole(PrivateRole, declared_name=None):
+    """A filesystem role opened with O_NONBLOCK."""
 
     @classmethod
     def kind_flags(cls) -> int:
         return os.O_NONBLOCK
+
+
+class PrivateFileRole(NonBlockingFilesystemRole):
+    permissions = 0o600
 
     @classmethod
     def accepts_kind(cls, mode: int) -> bool:
@@ -241,12 +245,8 @@ class PrivateDirectoryRole(PrivateRole):
         return stat.S_ISDIR(mode)
 
 
-class PrivateSocketRole(PrivateRole):
+class PrivateSocketRole(NonBlockingFilesystemRole):
     permissions = 0o600
-
-    @classmethod
-    def kind_flags(cls) -> int:
-        return os.O_NONBLOCK
 
     @classmethod
     def accepts_kind(cls, mode: int) -> bool:

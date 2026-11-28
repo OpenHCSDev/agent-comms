@@ -137,24 +137,23 @@ class CursorObservation(DeclaredFamily, affix="CursorObservation"):
         return False
 
 
-@dataclass(frozen=True)
-class UnavailableCursorObservation(CursorObservation):
+class StaleCursorObservation(CursorObservation, declared_name=None):
+    """A cursor observation that requires a refresh."""
+
     @property
     def needs_refresh(self) -> bool:
         return True
 
+
+@dataclass(frozen=True)
+class UnavailableCursorObservation(StaleCursorObservation):
     @property
     def status(self) -> str:
         return "unavailable"
 
 
 @dataclass(frozen=True)
-class EmptyCursorObservation(CursorObservation):
-    @property
-    def needs_refresh(self) -> bool:
-        # Absence of a durable projection does not settle an original proof.
-        return True
-
+class EmptyCursorObservation(StaleCursorObservation):
     @property
     def status(self) -> str:
         return "none"

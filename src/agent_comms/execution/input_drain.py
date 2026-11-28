@@ -1066,10 +1066,14 @@ class DrainTurn(ABC):
     async def finish_original(self, inputs: InputDrain) -> None: ...
 
 
-class NoDrainTurn(DrainTurn):
+class UnstartedDrainTurn(DrainTurn):
+    """A drain turn that has not started an original input to finish."""
+
     async def finish_original(self, inputs: InputDrain) -> None:
         pass
 
+
+class NoDrainTurn(UnstartedDrainTurn):
     def opened(self) -> DrainTurn:
         return AwaitingDrainTurn(TurnInbox())
 
@@ -1081,14 +1085,11 @@ class NoDrainTurn(DrainTurn):
 
 
 @dataclass(frozen=True)
-class AwaitingDrainTurn(DrainTurn):
+class AwaitingDrainTurn(UnstartedDrainTurn):
     inbox: TurnInbox
 
     def is_open(self) -> bool:
         return True
-
-    async def finish_original(self, inputs: InputDrain) -> None:
-        pass
 
     def opened(self) -> DrainTurn:
         return self
