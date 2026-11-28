@@ -360,17 +360,21 @@ class AvailableQueueProjection(QueueProjection):
         return acquire_scope().claimed_identity
 
 
+class SessionScopedUpdate(AgentCommsUpdate, declared_name=None):
+    """An agent-comms update scoped to a session."""
+
+    def for_session(self, session_id: AcpSessionId) -> Self:
+        return replace(self, scope=self.scope.for_session(session_id))
+
+
 @dataclass(frozen=True)
-class QueueChangedUpdate(AgentCommsUpdate):
+class QueueChangedUpdate(SessionScopedUpdate):
     scope: QueueScope
     revision: int
     projection: QueueProjection
 
     def __post_init__(self):
         self.scope.validate_scope(self.projection)
-
-    def for_session(self, session_id: AcpSessionId) -> QueueChangedUpdate:
-        return replace(self, scope=self.scope.for_session(session_id))
 
     @property
     def status(self) -> str | None:
@@ -382,7 +386,7 @@ class QueueChangedUpdate(AgentCommsUpdate):
 
 
 @dataclass(frozen=True)
-class InputStartedUpdate(AgentCommsUpdate, declared_name=None):
+class InputStartedUpdate(SessionScopedUpdate, declared_name=None):
     text: str | None
     scope: QueueScope
     revision: int | None
@@ -403,9 +407,6 @@ class InputStartedUpdate(AgentCommsUpdate, declared_name=None):
 
     def when_unidentified(self, action: Callable[[], None]) -> None:
         pass
-
-    def for_session(self, session_id: AcpSessionId) -> InputStartedUpdate:
-        return replace(self, scope=self.scope.for_session(session_id))
 
 
 @dataclass(frozen=True)

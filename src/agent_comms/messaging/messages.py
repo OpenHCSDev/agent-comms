@@ -60,7 +60,7 @@ from agent_comms.messaging.response_policy import (
     ResponsePolicy,
 )
 from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment
-from agent_comms.messaging.task_fact_base import ExactTaskFact
+from agent_comms.messaging.task_fact_base import ExactTaskFact, SingleSourceTaskFact
 from agent_comms.nominal.class_fact import ClassFact
 from agent_comms.nominal.compact_text import CompactText
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -1399,11 +1399,8 @@ class ClaimMessage(Claimed, Message):
 
 
 @dataclass(frozen=True)
-class UserSourceTaskFact(ExactTaskFact):
+class UserSourceTaskFact(SingleSourceTaskFact):
     source: Message
-
-    def wire_sources(self):
-        return (self.source,)
 
     def __post_init__(self) -> None:
         self.source.sender_role.require_user(
@@ -1412,11 +1409,8 @@ class UserSourceTaskFact(ExactTaskFact):
 
 
 @dataclass(frozen=True)
-class ClaimTaskFact(ExactTaskFact):
+class ClaimTaskFact(SingleSourceTaskFact):
     source: ClaimMessage
 
     def __post_init__(self) -> None:
         self.source.require_claim_transition()
-
-    def wire_sources(self):
-        return (self.source,)

@@ -17,7 +17,7 @@ from agent_comms.execution.input_lookup import InputLookup
 from agent_comms.messaging.message_reads import ConversationRead
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import UserSourceTaskFact
-from agent_comms.messaging.task_fact_base import ExactTaskFact
+from agent_comms.messaging.task_fact_base import ExactTaskFact, SingleSourceTaskFact
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.registry.task_owner import TaskOwner
@@ -26,14 +26,11 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 
 
 @dataclass(frozen=True)
-class AuthoredTaskFact(ExactTaskFact):
+class AuthoredTaskFact(SingleSourceTaskFact):
     """Captured projection only; its original declaration owns applicability."""
     source: messages.Message
 
     def authored_sources(self):
-        return (self.source,)
-
-    def wire_sources(self):
         return (self.source,)
 
     @abstractmethod

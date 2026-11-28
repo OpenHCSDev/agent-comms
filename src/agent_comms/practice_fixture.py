@@ -47,16 +47,19 @@ class PracticeScenario(DeclaredFamily, affix="Scenario", declared_name=None):
                                                   Checkout(directory)))
 
 
-class EmptyInboxScenario(PracticeScenario):
+class DeclaredParticipantScenario(PracticeScenario, declared_name=None):
+    """A practice scenario prepared by declaring its reader and sender threads."""
+
     def prepare(self, comms: Comms, request: FixtureRequest) -> None:
         self.declare(comms, request, request.reader, request.sender)
 
 
-class LateMessageScenario(PracticeScenario):
+class EmptyInboxScenario(DeclaredParticipantScenario):
+    pass
+
+
+class LateMessageScenario(DeclaredParticipantScenario):
     """Start empty; the CPU harness invokes PublishFixtureMessage after observing that read."""
-
-    def prepare(self, comms: Comms, request: FixtureRequest) -> None:
-        self.declare(comms, request, request.reader, request.sender)
 
 
 class ArchivedTargetScenario(PracticeScenario):

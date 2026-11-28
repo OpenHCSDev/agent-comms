@@ -41,8 +41,7 @@ from agent_comms.storage.typed_table import (
     ImmutableRows,
     Index,
     IntegerStorage,
-    ReconciledFile,
-    TableSchema,
+    SelfSchemaReconciledFile,
     TypedTable,
     WithoutRowid,
 )
@@ -223,15 +222,16 @@ class NativeContextJournal(
         return self.at(session_file, session_entry_start=location.session_entry_start)
 
 
-class NativeInputProof(DurableFile, ReconciledFile, PatternFile, DurableTables):
+class NativeInputProof(
+    DurableFile,
+    SelfSchemaReconciledFile,
+    PatternFile,
+    DurableTables,
+):
     """The retained proof file names its journal without joining their two families."""
 
     __slots__ = ()
     filename = "input-proofs/{lookup}/{name}.sqlite"
-
-    @classmethod
-    def table_schema(cls) -> type[TableSchema]:
-        return cls
 
     @classmethod
     def schema_rows(cls) -> tuple[type[TypedTable], ...]:

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Annotated
 
 from agent_comms.bus_context import BusViews, ThreadPresentationBatch
-from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_result import PresenceExcludedReply
 from agent_comms.context_segments.retained import RetainedSegment
 from agent_comms.coordination.errors import DeferredRead, StaleRevision
 from agent_comms.errors import UnknownChannelError
@@ -59,7 +59,7 @@ from agent_comms.messaging.notification_source import NotificationSource
 from agent_comms.messaging.retained_task_facts import RetainedTaskFacts
 from agent_comms.messaging.revision_views import ActivityView
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
-from agent_comms.nominal.field_codec import FieldCodec, PresenceExclude, WireForm
+from agent_comms.nominal.field_codec import WireForm
 from agent_comms.notification_assignment import NotificationAssignment, NotificationSelection
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.ui_model.retired_views import RetiredViews
@@ -119,15 +119,12 @@ _LOG = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
-class ThreadPoll(CliResult):
+class ThreadPoll(PresenceExcludedReply):
     """One thread's state, its inbox, the shared ledger and its peers at one read."""
     thread: ThreadRecord
     inbox: tuple[Annotated[Message, WireForm], ...]
     ledger: Annotated[LedgerDocument, WireForm]
     peers: tuple[ThreadView, ...]
-
-    def to_wire(self) -> object:
-        return FieldCodec.project(self, PresenceExclude)
 
 
 @dataclass(frozen=True)

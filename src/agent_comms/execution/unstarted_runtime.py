@@ -56,8 +56,15 @@ class ExternalTranscriptLocation(RuntimeLocation):
         return ExternalTranscript(root, incarnation)
 
 
+class UnwrittenRuntimeLocation(ExternalTranscriptLocation, declared_name=None):
+    """A runtime location with no recorded transcript write timestamp."""
+
+    def last_written(self) -> float:
+        return 0.0
+
+
 @dataclass(frozen=True)
-class UnstartedRuntime(ExternalTranscriptLocation):
+class UnstartedRuntime(UnwrittenRuntimeLocation):
     owner: type[AgentBackend]
     def is_resumable(self) -> bool:
         return False
@@ -72,10 +79,6 @@ class UnstartedRuntime(ExternalTranscriptLocation):
 
     def require_forkable(self):
         raise ValueError("Canonical saved session required")
-
-    def last_written(self) -> float:
-        """No saved session exists to have grown."""
-        return 0.0
 
     async def compact(self, operation):
         return FailedCompaction("This thread has no saved session to compact.")

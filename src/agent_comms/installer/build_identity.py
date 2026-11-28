@@ -70,8 +70,15 @@ class UninstalledRepositoryCommitInstallation(InstalledCommitInstallation):
     merged_state = "no runtime install"
 
 
+class UninstalledCommitState(CommitInstallation, declared_name=None):
+    """A commit installation state that marks merged orders waiting for install."""
+
+    def after_merge(self, todo: Todo, merged: MergedProblemOrder) -> Todo:
+        return merged.waiting_in(todo)
+
+
 @dataclass(frozen=True)
-class MissingCommitInstallation(CommitInstallation):
+class MissingCommitInstallation(UninstalledCommitState):
     commit: str
     installed: RecordedBuildIdentity
     merged_state = "waiting on install"
@@ -81,20 +88,14 @@ class MissingCommitInstallation(CommitInstallation):
             f"Delivered commit {self.commit} is not contained in installed {self.installed}."
         )
 
-    def after_merge(self, todo: Todo, merged: MergedProblemOrder) -> Todo:
-        return merged.waiting_in(todo)
-
 
 @dataclass(frozen=True)
-class NoRuntimeCommitInstallation(CommitInstallation):
+class NoRuntimeCommitInstallation(UninstalledCommitState):
     """No runtime is installed on this home, so it contains no delivered commit."""
     merged_state = "no runtime installed"
 
     def require(self) -> None:
         raise DeliveredCommitNotInstalledError("No agent-comms runtime is installed on this home.")
-
-    def after_merge(self, todo: Todo, merged: MergedProblemOrder) -> Todo:
-        return merged.waiting_in(todo)
 
 
 class InstalledBuild(ABC):

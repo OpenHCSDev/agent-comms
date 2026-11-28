@@ -362,12 +362,20 @@ class ProcessThreadStatus(ActiveThreadPresence):
         return RunningThreadStatus().process_seen(process)
 
 
-class RunningThreadStatus(SelfRenaming, ActiveThreadPresence):
-    def is_running(self) -> bool:
-        return True
+class LiveAnsweringThreadStatus(ThreadStatus, declared_name=None):
+    """A thread status whose bridge answers deliveries later."""
 
     @property
     def answers_later(self) -> bool:
+        return True
+
+
+class RunningThreadStatus(
+    LiveAnsweringThreadStatus,
+    SelfRenaming,
+    ActiveThreadPresence,
+):
+    def is_running(self) -> bool:
         return True
 
     def declaration(self) -> ThreadStatus:
@@ -466,7 +474,13 @@ class ConnectedThreadStatus(DeclaredReaderPresence, RunningThreadStatus):
         return (name,)
 
 
-class PausedBridgeThreadStatus(SelfRenaming, DeclaredReaderPresence, AlwaysListed, StoppedPresence):
+class PausedBridgeThreadStatus(
+    LiveAnsweringThreadStatus,
+    SelfRenaming,
+    DeclaredReaderPresence,
+    AlwaysListed,
+    StoppedPresence,
+):
     """A live session bridge waiting for a Monitor to confirm its probe."""
 
     def registered(self, thread: PresenceThread, last_seen: float) -> ThreadStatus:
@@ -474,12 +488,6 @@ class PausedBridgeThreadStatus(SelfRenaming, DeclaredReaderPresence, AlwaysListe
 
     def paused_since(self, last_seen: float) -> tuple[float, ...]:
         return (last_seen,)
-
-    @property
-    def answers_later(self) -> bool:
-        """Its live bridge keeps every delivery until a Monitor confirms the probe, so a
-        wait on it is answered; only a dead bridge (NoBridgeThreadStatus) is not."""
-        return True
 
 
 class NoBridgeThreadStatus(SelfRenaming, CliInboxPresence, StoppedPresence):

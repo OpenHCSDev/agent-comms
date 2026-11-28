@@ -9,7 +9,7 @@ from typing import TextIO, cast
 
 from pydantic import JsonValue
 
-from agent_comms.nominal.field_codec import SubclassUnion
+from agent_comms.nominal.field_codec import FieldCodec, PresenceExclude, SubclassUnion
 from agent_comms.transport.tool_result import DeclaredReply, ToolResult
 
 
@@ -45,6 +45,13 @@ class CliResult(DeclaredReply):
         json.dump(self.to_wire(), output, indent=2)
         output.write("\n")
         return self.exit_code()
+
+
+class PresenceExcludedReply(CliResult):
+    """A declared reply whose wire projection excludes presence-only fields."""
+
+    def to_wire(self) -> object:
+        return FieldCodec.project(self, PresenceExclude)
 
 
 @dataclass(frozen=True)

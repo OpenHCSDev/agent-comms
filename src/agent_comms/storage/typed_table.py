@@ -165,6 +165,14 @@ class SqlStorage(DeclaredFamily, affix="Storage"):
         raise TypeError(f"Unsupported SQLite field type: {annotation!r}")
 
 
+class ExplicitSqlStorage(SqlStorage, declared_name=None):
+    """A SQL storage codec selected explicitly rather than by annotation matching."""
+
+    @classmethod
+    def accepts(cls, annotation: object) -> bool:
+        return False  # Declared on the column; a NativeColumn names no family itself.
+
+
 class TextStorage(SqlStorage):
     sql_type = "TEXT"
 
@@ -255,14 +263,10 @@ class FamilyClassStorage(SqlStorage):
         return get_origin(annotation) is type and bool(args) and issubclass(args[0], DeclaredFamily)
 
 
-class ExactStorage(SqlStorage):
+class ExactStorage(ExplicitSqlStorage):
     """SQLite ANY retains the input storage class without affinity coercion."""
 
     sql_type = "ANY"
-
-    @classmethod
-    def accepts(cls, annotation: object) -> bool:
-        return False  # Explicit field capability, never an inferred representation.
 
 
 class JsonStorage(SqlStorage):
@@ -3408,6 +3412,14 @@ class ReconciledFile(SQLiteFile, StoreLockFile):
         return super(RootFile, cls).declaring_owner()
 
 
+class SelfSchemaReconciledFile(ReconciledFile, declared_name=None):
+    """A reconciled SQLite file whose declaring class is its own table schema."""
+
+    @classmethod
+    def table_schema(cls) -> type[TableSchema]:
+        return cls
+
+
 class ExternalStore(ExternalFile, DeclaredFamily, affix="Store"):
     """Durable files outside the bus that their own writer owns. An installed package declares
     each one through the ``agent_comms.writer_owned_stores`` entry point; the installer
@@ -3706,12 +3718,8 @@ class TypedStore(TablesDeclareSchema, WalStore, TableSchema):
             yield connection
 
 
-class DurableStore(ReconciledFile, TypedStore, DurableTables, CarriedWriter):
+class DurableStore(SelfSchemaReconciledFile, TypedStore, DurableTables, CarriedWriter):
     """Rows nothing else can rebuild, in a file every installation carries."""
-
-    @classmethod
-    def table_schema(cls) -> type[TableSchema]:
-        return cls
 
 
 class DerivedStore(TypedStore, DerivedTables, RuntimeWriter):

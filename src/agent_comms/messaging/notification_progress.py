@@ -211,6 +211,13 @@ class ConsumptionEvidence(ABC):
     def consumed_progress(self, progress: DeliveryProgress) -> DeliveryProgress: ...
 
 
+class PassthroughConsumptionEvidence(ConsumptionEvidence):
+    """Consumption evidence that preserves the recorded delivery progress unchanged."""
+
+    def consumed_progress(self, progress: DeliveryProgress) -> DeliveryProgress:
+        return progress
+
+
 class ReadDelivery(SettledDelivery):
     """The recipient opened or read this message; its summary is counted, never raw-prefixed."""
 
@@ -357,17 +364,21 @@ class FailedProgress(ContextualProgress):
     label = "Failed"
 
 
+class OfflineVisibleContextualProgress(ContextualProgress, declared_name=None):
+    """A contextual delivery progress state that remains visible when offline."""
+
+    def shown_when_offline(self) -> bool:
+        return True
+
+
 @dataclass(frozen=True)
-class AnsweredProgress(ReadDelivery, ContextualProgress):
+class AnsweredProgress(ReadDelivery, OfflineVisibleContextualProgress):
     response: AnsweredResponse
     label = "Answered"
 
     @property
     def answer(self) -> AnsweredResponse:
         return self.response
-
-    def shown_when_offline(self) -> bool:
-        return True
 
     def answered_notification(self, notification: AssignmentNotice[DeliveryProgress],
                               response: AnsweredResponse) -> AssignmentNotice[DeliveryProgress]:
@@ -381,14 +392,11 @@ class AnsweredProgress(ReadDelivery, ContextualProgress):
         return DeliverySummaryCounts(read=1, answered=1)
 
 
-class CompletedProgress(ReadDelivery, ContextualProgress):
+class CompletedProgress(ReadDelivery, OfflineVisibleContextualProgress):
     """Workflow completion is not evidence of an independent reply."""
 
     label = "Completed"
     detail = "The response workflow completed."
-
-    def shown_when_offline(self) -> bool:
-        return True
 
 
 class AssignmentProgress(DeliveryProgress):

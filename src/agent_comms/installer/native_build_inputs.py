@@ -205,19 +205,20 @@ class CloneShape(ABC):
         return shape
 
 
-class UnreadableClone(CloneShape):
+class PlainReadCloneShape(CloneShape):
+    """A clone shape that passes no extra git read options."""
+
+    def read_options(self, program: Path) -> tuple[str, ...]:
+        return ()
+
+
+class UnreadableClone(PlainReadCloneShape):
     """Git could not read the checkout's configuration. The read itself then fails through its
     caller's own Git failure, and the next read probes again instead of remembering this."""
 
-    def read_options(self, program: Path) -> tuple[str, ...]:
-        return ()
 
-
-class FullClone(CloneShape):
+class FullClone(PlainReadCloneShape):
     """Every object is local, so a read can never fetch: reads pass nothing, on any Git."""
-
-    def read_options(self, program: Path) -> tuple[str, ...]:
-        return ()
 
 
 class PartialClone(CloneShape):

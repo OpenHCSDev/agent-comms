@@ -685,12 +685,16 @@ class StillOpenAlarms(MainAlarms):
         return tuple(line for ping in opened for line in ping.alarm_pings() if line not in new_members)
 
 
-class WatchingAlarms(MainAlarms):
-    """A still-failing source remains visible, but it has no teammate disposal to wake for."""
+class RetainedAlarmGroup(AlarmGroup, declared_name=None):
+    """An alarm group that does not require disposal."""
 
     @classmethod
     def needs_disposal(cls) -> bool:
         return False
+
+
+class WatchingAlarms(RetainedAlarmGroup, MainAlarms):
+    """A still-failing source remains visible, but it has no teammate disposal to wake for."""
 
     @classmethod
     def members(cls, packets: tuple[TeamUpdate, ...],
@@ -700,13 +704,9 @@ class WatchingAlarms(MainAlarms):
                      if not ping.team_disposes for line in ping.alarm_pings() if line not in new_members)
 
 
-class ParkedAlarms(AlarmGroup):
+class ParkedAlarms(RetainedAlarmGroup, AlarmGroup):
     """Lines waiting on a stopped thread: one count below the cards, never on the board.
     Their rows stay in comms_hud's records, and return when the thread runs again."""
-
-    @classmethod
-    def needs_disposal(cls) -> bool:
-        return False
 
     @classmethod
     def row_lines(cls, section: AlarmSection, now: float) -> tuple[str, ...]:
