@@ -159,7 +159,7 @@ class MessageBus[Writes: Publisher](PublishedBus[Writes], BusReadSource):
         self, name: str, snapshot: RegistrySnapshot, target: NamedTarget, after: InboxStart,
         bounds: PageBounds,
     ) -> Iterator[UnreadCut]:
-        catalog = self._channels.read()
+        catalog = self._channels.read_shared()
         require_channel = partial(self.channel_in, catalog)
         delivery = DeliveryScope.capture(name, snapshot, catalog)
         selection = delivery.selection(target, snapshot, require_channel)

@@ -40,7 +40,7 @@ class PublishedBus[Writes](BusResources):
 
 
     def require_channel(self, target: str) -> Channel:
-        return self.channel_in(self._channels.read(), target)
+        return self.channel_in(self._channels.read_shared(), target)
 
     def channel_in(self, catalog: CatalogAccess, target: str) -> Channel:
         """A lookup needs its own channel's clocks only. Every inbox read makes several, and the
@@ -50,4 +50,4 @@ class PublishedBus[Writes](BusResources):
 
     def channel_declarations(self):
         with self.opened_activity() as activity:
-            return self._channels.read().views(activity)
+            return self._channels.read_shared().views(activity)

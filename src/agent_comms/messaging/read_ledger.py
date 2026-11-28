@@ -191,7 +191,7 @@ class ReadLedger(MarksTranscriptRead, SingleFileStore, Sealed, ThreadOwnedState,
     def cursor(
         self, viewer: str, snapshot: RegistryProvenance, *, document: ReadDocument | None = None
     ) -> ReadCursor:
-        document = self.read() if document is None else document
+        document = self.read_shared() if document is None else document
         return document.cursor(viewer, snapshot, ObservedPath.at(Bus.path_in(self.path.parent)))
 
     def displayed_recipient(
@@ -263,7 +263,7 @@ class ReadLedger(MarksTranscriptRead, SingleFileStore, Sealed, ThreadOwnedState,
     def transcript_seen(
         self, viewer: str, source: str, inode: int, *, document: ReadDocument | None = None
     ) -> int:
-        document = self.read() if document is None else document
+        document = self.read_shared() if document is None else document
         return document.transcripts.get(self._transcript_key(viewer, source, inode), 0)
 
     def mark_transcript(

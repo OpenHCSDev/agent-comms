@@ -1524,8 +1524,7 @@ class DocumentTransactions(CopyingStore, JsonDocument[T], FileTransactions, decl
     def _read_current(self) -> DecodedDocument[T]:
         return self._decode_retained(self._copy_sources(self)[0])
 
-    def _read_shared(self) -> T:
-        """Read the cached document without copying; callers must treat the value as read-only."""
+    def _read_with(self, extract: Callable[[DecodedDocument[T]], T]) -> T:
         try:
             revision = FileRevision.from_stat(self.path.stat())
         except FileNotFoundError:
@@ -1533,19 +1532,15 @@ class DocumentTransactions(CopyingStore, JsonDocument[T], FileTransactions, decl
             return self.empty()
         return self._read_captured(
             lambda: self._cached_value(revision, self._read_current),
-            lambda captured: captured.value,
+            extract,
         )
 
+    def read_shared(self) -> T:
+        """Read the cached document without copying; callers must treat the value as read-only."""
+        return self._read_with(lambda captured: captured.value)
+
     def read(self) -> T:
-        try:
-            revision = FileRevision.from_stat(self.path.stat())
-        except FileNotFoundError:
-            _read_cache.pop(self.path, None)
-            return self.empty()
-        return self._read_captured(
-            lambda: self._cached_value(revision, self._read_current),
-            lambda captured: captured.detached(),
-        )
+        return self._read_with(lambda captured: captured.detached())
 
     def _publish_encoded_unlocked(self, encoded: JsonValue) -> None:
         _read_cache.pop(self.path, None)

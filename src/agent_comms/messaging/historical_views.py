@@ -720,7 +720,7 @@ class HistoryArchive(SingleFileStore, CarriedDocument[tuple[HistorySource, ...]]
             current = replace(bounds, traversal=traversal.for_source(index == start))
             request = view.page_request(view.capture(snapshot), current)
             current_snapshot = presentation.registry.snapshot()
-            document = presentation.bus.reads.read()
+            document = presentation.bus.reads.read_shared()
             opened = Bus(Bus.path_in(Path(source.root)))
             raw = request.read_opened(opened)
             projected = replace(raw, messages=tuple(
