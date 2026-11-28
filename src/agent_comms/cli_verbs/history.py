@@ -8,17 +8,15 @@ from agent_comms.cli_verbs.cli_verb import BusOpener, CliBus, CliCommand
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.channels import AnyChannel
-from agent_comms.messaging.historical_views import HistoryView
+from agent_comms.messaging.historical_views import HistoricalBusReader, HistoryView
 from agent_comms.messaging.history_result import (
     ChannelHistoryPageResult,
     DmHistoryPageResult,
     EverythingHistoryPageResult,
     HistoryPageResult,
 )
-from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.page_traversal import NewestCursor, PageCursor
-from agent_comms.messaging.publisher import OwnerPublisher
 from agent_comms.messaging.read_basis import AnonymousViewer, DisplayViewer
 from agent_comms.nominal.field_codec import Argument
 from agent_comms.planning.goal_snapshot_reader import GoalSnapshotReader
@@ -76,7 +74,7 @@ class HistoryCliCommand(CliCommand):
 
     def execute(self, route: CommsRoute, output: TextIO, open_bus: BusOpener) -> int:
         with ActivityClient.client(route) as client:
-            bus = MessageBus(client.root, client.registry, OwnerPublisher)
+            bus = HistoricalBusReader(client.root, client.registry)
             goals = GoalSnapshotReader(client.root, client.agents)
             presentation = BusPresentation(
                 bus, client.registry, ChannelCatalog.at(client.root), client.agents, goals,
