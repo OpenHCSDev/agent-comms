@@ -204,6 +204,11 @@ class NamedModel(RequiredTextChoice, ExternalField, WireValue, ModelSelection):
     def __setattr__(self, name: str, value: object) -> None:
         raise AttributeError(f"{type(self).__name__} is immutable")
 
+    def __reduce__(self) -> tuple[type[Self], tuple[str]]:
+        # Default slot-state unpickling restores ``text`` through ``__setattr__``,
+        # which this immutable value refuses; rebuild through ``__init__`` instead.
+        return (type(self), (self.text,))
+
     def __eq__(self, other: object) -> bool:
         return type(self) is type(other) and self.text == other.text
 
