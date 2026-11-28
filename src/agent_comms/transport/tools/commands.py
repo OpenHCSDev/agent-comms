@@ -76,6 +76,7 @@ class ModelChanged(ToolResult):
     model: ThreadModel
     thinking_level: ThinkingLevelField
     service_tier: ServiceTier
+    forked_from: Annotated[str | None, WireOmitDefault()] = None
 
 
 @dataclass(frozen=True)

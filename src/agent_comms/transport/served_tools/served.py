@@ -614,6 +614,7 @@ class ServedCommsModelTool(
             model=thread.catalog_model(UndeclaredModel()),
             thinking_level=thread.thinking_level,
             service_tier=thread.service_tier,
+            forked_from=original.name if thread.name != original.name else None,
         )
 
 
