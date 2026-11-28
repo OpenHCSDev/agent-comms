@@ -1,7 +1,7 @@
 """OpenCode's session events drive both input confirmation and live output."""
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Iterable, Iterator
 from itertools import takewhile
 from typing import TYPE_CHECKING, ClassVar, Literal
@@ -88,7 +88,7 @@ class SessionError(WireModel):
     error: NativeError | None = None
 
 
-class SessionStatus(TaggedWire, ABC, affix=""):
+class SessionStatus(TaggedWire, affix=""):
 
     @abstractmethod
     def publication(self) -> RuntimeUpdate: ...

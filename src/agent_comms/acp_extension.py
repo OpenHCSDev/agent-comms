@@ -145,11 +145,17 @@ class StaleCursorObservation(CursorObservation, declared_name=None):
         return True
 
 
-@dataclass(frozen=True)
-class UnavailableCursorObservation(StaleCursorObservation):
+class UnavailableExtensionStatus:
+    """An ACP extension status that reports unavailable."""
+
     @property
     def status(self) -> str:
         return "unavailable"
+
+
+@dataclass(frozen=True)
+class UnavailableCursorObservation(UnavailableExtensionStatus, StaleCursorObservation):
+    pass
 
 
 @dataclass(frozen=True)
@@ -322,11 +328,7 @@ class PendingQueueProjection(QueueProjection):
 
 
 @dataclass(frozen=True)
-class UnavailableQueueProjection(QueueProjection):
-    @property
-    def status(self) -> str:
-        return "unavailable"
-
+class UnavailableQueueProjection(UnavailableExtensionStatus, QueueProjection):
     def feedback(self, supported: bool) -> str:
         return "Remote queue unavailable (input status unchanged)"
 

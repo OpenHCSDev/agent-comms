@@ -867,14 +867,15 @@ class ReadyPullRequestHead(OpenPullRequestHead):
         return RequestedMergeArm(self.head)
 
 
-class HeadReviewRelation(DeclaredFamily):
-    """Order relationships share one declaration family and compose their capabilities."""
+class OrderlessReviewSource:
+    """A head-review declaration defaulting to no orderless authority sources."""
 
-    def accepted_orderless_sources(
-        self, record: HeadReviewRecord
-    ) -> tuple[PullRequestHead, ...]:
-        """Only an orderless relationship supplies authority outside current Todo links."""
+    def accepted_orderless_sources(self, record):
         return ()
+
+
+class HeadReviewRelation(OrderlessReviewSource, DeclaredFamily):
+    """Order relationships share one declaration family and compose their capabilities."""
 
 
 class HeadReviewOrder(HeadReviewRelation, declared_name=None):
@@ -909,7 +910,7 @@ class PreparedHeadReview:
     subject: str
 
 
-class HeadReview(DeclaredFamily, affix="HeadReview"):
+class HeadReview(OrderlessReviewSource, DeclaredFamily, affix="HeadReview"):
     context: ClassVar[str] = "agent-comms/review"
     # GitHub's commit-status states, an external contract.
     state: ClassVar[str]
@@ -954,9 +955,6 @@ class HeadReview(DeclaredFamily, affix="HeadReview"):
         )
         if posted.returncode:
             raise ToolRefusedError(posted.stderr.strip() or f"Review status on {head} failed.")
-
-    def accepted_orderless_sources(self, record):
-        return ()
 
 
 class AcceptedHeadReview(HeadReview, declared_name=None):

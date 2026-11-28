@@ -699,19 +699,24 @@ class ChildOutcome(DeclaredFamily, affix="Outcome"):
 
 
 @dataclass(frozen=True)
-class ExitedOutcome(ChildOutcome):
+class ExitCodeSummary:
+    """A process exit outcome carrying its integer exit code and summary."""
+
     code: int
 
+    @property
+    def summary(self) -> str:
+        return f"exited with code {self.code}"
+
+
+@dataclass(frozen=True)
+class ExitedOutcome(ExitCodeSummary, ChildOutcome):
     def printed_count(self, stdout: bytes) -> CheckPrinted:
         return CheckPrinted.decoded(stdout)
 
     def report_stopped(self, report: Callable[[], None], stop_exits: frozenset[int]) -> None:
         if self.code in stop_exits:
             report()
-
-    @property
-    def summary(self) -> str:
-        return f"exited with code {self.code}"
 
     @property
     def successful(self) -> bool:

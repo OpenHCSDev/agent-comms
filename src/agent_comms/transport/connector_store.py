@@ -45,6 +45,7 @@ from agent_comms.transport.connector_profile import (
     MCP_PATH,
     BearerSecret,
     HttpsMcpEndpoint,
+    ScopedUiGrant,
     UiConnectionProfile,
     UiCredential,
     UiGrantId,
@@ -412,16 +413,13 @@ class WatchReconnect(ConnectorAccess):
 
 
 @dataclass(frozen=True)
-class UiGrantAccess(ExpiringGrant, ConnectorAccess, declared_name=None):
+class UiGrantAccess(ScopedUiGrant, ExpiringGrant, ConnectorAccess, declared_name=None):
     """Shared UI issuance facts; the concrete member declares its caller capability."""
 
     maximum_seconds: ClassVar[int] = UI_GRANT_SECONDS
     default_seconds: ClassVar[int] = 3600
     """A UI grant's own default lifetime, an hour; not the OAuth access clock, which may move."""
     caller_type: ClassVar[type[ScopedUiCaller]]
-
-    grant_id: UiGrantId
-    namespace: RootId
 
     def authorized_caller(self) -> ConnectorCaller:
         return self.caller_type(self.namespace)

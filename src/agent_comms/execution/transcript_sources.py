@@ -83,6 +83,7 @@ from agent_comms.transcript.external_transcript_rows import (
     NoEarlierPage,
     NoItems,
     ReplyWindow,
+    TranscriptItemRow,
 )
 from agent_comms.transcript.transcript_drafts import NoDraft, TranscriptDraft
 from agent_comms.transcript.transcript_events import (
@@ -874,12 +875,14 @@ class RetiredDraftRow(TypedRow):
 
 
 @dataclass(frozen=True)
-class DraftAppendRow(ExternalTranscriptRows, TypedTable, declared_name="external_draft_append"):
+class DraftAppendRow(
+    TranscriptItemRow,
+    ExternalTranscriptRows,
+    TypedTable,
+    declared_name="external_draft_append",
+):
     """One ordered event append for one live draft message."""
 
-    thread: Annotated[ThreadLookup, Column(primary_key=True)]
-    turn_id: Annotated[NativeTurnId, Column(primary_key=True)]
-    item_id: Annotated[NativeItemId, Column(primary_key=True)]
     ordinal: Annotated[int, Column(primary_key=True)]
     event: TranscriptEvent
 

@@ -176,13 +176,18 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class ObservedInstall(UnfinishedInstall):
-    """A live result returned before harness registration or cleanup can fail."""
+class ObservedLiveInstall:
+    """An install result carrying a live run and its formatted output lines."""
 
     live: LiveRun
 
     def live_lines(self) -> tuple[str, ...]:
         return self.live.lines()
+
+
+@dataclass(frozen=True)
+class ObservedInstall(ObservedLiveInstall, UnfinishedInstall):
+    """A live result returned before harness registration or cleanup can fail."""
 
 
 @dataclass(frozen=True)
@@ -474,8 +479,7 @@ class RehearsedUpgrade(Upgrade):
 
 
 @dataclass(frozen=True)
-class InstalledUpgrade(RehearsedUpgrade, Extendable):
-    live: LiveRun
+class InstalledUpgrade(ObservedLiveInstall, RehearsedUpgrade, Extendable):
     install: InstallResult
     """The harnesses registered on the bus the target now reads."""
     processes: RuntimeProcesses = field(kw_only=True, default=RuntimeProcesses(()))
@@ -489,9 +493,6 @@ class InstalledUpgrade(RehearsedUpgrade, Extendable):
 
     finished: ClassVar[str] = "Install finished"
     """The headline of the post that reports this upgrade."""
-
-    def live_lines(self) -> tuple[str, ...]:
-        return self.live.lines()
 
     def lines(self) -> tuple[str, ...]:
         return (*super().lines(), *self.live_lines(), *self.processes.lines(),

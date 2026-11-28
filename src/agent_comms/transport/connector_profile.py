@@ -234,11 +234,17 @@ class ReachedRoute(TaggedRecordMember, EndpointRoute):
 
 
 @dataclass(frozen=True)
-class UiGrant:
-    """Which UI grant was issued, for which bus root, and when it expires."""
+class ScopedUiGrant:
+    """A UI grant record carrying its grant identifier and namespace."""
 
     grant_id: UiGrantId
     namespace: RootId
+
+
+@dataclass(frozen=True)
+class UiGrant(ScopedUiGrant):
+    """Which UI grant was issued, for which bus root, and when it expires."""
+
     expires_at: float
 
 

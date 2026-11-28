@@ -100,13 +100,21 @@ class CommsZMQConfig(ZMQConfig):
         return cls(bus_root=root.resolve(), default_port=port)
 
 
-@dataclass(frozen=True, slots=True)
-class CliConnectionRecord:
-    """One external CLI session attached to ``CommsZMQServer``."""
+@dataclass(frozen=True)
+class CliSessionIdentity:
+    """Shared thread, client kind, and process identifier fields for a CLI session."""
+
+    __slots__ = ()
 
     thread_name: str
     client_kind: str
     pid: int
+
+
+@dataclass(frozen=True, slots=True)
+class CliConnectionRecord(CliSessionIdentity):
+    """One external CLI session attached to ``CommsZMQServer``."""
+
     connected_at: float
     last_seen: float
 
@@ -146,10 +154,7 @@ class ServerReadyEvent(CommsServerEvent):
 
 
 @dataclass(frozen=True, slots=True)
-class CliAttachedEvent(CommsServerEvent):
-    thread_name: str
-    client_kind: str
-    pid: int
+class CliAttachedEvent(CliSessionIdentity, CommsServerEvent):
     connected_count: int
 
 
@@ -176,11 +181,7 @@ class CommsZmqRequest(DeclaredFamily, affix="Request"):
 
 
 @dataclass(frozen=True, slots=True)
-class CliAttachRequest(CommsZmqRequest):
-    thread_name: str
-    client_kind: str
-    pid: int
-
+class CliAttachRequest(CliSessionIdentity, CommsZmqRequest):
     def apply(self, server: CommsZMQServer) -> dict[str, object]:
         return server.attach_cli(self.thread_name, self.client_kind, self.pid)
 

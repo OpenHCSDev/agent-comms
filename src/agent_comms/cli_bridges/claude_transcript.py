@@ -257,7 +257,7 @@ class LedgerFields(WatchReportFields):
     ledger: PrintLedgerId
 
 
-class WatchReport(WatchReportFields, TaggedWire, ABC, affix="", declared_name=None):
+class WatchReport(WatchReportFields, TaggedWire, affix="", declared_name=None):
     """What a watch client says up its socket besides its transcript: the messages it may have
     shown. A reference is written to the client's ledger before its event is printed, so the
     ledger can only overstate what was shown; a message missing from it was never printed."""

@@ -44,11 +44,15 @@ class AcceptsPrompt:
     """A native observation proves that Pi accepted the current prompt."""
 
 
-class ClosingTurn:
-    """Native tail observations cannot reopen a closing turn."""
+class NoFollowupTurnPhase:
+    """A turn phase capability that refuses follow-up prompts."""
 
     def accepts_followup(self) -> bool:
         return False
+
+
+class ClosingTurn(NoFollowupTurnPhase):
+    """Native tail observations cannot reopen a closing turn."""
 
     def can_cancel(self) -> bool:
         return False
@@ -181,11 +185,8 @@ class PreparingPhase(TurnPhase):
     label = "Preparing input"
 
 
-class NonFollowupTurnPhase(TurnPhase, declared_name=None):
+class NonFollowupTurnPhase(NoFollowupTurnPhase, TurnPhase, declared_name=None):
     """A turn phase that does not accept follow-up prompts."""
-
-    def accepts_followup(self) -> bool:
-        return False
 
 
 class IdlePhase(ActivityWord, NonFollowupTurnPhase):

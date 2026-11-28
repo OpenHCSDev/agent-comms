@@ -230,7 +230,14 @@ class ReadDelivery(SettledDelivery):
         return DeliverySummaryCounts(read=1)
 
 
-class ConsumedDelivery(ReadDelivery):
+class OfflineVisibleDelivery:
+    """A delivery progress state that remains visible when the peer is offline."""
+
+    def shown_when_offline(self) -> bool:
+        return True
+
+
+class ConsumedDelivery(OfflineVisibleDelivery, ReadDelivery):
     """The harness or native runtime proved the message entered the model's context."""
 
     # A model taking the message into its context is that recipient reading it. Calling
@@ -239,9 +246,6 @@ class ConsumedDelivery(ReadDelivery):
     label: ClassVar[str] = "Read"
     ignored_label: ClassVar[str] = "Not answering"
     def is_consumed(self) -> bool:
-        return True
-
-    def shown_when_offline(self) -> bool:
         return True
 
     def model_consumed(self, proof: ShownToModelProgress) -> Self:
@@ -261,13 +265,10 @@ class UnrecordedProgress(WaitingDelivery, DeliveryProgress):
 
 
 @dataclass(frozen=True)
-class HumanReadProgress(ReadDelivery, DeliveryProgress):
+class HumanReadProgress(OfflineVisibleDelivery, ReadDelivery, DeliveryProgress):
     """Human display is not model-context input."""
 
     label: ClassVar[str] = "Read"
-
-    def shown_when_offline(self) -> bool:
-        return True
 
 
 @dataclass(frozen=True)
@@ -364,11 +365,12 @@ class FailedProgress(ContextualProgress):
     label = "Failed"
 
 
-class OfflineVisibleContextualProgress(ContextualProgress, declared_name=None):
+class OfflineVisibleContextualProgress(
+    OfflineVisibleDelivery,
+    ContextualProgress,
+    declared_name=None,
+):
     """A contextual delivery progress state that remains visible when offline."""
-
-    def shown_when_offline(self) -> bool:
-        return True
 
 
 @dataclass(frozen=True)

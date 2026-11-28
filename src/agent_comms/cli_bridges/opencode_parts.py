@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import builtins
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from typing import ClassVar, Literal
 
 from pydantic import ConfigDict, Field, JsonValue, model_validator
@@ -63,7 +63,7 @@ class RoleHeader(WireHeader):
         return {'type': value.get('role')}
 
 
-class MessageInfo(TaggedWire, ABC, affix=""):
+class MessageInfo(TaggedWire, affix=""):
     header = RoleHeader
     id: str
     sessionID: str
@@ -109,7 +109,7 @@ class SummaryMessage(AssistantMessage, declared_name='summary'):
         return (*part.present(self), *part.summarized())
 
 
-class Part(TaggedWire, ABC, affix=""):
+class Part(TaggedWire, affix=""):
     id: NativeItemId
     sessionID: str
     messageID: str
@@ -137,7 +137,7 @@ class PartTime(WireModel):
     end: int | float | None = None
 
 
-class TextualPart(Part, ABC, declared_name=None):
+class TextualPart(Part, declared_name=None):
     text: str
     time: PartTime | None = None
     event_type: ClassVar[builtins.type[LiveTextTranscript]]
@@ -190,7 +190,7 @@ class StatusHeader(WireHeader):
     type: str = Field(alias='status')
 
 
-class ToolState(TaggedWire, ABC, affix=""):
+class ToolState(TaggedWire, affix=""):
     header = StatusHeader
     input: ToolArguments
     def is_finished(self) -> bool:
@@ -229,7 +229,7 @@ class EndedPartTime(PartTime):
     end: int | float = Field(...)
 
 
-class EndedTool(ToolState, ABC):
+class EndedTool(ToolState):
     time: EndedPartTime
     ok: ClassVar[bool]
     def is_finished(self) -> bool:
@@ -277,7 +277,7 @@ class ToolPart(Part, declared_name='tool'):
         return self.state.present(self, message)
 
 
-class StructuralPart(Part, ABC, declared_name=None):
+class StructuralPart(Part, declared_name=None):
     """Native bookkeeping and input attachments are not assistant transcript items."""
     def present(self, message: AssistantMessage) -> tuple[RuntimeUpdate, ...]:
         return ()

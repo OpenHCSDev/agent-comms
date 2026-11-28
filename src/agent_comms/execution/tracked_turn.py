@@ -161,14 +161,21 @@ class AnsweredTrackedTerminal(TrackedTerminal):
         return NotifiedTrackedTerminal(self.text)
 
 
-class NotificationTrackedTerminal(NotificationIgnoringTerminal):
-    """Notice handling cannot answer or revise the original requested task."""
+class UnansweredTrackedTerminal:
+    """A tracked terminal turn outcome that produced no answer."""
 
     def answered(self, text: str) -> TrackedTerminal:
         return self
 
     def empty_answer(self) -> TrackedTerminal:
         return self
+
+
+class NotificationTrackedTerminal(
+    UnansweredTrackedTerminal,
+    NotificationIgnoringTerminal,
+):
+    """Notice handling cannot answer or revise the original requested task."""
 
     def tool_round(self):
         return self
@@ -184,12 +191,8 @@ class UnansweredNotifiedTrackedTerminal(NotificationTrackedTerminal, PendingTrac
         return EmptyAnswerTrackedTerminal()
 
 
-class AmbiguousTrackedTerminal(PendingTrackedTerminal):
-    def answered(self, text: str) -> TrackedTerminal:
-        return self
-
-    def empty_answer(self) -> TrackedTerminal:
-        return self
+class AmbiguousTrackedTerminal(UnansweredTrackedTerminal, PendingTrackedTerminal):
+    pass
 
 
 class TrackedTurnSession(TurnSession, FollowingTurnSource[OwnedSend]):

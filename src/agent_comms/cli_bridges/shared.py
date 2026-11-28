@@ -1633,7 +1633,7 @@ WireReference = InstanceOf[
 """A message reference on our wire lines, in the one spelling FieldCodec gives it."""
 
 
-class MonitorFrame(TaggedWire, ABC, affix=""):
+class MonitorFrame(TaggedWire, affix=""):
     """Our line protocol inside the harness's task-notification envelope."""
     async def confirm(
         self, bridge: TranscriptConfirmsDelivery, record: ObservedMonitor,

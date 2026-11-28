@@ -59,7 +59,7 @@ class OutsidePackage(Kept):
     why = "outside the agent_comms package"
 
 
-class Repair(DeclaredFamily, ABC):
+class Repair(DeclaredFamily):
     """One measure's repair over some files of the working tree."""
 
     repairs: ClassVar[type[audit.gate.LocatedSource]]
@@ -278,7 +278,7 @@ class LocalImport:
         return ""
 
 
-class HoistVerdict(DeclaredFamily, ABC):
+class HoistVerdict(DeclaredFamily):
     """What the hoist does with one local import: the first member, in declaration order,
     that holds for it decides."""
 
@@ -295,7 +295,7 @@ class HoistVerdict(DeclaredFamily, ABC):
         return next(verdict for verdict in cls.members_with(cls) if verdict.holds(local))
 
 
-class KeptImport(Kept, HoistVerdict, ABC):
+class KeptImport(Kept, HoistVerdict):
     """The import stays in its function, and the hoist tallies why."""
 
     @classmethod
