@@ -18,7 +18,6 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, ClassVar, Literal, Self
 
-from agent_comms.coordination.errors import DrainUnavailable
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
@@ -47,7 +46,7 @@ from agent_comms.storage.store_files import (
 from agent_comms_hooks import ToolRefusedError
 
 
-class MaintenanceHeldError(RelationViolationError, ToolRefusedError, DrainUnavailable):
+class MaintenanceHeldError(RelationViolationError, ToolRefusedError):
     """The bus is in maintenance: its readers close and wait for READY. A drain that meets
     the hold is unavailable until maintenance ends, never stopped: an install must not fail
     every unit whose inbox drains during its window."""

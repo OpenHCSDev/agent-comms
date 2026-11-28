@@ -604,6 +604,9 @@ class Conversation(DeclaredFamily, affix="Conversation"):
 class NamedConversation(Conversation, declared_name=None):
     """A conversation whose identity does not depend on per-incarnation DM resolution."""
 
+    def recorded_keys(self, snapshot: RegistryProvenance) -> Iterable[Conversation]:
+        return (self,)
+
     def resolved(self, snapshot: RegistryProvenance) -> Self:
         return self
 
@@ -619,9 +622,6 @@ class AllConversation(NamedConversation):
     def sql_keys(self, snapshot: RegistryProvenance):
         return (('', ''),)
 
-    def recorded_keys(self, snapshot: RegistryProvenance):
-        return (self,)
-
     def in_targets(self, targets: Collection[str], snapshot: RegistryProvenance) -> bool:
         return True
 
@@ -635,9 +635,6 @@ class ChannelConversation(NamedConversation):
 
     def sql_keys(self, snapshot: RegistryProvenance) -> Iterable[tuple[str, str]]:
         return ((self.target, ""),)
-
-    def recorded_keys(self, snapshot: RegistryProvenance) -> Iterable[Conversation]:
-        return (self,)
 
     def in_targets(self, targets: Collection[str], snapshot: RegistryProvenance) -> bool:
         return self.target in targets

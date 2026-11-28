@@ -3678,9 +3678,8 @@ class TypedStore(TablesDeclareSchema, WalStore, TableSchema):
         return self.path_in(self.root)
 
     @classmethod
-    @abstractmethod
     def schema_change(cls, path: Path) -> SchemaChange:
-        """Whether this file's schema belongs to installation or its runtime."""
+        return WriterOwnedFile()
 
     @classmethod
     def declares_schema(cls) -> bool:
@@ -3729,10 +3728,6 @@ class DerivedStore(TypedStore, DerivedTables, RuntimeWriter):
     The file is named by its declared schema: a runtime on another schema keeps its own
     file instead of rebuilding this one under the writer's lock.
     """
-
-    @classmethod
-    def schema_change(cls, path: Path) -> SchemaChange:
-        return WriterOwnedFile()
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)

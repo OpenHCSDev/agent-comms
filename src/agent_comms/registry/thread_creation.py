@@ -19,7 +19,7 @@ class CreationIdentityCollisionError(RelationViolationError):
         super().__init__("Registry creation identities collide.")
 
 
-class CreationTime(float, WireValue, ABC):
+class CreationTime(float, WireValue):
     @abstractmethod
     def distinct_from(self, used: Set[float]) -> CreationTime: ...
 

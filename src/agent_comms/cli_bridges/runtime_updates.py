@@ -365,6 +365,10 @@ class ReadingPhase(ABC):
 class CatchUpReadingPhase(ReadingPhase):
     """A transcript reading phase that buffers catch-up updates before going live."""
 
+    def status(self, update: StatusUpdate) -> tuple[RuntimeUpdate, ...]:
+        self.pending = (update,)
+        return ()
+
     def runtime_info(self, update: RuntimeInfoObserved) -> tuple[RuntimeUpdate, ...]:
         self.latest_info = (update,)
         return ()

@@ -217,6 +217,10 @@ class DirectoryFilesystemRole(FilesystemRole, declared_name=None):
     """A filesystem role that requires and opens a directory."""
 
     @classmethod
+    def kind_flags(cls) -> int:
+        return os.O_DIRECTORY
+
+    @classmethod
     def accepts_kind(cls, mode: int) -> bool:
         return stat.S_ISDIR(mode)
 
@@ -243,10 +247,6 @@ class PrivateDirectoryRole(DirectoryFilesystemRole, PrivateRole):
             directory, refusal("Native Pi session directory has unsafe ancestor"))
         cls.require(
             directory.lstat(), refusal("Native Pi session directory must be owner-only"))
-
-    @classmethod
-    def kind_flags(cls) -> int:
-        return os.O_DIRECTORY
 
 
 class PrivateSocketRole(NonBlockingFilesystemRole):
@@ -275,19 +275,11 @@ class PrivateSocketRole(NonBlockingFilesystemRole):
 
 class OwnedDirectoryRole(DirectoryFilesystemRole):
     @classmethod
-    def kind_flags(cls) -> int:
-        return os.O_DIRECTORY
-
-    @classmethod
     def accepts_permissions(cls, observed: os.stat_result) -> bool:
         return True
 
 
 class TrustedAncestorRole(DirectoryFilesystemRole):
-    @classmethod
-    def kind_flags(cls) -> int:
-        return os.O_DIRECTORY
-
     @classmethod
     def require_path(cls, directory: Path, refusal: Exception) -> None:
         for ancestor in (directory, *directory.parents):
