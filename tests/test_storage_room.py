@@ -131,7 +131,7 @@ async def test_a_run_without_room_is_refused_with_the_numbers(tmp_path, monkeypa
     one, two = (comms.registry.require(name) for name in ('gate-one', 'gate-two'))
     first = await rule.wait_for_room((BuildRoomWork,), one, comms.root)
     try:
-        with pytest.raises(StorageDenied, match=r"no room for unit_start after 0s: .*other runs hold: gate-one \(build\)"):
+        with pytest.raises(StorageDenied, match=r"no room for Unit Start after 0s: .*other runs hold: gate-one \(Build\)"):
             await asyncio.wait_for(rule.wait_for_room((UnitStartRoomWork,), two, comms.root), 2)
         with rule.room_ledger.snapshot() as db:
             assert RoomClaim.count(db) == 1  # the refused waiter's claim is gone

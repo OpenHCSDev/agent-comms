@@ -7,7 +7,6 @@ recheck the canonical registry/SQLite snapshot under their operation's locks.
 from __future__ import annotations
 
 import os
-from abc import abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
@@ -27,24 +26,12 @@ from agent_comms.execution.turn_goal_permission import GoalPermission, OwnerGoal
 from agent_comms.execution.turn_lease import TurnLeaseFence
 from agent_comms.nominal.field_codec import GoalId, ThreadLookup
 from agent_comms.planning.goals import Goal
-from agent_comms.registry.claim_generation_read import ClaimGenerationRead
+from agent_comms.registry.native_owner_registry import NativeOwnerRegistry
 from agent_comms.registry.threads import NativeThread, Thread
 
 if TYPE_CHECKING:
     from agent_comms.registry.registration import Registration
     from agent_comms.registry.registry_document import RegistrySnapshot
-
-
-class NativeOwnerRegistry(ClaimGenerationRead):
-    """The original locked namespace reads needed to capture local executable authority."""
-
-    __slots__ = ()
-
-    @abstractmethod
-    def require_active(self, name: str) -> Thread: ...
-
-    @abstractmethod
-    def require_member[Kind: Thread](self, name: str, kind: type[Kind]) -> Kind: ...
 
 
 @dataclass(frozen=True, kw_only=True)

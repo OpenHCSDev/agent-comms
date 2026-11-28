@@ -97,7 +97,7 @@ def test_no_goal_set_goal_and_cleared_goal_each_answer_from_the_member(comms, tm
 
     def absent(thread: Thread) -> None:
         assert thread.goal == NoGoal()
-        context = thread.wake_context(comms.goals)
+        context = comms.goals.wake_context(thread)
         assert isinstance(context.current_goal, NoWakeGoalContext)
         assert FieldCodec.encode(context)["current_goal"] is None
         assert thread.task_scope == TurnTaskScope(project=Checkout(tmp_path))
@@ -108,7 +108,7 @@ def test_no_goal_set_goal_and_cleared_goal_each_answer_from_the_member(comms, tm
     goal = comms.goals.update_goal("worker", SetGoalAction(text="Ship the release"))
     thread = stored()
     assert thread.goal.require() == thread.goal.require().require_id(goal.id) == goal
-    context = thread.wake_context(comms.goals)
+    context = comms.goals.wake_context(thread)
     assert context.current_goal == WakeGoalContext(
         text="Ship the release", execution=comms.goals.goal_execution(thread.name), progress=goal.progress,
     )

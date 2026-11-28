@@ -50,7 +50,7 @@ def owner(tmp_path: Path) -> Comms:
 def assert_owned_status[Execution: GoalExecution](comms: Comms, expected: type[Execution]) -> Execution:
     thread = comms.registry.require("worker")
     snapshot = comms.goals.goal_snapshot(thread.name)
-    context = thread.wake_context(comms.goals)
+    context = comms.goals.wake_context(thread)
     encoded = FieldCodec.encode(context)
     assert encoded["current_goal"]["status"] == FieldCodec.encode(snapshot.execution)
     assert FieldCodec.decode(WakeWorkContext, encoded) == context
@@ -84,6 +84,6 @@ def test_native_wake_uses_the_effective_execution_family(
 
 def test_absent_goal_keeps_its_declared_null_context(owner: Comms) -> None:
     owner.goals.update_goal("worker", ClearGoalAction())
-    context = owner.registry.require("worker").wake_context(owner.goals)
+    context = owner.goals.wake_context(owner.registry.require("worker"))
     assert isinstance(context.current_goal, NoWakeGoalContext)
     assert FieldCodec.encode(context)["current_goal"] is None

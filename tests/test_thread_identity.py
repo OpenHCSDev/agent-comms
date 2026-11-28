@@ -68,8 +68,8 @@ def test_saved_thread_text_round_trips_null_and_supplied_values(tmp_path):
         saved = wire(tmp_path).registry.require(name)
         assert json.dumps(FieldCodec.encode(saved), sort_keys=True, separators=(",", ":")) == encoded
         assert saved.title == title and saved.task == task
-        assert FieldCodec.encode(saved.wake_context(comms.goals))["title"] == FieldCodec.encode(title)
-        assert FieldCodec.encode(saved.wake_context(comms.goals))["original_assignment"] == FieldCodec.encode(task)
+        assert FieldCodec.encode(comms.goals.wake_context(saved))["title"] == FieldCodec.encode(title)
+        assert FieldCodec.encode(comms.goals.wake_context(saved))["original_assignment"] == FieldCodec.encode(task)
         assert saved.launch().task == task
 
 

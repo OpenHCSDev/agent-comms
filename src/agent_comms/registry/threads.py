@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Protocol
 
 from agent_comms.agent_backend import AgentBackend, NewThreadBackend, RuntimeLocation
-from agent_comms.context_segments.wake_values import WakeWorkContext, WakeWorkSource
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity, ProcessState
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend
@@ -917,9 +916,6 @@ class Thread(
     @property
     def task_scope(self) -> TaskScope:
         return TaskScope.for_goal(self.worktree, self.goal)
-
-    def wake_context(self, goals: WakeWorkSource[Thread]) -> WakeWorkContext:
-        return goals.wake_context(self)
 
     def continuation_goal(self, original: Thread) -> GoalDeclaration:
         """The current active goal still belongs to this captured project/goal."""
