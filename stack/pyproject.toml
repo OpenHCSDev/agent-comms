@@ -30,9 +30,11 @@ override-dependencies = [
     "metaclass-registry",
     "nominal-refactor-advisor",
     "polystore",
+    "pycodify",
     "python-introspect",
     "textual[syntax]",
     "ui-theme",
+    "zmqruntime",
 ]
 
 [tool.uv.sources]
