@@ -1727,6 +1727,10 @@ class OrderProgress(DisclosedRecord, DeclaredFamily, affix="Progress"):
         """Linked merges this progress incorrectly reports as no commit."""
         return ()
 
+    def select_judgeable(self, read):
+        """Include this order edit read only when the progress still admits a verdict."""
+        return (replace(read, progress=self),)
+
 
 @dataclass(frozen=True)
 class FoundProgress(OrderProgress):
@@ -1804,6 +1808,9 @@ class MergedProgress(FoundProgress):
 
     def for_verdict(self) -> bool:
         return False
+
+    def select_judgeable(self, read):
+        return ()
 
 
 @dataclass(frozen=True)
@@ -1987,6 +1994,10 @@ class ProblemOrder(LifecycleCapability, DeclaredFamily, StorySource, affix="Prob
         if self.items_with(Pending, self):
             raise TodoError("The problem has open orders; link or drop them first.")
         return FoldedProblemOrder(original=self, into=into, why=why)
+
+    def blocks_incoming(self, todo):
+        """Report whether this order occupies its holder against an uncovered incoming work item."""
+        return (todo,)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -2556,6 +2567,9 @@ class AwaitingInstallationProblemOrder(OpenProblemOrder, declared_name=None):
     def orphan_clearing(self, todo: Todo) -> str:
         return (f"its work is done and waits on install; once installed, close it with "
                 f"`order close {todo.id} --works WHAT-RAN --artifact FILE`")
+
+    def blocks_incoming(self, todo):
+        return ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -3292,8 +3306,7 @@ class IncomingWork:
         Creator and previous assigner confer no rank. Work waiting only on install
         holds no unit, as ProblemOrder.occupies_holder answers."""
         held = TransactionTodoHistory(db).attach(TodoStore.held_in(db, '1', (), unit=unit))
-        if other := tuple(todo for todo in held
-                          if todo.order.occupies_holder() and not self.covers(todo)):
+        if other := tuple(_item for todo in held for _item in todo.order.blocks_incoming(todo) if not self.covers(todo)):
             raise TeammateOccupied(
                 f"{unit.name} already holds orders "
                 + ", ".join(f"{todo.id} (assigned by {todo.held().parent})" for todo in other)

@@ -80,8 +80,9 @@ class TurnPhase(DeclaredFamily, affix="Phase"):
     # excursion's own backstop bounds the stall instead.
     busy: ClassVar[bool] = True
 
-    def pauses_input_clock(self) -> bool:
-        return False
+    def input_start_wait(self, owner, active):
+        """Select the input wait while awaiting start unless this phase pauses the input clock."""
+        return owner.input_wait
 
     def accepts_followup(self) -> bool:
         return True
@@ -162,8 +163,8 @@ class TurnPhase(DeclaredFamily, affix="Phase"):
 
 
 class Excursion(TurnPhase, declared_name=None):
-    def pauses_input_clock(self) -> bool:
-        return True
+    def input_start_wait(self, owner, active):
+        return active
 
 
 class PromptAcceptancePhase(TurnPhase):

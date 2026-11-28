@@ -19,6 +19,7 @@ from agent_comms.execution.pi_wire import PiDiagnostic
 from agent_comms.execution.session_updates import AgentCommsUpdate
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.input_attempt import InputAttempt
+from agent_comms.input_disposition import InputDocument
 from agent_comms.messaging.delivery_presentation import DeliveryPresentation
 from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
@@ -38,7 +39,6 @@ if TYPE_CHECKING:
 
     from agent_comms.agent_events import Done, Error
     from agent_comms.execution.turn_input_source import OriginalTurnInput
-    from agent_comms.input_disposition import InputDocument
 
 
 class DeliveryFailure(DeliveryPresentation, DeclaredFamily, affix="Failure"):

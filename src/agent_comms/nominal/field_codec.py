@@ -1041,7 +1041,7 @@ class InlineFieldPlan(DeclaredFieldPlan):
     def inlined(self) -> type:
         declared, representation = FieldCodec.representation(self.annotation)
         match representation:
-            case type() as inline if issubclass(inline, InlineRecord):
+            case type() as inline if inline.inlined_wire_type():
                 return inline.wire_record()
         return cast(type, declared)
 
@@ -1733,6 +1733,16 @@ class FieldRepresentation[T](MroDispatch, ABC, JsonSchemaOwner):
         """Whether SQLite stores this field representation as TEXT."""
         return False
 
+    @classmethod
+    def inlined_wire_type(cls) -> bool:
+        """Return the inline wire record type or the declared type for this field representation."""
+        return False
+
+    @classmethod
+    def project_record_value(cls, current, view: type[ViewExclusion], entry):
+        """Project a record field value for the requested view using this representation."""
+        return cls.project_view(current, view, entry.annotation)
+
 
 class StructuralRepresentation(FieldRepresentation):
     """The value has no representation codec, so FieldCodec handles its structure."""
@@ -1784,6 +1794,15 @@ class StructuralRepresentation(FieldRepresentation):
         if isinstance(annotation, type) and is_dataclass(annotation):
             return FieldCodec.record_schema(annotation)
         return compile_decoder(annotation).value_schema()
+
+    @classmethod
+    def project_record_value(cls, current, view: type[ViewExclusion], entry):
+        current_type = type(current)
+        if current is None or current_type is str or current_type is bool or (current_type is int):
+            encoded: object = current
+        else:
+            encoded = cls.for_value(current).project_view(current, view, entry.annotation)
+        return encoded
 
 
 class AcceptsNull[T](FieldRepresentation[T]):
@@ -2211,6 +2230,10 @@ class InlineRecord(WireValue, ExternalJsonShape):
     @classmethod
     def schema(cls):
         return FieldCodec.record_schema(cls.wire_record())
+
+    @classmethod
+    def inlined_wire_type(cls) -> bool:
+        return True
 
 
 class JsonShapeMember:
@@ -3338,14 +3361,7 @@ class FieldCodec(MroDispatch, Sealed):
             current = entry.current(value)
             if entry.omitted(current):
                 continue
-            if rep is StructuralRepresentation:
-                current_type = type(current)
-                if current is None or current_type is str or current_type is bool or current_type is int:
-                    encoded: object = current
-                else:
-                    encoded = rep.for_value(current).project_view(current, view, entry.annotation)
-            else:
-                encoded = rep.project_view(current, view, entry.annotation)
+            encoded = rep.project_record_value(current, view, entry)
             entry.write_encoded(result, encoded, key)
         properties = cls.projections(record_type, view)
         if properties:

@@ -636,12 +636,7 @@ query($owner: String!, $name: String!, $after: String) {
     def _checkout(snapshot: RegistrySnapshot, worktree: str) -> BranchCheckout:
         resolved = str(Path(worktree).resolve())
         threads = tuple(
-            sorted(
-                thread.name
-                for thread in snapshot.threads.values()
-                if not snapshot.statuses[thread.name].is_archived()
-                and str(thread.worktree.path.expanduser().resolve()) == resolved
-            )
+            sorted(_item for thread in snapshot.threads.values() for _item in snapshot.statuses[thread.name].active_checkout_matches(thread) if str(thread.worktree.path.expanduser().resolve()) == resolved)
         )
         if not threads:
             return UnregisteredBranchCheckout(worktree)

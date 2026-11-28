@@ -3403,6 +3403,10 @@ class ReconciledFile(SQLiteFile, StoreLockFile):
         with cls.exclusive_writer(path, uri=True) as db:
             return schema.reconcile_schema(db, cls.schema_change(path), rebuild=rebuild)
 
+    @classmethod
+    def declaring_owner(cls):
+        return super(RootFile, cls).declaring_owner()
+
 
 class ExternalStore(ExternalFile, DeclaredFamily, affix="Store"):
     """Durable files outside the bus that their own writer owns. An installed package declares
@@ -3623,6 +3627,10 @@ class WalStore(SQLiteReader, StoreWriter, StoreLockFile):
                 self._retire_committed(lifetime)
                 raise
             self._retire_committed(lifetime)
+
+    @classmethod
+    def declaring_owner(cls):
+        return super(RootFile, cls).declaring_owner()
 
 
 class StoreRows:

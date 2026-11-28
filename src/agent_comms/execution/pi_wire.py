@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import typing
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
@@ -336,6 +336,38 @@ class McpServerReceipt:
         self.state.validate(self.calls, counts)
 
 
+class LiveStatusClaim(ABC):
+    """An optional raw status payload decoded as a live MCP acknowledgement."""
+
+    def from_status(self, owner: type[McpLiveAcknowledgement], input_id: InputId) -> McpLiveAcknowledgement | None:
+        pass
+
+    @classmethod
+    def from_optional(cls, value: str | None) -> LiveStatusClaim:
+        return AbsentLiveStatusClaim() if value is None else HeldLiveStatusClaim(value)
+
+
+@dataclass(frozen=True)
+class AbsentLiveStatusClaim(LiveStatusClaim):
+    """Absent `LiveStatusClaim` carrying no value."""
+
+
+@dataclass(frozen=True)
+class HeldLiveStatusClaim(LiveStatusClaim):
+    """Held `LiveStatusClaim` carrying its present value."""
+
+    value: str
+
+    def from_status(self, owner: type[McpLiveAcknowledgement], input_id: InputId) -> McpLiveAcknowledgement | None:
+        if len(self.value) > 8192:
+            return None
+        try:
+            acknowledgement = FieldCodec.decode(owner, FieldCodec.parse(self.value))
+        except MalformedRecord:
+            return None
+        return acknowledgement if acknowledgement.input_id == input_id else None
+
+
 @dataclass(frozen=True)
 class McpLiveAcknowledgement:
     version: Literal[1]
@@ -346,19 +378,13 @@ class McpLiveAcknowledgement:
     servers: tuple[McpServerReceipt, ...]
 
     @classmethod
-    def from_status(cls, text: str | None, input_id: InputId) -> McpLiveAcknowledgement | None:
+    def from_status(cls, text: LiveStatusClaim, input_id: InputId) -> McpLiveAcknowledgement | None:
         """Decode the package's external status claim once at its boundary.
 
         Same-user extensions can imitate this claim. It is never a package
         attestation or permission, even when the current input identity matches.
         """
-        if text is None or len(text) > 8192:
-            return None
-        try:
-            acknowledgement = FieldCodec.decode(cls, FieldCodec.parse(text))
-        except MalformedRecord:
-            return None
-        return acknowledgement if acknowledgement.input_id == input_id else None
+        return text.from_status(cls, input_id)
 
     def __post_init__(self):
         if len(self.servers) > 32 or len({server.id for server in self.servers}) != len(

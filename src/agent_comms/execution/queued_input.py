@@ -7,6 +7,7 @@ birth identity and input generation; the registry resolves its name before compa
 from __future__ import annotations
 
 import os
+from abc import ABC
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, ExitStack, asynccontextmanager
 from dataclasses import dataclass, field, replace
@@ -164,6 +165,32 @@ class QueuedInputContext(ClaimScoped):
         return self.goal.active().reported_id()
 
 
+class ExpectedInputOwner(ABC):
+    """An optional expected owner identity verified when resolving a queued input."""
+
+    def verify_owner(self, owner, canonical, snapshot: RegistrySnapshot) -> None:
+        pass
+
+    @classmethod
+    def from_optional(cls, value: OwnerIdentity | None) -> ExpectedInputOwner:
+        return AbsentExpectedInputOwner() if value is None else HeldExpectedInputOwner(value)
+
+
+@dataclass(frozen=True)
+class AbsentExpectedInputOwner(ExpectedInputOwner):
+    """Absent `ExpectedInputOwner` carrying no value."""
+
+
+@dataclass(frozen=True)
+class HeldExpectedInputOwner(ExpectedInputOwner):
+    """Held `ExpectedInputOwner` carrying its present value."""
+
+    value: OwnerIdentity
+
+    def verify_owner(self, owner, canonical, snapshot: RegistrySnapshot) -> None:
+        self.value.require_current(owner, snapshot.owner_identity(canonical).generation, ProcessIdentity.capture(os.getpid()))
+
+
 @dataclass(frozen=True, slots=True)
 class QueuedInput:
     text: str
@@ -191,17 +218,12 @@ class QueuedInput:
 
     @staticmethod
     def owner_in(
-        snapshot: RegistrySnapshot, name: str, expected: OwnerIdentity | None,
+        snapshot: RegistrySnapshot, name: str, expected: ExpectedInputOwner,
     ) -> tuple[str, Thread]:
         """Resolve one owner and prove the allocation selected by the input destination."""
         canonical = snapshot.canonical_name(name)
         owner = snapshot.threads[canonical]
-        if expected is not None:
-            expected.require_current(
-                owner,
-                snapshot.owner_identity(canonical).generation,
-                ProcessIdentity.capture(os.getpid()),
-            )
+        expected.verify_owner(owner, canonical, snapshot)
         return canonical, owner
 
     @classmethod
@@ -222,7 +244,7 @@ class QueuedInput:
         expected_owner: OwnerIdentity | None = None,
     ) -> tuple[Self, InputAttempt]:
         """The current registry selection permits this durable input reservation."""
-        canonical, owner = cls.owner_in(snapshot, name, expected_owner)
+        canonical, owner = cls.owner_in(snapshot, name, ExpectedInputOwner.from_optional(expected_owner))
         context = QueuedInputContext.capture(
             owner,
             snapshot.claimed_identity(canonical),
@@ -296,7 +318,7 @@ class QueuedInput:
                 self.owner_in(
                     cut.snapshot,
                     self.context.claimed_identity.incarnation.name,
-                    expected_owner,
+                    HeldExpectedInputOwner(expected_owner),
                 )
             inputs.require_inbox(session_id, inbox)
             source = self.source()

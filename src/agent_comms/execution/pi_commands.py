@@ -23,6 +23,7 @@ from agent_comms.execution.native_entries import NativeEvidenceScope
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_proof import NativeContextProof, NativeInputCommit
 from agent_comms.execution.native_pi import NativePiRpcLaunch
+from agent_comms.execution.session_revision import SessionRevision
 from agent_comms.registry.thread_settings import SettingRequest
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.pi_wire import PiOmitted, PiRequestId, RequestId
@@ -89,8 +90,9 @@ class MutatesSession:
 class PiCommand(DeclaredFamily):
     family_discriminator = "type"  # Pi's RPC names the command in ``type``
     response_payload: ClassVar[type[PiResponseData]] = EmptyData
-    def writes_session(self) -> bool:
-        return False
+    def refresh_written_session(self, current) -> None:
+        """Refresh the retained child revision and forget context when this command writes the session."""
+        pass
     id: Annotated[PiRequestId, WireAbsentNone()] = field(
         default_factory=lambda: RequestId(PiRequestKey.fresh())
     )
@@ -493,8 +495,10 @@ class Compact(NativeQuery):
     """Pi's own compaction engine, run now; Pi adds Core's task brief to the instructions."""
 
     response_payload = CompactionData
-    def writes_session(self) -> bool:
-        return True
+    def refresh_written_session(self, current) -> None:
+        launch = current.child.key[0]
+        current.revision = SessionRevision.observe(launch.session.files(launch.root)).require_available()
+        current.child.forget_context()
     custom_instructions: Annotated[
         str | PiOmitted, WireOmitDefault(), WireName("customInstructions")
     ] = PiOmitted()

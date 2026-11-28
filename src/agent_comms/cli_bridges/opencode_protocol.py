@@ -196,11 +196,7 @@ class MessageUpdated(OpenCodeEvent, declared_name='message.updated'):
         if info.sessionID != stream.connection.session:
             return ()
         stream.messages[info.id] = info
-        if info.time.completed is None:
-            return ()
-        # Completion also covers an item that began before we subscribed.
-        saved = await stream.connection.message(info.id)
-        return stream.snapshot(saved)
+        return await info.time.snapshot_when_completed(info, stream)
 
 
 class StatusChanged(OpenCodeEvent, declared_name='session.status'):

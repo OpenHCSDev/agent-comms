@@ -38,6 +38,12 @@ class SelectedCommand(CommandParsing):
 class _CommandParsingArguments(argparse.Namespace):
     command: str | None
 
+    def resolve_parsing(self) -> CommandParsing:
+        """Resolve parsed arguments into a selected command or empty parsing."""
+        if self.command is None:
+            return CommandParsing()
+        return SelectedCommand.from_name(self.command)
+
 
 class CliArguments(argparse.Namespace):
     root: LaunchRequest
@@ -96,9 +102,7 @@ class CliArgumentParser(argparse.ArgumentParser):
         # cause, five clauses into the line.
         selection.add_argument("command", nargs="?", default=None, help=argparse.SUPPRESS)
         args, _ = selection.parse_known_args(arguments, namespace=_CommandParsingArguments())
-        if args.command is None:
-            return CommandParsing()
-        return SelectedCommand.from_name(args.command)
+        return args.resolve_parsing()
 
     def exit(self, status: int = 0, message: object = None) -> Never:
         raise CliParserExit(status, NoCliParserText())

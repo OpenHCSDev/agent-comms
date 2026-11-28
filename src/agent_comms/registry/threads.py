@@ -514,6 +514,37 @@ class ThreadCatalogFile(DurableFile, PatternFile):
     filename: ClassVar[str] = "native-sessions/{lookup}/comms-catalog.json"
 
 
+class PreviousThreadRegistration(ABC):
+    """An optional previous thread record supplying registration-inherited metadata."""
+
+    @abstractmethod
+    def inherited_fields(self, inherited, owner: Thread):
+        ...
+
+    @classmethod
+    def from_optional(cls, value: Thread | None) -> PreviousThreadRegistration:
+        return AbsentPreviousThreadRegistration() if value is None else HeldPreviousThreadRegistration(value)
+
+
+@dataclass(frozen=True)
+class AbsentPreviousThreadRegistration(PreviousThreadRegistration):
+    """Absent `PreviousThreadRegistration` carrying no value."""
+
+    def inherited_fields(self, inherited, owner: Thread):
+        return inherited
+
+
+@dataclass(frozen=True)
+class HeldPreviousThreadRegistration(PreviousThreadRegistration):
+    """Held `PreviousThreadRegistration` carrying its present value."""
+
+    value: Thread
+
+    def inherited_fields(self, inherited, owner: Thread):
+        inherited = {plan.name: directive.value.choose(getattr(owner, plan.name), getattr(self.value, plan.name)) for plan in FieldCodec.field_plans(type(owner)) for directive in RegistrationPolicy.single(plan.annotation)}
+        return inherited
+
+
 @dataclass(frozen=True, slots=True)
 class Thread(
     ThreadSettings,
@@ -965,20 +996,14 @@ class Thread(
         """Assign an allocated name, retaining the creation value's allocation policy."""
         return replace(self, name=name)
 
-    def for_registration(self, canonical_name: str, previous: Thread | None) -> Thread:
+    def for_registration(self, canonical_name: str, previous: PreviousThreadRegistration) -> Thread:
         """Resolve metadata once from its field declarations, retaining exact identity.
 
         Executor and turn authority are not metadata. The creation value retains
         its own allocation policy across replacements.
         """
         inherited = {}
-        if previous is not None:
-            inherited = {
-                plan.name: directive.value.choose(
-                    getattr(self, plan.name), getattr(previous, plan.name))
-                for plan in FieldCodec.field_plans(type(self))
-                for directive in RegistrationPolicy.single(plan.annotation)
-            }
+        inherited = previous.inherited_fields(inherited, self)
         resolved = replace(self, name=canonical_name, **inherited)
         return self if resolved == self else resolved
 

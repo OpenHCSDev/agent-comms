@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Coro
 from contextlib import AbstractContextManager, AsyncExitStack, ExitStack, asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, NoReturn, Self
+from typing import NoReturn, Self
 
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.child_process import AttachedChild, ChildOutcome
@@ -16,7 +16,7 @@ from agent_comms.execution.process_identity import NoProcess, ProcessState
 from agent_comms.execution.launch_runtime import INHERITED_ENVIRONMENT
 from agent_comms.execution.native_attestation import NativeAttestation, PendingAttestation
 from agent_comms.execution.native_failures import NativePiUnavailable, NativeRequestFailure
-from agent_comms.execution.native_pi import NativePiRpcLaunch
+from agent_comms.execution.native_pi import NativePiRpcLaunch, RequestedSessionFile
 from agent_comms.execution.native_prompt_send import send_fenced_prompt
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.native_turn_context import PublishedContext
@@ -33,13 +33,9 @@ from agent_comms.execution.turn_context import TurnContext
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.pi_payloads import PiResponseData, StateData
+from agent_comms.registry.threads import Thread
 from agent_comms.storage.private_path import PrivateSocketRole
 from agent_comms.team.deal_delivery import DealDelivery
-
-if TYPE_CHECKING:
-
-    from agent_comms.registry.threads import Thread
-
 
 class RetirementState(DeclaredFamily):
     """The shutdown result owns completion, failure and cancellation behavior."""
@@ -450,13 +446,7 @@ class RetainedNative(ChildNative):
         async with persistent.lock:
             current = persistent.child_state.idle()
             data = await current.child.request(request)
-            if request.writes_session():
-                # This child wrote the file itself; its loaded context is the new revision.
-                launch = current.child.key[0]
-                current.revision = SessionRevision.observe(
-                    launch.session.files(launch.root)
-                ).require_available()
-                current.child.forget_context()
+            request.refresh_written_session(current)
             return data
 
     def reuse(self, key: tuple[NativePiRpcLaunch, tuple[tuple[int, int], ...]]) -> PiSessionChild | None:
@@ -470,7 +460,7 @@ class RetainedNative(ChildNative):
             original, authentication = self.child.key
             candidate = original.retained_managed(command, arguments,
                 root=root, owner=owner, directory=directory, worktree=worktree, delivery=delivery,
-                environment=environment, session_file=session_file)
+                environment=environment, session_file=RequestedSessionFile.from_optional(session_file))
             if candidate is not None and (candidate, candidate.configuration.auth_revision()) == (
                 original, authentication
             ):

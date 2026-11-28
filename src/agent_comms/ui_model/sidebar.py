@@ -281,7 +281,7 @@ class SidebarModel:
         threads = {name: ThreadRowModel.of(
             person, person.thread.prepare_conversation(PersonUnread(person, snapshot)))
             for name, person in snapshot.threads.items()}
-        working = frozenset(name for name, row in threads.items() if row.status.is_working())
+        working = frozenset(_item for name, row in threads.items() for _item in row.status.include_as_working(name))
         channels = {name: ChannelRowModel.of(view, snapshot, working)
                     for name, view in snapshot.channels.items()}
         return channels, threads

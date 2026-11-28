@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from functools import cached_property
@@ -241,6 +242,47 @@ class TeamHudRecord(TeamLoad):
     """The team plan's phases, read from the atomic board publication with the frame, never stored in it."""
 
 
+class PreviousTeamHud(ABC):
+    """An optional previous HUD snapshot whose unchanged derived renders may be retained."""
+
+    @abstractmethod
+    def retaining_rendering(self, owner: TeamHud) -> TeamHud:
+        ...
+
+    @classmethod
+    def from_optional(cls, value: TeamHud | None) -> PreviousTeamHud:
+        return AbsentPreviousTeamHud() if value is None else HeldPreviousTeamHud(value)
+
+
+@dataclass(frozen=True)
+class AbsentPreviousTeamHud(PreviousTeamHud):
+    """Absent `PreviousTeamHud` carrying no value."""
+
+    def retaining_rendering(self, owner: TeamHud) -> TeamHud:
+        return owner
+
+
+@dataclass(frozen=True)
+class HeldPreviousTeamHud(PreviousTeamHud):
+    """Held `PreviousTeamHud` carrying its present value."""
+
+    value: TeamHud
+
+    def retaining_rendering(self, owner: TeamHud) -> TeamHud:
+        if owner == self.value:
+            for name in ('groups', 'plain_group_text'):
+                if name in self.value.__dict__:
+                    object.__setattr__(owner, name, self.value.__dict__[name])
+        same_alarms = owner.alarm_source == self.value.alarm_source
+        if same_alarms:
+            for name in ('alarm_displays', 'alarms'):
+                if name in self.value.__dict__:
+                    object.__setattr__(owner, name, self.value.__dict__[name])
+        if owner.display == self.value.display:
+            object.__setattr__(owner, 'display', self.value.display)
+        return owner
+
+
 @dataclass(frozen=True)
 class TeamHud(TeamHudRecord):
     """One disposable view of native records, shared by comms_hud and the team board.
@@ -405,26 +447,13 @@ class TeamHud(TeamHudRecord):
             object.__setattr__(hud, "display", self.display)
         return hud
 
-    def retaining_rendering(self, previous: TeamHud | None) -> TeamHud:
+    def retaining_rendering(self, previous: PreviousTeamHud) -> TeamHud:
         """Carry each derived owner only when its complete source remains unchanged.
 
         Service completion clocks remain fresh on ``self``. Recipient-neutral display
         sources retain their facts and folded words independently of dispatch binding.
         """
-        if previous is None:
-            return self
-        if self == previous:
-            for name in ("groups", "plain_group_text"):
-                if name in previous.__dict__:
-                    object.__setattr__(self, name, previous.__dict__[name])
-        same_alarms = self.alarm_source == previous.alarm_source
-        if same_alarms:
-            for name in ("alarm_displays", "alarms"):
-                if name in previous.__dict__:
-                    object.__setattr__(self, name, previous.__dict__[name])
-        if self.display == previous.display:
-            object.__setattr__(self, "display", previous.display)
-        return self
+        return previous.retaining_rendering(self)
 
     @cached_property
     def board(self) -> tuple[BoardEntry, ...]:

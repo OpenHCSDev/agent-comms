@@ -674,9 +674,6 @@ class AntigravityAcpProcess:
     def process_identity(self) -> ProcessState:
         return self._state.identity
 
-    def require_process_identity(self) -> ProcessIdentity:
-        return self._state.require_identity()
-
     async def ensure_started(self) -> None:
         async with self._start_lock:
             if self.alive and self._initialized:

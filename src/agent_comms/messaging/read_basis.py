@@ -23,6 +23,7 @@ from agent_comms.execution.launch_runtime import CallingThreadUnavailable
 from agent_comms.messaging.activity_clocks import ChannelActivity
 from agent_comms.messaging.channel_sources import ChannelHistorySource, ChannelScopeFactory
 from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
+from agent_comms.messaging.channels import AnyChannel
 from agent_comms.messaging.mentions import ThreadMention
 from agent_comms.messaging.message_reads import ScopedMessage
 from agent_comms.messaging.message_reference import MessageReference
@@ -608,7 +609,6 @@ class AllConversation(Conversation):
         return self
 
     def scope(self, snapshot: RegistryProvenance) -> AllChannelDisplayScope:
-        from agent_comms.messaging.channels import AnyChannel
 
         return AllChannelDisplayScope(AnyChannel.address())
 

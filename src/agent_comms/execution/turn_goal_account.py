@@ -14,10 +14,10 @@ from agent_comms.planning.attempt_resolution import VerifiedTurnDecision
 from agent_comms.planning.goal_attempts import GoalAttemptStore, LaunchPermit
 from agent_comms.planning.goal_states import ActiveGoal, CompletedGoal, PausedGoal
 from agent_comms.planning.goals import Goal
+from agent_comms.registry.threads import Thread
 
 if TYPE_CHECKING:
     from agent_comms.comms import Comms
-    from agent_comms.registry.threads import Thread
 
 
 @dataclass

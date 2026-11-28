@@ -143,8 +143,7 @@ class InputDocument(OriginalInputs, InputLookup[InputAttempt]):
 
     def started_for(self, owners: frozenset[str]) -> frozenset[InputKey]:
         """Keys these owners' turns already took in; a delivered input needs no review."""
-        return frozenset(
-            key for key, row in self.rows.items() if row.counts_as_started() and row.owner in owners)
+        return frozenset(_item for key, row in self.rows.items() for _item in row.started_for_owners(key) if row.owner in owners)
 
     def unknown(self, owners: frozenset[str]) -> tuple[StoredInput, ...]:
         return tuple(

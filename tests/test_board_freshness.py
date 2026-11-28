@@ -21,6 +21,7 @@ from agent_comms.planning.orders import (
     TodoStore,
 )
 from agent_comms.presentation import WireRevision
+from agent_comms.team.team_hud import PreviousTeamHud
 from agent_comms.task_attachments.owner_notices import VibeCheckNotice
 from agent_comms.task_attachments.team_pings import (
     AlarmDisplay,
@@ -234,7 +235,7 @@ def test_steady_heartbeat_retains_its_board_derivations(held_bus, account_read, 
         open_pings=(changed_ping, *rendered.open_pings[1:]),
     )
     assert changed == rendered  # Occurrence evidence is deliberately outside ping equality.
-    changed.retaining_rendering(rendered)
+    changed.retaining_rendering(PreviousTeamHud.from_optional(rendered))
     assert changed.alarms is not rendered.alarms
 
     changed_huds = tuple(

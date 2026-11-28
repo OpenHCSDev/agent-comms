@@ -159,6 +159,10 @@ class CheckoutAllocation(DeclaredFamily, affix="CheckoutAllocation"):
                       store: TodoStore, reads: RepositoryReads) -> frozenset[Path]:
         return frozenset()
 
+    def owns_reserved_checkout(self, caller: StorageRule, owner: Thread, path: Path, reads: RepositoryReads):
+        """Report whether a boundary-reserving allocation owns this present checkout."""
+        return ()
+
 
 @dataclass(frozen=True)
 class HomeCheckoutAllocation(CheckoutAllocation):
@@ -215,6 +219,9 @@ class EditableCheckoutAllocation(CheckoutAllocation):
                              if root == path)
         except (GitCommandError, TodoError) as error:
             raise StorageDenied(f'Cannot authorize source write in {path}: {error}') from error
+
+    def owns_reserved_checkout(self, caller: StorageRule, owner: Thread, path: Path, reads: RepositoryReads):
+        return (self.owns_present(caller, owner, path, reads),)
 
 
 class WorkCheckoutAllocation(EditableCheckoutAllocation, declared_name=None):
@@ -493,9 +500,7 @@ class StorageRule(
                                repository: RepositoryName, reads: RepositoryReads) -> bool:
         """Qualify this exact reuse target, without inventorying unrelated history."""
         return ((path / '.git').is_file() and not path.is_symlink()
-                and any(allocation.owns_present(self, owner, path, reads)
-                        for allocation in CheckoutAllocation.for_path(self, owner, path)
-                        if allocation.reserves_boundary())
+                and any(_item for allocation in CheckoutAllocation.for_path(self, owner, path) for _item in allocation.owns_reserved_checkout(self, owner, path, reads))
                 and reads.repository(path).github == repository)
 
     def owned_checkouts(self, owner: Thread, repository: RepositoryName,

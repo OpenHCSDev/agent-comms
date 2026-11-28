@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from agent_comms.execution.pi_events import CancelledUiChoice, DialogUiRequest, ExtensionUiChoice
-from agent_comms.execution.pi_wire import McpLiveAcknowledgement
+from agent_comms.execution.pi_wire import LiveStatusClaim, McpLiveAcknowledgement
 from agent_comms.execution.turn_failure import ExtensionUiFailed
 
 if TYPE_CHECKING:
@@ -25,7 +25,7 @@ class ExtensionUiSession:
         # A acknowledgement is informational, never permission to call a tool or send.
         if self.acknowledgement is not None or not session.permits_live_status():
             return None
-        self.acknowledgement = McpLiveAcknowledgement.from_status(text, session.command.input_id)
+        self.acknowledgement = McpLiveAcknowledgement.from_status(LiveStatusClaim.from_optional(text), session.command.input_id)
         return self.acknowledgement
 
     async def choose(self, request: DialogUiRequest, session: TurnSession) -> ExtensionUiChoice:

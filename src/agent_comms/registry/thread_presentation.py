@@ -169,6 +169,10 @@ class ThreadPresentationStatus(DeclaredFamily, affix="ThreadPresentationStatus")
         """A failed viewer connection normally supplies the displayed state."""
         return disconnected()
 
+    def include_as_working(self, name):
+        """Report whether this thread status counts as working in sidebar aggregation."""
+        return ()
+
 
 @dataclass(frozen=True, slots=True)
 class IdleThreadPresentationStatus(ThreadPresentationStatus):
@@ -206,6 +210,9 @@ class WorkingThreadPresentationStatus(ThreadPresentationStatus):
         if detail := " ".join(detail.split()):
             summary += f" · {detail}"
         return ThreadPresentation(title, "", summary, status=self)
+
+    def include_as_working(self, name):
+        return (name,)
 
 
 @dataclass(frozen=True, slots=True)

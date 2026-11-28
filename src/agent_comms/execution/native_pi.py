@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import shutil
 import sys
+from abc import ABC
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -133,6 +134,32 @@ class NativeTurnResult:
 
     text: str
     context: NativeContextProof
+
+
+class RequestedSessionFile(ABC):
+    """An optional requested session file path compared against a retained managed launch."""
+
+    def resolved_path(self):
+        pass
+
+    @classmethod
+    def from_optional(cls, value: str | None) -> RequestedSessionFile:
+        return AbsentRequestedSessionFile() if value is None else HeldRequestedSessionFile(value)
+
+
+@dataclass(frozen=True)
+class AbsentRequestedSessionFile(RequestedSessionFile):
+    """Absent `RequestedSessionFile` carrying no value."""
+
+
+@dataclass(frozen=True)
+class HeldRequestedSessionFile(RequestedSessionFile):
+    """Held `RequestedSessionFile` carrying its present value."""
+
+    value: str
+
+    def resolved_path(self):
+        return Path(self.value).absolute()
 
 
 @dataclass(frozen=True, slots=True)
@@ -276,7 +303,7 @@ class NativePiRpcLaunch:
     def retained_managed(
         self, command: str, arguments: tuple[str, ...], *, worktree: Path, root: Path,
         directory: Path, owner: ParticipantIdentity, delivery: DealDelivery,
-        environment: dict[str, str] | None, session_file: str | None,
+        environment: dict[str, str] | None, session_file: RequestedSessionFile,
     ) -> NativePiRpcLaunch | None:
         """Derive a candidate from this acquired immutable launch, not a path cache.
 
@@ -285,7 +312,7 @@ class NativePiRpcLaunch:
         A different package or selected file needs its own fresh acquisition.
         """
         self._command_selection(command, self.runtime, self.package)
-        saved = Path(session_file).absolute() if session_file is not None else None
+        saved = session_file.resolved_path()
         if ((saved, directory) != (self.session.path, self.session.directory)
                 or self.session.files(root).owner.lookup != owner.lookup):
             return None

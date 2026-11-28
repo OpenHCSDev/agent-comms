@@ -731,6 +731,11 @@ class ThreadRole(
     @abstractmethod
     def user_task_facts(cls, message: Message) -> Iterable[object]: ...
 
+    @classmethod
+    def format_reply_route(cls, owner) -> str:
+        """Format the reply route line only when this sender role hears each reply."""
+        return ''
+
 
 class NonExecutingThreadRole:
     """Authorship without an owner turn: human readers and service publishers."""
@@ -888,3 +893,7 @@ class UserThreadRole(NonExecutingThreadRole, ThreadRole):
     @classmethod
     def user_task_facts(cls, message: Message) -> Iterable[object]:
         return message.task.user_task_facts(message)
+
+    @classmethod
+    def format_reply_route(cls, owner) -> str:
+        return '\n' + owner.reply_route.format(target=owner.message.exact_reply_target)

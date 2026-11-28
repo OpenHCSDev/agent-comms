@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from traceback import TracebackException
 from typing import TYPE_CHECKING
@@ -25,12 +26,12 @@ from agent_comms.nominal.field_codec import (
     TurnId,
 )
 from agent_comms.registry.activity import DrainDiagnostic
+from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import PatternFile, RuntimeFile
 from agent_comms.storage.store_files import AtomicFile
 
 if TYPE_CHECKING:
     from agent_comms.execution.pi_events import Response
-    from agent_comms.registry.threads import Thread
 
 
 class OwnerProcessOutput(RuntimeFile, PatternFile):
@@ -92,7 +93,7 @@ def record_terminal_failure(
     }
     if native_response is not None:
         document["native_response"] = native_response.rejection_details()
-    document.update(DiagnosticDocument.source_error_evidence(source_error))
+    document.update(DiagnosticDocument.source_error_evidence(DiagnosticSourceError.from_optional(source_error)))
     return DiagnosticDocument.write(root, subject, document)
 
 
@@ -116,7 +117,7 @@ def record_drain_failure(
             replace(diagnostic, reason=str(source_error)), ArtifactExclude
         ),
         "outcome": "inbox observation failed; this record grants no retry authority",
-        **DiagnosticDocument.source_error_evidence(source_error),
+        **DiagnosticDocument.source_error_evidence(HeldDiagnosticSourceError(source_error)),
     }
     digest = hashlib.sha256(json.dumps(document, sort_keys=True).encode()).hexdigest()
     path = DiagnosticDocument.path_in(root, name=f"drain-{digest}")
@@ -129,20 +130,46 @@ def record_drain_failure(
     return path.resolve()
 
 
+class DiagnosticSourceError(ABC):
+    """An optional exception recorded as diagnostic evidence."""
+
+    @abstractmethod
+    def source_error_evidence(self, owner: type[DiagnosticDocument]) -> dict:
+        ...
+
+    @classmethod
+    def from_optional(cls, value: BaseException | None) -> DiagnosticSourceError:
+        return AbsentDiagnosticSourceError() if value is None else HeldDiagnosticSourceError(value)
+
+
+@dataclass(frozen=True)
+class AbsentDiagnosticSourceError(DiagnosticSourceError):
+    """Absent `DiagnosticSourceError` carrying no value."""
+
+    def source_error_evidence(self, owner: type[DiagnosticDocument]) -> dict:
+        return {}
+
+
+@dataclass(frozen=True)
+class HeldDiagnosticSourceError(DiagnosticSourceError):
+    """Held `DiagnosticSourceError` carrying its present value."""
+
+    value: BaseException
+
+    def source_error_evidence(self, owner: type[DiagnosticDocument]) -> dict:
+        document = {'source_error': ''.join(TracebackException.from_exception(self.value, capture_locals=False).format(chain=True))}
+        document.update(owner.handler_for(type(self.value))(self.value))
+        return document
+
+
 class DiagnosticDocument(RuntimeFile, PatternFile, MroDispatch):
     """Publish diagnostic documents through their single declared location."""
 
     filename = "diagnostics/{name}.json"
 
     @classmethod
-    def source_error_evidence(cls, source_error: BaseException | None) -> dict:
-        if source_error is None:
-            return {}
-        document = {"source_error": "".join(
-            TracebackException.from_exception(source_error, capture_locals=False).format(chain=True)
-        )}
-        document.update(cls.handler_for(type(source_error))(source_error))
-        return document
+    def source_error_evidence(cls, source_error: DiagnosticSourceError) -> dict:
+        return source_error.source_error_evidence(cls)
 
     @handles(NativeRequestFailure)
     @staticmethod

@@ -45,6 +45,36 @@ if TYPE_CHECKING:
 
 
 
+class ObservedRuntimeInput(ABC):
+    """An optional stored native runtime input matched against a cursor owner."""
+
+    @abstractmethod
+    def _matches_input(self, reference: NativeInputReference, owner: CursorOwner) -> bool:
+        ...
+
+    @classmethod
+    def from_optional(cls, value: NativeRuntimeInput | None) -> ObservedRuntimeInput:
+        return AbsentObservedRuntimeInput() if value is None else HeldObservedRuntimeInput(value)
+
+
+@dataclass(frozen=True)
+class AbsentObservedRuntimeInput(ObservedRuntimeInput):
+    """Absent `ObservedRuntimeInput` carrying no value."""
+
+    def _matches_input(self, reference: NativeInputReference, owner: CursorOwner) -> bool:
+        return False
+
+
+@dataclass(frozen=True)
+class HeldObservedRuntimeInput(ObservedRuntimeInput):
+    """Held `ObservedRuntimeInput` carrying its present value."""
+
+    value: NativeRuntimeInput
+
+    def _matches_input(self, reference: NativeInputReference, owner: CursorOwner) -> bool:
+        return self.value.owner_identity.within(owner.participant_identity) and self.value.sent_owner_claimed_generation.sent_by_lineage(owner.claimed_generation) and (self.value.reference == reference)
+
+
 @dataclass(frozen=True)
 class CursorOwner(RegistryOwner):
     """Record this started input; deciding whether tools may run belongs to its turn."""
@@ -167,13 +197,11 @@ class CursorOwner(RegistryOwner):
             return InheritedCursor(row)
         return RecordedCursor(row)
 
-    def _matches_input(self, row: NativeRuntimeInput | None, reference: NativeInputReference) -> bool:
-        return (row is not None and row.owner_identity.within(self.participant_identity)
-                and row.sent_owner_claimed_generation.sent_by_lineage(self.claimed_generation)
-                and row.reference == reference)
+    def _matches_input(self, row: ObservedRuntimeInput, reference: NativeInputReference) -> bool:
+        return (row._matches_input(reference, self))
 
     def matches_prefix(self, db: Connection, evidence: tuple[HistoricalNativeInput, ...]) -> bool:
-        return all(self._matches_input(NativeRuntimeInput.one(db, input_id=item.input_id), item.reference)
+        return all(self._matches_input(ObservedRuntimeInput.from_optional(NativeRuntimeInput.one(db, input_id=item.input_id)), item.reference)
                    for item in evidence)
 
     def require_recorded_input(self, db: Connection, cursor: CurrentNativeCursor) -> None:
@@ -192,7 +220,7 @@ class CursorOwner(RegistryOwner):
         row = NativeRuntimeInput.one(db, input_id=reference.input_id)
         if row is None or not row.sent_owner_claimed_generation.sent_by_lineage(self.claimed_generation):
             raise IdentityConflict("current cursor input claim_scope differs")
-        if not self._matches_input(row, reference):
+        if not self._matches_input(HeldObservedRuntimeInput(row), reference):
             raise IdentityConflict("current cursor proof differs from journal")
 
 

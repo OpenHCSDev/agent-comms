@@ -55,6 +55,7 @@ from agent_comms.execution.transcript_sources import (
 )
 from agent_comms.execution.turn_item import FreshNativeId, NativeItemId, NativeTurnId
 from agent_comms.nominal.field_codec import FieldCodec, InputId, MalformedRecord
+from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.storage.file_observation import FileRevision
 from agent_comms.storage.locked_store import RegistryFile
@@ -353,7 +354,6 @@ class DraftPublication:
         if original is None:
             yield cls()
             return
-        from agent_comms.registry.registration import Registration
         thread = Registration(RegistryFile.path_in(root)).require_lookup(original.owner_lookup)
         original.owner_identity.require_recorded_owner(thread)
         transcript = ExternalTranscript(root, thread.incarnation)
