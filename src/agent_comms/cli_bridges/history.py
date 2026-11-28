@@ -34,12 +34,12 @@ from agent_comms.execution.import_history_source import ImportHistorySource
 from agent_comms.execution.imported_conversation import ImportedConversation
 from agent_comms.execution.imported_messages import ImportLimits
 from agent_comms.importing import ImportSnapshot
+from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.installer.harness_install import (
     AntigravityHarness,
     ClaudeCodeHarness,
     CodexHarness,
     Harness,
-    HarnessSession,
     OpenCodeHarness,
     PiHarness,
 )
@@ -85,6 +85,12 @@ class RemoteWatchHistory(ClaudeHistory):
 
 
 class AntigravityHistory(HarnessHistory):
+    harness = AntigravityHarness
+
+
+class AntigravityAcpSession(HarnessSession, declared_name="antigravity_acp"):
+    """Native multiplexed Antigravity ACP runtime delivery acknowledgement identity."""
+
     harness = AntigravityHarness
 
 

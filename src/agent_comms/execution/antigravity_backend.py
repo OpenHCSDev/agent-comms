@@ -63,7 +63,7 @@ from agent_comms.execution.turn_phase import (
     SettlingStatsPhase,
     TurnPhase,
 )
-from agent_comms.installer.harness_install import AntigravityAcpSession
+from agent_comms.cli_bridges.history import AntigravityAcpSession
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.field_codec import (
