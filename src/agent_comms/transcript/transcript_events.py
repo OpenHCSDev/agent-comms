@@ -183,7 +183,7 @@ class TextSizedTranscriptEvent(TranscriptEvent, declared_name=None):
         return len(self.text)
 
 
-class TextTranscript(TextSizedTranscriptEvent, TranscriptEvent):
+class TextTranscript(TextSizedTranscriptEvent):
     text: str
 
     def activity_items(self) -> tuple[TranscriptEvent, ...]:

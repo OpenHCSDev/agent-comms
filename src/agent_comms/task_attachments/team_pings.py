@@ -704,7 +704,7 @@ class WatchingAlarms(RetainedAlarmGroup, MainAlarms):
                      if not ping.team_disposes for line in ping.alarm_pings() if line not in new_members)
 
 
-class ParkedAlarms(RetainedAlarmGroup, AlarmGroup):
+class ParkedAlarms(RetainedAlarmGroup):
     """Lines waiting on a stopped thread: one count below the cards, never on the board.
     Their rows stay in comms_hud's records, and return when the thread runs again."""
 

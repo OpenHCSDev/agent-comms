@@ -319,7 +319,7 @@ class ActiveGoalAction(
 
 
 @dataclass(frozen=True, kw_only=True)
-class CompliedGoalAction(ActivatingGoalAction, TransitionGoalAction, OwnerInvocable):
+class CompliedGoalAction(ActivatingGoalAction, OwnerInvocable):
     """The teammate complied, so a unit its chokehold paused works again. The compliant answer
     is a witness the way an order is: a generation an interruption left unresolved continues
     as a fresh order continues it (continue_work), where a status-only resume is refused.
@@ -533,7 +533,6 @@ def required_block_reason(reason: str | None) -> str:
 @dataclass(frozen=True, kw_only=True)
 class RetryGoalAction(
     ActivatingGoalAction,
-    TransitionGoalAction,
     ModelInvocable,
     OwnerInvocable,
     RuntimeInvocable,

@@ -668,7 +668,7 @@ class NoOpReadTranscriptCursor(TranscriptCursor, declared_name=None):
 
 
 @dataclass(frozen=True, slots=True)
-class UnreadTranscriptCursor(NoOpReadTranscriptCursor, TranscriptCursor):
+class UnreadTranscriptCursor(NoOpReadTranscriptCursor):
     """No source has been read; this is not a source position or a read mark."""
 
     def contains(self, other: TranscriptCursor) -> bool:
