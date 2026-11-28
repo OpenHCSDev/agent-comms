@@ -34,9 +34,11 @@ from agent_comms.cli_bridges.runtime_updates import (
     ActiveItem,
     AllTurnsCancelled,
     AllTurnsEnded,
+    CatchUpReadingPhase,
     FinishedItem,
     HiddenItem,
     HistoryNotice,
+    LiveReadingPhase,
     OfferedToolsObserved,
     ReadingPhase,
     RuntimeInfoObserved,
@@ -364,17 +366,13 @@ class ClaudeReaderPhase(ReadingPhase):
 
 
 @dataclass
-class CatchUp(ClaudeReaderPhase):
+class CatchUp(CatchUpReadingPhase, ClaudeReaderPhase):
     pending: tuple[StatusUpdate, ...] = ()
     latest_tools: tuple[OfferedToolsObserved, ...] = ()
     latest_info: tuple[RuntimeInfoObserved, ...] = ()
 
     def offered(self, update: OfferedToolsObserved) -> tuple[RuntimeUpdate, ...]:
         self.latest_tools = (update,)
-        return ()
-
-    def runtime_info(self, update: RuntimeInfoObserved) -> tuple[RuntimeUpdate, ...]:
-        self.latest_info = (update,)
         return ()
 
     def status(self, update: StatusUpdate) -> tuple[RuntimeUpdate, ...]:
@@ -393,10 +391,7 @@ class CatchUp(ClaudeReaderPhase):
         return ()
 
 
-class Live(ClaudeReaderPhase):
-    def status(self, update: StatusUpdate) -> tuple[RuntimeUpdate, ...]:
-        return (update,)
-
+class Live(LiveReadingPhase, ClaudeReaderPhase):
     def window_ended(self, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
         return ()
 

@@ -247,22 +247,23 @@ class ReplyRoute(ABC):
     @abstractmethod
     def target(self, target_name: str, sender: str) -> str: ...
 
+    def sql(self, column: str, sender: str, names: tuple[str, ...]) -> tuple[str, tuple[str, ...]]:
+        target = self.target(column, sender)
+        return self._sql_step(column, sender, names, target)
+
     @abstractmethod
-    def sql(
-        self, column: str, sender: str, names: tuple[str, ...],
-    ) -> tuple[str, tuple[str, ...]]: ...
+    def _sql_step(self, column: str, sender: str, names: tuple[str, ...], target) -> tuple[str, tuple[str, ...]]:
+        ...
 
 
 class SenderReply(ReplyRoute):
     def target(self, target_name: str, sender: str) -> str:
         return sender
 
-    def sql(
-        self, column: str, sender: str, names: tuple[str, ...],
-    ) -> tuple[str, tuple[str, ...]]:
+    def _sql_step(self, column: str, sender: str, names: tuple[str, ...], target) -> tuple[str, tuple[str, ...]]:
         marks = ",".join("?" for _ in names)
         return (
-            f"{self.target(column, sender)} IN ({marks}) AND NOT ({ChannelReply.channel_sql(column)})",
+            f"{target} IN ({marks}) AND NOT ({ChannelReply.channel_sql(column)})",
             names,
         )
 
@@ -271,10 +272,8 @@ class ChannelReply(ReplyRoute):
     def target(self, target_name: str, sender: str) -> str:
         return target_name
 
-    def sql(
-        self, column: str, sender: str, names: tuple[str, ...],
-    ) -> tuple[str, tuple[str, ...]]:
-        return f"{self.target(column, sender)}=?", names
+    def _sql_step(self, column: str, sender: str, names: tuple[str, ...], target) -> tuple[str, tuple[str, ...]]:
+        return f"{target}=?", names
 
     @staticmethod
     def channel_sql(column: str) -> str:

@@ -15,8 +15,10 @@ from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorFrame, ClaudeTo
 from agent_comms.cli_bridges.cli_protocol import HistoryRecord, TaggedWire
 from agent_comms.cli_bridges.runtime_updates import (
     ActiveItem,
+    CatchUpReadingPhase,
     FinishedItem,
     FinishedTurn,
+    LiveReadingPhase,
     ReadingPhase,
     RuntimeInfoObserved,
     RuntimeUpdate,
@@ -96,13 +98,9 @@ class AntigravityReaderPhase(ReadingPhase):
 
 
 @dataclass
-class AntigravityCatchUp(AntigravityReaderPhase):
+class AntigravityCatchUp(CatchUpReadingPhase, AntigravityReaderPhase):
     pending: tuple[StatusUpdate, ...] = ()
     latest_info: tuple[RuntimeInfoObserved, ...] = ()
-
-    def runtime_info(self, update: RuntimeInfoObserved) -> tuple[RuntimeUpdate, ...]:
-        self.latest_info = (update,)
-        return ()
 
     def status(self, update: StatusUpdate) -> tuple[RuntimeUpdate, ...]:
         self.pending = (update,)
@@ -113,10 +111,7 @@ class AntigravityCatchUp(AntigravityReaderPhase):
         return (*self.latest_info, *self.pending)
 
 
-class AntigravityLive(AntigravityReaderPhase):
-    def status(self, update: StatusUpdate) -> tuple[RuntimeUpdate, ...]:
-        return (update,)
-
+class AntigravityLive(LiveReadingPhase, AntigravityReaderPhase):
     def window_ended(self, session: AntigravitySession) -> tuple[RuntimeUpdate, ...]:
         return ()
 

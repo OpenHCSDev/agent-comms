@@ -213,7 +213,15 @@ class PrivateFileRole(NonBlockingFilesystemRole):
         return nlink == 1
 
 
-class PrivateDirectoryRole(PrivateRole):
+class DirectoryFilesystemRole(FilesystemRole, declared_name=None):
+    """A filesystem role that requires and opens a directory."""
+
+    @classmethod
+    def accepts_kind(cls, mode: int) -> bool:
+        return stat.S_ISDIR(mode)
+
+
+class PrivateDirectoryRole(DirectoryFilesystemRole, PrivateRole):
     permissions = 0o700
 
     @classmethod
@@ -240,10 +248,6 @@ class PrivateDirectoryRole(PrivateRole):
     def kind_flags(cls) -> int:
         return os.O_DIRECTORY
 
-    @classmethod
-    def accepts_kind(cls, mode: int) -> bool:
-        return stat.S_ISDIR(mode)
-
 
 class PrivateSocketRole(NonBlockingFilesystemRole):
     @classmethod
@@ -269,21 +273,17 @@ class PrivateSocketRole(NonBlockingFilesystemRole):
                 yield address
 
 
-class OwnedDirectoryRole(FilesystemRole):
+class OwnedDirectoryRole(DirectoryFilesystemRole):
     @classmethod
     def kind_flags(cls) -> int:
         return os.O_DIRECTORY
-
-    @classmethod
-    def accepts_kind(cls, mode: int) -> bool:
-        return stat.S_ISDIR(mode)
 
     @classmethod
     def accepts_permissions(cls, observed: os.stat_result) -> bool:
         return True
 
 
-class TrustedAncestorRole(FilesystemRole):
+class TrustedAncestorRole(DirectoryFilesystemRole):
     @classmethod
     def kind_flags(cls) -> int:
         return os.O_DIRECTORY
@@ -292,10 +292,6 @@ class TrustedAncestorRole(FilesystemRole):
     def require_path(cls, directory: Path, refusal: Exception) -> None:
         for ancestor in (directory, *directory.parents):
             cls.require(ancestor.lstat(), refusal)
-
-    @classmethod
-    def accepts_kind(cls, mode: int) -> bool:
-        return stat.S_ISDIR(mode)
 
     @classmethod
     def accepts_owner(cls, uid: int) -> bool:

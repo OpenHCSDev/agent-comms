@@ -337,8 +337,16 @@ class CompliedGoalAction(ActivatingGoalAction, TransitionGoalAction, OwnerInvoca
         )
 
 
+class WaitCompletingGoalAction(GoalAction, declared_name=None):
+    """A goal action sharing wait-completion handling."""
+
+    def complete_wait(self, ctx: GoalActionContext) -> None:
+        pass
+
+
 @dataclass(frozen=True, kw_only=True)
 class StandbyGoalAction(
+    WaitCompletingGoalAction,
     ActivatingGoalAction,
     GoalReportAction,
     ModelInvocable,
@@ -346,8 +354,6 @@ class StandbyGoalAction(
 ):
     wait_for: tuple[str, ...] = ()
     reviewed_inputs: tuple[Annotated[InputKey, InputKeyText], ...] = ()
-    def complete_wait(self, ctx: GoalActionContext) -> None:
-        pass
 
 
     def prepare(self, goals: GoalActionStore, name: str, actor: type) -> GoalAction[Goal]:
@@ -488,10 +494,14 @@ class ClearGoalAction(
 
 
 @dataclass(frozen=True, kw_only=True)
-class EditGoalAction(GoalAction[Goal], OwnerInvocable, RuntimeInvocable, PeerInvocable):
+class EditGoalAction(
+    WaitCompletingGoalAction,
+    GoalAction[Goal],
+    OwnerInvocable,
+    RuntimeInvocable,
+    PeerInvocable,
+):
     text: str
-    def complete_wait(self, ctx: GoalActionContext) -> None:
-        pass
 
 
     def change(self, goal: Goal, ctx: GoalActionContext) -> Goal:

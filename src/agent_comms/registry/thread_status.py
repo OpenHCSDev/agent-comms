@@ -511,11 +511,15 @@ class NoBridgeThreadStatus(SelfRenaming, CliInboxPresence, StoppedPresence):
         return replace(super().presentation(title, activity, idle), summary="CLI inbox · no bridge")
 
 
-class ServiceThreadStatus(PublishingPresence, ThreadStatus):
-    """A service can publish, but has no executable roster row or owner controls."""
+class HiddenThreadStatus(ThreadStatus, declared_name=None):
+    """A thread status excluded from user roster views."""
 
     def in_view(self, visibility: RosterVisibility) -> bool:
         return False
+
+
+class ServiceThreadStatus(PublishingPresence, HiddenThreadStatus):
+    """A service can publish, but has no executable roster row or owner controls."""
 
     def external_registered(self, thread: PresenceThread, now: float) -> ThreadStatus:
         return self
@@ -545,10 +549,7 @@ class ArchivedThreadStatus(OrphansHolds, VacantThreadStatus):
         return ()
 
 
-class DeletingThreadStatus(ThreadStatus):
-    def in_view(self, visibility: RosterVisibility) -> bool:
-        return False
-
+class DeletingThreadStatus(HiddenThreadStatus):
     def require_deleting(self) -> None:
         pass
 

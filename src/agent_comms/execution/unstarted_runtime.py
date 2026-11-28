@@ -59,6 +59,9 @@ class ExternalTranscriptLocation(RuntimeLocation):
 class UnwrittenRuntimeLocation(ExternalTranscriptLocation, declared_name=None):
     """A runtime location with no recorded transcript write timestamp."""
 
+    def is_resumable(self) -> bool:
+        return False
+
     def last_written(self) -> float:
         return 0.0
 
@@ -66,8 +69,6 @@ class UnwrittenRuntimeLocation(ExternalTranscriptLocation, declared_name=None):
 @dataclass(frozen=True)
 class UnstartedRuntime(UnwrittenRuntimeLocation):
     owner: type[AgentBackend]
-    def is_resumable(self) -> bool:
-        return False
 
     @property
     def backend(self):

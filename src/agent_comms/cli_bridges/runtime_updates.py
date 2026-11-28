@@ -362,6 +362,21 @@ class ReadingPhase(ABC):
         return (update,)
 
 
+class CatchUpReadingPhase(ReadingPhase):
+    """A transcript reading phase that buffers catch-up updates before going live."""
+
+    def runtime_info(self, update: RuntimeInfoObserved) -> tuple[RuntimeUpdate, ...]:
+        self.latest_info = (update,)
+        return ()
+
+
+class LiveReadingPhase(ReadingPhase):
+    """A live transcript reading phase that emits status updates immediately."""
+
+    def status(self, update: StatusUpdate) -> tuple[RuntimeUpdate, ...]:
+        return (update,)
+
+
 @dataclass(frozen=True)
 class RuntimeUpdate(ABC):
     """One change a runtime reports about its thread."""
@@ -477,8 +492,15 @@ class ActiveItem(TurnItem, StatusUpdate):
         return output.active_item(self)
 
 
+class EventRecordingRuntimeUpdate(RuntimeUpdate):
+    """A runtime update that adds its events directly to an import buffer."""
+
+    def add_to(self, history: ImportBuffer) -> None:
+        history.add(self.events)
+
+
 @dataclass(frozen=True)
-class FinishedItem(TurnItem, RuntimeUpdate):
+class FinishedItem(TurnItem, EventRecordingRuntimeUpdate):
     """One CLI item's complete presentation, identified by its producer."""
 
     events: tuple[TranscriptEvent, ...]
@@ -499,9 +521,6 @@ class FinishedItem(TurnItem, RuntimeUpdate):
 
     def page_record(self, turn_id: NativeTurnId, item_id: NativeItemId) -> FinishedItem:
         return self
-
-    def add_to(self, history: ImportBuffer) -> None:
-        history.add(self.events)
 
 
 @dataclass(frozen=True)
@@ -553,14 +572,11 @@ class EarlierPublishedPage(PublishedPage):
 
 
 @dataclass(frozen=True)
-class HiddenItem(UnpublishedRuntimeUpdate):
+class HiddenItem(EventRecordingRuntimeUpdate, UnpublishedRuntimeUpdate):
     """Conversation the live view does not show, because the thread shows it another way
     (a bus delivery) or because only the person's own prompts are shown; history keeps it."""
 
     events: tuple[TranscriptEvent, ...]
-
-    def add_to(self, history: ImportBuffer) -> None:
-        history.add(self.events)
 
 
 @dataclass(frozen=True)
