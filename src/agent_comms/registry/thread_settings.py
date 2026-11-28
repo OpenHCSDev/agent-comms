@@ -62,6 +62,10 @@ class CliTransportMode(StrEnum):
     ZMQ_TCP = "zmq_tcp"
     DIRECT_SOCKET = "direct_socket"
 
+    def zmq_transport_name(self) -> str:
+        """Return the ``zmqruntime.TransportMode`` value string for this CLI transport."""
+        return "tcp" if self is CliTransportMode.ZMQ_TCP else "ipc"
+
 
 @dataclass(frozen=True)
 class ThreadConfig(ConfigurationRecord):
