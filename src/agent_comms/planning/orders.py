@@ -1287,15 +1287,19 @@ class ProgressCheckout(DeclaredFamily, affix="Checkout"):
         return iter(())
 
 
-class MissingCheckout(ProgressCheckout):
+class EmptyProgressCheckout(ProgressCheckout, declared_name=None):
+    """A progress checkout without readable local git references."""
+
+    def references(self, storage: StorageRule, owner: Thread) -> tuple[str, ...]:
+        return ()
+
+
+class MissingCheckout(EmptyProgressCheckout):
     """A retired checkout contributes no local history, not a failed Git read."""
 
     def commits(self, selected: CommitFilter, refs: tuple[str, ...],
                 *excluded: str) -> Iterator[ProgressPoint]:
         return iter(())
-
-    def references(self, storage: StorageRule, owner: Thread) -> tuple[str, ...]:
-        return ()
 
     def readings(self, source: ProgressSource, refs: tuple[str, ...]) -> DistanceReadings:
         return DistanceReadings()
@@ -1305,7 +1309,7 @@ class MissingCheckout(ProgressCheckout):
 
 
 @dataclass(frozen=True)
-class UnreadCheckout(ProgressCheckout):
+class UnreadCheckout(EmptyProgressCheckout):
     """A failed source read is data, never a missing checkout or no progress."""
 
     reason: str
@@ -1316,9 +1320,6 @@ class UnreadCheckout(ProgressCheckout):
     def commits(self, selected: CommitFilter, refs: tuple[str, ...],
                 *excluded: str) -> Iterator[ProgressPoint]:
         raise WorkBranchError(self.reason)
-
-    def references(self, storage: StorageRule, owner: Thread) -> tuple[str, ...]:
-        return ()
 
     def readings(self, source: ProgressSource, refs: tuple[str, ...]) -> DistanceReadings:
         raise WorkBranchError(self.reason)
@@ -4161,25 +4162,31 @@ class DecidedHeadVerdict(HeadVerdict, declared_name=None):
         return f"{self.verb} by {reviewer} on {subject}: {self.reason.text}"
 
 
+class OrderReviewHeadVerdict(HeadVerdict, declared_name=None):
+    """A head verdict accepted for order review."""
+
+    @classmethod
+    def accepted_for_order_review(cls) -> bool:
+        return True
+
+
 @dataclass(frozen=True)
-class QualifiedHeadVerdict(DecidedHeadVerdict):
+class QualifiedHeadVerdict(OrderReviewHeadVerdict, DecidedHeadVerdict):
     """A reviewed source stage, without permission to promote the whole change."""
 
     state = "pending"
     verb = "Qualified"
-    @classmethod
-    def accepted_for_order_review(cls) -> bool:
-        return True
 
 
 @dataclass(frozen=True)
-class ReviewedHeadVerdict(DecidedHeadVerdict, AcceptedHeadReview):
+class ReviewedHeadVerdict(
+    OrderReviewHeadVerdict,
+    DecidedHeadVerdict,
+    AcceptedHeadReview,
+):
     """Accept an exact source for combination, never enqueue its individual PR."""
 
     verb = "Accepted"
-    @classmethod
-    def accepted_for_order_review(cls) -> bool:
-        return True
     preparation_field = GrowthReason.option
     preparation_fix = (f"repeat {GrowthReason.option} 'PATH REASON' for each growing source file; "
                        f'each reason names its file in {GrowthReason.least_words}+ words')
@@ -4259,13 +4266,10 @@ class GrownHeadVerdict(ExplainedGrowth, ReviewedHeadVerdict):
 
 
 @dataclass(frozen=True)
-class RejectedHeadVerdict(DecidedHeadVerdict):
+class RejectedHeadVerdict(OrderReviewHeadVerdict, DecidedHeadVerdict):
     reason: StrikeReason
     state = "failure"
     verb = "Sent back"
-    @classmethod
-    def accepted_for_order_review(cls) -> bool:
-        return True
 
     def after_record(self, goals: ProblemGoals, record: HeadReviewRecord) -> None:
         record.order.rejected(goals, record)
@@ -4319,11 +4323,8 @@ class UnrecordedHeadVerdict(HeadVerdict, declared_name=None):
     """No decision is recorded on this exact head."""
 
 
-class UnderReviewHeadVerdict(HeadVerdict):
+class UnderReviewHeadVerdict(OrderReviewHeadVerdict, HeadVerdict):
     state = "pending"
-    @classmethod
-    def accepted_for_order_review(cls) -> bool:
-        return True
 
     def description(self, reviewer: str, subject: str) -> str:
         return f"Under review by {reviewer} on {subject}"

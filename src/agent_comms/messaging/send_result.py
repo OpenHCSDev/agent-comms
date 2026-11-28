@@ -18,10 +18,16 @@ class CorrectionResult(DeclaredFamily):
     def notices(self, message_id: MessageId) -> tuple[str, ...]: ...
 
 
-@dataclass(frozen=True)
-class CorrectionComplete(CorrectionResult, declared_name="complete"):
+class NoticeFreeCorrectionResult(CorrectionResult, declared_name=None):
+    """A correction result carrying no notices."""
+
     def notices(self, message_id: MessageId) -> tuple[str, ...]:
         return ()
+
+
+@dataclass(frozen=True)
+class CorrectionComplete(NoticeFreeCorrectionResult, declared_name="complete"):
+    pass
 
 
 @dataclass(frozen=True)
@@ -33,10 +39,8 @@ class CorrectionFailed(CorrectionResult, declared_name="failed"):
 
 
 @dataclass(frozen=True)
-class CorrectionUnreported(CorrectionResult, declared_name="unreported"):
+class CorrectionUnreported(NoticeFreeCorrectionResult, declared_name="unreported"):
     """Older retained tool replies did not report their correction outcome."""
-    def notices(self, message_id: MessageId) -> tuple[str, ...]:
-        return ()
 
 
 @dataclass(frozen=True)

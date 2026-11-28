@@ -109,10 +109,14 @@ class ResponseState(CoordinatorVocabulary, LifecycleState, affix="Response"):
             raise CoordinationError("publication acknowledgement exists iff published")
 
 
-class PendingResponse(Retryable, Pending, ResponseState):
+class UnpublishedResponseState(ResponseState, declared_name=None):
+    """A response state that has not yet been published."""
 
     def require_nonpublication(self) -> None:
         pass
+
+
+class PendingResponse(Retryable, Pending, UnpublishedResponseState):
 
     def require_preparation(self) -> None:
         pass
@@ -122,11 +126,15 @@ class PendingResponse(Retryable, Pending, ResponseState):
         return PublishingResponse, DeferredResponse, SilentResponse, FailedResponse
 
 
-class PublishingResponse(Publishing, ResponseState):
+class PublicationResponseState(ResponseState, declared_name=None):
+    """A response state that participates in publication intent validation."""
 
     def validate_intent(self, intent) -> None:
         if intent is None:
             raise CoordinationError("publishing and published obligations require intent")
+
+
+class PublishingResponse(Publishing, PublicationResponseState):
 
     def require_publishing(self) -> None:
         pass
@@ -139,10 +147,7 @@ class PublishingResponse(Publishing, ResponseState):
         return PublishedResponse, FailedResponse
 
 
-class DeferredResponse(Retryable, Deferred, ResponseState):
-
-    def require_nonpublication(self) -> None:
-        pass
+class DeferredResponse(Retryable, Deferred, UnpublishedResponseState):
 
     @classmethod
     def resume_response(
@@ -164,7 +169,12 @@ class DeferredResponse(Retryable, Deferred, ResponseState):
 
 
 @dataclass(frozen=True)
-class PublishedResponse(Published, RequiresIntent, Successful, ResponseState):
+class PublishedResponse(
+    Published,
+    RequiresIntent,
+    Successful,
+    PublicationResponseState,
+):
     message_id: MessageId
     seq: int
 
@@ -182,10 +192,6 @@ class PublishedResponse(Published, RequiresIntent, Successful, ResponseState):
     @property
     def publication_seq(self):
         return self.seq
-
-    def validate_intent(self, intent) -> None:
-        if intent is None:
-            raise CoordinationError("publishing and published obligations require intent")
 
     def published_reference(self) -> MessageReference:
         return MessageReference(self.seq, self.message_id)

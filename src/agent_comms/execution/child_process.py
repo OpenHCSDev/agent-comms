@@ -725,8 +725,16 @@ class InterruptedForkOutcome(ChildOutcome):
         return interrupted_consequence()
 
 
+class UnsuccessfulChildOutcome(ChildOutcome, declared_name=None):
+    """A child process outcome that did not exit cleanly with code zero."""
+
+    @property
+    def successful(self) -> bool:
+        return False
+
+
 @dataclass(frozen=True)
-class SignaledOutcome(InterruptedForkOutcome):
+class SignaledOutcome(UnsuccessfulChildOutcome, InterruptedForkOutcome):
     signal_number: int
 
     def report_stopped(self, report: Callable[[], None], stop_exits: frozenset[int]) -> None:
@@ -736,13 +744,9 @@ class SignaledOutcome(InterruptedForkOutcome):
     def summary(self) -> str:
         return f"stopped by {signal.Signals(self.signal_number).name}"
 
-    @property
-    def successful(self) -> bool:
-        return False
-
 
 @dataclass(frozen=True)
-class TimedOutOutcome(InterruptedForkOutcome):
+class TimedOutOutcome(UnsuccessfulChildOutcome, InterruptedForkOutcome):
     termination: ChildOutcome
 
     def report_shutdown(self, report_timeout: Callable[[], None]) -> None:
@@ -751,10 +755,6 @@ class TimedOutOutcome(InterruptedForkOutcome):
     @property
     def summary(self) -> str:
         return f"timed out; {self.termination.summary}"
-
-    @property
-    def successful(self) -> bool:
-        return False
 
 
 class _StopStage(ABC):
@@ -846,16 +846,12 @@ class ForcedStopOutcome(ChildOutcome):
 
 
 @dataclass(frozen=True)
-class FailedToStartOutcome(ChildOutcome):
+class FailedToStartOutcome(UnsuccessfulChildOutcome, ChildOutcome):
     error: str
 
     @property
     def summary(self) -> str:
         return f"failed to start: {self.error}"
-
-    @property
-    def successful(self) -> bool:
-        return False
 
 
 @dataclass(frozen=True)
@@ -1402,6 +1398,10 @@ class BoundedRun:
 class SynchronousProcess(ChildProcess):
     """Identity-checked process control; each subclass supplies synchronous reaping."""
 
+    async def wait(self) -> ChildOutcome:
+        await self.platform.wait_exited(self.identity)
+        return self.reap()
+
     def __init__(self, identity: ProcessIdentity):
         super().__init__(identity)
         self._retirement_lock = threading.Lock()
@@ -1517,10 +1517,6 @@ class ObservedProcess(SynchronousProcess):
     def reap(self) -> ChildOutcome:
         return DetachedExitOutcome()
 
-    async def wait(self) -> ChildOutcome:
-        await self.platform.wait_exited(self.identity)
-        return self.reap()
-
 
 class SpawnedProcess(SynchronousProcess):
     """A launched process handle; surviving the launcher does not preserve its parent."""
@@ -1606,10 +1602,6 @@ class SpawnedProcess(SynchronousProcess):
     def reap(self) -> ChildOutcome:
         """Collect the owned child's actual exit; stop grace belongs to its stop plan."""
         return ChildOutcome.from_returncode(self.process.wait())
-
-    async def wait(self) -> ChildOutcome:
-        await self.platform.wait_exited(self.identity)
-        return self.reap()
 
     def close_streams(self) -> None:
         for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
@@ -1807,16 +1799,12 @@ class ForkedProcessPool(ExitStack, ProcessPoolExecutor, ParentLifeline):
 
 
 @dataclass(frozen=True)
-class DetachedExitOutcome(ChildOutcome):
+class DetachedExitOutcome(UnsuccessfulChildOutcome, ChildOutcome):
     """Exit observed; a non-parent cannot claim an exit code."""
 
     @property
     def summary(self) -> str:
         return "exited; status unavailable"
-
-    @property
-    def successful(self) -> bool:
-        return False
 
 
 class ChildCommand(DeclaredFamily, affix="Command"):

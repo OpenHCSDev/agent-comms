@@ -181,11 +181,15 @@ class PreparingPhase(TurnPhase):
     label = "Preparing input"
 
 
-class IdlePhase(ActivityWord, TurnPhase):
-    busy = False
+class NonFollowupTurnPhase(TurnPhase, declared_name=None):
+    """A turn phase that does not accept follow-up prompts."""
 
     def accepts_followup(self) -> bool:
         return False
+
+
+class IdlePhase(ActivityWord, NonFollowupTurnPhase):
+    busy = False
 
     def can_cancel(self) -> bool:
         return False
@@ -275,9 +279,7 @@ class BackgroundTaskWaitPhase(StallExempt, Excursion):
         )
 
 
-class SettlingStatsPhase(TurnPhase):
-    def accepts_followup(self) -> bool:
-        return False
+class SettlingStatsPhase(NonFollowupTurnPhase):
     label = "Finishing native statistics"
 
 

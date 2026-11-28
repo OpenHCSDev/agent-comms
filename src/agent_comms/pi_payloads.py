@@ -540,8 +540,16 @@ class AbsentMessage(ExternalNullMember, PiMessage):
     update_context = True
 
 
+class ConversationPiMessage(PiMessage, declared_name=None):
+    """A user or assistant Pi message that invalidates a fresh start."""
+
+    @property
+    def invalidates_start(self):
+        return True
+
+
 @dataclass(frozen=True)
-class AssistantMessage(PublicInstructionAnnotations, PiMessage):
+class AssistantMessage(PublicInstructionAnnotations, ConversationPiMessage):
     # Pi's assistant record always carries an array, including failed terminals.
     content: Annotated[ReportedParts, WireRequired()] = ReportedParts(())
     # Original Pi completion metadata. These are observations, not registry
@@ -556,9 +564,6 @@ class AssistantMessage(PublicInstructionAnnotations, PiMessage):
     provider_thinking_level: Annotated[
         PiField[str | PiOmitted], WireName("providerThinkingLevel")
     ] = PiOmitted()
-    @property
-    def invalidates_start(self):
-        return True
 
     update_context = True
 
@@ -617,13 +622,10 @@ class AssistantMessage(PublicInstructionAnnotations, PiMessage):
         return [replace(event, routing=context.routing) for event in events]
 
 
-class UserMessage(PiMessage, ProjectedUserMessage[PiContent]):
+class UserMessage(ConversationPiMessage, ProjectedUserMessage[PiContent]):
     def is_user_message(self) -> bool:
         return True
 
-    @property
-    def invalidates_start(self):
-        return True
     part_separator = "\n"
 
     def preserve_evidence(self, raw: Mapping[str, object]) -> Self:

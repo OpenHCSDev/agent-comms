@@ -73,15 +73,18 @@ class DraftAccumulator:
         return ClosedDraft(self.started_at), FinishedItem(turn_id=update.turn_id, item_id=update.item_id, events=update.events)
 
 
-class NoPrefixDraft(DraftAccumulator):
+class ImmutableDraftAccumulator(DraftAccumulator):
+    """A draft accumulator that accepts no appended text."""
+
+    def append(self, update: AppendDraftItem) -> tuple[RuntimeUpdate, ...]:
+        return ()
+
+
+class NoPrefixDraft(ImmutableDraftAccumulator):
     """No observed prefix; retain no per-item state so the instance can be shared."""
 
     def __init__(self) -> None:
         super().__init__(UnrecordedEventTime())
-
-    def append(self, update: AppendDraftItem) -> tuple[RuntimeUpdate, ...]:
-        """Drop the suffix: without an observed prefix it cannot form a whole item."""
-        return ()
 
 
 NO_PREFIX = NoPrefixDraft()
@@ -151,7 +154,7 @@ class ParagraphDraft(TextDraft):
     separator = "\n\n"
 
 
-class ClosedDraft(DraftAccumulator):
+class ClosedDraft(ImmutableDraftAccumulator):
     """Completed snapshots reject overlapping older starts and late suffixes."""
 
     def restarted(self, replacement: DraftAccumulator) -> DraftAccumulator:
@@ -161,9 +164,6 @@ class ClosedDraft(DraftAccumulator):
         return ()
 
     def activity(self, update: ActiveItem) -> tuple[RuntimeUpdate, ...]:
-        return ()
-
-    def append(self, update: AppendDraftItem) -> tuple[RuntimeUpdate, ...]:
         return ()
 
 
