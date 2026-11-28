@@ -590,6 +590,27 @@ class TeamHud(TeamHudRecord):
     def frame(self) -> tuple[str, ...]:
         return self.hud_text(time.time())
 
+    @classmethod
+    def for_failure(
+        cls,
+        teammate: ThreadIncarnation,
+        packet: TeamUpdate,
+        open_pings: tuple[Ping, ...] = (),
+        stopped: frozenset[str] = frozenset(),
+    ) -> TeamHud:
+        """Retain a service-failure packet before any full board pass has published a HUD."""
+        return cls(
+            teammate=teammate,
+            units=(),
+            phases=(),
+            load=OverloadDegradation.from_orders((), 0, 0),
+            forks=(),
+            usage=CodexUsage(UnreadableUsage(reason="heartbeat failed")),
+            packets=(packet,),
+            open_pings=open_pings,
+            stopped=stopped,
+        )
+
     def load_reading(self) -> TeamLoad:
         return TeamLoad(self.load, services=self.services, heartbeat=self.heartbeat)
 
@@ -877,7 +898,11 @@ class TeamBoardPublicationStore(
         publication: TeamBoardPublication | None = None,
     ) -> RetainedTeamBoard:
         """Decode one publication once and retain the source that makes reuse valid."""
-        publication = self.read() if publication is None else publication
+        if publication is None:
+            try:
+                publication = self.read()
+            except RecordProblems:
+                return RetainedTeamBoard(self.empty(), ())
         return RetainedTeamBoard(
             publication,
             tuple(
@@ -987,7 +1012,11 @@ class TeamBoardPublicationStore(
         if not huds:
             return frozenset()
         store = cls.at(root)
-        publication = store.read()
+        try:
+            publication = store.read()
+        except RecordProblems:
+            publication = store.empty()
+            retained_board = RetainedTeamBoard(publication, ())
         if retained_board is None or retained_board.publication != publication:
             retained_board = store.retained(publication)
         huds_before = retained_board.huds
