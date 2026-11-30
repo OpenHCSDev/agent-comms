@@ -505,10 +505,8 @@ class ServedCommsThreadBranchTool(ScreensArea, CoreRead[ThreadBranch], CommsThre
                 (child for child in subagents if snapshot.status(child.name).may_be_active()),
                 sorted((child for child in subagents if not snapshot.status(child.name).may_be_active()),
                        key=lambda child: child.created_at, reverse=True)),
-            background_runs=BackgroundRuns.of(
-                (run for run in runs if run.state.still_running()),
-                sorted((run for run in runs if not run.state.still_running()),
-                       key=lambda run: run.started_at, reverse=True)),
+            background_runs=BackgroundRuns(
+                live=tuple(run for run in runs if run.state.still_running())),
             questions=AskedQuestions(comms).open_for(owner.incarnation),
         )
 

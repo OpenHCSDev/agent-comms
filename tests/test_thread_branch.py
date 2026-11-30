@@ -27,7 +27,7 @@ from agent_comms.transport.background_runs import (
 from agent_comms.transport.served_tools.served import ServedCommsThreadBranchTool
 from agent_comms.transport.tool_caller import ActsForTeam
 from agent_comms.transport.tools.background import CommsRunBackgroundTool
-from agent_comms.transport.tools.sidebar import BackgroundRuns, ThreadBranch
+from agent_comms.transport.tools.sidebar import ThreadBranch
 from agent_comms.ui_model.sidebar import ObservedSidebar, SidebarModel
 from agent_comms.ui_model.unread import UnobservedUnread
 
@@ -46,12 +46,12 @@ def test_a_threads_branch_holds_its_subagent_and_run_and_its_channel_lists_neith
 
     assert decoded.personal_channel.name == "##PR111"
     subagents = decoded.subagents
-    assert [(type(child), child.name) for child in (*subagents.live, *subagents.ended)] == [
+    assert [(type(child), child.name) for child in subagents.members()] == [
         (SubagentThread, "helper")]
     assert [found.run_id for found in decoded.background_runs.live] == [run.run_id]
-    assert decoded.background_runs.summary() == "1 live, 0 ended"
+    assert decoded.background_runs.summary() == "1 running"
     helper = ServedCommsThreadBranchTool(thread="helper").apply(wired, None)
-    assert helper.subagents.summary() == "0 live, 0 ended"
+    assert helper.subagents.summary() == "0 running, 0 ended"
     channels, _threads = SidebarModel.derive(wired.views.viewer_snapshot(Checkout(wired.root)))
     assert "helper" not in channels["#base"].members
     assert {"PR111", "fixer"} <= set(channels["#base"].members) | set(channels["#auth"].members)
@@ -82,24 +82,18 @@ def test_a_threads_own_channel_holds_it_and_its_subagents_and_goes_with_it(wired
             "PR111", None, wired.registry.snapshot(), wired.bus.require_channel)
 
 
-def test_a_long_lived_threads_ended_runs_are_its_newest_few_and_their_count(wired: Comms) -> None:
-
-
+def test_a_threads_branch_lists_its_running_runs_and_none_that_ended(wired: Comms) -> None:
     store = BackgroundRunStore.of(wired)
     owner = wired.registry.require("PR111").incarnation
-    launched = ShellRun.launched(store.log_directory, owner, "true", 60)
-    total = BackgroundRuns.ended_shown + 2
-    for started in range(total):
-        run = replace(launched, run_id=f"{launched.run_id}-{started}", started_at=float(started),
-                      state=EndedState(ExitedOutcome(at=float(started), code=0)))
+    running = ShellRun.launched(store.log_directory, owner, "true", 60)
+    ended = replace(running, run_id=f"{running.run_id}-ended",
+                    state=EndedState(ExitedOutcome(at=running.started_at, code=0)))
+    for run in (running, ended):
         store.record(run.run_id).replace(run)
 
-    branch = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None)
+    runs = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None).background_runs
 
-    runs = branch.background_runs
-    assert (runs.ended_count, runs.live) == (total, ())
-    assert [run.started_at for run in runs.ended] == [
-        float(started) for started in reversed(range(2, total))]
+    assert [run.run_id for run in runs.members()] == [running.run_id]
 
 
 class ConnectorCaller(ActsForTeam):
@@ -109,20 +103,23 @@ class ConnectorCaller(ActsForTeam):
         return comms.registry.require("PR111")
 
 
-def test_a_run_a_connector_caller_starts_moves_its_threads_activity(wired: Comms) -> None:
+def test_a_run_a_connector_caller_starts_moves_its_threads_activity_when_it_starts_and_ends(
+    wired: Comms,
+) -> None:
     """A connector client's background call has no transcript bridge reporting activity after
-    it, so the run's own write moves what a thread's branch is re-read on."""
+    it, so the run's own writes move what a thread's branch is re-read on: once when it starts,
+    and again when it ends and leaves the branch."""
     before = wired.views.revision().activity
     started = CommsRunBackgroundTool(thread="PR111", command="true").apply(
         wired, ConnectorCaller("PR111"))
     after_start = wired.views.revision().activity
-
-    runs = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None).background_runs
-    assert after_start != before
-    assert [run.run_id for run in (*runs.live, *runs.ended)] == [started.run_id]
     for watcher in threading.enumerate():
         if watcher.name == f"background-{started.run_id}":
             watcher.join(10)  # its end writes to this test's bus, which teardown deletes
+
+    runs = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None).background_runs
+    assert before != after_start != wired.views.revision().activity
+    assert runs.members() == ()
 
 
 def test_a_post_to_a_threads_own_channel_is_unread_there_and_its_page_reads_it(
