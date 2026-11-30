@@ -11,7 +11,7 @@ import threading
 import aiohttp
 import pytest
 
-from agent_comms.cli_bridges.opencode import QuestionsOnBus
+from agent_comms.cli_bridges.harness_questions import QuestionsOnBus
 from agent_comms.cli_bridges.opencode_protocol import OpenCodeEvent, OpenCodeReply, OpenCodeStream
 from agent_comms.comms import Comms
 from agent_comms.execution.questions import FilledAnswer, PermissionOptionId, SelectedAnswer
@@ -53,9 +53,8 @@ class Bridge:
 
 
 def questions_on_bus(wired: Comms, connection: Connection, bridge: Bridge | None = None) -> QuestionsOnBus:
-    return QuestionsOnBus(connection, AskedQuestions(wired),
-                          lambda: wired.registry.require("PR111").incarnation,
-                          (bridge or Bridge()).report_failure)
+    return QuestionsOnBus(AskedQuestions(wired), lambda: wired.registry.require("PR111").incarnation,
+                          connection.post, (bridge or Bridge()).report_failure)
 
 
 async def until_asked(wired: Comms) -> None:
