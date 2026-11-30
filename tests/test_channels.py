@@ -573,6 +573,22 @@ def test_member_pins_are_persistent_channel_scoped_and_preserve_sort(tmp_path, o
     assert {view.channel.name: view.members for view in comms.views.channel_views()} == original
 
 
+def test_a_thread_s_own_channel_preferences_follow_its_rename_and_go_with_it(tmp_path):
+    """Tristan's own-channel sort sat under ##a; renaming a left it behind under a dead name."""
+    comms = setup_wire(tmp_path)
+    comms.channels.set_channel_sort("##a", LastActivityThreadSort)
+    comms.channels.set_channel_pinned("##a", True)
+    comms.registry.register(
+        replace(comms.registry.require("a"), process_identity=ProcessIdentity.capture(os.getpid()))
+    )
+    comms.threads.rename_managed_thread(comms.registry.require("a").incarnation, "renamed", owner=ProcessIdentity.capture(os.getpid()))
+    preferences = wire(tmp_path).channels.catalog.read().preferences
+    assert "##a" not in preferences
+    assert preferences["##renamed"].order is LastActivityThreadSort and preferences["##renamed"].pinned
+    comms.channels.catalog.remove_threads([comms.registry.require("renamed")])
+    assert "##renamed" not in wire(tmp_path).channels.catalog.read().preferences
+
+
 def test_pin_lifecycle_tracks_identity_and_membership(tmp_path):
     comms = setup_wire(tmp_path)
     comms.channels.set_saved_view(

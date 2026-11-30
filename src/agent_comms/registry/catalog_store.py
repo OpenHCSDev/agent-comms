@@ -38,7 +38,7 @@ class ChannelCatalog(SingleFileStore, ThreadOwnedState, CarriedDocument[CatalogD
         return self.update(apply)
 
     def remove_threads(self, threads: Sequence[ThreadIdentitySource]) -> None:
-        """Unpin deleted threads from every channel preference."""
+        """Deleted threads leave no pin and no own-channel preferences behind."""
         def remove(document: CatalogDocument) -> None:
             for thread in threads:
                 document.remove_thread(thread.name)

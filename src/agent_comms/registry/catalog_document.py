@@ -123,14 +123,23 @@ class CatalogPreferences(CatalogAccess):
 
 
     def rename_thread(self, previous: str, current: str) -> None:
-        for name, preference in tuple(self.preferences.items()):
-            if previous in preference.pinned_threads:
-                self.preferences[name] = replace(
-                    preference, pinned_threads=(preference.pinned_threads - {previous}) | {current}
-                )
+        """Everything kept under the thread's name follows it: its pin in every channel, and
+        its own channel's sort, pin and place under a parent."""
+        old, new = PersonalChannelTarget.address(previous), PersonalChannelTarget.address(current)
+        self.preferences = {
+            new if name == old else name: replace(
+                preference,
+                pinned_threads=(preference.pinned_threads - {previous}) | {current}
+                if previous in preference.pinned_threads else preference.pinned_threads,
+                parent=new if preference.parent == old else preference.parent,
+            )
+            for name, preference in self.preferences.items()
+        }
 
 
     def remove_thread(self, thread: str) -> None:
+        """Nothing the thread had stays behind: its pins, and its own channel's preferences."""
+        self.remove_channel(PersonalChannelTarget.address(thread))
         for name in tuple(self.preferences):
             self.set_thread_pinned(name, thread, False)
 
