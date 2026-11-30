@@ -94,7 +94,7 @@ from agent_comms.registry.thread_model import (
     CliInboxThreadModel,
     DeclaredModel,
     ModelSelection,
-    NamedModel,
+    NativeModelText,
     ThreadModel,
     UnselectedModel,
 )
@@ -300,7 +300,7 @@ class ModelChoice(NextTurnSetting, SubclassUnion, ModelSelection, affix="Model")
     ) -> None: ...
 
 
-class ChosenModel(NamedModel, ModelChoice):
+class ChosenModel(NativeModelText, ModelChoice):
     __slots__ = ()
 
     def __init__(self, text: str) -> None:
