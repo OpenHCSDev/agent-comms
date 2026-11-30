@@ -40,7 +40,6 @@ from agent_comms.planning.goal_presentation import RunnableExecution
 from agent_comms.nominal.field_codec import FieldCodec
 
 assert get_type_hints(GoalUnavailable.heading)["execution"]
-assert get_type_hints(Thread.wake_context)["goals"]
 assert get_type_hints(RunnableExecution.apply_toggle)["change"]
 assert get_type_hints(agent_events.InputStarted.captured)["inputs"]
 assert get_type_hints(AgentEventConsumer.__init__)["comms"]

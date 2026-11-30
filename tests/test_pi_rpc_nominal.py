@@ -71,7 +71,7 @@ def test_phase_watchdogs_and_overlapping_tools_preserve_protocol_semantics():
         "prompt_acceptance_timeout", "prompt_acceptance"
     )
     phase = pi.CompactionStart().on(ModelWaitPhase())
-    assert isinstance(phase, CompactionPhase) and phase.pauses_input_clock
+    assert isinstance(phase, CompactionPhase) and phase.input_start_wait(None, unbounded) is unbounded
     assert phase.model_wait(bounded, unbounded) is unbounded
     # Compaction completion exits even if a tool was already present.
     assert isinstance(pi.CompactionEnd().on(phase), ModelWaitPhase)
