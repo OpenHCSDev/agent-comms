@@ -23,7 +23,7 @@ from aiohttp import ClientTimeout, ClientWSTimeout, WSMsgType
 
 from agent_comms.coordination.errors import CoordinationError, ReadAgain
 from agent_comms.execution.host_platform import RelayEnding
-from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
 
 WEBSOCKET_HEARTBEAT_SECONDS: float = 10.0
 """How often a connector WebSocket pings its peer; a dead half-open socket closes when pong misses."""
@@ -267,6 +267,18 @@ async def relay_frames(connection: Connection, peer: WebSocketFrames) -> RelayEn
     return ended.result()
 
 
+class PeerRecordUnreadable(MalformedRecord):
+    """The other end sent a record this build does not declare. Both ends are ours and declare
+    the same records when built from the same version, so the two were built apart."""
+
+    @classmethod
+    def reading(cls, cause: MalformedRecord) -> PeerRecordUnreadable:
+        """One problem names the skew; every row of a sidebar has the same one."""
+        first, _, _ = str(cause).partition("\n")
+        return cls("This app and the bus it connects to were built from different versions: "
+                   f"update the older one. First record not read: {first}")
+
+
 class EncodedConnection(Connection):
     """The local pipe's framing and lifetime, carrying declared records instead of pickles,
     so an observation can be served across a boundary the peer does not trust with code.
@@ -289,7 +301,11 @@ class EncodedConnection(Connection):
     @classmethod
     def decode(cls, packet: bytes) -> object:
         """Decode through the receiving end's own record declaration."""
-        return FieldCodec.decode_document(cls.receives, FieldCodec.parse(packet.decode()))
+        document = FieldCodec.parse(packet.decode())
+        try:
+            return FieldCodec.decode_document(cls.receives, document)
+        except MalformedRecord as cause:
+            raise PeerRecordUnreadable.reading(cause) from cause
 
 
 class ObservationSource(ABC):
