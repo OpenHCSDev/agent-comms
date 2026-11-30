@@ -502,7 +502,17 @@ class OwnerLifecycle:
                     OwnerConnection.reply(response)
                 except Exception as failure:
                     failure.add_note(f"Owner start: {owned.name}")
+                    self._stop_half_started(owned.name, failure)
                     raise
+
+    def _stop_half_started(self, name: str, failure: Exception) -> None:
+        """A start the host failed leaves the owner reserved against a live host that holds no
+        session for it, so every later start would take it for running. Stopping it is what
+        retires that binding without touching the host's other owners."""
+        try:
+            self.stop(name)
+        except Exception as stopping:
+            failure.add_note(f"Stopping the half-started owner failed too: {stopping!r}")
 
     def _finish_stopped_owners(self, owners: Sequence[tuple[Thread, int]]) -> None:
         if not owners:
