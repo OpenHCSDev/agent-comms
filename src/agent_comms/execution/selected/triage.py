@@ -34,6 +34,15 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.storage.typed_table import TextStorage
 
+
+class SendClaimToken(ABC):
+    """A private send claim's input and token digest, as triage reads them."""
+
+    __slots__ = ()
+    input_id: InputId
+    token_digest: str
+
+
 if TYPE_CHECKING:
     from sqlite3 import Connection
 
@@ -41,7 +50,6 @@ if TYPE_CHECKING:
     from agent_comms.execution.native_runtime_input import NativeRuntimeInput
     from agent_comms.execution.private_send_stage import TriageNativeSend
     from agent_comms.execution.selected.participant import SelectedParticipant
-    from agent_comms.private_send_claim import PrivateSendClaim
 
 
 class TriageContinuation[Participant, Session, Turn](ABC):
@@ -197,9 +205,9 @@ class SelectedTriageOutcome(DeclaredFamily, affix="TriageOutcome"):
             return RejectedTriageOutcome(error, text)
 
     @abstractmethod
-    def settle(self, participant: SelectedParticipant, stage: TriageNativeSend, claim_scope: PrivateSendClaim, context: NativeContextProof) -> tuple[WakeAssignment, ...]: ...
+    def settle(self, participant: SelectedParticipant, stage: TriageNativeSend, claim_scope: SendClaimToken, context: NativeContextProof) -> tuple[WakeAssignment, ...]: ...
 
-    def close_ask(self, participant: SelectedParticipant, stage: TriageNativeSend, claim_scope: PrivateSendClaim, context: NativeContextProof) -> tuple[WakeAssignment, ...]:
+    def close_ask(self, participant: SelectedParticipant, stage: TriageNativeSend, claim_scope: SendClaimToken, context: NativeContextProof) -> tuple[WakeAssignment, ...]:
         """End the first ask inside its own failure boundary; a readable decision settles."""
         return self.settle(participant, stage, claim_scope, context)
 
@@ -221,7 +229,7 @@ class SelectedTriageOutcome(DeclaredFamily, affix="TriageOutcome"):
 class DecidedTriageOutcome(SelectedTriageOutcome):
     decision: SelectedTriage
 
-    def settle(self, participant: SelectedParticipant, stage: TriageNativeSend, claim_scope: PrivateSendClaim, context: NativeContextProof) -> tuple[WakeAssignment, ...]:
+    def settle(self, participant: SelectedParticipant, stage: TriageNativeSend, claim_scope: SendClaimToken, context: NativeContextProof) -> tuple[WakeAssignment, ...]:
         return stage.commit(participant.store, participant.identity, claim_scope.input_id,
                             claim_scope.token_digest, context, self.decision)
 
@@ -259,11 +267,11 @@ class RejectedTriageOutcome(SelectedTriageOutcome):
                 f'{{"{discriminator}": "..."}} where ... is one of: {accepted}. '
                 f"No bare word, prose, or markdown.")
 
-    def settle(self, participant: SelectedParticipant, stage: TriageNativeSend, claim_scope: PrivateSendClaim, context: NativeContextProof) -> tuple[WakeAssignment, ...]:
+    def settle(self, participant: SelectedParticipant, stage: TriageNativeSend, claim_scope: SendClaimToken, context: NativeContextProof) -> tuple[WakeAssignment, ...]:
         return stage.fail_decision(participant.store, participant.identity,
                                    claim_scope.input_id, claim_scope.token_digest, context)
 
-    def close_ask(self, participant: SelectedParticipant, stage: TriageNativeSend, claim_scope: PrivateSendClaim, context: NativeContextProof) -> tuple[WakeAssignment, ...]:
+    def close_ask(self, participant: SelectedParticipant, stage: TriageNativeSend, claim_scope: SendClaimToken, context: NativeContextProof) -> tuple[WakeAssignment, ...]:
         """An unreadable decision costs the turn, not the claim: close the answer and return
         the claim to triage-pending, so one replacement may be asked."""
         stage.burn_turn(participant.store, participant.identity, claim_scope.input_id,

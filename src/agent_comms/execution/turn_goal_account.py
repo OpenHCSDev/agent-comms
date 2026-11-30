@@ -8,6 +8,7 @@ from metaclass_registry.mro_dispatch import (
     handles,
 )
 
+from agent_comms.execution.goal_turn_permit import GoalSettlement
 from agent_comms.execution.reported_turn import ReportedTurn
 from agent_comms.nominal.field_codec import TurnId
 from agent_comms.planning.attempt_resolution import VerifiedTurnDecision
@@ -21,7 +22,7 @@ if TYPE_CHECKING:
 
 
 @dataclass
-class VerifiedGoalSettlement(MroDispatch):
+class VerifiedGoalSettlement(MroDispatch, GoalSettlement):
     store: GoalAttemptStore
     permit: LaunchPermit
     goal: Goal

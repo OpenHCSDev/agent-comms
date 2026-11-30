@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from abc import ABC, abstractmethod
 from dataclasses import (
     dataclass,
     field,
@@ -11,7 +12,12 @@ from typing import TYPE_CHECKING
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution import launch_runtime
 from agent_comms.execution.thread_launch import ThreadLaunch
-from agent_comms.execution.process_identity import NoProcess, ProcessPlatform, ProcessIdentity, ProcessState
+from agent_comms.execution.process_identity import (
+    NoProcess,
+    ProcessIdentity,
+    ProcessPlatform,
+    ProcessState,
+)
 from agent_comms.execution.native_arguments import (
     ConfiguredBinary,
     InheritedArguments,
@@ -22,13 +28,27 @@ from agent_comms.execution.native_arguments import (
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import ClaimedIdentity, OwnerIdentity
+from agent_comms.registry.threads import Thread
 from agent_comms.transport.owner_connection import OwnerConnection, socket_path
 from agent_comms.transport.runtime_request import AttachedResultRuntimeRequest, ResultRuntimeRequest
 from agent_comms.transport.tool_result import DeclaredReply
 
+
+class RestartedOwner(ABC):
+    """The owner a restart request names: its identity, interpreter and process."""
+
+    __slots__ = ()
+    identity: OwnerIdentity
+    interpreter: str
+    process: ProcessIdentity
+
+    @abstractmethod
+    def require_current(self, snapshot: RegistrySnapshot) -> Thread:
+        ...
+
+
 if TYPE_CHECKING:
     from agent_comms.execution.input_drain import OwnerSession
-    from agent_comms.execution.owner_lifecycle import OwnerRestartSelection
     from agent_comms.execution.session_lifecycle import SessionLifecycle
 
 
@@ -58,7 +78,7 @@ class RetainedOwnerLaunch(DeclaredReply):
 
     @classmethod
     def capture(
-        cls, selection: OwnerRestartSelection, snapshot: RegistrySnapshot, root: Path,
+        cls, selection: RestartedOwner, snapshot: RegistrySnapshot, root: Path,
     ) -> RetainedOwnerLaunch:
         thread = selection.require_current(snapshot)
         process = selection.process

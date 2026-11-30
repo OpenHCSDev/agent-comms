@@ -30,6 +30,7 @@ from agent_comms.execution.owner_protocol import (
     OwnerLine,
     OwnerPermissionRequest,
     OwnerReady,
+    OwnerRuntime,
     OwnerUpdate,
     UnannouncedOwner,
 )
@@ -82,7 +83,7 @@ class OwnerAttachment:
     presented: dict[str, object]
 
 
-class RuntimeProxy(RuntimeConnection):
+class RuntimeProxy(RuntimeConnection, OwnerRuntime):
     def __init__(
         self, agent: CommsAgent, identity: ThreadIncarnation,
         session_id: AcpSessionId, path: Path,

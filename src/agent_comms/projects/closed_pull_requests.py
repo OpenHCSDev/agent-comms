@@ -23,6 +23,7 @@ from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.work_branches import (
     CommitBase,
+    HeadScan,
     UnservableCommitBase,
     WorkBranchError,
     WorkBranches,
@@ -85,7 +86,7 @@ class ClosedRepositoryObservation(ClosedRepositoryUpdate):
 
 
 @dataclass(frozen=True)
-class ClosedHeadScan:
+class ClosedHeadScan(HeadScan):
     """One repository pass: main's new patches and the stored rows its heads share."""
 
     store: TodoStore

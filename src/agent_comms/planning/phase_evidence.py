@@ -20,7 +20,7 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from itertools import batched
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, ClassVar, cast, get_args, get_origin
+from typing import ClassVar, cast, get_args, get_origin
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
@@ -31,8 +31,24 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_history import CheckoutHistory
 from agent_comms.projects.repo import Repo
 
-if TYPE_CHECKING:
-    from agent_comms.planning.plan_reading import PlanReading
+
+class PlanSnapshot(ABC):
+    """One look at the plans and the plan repository's main."""
+
+    __slots__ = ()
+    main: MainTree
+
+    @abstractmethod
+    def holds(self, evidence: PhaseEvidence) -> bool:
+        ...
+
+    @abstractmethod
+    def prepare(self, evidence: PhaseEvidence) -> None:
+        ...
+
+    @abstractmethod
+    def read(self, evidence: PhaseEvidence) -> EvidenceRead:
+        ...
 
 
 @dataclass(frozen=True)
@@ -306,10 +322,10 @@ class EvidenceUnread(EvidenceRead):
 
 
 class PhaseEvidence(ABC):
-    def prepare(self, reading: PlanReading) -> None:
+    def prepare(self, reading: PlanSnapshot) -> None:
         """Most evidence needs only the selected local tree."""
 
-    def recorded(self, reading: PlanReading) -> None:
+    def recorded(self, reading: PlanSnapshot) -> None:
         reading.read(self)
 
     def retained(self, previous: MainTree, current: MainTree) -> bool:
@@ -317,12 +333,12 @@ class PhaseEvidence(ABC):
         return previous == current
 
     @abstractmethod
-    def holds(self, reading: PlanReading) -> bool: ...
+    def holds(self, reading: PlanSnapshot) -> bool: ...
 
     @abstractmethod
     def describe(self) -> str: ...
 
-    def sites(self, reading: PlanReading) -> tuple[str, ...]:
+    def sites(self, reading: PlanSnapshot) -> tuple[str, ...]:
         """Each ``PATH:LINE`` that keeps this evidence from holding; evidence naming no line
         has none, and its description says what is missing."""
         return ()
@@ -331,13 +347,13 @@ class PhaseEvidence(ABC):
 class MainEvidence(PhaseEvidence):
     """Read the selected immutable main; PlanReading owns the answer's lifetime."""
 
-    def holds(self, reading: PlanReading) -> bool:
+    def holds(self, reading: PlanSnapshot) -> bool:
         return self.read(reading.main)
 
     @abstractmethod
     def read(self, main: MainTree) -> bool: ...
 
-    def sites(self, reading: PlanReading) -> tuple[str, ...]:
+    def sites(self, reading: PlanSnapshot) -> tuple[str, ...]:
         return self.located(reading.main)
 
     def located(self, main: MainTree) -> tuple[str, ...]:
@@ -348,7 +364,7 @@ class MainEvidence(PhaseEvidence):
 class CommitMerged(MainEvidence):
     sha: str
 
-    def prepare(self, reading: PlanReading) -> None:
+    def prepare(self, reading: PlanSnapshot) -> None:
         Repo.require_commits(reading.main.repo.checkout, reading.main.repo.remote,
                              self.sha, reading.main.commit)
         reading.main.history.include(self.sha, reading.main.commit)
@@ -506,11 +522,11 @@ class BusStorageAbsent(MainEvidence, ast.NodeVisitor):
 class AllEvidence(PhaseEvidence):
     parts: tuple[PhaseEvidence, ...]
 
-    def prepare(self, reading: PlanReading) -> None:
+    def prepare(self, reading: PlanSnapshot) -> None:
         for part in self.parts:
             reading.prepare(part)
 
-    def recorded(self, reading: PlanReading) -> None:
+    def recorded(self, reading: PlanSnapshot) -> None:
         for part in self.parts:
             part.recorded(reading)
         super().recorded(reading)
@@ -519,10 +535,10 @@ class AllEvidence(PhaseEvidence):
         # Derive from this pass's parts, including a source that recovered from failure.
         return False
 
-    def holds(self, reading: PlanReading) -> bool:
+    def holds(self, reading: PlanSnapshot) -> bool:
         return all(reading.holds(part) for part in self.parts)
 
-    def sites(self, reading: PlanReading) -> tuple[str, ...]:
+    def sites(self, reading: PlanSnapshot) -> tuple[str, ...]:
         return tuple(site for part in self.parts if not reading.holds(part)
                      for site in part.sites(reading))
 

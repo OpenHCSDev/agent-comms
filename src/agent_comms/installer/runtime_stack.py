@@ -49,6 +49,7 @@ from agent_comms.installer.runtime_record import (
 )
 from agent_comms.installer.runtime_resolution import (
     ProjectMetadata,
+    ResolvedInstallation,
     ResolvedLock,
     RuntimeResolution,
 )
@@ -69,7 +70,7 @@ class Extendable:
 
 
 @dataclass(frozen=True)
-class RuntimeStack(Extendable):
+class RuntimeStack(Extendable, ResolvedInstallation):
     """One built installation and the source checkout containing its install tools."""
 
     checkout: Path

@@ -28,6 +28,7 @@ from agent_comms.acp_extension import (
 from agent_comms.channel_input_batch import InputBatch, SingleInputBatch
 from agent_comms.comms import Comms
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.acp_failure import FailedTurnInput
 from agent_comms.execution.controller import Controller
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.ordinary_turn_rules import (
@@ -316,7 +317,7 @@ class NoInputDependency(InputDependency):
 
 
 @dataclass(frozen=True, kw_only=True)
-class OriginalTurnInput(TurnInputSource):
+class OriginalTurnInput(TurnInputSource, FailedTurnInput):
     prompt: str
     original_display: DisplayText | NoDisplayText
     origins: tuple[Message, ...]

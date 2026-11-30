@@ -40,7 +40,12 @@ from agent_comms.projects.storage_floor import StorageFloor
 from agent_comms.projects.work_branches import WorkBranches
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_reads import ThreadCheckoutSource
-from agent_comms.registry.thread_storage import CheckoutReuse, StoragePath, StorageRoots
+from agent_comms.registry.thread_storage import (
+    CheckoutReuse,
+    InitialStorage,
+    StoragePath,
+    StorageRoots,
+)
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import DurableFile
 from agent_comms.storage.private_path import PrivateDirectoryRole
@@ -405,6 +410,7 @@ class StorageRule(
     DurableFile,
     ThreadCheckoutSource[Thread],
     RepositoryStorage[Thread],
+    InitialStorage,
 ):
     # Shared Python control host, measured through real three/29-owner journeys.
     host_memory_bytes: ClassVar[int] = 512 * 2**20

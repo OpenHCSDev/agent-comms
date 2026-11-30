@@ -15,10 +15,16 @@ from agent_comms.execution.turn_item import UsageChargeId
 from agent_comms.execution.turn_terminal import TurnTerminal
 from agent_comms.nominal.field_codec import GoalId, TurnId
 
+
+class GoalSettlement(ABC):
+    """A goal settlement the turn permit has verified."""
+
+    __slots__ = ()
+
+
 if TYPE_CHECKING:
     from agent_comms.execution.owned_turn import TurnGoalAccount
     from agent_comms.execution.turn_context import TurnContext
-    from agent_comms.execution.turn_goal_account import VerifiedGoalSettlement
     from agent_comms.planning.goal_attempts import GoalAttemptStore, LaunchPermit
     from agent_comms.planning.goal_management import Goals
     from agent_comms.planning.goals import GoalDeclaration
@@ -49,7 +55,7 @@ class GoalTurnPermit(ABC):
         for permit in self.claims:
             permit.stop(store)
 
-    def settle_goal(self, settlement: type[VerifiedGoalSettlement], store: GoalAttemptStore,
+    def settle_goal(self, settlement: type[GoalSettlement], store: GoalAttemptStore,
                     goal: GoalDeclaration, turn: TurnId) -> None:
         for permit in self.claims:
             goal.settle(settlement, store, permit, turn)

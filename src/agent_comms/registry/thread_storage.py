@@ -10,7 +10,6 @@ from dataclasses import (
 )
 from pathlib import Path
 from typing import (
-    TYPE_CHECKING,
     Annotated,
     cast,
 )
@@ -29,8 +28,16 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.projects.repository_name import RepositoryName
 
-if TYPE_CHECKING:
-    from agent_comms.projects.storage_rules import StorageRule
+
+class InitialStorage(ABC):
+    """The storage roots a new thread starts with."""
+
+    __slots__ = ()
+
+    @abstractmethod
+    def initial_roots(self, name: str) -> StorageRoots:
+        ...
+
 
 StoragePath = Annotated[Path, PathText]
 
@@ -39,7 +46,7 @@ class ThreadStorage(SubclassUnion, affix="ThreadStorage"):
     """A thread's storage roots: the ones its registry assigned, or none assigned yet."""
 
     @abstractmethod
-    def assigned(self, rule: StorageRule, name: str) -> StorageRoots:
+    def assigned(self, rule: InitialStorage, name: str) -> StorageRoots:
         """The roots thread ``name`` holds under ``rule``."""
 
     @abstractmethod
@@ -136,7 +143,7 @@ class StorageRoots(RecordMember, ThreadStorage):
             replace(claim, path=destination) if claim.path == source else claim
             for claim in self.adopted_checkouts))
 
-    def assigned(self, rule: StorageRule, name: str) -> StorageRoots:
+    def assigned(self, rule: InitialStorage, name: str) -> StorageRoots:
         return self
 
     def stored(self) -> StorageRoots:
@@ -153,7 +160,7 @@ class StorageRoots(RecordMember, ThreadStorage):
 class UnassignedThreadStorage(NullMember, ThreadStorage):
     """A thread not yet declared; its registry assigns its roots at declaration."""
 
-    def assigned(self, rule: StorageRule, name: str) -> StorageRoots:
+    def assigned(self, rule: InitialStorage, name: str) -> StorageRoots:
         return rule.initial_roots(name)
 
     def stored(self) -> StorageRoots:

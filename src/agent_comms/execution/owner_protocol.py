@@ -7,7 +7,7 @@ FieldCodec. Each member answers what its reader does with it.
 from __future__ import annotations
 
 import json
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated, Self, cast
 
@@ -26,8 +26,22 @@ from agent_comms.nominal.field_codec import (
     WireName,
 )
 
+
+class OwnerRuntime(ABC):
+    """What an owner request asks of its runtime: ask and present."""
+
+    __slots__ = ()
+
+    @abstractmethod
+    def ask(self, request: OwnerPermissionRequest) -> None:
+        ...
+
+    @abstractmethod
+    async def present(self, line: OwnerUpdate) -> None:
+        ...
+
+
 if TYPE_CHECKING:
-    from agent_comms.execution.runtime import RuntimeProxy
     from agent_comms.transport.runtime_server import SocketClient
 
 
@@ -53,12 +67,12 @@ class OwnerLine(SocketLine):
         """The first subscription line; only this Core's announcement passes."""
         raise IncompatibleOwnerError(UnannouncedOwner(thread=thread))
 
-    async def attach(self, proxy: RuntimeProxy) -> OwnerReady | None:
+    async def attach(self, proxy: OwnerRuntime) -> OwnerReady | None:
         """A line before ready; only ready completes the attachment."""
         await self.deliver(proxy)
         return None
 
-    async def deliver(self, proxy: RuntimeProxy) -> None:
+    async def deliver(self, proxy: OwnerRuntime) -> None:
         raise MalformedRecord(f"The owner sent {self.declared_name} to an attached client.")
 
     def reply(self) -> object:
@@ -89,7 +103,7 @@ class OwnerReady(OwnerLine):
     ready: dict[str, object]
     controller_token: Annotated[str, ControllerTokenText, WireName("controllerToken")]
 
-    async def attach(self, proxy: RuntimeProxy) -> OwnerReady:
+    async def attach(self, proxy: OwnerRuntime) -> OwnerReady:
         return self
 
 
@@ -107,7 +121,7 @@ class OwnerUpdate(OwnerLine):
         body = update.model_dump(by_alias=True, exclude_none=True)
         return cls(update=body, meta=cast(dict[str, object], body.pop("_meta", {})))
 
-    async def deliver(self, proxy: RuntimeProxy) -> None:
+    async def deliver(self, proxy: OwnerRuntime) -> None:
         await proxy.present(self)
 
 
@@ -119,7 +133,7 @@ class OwnerPermissionRequest(OwnerLine):
     tool_call: Annotated[dict[str, object], WireName("toolCall")]
     options: list[dict[str, object]]
 
-    async def deliver(self, proxy: RuntimeProxy) -> None:
+    async def deliver(self, proxy: OwnerRuntime) -> None:
         proxy.ask(self)
 
 
@@ -185,7 +199,7 @@ class OwnerFailure(OwnerLine):
     def announced(self, thread: str) -> None:
         raise self.raised()
 
-    async def deliver(self, proxy: RuntimeProxy) -> None:
+    async def deliver(self, proxy: OwnerRuntime) -> None:
         raise self.raised()
 
     def reply(self) -> object:

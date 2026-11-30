@@ -69,6 +69,7 @@ from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
 from agent_comms.task_attachments.owner_notices import RestartNotice
 from agent_comms.transport.owner_connection import OwnerConnection
 from agent_comms.transport.owner_requests import (
+    RestartedOwner,
     RetainedOwnerLaunch,
     StartOwnerRuntimeRequest,
     StopOwnerRuntimeRequest,
@@ -105,7 +106,7 @@ class TaskLaunchInput(LaunchInput):
 
 
 @dataclass(frozen=True, slots=True)
-class OwnerRestartSelection:
+class OwnerRestartSelection(RestartedOwner):
     identity: OwnerIdentity
     process: ProcessIdentity
     claimed_generation: int

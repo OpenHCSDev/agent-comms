@@ -38,6 +38,7 @@ from agent_comms.execution.private_send_stage import NativeSendStage
 from agent_comms.execution.publication_measurements import PublicationMeasurements
 from agent_comms.execution.selected.participant import SelectedParticipant
 from agent_comms.execution.selected.session import SelectedSession
+from agent_comms.execution.selected.triage import SendClaimToken
 from agent_comms.execution.tracked_turn import (
     NO_FOLLOWING_INPUTS,
     NO_NATIVE_OBSERVER,
@@ -59,7 +60,7 @@ from agent_comms.transport.project_request import ProjectRuntimeRequest
 
 
 @dataclass(frozen=True, kw_only=True)
-class PrivateSendClaim(FollowingPromptBoundary):
+class PrivateSendClaim(FollowingPromptBoundary, SendClaimToken):
     selected: SelectedParticipant
     stage: NativeSendStage
     input_id: InputId

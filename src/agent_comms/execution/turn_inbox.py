@@ -15,7 +15,7 @@ from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.backend_query import TurnInputContent
 from agent_comms.execution.image_input import ImageInput
 from agent_comms.execution.pi_vocabulary import ThinkingLevelField
-from agent_comms.execution.send_outcome import SendBoundary
+from agent_comms.execution.send_outcome import ReadyInbox, SendBoundary
 from agent_comms.execution.turn_context import InputContributionCoordinates
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import InputId
@@ -96,7 +96,7 @@ class TurnInboxItem(ABC):
         return iter(())
 
 
-class TurnInbox(asyncio.Queue[TurnInboxItem]):
+class TurnInbox(asyncio.Queue[TurnInboxItem], ReadyInbox):
     """The live inbox parks its head until the existing observer sees READY."""
 
     # CPython owns these queue hooks; its public typeshed stub omits them.

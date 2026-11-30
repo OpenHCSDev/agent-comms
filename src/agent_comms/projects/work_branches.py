@@ -8,7 +8,7 @@ worktrees. Nothing here is stored.
 
 from __future__ import annotations
 
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -36,8 +36,20 @@ from agent_comms.projects.git_errors import GitCommandError, SourceReadFailure
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 
+
+class HeadScan(ABC):
+    """One repository pass over main's new patches and the stored heads."""
+
+    __slots__ = ()
+    published: str
+    reader: WorkBranches
+
+    @abstractmethod
+    def missing_after(self, base: str, head: str) -> tuple[str, ...]:
+        ...
+
+
 if TYPE_CHECKING:
-    from agent_comms.projects.closed_pull_requests import ClosedHeadScan
     from agent_comms.registry.registry_document import RegistrySnapshot
 
 
@@ -49,7 +61,7 @@ class CommitBase(DeclaredFamily):
     """A head's relationship to main, decoded from one Git merge-base exit."""
 
     @abstractmethod
-    def missing(self, scan: ClosedHeadScan, head: str) -> tuple[str, ...]: ...
+    def missing(self, scan: HeadScan, head: str) -> tuple[str, ...]: ...
 
     @abstractmethod
     def description(self, count: int) -> str: ...
@@ -59,7 +71,7 @@ class CommitBase(DeclaredFamily):
 class SharedCommitBase(CommitBase):
     commit: Annotated[str, GitCommitText]
 
-    def missing(self, scan: ClosedHeadScan, head: str) -> tuple[str, ...]:
+    def missing(self, scan: HeadScan, head: str) -> tuple[str, ...]:
         return () if self.commit == head else scan.missing_after(self.commit, head)
 
     def description(self, count: int) -> str:
@@ -68,7 +80,7 @@ class SharedCommitBase(CommitBase):
 
 @dataclass(frozen=True)
 class UnrelatedCommitBase(CommitBase):
-    def missing(self, scan: ClosedHeadScan, head: str) -> tuple[str, ...]:
+    def missing(self, scan: HeadScan, head: str) -> tuple[str, ...]:
         return scan.reader.commits_since(head, scan.published)
 
     def description(self, count: int) -> str:
@@ -79,7 +91,7 @@ class UnrelatedCommitBase(CommitBase):
 class UnservableCommitBase(CommitBase):
     """The forge names a head the remote no longer serves: nothing can be compared with main."""
 
-    def missing(self, scan: ClosedHeadScan, head: str) -> tuple[str, ...]:
+    def missing(self, scan: HeadScan, head: str) -> tuple[str, ...]:
         return (head,)
 
     def description(self, count: int) -> str:

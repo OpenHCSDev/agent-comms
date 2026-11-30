@@ -34,11 +34,25 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.text_route_update import TextRouteUpdate
 
+
+class FailedTurnInput(ABC):
+    """The original input of a turn whose failure ACP reports."""
+
+    __slots__ = ()
+
+    @abstractmethod
+    def failed_input_text(self, document) -> str | None:
+        ...
+
+    @abstractmethod
+    def failure_state(self, document):
+        ...
+
+
 if TYPE_CHECKING:
     from acp import RequestError
 
     from agent_comms.agent_events import Done, Error
-    from agent_comms.execution.turn_input_source import OriginalTurnInput
 
 
 class DeliveryFailure(DeliveryPresentation, DeclaredFamily, affix="Failure"):
@@ -268,7 +282,7 @@ class FailedNativeTurnOutcome(NativeTurnOutcome):
     @classmethod
     def resolve(
         cls, terminal: Done, error: Error | None,
-        document: InputDocument, original: OriginalTurnInput,
+        document: InputDocument, original: FailedTurnInput,
     ) -> FailedNativeTurnOutcome:
         failure = replace(
             ACPFailure.from_detail(Refused.INTERNAL_ERROR, terminal.text or "Backend failed",

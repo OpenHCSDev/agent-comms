@@ -10,9 +10,17 @@ from typing import TYPE_CHECKING
 
 from agent_comms.nominal.field_codec import InputId
 
+
+class ReadyInbox(ABC):
+    """An inbox that says when its head is ready."""
+
+    __slots__ = ()
+    ready: asyncio.Event
+
+
 if TYPE_CHECKING:
     from agent_comms.execution.backend import NativeSession
-    from agent_comms.execution.turn_inbox import TurnInbox, TurnInboxItem
+    from agent_comms.execution.turn_inbox import TurnInboxItem
     from agent_comms.execution.turn_inputs import InputForwarding
 
 
@@ -29,7 +37,7 @@ class SendOutcome(ABC):
         del on_granted
         return on_denied(self.denial_reason)
 
-    def resume(self, inbox: TurnInbox) -> None:
+    def resume(self, inbox: ReadyInbox) -> None:
         pass
 
     def dispatch(self, inputs: InputForwarding, session: NativeSession,
@@ -54,7 +62,7 @@ class GrantedSend(SendOutcome):
         del on_denied
         return on_granted()
 
-    def resume(self, inbox: TurnInbox) -> None:
+    def resume(self, inbox: ReadyInbox) -> None:
         inbox.ready.set()
 
     def apply(self, inputs: InputForwarding, session: NativeSession,
