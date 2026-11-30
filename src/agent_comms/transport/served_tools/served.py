@@ -99,7 +99,7 @@ from agent_comms.transport.runtime_requests import QueueActionRuntimeRequest
 from agent_comms.transport.runtime_server import ServedRuntimeRequest
 from agent_comms.transport.serving.owner_launch import HostResources
 from agent_comms.transport.sync_answer import AwaitsWork
-from agent_comms.transport.tool_caller import ThreadCaller, ThreadListing, ToolCaller
+from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller, ThreadListing, ToolCaller
 from agent_comms.transport.tool_declaration import NativeRequestTools
 from agent_comms.transport.tool_request import (
     ChannelsArea,
@@ -534,7 +534,9 @@ class ServedCommsTargetEditTool(
     """Serving CommsTargetEditTool."""
 
     def answered(self, comms: Comms) -> TargetEditResult | Channel:
-        return self.edit.apply(comms)
+        """The human check admitted this request, so the edit acts as the owner, as Toad's
+        own CoreAccess does."""
+        return self.edit.apply_as(HumanCaller(), comms)
 
 
 class ServedCommsRetiredViewsTool(ScreensArea, CoreRead[RetiredViews], CommsRetiredViewsTool):

@@ -14,6 +14,7 @@ from agent_comms.registry.thread_model import UndeclaredModel
 from agent_comms.registry.threads import (
     ConfigurableThreadCommand,
     NextTurnConfiguration,
+    OwnerAuthority,
     ShellAuthority,
 )
 
@@ -41,12 +42,16 @@ class ConfigureCliCommand(
             return self.configured(replace(selection.thread, model=selection.model))
 
     def apply(self, ctx: Comms) -> ThreadConfiguredResult:
+        """A command line configures; it never stands for the owner."""
+        return self.apply_as(ShellAuthority(), ctx)
+
+    def apply_as(self, authority: OwnerAuthority, ctx: Comms) -> ThreadConfiguredResult:
         thread = ctx.registry.require(self.name)
         candidate = self.configured(thread)
         options = ConfigOptions.for_route(ctx.route)
         asyncio.run(options.validate(candidate))
         self.apply_model_context(options.launch.configuration, candidate.model)
-        updated = self.model.apply_for(ShellAuthority(), ctx.threads, thread, self)
+        updated = self.model.apply_for(authority, ctx.threads, thread, self)
         return ThreadConfiguredResult(
             configured=updated.name,
             model=updated.catalog_model(UndeclaredModel()),

@@ -18,6 +18,7 @@ from agent_comms.registry.thread_configuration import ThreadConfiguration
 from agent_comms.registry.thread_model import (
     DeclaredModel,
     ThreadModel,
+    ThreadModelChoices,
 )
 from agent_comms.registry.threads import ModelChoice, NativeThread
 from conftest import installed_comms
@@ -163,7 +164,7 @@ async def test_menu_offers_the_catalog_when_the_running_model_left_it(tmp_path, 
             ("gone/model (unavailable)", "gone/model"),
             ("test/one", "test/one"),
             ("test/two", "test/two"),
-            ("CLI inbox", "cli-inbox"),
+            *((label, model.to_wire()) for label, model, _ in ThreadModelChoices.cli_inbox_catalog()),
         ]
     finally:
         await owner.shutdown()

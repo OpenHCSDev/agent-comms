@@ -38,7 +38,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_document import CatalogAccess, NoCatalog
 from agent_comms.registry.registry_document import RegistrySnapshot, ResolvedChannel
 from agent_comms.registry.thread_status import ThreadStatus
-from agent_comms.registry.threads import Thread
+from agent_comms.registry.threads import OwnerAuthority, ShellAuthority, Thread
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import ToolRefusedError
 
@@ -73,8 +73,13 @@ class TargetCommand(
         labels = tuple(dict.fromkeys(command.action_label() for command in commands))
         return labels[0] if len(labels) == 1 else cls.default_menu_label()
 
+    def apply_as(self, authority: OwnerAuthority, ctx: CliBus) -> Answer:
+        """Apply for the request ``authority`` describes; only a command whose effect spends
+        the owner's usage asks it anything."""
+        return self.apply(ctx)
+
     def schedule(self, batch: TargetBatchSchedule, comms: CliBus) -> None:
-        result = TargetCompleted(batch.target, self, self.apply(comms))
+        result = TargetCompleted(batch.target, self, self.apply_as(batch.authority, comms))
         batch.outcomes.append((batch.position, result))
 
     @classmethod
@@ -231,7 +236,7 @@ class TargetCommand(
 
     @classmethod
     def execute_target(cls, comms: CliBus, target: TargetSelection, arguments: Mapping[str, object],
-                       *, confirmed: bool = False,
+                       *, authority: OwnerAuthority, confirmed: bool = False,
                        channel: ChannelSelection = NoChannel(),
                        project: Checkout) -> Answer | TargetBatchResult:
         if not cls.channel_fields():
@@ -240,7 +245,7 @@ class TargetCommand(
         snapshot = comms.registry.snapshot()
         catalog = (comms.channels.catalog.read()
                    if channel.requires_catalog() or any(item.needs_channel_state for item in target.targets) else NoCatalog())
-        return target.run(cls, comms, arguments, confirmed=confirmed, channel=channel,
+        return target.run(cls, comms, arguments, authority=authority, confirmed=confirmed, channel=channel,
                              project=project,
                              snapshot=snapshot, catalog=catalog)
 
@@ -427,7 +432,7 @@ class TargetSelection(TaggedUnion, affix="Target"):
 
     @abstractmethod
     def run[R: CliResult](self, declaration: type[TargetCommand[R]], comms: CliBus, arguments: Mapping[str, object],
-            *, confirmed: bool, channel: ChannelSelection, project: Checkout,
+            *, authority: OwnerAuthority, confirmed: bool, channel: ChannelSelection, project: Checkout,
             snapshot: RegistrySnapshot, catalog: CatalogAccess) -> R | TargetBatchResult:
         """Bind, authorize and apply the declaration on this selection."""
 
@@ -441,7 +446,7 @@ class OneTarget(TaggedRecordMember, TargetSelection):
         if len(self.targets) != 1:
             raise ValueError('This action requires a single target')
 
-    def run[R: CliResult](self, declaration: type[TargetCommand[R]], comms: CliBus, arguments: Mapping[str, object], *, confirmed: bool, channel: ChannelSelection, project: Checkout, snapshot: RegistrySnapshot, catalog: CatalogAccess) -> R | TargetBatchResult:
+    def run[R: CliResult](self, declaration: type[TargetCommand[R]], comms: CliBus, arguments: Mapping[str, object], *, authority: OwnerAuthority, confirmed: bool, channel: ChannelSelection, project: Checkout, snapshot: RegistrySnapshot, catalog: CatalogAccess) -> R | TargetBatchResult:
         name, = self.targets
         resolved = name.resolve(snapshot, comms.bus.require_channel)
         bindings = tuple(bound for context in name.contexts(declaration, channel)
@@ -449,11 +454,11 @@ class OneTarget(TaggedRecordMember, TargetSelection):
                                                            catalog=catalog))
         if len(bindings) == 1:
             bound = bindings[0].for_editor(comms, name.name, project).edited(arguments)
-            return bound.with_confirmation(confirmed).apply(comms)
+            return bound.with_confirmation(confirmed).apply_as(authority, comms)
         if not bindings:
             raise ValueError('This action is no longer available for the target')
         # Several bindings on one target run as a batch of them.
-        return TargetBatch(self.targets).run(declaration, comms, arguments, confirmed=confirmed,
+        return TargetBatch(self.targets).run(declaration, comms, arguments, authority=authority, confirmed=confirmed,
                                              channel=channel, project=project,
                                              snapshot=snapshot, catalog=catalog)
 
@@ -466,6 +471,7 @@ class TargetBatchSchedule:
     target: CommandTarget
     outcomes: list[tuple[int, TargetCompleted | TargetFailed]]
     together: dict[type[AppliedTogether], list[tuple[int, CommandTarget, AppliedTogether]]]
+    authority: OwnerAuthority
 
 
 @dataclass(frozen=True)
@@ -478,7 +484,7 @@ class TargetBatch(TaggedRecordMember, TargetSelection):
     def listed_declaration(self, member: type[TargetCommand]) -> type[TargetCommand]:
         return member.catalog_declaration()
 
-    def run[R: CliResult](self, declaration: type[TargetCommand[R]], comms: CliBus, arguments: Mapping[str, object], *, confirmed: bool, channel: ChannelSelection, project: Checkout, snapshot: RegistrySnapshot, catalog: CatalogAccess) -> R | TargetBatchResult:
+    def run[R: CliResult](self, declaration: type[TargetCommand[R]], comms: CliBus, arguments: Mapping[str, object], *, authority: OwnerAuthority, confirmed: bool, channel: ChannelSelection, project: Checkout, snapshot: RegistrySnapshot, catalog: CatalogAccess) -> R | TargetBatchResult:
         declaration.require_batch()
         declarations = (tuple(member for member in TargetCommand.members_with(TargetCommand)
                               if member.catalog_declaration() is declaration)
@@ -520,7 +526,7 @@ class TargetBatch(TaggedRecordMember, TargetSelection):
                         project=project, snapshot=current, catalog=current_catalog):
                     raise CommandSelectionChanged(
                         f'The bound command for {name}{context.scope()} changed; refresh the selection')
-                command.schedule(TargetBatchSchedule(position, name, outcomes, together), comms)
+                command.schedule(TargetBatchSchedule(position, name, outcomes, together, authority), comms)
             except CLI_FAILURES as error:
                 result = TargetFailed(name, type(error).__name__, str(error))
                 outcomes.append((position, result))
@@ -556,8 +562,12 @@ class TargetEdit(Command[CliBus, TargetEditResult | Channel]):
     project: Checkout = field(kw_only=True)
 
     def apply(self, ctx: CliBus) -> TargetEditResult | Channel:
+        """A command line runs this edit; it never stands for the owner."""
+        return self.apply_as(ShellAuthority(), ctx)
+
+    def apply_as(self, authority: OwnerAuthority, ctx: CliBus) -> TargetEditResult | Channel:
         arguments = self.declaration.editor_arguments(self.arguments)
-        return self.declaration.execute_target(ctx, self.target, arguments,
+        return self.declaration.execute_target(ctx, self.target, arguments, authority=authority,
                                               confirmed=self.confirmed, channel=self.channel, project=self.project)
 
 

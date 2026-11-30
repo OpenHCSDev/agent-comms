@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import socket
 import subprocess
 import threading
@@ -12,6 +13,11 @@ import pytest
 
 from zmqruntime import TransportMode
 
+from agent_comms.cli_verbs.cli_command import TargetEdit
+from agent_comms.cli_verbs.configure import ConfigureCliCommand
+from agent_comms.config_options import DiscoveredModels
+from agent_comms.errors import RelationViolationError
+from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.execution.antigravity_backend import AntigravityAcpBackend
 from agent_comms.execution.pi_vocabulary import HighThinkingLevel, LowThinkingLevel
 from agent_comms.execution.session_file import RegistrySessionLocation
@@ -33,6 +39,7 @@ from agent_comms.registry.threads import (
     ChosenModel,
     CliInboxModelChoice,
     ExternalThread,
+    HarnessModelChoice,
     ModelChoice,
     NativeThread,
 )
@@ -334,3 +341,69 @@ def test_a_threads_claude_session_is_found_and_stopped_by_its_exact_name(
         assert not ClaudeCodeHarness.running("ab")
     finally:
         subprocess.run(("tmux", "-L", server, "kill-server"), capture_output=True)
+
+
+def configure_edit(tmp_path: Path, *threads: str, model: str = "claude_code:opus") -> TargetEdit:
+    return TargetEdit(ConfigureCliCommand,
+                      ConfigureCliCommand.selected_targets(tuple(CommandTarget.named(t) for t in threads)),
+                      {"model": json.dumps(model)}, project=Checkout(tmp_path))
+
+
+def without_pi_discovery(monkeypatch) -> None:
+    """Native Pi lists no models here; the harness and CLI-inbox picks come from Core's catalog."""
+    async def nothing_discovered(self, owner, worktree):
+        return []
+    monkeypatch.setattr(DiscoveredModels, "choices", nothing_discovered)
+
+
+def declare_native(comms, tmp_path: Path, *names: str) -> None:
+    for name in names:
+        comms.registry.declare(
+            NativeThread(name, frozenset({"comms"}), Checkout(tmp_path),
+                         model=DeclaredModel("anthropic/claude-sonnet-4-5")),
+            StoppedThreadStatus(),
+        )
+
+
+def test_the_owners_configure_edit_starts_the_harness_session(tmp_path: Path, monkeypatch) -> None:
+    """The owner's Configure dialog runs the configure verb through comms_target_edit, which
+    acts as the owner, so picking Claude Code there starts its session. Configure takes one
+    thread; a selection of two is refused before either starts."""
+    sessions = RecordedSessions(monkeypatch)
+    without_pi_discovery(monkeypatch)
+    comms = installed_comms(tmp_path / "wire")
+    declare_native(comms, tmp_path, "designer", "reviewer", "planner")
+
+    invoke_tool(comms, "comms_target_edit",
+                {"edit": FieldCodec.encode(configure_edit(tmp_path, "designer"))}, caller=HumanCaller())
+    assert comms.registry.require("designer").model == HarnessThreadModel("claude_code:opus")
+    assert sessions.running == {"designer": ("opus", tmp_path)}
+
+    with pytest.raises(Exception, match="single target"):
+        invoke_tool(comms, "comms_target_edit",
+                    {"edit": FieldCodec.encode(configure_edit(tmp_path, "reviewer", "planner"))},
+                    caller=HumanCaller())
+    assert sessions.starts == 1
+
+
+def test_neither_an_agent_nor_a_command_line_configures_a_harness_model(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    """A thread caller is refused before any target runs; the configure and target-edit
+    command lines never stand for the owner."""
+    sessions = RecordedSessions(monkeypatch)
+    without_pi_discovery(monkeypatch)
+    comms = installed_comms(tmp_path / "wire")
+    declare_native(comms, tmp_path, "designer")
+    native = comms.registry.require("designer")
+
+    with pytest.raises(Exception, match="Only a human UI caller"):
+        invoke_tool(comms, "comms_target_edit",
+                    {"edit": FieldCodec.encode(configure_edit(tmp_path, "designer"))},
+                    caller=ThreadCaller("designer"))
+    with pytest.raises(RelationViolationError, match="owner's pick in the app"):
+        configure_edit(tmp_path, "designer").apply(comms)
+    with pytest.raises(RelationViolationError, match="owner's pick in the app"):
+        ConfigureCliCommand(name="designer", model=HarnessModelChoice("claude_code:opus")).apply(comms)
+    assert comms.registry.require("designer") == native
+    assert sessions.starts == 0

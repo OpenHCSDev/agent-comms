@@ -475,12 +475,20 @@ class ThreadModelChoices(AnnotationChoices):
                 continue
             for model_id, label, description in provider.catalog_models():
                 seen.setdefault(DeclaredModel(f"{provider.declared_name}/{model_id}"), (label, description))
-        for harness in HarnessSelection.started_harnesses():
-            for model_id, label in harness.models:
-                seen.setdefault(HarnessThreadModel.of(harness, model_id), (label, None))
-        seen.setdefault(CliInboxThreadModel(),
-                        (CliInboxSelection.choice_label, CliInboxSelection.choice_description))
+        for label, model, description in cls.cli_inbox_catalog():
+            seen.setdefault(model, (label, description))
         return tuple((label, model, description) for model, (label, description) in seen.items())
+
+    @staticmethod
+    def cli_inbox_catalog() -> tuple[tuple[str, ThreadModel, str | None], ...]:
+        """The picks a CLI inbox runs: each started harness's models, then plain CLI inbox.
+        Native Pi's own discovery never lists these, so whoever lists Pi's adds them."""
+        return (
+            *((label, HarnessThreadModel.of(harness, model_id), None)
+              for harness in HarnessSelection.started_harnesses()
+              for model_id, label in harness.models),
+            (CliInboxSelection.choice_label, CliInboxThreadModel(), CliInboxSelection.choice_description),
+        )
 
     def labelled_choices(self) -> tuple[tuple[str, ThreadModel], ...]:
         return tuple((label, model) for label, model, _description in self.catalog())
