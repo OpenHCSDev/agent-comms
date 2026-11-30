@@ -116,35 +116,48 @@ class SavedManifestRequest[R: ToolResult = ToolResult](ReadRequest[R], declared_
 
 @dataclass(frozen=True, kw_only=True)
 class BranchGroup[Member]:
-    """One kind of thing a thread heads: what of it is live, and what has ended (the newest
-    few, beside how many there are, so a long-lived thread's branch stays small)."""
+    """One kind of thing a thread heads, as the tree draws it: the members it lists, under a
+    label and a one-line count. A group with nothing to list is not drawn."""
 
     label: ClassVar[str]
-    ended_shown: ClassVar[int] = 10
 
     live: tuple[Member, ...]
-    ended: tuple[Member, ...]
-    ended_count: int
 
-    @classmethod
-    def of(cls, live: Iterable[Member], ended_newest_first: Sequence[Member]) -> Self:
-        return cls(live=tuple(live), ended=tuple(ended_newest_first[:cls.ended_shown]),
-                   ended_count=len(ended_newest_first))
+    def members(self) -> tuple[Member, ...]:
+        return self.live
 
     def summary(self) -> str:
-        return f"{len(self.live)} live, {self.ended_count} ended"
+        return f"{len(self.live)} running"
 
 
 @dataclass(frozen=True, kw_only=True)
 class Subagents(BranchGroup[Thread]):
-    """The threads working inside this thread's turns."""
+    """The threads working inside this thread's turns. A stopped one is still a thread to open,
+    so the newest few that ended stay listed, beside how many there are, and a long-lived
+    thread's branch stays small."""
 
     label = "Subagents"
+    ended_shown: ClassVar[int] = 10
+
+    ended: tuple[Thread, ...]
+    ended_count: int
+
+    @classmethod
+    def of(cls, live: Iterable[Thread], ended_newest_first: Sequence[Thread]) -> Self:
+        return cls(live=tuple(live), ended=tuple(ended_newest_first[:cls.ended_shown]),
+                   ended_count=len(ended_newest_first))
+
+    def members(self) -> tuple[Thread, ...]:
+        return (*self.live, *self.ended)
+
+    def summary(self) -> str:
+        return f"{len(self.live)} running, {self.ended_count} ended"
 
 
 @dataclass(frozen=True, kw_only=True)
 class BackgroundRuns(BranchGroup[BackgroundRun]):
-    """The detached runs this thread started."""
+    """The detached runs this thread started that are still running. An ended run's exit and
+    log stay with CommsBackgroundStatusTool; the tree lists only what is going on now."""
 
     label = "Background runs"
 
