@@ -88,11 +88,12 @@ class TranscriptEvent(EventMerge, Dated, DeclaredFamily, affix="Transcript"):
         """Assistant text after this event starts its own event."""
         events.append(text)
 
-    def draft_suffix_to(self, current: TranscriptEvent) -> TranscriptEvent:
-        """Only assistant text can grow in place across a draft update."""
-        raise MalformedRecord("A draft update replaced a non-text event")
+    def take_text(self, events: list[TranscriptEvent], text: LiveTextTranscript) -> None:
+        """Live text after this event starts its own event."""
+        events.append(text)
 
-    def draft_suffix_from_assistant(self, prior: AssistantTranscript) -> TranscriptEvent:
+    def draft_suffix_to(self, current: TranscriptEvent) -> TranscriptEvent:
+        """Only live text can grow in place across a draft update."""
         raise MalformedRecord("A draft update replaced a non-text event")
 
     def for_assigned_source(self, source, published: bool) -> TranscriptEvent | None:
@@ -213,7 +214,25 @@ class MarkdownTranscript(NativeTextTranscript):
 
 
 class LiveTextTranscript(StreamingMerge, MarkdownTranscript):
-    """Text that can continue streaming inside an already mounted presentation."""
+    """Text that can continue streaming inside an already mounted presentation: a reply's and a
+    thought's alike grow in place across draft updates."""
+
+    def append_to(self, events: list[TranscriptEvent]) -> None:
+        if events:
+            events[-1].take_text(events, self)
+        else:
+            super().append_to(events)
+
+    def take_text(self, events: list[TranscriptEvent], text: LiveTextTranscript) -> None:
+        if self.merge(text) is None:
+            super().take_text(events, text)
+        else:
+            events[-1] = replace(self, text=self.text + text.text)
+
+    def draft_suffix_to(self, current: TranscriptEvent) -> TranscriptEvent:
+        if self.merge(current) is None or not current.text.startswith(self.text):
+            raise MalformedRecord("A draft update replaced live text")
+        return replace(current, text=current.text[len(self.text):])
 
 
 class SilentTranscript:
@@ -360,14 +379,6 @@ class AssistantTranscript(ModelOutput, AgentTextTranscript):
 
     def take_assistant(self, events: list[TranscriptEvent], text: AssistantTranscript) -> None:
         events[-1] = replace(self, text=self.text + text.text)
-
-    def draft_suffix_to(self, current: TranscriptEvent) -> TranscriptEvent:
-        return current.draft_suffix_from_assistant(self)
-
-    def draft_suffix_from_assistant(self, prior: AssistantTranscript) -> AssistantTranscript:
-        if not self.text.startswith(prior.text) or replace(self, text=prior.text) != prior:
-            raise MalformedRecord("A draft update replaced assistant text")
-        return replace(self, text=self.text[len(prior.text):])
 
     def for_assigned_source(self, source, published: bool) -> TranscriptEvent | None:
         return None if published else self

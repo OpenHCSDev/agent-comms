@@ -166,6 +166,30 @@ def test_paragraph_identity_not_arrival_order_owns_summary_joining(tmp_path):
     assert current.events[0].timestamp == 2.0
 
 
+@pytest.mark.parametrize('event_type', (AssistantTranscript, ThinkingTranscript))
+def test_live_text_grows_across_two_publishes_whatever_it_is(tmp_path, event_type):
+    """OpenCode, live on 2026-11-30: a thought published as 'The', then as 'The user wants', was
+    refused and stopped the bridge. Only reply text could grow."""
+    turn, item = NativeTurnId('t'), NativeItemId('part')
+    output = _output(tmp_path)
+    for text in ('The', 'The user wants', 'The user wants me'):
+        output.publish_batch([StartedItem(turn, item, ModelWaitPhase('Thinking'), TextDraft.from_parts(
+            event_type, (text,), RecordedEventTime(1.0), item))])
+    event, = draft(output).events
+    assert type(event) is event_type and event.text == 'The user wants me'
+
+
+def test_a_codex_reasoning_summary_grows_by_each_delta(tmp_path):
+    """Codex streams its summary as deltas into one paragraph draft, published as they arrive."""
+    turn, item = NativeTurnId('t'), NativeItemId('reasoning')
+    output = _output(tmp_path)
+    output.publish_batch([StartedItem(turn, item, ModelWaitPhase('Thinking'), ParagraphDraft.from_parts(
+        ThinkingTranscript, ('**Plan**',), RecordedEventTime(1.0), item))])
+    output.publish_batch([AppendDraftItem(turn, item, ' then act')])
+    event, = draft(output).events
+    assert (type(event), event.text) == (ThinkingTranscript, '**Plan** then act')
+
+
 def test_tool_start_is_one_draft_row_then_one_completed_row(tmp_path):
     t_turn_id = NativeTurnId('t')
     output = _output(tmp_path)
