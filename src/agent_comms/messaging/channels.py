@@ -404,6 +404,15 @@ class PersonalChannel(MembershipChannel, TagChannelIdentity):
         """No tag is behind a thread's own channel."""
         return ()
 
+    def display_scope[Scope](
+        self, snapshot: RegistryNames[TaggedThreadSource], scopes: type[ChannelScopeFactory[Scope]]
+    ) -> Scope:
+        """Every post to the owner under any name it has had: a rename keeps the channel's
+        history, which was posted to ##old, in the one channel."""
+        return scopes.channel_scope(self.name, frozenset(map(
+            PersonalChannelTarget.address,
+            snapshot.names_for(PersonalChannelTarget.bare_name(self.name)))))
+
 
 @dataclass(frozen=True, slots=True)
 class RetiredTagChannel(ReadOnlyChannel, TagChannelIdentity):

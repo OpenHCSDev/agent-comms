@@ -553,15 +553,21 @@ class ThreadTarget(NamedTarget):
 
 
 @dataclass(frozen=True)
-class IncarnationThreadTarget(ThreadTarget):
-    """A retained DM addresses its original birth, never a name's successor."""
+class BirthTarget(NamedTarget, declared_name=None):
+    """A retained target addresses one thread's birth, never a name's successor: it refuses
+    once that birth is gone, and follows the birth through a rename."""
 
     name: str = field(init=False)
     incarnation: ThreadIncarnation
 
     def __post_init__(self) -> None:
         self.incarnation.require_recorded()
-        object.__setattr__(self, "name", self.incarnation.name)
+        object.__setattr__(self, "name", self.addressed(self.incarnation.name))
+
+    @classmethod
+    def addressed(cls, name: str) -> str:
+        """This kind of target's address for a thread named `name`."""
+        return name
 
     def selected_name(self, snapshot: RegistryProvenance) -> str:
         self.incarnation.require_current(snapshot)
@@ -573,6 +579,11 @@ class IncarnationThreadTarget(ThreadTarget):
             super().require_publication(message, snapshot, require_channel)
         except UnregisteredThreadError as error:
             raise HumanSendRefusedError(error) from error
+
+
+@dataclass(frozen=True)
+class IncarnationThreadTarget(BirthTarget, ThreadTarget):
+    """A retained DM addresses its peer's birth."""
 
 
 class ChannelTarget(NamedTarget):
@@ -761,6 +772,11 @@ class PersonalChannelTarget(ChannelTarget):
         ThreadTarget.require_name(
             self.bare_name(self.name), f"Channel {self.name!r} names no thread's own channel.")
 
+    def canonical_name(self, canonical: Callable[[str], str]) -> str:
+        """The owner's channel under the owner's current name: a post to ##old after a rename
+        lands in ##new, where the channel is now read."""
+        return self.address(canonical(self.bare_name(self.name)))
+
     def initial_delivery(
         self, sender: str, message: Message, snapshot: RegistrySnapshot,
         require_channel: Callable[[str], Channel],
@@ -768,6 +784,15 @@ class PersonalChannelTarget(ChannelTarget):
         """A thread's channel goes with it: a post to one whose owner is gone is refused."""
         snapshot.require(self.bare_name(self.name))
         return super().initial_delivery(sender, message, snapshot, require_channel)
+
+@dataclass(frozen=True)
+class IncarnationPersonalChannelTarget(BirthTarget, PersonalChannelTarget):
+    """A retained ## tab addresses its owner's birth: the owner's current ##name, and refused
+    once the owner is gone."""
+
+    @classmethod
+    def addressed(cls, name: str) -> str:
+        return cls.address(name)
 
 
 @dataclass(frozen=True)

@@ -10,7 +10,11 @@ import pytest
 
 from agent_comms.comms import Comms
 from agent_comms.errors import UnregisteredThreadError
-from agent_comms.messaging.channel_targets import CommandTarget, PersonalChannelTarget
+from agent_comms.messaging.channel_targets import (
+    CommandTarget,
+    IncarnationPersonalChannelTarget,
+    PersonalChannelTarget,
+)
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import SubagentThread
@@ -151,6 +155,34 @@ def test_a_threads_own_channel_tab_follows_a_rename_and_reads_nothing_once_retir
     wired.registry.rename("PR111", "PR112")
     renamed = ObservedSidebar(wired.views.viewer_snapshot(worktree))
     assert renamed.personal_unread(owner) == renamed.channel_unread("##PR112")
+    assert renamed.personal_unread(owner).count == 1  # the post made before the rename
 
     wired.registry.remove("PR112")
     assert ObservedSidebar(wired.views.viewer_snapshot(worktree)).personal_unread(owner) == UnobservedUnread()
+
+
+def test_a_renamed_threads_own_channel_keeps_its_history_and_its_old_address(wired: Comms) -> None:
+    """The channel is the owner's, not a name's: what was posted to ##PR111 pages under
+    ##PR112 after the rename, and a post to the old address lands there too."""
+    wired.messaging.send("fixer", "##PR111", "before the rename")
+    wired.registry.rename("PR111", "PR112")
+    wired.messaging.send("fixer", "##PR111", "to the old address after it")
+
+    page = wired.views.channel_display_page("##PR112")
+    assert [message.body for message in page.messages] == [
+        "before the rename", "to the old address after it"]
+
+
+def test_a_retained_own_channel_target_follows_its_owners_birth(wired: Comms) -> None:
+    """A ## tab keeps the owner's birth, as a DM tab keeps its peer's: it addresses the owner's
+    current ##name and refuses once the owner is gone, never a successor's channel."""
+    target = IncarnationPersonalChannelTarget(wired.registry.require("PR111").incarnation)
+    assert target.name == "##PR111"
+    assert FieldCodec.decode(CommandTarget, FieldCodec.encode(target)) == target
+
+    wired.registry.rename("PR111", "PR112")
+    assert target.selected_name(wired.registry.snapshot()) == "##PR112"
+
+    wired.registry.remove("PR112")
+    with pytest.raises(UnregisteredThreadError):
+        target.selected_name(wired.registry.snapshot())
