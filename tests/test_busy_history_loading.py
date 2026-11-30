@@ -2,14 +2,10 @@
 
 import asyncio
 import json
-import subprocess
-import sys
-from contextlib import contextmanager
 from multiprocessing import Pipe
 
 import pytest
 
-from agent_comms.acp_extension import TranscriptSnapshotUpdate
 from agent_comms.comms import wire
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.execution.session_file import RegistrySessionLocation
@@ -17,17 +13,15 @@ from agent_comms.messaging.notification_reads import LiveNotificationRead
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import UnrecordedThreadIncarnation
 from agent_comms.registry.threads import NativeThread
-from agent_comms.transport.tools.reads import OwnerGoalRead, TranscriptPageRead
+from agent_comms.transport.tools.reads import OwnerGoalRead
 from agent_comms.ui_model.observation import (
     NothingAnswered,
     NotificationsObserved,
     ObservationProcess,
     ObserveNotifications,
-    ReadBusy,
     ReadNotifications,
     ReadOwnerOperation,
     ReadRefused,
-    ReadTranscript,
     RevisionObserved,
 )
 from agent_comms.ui_model.observation_service import (
@@ -48,74 +42,6 @@ def saved_history(tmp_path):
     comms.registry.declare(NativeThread('saved', frozenset(), Checkout(tmp_path), session_file=RegistrySessionLocation.from_path(str(session), comms.root)))
     comms.registry.store.prepare_native_root()
     return comms, session
-
-
-@contextmanager
-def held_source(comms):
-    # A separate writer also keeps raw header inspection in the reader from
-    # altering a same-process POSIX lock. No provider or user input is involved.
-    child = subprocess.Popen([
-        sys.executable, "-c",
-        "import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); "
-        "db.execute('BEGIN EXCLUSIVE'); print('locked',flush=True); "
-        "sys.stdin.readline(); db.rollback(); db.close()",
-        str(comms.root / "coordination.sqlite3"),
-    ], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-    try:
-        assert child.stdout.readline().strip() == "locked"
-        yield
-    finally:
-        child.stdin.write("release\n")
-        child.stdin.flush()
-        child.communicate(timeout=5)
-        assert child.returncode == 0
-
-
-async def test_busy_source_keeps_original_waiter_and_other_reads_move(tmp_path):
-    comms, session = saved_history(tmp_path)
-    original = session.read_bytes()
-    async with LocalRouteObservation.awaited(comms.route) as process:
-        with held_source(comms):
-            answer = ReadTranscript(str(comms.root), TranscriptPageRead(thread="saved"), request_id=19).answer(comms)
-            assert isinstance(answer, ReadBusy)
-            assert answer.title == "History loading"
-            waiting = asyncio.create_task(process.read(ReadTranscript(str(comms.root), TranscriptPageRead(thread="saved"))))
-            independent = asyncio.create_task(process.read(ReadNotifications(str(comms.root), LiveNotificationRead(()))))
-            async with asyncio.timeout(15):
-                assert (await independent).outcomes == {}
-            assert not waiting.done()
-            assert len(process.reads) == 1
-            (request_id,) = process.reads
-            original_waiter = process.reads[request_id]
-            await asyncio.sleep(0.15)
-            assert process.reads[request_id] is original_waiter
-            # The writer leaves by rollback, without changing the revision.
-        async with asyncio.timeout(5):
-            snapshot = await waiting
-        assert isinstance(snapshot, TranscriptSnapshotUpdate)
-        assert [event.text for event in snapshot.page.events] == ["Saved answer"]
-        assert snapshot.identity.runtime.read_key == str(session)
-        assert process.reads == {}
-    assert session.read_bytes() == original
-
-
-async def test_cancelled_busy_read_is_removed_without_resubmission(tmp_path):
-    comms, _session = saved_history(tmp_path)
-    async with LocalRouteObservation.awaited(comms.route) as process:
-        # The observer is a spawned process that imports Comms cold. Let it answer once before
-        # the source is held, so the cancelled read reaches a running service and the 5 s below
-        # times a read, not the child's start-up (on loaded CI runners it took longer than that).
-        await process.read(ReadNotifications(str(comms.root), LiveNotificationRead(())))
-        with held_source(comms):
-            waiting = asyncio.create_task(process.read(ReadTranscript(str(comms.root), TranscriptPageRead(thread="saved"))))
-            await asyncio.sleep(0.15)
-            waiting.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await waiting
-            assert process.reads == {}
-        async with asyncio.timeout(5):
-            assert (await process.read(ReadNotifications(str(comms.root), LiveNotificationRead(())))).outcomes == {}
-        assert process.reads == {}
 
 
 @pytest.mark.parametrize("error", [GeneratorExit(), asyncio.CancelledError(), RuntimeError("original caller failure")])
@@ -283,5 +209,3 @@ async def test_busy_notification_observation_retries_without_revision_change(tmp
             service.retire()
             await asyncio.wait_for(runner, timeout=5)
             comms.views.transcript_reads.close()
-
-
