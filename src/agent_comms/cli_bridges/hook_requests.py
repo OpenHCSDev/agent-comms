@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 from abc import abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import ClassVar
 
 from pydantic import JsonValue
 
 from agent_comms.cli_bridges.hook_deferral import StopHook
+from agent_comms.cli_bridges.hook_questions import PromptedCall
 from agent_comms.cli_bridges.hook_forks import SessionSubagents, SubagentHook, SubagentStopHook
 from agent_comms.cli_bridges.hook_read_gate import GatedCall
 from agent_comms.cli_bridges.hook_reread import ReminderCall
@@ -22,6 +24,8 @@ from agent_comms.cli_bridges.monitor import (
 from agent_comms.cli_bridges.shared import Binding, MonitorService
 from agent_comms.cli_verbs.merge_review import ReviewedMerge
 from agent_comms.comms import Comms
+from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.transport.asked_questions import AskedQuestions, AskingCall
 from agent_comms_hooks import (
     Bash,
     ClaudeHook,
@@ -31,6 +35,7 @@ from agent_comms_hooks import (
     ToolRefusedError,
 )
 from agent_comms_hooks.bounded_waits import BoundedWaits
+from agent_comms_hooks.permission_prompt import PermissionPrompt
 from agent_comms_hooks.deferral import DeferralGuard
 from agent_comms_hooks.forks import SubagentStartProgram, SubagentStopProgram
 from agent_comms_hooks.queue_bypass import QueueBypassGuard
@@ -81,6 +86,10 @@ class HookRequest[Event: ClaudeHook](SessionRequest[HookReply], SessionHookProgr
     @abstractmethod
     def run_hook(self, event: Event, comms: Comms, binding: Binding) -> None: ...
 
+    def from_peer(self, event: Event, peer: MonitorPeer) -> Event:
+        """What the event takes from the hook process that sent it; most take nothing."""
+        return event
+
     def completed(self, service: MonitorService) -> None:
         """Most hook events do not retire the session that answered them."""
 
@@ -98,6 +107,7 @@ class HookRequest[Event: ClaudeHook](SessionRequest[HookReply], SessionHookProgr
                                         service.bridge.binding, output)
         if event.session_id != service.bridge.binding.thread or event.hook_event_name not in self.events:
             return SessionRefused(error="Hook event does not belong to this resident session/program")
+        event = self.from_peer(event, peer)
         reply = await asyncio.to_thread(self.evaluate, event, service.bridge.comms, output,
                                         service.bridge.binding)
         self.completed(service)
@@ -130,6 +140,9 @@ class ReminderRequest(
     declared_name=ReminderProgram.wire_name(),
 ):
     def run_hook(self, event: ReminderCall, comms: Comms, binding: Binding) -> None:
+        AskedQuestions(comms).withdraw_call(
+            partial(binding.recipient, comms),
+            AskingCall(tool=event.tool_name, tool_input=event.tool_input))
         event.warn(*event.take(comms, binding, event.completed()))
 
 
@@ -159,6 +172,7 @@ class StopRequest(DeferralGuard, HookRequest[StopHook], declared_name=DeferralGu
         return self.event_type().decode(self.payload, output=output, comms=comms, binding=binding)
 
     def run_hook(self, event: StopHook, comms: Comms, binding: Binding) -> None:
+        AskedQuestions(comms).withdraw_thread(partial(binding.recipient, comms))
         event.guard()
 
 
@@ -177,11 +191,31 @@ class SubagentStopRequest(SubagentStopProgram, HookRequest[SubagentStopHook], de
 @dataclass(frozen=True)
 class SessionEndRequest(SessionEnded, HookRequest[SessionSubagents], declared_name=SessionEnded.wire_name()):
     def run_hook(self, event: SessionSubagents, comms: Comms, binding: Binding) -> None:
+        AskedQuestions(comms).withdraw_thread(partial(binding.recipient, comms))
         if (refusal := event.end_subagents(comms, binding)) is not None:
             raise ToolRefusedError(refusal)
 
     def completed(self, service: MonitorService) -> None:
         SessionReady().end_session(service)
+
+
+@dataclass(frozen=True)
+class PermissionPromptRequest(
+    PermissionPrompt, HookRequest[PromptedCall], declared_name=PermissionPrompt.wire_name(),
+):
+    """Put the prompt to the person, wait for their answer, and answer Claude Code with it."""
+
+    def decode_event(self, comms: Comms, binding: Binding, output: ResidentHookOutput) -> PromptedCall:
+        return PromptedCall.of(self.payload, output=output, waiter=ProcessIdentity.current())
+
+    def from_peer(self, event: PromptedCall, peer: MonitorPeer) -> PromptedCall:
+        """The hook process waits for the answer: its death, an Esc, withdraws the question."""
+        return replace(event, waiter=peer.process())
+
+    def run_hook(self, event: PromptedCall, comms: Comms, binding: Binding) -> None:
+        questions = AskedQuestions(comms)
+        asked = questions.ask(binding.recipient(comms), event.call(), event.question(), event.waiter)
+        questions.await_answer(asked).answer(event)
 
 
 @dataclass(frozen=True)

@@ -5,7 +5,8 @@ import json
 
 import pytest
 
-from agent_comms.execution.owner_protocol import OwnerLine, OwnerPermissionRequest
+from agent_comms.execution.owner_protocol import OwnerLine, OwnerQuestion
+from agent_comms.execution.questions import PermissionQuestion
 from agent_comms.execution.pi_wire import LiveStatusClaim, McpLiveAcknowledgement
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.transport.runtime_server import SocketClient
@@ -69,7 +70,7 @@ async def test_explicit_owner_cancellation_is_not_swallowed_by_socket_permission
     server_writer = await attached
     subscriber = SocketClient(server_writer)
     try:
-        pending = asyncio.create_task(subscriber.permission({"toolCallId": "call"}, []))
+        pending = asyncio.create_task(subscriber.put(PermissionQuestion(title="Run?", body="Run it.", call_id="call", options=())))
         for _ in range(10):
             if subscriber.pending:
                 break
@@ -79,7 +80,7 @@ async def test_explicit_owner_cancellation_is_not_swallowed_by_socket_permission
         with pytest.raises(asyncio.CancelledError):
             await pending
         assert not subscriber.pending
-        assert isinstance(OwnerLine.read(await reader.readline()), OwnerPermissionRequest)
+        assert isinstance(OwnerLine.read(await reader.readline()), OwnerQuestion)
     finally:
         writer.close(); server_writer.close()
         await writer.wait_closed(); await server_writer.wait_closed()

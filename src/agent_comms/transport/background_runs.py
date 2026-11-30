@@ -37,6 +37,7 @@ from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, PresentMember
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Terminal
+from agent_comms.registry.activity import WakesThreadActivity
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.locked_store import (
@@ -114,6 +115,10 @@ class RunState(DeclaredFamily, LifecycleState, affix="State"):
         """This state as a touch finds it now, for a run no watcher here holds."""
         return self
 
+    def still_running(self) -> bool:
+        """Whether the run has not ended: a view lists running runs first."""
+        return False
+
     def watched(self, store: BackgroundRunStore, run: BackgroundRun) -> None:
         """Only a running run has an end to wait for."""
 
@@ -131,6 +136,9 @@ class RunningState(RunState):
     @classmethod
     def successors(cls) -> tuple[type[LifecycleState], ...]:
         return (EndedState,)
+
+    def still_running(self) -> bool:
+        return True
 
     @property
     def summary(self) -> str:
@@ -440,8 +448,8 @@ class BackgroundRunStarted(ToolResult):
 
 @dataclass(frozen=True, slots=True)
 class BackgroundRunRecord(
-    PatternFile, SingleFileStore, RuntimeFile, LockedStore[StoredBackgroundRun],
-    DependentStateTier,
+    WakesThreadActivity, PatternFile, SingleFileStore, RuntimeFile,
+    LockedStore[StoredBackgroundRun], DependentStateTier,
 ):
     """One detached run's durable record: its own file and lock, so no two runs contend."""
 

@@ -44,7 +44,7 @@ from agent_comms.execution.owner_lifecycle import OwnerStartResult
 from agent_comms.execution.restart_queue import QueuedRestart, RestartQueue, RestartQueued
 from agent_comms.execution.turn_context import ContextManifest, ContextSourceText, SegmentManifest
 from agent_comms.messaging.bus_identity import BusIdentityStore
-from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget
+from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget, PersonalChannelTarget
 from agent_comms.messaging.channels import Channel, SavedView, ViewPredicate
 from agent_comms.messaging.display_references import ReferenceNames
 from agent_comms.messaging.exporting import WireExportProvenance
@@ -179,7 +179,10 @@ from agent_comms.transport.tools.commands import (
     VisibleCollaborator,
     WorkBranchList,
 )
+from agent_comms.transport.background_runs import BackgroundRunStore
+from agent_comms.transport.asked_questions import AskedQuestions
 from agent_comms.transport.tools.sidebar import (
+    BackgroundRuns,
     ChannelOrderSet,
     CommsCaptureHumanInputTool,
     CommsChannelTool,
@@ -216,6 +219,8 @@ from agent_comms.transport.tools.sidebar import (
     CommsTargetActionsTool,
     CommsTargetEditTool,
     CommsThreadConfigurationTool,
+    CommsAnswerQuestionTool,
+    CommsThreadBranchTool,
     CommsThreadPresentationTool,
     CommsThreadRelationshipsTool,
     CommsUserSendTool,
@@ -229,7 +234,10 @@ from agent_comms.transport.tools.sidebar import (
     RelationshipOrdered,
     SavedManifestRequest,
     ServedRoot,
+    Subagents,
     TargetActionsRead,
+    QuestionAnswered,
+    ThreadBranch,
     ThreadViewMarked,
 )
 from agent_comms.registry.agent_settings import AgentSettings
@@ -480,6 +488,39 @@ class ServedCommsMarkPageReadTool(ScreensArea, HumanToolRequest[PageMarked], Com
     def answered(self, comms: Comms) -> PageMarked:
         comms.views.mark_page_read(self.page, worktree=self.worktree)
         return PageMarked(len(self.page.messages))
+
+
+class ServedCommsThreadBranchTool(ScreensArea, CoreRead[ThreadBranch], CommsThreadBranchTool):
+    """Serving CommsThreadBranchTool."""
+
+    def apply(self, comms: Comms, caller: ToolCaller) -> ThreadBranch:
+        snapshot = comms.registry.snapshot()
+        owner = snapshot.require(self.thread)
+        subagents = tuple(thread for thread in snapshot.threads.values()
+                          if owner.name in thread.nesting_parents())
+        runs = BackgroundRunStore.of(comms).for_thread(owner.incarnation)
+        return ThreadBranch(
+            personal_channel=comms.bus.require_channel(PersonalChannelTarget.address(owner.name)),
+            subagents=Subagents.of(
+                (child for child in subagents if snapshot.status(child.name).may_be_active()),
+                sorted((child for child in subagents if not snapshot.status(child.name).may_be_active()),
+                       key=lambda child: child.created_at, reverse=True)),
+            background_runs=BackgroundRuns.of(
+                (run for run in runs if run.state.still_running()),
+                sorted((run for run in runs if not run.state.still_running()),
+                       key=lambda run: run.started_at, reverse=True)),
+            questions=AskedQuestions(comms).open_for(owner.incarnation),
+        )
+
+
+class ServedCommsAnswerQuestionTool(
+    ScreensArea, HumanToolRequest[QuestionAnswered], CommsAnswerQuestionTool
+):
+    """Serving CommsAnswerQuestionTool."""
+
+    def answered(self, comms: Comms) -> QuestionAnswered:
+        AskedQuestions(comms).answer(self.question_id, self.answer)
+        return QuestionAnswered(self.question_id)
 
 
 class ServedCommsThreadRelationshipsTool(

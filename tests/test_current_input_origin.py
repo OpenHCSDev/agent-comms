@@ -18,12 +18,8 @@ from agent_comms.acp_extension import (
     encode_request,
 )
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.controller import (
-    NO_CONTROLLER,
-    CancelledOutcome,
-    Controller,
-    PermissionOutcome,
-)
+from agent_comms.execution.controller import NO_CONTROLLER, Controller
+from agent_comms.execution.questions import Answer, CancelledAnswer
 from agent_comms.execution.input_key import AcpInputKey
 from agent_comms.execution.input_origin import (
     HumanInputOrigin,
@@ -81,8 +77,8 @@ class Client(Controller, AcpUpdateSink):
     def require_current(self, authority, session_id) -> None:
         return None
 
-    async def request_ui_permission(self, runner, session_id, request) -> PermissionOutcome:
-        return CancelledOutcome()
+    async def ask(self, runner, session_id, question) -> Answer:
+        return CancelledAnswer()
 
     def departed(self, runtime, session_id) -> bool:
         return False

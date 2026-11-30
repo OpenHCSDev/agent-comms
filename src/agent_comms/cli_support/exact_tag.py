@@ -19,4 +19,4 @@ class ExactTagCliCommand(TargetCommand, NamedCliCommand):
 
     @classmethod
     def channel_bindings(cls, comms: CliBus, resolved: ResolvedChannel, *, project: Checkout, snapshot: RegistrySnapshot, catalog: CatalogAccess) -> tuple[Self, ...]:
-        return (cls.for_tag(resolved.channel.name.removeprefix('#')),) if resolved.channel.exact else ()
+        return tuple(cls.for_tag(tag) for tag in resolved.channel.exact_tags())

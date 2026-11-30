@@ -1,0 +1,137 @@
+"""A thread's branch of the conversation tree: the subagents working in its turns and the
+background runs it started, listed under it and never at the top of a channel."""
+
+from __future__ import annotations
+
+import threading
+from dataclasses import replace
+
+import pytest
+
+from agent_comms.comms import Comms
+from agent_comms.errors import UnregisteredThreadError
+from agent_comms.messaging.channel_targets import CommandTarget, PersonalChannelTarget
+from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.threads import SubagentThread
+from agent_comms.transport.background_runs import (
+    BackgroundRunStore,
+    EndedState,
+    ExitedOutcome,
+    ShellRun,
+)
+from agent_comms.transport.served_tools.served import ServedCommsThreadBranchTool
+from agent_comms.transport.tool_caller import ActsForTeam
+from agent_comms.transport.tools.background import CommsRunBackgroundTool
+from agent_comms.transport.tools.sidebar import BackgroundRuns, ThreadBranch
+from agent_comms.ui_model.sidebar import SidebarModel
+
+
+def test_a_threads_branch_holds_its_subagent_and_run_and_its_channel_lists_neither(
+    wired: Comms,
+) -> None:
+    wired.registry.register_child("helper", "PR111", SubagentThread, wired.goals)
+    store = BackgroundRunStore.of(wired)
+    run = ShellRun.launched(
+        store.log_directory, wired.registry.require("PR111").incarnation, "true", 60)
+    store.record(run.run_id).replace(run)
+
+    branch = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None)
+    decoded = FieldCodec.decode(ThreadBranch, FieldCodec.encode(branch))
+
+    assert decoded.personal_channel.name == "##PR111"
+    subagents = decoded.subagents
+    assert [(type(child), child.name) for child in (*subagents.live, *subagents.ended)] == [
+        (SubagentThread, "helper")]
+    assert [found.run_id for found in decoded.background_runs.live] == [run.run_id]
+    assert decoded.background_runs.summary() == "1 live, 0 ended"
+    helper = ServedCommsThreadBranchTool(thread="helper").apply(wired, None)
+    assert helper.subagents.summary() == "0 live, 0 ended"
+    channels, _threads = SidebarModel.derive(wired.views.viewer_snapshot(Checkout(wired.root)))
+    assert "helper" not in channels["#base"].members
+    assert {"PR111", "fixer"} <= set(channels["#base"].members) | set(channels["#auth"].members)
+
+
+def test_a_child_whose_parent_is_archived_stays_at_the_top_and_its_branch_still_reads(
+    wired: Comms,
+) -> None:
+    wired.registry.register_child("helper", "PR111", SubagentThread, wired.goals)
+    wired.registry.archive("PR111")
+
+    channels, _threads = SidebarModel.derive(wired.views.viewer_snapshot(Checkout(wired.root)))
+
+    assert "helper" in channels["#base"].members
+    assert ServedCommsThreadBranchTool(thread="helper").apply(wired, None).personal_channel.name == "##helper"
+
+
+def test_a_threads_own_channel_holds_it_and_its_subagents_and_goes_with_it(wired: Comms) -> None:
+    wired.registry.register_child("helper", "PR111", SubagentThread, wired.goals)
+    channel = wired.bus.require_channel("##PR111")
+    members = {resolved.thread.name for resolved in wired.registry.snapshot().resolve_channel(channel).members}
+
+    assert type(CommandTarget.named("##PR111")) is PersonalChannelTarget
+    assert members == {"PR111", "helper"}
+    assert "##PR111" not in wired.channels.channels()
+    with pytest.raises(UnregisteredThreadError):
+        PersonalChannelTarget("##gone").initial_delivery(
+            "PR111", None, wired.registry.snapshot(), wired.bus.require_channel)
+
+
+def test_a_long_lived_threads_ended_runs_are_its_newest_few_and_their_count(wired: Comms) -> None:
+
+
+    store = BackgroundRunStore.of(wired)
+    owner = wired.registry.require("PR111").incarnation
+    launched = ShellRun.launched(store.log_directory, owner, "true", 60)
+    total = BackgroundRuns.ended_shown + 2
+    for started in range(total):
+        run = replace(launched, run_id=f"{launched.run_id}-{started}", started_at=float(started),
+                      state=EndedState(ExitedOutcome(at=float(started), code=0)))
+        store.record(run.run_id).replace(run)
+
+    branch = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None)
+
+    runs = branch.background_runs
+    assert (runs.ended_count, runs.live) == (total, ())
+    assert [run.started_at for run in runs.ended] == [
+        float(started) for started in reversed(range(2, total))]
+
+
+class ConnectorCaller(ActsForTeam):
+    """A connector client acting for PR111, with no transcript bridge of its own."""
+
+    def authority(self, comms: Comms):
+        return comms.registry.require("PR111")
+
+
+def test_a_run_a_connector_caller_starts_moves_its_threads_activity(wired: Comms) -> None:
+    """A connector client's background call has no transcript bridge reporting activity after
+    it, so the run's own write moves what a thread's branch is re-read on."""
+    before = wired.views.revision().activity
+    started = CommsRunBackgroundTool(thread="PR111", command="true").apply(
+        wired, ConnectorCaller("PR111"))
+    after_start = wired.views.revision().activity
+
+    runs = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None).background_runs
+    assert after_start != before
+    assert [run.run_id for run in (*runs.live, *runs.ended)] == [started.run_id]
+    for watcher in threading.enumerate():
+        if watcher.name == f"background-{started.run_id}":
+            watcher.join(10)  # its end writes to this test's bus, which teardown deletes
+
+
+def test_a_post_to_a_threads_own_channel_is_unread_there_and_its_page_reads_it(
+    wired: Comms,
+) -> None:
+    """A personal channel has unread like any channel, though no sidebar list shows it at
+    the top; painting its page marks it read through the ordinary page read."""
+    worktree = Checkout(wired.root)
+    wired.messaging.send("fixer", "##PR111", "for PR111 and its helpers")
+
+    snapshot = wired.views.viewer_snapshot(worktree)
+    channels, _threads = SidebarModel.derive(snapshot)
+    assert snapshot.channel_unread["##PR111"].count == 1
+    assert "##PR111" not in channels
+
+    wired.views.mark_user_view_read("##PR111", worktree=worktree)
+    assert wired.views.viewer_snapshot(worktree).channel_unread["##PR111"].count == 0

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import time
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Container, Mapping
 from dataclasses import dataclass, field, fields, replace
 from functools import cached_property
 from pathlib import Path
@@ -35,7 +35,7 @@ from agent_comms.execution.turn_lease import (
     TurnState,
 )
 from agent_comms.messaging.channel_sources import ChannelMemberSource
-from agent_comms.messaging.channel_targets import DeclaredTag, Tag
+from agent_comms.messaging.channel_targets import DeclaredTag, PersonalChannelTarget, Tag
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     Argument,
@@ -843,6 +843,23 @@ class Thread(
         only an executable role contributes one."""
         return self.role.executor(self)
 
+    def nesting_parents(self) -> tuple[str, ...]:
+        """The threads this one is listed under, inside their branch, instead of at the top
+        of a channel. A session of its own is listed at the top."""
+        return ()
+
+    def channel_tags(self) -> frozenset[str]:
+        """What makes this thread a channel member: its tags, its own channel, and the own
+        channel of every thread it works under."""
+        return self.tags | frozenset(
+            PersonalChannelTarget.address(name) for name in (self.name, *self.nesting_parents()))
+
+    def nested_in(self, present: Container[str]) -> bool:
+        """Whether a thread listed in ``present`` draws this one in its branch. A child whose
+        parents are all gone (archived, forgotten, renamed away) stays at the top, never
+        nowhere."""
+        return any(parent in present for parent in self.nesting_parents())
+
     def forks(self) -> tuple[Thread, ...]:
         """The thread when it is a fork working inside its teammate's turn."""
         return ()
@@ -1393,6 +1410,10 @@ class SubagentThread(ExternalThread, declared_name="subagent_execution"):
     def independent_threads(self) -> tuple[Thread, ...]:
         """A genuine in-turn child acts through its parent, not as another session."""
         return ()
+
+    def nesting_parents(self) -> tuple[str, ...]:
+        """A child working inside its parent's turn is listed under that parent."""
+        return self.parent.names()
 
     def join_forking_caller(self, join_child: Callable[[], None]) -> None:
         """An in-turn child stays bound to its spawning parent's grant."""

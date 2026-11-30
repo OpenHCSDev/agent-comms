@@ -235,7 +235,7 @@ class ServedSubscribeRuntimeRequest(
         async with self.subscribed(ctx):
             async with agent.sessions.config.observe_configuration(ctx.session, ctx.client):
                 while line := await ctx.reader.readline():
-                    ClientLine.read(line).answer(ctx.client)
+                    ClientLine.read(line).apply_to(ctx.client)
 
 
 class ServedFreshSubscribeRuntimeRequest(

@@ -3,9 +3,10 @@ is in agent_comms.transport.served_tools.served, which only the server imports."
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, ClassVar, Self
 
 from pydantic import JsonValue
 
@@ -26,6 +27,7 @@ from agent_comms.context_store import (
 )
 from agent_comms.display_order import ChannelSort, ThreadSort
 from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.questions import Answer
 from agent_comms.execution.input_origin import HumanInputOrigin
 from agent_comms.execution.session_revision import SessionObservation
 from agent_comms.execution.transcript_sources import TranscriptCursor
@@ -38,7 +40,7 @@ from agent_comms.messaging.channel_targets import (
     NamedTarget,
     NoChannel,
 )
-from agent_comms.messaging.channels import Channel
+from agent_comms.messaging.channels import Channel, PersonalChannel
 from agent_comms.messaging.display_references import ReferenceNames
 from agent_comms.messaging.exporting import (
     WireExportFormat,
@@ -96,6 +98,8 @@ from agent_comms.transport.request import (
     tool_field,
 )
 from agent_comms.transport.runtime_request import RuntimeRequest
+from agent_comms.transport.background_runs import BackgroundRun
+from agent_comms.transport.asked_questions import AskedQuestion
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.working_memory.working_memory_labels import ModelLabel
@@ -108,6 +112,57 @@ class SavedManifestRequest[R: ToolResult = ToolResult](ReadRequest[R], declared_
     owner: Annotated[str, *tool_field("Thread whose retained manifest to read")]
     reference: Annotated[ContextManifestReference, *tool_field("The retained manifest")]
     position: Annotated[int, *tool_field("Segment position")]
+
+
+@dataclass(frozen=True, kw_only=True)
+class BranchGroup[Member]:
+    """One kind of thing a thread heads: what of it is live, and what has ended (the newest
+    few, beside how many there are, so a long-lived thread's branch stays small)."""
+
+    label: ClassVar[str]
+    ended_shown: ClassVar[int] = 10
+
+    live: tuple[Member, ...]
+    ended: tuple[Member, ...]
+    ended_count: int
+
+    @classmethod
+    def of(cls, live: Iterable[Member], ended_newest_first: Sequence[Member]) -> Self:
+        return cls(live=tuple(live), ended=tuple(ended_newest_first[:cls.ended_shown]),
+                   ended_count=len(ended_newest_first))
+
+    def summary(self) -> str:
+        return f"{len(self.live)} live, {self.ended_count} ended"
+
+
+@dataclass(frozen=True, kw_only=True)
+class Subagents(BranchGroup[Thread]):
+    """The threads working inside this thread's turns."""
+
+    label = "Subagents"
+
+
+@dataclass(frozen=True, kw_only=True)
+class BackgroundRuns(BranchGroup[BackgroundRun]):
+    """The detached runs this thread started."""
+
+    label = "Background runs"
+
+
+@dataclass(frozen=True, kw_only=True)
+class ThreadBranch(ToolResult):
+    """What one thread heads in the conversation tree, below its own row: its own channel,
+    the threads working inside its turns, the background runs it started and what it is asking
+    the person. A view walks
+    these fields, each a node of the tree; none of them is listed at the top of a channel. The
+    request names the thread, so the answer does not restate it."""
+
+    questions: tuple[AskedQuestion, ...]
+    """What it is asking the person right now, first because it waits on them; an answered
+    or withdrawn question is gone."""
+    personal_channel: PersonalChannel
+    subagents: Subagents
+    background_runs: BackgroundRuns
 
 
 @dataclass(frozen=True)
@@ -586,6 +641,33 @@ class CommsThreadPresentationTool(ReadRequest[NotifiedThreadPresentation]):
 
     label = "Thread presentation"
     description = "Read one thread's published presentation."
+    thread: Annotated[str, *tool_field("Thread name")]
+
+
+@dataclass(frozen=True)
+class QuestionAnswered(ToolResult):
+    question_id: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class CommsAnswerQuestionTool(ToolRequest[QuestionAnswered]):
+    """The person answers a question a thread's harness is asking them."""
+
+    label = "Answer question"
+    description = (
+        "Answer a permission or form a thread is asking you; the first answer wins and"
+        " requires a human UI caller."
+    )
+    question_id: Annotated[str, *tool_field("The question, as the thread's branch shows it")]
+    answer: Annotated[Answer, *tool_field("The chosen option, the filled form, or cancelled")]
+
+
+@dataclass(frozen=True, kw_only=True)
+class CommsThreadBranchTool(ReadRequest[ThreadBranch]):
+    """One thread's branch of the conversation tree."""
+
+    label = "Thread branch"
+    description = "What one thread heads: the subagents in its turns and its background runs."
     thread: Annotated[str, *tool_field("Thread name")]
 
 

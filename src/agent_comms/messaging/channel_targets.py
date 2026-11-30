@@ -207,7 +207,7 @@ class CommandTarget(DeclaredFamily, ProjectionSource, affix="Target"):
         name = name.removeprefix(ThreadTarget.sigil)
         if not name:
             raise ValueError("Select a named target")
-        return ChannelTarget(name) if ChannelTarget.names_channel(name) else ThreadTarget(name)
+        return ChannelTarget.addressed_kind(name)(name)
 
     @staticmethod
     def arguments(names: tuple[str, ...], project: Checkout) -> tuple[CommandTarget, ...]:
@@ -494,9 +494,13 @@ class ThreadTarget(NamedTarget):
     def validate(self, message: Message) -> None:
         if message.sender == self.name and message.type.is_conversation_message():
             raise RelationViolationError(f"Thread {message.sender!r} cannot message itself.")
-        allowed = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
-        if not set(self.name) <= allowed:
-            raise ValueError(f"Message target {self.name!r} is not a thread name or #channel.")
+        self.require_name(self.name, f"Message target {self.name!r} is not a thread name or #channel.")
+
+    @staticmethod
+    def require_name(name: str, refusal: str) -> None:
+        """A thread name: letters, digits, hyphens and underscores."""
+        if not name or not set(name) <= _THREAD_NAME_CHARS:
+            raise ValueError(refusal)
 
     def wake_policy(self, recipient: FrozenRecipient, mentions: frozenset[str]) -> FullWake:
         return FullWake()
@@ -609,6 +613,15 @@ class ChannelTarget(NamedTarget):
     def names_channel(cls, name: str) -> bool:
         return name.startswith(cls.sigil)
 
+    @staticmethod
+    def addressed_kind(name: str) -> type[NamedTarget]:
+        """The target kind an address names: the channel kind with the longest sigil it opens
+        with (``##planner`` is planner's own channel, ``#planner`` a tag), else a thread."""
+        return max(
+            (kind for kind in CommandTarget.members_with(ChannelTarget) if kind.names_channel(name)),
+            key=lambda kind: len(kind.sigil), default=ThreadTarget,
+        )
+
     @classmethod
     def normalize_name(cls, name: str) -> str:
         """The channel address of a catalog name (a tag or saved view); an address is kept."""
@@ -696,7 +709,7 @@ class ChannelTarget(NamedTarget):
         channel = require_channel(self.name)
         names = [recipient.name for thread in snapshot.channel_audience()
                  for recipient in thread.channel_recipients()
-                 if recipient.name != sender and channel.matches(recipient.tags)]
+                 if recipient.name != sender and channel.admits(recipient)]
         outside = sorted({mention.thread for mention in snapshot.mentions(message.body)}
                          - {sender, *names})
         if outside:
@@ -723,7 +736,7 @@ class ChannelTarget(NamedTarget):
         channel = catalog.require_channel(self.name, activity)
         return tuple(MetadataChange(name) for name in names
                      if (thread := snapshot.threads.get(name)) is not None
-                     and channel.matches(thread.tags))
+                     and channel.admits(thread))
 
     def mark_view_read(self, views: HistoryViews, worktree: Checkout) -> None:
         from agent_comms.presentation import ReadAll
@@ -731,6 +744,30 @@ class ChannelTarget(NamedTarget):
         views.presentation.mark_channel_read(
             self.name, viewer=views.messaging.user_identity(worktree).name, mark=ReadAll(),
         )
+
+
+class PersonalChannelTarget(ChannelTarget):
+    """A thread's own channel, ``##owner``: the thread, the subagents working in its turns, and
+    the person. `#` is in no tag and no thread name, so this address names no tag channel."""
+
+    sigil = "##"
+
+    @classmethod
+    def bare_name(cls, name: str) -> str:
+        """The owning thread's name."""
+        return name.removeprefix(cls.sigil)
+
+    def validate(self, sender: Message | None = None):
+        ThreadTarget.require_name(
+            self.bare_name(self.name), f"Channel {self.name!r} names no thread's own channel.")
+
+    def initial_delivery(
+        self, sender: str, message: Message, snapshot: RegistrySnapshot,
+        require_channel: Callable[[str], Channel],
+    ) -> tuple[NamedTarget, Message, list[str]]:
+        """A thread's channel goes with it: a post to one whose owner is gone is refused."""
+        snapshot.require(self.bare_name(self.name))
+        return super().initial_delivery(sender, message, snapshot, require_channel)
 
 
 @dataclass(frozen=True)
@@ -753,6 +790,7 @@ class ProjectTarget(CommandTarget):
 
 
 _TAG_CHARS = set("abcdefghijklmnopqrstuvwxyz0123456789-_")
+_THREAD_NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
 
 
 @dataclass(frozen=True, slots=True)

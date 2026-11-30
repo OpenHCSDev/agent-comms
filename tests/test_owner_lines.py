@@ -10,7 +10,7 @@ from agent_comms.execution.owner_protocol import (
     OwnerAnnouncement,
     OwnerFailure,
     OwnerLine,
-    OwnerPermissionRequest,
+    OwnerQuestion,
     OwnerReady,
     OwnerResult,
     OwnerRpcError,
@@ -19,7 +19,17 @@ from agent_comms.execution.owner_protocol import (
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_attempts import ReservationConflictError
 from agent_comms.planning.goal_ledger import MissingGoalGenerationError, StorageUncertainError
-from agent_comms.transport.runtime_server import ClientPermissionResponse
+from agent_comms.execution.questions import (
+    AllowOnceOption,
+    FilledAnswer,
+    FormQuestion,
+    PermissionOptionId,
+    PermissionQuestion,
+    QuestionOption,
+    SelectedAnswer,
+    TextField,
+)
+from agent_comms.transport.runtime_server import ClientAnswer
 
 
 def test_every_declared_line_round_trips_through_its_family():
@@ -27,8 +37,13 @@ def test_every_declared_line_round_trips_through_its_family():
         OwnerAnnouncement(),
         OwnerReady(ready={"agentComms": {"updates": []}}, controller_token="a" * 64),
         OwnerUpdate(update={"sessionUpdate": "agent_message_chunk"}, meta={"agentComms": {}}),
-        OwnerPermissionRequest(id="p", tool_call={"toolCallId": "call"},
-                               options=[{"optionId": "allow"}]),
+        OwnerQuestion(id="p", question=PermissionQuestion(
+            title="Run?", body="Run it.", call_id="call",
+            options=(QuestionOption(
+                id=PermissionOptionId("allow"), label="Allow", kind=AllowOnceOption()),),
+        )),
+        OwnerQuestion(id="f", question=FormQuestion(
+            message="Name?", fields=(TextField(name="value", title="Name", default="x"),))),
         OwnerResult(result=["any", {"json": 1}]),
         OwnerFailure(error="refused", rpc_error=OwnerRpcError(-32602, "Invalid params", {"r": 1})),
         OwnerFailure(error="plain"),
@@ -36,7 +51,11 @@ def test_every_declared_line_round_trips_through_its_family():
     assert {type(line) for line in owner_lines} == set(OwnerLine.members_with(OwnerLine))
     for line in owner_lines:
         assert OwnerLine.read(line.wire()) == line
-    client_lines = (ClientPermissionResponse.cancelled("p"),)
+    client_lines = (
+        ClientAnswer.cancelled("p"),
+        ClientAnswer(id="p", answer=SelectedAnswer(option_id=PermissionOptionId("allow"))),
+        ClientAnswer(id="f", answer=FilledAnswer(content={"value": "hi"})),
+    )
     assert {type(line) for line in client_lines} == set(ClientLine.members_with(ClientLine))
     for line in client_lines:
         assert ClientLine.read(line.wire()) == line

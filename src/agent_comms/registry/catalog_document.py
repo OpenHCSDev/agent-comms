@@ -9,11 +9,12 @@ from dataclasses import dataclass, field, replace
 from agent_comms.display_order import ChannelSort, CreatedThreadSort, NameChannelSort, ThreadSort
 from agent_comms.errors import RelationViolationError, UnknownChannelError
 from agent_comms.messaging.activity_clocks import ActivityClocks
-from agent_comms.messaging.channel_targets import ChannelTarget, DeclaredTag, Tag
+from agent_comms.messaging.channel_targets import ChannelTarget, DeclaredTag, PersonalChannelTarget, Tag
 from agent_comms.messaging.channels import (
     BuiltinChannelView,
     Channel,
     Channels,
+    PersonalChannel,
     RetiredTagChannel,
     SavedView,
     SavedViewChannel,
@@ -214,6 +215,9 @@ class CatalogDocument(CatalogPreferences):
     def require_channel(self, target: str, activity: ActivityClocks) -> Channel:
         target = ChannelTarget.normalize_name(target)
         tag = ChannelTarget.bare_name(target)
+        if PersonalChannelTarget.names_channel(target):
+            preference = self.preferences.get(target, ChannelPreferences())
+            return preference.channel(PersonalChannel, target, frozenset({target}))
         if target in BuiltinChannelView.addresses():
             preference = self.preferences.get(target, ChannelPreferences())
             return preference.channel(BuiltinChannelView.addressed(target), target, frozenset())

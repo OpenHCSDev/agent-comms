@@ -190,7 +190,7 @@ class BusPresentation:
         return replace(
             snapshot, read_marker_notice=basis.document.notice.take(self.bus.reads),
             unread={name: IndexingUnread() for name in basis.registry.threads},
-            channel_unread={name: IndexingUnread() for name in basis.channels},
+            channel_unread={scope.channel: IndexingUnread() for scope in basis.scopes},
         )
 
     def channel_page(

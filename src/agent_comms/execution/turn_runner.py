@@ -384,18 +384,18 @@ class TurnRunner(OwnedTurnRunner):
         controller: Controller,
         request: DialogUiRequest,
     ) -> ExtensionUiChoice:
-        """Project one bounded Pi UI dialog to exactly the turn's ACP controller.
+        """Put one bounded Pi UI dialog to exactly the turn's controller, as its question.
 
         No ACP response updates package configuration, launch trust or call grants.
         The backend revalidates this result before replying to the same Pi child.
         """
         if not await CoordinationWork.run_worker(partial(self.owns_turn, session_id, turn_id)):
             return CancelledUiChoice()
-        permission = request.permission(turn_id)
-        if permission is None:
+        question = request.question(turn_id)
+        if question is None:
             return CancelledUiChoice()
         try:
-            outcome = await controller.request_ui_permission(self, session_id, permission)
+            answer = await controller.ask(self, session_id, question)
         except (TimeoutError, SubscriberClosed, RequestError):
             # A timed-out, departed or explicitly refusing controller grants no permission.
             # Unexpected decoder and transport defects propagate.
@@ -404,7 +404,7 @@ class TurnRunner(OwnedTurnRunner):
             return CancelledUiChoice()
         if controller.departed(self.runtime, session_id):
             return CancelledUiChoice()
-        return outcome.answer(request)
+        return answer.answer(request)
 
     def acquire_turn(
         self, resources: AsyncExitStack, session_id: AcpSessionId, thread_name: str,
