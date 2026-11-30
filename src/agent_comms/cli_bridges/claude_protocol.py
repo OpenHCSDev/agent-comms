@@ -1494,6 +1494,14 @@ class AtisLatch(MetadataRecord, declared_name='atis-latch'):
     pass
 
 
+class DataFlowIncomplete(MetadataRecord, declared_name='data-flow-incomplete'):
+    """Claude Code's note that its data-flow records are partial; nothing here reaches the bus."""
+
+
+class DerivedFrom(MetadataRecord, declared_name='derived-from'):
+    """The sessions a resumed or forked transcript continues; nothing here reaches the bus."""
+
+
 class HistorySuppression(MetadataRecord, declared_name='history-suppression'):
     pass
 

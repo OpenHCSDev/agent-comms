@@ -8,6 +8,8 @@ from agent_comms.cli_bridges.claude_protocol import (
     CLAUDE_RECORD,
     BridgeStatus,
     ClaudeSession,
+    DataFlowIncomplete,
+    DerivedFrom,
     Relocated,
     SystemRecord,
     WorktreeState,
@@ -38,6 +40,20 @@ def test_bridge_status_system_record():
 def test_entering_a_worktree_leaves_records_the_bridge_reads(fields, kind):
     """2026-10-30: EnterWorktree's records stopped the bridge at every reconnect, for good,
     because they stay in the transcript."""
+    record = CLAUDE_RECORD.validate_python({**fields, 'position': 0})
+
+    assert isinstance(record, kind)
+    assert record.updates(ClaudeSession()) == ()
+    assert not record.begins_history()
+
+
+@pytest.mark.parametrize(('fields', 'kind'), (
+    ({'type': 'derived-from', 'v': 1, 'sessionId': 'session',
+      'sessions': [{'type': 'claude_code_session', 'id': 'session', 'via': 'resume'}]}, DerivedFrom),
+    ({'type': 'data-flow-incomplete', 'v': 1, 'sessionId': 'session', 'codes': [3, 1]}, DataFlowIncomplete),
+))
+def test_resuming_a_session_leaves_records_the_bridge_reads(fields, kind):
+    """2026-11-30: a resumed session's records stopped its bridge at every reconnect."""
     record = CLAUDE_RECORD.validate_python({**fields, 'position': 0})
 
     assert isinstance(record, kind)
