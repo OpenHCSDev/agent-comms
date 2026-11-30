@@ -55,6 +55,7 @@ from agent_comms.cli_bridges.session_ledger import SessionLedger
 from agent_comms.cli_bridges.shared import (
     MONITOR_FRAME,
     ConfirmedDelivery,
+    DeliveredMonitorFrame,
     ForeignMonitorFrame,
     MonitorAttachment,
     MonitorFrame,
@@ -311,16 +312,13 @@ class ClaudeMonitorFrame(MonitorIncomingFrame):
         return frames
 
 
-class MonitorShown(MonitorFrame, declared_name='shown'):
+class MonitorShown(DeliveredMonitorFrame, declared_name='shown'):
     """A message shown inline: its lines as the transcript recorded them, header first. Wrapping
     and Monitor's trimming leave no body to decode, so the original is rendered again and
     compared, header and all; only an exact match proves the whole message reached the model."""
 
     reference: WireReference
     lines: tuple[str, ...]
-
-    def delivered(self) -> tuple[MessageReference, ...]:
-        return (self.reference,)
 
     def continued(
         self, line: str, decode: Callable[[str], MonitorFrame],
@@ -849,15 +847,19 @@ class AssistantMessage(WireModel):
     usage: ClaudeUsage = Field(default_factory=ClaudeUsage)
 
 
-class AssistantRecord(ClaudeRecord, TimedRecord, declared_name='assistant'):
-    message: AssistantMessage
-
-    def said(self) -> tuple[str, ...]:
-        return tuple(words for block in self.message.content for words in block.said())
+class ConversationClaudeRecord(ClaudeRecord, declared_name=None):
+    """Claude transcript records carrying turn messages that tally and track subagent progress."""
 
     def tally(self, ledger: SessionLedger) -> None:
         for block in self.message.content:
             block.tally(ledger)
+
+
+class AssistantRecord(ConversationClaudeRecord, TimedRecord, declared_name='assistant'):
+    message: AssistantMessage
+
+    def said(self) -> tuple[str, ...]:
+        return tuple(words for block in self.message.content for words in block.said())
 
     def updates(self, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
         """Claude can answer with no prompt record of its own, right after the last turn's
@@ -1204,7 +1206,12 @@ class PromptRecord(ClaudeRecord, TimedRecord, declared_name=None):
     def opened_updates(self, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]: ...
 
 
-class UserRecord(Originated, PromptRecord, declared_name='user'):
+class UserRecord(
+    ConversationClaudeRecord,
+    Originated,
+    PromptRecord,
+    declared_name='user',
+):
     message: UserMessage
 
     def ends_turn(self) -> bool:
@@ -1218,10 +1225,6 @@ class UserRecord(Originated, PromptRecord, declared_name='user'):
 
     def prompt_text(self) -> str:
         return self.message.text()
-
-    def tally(self, ledger: SessionLedger) -> None:
-        for block in self.message.content:
-            block.tally(ledger)
 
     def subagent_progress(self) -> tuple[SubagentProgress, ...]:
         return tuple(progress for block in reversed(self.message.content)

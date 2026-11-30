@@ -5,20 +5,15 @@ from typing import Self
 
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.cli_support.named import NamedCliCommand
-from agent_comms.cli_support.thread_bound import ThreadBoundCliCommand
+from agent_comms.cli_support.thread_bound import DirectThreadCliCommand
 from agent_comms.messaging.channel_targets import OneChannel
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_document import CatalogAccess
 from agent_comms.registry.registry_document import RegistrySnapshot, ResolvedChannel, ResolvedThread
-from agent_comms.registry.threads import Thread
 
 
 @dataclass(frozen=True, kw_only=True)
-class NamedThreadCliCommand(ThreadBoundCliCommand, NamedCliCommand):
-    @classmethod
-    def thread_binding(cls, thread: Thread) -> Self:
-        return cls(name=thread.name)
-
+class NamedThreadCliCommand(DirectThreadCliCommand, NamedCliCommand):
     @classmethod
     def channel_members(cls, resolved: ResolvedChannel) -> tuple[ResolvedThread, ...]:
         return ()

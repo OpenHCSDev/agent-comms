@@ -706,10 +706,6 @@ class ExplicitlyRegisteredBackend(AgentBackend, declared_name=None):
 class ServedAgentBackend(AgentBackend, metaclass=ServesDeclaration, declared_name=None):
     """Base for served AgentBackend classes replacing lightweight wire declarations."""
 
-    @classmethod
-    def served(cls) -> type[AgentBackend]:
-        return cls
-
 
 class DeclaredAgentBackend(AgentBackend, declared_name=None):
     """Lightweight AgentBackend declaration; imports its runtime module only on execution."""

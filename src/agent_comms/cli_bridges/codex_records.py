@@ -20,7 +20,7 @@ from pydantic import (
     model_validator,
 )
 
-from agent_comms.cli_bridges.cli_protocol import Declared, HistoryRecord
+from agent_comms.cli_bridges.cli_protocol import Declared, HistoryBoundaryRecord, HistoryRecord
 from agent_comms.cli_bridges.cli_protocol import OpenWire
 from agent_comms.cli_bridges.cli_protocol import TimestampedWire
 from agent_comms.cli_bridges.cli_protocol import WireHeader
@@ -255,12 +255,9 @@ class Compaction(WireModel):
     guardian_history: list[JsonValue] = Field(default_factory=list)
 
 
-class CompactedRecord(RolloutRecord, declared_name='compacted'):
+class CompactedRecord(HistoryBoundaryRecord, RolloutRecord, declared_name='compacted'):
     """Codex replaced the conversation with a summary and the items it kept."""
     payload: Compaction
-
-    def begins_history(self) -> bool:
-        return True
 
     def entries(self) -> tuple[RolloutItem, ...]:
         return tuple(self.payload.replacement_history)

@@ -45,6 +45,13 @@ class HistoryRecord(ABC):
         return ()
 
 
+class HistoryBoundaryRecord(HistoryRecord):
+    """History records that mark the beginning of a retained history slice."""
+
+    def begins_history(self) -> bool:
+        return True
+
+
 class TimestampedWire(WireModel):
     """A source record's original ISO timestamp, decoded before making any events."""
 
