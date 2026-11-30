@@ -12,7 +12,7 @@ from functools import partial
 from itertools import chain
 from pathlib import Path
 from typing import AsyncIterator, ClassVar, Self
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import aiohttp
 
@@ -85,7 +85,40 @@ async def event_payloads(response: aiohttp.ClientResponse) -> AsyncIterator[str]
 class OpenCodeOptions(Options):
     server: str
     directory: Path
-    pid: int
+
+
+@dataclass(frozen=True)
+class LoopbackListener:
+    """The process listening on a loopback server's port: the OpenCode session a bridge talks
+    to, found from the address every command already gives, so no command needs its pid."""
+
+    port: int
+    tables: ClassVar[tuple[Path, ...]] = (Path('/proc/net/tcp'), Path('/proc/net/tcp6'))
+    listening: ClassVar[str] = '0A'
+
+    @classmethod
+    def serving(cls, server: str) -> LoopbackListener:
+        port = urlsplit(server).port
+        if port is None:
+            raise ValueError(f'OpenCode server address names no port: {server!r}')
+        return cls(port)
+
+    def sockets(self) -> frozenset[str]:
+        """The inodes of this port's listening sockets."""
+        return frozenset(
+            columns[9] for table in self.tables if table.exists()
+            for columns in (line.split() for line in table.read_text().splitlines()[1:])
+            if int(columns[1].rsplit(':', 1)[1], 16) == self.port and columns[3] == self.listening)
+
+    def process(self) -> ProcessIdentity:
+        links = {f'socket:[{inode}]' for inode in self.sockets()}
+        for descriptors in Path('/proc').glob('[0-9]*/fd'):
+            try:
+                if any(os.readlink(entry) in links for entry in descriptors.iterdir()):
+                    return ProcessIdentity.capture(int(descriptors.parent.name))
+            except OSError:
+                continue  # Another user's process, or one that exited while read.
+        raise ProcessLookupError(f'No process here listens on port {self.port}')
 
 
 @dataclass(frozen=True)
@@ -111,7 +144,8 @@ class AttachedBinding(GivenBinding):
         snapshot = wire(arguments.root).registry.snapshot()
         arguments.binding_thread = GivenThread(cls.bus_thread(
             snapshot.threads, frozenset(snapshot.claimed_readers(snapshot.threads)), session,
-            (record.bus for record in WatchClaim(session).bindings()), arguments.pid))
+            (record.bus for record in WatchClaim(session).bindings()),
+            LoopbackListener.serving(arguments.server).process().pid))
         return super().from_arguments(arguments, bridge)
 
 
@@ -296,7 +330,7 @@ class OpenCodeBridge(OpenCodeServer, DirectDeliveryBridge[OpenCodeOptions]):
         parser.add_argument('--directory', type=Path, required=True, help='OpenCode session working directory')
 
     def session_process(self) -> ProcessIdentity:
-        return ProcessIdentity.capture(self.options.pid)
+        return LoopbackListener.serving(self.options.server).process()
 
     async def session_worktree(self) -> Checkout:
         return Checkout(self.options.directory)
@@ -341,10 +375,6 @@ class Attach(Watch[OpenCodeBridge]):
     help = "Attach the running OpenCode session to its bus thread and deliver to it"
     binding_session = SuppliedSession
     binding_request = AttachedBinding
-
-    @classmethod
-    def add_arguments(cls, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument('--pid', type=int, required=True)
 
     @classmethod
     def from_arguments(cls, arguments: argparse.Namespace) -> Self:
