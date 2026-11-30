@@ -13,6 +13,7 @@ from __future__ import annotations
 import time
 import uuid
 from abc import abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import ClassVar
@@ -101,10 +102,9 @@ class WithdrawnState(Terminal, QuestionState):
 
 @dataclass(frozen=True)
 class AskingCall:
-    """The harness call a question belongs to, matched exactly when that call ends: the
-    harness's turn, the tool and the whole input the person is shown."""
+    """The harness call a question belongs to, matched exactly when that call ends: the tool
+    and the whole input the person is shown."""
 
-    turn: str
     tool: str
     tool_input: dict[str, JsonValue]
 
@@ -208,10 +208,15 @@ class AskedQuestions:
                 self.withdraw(asked)
         return tuple(shown)
 
-    def ask(self, thread: ThreadIncarnation, call: AskingCall, question: Question) -> AskedQuestion:
+    def ask(
+        self, thread: ThreadIncarnation, call: AskingCall, question: Question,
+        waiter: ProcessIdentity,
+    ) -> AskedQuestion:
+        """Ask the person; `waiter` is the process the answer goes to, and its death
+        withdraws the question."""
         asked = AskedQuestion(
             question_id=uuid.uuid4().hex, thread=thread, call=call,
-            waiter=ProcessIdentity.current(), asked_at=time.time(), question=question,
+            waiter=waiter, asked_at=time.time(), question=question,
         )
         self.record(asked.question_id).replace(asked)
         return asked
@@ -229,34 +234,35 @@ class AskedQuestions:
             next((current.state for current in stored.present()), OpenState())
             .withdrawn(time.time()))))
 
-    def withdraw_call(self, thread: ThreadIncarnation, call: AskingCall) -> None:
+    def withdraw_call(self, thread: Callable[[], ThreadIncarnation], call: AskingCall) -> None:
         """The call ended without the hook's answer: withdraw the oldest open question it
-        matches, and only one, so two identical pending calls withdraw one each."""
+        matches, and only one, so two identical pending calls withdraw one each. Every
+        tool call ends here, so the thread is resolved only once a question exists."""
         for asked in self.asked():
-            if asked.thread == thread and asked.call == call and asked.state.waiting:
+            if asked.call == call and asked.state.waiting and asked.thread == thread():
                 self.withdraw(asked)
                 return
 
-    def withdraw_thread(self, thread: ThreadIncarnation) -> None:
+    def withdraw_thread(self, thread: Callable[[], ThreadIncarnation]) -> None:
         """The thread's turn or session ended: nothing it asked is still asked."""
         for asked in self.asked():
-            if asked.thread == thread and asked.state.waiting:
+            if asked.state.waiting and asked.thread == thread():
                 self.withdraw(asked)
 
     def await_answer(self, asked: AskedQuestion) -> Answer:
-        """Block until the person answers or the question is withdrawn; a question unanswered
-        within its kind's time is withdrawn. The record goes with the answer."""
+        """Block until the person answers or the question is withdrawn. Its kind's time
+        running out, or its waiter dying, withdraws it. The record goes with the answer."""
         record = self.record(asked.question_id)
         deadline = asked.asked_at + asked.question.answer_within
         with ChangedSources(FileSource(record.path)) as changes:
+            changes.wake_on_exit(asked.waiter.pid)
             while True:
                 changes.changes()
                 current = record.read().present()
                 if not current or not current[0].state.waiting:
                     break
-                remaining = deadline - time.time()
-                if remaining <= 0:
+                if time.time() >= deadline or not current[0].open():
                     self.withdraw(asked)
                     break
-                changes.block_until_change(remaining)
+                changes.block_until_change(deadline - time.time())
         return record.retire()

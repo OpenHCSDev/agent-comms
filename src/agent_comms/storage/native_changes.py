@@ -353,6 +353,16 @@ class ChangedSources(ExitStack):
         self._complete = True
         return changed
 
+    def wake_on_exit(self, pid: int) -> None:
+        """Also wake when process `pid` ends: its pidfd becomes readable then. A process
+        already gone wakes the next block at once."""
+        try:
+            descriptor = os.pidfd_open(pid)
+        except ProcessLookupError:
+            descriptor = os.eventfd(1)
+        self.callback(os.close, descriptor)
+        self._readiness.register(descriptor, select.POLLIN)
+
     def block_until_change(self, seconds: float) -> None:
         """Block until the kernel reports a change to a registered source or `seconds` pass;
         changed_paths then says which."""

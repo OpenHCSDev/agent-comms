@@ -243,7 +243,7 @@ class BoundSession(HookSession):
 
     def invoke(self, program: type[ClaudeHookProgram], record: Mapping[str, object]) -> None:
         try:
-            answer = self.answer(program, record)
+            answer = self.answer(program, record, timeout=program.reply_wait)
         except (FileNotFoundError, ConnectionRefusedError):
             self.endpoint.absent().invoke(program, record)
             return
@@ -290,6 +290,9 @@ class SwappingSession(AbsentSession, HeldSocketWatch):
 
 class SessionHookProgram(ClaudeHookProgram):
     """The boundary reads once, sends to the existing session, and prints its answer."""
+
+    reply_wait: ClassVar[float] = HookAnswer.timeout
+    """How long this program waits for the resident session's answer."""
 
     @classmethod
     def main(cls) -> None:

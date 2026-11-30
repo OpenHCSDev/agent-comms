@@ -6,7 +6,6 @@ from __future__ import annotations
 import subprocess
 import threading
 import time
-from dataclasses import replace
 
 import pytest
 
@@ -42,7 +41,7 @@ ALLOW = PermissionOptionId("allow-once")
 PERMISSION = PermissionQuestion(
     title="Bash", body='{"command": "rm -rf build"}', call_id="c",
     options=(QuestionOption(id=ALLOW, label="Allow once", kind=AllowOnceOption()),))
-CALL = AskingCall(turn="p1", tool="Bash", tool_input={"command": "rm -rf build"})
+CALL = AskingCall(tool="Bash", tool_input={"command": "rm -rf build"})
 
 
 def answering(wired: Comms, question_id: str, answer, caller=HumanCaller()):
@@ -54,7 +53,7 @@ def test_an_open_question_is_on_its_threads_branch_and_the_persons_answer_reache
 ) -> None:
     thread = wired.registry.require("PR111").incarnation
     questions = AskedQuestions(wired)
-    asked = questions.ask(thread, CALL, PERMISSION)
+    asked = questions.ask(thread, CALL, PERMISSION, ProcessIdentity.current())
 
     branch = FieldCodec.decode(ThreadBranch, FieldCodec.encode(
         ServedCommsThreadBranchTool(thread="PR111").apply(wired, None)))
@@ -69,7 +68,8 @@ def test_an_open_question_is_on_its_threads_branch_and_the_persons_answer_reache
 
 
 def test_only_the_person_answers_and_the_first_answer_wins(wired: Comms) -> None:
-    asked = AskedQuestions(wired).ask(wired.registry.require("PR111").incarnation, CALL, PERMISSION)
+    asked = AskedQuestions(wired).ask(
+        wired.registry.require("PR111").incarnation, CALL, PERMISSION, ProcessIdentity.current())
     with pytest.raises(ToolRefusedError):
         answering(wired, asked.question_id, SelectedAnswer(option_id=ALLOW), ThreadCaller("fixer"))
     answering(wired, asked.question_id, CancelledAnswer())
@@ -83,7 +83,7 @@ def test_a_question_nobody_answers_in_time_is_withdrawn_and_approves_nothing(
 ) -> None:
     monkeypatch.setattr(PermissionQuestion, "answer_within", 0.2)
     questions = AskedQuestions(wired)
-    asked = questions.ask(wired.registry.require("PR111").incarnation, CALL, PERMISSION)
+    asked = questions.ask(wired.registry.require("PR111").incarnation, CALL, PERMISSION, ProcessIdentity.current())
     started = time.monotonic()
     assert questions.await_answer(asked) == CancelledAnswer()
     assert time.monotonic() - started < 5
@@ -98,8 +98,7 @@ def test_a_question_whose_waiter_died_leaves_the_branch(wired: Comms) -> None:
     process.kill()
     process.wait()
     questions = AskedQuestions(wired)
-    asked = questions.ask(thread, CALL, PERMISSION)
-    questions.record(asked.question_id).replace(replace(asked, waiter=waiter))
+    asked = questions.ask(thread, CALL, PERMISSION, waiter)
     assert questions.open_for(thread) == ()
     with pytest.raises(QuestionSettledError):
         answering(wired, asked.question_id, SelectedAnswer(option_id=ALLOW))
@@ -110,15 +109,16 @@ def test_an_ended_call_withdraws_one_matching_question_and_an_ended_turn_withdra
 ) -> None:
     thread = wired.registry.require("PR111").incarnation
     questions = AskedQuestions(wired)
-    first = questions.ask(thread, CALL, PERMISSION)
-    second = questions.ask(thread, CALL, PERMISSION)
-    form = questions.ask(thread, AskingCall(turn="p1", tool="AskUserQuestion", tool_input={}),
+    first = questions.ask(thread, CALL, PERMISSION, ProcessIdentity.current())
+    second = questions.ask(thread, CALL, PERMISSION, ProcessIdentity.current())
+    form = questions.ask(thread, AskingCall(tool="AskUserQuestion", tool_input={}),
                          FormQuestion(message="Which?", fields=(
-                             ChoiceField(name="Which?", title="Which?", options=("a", "b")),)))
-    questions.withdraw_call(thread, CALL)
+                             ChoiceField(name="Which?", title="Which?", options=("a", "b")),)),
+                         ProcessIdentity.current())
+    questions.withdraw_call(lambda: thread, CALL)
     assert [asked.question_id for asked in questions.open_for(thread)] == [
         second.question_id, form.question_id]
-    questions.withdraw_thread(thread)
+    questions.withdraw_thread(lambda: thread)
     assert questions.open_for(thread) == ()
     assert questions.await_answer(first) == CancelledAnswer()
     assert questions.await_answer(form) == CancelledAnswer()
@@ -128,7 +128,22 @@ def test_a_filled_form_reaches_the_asker(wired: Comms) -> None:
     questions = AskedQuestions(wired)
     asked = questions.ask(
         wired.registry.require("PR111").incarnation,
-        AskingCall(turn="p1", tool="AskUserQuestion", tool_input={}),
-        FormQuestion(message="Which?", fields=(ChoiceField(name="q", title="Which?", options=("a", "b")),)))
+        AskingCall(tool="AskUserQuestion", tool_input={}),
+        FormQuestion(message="Which?", fields=(ChoiceField(name="q", title="Which?", options=("a", "b")),)),
+        ProcessIdentity.current())
     answering(wired, asked.question_id, FilledAnswer(content={"q": "b"}))
     assert questions.await_answer(asked) == FilledAnswer(content={"q": "b"})
+
+
+def test_the_hook_process_dying_while_the_person_decides_withdraws_its_question(
+    wired: Comms,
+) -> None:
+    process = subprocess.Popen(["sleep", "30"])
+    questions = AskedQuestions(wired)
+    asked = questions.ask(wired.registry.require("PR111").incarnation, CALL, PERMISSION,
+                          ProcessIdentity.capture(process.pid))
+    threading.Timer(0.2, process.kill).start()
+    started = time.monotonic()
+    assert questions.await_answer(asked) == CancelledAnswer()
+    process.wait()
+    assert time.monotonic() - started < 5

@@ -6,6 +6,7 @@ import asyncio
 import io
 import os
 import socket
+import struct
 import sys
 import traceback
 from abc import abstractmethod
@@ -115,6 +116,12 @@ class ClaimedReplacement(BridgeReplacement):
 class MonitorPeer:
     reader: asyncio.StreamReader
     writer: asyncio.StreamWriter
+
+    def process(self) -> ProcessIdentity:
+        """The process on the other end of this Unix socket, as the kernel reports it."""
+        pid, _uid, _gid = struct.unpack("3i", self.writer.get_extra_info("socket").getsockopt(
+            socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
+        return ProcessIdentity.capture(pid)
 
     async def read(self) -> bytes:
         """One request line, including tool inputs larger than StreamReader's buffer.

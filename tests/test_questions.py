@@ -12,14 +12,16 @@ from agent_comms.execution.pi_events import (
     PiEvent,
     ValueUiChoice,
 )
-from agent_comms.execution.owner_protocol import OwnerLine, OwnerQuestion
+from agent_comms.execution.owner_protocol import ClientLine, OwnerLine, OwnerQuestion
 from agent_comms.execution.questions import (
     CancelledAnswer,
     FilledAnswer,
     FormQuestion,
     PermissionQuestion,
     SelectedAnswer,
+    TextField,
 )
+from agent_comms.nominal.field_codec import MalformedRecord
 from agent_comms.transport.runtime_server import ClientAnswer, SocketClient
 
 
@@ -113,3 +115,41 @@ async def test_the_first_answer_over_the_owner_socket_wins_and_a_late_one_means_
     finally:
         writer.close(); controller.writer.close()
         server.close(); await server.wait_closed()
+
+
+def test_a_line_from_before_the_question_model_is_refused_loudly_on_both_sides():
+    """An owner and a client from either side of the install never misread each other: the
+    old permission lines fail to decode, the subscription ends, and its pending questions
+    end cancelled (SocketClient.disconnected), never approved."""
+    old_request = (b'{"kind": "owner_permission_request", "id": "p", "toolCall": '
+                   b'{"toolCallId": "call"}, "options": [{"optionId": "allow-once"}]}\n')
+    old_response = (b'{"kind": "client_permission_response", "id": "p", "outcome": '
+                    b'{"outcome": "selected", "optionId": "allow-once"}}\n')
+    with pytest.raises(MalformedRecord):
+        OwnerLine.read(old_request)
+    with pytest.raises(MalformedRecord):
+        ClientLine.read(old_response)
+
+
+@pytest.mark.asyncio
+async def test_a_question_pending_when_its_client_goes_is_cancelled_at_once():
+    attached = asyncio.get_running_loop().create_future()
+    server = await asyncio.start_server(
+        lambda reader, writer: attached.set_result(writer), "127.0.0.1", 0)
+    reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+    controller = SocketClient(await attached)
+    try:
+        asked = asyncio.create_task(controller.put(
+            dialog("confirm", title="Delete?", message="build/").question("turn")))
+        await reader.readline()
+        controller.disconnected()
+        assert await asyncio.wait_for(asked, 1) == CancelledAnswer()
+    finally:
+        writer.close(); controller.writer.close()
+        server.close(); await server.wait_closed()
+
+
+def test_an_optional_field_is_not_required():
+    question = FormQuestion(message="m", fields=(
+        TextField(name="a", title="A"), TextField(name="b", title="B", required=False)))
+    assert question.schema()["required"] == ["a"]

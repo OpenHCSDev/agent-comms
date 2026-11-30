@@ -120,6 +120,7 @@ class FormField(DeclaredFamily, affix="Field"):
 
     name: str
     title: str
+    required: bool
 
     @abstractmethod
     def schema(self) -> dict[str, JsonValue]: ...
@@ -130,6 +131,7 @@ class TextField(FormField):
     name: str
     title: str
     default: str | None = None
+    required: bool = True
 
     def schema(self) -> dict[str, JsonValue]:
         written: dict[str, JsonValue] = {"type": "string", "title": self.title}
@@ -143,6 +145,7 @@ class ChoiceField(FormField):
     name: str
     title: str
     options: tuple[str, ...]
+    required: bool = True
 
     def schema(self) -> dict[str, JsonValue]:
         return {"type": "string", "title": self.title,
@@ -187,7 +190,7 @@ class Question(DeclaredFamily, affix="Question"):
 class PermissionQuestion(Question):
     """May the agent do this? One option grants it; the rest refuse."""
 
-    answer_within: ClassVar[float] = 14.0
+    answer_within: ClassVar[float] = 120.0
     title: str
     body: str
     call_id: str
@@ -209,7 +212,7 @@ class FormQuestion(Question):
         return {
             "type": "object",
             "properties": {field.name: field.schema() for field in self.fields},
-            "required": [field.name for field in self.fields],
+            "required": [field.name for field in self.fields if field.required],
         }
 
     async def put(self, asker: QuestionAsker) -> Answer:
