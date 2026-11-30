@@ -490,7 +490,7 @@ class ServedCommsThreadBranchTool(ScreensArea, CoreRead[ThreadBranch], CommsThre
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ThreadBranch:
         snapshot = comms.registry.snapshot()
-        owner = snapshot.require_active(self.thread)
+        owner = snapshot.require(self.thread)
         return ThreadBranch(
             thread=owner.name,
             subagents=tuple(thread for thread in snapshot.threads.values()

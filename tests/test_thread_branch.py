@@ -31,3 +31,15 @@ def test_a_threads_branch_holds_its_subagent_and_run_and_its_channel_lists_neith
     channels, _threads = SidebarModel.derive(wired.views.viewer_snapshot(Checkout(wired.root)))
     assert "helper" not in channels["#base"].members
     assert {"PR111", "fixer"} <= set(channels["#base"].members) | set(channels["#auth"].members)
+
+
+def test_a_child_whose_parent_is_archived_stays_at_the_top_and_its_branch_still_reads(
+    wired: Comms,
+) -> None:
+    wired.registry.register_child("helper", "PR111", SubagentThread, wired.goals)
+    wired.registry.archive("PR111")
+
+    channels, _threads = SidebarModel.derive(wired.views.viewer_snapshot(Checkout(wired.root)))
+
+    assert "helper" in channels["#base"].members
+    assert ServedCommsThreadBranchTool(thread="helper").apply(wired, None).thread == "helper"

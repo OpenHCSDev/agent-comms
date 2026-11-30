@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import time
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Container, Mapping
 from dataclasses import dataclass, field, fields, replace
 from functools import cached_property
 from pathlib import Path
@@ -847,6 +847,12 @@ class Thread(
         """The threads this one is listed under, inside their branch, instead of at the top
         of a channel. A session of its own is listed at the top."""
         return ()
+
+    def nested_in(self, present: Container[str]) -> bool:
+        """Whether a thread listed in ``present`` draws this one in its branch. A child whose
+        parents are all gone (archived, forgotten, renamed away) stays at the top, never
+        nowhere."""
+        return any(parent in present for parent in self.nesting_parents())
 
     def forks(self) -> tuple[Thread, ...]:
         """The thread when it is a fork working inside its teammate's turn."""
