@@ -24,7 +24,8 @@ from agent_comms.transport.served_tools.served import ServedCommsThreadBranchToo
 from agent_comms.transport.tool_caller import ActsForTeam
 from agent_comms.transport.tools.background import CommsRunBackgroundTool
 from agent_comms.transport.tools.sidebar import BackgroundRuns, ThreadBranch
-from agent_comms.ui_model.sidebar import SidebarModel
+from agent_comms.ui_model.sidebar import ObservedSidebar, SidebarModel
+from agent_comms.ui_model.unread import UnobservedUnread
 
 
 def test_a_threads_branch_holds_its_subagent_and_run_and_its_channel_lists_neither(
@@ -135,3 +136,21 @@ def test_a_post_to_a_threads_own_channel_is_unread_there_and_its_page_reads_it(
 
     wired.views.mark_user_view_read("##PR111", worktree=worktree)
     assert wired.views.viewer_snapshot(worktree).channel_unread["##PR111"].count == 0
+
+
+def test_a_threads_own_channel_tab_follows_a_rename_and_reads_nothing_once_retired(
+    wired: Comms,
+) -> None:
+    """A ## tab is keyed by its owner's birth, as a DM tab by its peer's: a renamed owner's tab
+    reads its new ##channel, and a removed owner's reads nothing instead of raising KeyError."""
+    worktree = Checkout(wired.root)
+    owner = wired.registry.require("PR111").incarnation
+    wired.messaging.send("fixer", "##PR111", "for PR111 and its helpers")
+    assert ObservedSidebar(wired.views.viewer_snapshot(worktree)).personal_unread(owner).count == 1
+
+    wired.registry.rename("PR111", "PR112")
+    renamed = ObservedSidebar(wired.views.viewer_snapshot(worktree))
+    assert renamed.personal_unread(owner) == renamed.channel_unread("##PR112")
+
+    wired.registry.remove("PR112")
+    assert ObservedSidebar(wired.views.viewer_snapshot(worktree)).personal_unread(owner) == UnobservedUnread()
