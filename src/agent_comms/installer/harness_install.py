@@ -13,6 +13,7 @@ import pkgutil
 import shutil
 import subprocess
 import sys
+import tempfile
 from abc import abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -28,6 +29,7 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_process import Platform, ResidentManager
 from agent_comms.host_services import SystemdUserService
 from agent_comms.host_services.codex_inbox import CodexInboxService
+from agent_comms.installer import session_environment
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import ScratchName
 from agent_comms_hooks import ClaudeHookProgram
@@ -177,6 +179,14 @@ class TmuxStartedHarness(InstalledHarness):
     # The tmux command its sessions run under; a test points it at a private server.
     tmux: ClassVar[tuple[str, ...]] = ("tmux",)
 
+    # What a session needs from its picker: where its programs, configuration and bus are.
+    # Nothing else crosses: the picker is an owner or a client, whose thread, sockets and
+    # credentials are its own.
+    session_variables: ClassVar[tuple[str, ...]] = (
+        "PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+        "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "AGENT_COMMS_ROOT",
+    )
+
     @classmethod
     def declared_models(cls) -> tuple[tuple[str, str], ...]:
         """The models this harness declares, as (model id, label): offered everywhere a model
@@ -246,17 +256,35 @@ class TmuxStartedHarness(InstalledHarness):
             pid = int(stat.rpartition(")")[2].split()[1])
 
     @classmethod
+    def environment(cls) -> dict[str, str]:
+        """The picker's values of the variables a session runs with."""
+        return {name: os.environ[name] for name in cls.session_variables if name in os.environ}
+
+    @classmethod
+    def environment_file(cls) -> Path:
+        """`environment`, in a file only this user can read; the session reads and deletes it
+        (`session_environment`). A name the picker lacks is absent there too, so the tmux
+        server's value cannot stand in for it."""
+        descriptor, path = tempfile.mkstemp(prefix="comms-session-", suffix=".json")
+        with os.fdopen(descriptor, "w") as declared:
+            json.dump(cls.environment(), declared)
+        return Path(path)
+
+    @classmethod
     def start(cls, thread: str, model: str, worktree: Path) -> None:
         """A session already running for ``thread`` is kept: picking twice starts one."""
         cls.require_startable()
         if cls.running(thread):
             return
+        declared = cls.environment_file()
         launched = subprocess.run(
             (*cls.tmux, "new-session", "-d", "-s", cls.session(thread), "-c", str(worktree),
+             sys.executable, "-I", session_environment.__file__, str(declared),
              *cls.launch(thread, model)),
-            capture_output=True, text=True,
+            capture_output=True, text=True, env=cls.environment(),
         )
         if launched.returncode:
+            declared.unlink(missing_ok=True)
             raise RelationViolationError(
                 f"{thread} is on {cls.title} {model}, but its session did not start "
                 f"({launched.stderr.strip()}); pick it again to retry.")
