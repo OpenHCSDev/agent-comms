@@ -12,7 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.cli_bridges.opencode import AttachedBinding
+from agent_comms.cli_bridges.cli_arguments import CliArguments
+from agent_comms.cli_bridges.opencode import Attach, AttachedBinding
+from agent_comms.execution.launch_root import LaunchRoot
+from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.installer.harness_install import OpenCodeHarness
 from agent_comms.registry.thread_model import (
     CliInboxThreadModel,
@@ -211,3 +214,16 @@ def test_a_picked_session_runs_with_its_pickers_declared_variables_and_no_others
             assert name not in global_environment
     finally:
         subprocess.run(("tmux", "-L", server, "kill-server"), capture_output=True)
+
+
+def test_an_attach_without_a_root_reads_the_published_bus(tmp_path: Path, monkeypatch) -> None:
+    """The plugin passes no root, and a process's root never comes from its environment: the
+    bridge died at startup in every OpenCode session (2026-11-30)."""
+    monkeypatch.setattr(ActiveRoute, "published_launch", classmethod(
+        lambda cls: LaunchRoot.from_path(tmp_path)))
+    arguments = CliArguments()
+    Attach.from_arguments(arguments)
+    assert arguments.root == str(tmp_path)
+    arguments.root = "/given"
+    Attach.from_arguments(arguments)
+    assert arguments.root == "/given"
