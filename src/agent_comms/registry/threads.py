@@ -373,10 +373,17 @@ class CliInboxModelChoice(CliInboxSelection, ModelChoice):
     def configured(self, thread: Thread) -> Thread:
         return replace(thread, model=CliInboxThreadModel())
 
+    def stored(self, original: Thread) -> ThreadModel:
+        """The model the thread keeps on the CLI inbox: plain CLI inbox keeps the native
+        model it remembers for switching back, unless it is leaving a harness's model."""
+        return original.model.on_plain_cli_inbox()
+
     def apply_to_thread(
         self, threads: ThreadConfigurationTarget, original: Thread, configuration: NextTurnConfiguration,
     ) -> Thread:
-        return original.apply_cli_inbox(threads)
+        stored = self.stored(original)
+        original.model.leaves_for(stored, original.name)
+        return threads.set_cli_inbox_model(original.apply_cli_inbox(threads), stored)
 
     async def apply_acp[Configuration, Command](
         self,
@@ -405,12 +412,13 @@ class HarnessModelChoice(HarnessSelection, CliInboxModelChoice):
         self.harness.require_startable()
         return super().apply_for(authority, threads, original, configuration)
 
+    def stored(self, original: Thread) -> ThreadModel:
+        return HarnessThreadModel(self.text)
+
     def apply_to_thread(
         self, threads: ThreadConfigurationTarget, original: Thread, configuration: NextTurnConfiguration,
     ) -> Thread:
-        picked = HarnessThreadModel(self.text)
-        original.model.leaves_for(picked, original.name)
-        moved = threads.set_cli_inbox_model(original.apply_cli_inbox(threads), picked)
+        moved = super().apply_to_thread(threads, original, configuration)
         self.harness.start(moved.name, self.model_id, moved.worktree.path)
         return moved
 

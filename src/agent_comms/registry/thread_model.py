@@ -337,6 +337,11 @@ class ThreadModel(SubclassUnion, ModelSelection, affix="Model"):
         """``thread`` moves from this model to ``following``: a model whose harness session
         runs stops it, unless the thread stays on that same model."""
 
+    def on_plain_cli_inbox(self) -> ThreadModel:
+        """The model a thread keeps when the owner picks plain CLI inbox: the one it has, which
+        a native model keeps for switching back."""
+        return self
+
     def picker_label(self) -> str:
         """How a picker shows this model when no catalog row names it."""
         return str(self) or "Default (no override)"
@@ -432,6 +437,10 @@ class HarnessThreadModel(HarnessSelection, CliInboxThreadModel):
     def leaves_for(self, following: ThreadModel, thread: str) -> None:
         if following != self:
             self.harness.stop(thread)
+
+    def on_plain_cli_inbox(self) -> ThreadModel:
+        """Plain CLI inbox leaves the harness, so its model goes and its session stops."""
+        return CliInboxThreadModel()
 
     def picker_label(self) -> str:
         return f"{self.harness.model_label(self.model_id)} ({self.harness.title})"

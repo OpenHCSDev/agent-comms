@@ -429,3 +429,29 @@ def test_neither_an_agent_nor_a_command_line_configures_a_harness_model(
         ConfigureCliCommand(name="designer", model=HarnessModelChoice("claude_code:opus")).apply(comms)
     assert comms.registry.require("designer") == native
     assert sessions.starts == 0
+
+
+def test_plain_cli_inbox_leaves_a_harness_model_and_stops_its_session(tmp_path: Path, monkeypatch) -> None:
+    """The 2026-11-30 live pick: an owner's `cli-inbox` edit on a thread running OpenCode
+    answered without error, kept `opencode:…` stored and left OpenCode running (claude-toad).
+    Picking plain CLI inbox leaves the harness; a native thread still keeps the model it
+    remembers for switching back."""
+    sessions = RecordedSessions(monkeypatch)
+    without_pi_discovery(monkeypatch)
+    comms = installed_comms(tmp_path / "wire")
+    declare_native(comms, tmp_path, "designer", "reviewer")
+
+    def owner_picks(thread: str, model: str) -> None:
+        invoke_tool(comms, "comms_target_edit",
+                    {"edit": FieldCodec.encode(configure_edit(tmp_path, thread, model=model))},
+                    caller=HumanCaller())
+
+    owner_picks("designer", "claude_code:opus")
+    assert sessions.running == {"designer": ("opus", tmp_path)}
+    owner_picks("designer", "cli-inbox")
+    assert comms.registry.require("designer").model == CliInboxThreadModel()
+    assert sessions.running == {}
+
+    owner_picks("reviewer", "cli-inbox")
+    assert comms.registry.require("reviewer").model == DeclaredModel("anthropic/claude-sonnet-4-5")
+    assert comms.registry.require("reviewer").catalog_model(UndeclaredModel()).to_wire() == "cli-inbox"
