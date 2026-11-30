@@ -182,6 +182,11 @@ class MalformedRecord(ValueError):  # noqa: N818 - names the refused data
     def located(self, name: str, fix: str) -> dict[str, str]:
         return {name: f"{self}; fix: {fix}"}
 
+    def refused_by_its_member(self) -> bool:
+        """Whether the member the record names refused it; a union reports the first
+        refusal that did, not an alternative's that the record never named."""
+        return True
+
     @classmethod
     def refusing(cls, subject: str) -> Refusing:
         return Refusing(subject)
@@ -3775,6 +3780,13 @@ class _UndeclaredDecoder(_JsonValueRepresentation, ValueDecoder[JsonValue]):
         return compile_decoder(type(value)).compared(value)
 
 
+class OtherMemberRecord(MalformedRecord):  # noqa: N818 - names the refused data
+    """A record naming no member of the family asked to decode it."""
+
+    def refused_by_its_member(self) -> bool:
+        return False
+
+
 def _declared_member[Family: DeclaredFamily](
     family: type[Family], name: object,
 ) -> type[Family]:
@@ -3782,7 +3794,7 @@ def _declared_member[Family: DeclaredFamily](
     try:
         return family.recorded_member(name)
     except ValueError as error:
-        raise MalformedRecord(str(error)) from error
+        raise OtherMemberRecord(str(error)) from error
 
 
 @dataclass(frozen=True, slots=True)
@@ -3941,8 +3953,7 @@ class UnionDecoder[T](_ContextDecoder[T]):
                 try:
                     return alternative.decode_bound(data, context)
                 except MalformedRecord as error:
-                    if first_error is None:
-                        first_error = error
+                    first_error = self.reported(first_error, error)
             if not matched:
                 raise self.shape_refusal(data)
             raise MalformedRecord(
@@ -3950,6 +3961,14 @@ class UnionDecoder[T](_ContextDecoder[T]):
             ) from first_error
         finally:
             first_error = None
+
+    @staticmethod
+    def reported(kept: MalformedRecord | None, refused: MalformedRecord) -> MalformedRecord:
+        """The refusal a union reports: the first, unless a later one came from the member
+        the record names and the kept one did not."""
+        if kept is None or (refused.refused_by_its_member() and not kept.refused_by_its_member()):
+            return refused
+        return kept
 
     def shape_refusal(self, data: object) -> MalformedRecord:
         refusals = tuple(alternative.shape_refusal(data) for alternative in self.alternatives)
@@ -3973,8 +3992,7 @@ class UnionDecoder[T](_ContextDecoder[T]):
                 try:
                     return decode(alternative)
                 except MalformedRecord as error:
-                    if first_error is None:
-                        first_error = error
+                    first_error = self.reported(first_error, error)
             # Keep the original declaration-owned reason on total failure.
             raise MalformedRecord(
                 f"Value does not match {self.target}: {first_error}"
