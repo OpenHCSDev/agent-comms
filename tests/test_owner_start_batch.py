@@ -66,7 +66,7 @@ def test_later_selection_failure_launches_none(
         comms.owners.stop("first")
 
 
-def test_failed_binding_retires_without_stopping_its_shared_host(
+def test_a_failed_start_retires_its_own_binding_without_stopping_its_shared_host(
     tmp_path: Path, native_runtime_package: VerifiedNativePackage, comms: Comms,
 ) -> None:
     prepare_native_comms(comms)
@@ -81,11 +81,8 @@ def test_failed_binding_retires_without_stopping_its_shared_host(
         host = attached_launch(comms, "healthy").process
         with pytest.raises(RuntimeError):
             comms.owners.start_many(("failed",))
-        assert comms.registry.require("failed").require_process() == host
 
-        comms.owners.stop("failed")
-
-        assert not comms.registry.require("failed").process_alive
+        assert not comms.registry.require("failed").process_alive, "the failed start is not left reserved"
         assert attached_launch(comms, "healthy").process == host
         assert host.alive()
         gate.record.rmdir()
