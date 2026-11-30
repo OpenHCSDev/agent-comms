@@ -12,6 +12,7 @@ from typing import Annotated
 
 from agent_comms.cli_bridges.harness_delivery_states import (
     DeliveryReceiptChoice,
+    ExplicitReceiptChoice,
     ReadReceiptChoice,
 )
 from agent_comms.cli_bridges.history import RemoteWatchHistory
@@ -164,18 +165,18 @@ class DeliveryAcknowledged(ToolResult):
 class CommsAckTool(MessagesArea, ThreadToolRequest, declared_name="comms_ack"):
     label = "Acknowledge Delivery"
     description = (
-        "Record your receipt status for received messages: read (default), answering (switches "
-        "to Answered automatically when your reply lands), or not_answering. Only messages this "
-        "thread actually received may be acknowledged."
+        "Say what you will do with messages you received: answering (it becomes Answered when "
+        "your reply lands) or not_answering. Reading a message is not an answer; the sender "
+        "sees which you chose."
     )
     messages: Annotated[
         tuple[MessageReference, ...],
         *tool_field("Received message references ({seq, message_id}) to acknowledge"),
     ]
     status: Annotated[
-        type[DeliveryReceiptChoice],
-        *tool_field("Receipt status: read (default), answering, or not_answering"),
-    ] = ReadReceiptChoice
+        type[ExplicitReceiptChoice],
+        *tool_field("answering or not_answering"),
+    ]
 
     def apply(self, comms: BusContext, caller: ThreadCaller) -> DeliveryAcknowledged:
         thread = caller.own_thread()

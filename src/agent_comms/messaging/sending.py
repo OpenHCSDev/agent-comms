@@ -194,7 +194,7 @@ class Messaging(InputUserIdentity[Thread], PresenceMessageSender):
         *,
         bridge: type[HarnessSession] = HarnessSession,
         timestamp: float | None = None,
-        status: type[DeliveryReceiptChoice] = ReadReceiptChoice,
+        status: type[DeliveryReceiptChoice],
     ) -> tuple[MessageReference, ...]:
         """Record a receipt state (read, answering, or not_answering) for received messages."""
         unique = tuple(dict.fromkeys(references))
@@ -225,7 +225,9 @@ class Messaging(InputUserIdentity[Thread], PresenceMessageSender):
         refs = tuple(dict.fromkeys(origin.reference for origin in origins if origin.seq > 0))
         if not refs:
             return ()
-        acknowledged = self.acknowledge_deliveries(owner.name, refs, bridge=bridge)
+        # Entering model context is reading: the bridge says Read; the agent's own ack chooses.
+        acknowledged = self.acknowledge_deliveries(
+            owner.name, refs, bridge=bridge, status=ReadReceiptChoice)
         self.bus.mark_messages_displayed(owner.name, origins)
         return acknowledged
 

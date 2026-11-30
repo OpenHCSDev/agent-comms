@@ -42,13 +42,16 @@ from agent_comms.cli_bridges.inbox_watch_client import (
 )
 from agent_comms.cli_bridges.wait_log import wait_for_log_growth, wait_for_log_growth_sync
 from agent_comms.cli_bridges.delivery_outcome import DeliveredOutcome, EmittedOutcome
-from agent_comms.cli_bridges.harness_delivery_states import AcknowledgedReceipt, ObservedMonitor
+from agent_comms.cli_bridges.harness_delivery_states import AnsweringReceipt, ObservedMonitor
 from agent_comms.cli_bridges.history import RemoteWatchHistory
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.messaging.notification_evidence import AllOutcomes
-from agent_comms.messaging.notification_progress import AnsweredResponse, HarnessConsumedProgress
+from agent_comms.messaging.notification_progress import (
+    AnsweredResponse,
+    ConsumingProgress,
+)
 from agent_comms.nominal.field_codec import TranscriptRecordId
 from agent_comms.cli_bridges.runtime_updates import (
     FinishedItem,
@@ -613,7 +616,26 @@ async def test_comms_ack_and_answered_send_settle_cloud_delivery_without_transcr
 
     async with TestServer(connector.application(), port=port) as server:
         async with TestClient(server) as client:
-            # 1) Explicit comms_ack flips EmittedOutcome -> DeliveredOutcome + AcknowledgedReceipt -> Read.
+            # 0) An ack must say what the agent will do; reading alone is not an answer.
+            unchosen_resp = await client.post(
+                "/mcp",
+                headers={"Authorization": f"Bearer {token}"},
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 0,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "comms_ack",
+                        "arguments": {
+                            "fork": {"name": "agy-cloud"},
+                            "messages": [{"seq": first.seq, "message_id": str(first.message_id)}],
+                        },
+                    },
+                },
+            )
+            assert (await unchosen_resp.json())["result"]["isError"]
+
+            # 1) Explicit comms_ack flips EmittedOutcome -> DeliveredOutcome with the chosen receipt.
             ack_resp = await client.post(
                 "/mcp",
                 headers={"Authorization": f"Bearer {token}"},
@@ -629,6 +651,7 @@ async def test_comms_ack_and_answered_send_settle_cloud_delivery_without_transcr
                                 {"seq": first.seq, "message_id": str(first.message_id)},
                                 {"seq": third.seq, "message_id": str(third.message_id)},
                             ],
+                            "status": "answering",
                         },
                     },
                 },
@@ -640,9 +663,9 @@ async def test_comms_ack_and_answered_send_settle_cloud_delivery_without_transcr
                 AllOutcomes(), (first.reference,)
             ).outcomes[first.seq, first.message_id]
             assert after_first.state.is_consumed()
-            assert after_first.label.startswith(HarnessConsumedProgress.label)
+            assert after_first.label.startswith(ConsumingProgress.label)
 
-            # Stronger transcript proof on `third` is preserved (never downgraded to AcknowledgedReceipt).
+            # The agent's decision records on both, superseding `third`'s earlier transcript observation.
             with comms.registry.store.coordinator_reader.reader_snapshot() as db:
                 first_row, = HarnessDelivery.select(
                     db, bridge=RemoteWatchHistory, recipient_lookup=lookup, message_id=first.message_id
@@ -651,9 +674,9 @@ async def test_comms_ack_and_answered_send_settle_cloud_delivery_without_transcr
                     db, bridge=RemoteWatchHistory, recipient_lookup=lookup, message_id=third.message_id
                 )
             assert first_row.outcome is DeliveredOutcome
-            assert isinstance(first_row.monitor, AcknowledgedReceipt)
+            assert isinstance(first_row.monitor, AnsweringReceipt)
             assert third_row.outcome is DeliveredOutcome
-            assert third_row.monitor == observed
+            assert isinstance(third_row.monitor, AnsweringReceipt)
 
             # 2) Refuses acknowledging a message this thread never received.
             bad_resp = await client.post(
@@ -668,6 +691,7 @@ async def test_comms_ack_and_answered_send_settle_cloud_delivery_without_transcr
                         "arguments": {
                             "fork": {"name": "agy-cloud"},
                             "messages": [{"seq": other.seq, "message_id": str(other.message_id)}],
+                            "status": "not_answering",
                         },
                     },
                 },

@@ -744,7 +744,9 @@ class FieldPlan(ViewColumn):
 
     @property
     def fix(self) -> str:
-        return f"supply {self.annotation}"
+        """What to supply: the field's own description when it declares one, which a caller
+        reads, rather than the annotation's repr."""
+        return f"supply {Description.read(self.annotation, self.annotation)}"
 
     def locate(self, problems: dict[str, str], refused: MalformedRecord) -> None:
         """Known problems only; a decoder plan encloses unknown fields itself (unknown_under)."""
@@ -3370,6 +3372,13 @@ class FieldCodec(MroDispatch, Sealed):
             return frozenset(self.required_keys)
 
         @cached_property
+        def contributors(self) -> Mapping[str, FieldPlan]:
+            """The plan that answers for each wire key: a declared field's own key, or a key an
+            inlined record or family contributes."""
+            return {key: plan for plan in (*self.declarations, *self.fields)
+                    for key in reversed(plan.wire_keys)}
+
+        @cached_property
         def record_fields(self) -> tuple[tuple[Field[object], str], ...]:
             return tuple((plan.declared, plan.key) for plan in self.bindings)
 
@@ -4396,7 +4405,7 @@ class _RecordDecoder[T](_ContextDecoder[T]):
 
     def missing_fields(self, data: dict) -> dict[str, str]:
         return {key: f"Missing required fields for {self.target.__name__}: {key}; "
-                     'fix: supply this declared field'
+                     f"fix: {self.plan.contributors[key].fix}"
                 for key in self.plan.required_wire_keys.difference(data)}
 
     def unknown_fields(self, data: dict) -> tuple[UnknownField, ...]:
