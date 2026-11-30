@@ -455,9 +455,13 @@ class OpenCodeHarness(TmuxStartedHarness, declared_name="opencode"):
 
     @classmethod
     def launch(cls, thread: str, model: str) -> tuple[str, ...]:
-        """The first prompt opens a session, which the plugin's bridge attaches to ``thread``
-        because it runs in ``thread``'s tmux session (``AttachedBinding``)."""
-        return (str(cls.bin("opencode-comms")), "--model", model, "--prompt", f"connect as {thread}")
+        """The first prompt only opens a session, which the plugin's bridge attaches to
+        ``thread`` because it runs in ``thread``'s tmux session (``AttachedBinding``). The
+        bridge does the connecting, so the prompt asks the model to do nothing: told to
+        connect, a model runs `agent-comms` itself and sends the bus's state to its provider."""
+        return (str(cls.bin("opencode-comms")), "--model", model, "--prompt",
+                f"You are bus thread {thread}. Its messages will arrive here; until one does, "
+                "there is nothing to do and no command to run.")
 
     @property
     def plugin(self) -> Path:
