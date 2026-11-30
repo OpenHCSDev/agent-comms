@@ -138,6 +138,8 @@ class CatalogPreferences(CatalogAccess):
 
 
     def remove_thread(self, thread: str) -> None:
+        """Nothing the thread had stays behind: its pins, and its own channel's preferences."""
+        self.remove_channel(PersonalChannelTarget.address(thread))
         for name in tuple(self.preferences):
             self.set_thread_pinned(name, thread, False)
 

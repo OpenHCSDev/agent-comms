@@ -573,7 +573,7 @@ def test_member_pins_are_persistent_channel_scoped_and_preserve_sort(tmp_path, o
     assert {view.channel.name: view.members for view in comms.views.channel_views()} == original
 
 
-def test_a_renamed_thread_keeps_its_own_channels_sort_and_pin(tmp_path):
+def test_a_thread_s_own_channel_preferences_follow_its_rename_and_go_with_it(tmp_path):
     """Tristan's own-channel sort sat under ##a; renaming a left it behind under a dead name."""
     comms = setup_wire(tmp_path)
     comms.channels.set_channel_sort("##a", LastActivityThreadSort)
@@ -585,6 +585,8 @@ def test_a_renamed_thread_keeps_its_own_channels_sort_and_pin(tmp_path):
     preferences = wire(tmp_path).channels.catalog.read().preferences
     assert "##a" not in preferences
     assert preferences["##renamed"].order is LastActivityThreadSort and preferences["##renamed"].pinned
+    comms.channels.catalog.remove_threads([comms.registry.require("renamed")])
+    assert "##renamed" not in wire(tmp_path).channels.catalog.read().preferences
 
 
 def test_pin_lifecycle_tracks_identity_and_membership(tmp_path):
