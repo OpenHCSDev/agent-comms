@@ -28,6 +28,7 @@ from pydantic import Field
 
 from agent_comms.cli_bridges.claude_transcript import TurnIdle
 from agent_comms.cli_bridges.wire_models import WireModel
+from agent_comms.execution.antigravity_acp_events import AcpReply
 from agent_comms.nominal.declared_family import DeclaredFamily
 
 
@@ -171,10 +172,6 @@ class PaneWakeTarget(ABC):
                 return stripped == ">"
         return False
 
-    QUOTA_BANNER_RE: ClassVar[re.Pattern[str]] = re.compile(
-        r"quota reached",
-        re.IGNORECASE,
-    )
     QUOTA_RESET_RE: ClassVar[re.Pattern[str]] = re.compile(
         r"Resets in\s+(?:(?P<hours>\d+)h)?\s*(?:(?P<minutes>\d+)m)?\s*(?:(?P<seconds>\d+)s)?",
         re.IGNORECASE,
@@ -191,12 +188,12 @@ class PaneWakeTarget(ABC):
         quota error (never looping forever on stale scrollback text); otherwise `None`."""
         lines = pane_text.splitlines()[-20:]
         recent = "\n".join(lines)
-        if not cls.QUOTA_BANNER_RE.search(recent):
+        if not AcpReply.QUOTA_BANNER.search(recent):
             return None
         signature = "\n".join(
             line.strip()
             for line in lines
-            if cls.QUOTA_BANNER_RE.search(line)
+            if AcpReply.QUOTA_BANNER.search(line)
             or cls.QUOTA_RESET_RE.search(line)
             or "Error ID:" in line
         )

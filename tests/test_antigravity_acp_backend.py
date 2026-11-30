@@ -1586,3 +1586,26 @@ async def _collect_backend_events(backend, thread, text, delivery):
 
 
 
+
+
+@pytest.mark.parametrize("text, ok", [
+    ("\n⚠ Third-party quota reached. Please switch to Gemini models or upgrade your "
+     "subscription to increase your limits. Resets in 4h43m24s.\n", False),
+    ("numbers look clean", True),
+])
+def test_a_quota_banner_ends_the_turn_as_a_failure_not_a_reply(text: str, ok: bool) -> None:
+    """Antigravity writes its provider's quota banner as agent text. In #model on 2026-11-30
+    three agents posted it as their answer to Tristan's message (seq 12843-12845)."""
+    import os
+    from agent_comms import agent_events as events
+    from agent_comms.execution.antigravity_backend import SettledAcpTurn
+    from agent_comms.execution.process_identity import ProcessIdentity
+    from agent_comms.execution.turn_failure import ModelRequestFailed
+
+    state = AcpTurnStreamState()
+    state.append_text(text)
+    ending = SettledAcpTurn().events(state, ProcessIdentity.capture(os.getpid()))
+    done, = [event for event in ending if isinstance(event, events.Done)]
+    assert done.ok is ok
+    assert isinstance(done.failure, ModelRequestFailed) is (not ok)
+    assert any(isinstance(event, events.Error) for event in ending) is (not ok)
