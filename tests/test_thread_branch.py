@@ -155,6 +155,7 @@ def test_a_threads_own_channel_tab_follows_a_rename_and_reads_nothing_once_retir
     wired.registry.rename("PR111", "PR112")
     renamed = ObservedSidebar(wired.views.viewer_snapshot(worktree))
     assert renamed.personal_unread(owner) == renamed.channel_unread("##PR112")
+    assert renamed.personal_unread(owner).count == 1  # the post made before the rename
 
     wired.registry.remove("PR112")
     assert ObservedSidebar(wired.views.viewer_snapshot(worktree)).personal_unread(owner) == UnobservedUnread()
