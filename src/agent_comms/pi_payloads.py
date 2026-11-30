@@ -18,10 +18,6 @@ from agent_comms import agent_events as events
 from agent_comms.execution.acp_failure import ExhaustedRetry, RecoveredRetry
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.backend_query import BackendQueryResponse
-from agent_comms.execution.annotation_disclosure import (
-    PublicInstructionAnnotations,
-    WithheldAnnotations,
-)
 from agent_comms.execution.failure_source import FailureSource
 from agent_comms.execution.native_file_artifact import NativeFileArtifact
 from agent_comms.execution.native_output import AssistantOutput, NativeOutputScope, ToolOutput
@@ -75,8 +71,10 @@ from agent_comms.execution.context_provenance import PreviewProvenance, Provenan
 from agent_comms.execution.turn_context import (
     ContextTurn,
     MeasuredNativeSegment,
+    PublicInstructionAnnotations,
     SegmentManifest,
     TurnContext,
+    WithheldAnnotations,
 )
 from agent_comms.execution.turn_failure import ModelRequestFailed, ProviderTransportFailed
 from agent_comms.execution.turn_goal_permission import TurnGoalPermission

@@ -1,16 +1,12 @@
-"""Disclosure policies, and the capabilities that give a message or segment its policy."""
+"""Disclosure policies: what an original segment's text may disclose to an annotation provider."""
 
 from __future__ import annotations
 
 import re
 from abc import abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
 
 from agent_comms.nominal.declared_family import DeclaredFamily
-
-if TYPE_CHECKING:
-    from agent_comms.execution.turn_context import ContextSpan
 
 
 class DisclosureWithheld(ValueError):  # noqa: N818 - nominal refusal state
@@ -41,24 +37,3 @@ class PublicInstructionDisclosure(DisclosurePolicy):
         if self.credential.search(text):
             raise DisclosureWithheld("Credential-shaped original text cannot be disclosed")
         return text
-
-
-class Annotations:
-    """The declared policy owns disclosure; messages and segments share its construction."""
-
-    disclosure_policy: ClassVar[type[DisclosurePolicy]]
-
-    def disclosure_for(self, span: ContextSpan) -> DisclosurePolicy:
-        return self.disclosure_policy()
-
-
-class WithheldAnnotations(Annotations):
-    """Source text cannot be disclosed to an annotation provider."""
-
-    disclosure_policy = WithheldDisclosure
-
-
-class PublicInstructionAnnotations(Annotations):
-    """Instruction text uses the existing credential-filtering disclosure policy."""
-
-    disclosure_policy = PublicInstructionDisclosure

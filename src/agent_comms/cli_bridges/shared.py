@@ -407,7 +407,7 @@ class GivenBinding(BindingRequest):
     given: dict[str, str]
 
     @classmethod
-    def from_arguments(cls, arguments: CliArguments, bridge: type[CliBridge]) -> Self:
+    def from_arguments(cls, arguments: BridgeArguments, bridge: type[CliBridge]) -> Self:
         keys = {key for _, key in FieldCodec.record_fields(BindingAddress)}
         values = {key: value for key, value in vars(arguments).items() if key in keys}
         arguments.base_state = arguments.state
@@ -428,7 +428,7 @@ class ResolvedBinding(GivenBinding):
     """A bare command resolves its reader from the harness session's enrolment."""
 
     @classmethod
-    def from_arguments(cls, arguments: CliArguments, bridge: type[CliBridge]) -> Self:
+    def from_arguments(cls, arguments: BridgeArguments, bridge: type[CliBridge]) -> Self:
         session = arguments.binding_session.resolve(bridge)
         bindings = WatchClaim(session).bindings()
         if len(bindings) != 1:
@@ -473,6 +473,12 @@ class ResolvedThread(BindingThread):
     @property
     def thread(self) -> str:
         raise ValueError('Resolve the enrolled binding before reading its thread')
+
+
+class BridgeArguments(CliArguments):
+    """A bridge command's arguments: the CLI's, and which thread its binding reads."""
+
+    binding_thread: BindingThread
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -602,7 +608,7 @@ class Options:
             Binding.add_arguments(command, operation.binding_session, operation.binding_request)
             operation.add_arguments(command)
             command.set_defaults(operation=operation)
-        arguments: CliArguments = parser.parse_args(namespace=CliArguments())
+        arguments: BridgeArguments = parser.parse_args(namespace=BridgeArguments())
         arguments.operation = arguments.operation.from_arguments(arguments)
         arguments.binding = arguments.binding_thread.request.from_arguments(arguments, bridge_type)
         return cls(**{declared.name: vars(arguments)[key]

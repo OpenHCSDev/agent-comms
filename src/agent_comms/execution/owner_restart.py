@@ -297,8 +297,8 @@ class ClaimedOwnerBatch(OwnerBatchLaunch):
             request.require_selection(current, threads)
             cutover.require_selection(current, threads)
             for thread, generation in captured:
-                snapshot.owner_identity(thread.name).require_current(
-                    current.require(thread.name), current.owner_identity(thread.name).generation,
+                current.require(thread.name).require_owned_by(
+                    snapshot.owner_identity(thread.name), current.owner_identity(thread.name).generation,
                     thread.require_process(),
                 )
                 current.require_stopping_owner(thread, generation)

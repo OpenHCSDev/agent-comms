@@ -181,6 +181,30 @@ class CoordinationStore(FileStore, CarriedWriter, ReconciledFile, InputCaptureFi
             raise CoordinationError("coordination database must be a regular file")
         return info
 
+    @classmethod
+    def _begin_transaction(cls, connection: sqlite3.Connection) -> None:
+        """Every write to the coordinator file, a session's or the store's: never nested, and
+        exclusive (the same as IMMEDIATE on this WAL file, and still exclusive on any file a
+        carry has not converted)."""
+        if connection.in_transaction:
+            raise CoordinationError("nested coordinator transaction is not allowed")
+        connection.execute("BEGIN EXCLUSIVE")
+
+    @contextmanager
+    def read(self) -> Iterator[None]:
+        """Project one committed database state, or reuse an enclosing write transaction."""
+        db = self._connection
+        if db.in_transaction:
+            yield
+            return
+        with CoordinationReadUnavailable.checking():
+            try:
+                self.begin_snapshot(db)
+                yield
+            finally:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+
     @contextmanager
     def writing(self) -> Iterator[sqlite3.Connection]:
         with CoordinationReadUnavailable.checking(), StoreWriter.transaction(self, self._connection) as db:

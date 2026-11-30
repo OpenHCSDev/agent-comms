@@ -14,8 +14,9 @@ from pydantic import JsonValue
 
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.execution.annotation_disclosure import (
-    PublicInstructionAnnotations,
-    WithheldAnnotations,
+    DisclosurePolicy,
+    PublicInstructionDisclosure,
+    WithheldDisclosure,
 )
 from agent_comms.execution.context_owner import ContextOwner
 from agent_comms.execution.context_provenance import (
@@ -53,6 +54,27 @@ from agent_comms.registry.peer_relation import PeerRelation
 from agent_comms.registry.thread_identity import ThreadIncarnation, TurnIdentity
 from agent_comms.transport.tool_result import DeclaredReply, ToolResult
 from agent_comms.waking.wake_policy import WakePolicy
+
+
+class Annotations:
+    """The declared policy owns disclosure; messages and segments share its construction."""
+
+    disclosure_policy: ClassVar[type[DisclosurePolicy]]
+
+    def disclosure_for(self, span: ContextSpan) -> DisclosurePolicy:
+        return self.disclosure_policy()
+
+
+class WithheldAnnotations(Annotations):
+    """Source text cannot be disclosed to an annotation provider."""
+
+    disclosure_policy = WithheldDisclosure
+
+
+class PublicInstructionAnnotations(Annotations):
+    """Instruction text uses the existing credential-filtering disclosure policy."""
+
+    disclosure_policy = PublicInstructionDisclosure
 
 
 @dataclass(frozen=True)

@@ -15,7 +15,6 @@ from urllib.parse import quote
 
 import aiohttp
 
-from agent_comms.cli_bridges.cli_arguments import CliArguments
 from agent_comms.cli_bridges.delivery_outcome import Outcome, PersistedOutcome
 from agent_comms.cli_bridges.history import HarnessAddress, OnlineHistory, OpenCodeHistory
 from agent_comms.cli_bridges.opencode_parts import SavedMessage, UserMessage
@@ -35,6 +34,7 @@ from agent_comms.cli_bridges.opencode_protocol import (
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.cli_bridges.shared import (
+    BridgeArguments,
     CliBridge,
     DirectDeliveryBridge,
     GivenBinding,
@@ -100,7 +100,7 @@ class AttachedBinding(GivenBinding):
         return next(chain(own, picked), f'opencode-{session}')
 
     @classmethod
-    def from_arguments(cls, arguments: CliArguments, bridge: type[CliBridge]) -> Self:
+    def from_arguments(cls, arguments: BridgeArguments, bridge: type[CliBridge]) -> Self:
         session = arguments.binding_session.session
         snapshot = wire(arguments.root).registry.snapshot()
         arguments.binding_thread = GivenThread(cls.bus_thread(

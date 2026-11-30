@@ -5,15 +5,12 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Never, Self
+from typing import Never, Self
 
 from agent_comms.cli_verbs.cli_verb import CliCommand
 from agent_comms.execution.launch_root import DefaultLaunch, LaunchRequest, LaunchRoot
 from agent_comms.nominal.field_codec import SubclassUnion
 from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice
-
-if TYPE_CHECKING:
-    from agent_comms.cli_bridges.shared import BindingThread
 
 
 class CommandParsing:
@@ -49,7 +46,6 @@ class CliArguments(argparse.Namespace):
     root: LaunchRequest
     command: str
     command_declaration: type[CliCommand]
-    binding_thread: BindingThread
 
 
 class CliParserExit(SystemExit):

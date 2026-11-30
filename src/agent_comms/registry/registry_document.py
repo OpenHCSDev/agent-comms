@@ -1262,7 +1262,7 @@ class RegistryEntry(PresenceEntry):
         if not self.matches_name(owner.incarnation.name):
             raise RelationViolationError("Thread incarnation changed during owner attachment")
         self.status.require_active()
-        owner.require_current(self.thread, self.owner_generation, process)
+        self.thread.require_owned_by(owner, self.owner_generation, process)
         return self.thread
 
     @property
@@ -1550,7 +1550,7 @@ class RegistrySnapshot(
     def require_owner_process(self, owner: OwnerIdentity, process: ProcessIdentity) -> None:
         """A read attachment retains its owner lease across startup, not across restart."""
         thread = self.require_active(owner.incarnation.name)
-        owner.require_current(thread, self.owner_generations[thread.name], process)
+        thread.require_owned_by(owner, self.owner_generations[thread.name], process)
 
     def require_stopping_owner(self, expected: Thread, claim_scope: int) -> None:
         """A fenced stop may target a stopped owner, but never a later birth/lease."""

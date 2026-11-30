@@ -6,12 +6,12 @@ import sqlite3
 from abc import ABC
 from dataclasses import dataclass
 
+from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import (
     IdentityConflict,
     StaleRevision,
 )
 from agent_comms.coordination.results import AlreadyApplied, Applied
-from agent_comms.coordination.session import CoordinationSession
 from agent_comms.coordination.tables.executions import (
     CurrentExecutions,
     NoPointedAttempt,
@@ -55,7 +55,7 @@ class ParticipantStoreOwner(ABC):
 
 
 class ParticipantStore:
-    def __init__(self, session: CoordinationSession) -> None:
+    def __init__(self, session: CoordinationStore) -> None:
         self.session = session
 
     def get(self, lookup: ThreadLookup) -> ParticipantSnapshot:
