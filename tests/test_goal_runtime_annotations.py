@@ -23,7 +23,6 @@ from agent_comms.channel_input_batch import InputBatch
 from agent_comms.cli_bridges.history import History
 from agent_comms.comms import Comms
 from agent_comms.config_options import ConfigOption, ConfigOptions, SessionConfigOption
-from agent_comms.context_segments.wake_values import WakeWorkContext
 from agent_comms.display_order import ChannelSort, ThreadSort
 from agent_comms.execution.context_assembly import ContextAssembly
 from agent_comms.execution.context_owner import ContextOwner
@@ -127,7 +126,6 @@ from agent_comms.transport.tools.goals import CommsGoalHistoryTool, CommsGoalToo
     ("callback", "result"),
     (
         (GoalUnavailable.heading, str),
-        (Thread.wake_context, WakeWorkContext),
         (Thread.contains_worktree, bool),
         (Thread.owner_binding, ThreadOwnerBinding),
         *((member.owner_binding, ThreadOwnerBinding) for member in Thread.__subclasses__()),
