@@ -65,3 +65,25 @@ def test_a_threads_own_channel_holds_it_and_its_subagents_and_goes_with_it(wired
     with pytest.raises(UnregisteredThreadError):
         PersonalChannelTarget("##gone").initial_delivery(
             "PR111", None, wired.registry.snapshot(), wired.bus.require_channel)
+
+
+def test_a_long_lived_threads_ended_runs_are_its_newest_few_and_their_count(wired: Comms) -> None:
+    from dataclasses import replace
+
+    from agent_comms.transport.background_runs import EndedState, ExitedOutcome
+
+    store = BackgroundRunStore.of(wired)
+    owner = wired.registry.require("PR111").incarnation
+    launched = ShellRun.launched(store.log_directory, owner, "true", 60)
+    total = ThreadBranch.past_shown + 2
+    for started in range(total):
+        run = replace(launched, run_id=f"{launched.run_id}-{started}", started_at=float(started),
+                      state=EndedState(ExitedOutcome(at=float(started), code=0)))
+        store.record(run.run_id).replace(run)
+
+    branch = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None)
+
+    assert branch.ended_run_count == total
+    assert [run.started_at for run in branch.ended_runs] == [
+        float(started) for started in reversed(range(2, total))]
+    assert branch.running_runs == ()

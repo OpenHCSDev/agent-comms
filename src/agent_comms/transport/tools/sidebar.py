@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 from pydantic import JsonValue
 
@@ -115,15 +115,22 @@ class SavedManifestRequest[R: ToolResult = ToolResult](ReadRequest[R], declared_
 class ThreadBranch(ToolResult):
     """What one thread heads in the conversation tree, below its own row: its own channel,
     the threads working inside its turns and the background runs it started, each split into
-    what is live now and what has ended. A view walks these fields; none of them is listed at
+    what is live now and what has ended; the ended ones newest first, at most ``past_shown`` of
+    them, beside how many there are. A view walks these fields; none of them is listed at
     the top of a channel."""
+
+    # What has ended is shown as a count and its newest few, so a long-lived thread's
+    # branch stays one small answer.
+    past_shown: ClassVar[int] = 10
 
     thread: str
     personal_channel: PersonalChannel
     live_subagents: tuple[Thread, ...]
     past_subagents: tuple[Thread, ...]
+    past_subagent_count: int
     running_runs: tuple[BackgroundRun, ...]
     ended_runs: tuple[BackgroundRun, ...]
+    ended_run_count: int
 
 
 @dataclass(frozen=True)

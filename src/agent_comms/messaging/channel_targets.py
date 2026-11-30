@@ -746,7 +746,6 @@ class ChannelTarget(NamedTarget):
         )
 
 
-@dataclass(frozen=True)
 class PersonalChannelTarget(ChannelTarget):
     """A thread's own channel, ``##owner``: the thread, the subagents working in its turns, and
     the person. `#` is in no tag and no thread name, so this address names no tag channel."""
@@ -771,6 +770,7 @@ class PersonalChannelTarget(ChannelTarget):
         return super().initial_delivery(sender, message, snapshot, require_channel)
 
 
+@dataclass(frozen=True)
 class ProjectTarget(CommandTarget):
     project: Checkout
 
