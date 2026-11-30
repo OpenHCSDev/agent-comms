@@ -5,7 +5,7 @@ import argparse
 import asyncio
 import os
 import sqlite3
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from functools import partial
@@ -58,7 +58,7 @@ from agent_comms.messaging.send_result import SendResult
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
-from agent_comms.transport.asked_questions import AskedQuestions, AskingCall
+from agent_comms.transport.asked_questions import AskedQuestions
 
 
 async def event_payloads(response: aiohttp.ClientResponse) -> AsyncIterator[str]:
@@ -192,7 +192,7 @@ class OpenCodeConnection:
         match reply.posted():
             case (path, body):
                 async with self.http.post(path, json=body) as response:
-                    await response.read()
+                    response.raise_for_status()
 
     async def toast(self, toast: Toast) -> None:
         async with self.http.post(
@@ -236,29 +236,50 @@ class OpenCodeServer(OpenCodeHistory, OnlineHistory):
 
 @dataclass(eq=False)
 class QuestionsOnBus(OpenCodeQuestions):
-    """Puts OpenCode's requests to the person on the bus and posts the answer back. Each one
-    waits in its own task, so the event stream keeps reading; the bridge is the waiter, so a
-    bridge that dies leaves no question behind."""
+    """Puts OpenCode's requests to the person on the bus and posts the answer back, for one
+    event stream. Each request waits in its own task, kept under OpenCode's request id, so the
+    stream keeps reading and OpenCode settling a request ends exactly that wait. The waits end
+    with the stream: a reconnect starts a new one, and nothing waits on a dead connection."""
 
     connection: OpenCodeConnection
     questions: AskedQuestions
     thread: Callable[[], ThreadIncarnation]
-    waiting: set[asyncio.Task[None]] = field(default_factory=set)
+    failed: Callable[[str], Awaitable[None]]
+    waiting: dict[str, asyncio.Task[None]] = field(default_factory=dict)
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *exc_info: object) -> None:
+        pending = tuple(self.waiting.values())
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
 
     def ask(self, request: OpenCodeAsk) -> None:
         task = asyncio.create_task(self.answered(request))
-        self.waiting.add(task)
-        task.add_done_callback(self.waiting.discard)
+        self.waiting[request.id] = task
+        task.add_done_callback(lambda _: self.waiting.pop(request.id, None))
+
+    def withdraw(self, request_id: str) -> None:
+        if (task := self.waiting.get(request_id)) is not None:
+            task.cancel()
 
     async def answered(self, request: OpenCodeAsk) -> None:
-        asked = await asyncio.to_thread(
-            self.questions.ask, self.thread(), request.call(), request.question(),
-            ProcessIdentity.current())
-        answer = await asyncio.to_thread(self.questions.await_answer, asked)
-        await self.connection.post(answer.answer(request))
-
-    def withdraw(self, call: AskingCall) -> None:
-        self.questions.withdraw_call(self.thread, call)
+        try:
+            recorded = asyncio.ensure_future(asyncio.to_thread(
+                self.questions.ask, self.thread(), request.call(), request.question(),
+                ProcessIdentity.current()))
+            try:
+                answer = await asyncio.to_thread(self.questions.await_answer, await asyncio.shield(recorded))
+            except asyncio.CancelledError:
+                # Settled in OpenCode or the stream ended, maybe before the question was even
+                # stored: it goes once it is, and its waiting thread wakes to the withdrawal.
+                await asyncio.to_thread(self.questions.withdraw, await recorded)
+                raise
+            await self.connection.post(answer.answer(request))
+        except Exception as error:
+            await self.failed(f"OpenCode's {request.kind} request {request.id} got no answer from the bus: {error!r}")
 
 
 class OpenCodeBridge(OpenCodeServer, DirectDeliveryBridge[OpenCodeOptions]):
@@ -287,13 +308,15 @@ class OpenCodeBridge(OpenCodeServer, DirectDeliveryBridge[OpenCodeOptions]):
             async with connection.http.get('/event', timeout=aiohttp.ClientTimeout(total=None)) as response:
                 payloads = event_payloads(response)
                 Connected.model_validate_json(await anext(payloads))
-                stream = OpenCodeStream(connection, QuestionsOnBus(
-                    connection, AskedQuestions(self.comms), partial(self.binding.recipient, self.comms)))
-                async for update in self.seen(connection, stream):
-                    yield update
-                async for payload in payloads:
-                    for update in await OpenCodeEvent.decode(payload).receive(stream):
+                async with QuestionsOnBus(connection, AskedQuestions(self.comms),
+                                          partial(self.binding.recipient, self.comms),
+                                          self.report_failure) as questions:
+                    stream = OpenCodeStream(connection, questions)
+                    async for update in self.seen(connection, stream):
                         yield update
+                    async for payload in payloads:
+                        for update in await OpenCodeEvent.decode(payload).receive(stream):
+                            yield update
 
     async def deliver(self, message: Message) -> type[Outcome]:
         async with self.connection() as connection:
@@ -306,6 +329,7 @@ class OpenCodeBridge(OpenCodeServer, DirectDeliveryBridge[OpenCodeOptions]):
             await connection.toast(Toast(message=self.sent_text(result), variant='success'))
 
     async def report_failure(self, text: str) -> None:
+        await super().report_failure(text)
         async with self.connection() as connection:
             await connection.toast(Toast(message=text, variant='error'))
 

@@ -283,7 +283,7 @@ class OpenCodeQuestions(ABC):
     def ask(self, request: OpenCodeAsk) -> None: ...
 
     @abstractmethod
-    def withdraw(self, call: AskingCall) -> None:
+    def withdraw(self, request_id: str) -> None:
         """Answered or rejected in OpenCode itself: nothing is asked any more."""
 
 
@@ -292,7 +292,7 @@ class IgnoredQuestions(OpenCodeQuestions):
 
     def ask(self, request: OpenCodeAsk) -> None: ...
 
-    def withdraw(self, call: AskingCall) -> None: ...
+    def withdraw(self, request_id: str) -> None: ...
 
 
 class EventHeader(WireModel):
@@ -397,25 +397,21 @@ class QuestionAsked(OpenCodeEvent, declared_name='question.asked'):
 class RequestSettled(OpenCodeEvent, declared_name=None):
     """OpenCode settled one of its requests itself: the person answered in its own prompt."""
 
-    kind: ClassVar[str]
     properties: ReplyRecord
 
     async def receive(self, stream: OpenCodeStream) -> tuple[RuntimeUpdate, ...]:
         if self.properties.sessionID == stream.connection.session:
-            stream.questions.withdraw(AskingCall(tool=self.kind, tool_input={'requestID': self.properties.requestID}))
+            stream.questions.withdraw(self.properties.requestID)
         return ()
 
 
-class PermissionReplied(RequestSettled, declared_name='permission.replied'):
-    kind: ClassVar[str] = PermissionAsk.kind
+class PermissionReplied(RequestSettled, declared_name='permission.replied'): ...
 
 
-class QuestionReplied(RequestSettled, declared_name='question.replied'):
-    kind: ClassVar[str] = QuestionAsk.kind
+class QuestionReplied(RequestSettled, declared_name='question.replied'): ...
 
 
-class QuestionRejected(RequestSettled, declared_name='question.rejected'):
-    kind: ClassVar[str] = QuestionAsk.kind
+class QuestionRejected(RequestSettled, declared_name='question.rejected'): ...
 
 
 class OpenCodeStream:

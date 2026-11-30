@@ -8,6 +8,7 @@ import asyncio
 import json
 import threading
 
+import aiohttp
 import pytest
 
 from agent_comms.cli_bridges.opencode import QuestionsOnBus
@@ -34,6 +35,37 @@ class Connection:
             self.posted.append(posted)
 
 
+class GoneConnection(Connection):
+    """An OpenCode server that no longer knows the request: its reply is a 404."""
+
+    async def post(self, reply: OpenCodeReply) -> None:
+        raise aiohttp.ClientResponseError(None, (), status=404)
+
+
+class Bridge:
+    """The bridge's side of an answer that could not be posted: what it reported."""
+
+    def __init__(self) -> None:
+        self.failures: list[str] = []
+
+    async def report_failure(self, text: str) -> None:
+        self.failures.append(text)
+
+
+def questions_on_bus(wired: Comms, connection: Connection, bridge: Bridge | None = None) -> QuestionsOnBus:
+    return QuestionsOnBus(connection, AskedQuestions(wired),
+                          lambda: wired.registry.require("PR111").incarnation,
+                          (bridge or Bridge()).report_failure)
+
+
+async def until_asked(wired: Comms) -> None:
+    thread = wired.registry.require("PR111").incarnation
+    for _ in range(200):
+        if AskedQuestions(wired).open_for(thread):
+            return
+        await asyncio.sleep(0.02)
+
+
 def event(kind: str, **properties) -> str:
     return json.dumps({"id": "evt", "type": kind, "properties": {"sessionID": SESSION, **properties}})
 
@@ -53,10 +85,9 @@ def answer_when_asked(wired: Comms, answer) -> None:
 
 async def asked(wired: Comms, payload: str) -> Connection:
     connection = Connection()
-    owner = QuestionsOnBus(connection, AskedQuestions(wired),
-                           lambda: wired.registry.require("PR111").incarnation)
+    owner = questions_on_bus(wired, connection)
     await OpenCodeEvent.decode(payload).receive(OpenCodeStream(connection, owner))
-    await asyncio.wait_for(asyncio.gather(*owner.waiting), 10)
+    await asyncio.wait_for(asyncio.gather(*owner.waiting.values()), 10)
     return connection
 
 
@@ -92,29 +123,58 @@ async def test_a_question_form_posts_its_answers_in_order(wired: Comms) -> None:
     assert connection.posted == [("/question/que_1/reply", {"answers": [["SQLite"], ["lint", "tests"]]})]
 
 
+SETTLED = event("permission.replied", requestID="per_1", reply="once")
+
+
 @pytest.mark.asyncio
 async def test_answered_in_opencode_itself_withdraws_ours_and_posts_nothing(wired: Comms) -> None:
     connection = Connection()
-    owner = QuestionsOnBus(connection, AskedQuestions(wired),
-                           lambda: wired.registry.require("PR111").incarnation)
+    owner = questions_on_bus(wired, connection)
     stream = OpenCodeStream(connection, owner)
     await OpenCodeEvent.decode(PERMISSION).receive(stream)
-    thread = wired.registry.require("PR111").incarnation
-    for _ in range(200):
-        if AskedQuestions(wired).open_for(thread):
-            break
-        await asyncio.sleep(0.02)
-    await OpenCodeEvent.decode(event("permission.replied", requestID="per_1", reply="once")).receive(stream)
-    await asyncio.wait_for(asyncio.gather(*owner.waiting), 10)
+    await until_asked(wired)
+    await OpenCodeEvent.decode(SETTLED).receive(stream)
+    await asyncio.wait_for(asyncio.gather(*owner.waiting.values(), return_exceptions=True), 10)
     assert connection.posted == []
-    assert AskedQuestions(wired).open_for(thread) == ()
+    assert AskedQuestions(wired).open_for(wired.registry.require("PR111").incarnation) == ()
+
+
+@pytest.mark.asyncio
+async def test_settled_before_ours_is_stored_still_withdraws_it(wired: Comms) -> None:
+    connection = Connection()
+    owner = questions_on_bus(wired, connection)
+    stream = OpenCodeStream(connection, owner)
+    await OpenCodeEvent.decode(PERMISSION).receive(stream)
+    await OpenCodeEvent.decode(SETTLED).receive(stream)
+    await asyncio.wait_for(asyncio.gather(*owner.waiting.values(), return_exceptions=True), 10)
+    assert connection.posted == []
+    assert AskedQuestions(wired).open_for(wired.registry.require("PR111").incarnation) == ()
+
+
+@pytest.mark.asyncio
+async def test_an_answer_opencode_refuses_is_reported_not_taken_as_sent(wired: Comms) -> None:
+    bridge = Bridge()
+    owner = questions_on_bus(wired, GoneConnection(), bridge)
+    answer_when_asked(wired, SelectedAnswer(option_id=PermissionOptionId("allow-once")))
+    await OpenCodeEvent.decode(PERMISSION).receive(OpenCodeStream(GoneConnection(), owner))
+    await asyncio.wait_for(asyncio.gather(*owner.waiting.values()), 10)
+    assert len(bridge.failures) == 1 and "per_1" in bridge.failures[0] and "404" in bridge.failures[0]
+
+
+@pytest.mark.asyncio
+async def test_the_stream_ending_withdraws_what_it_still_waits_on(wired: Comms) -> None:
+    connection = Connection()
+    async with questions_on_bus(wired, connection) as owner:
+        await OpenCodeEvent.decode(PERMISSION).receive(OpenCodeStream(connection, owner))
+        await until_asked(wired)
+    assert owner.waiting == {}
+    assert AskedQuestions(wired).open_for(wired.registry.require("PR111").incarnation) == ()
 
 
 @pytest.mark.asyncio
 async def test_another_sessions_request_is_not_ours(wired: Comms) -> None:
     connection = Connection()
-    owner = QuestionsOnBus(connection, AskedQuestions(wired),
-                           lambda: wired.registry.require("PR111").incarnation)
+    owner = questions_on_bus(wired, connection)
     other = PERMISSION.replace(SESSION, "ses_other")
     await OpenCodeEvent.decode(other).receive(OpenCodeStream(connection, owner))
-    assert owner.waiting == set()
+    assert owner.waiting == {}
