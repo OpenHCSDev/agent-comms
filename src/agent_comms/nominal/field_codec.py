@@ -3372,6 +3372,13 @@ class FieldCodec(MroDispatch, Sealed):
             return frozenset(self.required_keys)
 
         @cached_property
+        def contributors(self) -> Mapping[str, FieldPlan]:
+            """The plan that answers for each wire key: a declared field's own key, or a key an
+            inlined record or family contributes."""
+            return {key: plan for plan in (*self.declarations, *self.fields)
+                    for key in reversed(plan.wire_keys)}
+
+        @cached_property
         def record_fields(self) -> tuple[tuple[Field[object], str], ...]:
             return tuple((plan.declared, plan.key) for plan in self.bindings)
 
@@ -4397,10 +4404,9 @@ class _RecordDecoder[T](_ContextDecoder[T]):
                      for path in entry.field_paths(key, seen))
 
     def missing_fields(self, data: dict) -> dict[str, str]:
-        missing = self.plan.required_wire_keys.difference(data)
-        return {entry.key: f"Missing required fields for {self.target.__name__}: {entry.key}; "
-                           f"fix: {entry.fix}"
-                for entry in self.plan.bindings if entry.key in missing}
+        return {key: f"Missing required fields for {self.target.__name__}: {key}; "
+                     f"fix: {self.plan.contributors[key].fix}"
+                for key in self.plan.required_wire_keys.difference(data)}
 
     def unknown_fields(self, data: dict) -> tuple[UnknownField, ...]:
         return tuple(UnknownField(self, (key,)) for key in data.keys() - self.plan.accepted_keys)

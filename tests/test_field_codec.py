@@ -1,4 +1,5 @@
 
+import importlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1356,3 +1357,20 @@ def test_an_unknown_field_hint_walks_each_record_type_once() -> None:
         FieldCodec.decode(level, {"leaf": 1})
     hint = raised.value.problems["leaf"]
     assert hint.startswith("leaf belongs under a.") and hint.endswith(".leaf")
+
+
+@pytest.mark.parametrize("record, key", [
+    ("agent_comms.presentation:ChannelView", "kind"),
+    ("agent_comms.thread_views:ThreadRecord", "execution"),
+    ("agent_comms.thread_views:ThreadView", "execution"),
+])
+def test_a_missing_key_an_inlined_field_contributes_is_named(record: str, key: str) -> None:
+    """An inlined field contributes required keys that are not its own binding's key; the
+    refusal still names each one and what to supply, never an empty problem list."""
+    module, name = record.split(":")
+    target = getattr(importlib.import_module(module), name)
+    plan = FieldCodec._record_plan(target)
+    data = {required: None for required in plan.required_wire_keys if required != key}
+    with pytest.raises(MalformedRecord) as refused:
+        FieldCodec.decode(target, data)
+    assert f"{key}: Missing required fields for {name}: {key}; fix: supply" in str(refused.value)
