@@ -318,7 +318,7 @@ class ActiveThreadPresence(
 
     def owns_entry(self, entry: PresenceEntry, owner: OwnerIdentity, process: ProcessIdentity) -> bool:
         return (entry.matches_name(owner.incarnation.name)
-                and owner.owns(entry.thread, entry.owner_generation, process))
+                and entry.thread.owned_by(owner, entry.owner_generation, process))
 
     def completed_turn(self, lease: TurnLeaseFence) -> TurnCompletion:
         return FinishedTurnFence(

@@ -81,6 +81,7 @@ from agent_comms.registry.thread_identity import (
     AgentThreadRole,
     ObservedTurn,
     OfferedTools,
+    OwnerIdentity,
     ThreadIncarnation,
     ThreadIncarnationRecord,
     ThreadRole,
@@ -953,6 +954,17 @@ class Thread(
         self.role.require_executable(RelationViolationError("A human thread owns no local process"))
         if not self.same_local_process(process):
             raise RelationViolationError("live owner is not the current process incarnation")
+
+    def owned_by(self, owner: OwnerIdentity, generation: int, process: ProcessIdentity) -> bool:
+        """Whether ``owner`` is this thread's lease at ``generation``, held by ``process``."""
+        return owner == OwnerIdentity(self.incarnation, generation) and self.same_local_process(process)
+
+    def require_owned_by(self, owner: OwnerIdentity, generation: int, process: ProcessIdentity) -> None:
+        if owner.incarnation != self.incarnation:
+            raise RelationViolationError("Thread incarnation changed during owner attachment")
+        if owner.generation != generation:
+            raise RelationViolationError("Owner lease changed during attachment")
+        self.require_local_process(process)
 
     def require_restartable(self) -> None:
         """Idle, or wedged: its turn wrote nothing to its transcript for too long."""

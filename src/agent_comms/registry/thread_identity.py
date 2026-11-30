@@ -37,7 +37,6 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.registry.cli_options import JsonFlagRecord
 
 if TYPE_CHECKING:
-    from agent_comms.execution.process_identity import ProcessIdentity
     from agent_comms.messaging.messages import Message
     from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger
     from agent_comms.registry.registry_provenance import RegistryProvenance
@@ -491,20 +490,6 @@ class OwnerIdentity:
 
     incarnation: ThreadIncarnation
     generation: int
-
-    def owns(self, thread: Thread, generation: int, process: ProcessIdentity) -> bool:
-        return (
-            self.incarnation == thread.incarnation
-            and self.generation == generation
-            and thread.same_local_process(process)
-        )
-
-    def require_current(self, thread: Thread, generation: int, process: ProcessIdentity) -> None:
-        if self.incarnation != thread.incarnation:
-            raise RelationViolationError("Thread incarnation changed during owner attachment")
-        if self.generation != generation:
-            raise RelationViolationError("Owner lease changed during attachment")
-        thread.require_local_process(process)
 
 
 @dataclass(frozen=True, slots=True)
