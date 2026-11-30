@@ -553,9 +553,10 @@ class ThreadTarget(NamedTarget):
 
 
 @dataclass(frozen=True)
-class BirthTarget(NamedTarget, declared_name=None):
+class BirthTarget:
     """A retained target addresses one thread's birth, never a name's successor: it refuses
-    once that birth is gone, and follows the birth through a rename."""
+    once that birth is gone, and follows the birth through a rename. A capability a DM and a
+    ## tab both carry, not a kind of address: it has no sigil of its own."""
 
     name: str = field(init=False)
     incarnation: ThreadIncarnation
