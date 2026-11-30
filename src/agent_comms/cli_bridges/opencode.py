@@ -5,9 +5,10 @@ import argparse
 import asyncio
 import os
 import sqlite3
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import partial
 from itertools import chain
 from pathlib import Path
 from typing import AsyncIterator, ClassVar, Self
@@ -23,7 +24,10 @@ from agent_comms.cli_bridges.opencode_protocol import (
     SESSION_STATUSES,
     Connected,
     IdleStatus,
+    OpenCodeAsk,
     OpenCodeEvent,
+    OpenCodeQuestions,
+    OpenCodeReply,
     OpenCodeStream,
     Prompt,
     SavedInput,
@@ -52,7 +56,9 @@ from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.send_result import SendResult
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
+from agent_comms.transport.asked_questions import AskedQuestions, AskingCall
 
 
 async def event_payloads(response: aiohttp.ClientResponse) -> AsyncIterator[str]:
@@ -181,6 +187,13 @@ class OpenCodeConnection:
                         return saved
         raise ConnectionError('OpenCode ended input confirmation without a saved message')
 
+    async def post(self, reply: OpenCodeReply) -> None:
+        """Post a reply OpenCode's request is waiting for; no reply posts nothing."""
+        match reply.posted():
+            case (path, body):
+                async with self.http.post(path, json=body) as response:
+                    await response.read()
+
     async def toast(self, toast: Toast) -> None:
         async with self.http.post(
             '/tui/show-toast', data=toast.model_dump_json(),
@@ -221,6 +234,33 @@ class OpenCodeServer(OpenCodeHistory, OnlineHistory):
         yield await connection.status()
 
 
+@dataclass(eq=False)
+class QuestionsOnBus(OpenCodeQuestions):
+    """Puts OpenCode's requests to the person on the bus and posts the answer back. Each one
+    waits in its own task, so the event stream keeps reading; the bridge is the waiter, so a
+    bridge that dies leaves no question behind."""
+
+    connection: OpenCodeConnection
+    questions: AskedQuestions
+    thread: Callable[[], ThreadIncarnation]
+    waiting: set[asyncio.Task[None]] = field(default_factory=set)
+
+    def ask(self, request: OpenCodeAsk) -> None:
+        task = asyncio.create_task(self.answered(request))
+        self.waiting.add(task)
+        task.add_done_callback(self.waiting.discard)
+
+    async def answered(self, request: OpenCodeAsk) -> None:
+        asked = await asyncio.to_thread(
+            self.questions.ask, self.thread(), request.call(), request.question(),
+            ProcessIdentity.current())
+        answer = await asyncio.to_thread(self.questions.await_answer, asked)
+        await self.connection.post(answer.answer(request))
+
+    def withdraw(self, call: AskingCall) -> None:
+        self.questions.withdraw_call(self.thread, call)
+
+
 class OpenCodeBridge(OpenCodeServer, DirectDeliveryBridge[OpenCodeOptions]):
     state_directory = Path('.local/state/opencode-comms-inbox')
     query = {'limit': '20'}  # A restarted bridge publishes again only the newest messages.
@@ -247,7 +287,8 @@ class OpenCodeBridge(OpenCodeServer, DirectDeliveryBridge[OpenCodeOptions]):
             async with connection.http.get('/event', timeout=aiohttp.ClientTimeout(total=None)) as response:
                 payloads = event_payloads(response)
                 Connected.model_validate_json(await anext(payloads))
-                stream = OpenCodeStream(connection)
+                stream = OpenCodeStream(connection, QuestionsOnBus(
+                    connection, AskedQuestions(self.comms), partial(self.binding.recipient, self.comms)))
                 async for update in self.seen(connection, stream):
                     yield update
                 async for payload in payloads:

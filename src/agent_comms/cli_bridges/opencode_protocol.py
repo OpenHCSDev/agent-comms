@@ -1,10 +1,13 @@
 """OpenCode's session events drive both input confirmation and live output."""
 from __future__ import annotations
 
-from abc import abstractmethod
+import json
+from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
 from itertools import takewhile
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Literal
+from urllib.parse import quote
 
 from pydantic import Field, JsonValue
 
@@ -18,6 +21,20 @@ from agent_comms.cli_bridges.runtime_updates import (
     TurnStarted,
 )
 from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
+from agent_comms.execution.questions import (
+    AllowOnceOption,
+    ChoiceField,
+    ChoiceRequest,
+    FormField,
+    FormQuestion,
+    MultiChoiceField,
+    PermissionOptionId,
+    PermissionQuestion,
+    Question,
+    QuestionOption,
+    RejectOnceOption,
+)
+from agent_comms.transport.asked_questions import AskingCall
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.nominal.declared_family import UnknownFamilyMember
 from agent_comms.nominal.field_codec import FieldCodec
@@ -136,6 +153,148 @@ class MessageUpdate(WireModel):
     info: Declared[MessageInfo]
 
 
+class OpenCodeReply(ABC):
+    """What the bridge posts back for one of OpenCode's requests, or nothing."""
+
+    @abstractmethod
+    def posted(self) -> tuple[str, JsonValue] | None:
+        """The path and JSON body to post; None leaves the request to OpenCode's own prompt."""
+
+
+class NoReply(OpenCodeReply):
+    def posted(self) -> None:
+        return None
+
+
+@dataclass(frozen=True)
+class PermissionReply(OpenCodeReply):
+    request: str
+    reply: Literal['once', 'reject']
+
+    def posted(self) -> tuple[str, JsonValue]:
+        return f'/permission/{quote(self.request, safe="")}/reply', {'reply': self.reply}
+
+
+@dataclass(frozen=True)
+class QuestionReply(OpenCodeReply):
+    request: str
+    answers: tuple[tuple[str, ...], ...]
+
+    def posted(self) -> tuple[str, JsonValue]:
+        return (f'/question/{quote(self.request, safe="")}/reply',
+                {'answers': [list(labels) for labels in self.answers]})
+
+
+class OpenCodeAsk(WireModel, ChoiceRequest[OpenCodeReply]):
+    """One request OpenCode puts to the person: the bus asks it, and the person's answer is
+    posted back. Nothing answered posts nothing."""
+
+    id: str
+    sessionID: str
+    kind: ClassVar[str]
+
+    def call(self) -> AskingCall:
+        return AskingCall(tool=self.kind, tool_input={'requestID': self.id})
+
+    @abstractmethod
+    def question(self) -> Question: ...
+
+    def choice(self, option_id: PermissionOptionId) -> OpenCodeReply:
+        return NoReply()
+
+    def cancelled(self) -> OpenCodeReply:
+        return NoReply()
+
+
+class PermissionAsk(OpenCodeAsk):
+    """May OpenCode use this permission on these patterns? Allow once or reject; never always."""
+
+    kind: ClassVar[str] = 'opencode.permission'
+    allow: ClassVar[PermissionOptionId] = PermissionOptionId('allow-once')
+    reject: ClassVar[PermissionOptionId] = PermissionOptionId('reject')
+    permission: str
+    patterns: tuple[str, ...]
+    metadata: dict[str, JsonValue]
+
+    def question(self) -> Question:
+        return PermissionQuestion(
+            title=f'OpenCode: {self.permission}',
+            body=json.dumps({'patterns': list(self.patterns), 'metadata': self.metadata},
+                            indent=2, ensure_ascii=False),
+            call_id=self.id,
+            options=(QuestionOption(id=self.allow, label='Allow once', kind=AllowOnceOption()),
+                     QuestionOption(id=self.reject, label='Reject', kind=RejectOnceOption())),
+        )
+
+    def choice(self, option_id: PermissionOptionId) -> OpenCodeReply:
+        return PermissionReply(self.id, 'once' if option_id == self.allow else 'reject')
+
+
+class AskedChoice(WireModel):
+    label: str
+
+
+class AskedItem(WireModel):
+    question: str
+    header: str = ''
+    options: tuple[AskedChoice, ...]
+    multiple: bool = False
+
+    def field(self, index: int) -> FormField:
+        kind = MultiChoiceField if self.multiple else ChoiceField
+        return kind(name=f'q{index}', title=self.question,
+                    options=tuple(option.label for option in self.options))
+
+
+class QuestionAsk(OpenCodeAsk):
+    """OpenCode's question tool: one form field per question, answered in order."""
+
+    kind: ClassVar[str] = 'opencode.question'
+    questions: tuple[AskedItem, ...]
+
+    def question(self) -> Question:
+        return FormQuestion(message='OpenCode is asking',
+                            fields=tuple(item.field(index) for index, item in enumerate(self.questions)))
+
+    def filled(self, content: dict[str, JsonValue]) -> OpenCodeReply:
+        return QuestionReply(self.id, tuple(
+            self.labels(content.get(f'q{index}')) for index in range(len(self.questions))))
+
+    @staticmethod
+    def labels(value: JsonValue) -> tuple[str, ...]:
+        """A single choice is one label, a multiple choice its labels."""
+        match value:
+            case list() as chosen:
+                return tuple(str(label) for label in chosen)
+            case str() as label:
+                return (label,)
+        return ()
+
+
+class ReplyRecord(WireModel):
+    sessionID: str
+    requestID: str
+
+
+class OpenCodeQuestions(ABC):
+    """Who puts OpenCode's requests to the person for one event stream."""
+
+    @abstractmethod
+    def ask(self, request: OpenCodeAsk) -> None: ...
+
+    @abstractmethod
+    def withdraw(self, call: AskingCall) -> None:
+        """Answered or rejected in OpenCode itself: nothing is asked any more."""
+
+
+class IgnoredQuestions(OpenCodeQuestions):
+    """A stream that only replays history puts nothing to anyone."""
+
+    def ask(self, request: OpenCodeAsk) -> None: ...
+
+    def withdraw(self, call: AskingCall) -> None: ...
+
+
 class EventHeader(WireModel):
     type: str
 
@@ -217,11 +376,55 @@ class Failed(OpenCodeEvent, declared_name='session.error'):
         return None
 
 
+class PermissionAsked(OpenCodeEvent, declared_name='permission.asked'):
+    properties: PermissionAsk
+
+    async def receive(self, stream: OpenCodeStream) -> tuple[RuntimeUpdate, ...]:
+        if self.properties.sessionID == stream.connection.session:
+            stream.questions.ask(self.properties)
+        return ()
+
+
+class QuestionAsked(OpenCodeEvent, declared_name='question.asked'):
+    properties: QuestionAsk
+
+    async def receive(self, stream: OpenCodeStream) -> tuple[RuntimeUpdate, ...]:
+        if self.properties.sessionID == stream.connection.session:
+            stream.questions.ask(self.properties)
+        return ()
+
+
+class RequestSettled(OpenCodeEvent, declared_name=None):
+    """OpenCode settled one of its requests itself: the person answered in its own prompt."""
+
+    kind: ClassVar[str]
+    properties: ReplyRecord
+
+    async def receive(self, stream: OpenCodeStream) -> tuple[RuntimeUpdate, ...]:
+        if self.properties.sessionID == stream.connection.session:
+            stream.questions.withdraw(AskingCall(tool=self.kind, tool_input={'requestID': self.properties.requestID}))
+        return ()
+
+
+class PermissionReplied(RequestSettled, declared_name='permission.replied'):
+    kind: ClassVar[str] = PermissionAsk.kind
+
+
+class QuestionReplied(RequestSettled, declared_name='question.replied'):
+    kind: ClassVar[str] = QuestionAsk.kind
+
+
+class QuestionRejected(RequestSettled, declared_name='question.rejected'):
+    kind: ClassVar[str] = QuestionAsk.kind
+
+
 class OpenCodeStream:
     """Decode message/part metadata; the shared output assembles live text."""
 
-    def __init__(self, connection: OpenCodeConnection) -> None:
+    def __init__(self, connection: OpenCodeConnection,
+                 questions: OpenCodeQuestions = IgnoredQuestions()) -> None:
         self.connection = connection
+        self.questions = questions
         self.messages: dict[str, MessageInfo] = {}
 
     def snapshot(self, saved: SavedMessage) -> tuple[RuntimeUpdate, ...]:
