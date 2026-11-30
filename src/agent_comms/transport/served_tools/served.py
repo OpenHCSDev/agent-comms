@@ -180,6 +180,7 @@ from agent_comms.transport.tools.commands import (
     WorkBranchList,
 )
 from agent_comms.transport.background_runs import BackgroundRunStore
+from agent_comms.transport.asked_questions import AskedQuestions
 from agent_comms.transport.tools.sidebar import (
     BackgroundRuns,
     ChannelOrderSet,
@@ -218,6 +219,7 @@ from agent_comms.transport.tools.sidebar import (
     CommsTargetActionsTool,
     CommsTargetEditTool,
     CommsThreadConfigurationTool,
+    CommsAnswerQuestionTool,
     CommsThreadBranchTool,
     CommsThreadPresentationTool,
     CommsThreadRelationshipsTool,
@@ -234,6 +236,7 @@ from agent_comms.transport.tools.sidebar import (
     ServedRoot,
     Subagents,
     TargetActionsRead,
+    QuestionAnswered,
     ThreadBranch,
     ThreadViewMarked,
 )
@@ -506,7 +509,18 @@ class ServedCommsThreadBranchTool(ScreensArea, CoreRead[ThreadBranch], CommsThre
                 (run for run in runs if run.state.still_running()),
                 sorted((run for run in runs if not run.state.still_running()),
                        key=lambda run: run.started_at, reverse=True)),
+            questions=AskedQuestions(comms).open_for(owner.incarnation),
         )
+
+
+class ServedCommsAnswerQuestionTool(
+    ScreensArea, HumanToolRequest[QuestionAnswered], CommsAnswerQuestionTool
+):
+    """Serving CommsAnswerQuestionTool."""
+
+    def answered(self, comms: Comms) -> QuestionAnswered:
+        AskedQuestions(comms).answer(self.question_id, self.answer)
+        return QuestionAnswered(self.question_id)
 
 
 class ServedCommsThreadRelationshipsTool(

@@ -136,6 +136,28 @@ class TextField(FormField):
         return written if self.default is None else {**written, "default": self.default}
 
 
+@dataclass(frozen=True)
+class ChoiceField(FormField):
+    """Pick one of the offered options."""
+
+    name: str
+    title: str
+    options: tuple[str, ...]
+
+    def schema(self) -> dict[str, JsonValue]:
+        return {"type": "string", "title": self.title,
+                "oneOf": [{"const": option, "title": option} for option in self.options]}
+
+
+@dataclass(frozen=True)
+class MultiChoiceField(ChoiceField):
+    """Pick any of the offered options."""
+
+    def schema(self) -> dict[str, JsonValue]:
+        return {"type": "array", "title": self.title,
+                "items": {"anyOf": [{"const": option, "title": option} for option in self.options]}}
+
+
 class Question(DeclaredFamily, affix="Question"):
     """Something an agent asks the person, and how long the person gets to answer."""
 

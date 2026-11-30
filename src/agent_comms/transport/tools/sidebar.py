@@ -27,6 +27,7 @@ from agent_comms.context_store import (
 )
 from agent_comms.display_order import ChannelSort, ThreadSort
 from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.questions import Answer
 from agent_comms.execution.input_origin import HumanInputOrigin
 from agent_comms.execution.session_revision import SessionObservation
 from agent_comms.execution.transcript_sources import TranscriptCursor
@@ -98,6 +99,7 @@ from agent_comms.transport.request import (
 )
 from agent_comms.transport.runtime_request import RuntimeRequest
 from agent_comms.transport.background_runs import BackgroundRun
+from agent_comms.transport.asked_questions import AskedQuestion
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.working_memory.working_memory_labels import ModelLabel
@@ -150,13 +152,16 @@ class BackgroundRuns(BranchGroup[BackgroundRun]):
 @dataclass(frozen=True, kw_only=True)
 class ThreadBranch(ToolResult):
     """What one thread heads in the conversation tree, below its own row: its own channel,
-    the threads working inside its turns and the background runs it started. A view walks
+    the threads working inside its turns, the background runs it started and what it is asking
+    the person. A view walks
     these fields, each a node of the tree; none of them is listed at the top of a channel. The
     request names the thread, so the answer does not restate it."""
 
     personal_channel: PersonalChannel
     subagents: Subagents
     background_runs: BackgroundRuns
+    questions: tuple[AskedQuestion, ...]
+    """What it is asking the person right now; an answered or withdrawn question is gone."""
 
 
 @dataclass(frozen=True)
@@ -636,6 +641,24 @@ class CommsThreadPresentationTool(ReadRequest[NotifiedThreadPresentation]):
     label = "Thread presentation"
     description = "Read one thread's published presentation."
     thread: Annotated[str, *tool_field("Thread name")]
+
+
+@dataclass(frozen=True)
+class QuestionAnswered(ToolResult):
+    question_id: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class CommsAnswerQuestionTool(ToolRequest[QuestionAnswered]):
+    """The person answers a question a thread's harness is asking them."""
+
+    label = "Answer question"
+    description = (
+        "Answer a permission or form a thread is asking you; the first answer wins and"
+        " requires a human UI caller."
+    )
+    question_id: Annotated[str, *tool_field("The question, as the thread's branch shows it")]
+    answer: Annotated[Answer, *tool_field("The chosen option, the filled form, or cancelled")]
 
 
 @dataclass(frozen=True, kw_only=True)

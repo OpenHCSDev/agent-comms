@@ -12,6 +12,8 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, ClassVar, Self
 
+from pydantic import JsonValue
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
@@ -456,3 +458,14 @@ class ActivityStore(ThreadOwnedState, DerivedStore):
     def rename_thread(self, old_name: str, new_name: str) -> None:
         with self.writing() as db:
             ActivityRow.update(db, where="thread=?", parameters=(old_name,), thread=new_name)
+
+
+class WakesThreadActivity:
+    """A store whose records a thread's branch shows: every write of one also wakes the
+    readers of thread activity, whoever wrote it. Mixed into a LockedStore."""
+
+    __slots__ = ()
+
+    def _publish_encoded_unlocked(self, encoded: JsonValue) -> None:
+        super()._publish_encoded_unlocked(encoded)  # type: ignore[misc]
+        ActivityStore(self.bus_root(self.path)).announce()  # type: ignore[attr-defined]
