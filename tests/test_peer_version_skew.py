@@ -21,6 +21,7 @@ def test_a_field_this_end_does_not_know_says_which_to_update():
         ServiceEnd.decode(FieldCodec.compact({**sent, "a_newer_field": 1, "another": 2}).encode())
     said = str(refused.value)
     assert "built from different versions" in said and "update the older one" in said
-    assert "a_newer_field" in said and "\n" not in said
+    assert ("a_newer_field" in said) is not ("another" in said), "one problem names the skew"
+    assert "\n" not in said and len(said) < 250
     assert isinstance(refused.value, MalformedRecord)
     assert str(pickle.loads(pickle.dumps(refused.value))) == said, "the read process carries it to the app"
