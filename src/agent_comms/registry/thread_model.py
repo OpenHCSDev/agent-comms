@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from abc import (
     ABC,
     abstractmethod,
@@ -12,6 +13,7 @@ from typing import Annotated, ClassVar, Self
 from pydantic import JsonValue
 from python_introspect.choices import AnnotationChoices
 
+from agent_comms.errors import RelationViolationError
 from agent_comms.execution.native_arguments import (
     ModelProvider,
     NativeArguments,
@@ -20,7 +22,7 @@ from agent_comms.execution.native_arguments import (
 )
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingChoice
-from agent_comms.installer.harness_install import Harness
+from agent_comms.installer.harness_install import Harness, TmuxStartedHarness
 from agent_comms.nominal.field_codec import (
     Argument,
     DecoderPlan,
@@ -42,6 +44,9 @@ class ProviderCatalogChoice:
     name: str
     description: str | None = None
     provider: str = ""
+
+
+logger = logging.getLogger(__name__)
 
 
 class ModelSelection(TextChoice):
@@ -236,13 +241,13 @@ class HarnessSelection(NamedModel):
             raise ValueError(f"{text!r} names no harness that runs a picked model.")
 
     @staticmethod
-    def started_harnesses() -> tuple[type[Harness], ...]:
-        return tuple(member for member in Harness.members_with(Harness) if member.models)
+    def started_harnesses() -> tuple[type[TmuxStartedHarness], ...]:
+        return tuple(Harness.members_with(TmuxStartedHarness))
 
     @classmethod
     def names_harness(cls, text: str) -> bool:
         name, separator, model = text.partition(cls.separator)
-        return bool(separator and model and "/" not in text) and any(
+        return bool(separator and model) and any(
             harness.declared_name == name for harness in cls.started_harnesses())
 
     @classmethod
@@ -250,7 +255,7 @@ class HarnessSelection(NamedModel):
         return cls(f"{harness.declared_name}{cls.separator}{model}")
 
     @property
-    def harness(self) -> type[Harness]:
+    def harness(self) -> type[TmuxStartedHarness]:
         return Harness.member_named(self.text.partition(self.separator)[0])
 
     @property
@@ -331,6 +336,20 @@ class ThreadModel(SubclassUnion, ModelSelection, affix="Model"):
     def leaves_for(self, following: ThreadModel, thread: str) -> None:
         """``thread`` moves from this model to ``following``: a model whose harness session
         runs stops it, unless the thread stays on that same model."""
+
+    def picker_label(self) -> str:
+        """How a picker shows this model when no catalog row names it."""
+        return str(self) or "Default (no override)"
+
+    def holds_session(self, thread: str, pid: int) -> bool:
+        """Whether a harness session enrolled to ``thread`` stays ``thread``'s when it is opened
+        in process ``pid``: a session attached by hand is its thread's wherever it reopens."""
+        return True
+
+    def started_as(self, thread: str, pid: int) -> bool:
+        """Whether process ``pid`` runs the harness session the owner's pick started for
+        ``thread``; only a picked harness model starts one."""
+        return False
 
 
 class NativeModelText(NamedModel):
@@ -413,6 +432,16 @@ class HarnessThreadModel(HarnessSelection, CliInboxThreadModel):
         if following != self:
             self.harness.stop(thread)
 
+    def picker_label(self) -> str:
+        return f"{self.harness.model_label(self.model_id)} ({self.harness.title})"
+
+    def holds_session(self, thread: str, pid: int) -> bool:
+        """A session the pick started is ``thread``'s only inside that started process."""
+        return self.started_as(thread, pid)
+
+    def started_as(self, thread: str, pid: int) -> bool:
+        return self.harness.runs_process(thread, pid)
+
 
 class UndeclaredModel(UnselectedModel, ThreadModel):
     __slots__ = ()
@@ -481,14 +510,32 @@ class ThreadModelChoices(AnnotationChoices):
 
     @staticmethod
     def cli_inbox_catalog() -> tuple[tuple[str, ThreadModel, str | None], ...]:
-        """The picks a CLI inbox runs: each started harness's models, then plain CLI inbox.
-        Native Pi's own discovery never lists these, so whoever lists Pi's adds them."""
+        """The picks a CLI inbox runs that are known without asking a harness: each started
+        harness's declared models, then plain CLI inbox. Native Pi's own discovery never lists
+        these, so whoever lists Pi's adds them."""
         return (
-            *((label, HarnessThreadModel.of(harness, model_id), None)
+            *((HarnessThreadModel.of(harness, model_id).picker_label(), HarnessThreadModel.of(harness, model_id), None)
               for harness in HarnessSelection.started_harnesses()
-              for model_id, label in harness.models),
+              for model_id, _label in harness.declared_models()),
             (CliInboxSelection.choice_label, CliInboxThreadModel(), CliInboxSelection.choice_description),
         )
+
+    @staticmethod
+    async def offered_cli_inbox_catalog() -> tuple[tuple[str, ThreadModel, str | None], ...]:
+        """The CLI inbox picks the menu offers now: each started harness is asked what it runs.
+        A harness whose list does not load is left out and the reason logged, so the menu still
+        opens with every other pick."""
+        rows: list[tuple[str, ThreadModel, str | None]] = []
+        for harness in HarnessSelection.started_harnesses():
+            try:
+                offered = await harness.offered_models()
+            except RelationViolationError as error:
+                logger.warning("%s models are not offered: %s", harness.title, error)
+                continue
+            rows.extend((model.picker_label(), model, None) for model in
+                        (HarnessThreadModel.of(harness, model_id) for model_id, _label in offered))
+        return (*rows, (CliInboxSelection.choice_label, CliInboxThreadModel(),
+                        CliInboxSelection.choice_description))
 
     def labelled_choices(self) -> tuple[tuple[str, ThreadModel], ...]:
         return tuple((label, model) for label, model, _description in self.catalog())
@@ -496,12 +543,13 @@ class ThreadModelChoices(AnnotationChoices):
     def choices(self) -> Sequence[object]:
         return _ThreadModelChoiceSequence(tuple(model for _, model in self.labelled_choices()))
 
-    def label(self, choice: object) -> str:
+    def label(self, choice: ThreadModel) -> str:
+        """A catalog model keeps its catalog label; any other model labels itself, so a
+        harness's live list is never asked for to label one row."""
         for display_label, model in self.labelled_choices():
             if model == choice:
                 return display_label
-        text = str(choice)
-        return text if text else "Default (no override)"
+        return choice.picker_label()
 
     def __eq__(self, other: object) -> bool:
         return type(self) is type(other)
