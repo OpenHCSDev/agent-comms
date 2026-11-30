@@ -28,11 +28,10 @@ from agent_comms.acp_extension import (
     TranscriptSnapshotUpdate,
 )
 from agent_comms.bus_context import BusContext
+from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from agent_comms.coordination.errors import (
-    CoordinationError,
     CoordinationReadUnavailable,
     DeferredRead,
-    Refused,
     ReloadRequired,
     StaleRevision,
 )
@@ -53,7 +52,6 @@ from agent_comms.messaging.notification_reads import NotificationRead
 from agent_comms.messaging.read_basis import DisplayCut, NoDisplaySelection
 from agent_comms.messaging.revision_views import BusSourceView
 from agent_comms.nominal.class_fact import ClassFact
-from agent_comms.nominal.declared_family import UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     DeclaredError,
     FieldCodec,
@@ -64,7 +62,6 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.nominal.fold import Absorbs, Accumulates, Fold
 from agent_comms.presentation import CoordinationSnapshot, WireRevision
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.projects.work_branches import WorkBranchError
 from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_names import DeletedThread
@@ -106,7 +103,6 @@ from agent_comms.ui_model.sidebar import (
     WaitingSidebar,
 )
 from agent_comms.ui_model.status import OpenThreadStatus, ThreadStatusModel
-from agent_comms_hooks import ToolRefusedError
 
 
 class ObservationHost(ABC):
@@ -300,12 +296,11 @@ class AwaitedRead(TaggedRecordMember, ObservationRequest, declared_name=None):
     root: str
     request_id: int = field(default=0, kw_only=True)
 
-    @property
-    def refusal_errors(self) -> tuple[type[Exception], ...]:
-        return (
-            DeferredRead, ReloadRequired, RelationViolationError, UnreadableHistory,
-            UnencodableReply,
-        )
+    refusal_errors: ClassVar[tuple[type[Exception], ...]] = (
+        *CLI_FAILURES, DeferredRead, UnencodableReply,
+    )
+    """What the asker is answered with; anything else is a defect and ends the observer. The
+    same failures a command reports instead of crashing, so no read keeps a list of its own."""
 
     def require_root(self, comms: BusContext) -> None:
         if Path(self.root).expanduser().resolve() != comms.root.resolve():
@@ -357,10 +352,6 @@ class ReadOperation(ReadRequest):
 
     operation: ToolRequest
 
-    @property
-    def refusal_errors(self) -> tuple[type[Exception], ...]:
-        return (*super().refusal_errors, ToolRefusedError, WorkBranchError)
-
     def read(self, comms: BusContext) -> object:
         return UiRead.serving(self.operation).read(comms)
 
@@ -375,12 +366,6 @@ class CoreReadOperation(ReadRequest):
     """
 
     operation: ToolRequest
-
-    @property
-    def refusal_errors(self) -> tuple[type[Exception], ...]:
-        # A request outside ReadTool was routed here by mistake: refuse that read, never the
-        # whole observer (every view's live updates die with it).
-        return (*super().refusal_errors, ToolRefusedError, WorkBranchError, UnknownFamilyMember)
 
     def read(self, comms: BusContext) -> object:
         # ReadTool is the served form of every ReadRequest, the very family LocalCoreAccess
@@ -408,13 +393,6 @@ class OwnerRead(AwaitedRead, declared_name=None):
     """
 
     owner: ThreadIncarnation
-
-    @property
-    def refusal_errors(self) -> tuple[type[Exception], ...]:
-        return (
-            *super().refusal_errors,
-            Refused, CoordinationError, ToolRefusedError, ConnectionError, TimeoutError,
-        )
 
     async def answer(self, comms: BusContext) -> ReadOutcome:
         try:
