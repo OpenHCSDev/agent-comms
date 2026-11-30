@@ -118,11 +118,12 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
 
 
 class ThinkingLevelConfigOption(ThinkingSetting, SessionConfigOption):
+    """A thinking level means something only to a model that takes one; for any other model
+    the thread's stored level is not a current value, so nothing checks it against an empty
+    list of levels."""
 
-
-
-
-
+    def current_value(self, thread: CatalogSelection) -> str | None:
+        return super().current_value(thread) if thread.model.discovers_thinking_levels else None
 
     async def discover(self, thread: CatalogSelection) -> list[CatalogChoice]:
         if not thread.model.discovers_thinking_levels:
