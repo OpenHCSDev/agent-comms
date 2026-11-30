@@ -539,7 +539,7 @@ def test_channel_pins_persist_and_partition_existing_order(tmp_path, order):
     for channel in ("#ui", "#none"):
         result = invoke_tool(comms, "comms_pin_channel", {"name": channel, "pinned": True}, caller=NoThreadCaller())
         assert result["pinned"]
-    views = observer.views.viewer_snapshot(Checkout(tmp_path)).channels
+    views = observer.views.viewer_snapshot(Checkout(tmp_path)).listed_channels
     assert list(views) == (
         [name for name in original if name in {"#ui", "#none"}]
         + [name for name in original if name not in {"#ui", "#none"}]

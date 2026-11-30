@@ -347,9 +347,19 @@ class CoordinationSnapshot:
             channel_unread={name: ExactUnread(count) for name, count in channel_unread.items()},
             last_sent=sent,
             thread_unread={name: UnobservedUnread() for name in threads},
-            references=CurrentDisplayReferences.from_registry(str(root), registry, tuple(declarations)),
+            references=CurrentDisplayReferences.from_registry(str(root), registry, tuple(declarations.listed())),
             channel_order=catalog.list_order, read_marker_notice=read_marker_notice,
         )
+
+    @property
+    def listed_channels(self) -> Mapping[str, ChannelView]:
+        """The channel list's rows, in order: every channel but each thread's own, which only
+        its owner's branch shows. ``channels`` is the lookup by name and holds them all."""
+        return OrderedDict((name, view) for name, view in self.channels.items() if view.channel.listed)
+
+    def nested(self, name: str) -> bool:
+        """Whether a thread works inside another's turns, so lists draw it under that thread."""
+        return self.threads[name].thread.nested_in(self.threads)
 
     def has_indexing_unread(self) -> bool:
         """Whether this snapshot still waits for any unread source to finish indexing."""

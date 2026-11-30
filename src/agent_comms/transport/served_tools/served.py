@@ -44,7 +44,7 @@ from agent_comms.execution.owner_lifecycle import OwnerStartResult
 from agent_comms.execution.restart_queue import QueuedRestart, RestartQueue, RestartQueued
 from agent_comms.execution.turn_context import ContextManifest, ContextSourceText, SegmentManifest
 from agent_comms.messaging.bus_identity import BusIdentityStore
-from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget, PersonalChannelTarget
+from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget
 from agent_comms.messaging.channels import Channel, SavedView, ViewPredicate
 from agent_comms.messaging.display_references import ReferenceNames
 from agent_comms.messaging.exporting import WireExportProvenance
@@ -234,7 +234,6 @@ from agent_comms.transport.tools.sidebar import (
     RelationshipOrdered,
     SavedManifestRequest,
     ServedRoot,
-    Subagents,
     TargetActionsRead,
     QuestionAnswered,
     ThreadBranch,
@@ -494,17 +493,9 @@ class ServedCommsThreadBranchTool(ScreensArea, CoreRead[ThreadBranch], CommsThre
     """Serving CommsThreadBranchTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ThreadBranch:
-        snapshot = comms.registry.snapshot()
-        owner = snapshot.require(self.thread)
-        subagents = tuple(thread for thread in snapshot.threads.values()
-                          if owner.name in thread.nesting_parents())
+        owner = comms.registry.snapshot().require(self.thread)
         runs = BackgroundRunStore.of(comms).for_thread(owner.incarnation)
         return ThreadBranch(
-            personal_channel=comms.bus.require_channel(PersonalChannelTarget.address(owner.name)),
-            subagents=Subagents.of(
-                (child for child in subagents if snapshot.status(child.name).may_be_active()),
-                sorted((child for child in subagents if not snapshot.status(child.name).may_be_active()),
-                       key=lambda child: child.created_at, reverse=True)),
             background_runs=BackgroundRuns(
                 live=tuple(run for run in runs if run.state.still_running())),
             questions=AskedQuestions(comms).open_for(owner.incarnation),

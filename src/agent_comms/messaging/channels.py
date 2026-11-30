@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from abc import abstractmethod
 from collections import defaultdict
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Annotated, ClassVar
 
@@ -52,6 +52,14 @@ class ChannelMemberIndex[Member: ChannelMemberSource](dict[str, tuple[Member, ..
 @dataclass(frozen=True, slots=True)
 class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThreadOrder[type[ThreadSort]], SortedChannel[ChannelSortView[type[ChannelSort]], type[ChannelSort]], affix="Channel"):
     """A captured channel presentation with behavior supplied by its declaration."""
+
+    listed: ClassVar[bool] = True
+    """Whether the channel lists show it at the top; every channel has a row either way."""
+
+    def drawn_members(self, members: Iterable[str], nested: Callable[[str], bool]) -> tuple[str, ...]:
+        """The members its row draws: a thread working inside another's turns is drawn under
+        that thread, not beside it."""
+        return tuple(name for name in members if not nested(name))
 
     name: str
     tags: frozenset[str] = frozenset()
@@ -162,6 +170,10 @@ class Channels(dict[str, Channel]):
 
     def history_activity(self, by_target: Mapping[str, ChannelActivity]) -> Mapping[str, ChannelActivity]:
         return {name: channel.history_activity(by_target) for name, channel in self.items()}
+
+    def listed(self) -> Channels:
+        """The channels a channel list shows at the top, each thread's own left out."""
+        return Channels((name, channel) for name, channel in self.items() if channel.listed)
 
     def visible(self, visibility: RosterVisibility) -> Iterator[Channel]:
         return (channel for channel in self.values() if visibility.archived or not channel.archived)
@@ -384,6 +396,12 @@ class PersonalChannel(MembershipChannel, TagChannelIdentity):
     """A thread's own channel, ``##owner``: the thread, the subagents working in its turns,
     and the person. Resolved from the owner, never stored, and gone with it; it is listed only
     in its owner's branch."""
+
+    listed = False
+
+    def drawn_members(self, members: Iterable[str], nested: Callable[[str], bool]) -> tuple[str, ...]:
+        """Its subagents are what it lists, beside the owner."""
+        return tuple(members)
 
     def validate_declaration(self) -> None:
         PersonalChannelTarget(self.name).validate()
