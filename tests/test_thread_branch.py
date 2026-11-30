@@ -3,9 +3,13 @@ background runs it started, listed under it and never at the top of a channel.""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from agent_comms.comms import Comms
+from agent_comms.errors import UnregisteredThreadError
+from agent_comms.messaging.channel_targets import CommandTarget, PersonalChannelTarget
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import SubagentThread
@@ -53,9 +57,6 @@ def test_a_child_whose_parent_is_archived_stays_at_the_top_and_its_branch_still_
 
 
 def test_a_threads_own_channel_holds_it_and_its_subagents_and_goes_with_it(wired: Comms) -> None:
-    from agent_comms.errors import UnregisteredThreadError
-    from agent_comms.messaging.channel_targets import CommandTarget, PersonalChannelTarget
-
     wired.registry.register_child("helper", "PR111", SubagentThread, wired.goals)
     channel = wired.bus.require_channel("##PR111")
     members = {resolved.thread.name for resolved in wired.registry.snapshot().resolve_channel(channel).members}
@@ -69,7 +70,6 @@ def test_a_threads_own_channel_holds_it_and_its_subagents_and_goes_with_it(wired
 
 
 def test_a_long_lived_threads_ended_runs_are_its_newest_few_and_their_count(wired: Comms) -> None:
-    from dataclasses import replace
 
     from agent_comms.transport.background_runs import EndedState, ExitedOutcome
 
@@ -108,3 +108,20 @@ def test_a_run_a_connector_caller_starts_moves_its_threads_activity(wired: Comms
     runs = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None).background_runs
     assert after_start != before
     assert [run.run_id for run in (*runs.live, *runs.ended)] == [started.run_id]
+
+
+def test_a_post_to_a_threads_own_channel_is_unread_there_and_its_page_reads_it(
+    wired: Comms,
+) -> None:
+    """A personal channel has unread like any channel, though no sidebar list shows it at
+    the top; painting its page marks it read through the ordinary page read."""
+    worktree = Checkout(wired.root)
+    wired.messaging.send("fixer", "##PR111", "for PR111 and its helpers")
+
+    snapshot = wired.views.viewer_snapshot(worktree)
+    channels, _threads = SidebarModel.derive(snapshot)
+    assert snapshot.channel_unread["##PR111"].count == 1
+    assert "##PR111" not in channels
+
+    wired.views.mark_user_view_read("##PR111", worktree=worktree)
+    assert wired.views.viewer_snapshot(worktree).channel_unread["##PR111"].count == 0
