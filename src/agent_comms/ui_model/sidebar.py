@@ -103,6 +103,8 @@ class ChannelRowModel:
     members: tuple[str, ...]
     pinned_members: frozenset[str]
     order: type[ThreadSort]
+    listed: bool
+    """Shown in the channel lists; a thread's own channel is shown only under its owner."""
 
     @property
     def active(self) -> bool:
@@ -126,7 +128,8 @@ class ChannelRowModel:
         return ", ".join(self.tags) or "all"
 
     @classmethod
-    def of(cls, view, snapshot: CoordinationSnapshot, working: frozenset[str]) -> ChannelRowModel:
+    def of(cls, view, snapshot: CoordinationSnapshot, working: frozenset[str],
+           nested: frozenset[str]) -> ChannelRowModel:
         channel = view.channel
         return cls(
             channel.name,
@@ -136,11 +139,10 @@ class ChannelRowModel:
             tuple(sorted(channel.tags)),
             UnreadPresentation.for_channel(snapshot, channel.name),
             sum(name in working for name in view.members),
-            tuple(name for name in view.members
-                  if name in snapshot.threads
-                  and not snapshot.threads[name].thread.nested_in(snapshot.threads)),
+            channel.drawn_members((name for name in view.members if name in snapshot.threads), nested),
             frozenset(view.pinned_members),
             channel.order,
+            channel.listed,
         )
 
 
@@ -316,9 +318,16 @@ class SidebarModel:
             person, person.thread.prepare_conversation(PersonUnread(person, snapshot)))
             for name, person in snapshot.threads.items()}
         working = frozenset(_item for name, row in threads.items() for _item in row.status.include_as_working(name))
-        channels = {name: ChannelRowModel.of(view, snapshot, working)
+        nested = frozenset(name for name, person in snapshot.threads.items()
+                           if person.thread.nested_in(snapshot.threads))
+        channels = {name: ChannelRowModel.of(view, snapshot, working, nested)
                     for name, view in snapshot.channels.items()}
         return channels, threads
+
+    def listed_channels(self) -> dict[str, ChannelRowModel]:
+        """The channel lists' rows, in order. ``channels.rows`` is the lookup by name, which
+        also holds every thread's own channel; anything listing channels iterates this."""
+        return {name: row for name, row in self.channels.rows.items() if row.listed}
 
     def clear(self, error: Exception) -> None:
         """Retain why the source is unreadable, not a successful empty catalog."""

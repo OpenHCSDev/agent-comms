@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.bus import BusSnapshot
 from agent_comms.messaging.channel_targets import PersonalChannelTarget
-from agent_comms.messaging.channels import Channel, Channels
+from agent_comms.messaging.channels import Channels
 from agent_comms.messaging.display_unread_selection import DisplayUnreadSelection
 from agent_comms.messaging.read_basis import (
     ChannelDisplayScope,
@@ -57,22 +57,19 @@ class CapturedSelection:
 
     @property
     def channels(self) -> Channels:
-        return self.catalog.views(self.activity)
-
-    @property
-    def personal_channels(self) -> tuple[Channel, ...]:
-        """Every thread's own channel: it has unread like any channel, though no sidebar
-        list shows it at the top."""
-        return tuple(
-            self.catalog.require_channel(PersonalChannelTarget.address(name), self.activity)
-            for name in self.registry.threads
-        )
+        """Every channel, each thread's own included: it has a row and unread like any
+        channel, though no list shows it at the top."""
+        declared = self.catalog.views(self.activity)
+        return Channels({**declared, **{
+            channel.name: channel for channel in (
+                self.catalog.require_channel(PersonalChannelTarget.address(name), self.activity)
+                for name in self.registry.threads)}})
 
     @property
     def scopes(self) -> tuple[ChannelDisplayScope, ...]:
         return tuple(
             channel.display_scope(self.registry, ChannelDisplayScope)
-            for channel in (*self.channels.values(), *self.personal_channels)
+            for channel in self.channels.values()
         )
 
     @property

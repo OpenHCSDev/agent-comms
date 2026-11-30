@@ -3,10 +3,9 @@ is in agent_comms.transport.served_tools.served, which only the server imports."
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Annotated, ClassVar, Self
+from typing import Annotated, ClassVar
 
 from pydantic import JsonValue
 
@@ -40,7 +39,7 @@ from agent_comms.messaging.channel_targets import (
     NamedTarget,
     NoChannel,
 )
-from agent_comms.messaging.channels import Channel, PersonalChannel
+from agent_comms.messaging.channels import Channel
 from agent_comms.messaging.display_references import ReferenceNames
 from agent_comms.messaging.exporting import (
     WireExportFormat,
@@ -131,30 +130,6 @@ class BranchGroup[Member]:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Subagents(BranchGroup[Thread]):
-    """The threads working inside this thread's turns. A stopped one is still a thread to open,
-    so the newest few that ended stay listed, beside how many there are, and a long-lived
-    thread's branch stays small."""
-
-    label = "Subagents"
-    ended_shown: ClassVar[int] = 10
-
-    ended: tuple[Thread, ...]
-    ended_count: int
-
-    @classmethod
-    def of(cls, live: Iterable[Thread], ended_newest_first: Sequence[Thread]) -> Self:
-        return cls(live=tuple(live), ended=tuple(ended_newest_first[:cls.ended_shown]),
-                   ended_count=len(ended_newest_first))
-
-    def members(self) -> tuple[Thread, ...]:
-        return (*self.live, *self.ended)
-
-    def summary(self) -> str:
-        return f"{len(self.live)} running, {self.ended_count} ended"
-
-
-@dataclass(frozen=True, kw_only=True)
 class BackgroundRuns(BranchGroup[BackgroundRun]):
     """The detached runs this thread started that are still running. An ended run's exit and
     log stay with CommsBackgroundStatusTool; the tree lists only what is going on now."""
@@ -164,17 +139,15 @@ class BackgroundRuns(BranchGroup[BackgroundRun]):
 
 @dataclass(frozen=True, kw_only=True)
 class ThreadBranch(ToolResult):
-    """What one thread heads in the conversation tree, below its own row: its own channel,
-    the threads working inside its turns, the background runs it started and what it is asking
-    the person. A view walks
-    these fields, each a node of the tree; none of them is listed at the top of a channel. The
-    request names the thread, so the answer does not restate it."""
+    """What one thread heads in the conversation tree, below its own row, beyond its own
+    channel: what it is asking the person and the background runs it started. A view walks
+    these fields, each a node of the tree. Its own channel, with the subagents working in its
+    turns as members, is the sidebar's channel row for ``##owner``, derived from the thread, so
+    the answer does not restate it; nor the thread, which the request names."""
 
     questions: tuple[AskedQuestion, ...]
     """What it is asking the person right now, first because it waits on them; an answered
     or withdrawn question is gone."""
-    personal_channel: PersonalChannel
-    subagents: Subagents
     background_runs: BackgroundRuns
 
 

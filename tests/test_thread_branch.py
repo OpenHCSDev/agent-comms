@@ -32,9 +32,7 @@ from agent_comms.ui_model.sidebar import ObservedSidebar, SidebarModel
 from agent_comms.ui_model.unread import UnobservedUnread
 
 
-def test_a_threads_branch_holds_its_subagent_and_run_and_its_channel_lists_neither(
-    wired: Comms,
-) -> None:
+def test_a_threads_own_channel_is_a_channel_row_listed_only_under_it(wired: Comms) -> None:
     wired.registry.register_child("helper", "PR111", SubagentThread, wired.goals)
     store = BackgroundRunStore.of(wired)
     run = ShellRun.launched(
@@ -43,21 +41,23 @@ def test_a_threads_branch_holds_its_subagent_and_run_and_its_channel_lists_neith
 
     branch = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None)
     decoded = FieldCodec.decode(ThreadBranch, FieldCodec.encode(branch))
+    model = SidebarModel(lambda flush: flush())
+    snapshot = wired.views.viewer_snapshot(Checkout(wired.root))
+    model.apply(snapshot, SidebarModel.derive(snapshot))
 
-    assert decoded.personal_channel.name == "##PR111"
-    subagents = decoded.subagents
-    assert [(type(child), child.name) for child in subagents.members()] == [
-        (SubagentThread, "helper")]
-    assert [found.run_id for found in decoded.background_runs.live] == [run.run_id]
+    assert [found.run_id for found in decoded.background_runs.members()] == [run.run_id]
     assert decoded.background_runs.summary() == "1 running"
-    helper = ServedCommsThreadBranchTool(thread="helper").apply(wired, None)
-    assert helper.subagents.summary() == "0 running, 0 ended"
-    channels, _threads = SidebarModel.derive(wired.views.viewer_snapshot(Checkout(wired.root)))
-    assert "helper" not in channels["#base"].members
-    assert {"PR111", "fixer"} <= set(channels["#base"].members) | set(channels["#auth"].members)
+    own = model.channels.rows["##PR111"]
+    assert (own.listed, set(own.members)) == (False, {"PR111", "helper"})
+    listed = model.listed_channels()
+    assert not any(name.startswith("##") for name in listed)
+    assert set(listed) == set(model.channels.rows) - {
+        f"##{name}" for name in wired.registry.snapshot().threads}
+    assert "helper" not in listed["#base"].members
+    assert {"PR111", "fixer"} <= set(listed["#base"].members) | set(listed["#auth"].members)
 
 
-def test_a_child_whose_parent_is_archived_stays_at_the_top_and_its_branch_still_reads(
+def test_a_child_whose_parent_is_archived_stays_at_the_top_with_its_own_channel_row(
     wired: Comms,
 ) -> None:
     wired.registry.register_child("helper", "PR111", SubagentThread, wired.goals)
@@ -66,7 +66,7 @@ def test_a_child_whose_parent_is_archived_stays_at_the_top_and_its_branch_still_
     channels, _threads = SidebarModel.derive(wired.views.viewer_snapshot(Checkout(wired.root)))
 
     assert "helper" in channels["#base"].members
-    assert ServedCommsThreadBranchTool(thread="helper").apply(wired, None).personal_channel.name == "##helper"
+    assert channels["##helper"].members == ("helper",)
 
 
 def test_a_threads_own_channel_holds_it_and_its_subagents_and_goes_with_it(wired: Comms) -> None:
@@ -133,7 +133,7 @@ def test_a_post_to_a_threads_own_channel_is_unread_there_and_its_page_reads_it(
     snapshot = wired.views.viewer_snapshot(worktree)
     channels, _threads = SidebarModel.derive(snapshot)
     assert snapshot.channel_unread["##PR111"].count == 1
-    assert "##PR111" not in channels
+    assert not channels["##PR111"].listed
 
     wired.views.mark_user_view_read("##PR111", worktree=worktree)
     assert wired.views.viewer_snapshot(worktree).channel_unread["##PR111"].count == 0
