@@ -3,7 +3,13 @@
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 
-from acp.schema import PermissionOption, RequestPermissionResponse, ToolCallUpdate
+from acp.schema import (
+    CreateElicitationResponse,
+    ElicitationFormSessionMode,
+    PermissionOption,
+    RequestPermissionResponse,
+    ToolCallUpdate,
+)
 from pydantic import JsonValue
 
 from agent_comms.execution.controller import Controller
@@ -44,3 +50,8 @@ class SessionClient(Controller, AcpUpdateSink):
         self, session_id: str, tool_call: ToolCallUpdate,
         options: list[PermissionOption], **metadata: JsonValue,
     ) -> RequestPermissionResponse: ...
+
+    @abstractmethod
+    async def create_elicitation(
+        self, message: str, mode: ElicitationFormSessionMode, **metadata: JsonValue,
+    ) -> CreateElicitationResponse: ...

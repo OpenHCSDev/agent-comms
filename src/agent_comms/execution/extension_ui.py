@@ -39,7 +39,7 @@ class ExtensionUiSession:
         self.seen.add(key)
         # The controller maps unanswered, disconnected and refused replies to
         # CancelledUiChoice itself; only this outer deadline is a denial here.
-        deadline = asyncio.timeout(15)
+        deadline = asyncio.timeout(request.asked_as.deadline())
         try:
             async with deadline:
                 return await self.controller(request)

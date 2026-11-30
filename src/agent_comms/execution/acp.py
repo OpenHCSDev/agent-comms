@@ -42,13 +42,10 @@ from acp.schema import (
     LoadSessionResponse,
     NewSessionRequest,
     NewSessionResponse,
-    PermissionOption,
     PromptRequest,
     PromptResponse,
-    RequestPermissionResponse,
     SetSessionConfigOptionResponse,
     TextContentBlock,
-    ToolCallUpdate,
 )
 from acp.stdio import stdio_streams
 from pydantic import BaseModel, JsonValue, ValidationError
@@ -69,14 +66,9 @@ from agent_comms.execution import manual_compaction_bridge
 from agent_comms.execution.acp_failure import NativeTurnError
 from agent_comms.execution.acp_request_consumer import AcpRequestConsumer
 from agent_comms.execution.process_identity import ProcessName
-from agent_comms.execution.controller import (
-    ACP_PERMISSION_TIMEOUT_SECONDS,
-    CancelledOutcome,
-    Controller,
-    NoController,
-    PermissionOutcome,
-    SessionUpdateSink,
-)
+from agent_comms.execution.questions import Answer, CancelledAnswer, Question
+from agent_comms.execution.acp_questions import AcpQuestionAsker
+from agent_comms.execution.controller import Controller, NoController, SessionUpdateSink
 from agent_comms.execution.cursor_owner import CursorOwner
 from agent_comms.execution.cursor_publication import CursorPublication
 from agent_comms.execution.drain_failures import drain_failures
@@ -323,20 +315,13 @@ class SdkSessionConnection(AgentSideConnection, SessionClient):
         if self is not authority.agent.sessions.client:
             raise IdentityConflict("Selected write ACP controller changed")
 
-    async def request_ui_permission(
-        self, runner: TurnRunner, session_id: AcpSessionId,
-        request: tuple[ToolCallUpdate, list[PermissionOption]],
-    ) -> PermissionOutcome:
-        tool_call, options = request
+    async def ask(
+        self, runner: TurnRunner, session_id: AcpSessionId, question: Question,
+    ) -> Answer:
         if self is runner.sessions.client:
-            response = await asyncio.wait_for(
-                self.request_permission(
-                    session_id=session_id, tool_call=tool_call, options=options
-                ),
-                timeout=ACP_PERMISSION_TIMEOUT_SECONDS,
-            )
-            return PermissionOutcome.from_acp(RequestPermissionResponse.model_validate(response).outcome)
-        return CancelledOutcome()
+            return await question.ask(
+                AcpQuestionAsker(self, AcpSessionIdText.encode(session_id)))
+        return CancelledAnswer()
 
     def departed(self, runtime: RuntimeServer, session_id: AcpSessionId) -> bool:
         return False

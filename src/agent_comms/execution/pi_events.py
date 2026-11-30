@@ -7,9 +7,21 @@ from collections.abc import AsyncIterator, Callable, Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated, ClassVar
 
+from pydantic import JsonValue
+
 from agent_comms import agent_events as events
 from agent_comms.agent_backend import ConvertedEvent, UnconvertedEvent
-from agent_comms.execution.controller import ChoiceRequest, PermissionOptionId
+from agent_comms.execution.questions import (
+    AllowOnceOption,
+    ChoiceRequest,
+    FormQuestion,
+    PermissionOptionId,
+    PermissionQuestion,
+    Question,
+    QuestionOption,
+    RejectOnceOption,
+    TextField,
+)
 from agent_comms.execution.failure_source import UnrecordedFailureSource
 from agent_comms.execution.native_failure_reads import (
     NativeOperationFailureRead,
@@ -567,6 +579,9 @@ class SetStatusUiRequest(ExtensionUiRequest):
 
 @dataclass(frozen=True, kw_only=True)
 class DialogUiRequest(ExtensionUiRequest, ChoiceRequest[ExtensionUiChoice]):
+    """A Pi extension dialog, put to the person as the question its method asks."""
+
+    asked_as: ClassVar[type[Question]] = PermissionQuestion
     title: str | None = None
 
     def confirm(self, value: bool) -> ExtensionUiResponse:
@@ -575,7 +590,8 @@ class DialogUiRequest(ExtensionUiRequest, ChoiceRequest[ExtensionUiChoice]):
     def select(self, value: str) -> ExtensionUiResponse:
         return CancelledUiChoice().response(self)
 
-    def permission(self, turn_id: TurnId):
+    def question(self, turn_id: TurnId) -> Question | None:
+        """None when the dialog's own fields cannot be shown; the dialog is then cancelled."""
         return None
 
     def choice(self, option_id: PermissionOptionId) -> ExtensionUiChoice:
@@ -596,27 +612,16 @@ class PermissionUiRequest(DialogUiRequest):
     def permission_body(self) -> str: ...
 
     @abstractmethod
-    def permission_options(self): ...
+    def permission_options(self) -> tuple[QuestionOption, ...]: ...
 
-    def permission(self, turn_id: TurnId):
-        from acp.schema import ContentToolCallContent, TextContentBlock, ToolCallUpdate
-
+    def question(self, turn_id: TurnId) -> Question | None:
         if self.title is None or not 0 < len(self.title) <= 160:
             return None
-        body, options = self.permission_body(), self.permission_options()
-        return (
-            ToolCallUpdate(
-                tool_call_id=f"pi-ui-{turn_id}-{self.id}",
-                kind="other",
-                title=self.title,
-                content=[
-                    ContentToolCallContent(
-                        type="content",
-                        content=TextContentBlock(type="text", text=body),
-                    )
-                ],
-            ),
-            options,
+        return PermissionQuestion(
+            title=self.title,
+            body=self.permission_body(),
+            call_id=f"pi-ui-{turn_id}-{self.id}",
+            options=self.permission_options(),
         )
 
 
@@ -634,13 +639,11 @@ class ConfirmUiRequest(PermissionUiRequest):
             raise ValueError("Pi confirmation message is unavailable")
         return self.message
 
-    def permission_options(self):
-        from acp.schema import PermissionOption
-
-        return [
-            PermissionOption(option_id=self.allow, name="Allow once", kind="allow_once"),
-            PermissionOption(option_id=self.deny, name="Deny", kind="reject_once"),
-        ]
+    def permission_options(self) -> tuple[QuestionOption, ...]:
+        return (
+            QuestionOption(id=self.allow, label="Allow once", kind=AllowOnceOption()),
+            QuestionOption(id=self.deny, label="Deny", kind=RejectOnceOption()),
+        )
 
     def choice(self, option_id: PermissionOptionId) -> ExtensionUiChoice:
         return ConfirmedUiChoice(option_id == self.allow)
@@ -666,13 +669,16 @@ class SelectUiRequest(PermissionUiRequest):
             raise ValueError("Pi selection option is invalid")
         return {f"choice-{index}": value for index, value in enumerate(self.options)}
 
-    def permission_options(self):
-        from acp.schema import PermissionOption
-
-        return [
-            PermissionOption(option_id=key, name=f"Choose {value}", kind="allow_once")
-            for key, value in self.choices().items()
-        ] + [PermissionOption(option_id=self.deny, name="Cancel", kind="reject_once")]
+    def permission_options(self) -> tuple[QuestionOption, ...]:
+        return (
+            *(
+                QuestionOption(
+                    id=PermissionOptionId(key), label=f"Choose {value}", kind=AllowOnceOption(),
+                )
+                for key, value in self.choices().items()
+            ),
+            QuestionOption(id=self.deny, label="Cancel", kind=RejectOnceOption()),
+        )
 
     def choice(self, option_id: PermissionOptionId) -> ExtensionUiChoice:
         value = self.choices().get(option_id)
@@ -680,15 +686,46 @@ class SelectUiRequest(PermissionUiRequest):
 
 
 @dataclass(frozen=True, kw_only=True)
-class InputUiRequest(DialogUiRequest):
+class TextUiRequest(DialogUiRequest):
+    """A dialog the person answers with text, put as a one-field form."""
+
+    asked_as: ClassVar[type[Question]] = FormQuestion
+    answer_field: ClassVar[str] = "value"
+
+    def text_field(self) -> TextField:
+        return TextField(name=self.answer_field, title=self.title or "Answer")
+
+    def question(self, turn_id: TurnId) -> Question | None:
+        if self.title is None or not 0 < len(self.title) <= 160:
+            return None
+        return FormQuestion(message=self.title, fields=(self.text_field(),))
+
+    def select(self, value: str) -> ExtensionUiResponse:
+        return ExtensionUiResponse(id=self.id, value=value)
+
+    def filled(self, content: dict[str, JsonValue]) -> ExtensionUiChoice:
+        match content.get(self.answer_field):
+            case str() as text:
+                return ValueUiChoice(text)
+        return CancelledUiChoice()
+
+
+@dataclass(frozen=True, kw_only=True)
+class InputUiRequest(TextUiRequest):
     method: ClassVar[str] = "input"
     placeholder: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
-class EditorUiRequest(DialogUiRequest):
+class EditorUiRequest(TextUiRequest):
     method: ClassVar[str] = "editor"
     default_value: Annotated[str | PiOmitted, WireName("defaultValue")] = PiOmitted()
+
+    def text_field(self) -> TextField:
+        match self.default_value:
+            case str() as default:
+                return TextField(name=self.answer_field, title=self.title or "Answer", default=default)
+        return super().text_field()
 
 
 @dataclass(frozen=True, kw_only=True)

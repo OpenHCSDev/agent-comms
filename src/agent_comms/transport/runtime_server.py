@@ -28,22 +28,17 @@ from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import CoordinationError, IdentityConflict, Refused
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
-from agent_comms.execution.controller import (
-    UNBOUND_CONTROLLER,
-    CancelledOutcome,
-    Controller,
-    PermissionOutcome,
-    SessionUpdateSink,
-)
+from agent_comms.execution.controller import UNBOUND_CONTROLLER, Controller, SessionUpdateSink
 from agent_comms.execution.native_failures import NativeRequestFailure
 from agent_comms.execution.owner_protocol import (
     ClientLine,
     OwnerFailure,
     OwnerLine,
-    OwnerPermissionRequest,
+    OwnerQuestion,
     OwnerResult,
     OwnerUpdate,
 )
+from agent_comms.execution.questions import Answer, CancelledAnswer, Question
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 from agent_comms.nominal.served_declaration import ServesDeclaration
 from agent_comms.planning.command import Command
@@ -80,20 +75,21 @@ class SubscriberClosed(ConnectionError):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ClientPermissionResponse(ClientLine):
-    """The controller's decision on one permission request."""
+class ClientAnswer(ClientLine):
+    """The person's answer to one question, sent back by the attached controller."""
 
     id: str
-    outcome: PermissionOutcome
+    answer: Answer
 
     @classmethod
     def cancelled(cls, request_id: str) -> Self:
-        return cls(id=request_id, outcome=CancelledOutcome())
+        return cls(id=request_id, answer=CancelledAnswer())
 
-    def answer(self, client: SocketClient) -> None:
+    def apply_to(self, client: SocketClient) -> None:
+        """The first answer wins; a later one for the same question means nothing."""
         pending = client.pending.get(self.id)
         if pending is not None and not pending.done():
-            pending.set_result(self.outcome)
+            pending.set_result(self.answer)
 
 
 class SocketClient(Controller, AcpUpdateSink):
@@ -107,24 +103,16 @@ class SocketClient(Controller, AcpUpdateSink):
         send_bytes = writer.get_extra_info("socket").getsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF)
         transport.set_write_buffer_limits(high=max(high_water, send_bytes), low=low_water)
         self.token = secrets.token_hex(32)
-        self.pending: dict[str, asyncio.Future[PermissionOutcome]] = {}
+        self.pending: dict[str, asyncio.Future[Answer]] = {}
 
     def require_current(self, authority: AcpSelectedWriteAuthority, session_id: AcpSessionId) -> None:
         if not authority.agent._runtime.is_controller(session_id, self):
             raise IdentityConflict("Selected write controller disconnected")
 
-    async def request_ui_permission(
-        self, runner: TurnRunner, session_id: AcpSessionId,
-        request: tuple[BaseModel, Sequence[BaseModel]],
-    ) -> PermissionOutcome:
-        """The socket forwards the request's wire form and reads nothing else of ACP's models."""
-        tool_call, options = request
-        return await runner.runtime.request_permission(
-            session_id,
-            self,
-            tool_call.model_dump(by_alias=True, exclude_none=True),
-            [option.model_dump(by_alias=True, exclude_none=True) for option in options],
-        )
+    async def ask(
+        self, runner: TurnRunner, session_id: AcpSessionId, question: Question,
+    ) -> Answer:
+        return await runner.runtime.ask(session_id, self, question)
 
     def departed(self, runtime: RuntimeServer, session_id: AcpSessionId) -> bool:
         return not runtime.is_controller(session_id, self)
@@ -152,34 +140,30 @@ class SocketClient(Controller, AcpUpdateSink):
                 "Runtime subscriber stopped reading; attach to canonical history again"
             )
 
-    async def permission(
-        self, tool_call: dict[str, object], options: list[dict[str, object]]
-    ) -> PermissionOutcome:
-        """The controller's outcome as it sent it; a request it never answers is cancelled."""
+    async def put(self, question: Question) -> Answer:
+        """The answer as the controller sent it; a question it never answers is cancelled."""
         if len(self.pending) >= 4:
-            return CancelledOutcome()
+            return CancelledAnswer()
         request_id = secrets.token_hex(16)
-        future: asyncio.Future[PermissionOutcome] = (
+        future: asyncio.Future[Answer] = (
             asyncio.get_running_loop().create_future()
         )
         self.pending[request_id] = future
         task = asyncio.current_task()
         try:
-            await self.send(
-                OwnerPermissionRequest(id=request_id, tool_call=tool_call, options=options)
-            )
+            await self.send(OwnerQuestion(id=request_id, question=question))
             # Cancellation can race completion of a fast socket handoff.
             # A pending owner cancel must not become a 15-second dialog wait.
             if task is not None and task.cancelling():
                 raise asyncio.CancelledError
-            reply = await asyncio.wait_for(future, timeout=15)
+            reply = await asyncio.wait_for(future, timeout=question.deadline())
             if task is not None and task.cancelling():
                 raise asyncio.CancelledError
             return reply
         except (OSError, ConnectionError, TimeoutError):
             if task is not None and task.cancelling():
                 raise asyncio.CancelledError from None
-            return CancelledOutcome()
+            return CancelledAnswer()
         finally:
             self.pending.pop(request_id, None)
             if not future.done():
@@ -190,7 +174,7 @@ class SocketClient(Controller, AcpUpdateSink):
             if not future.done():
                 # Connection loss is denial, not cancellation of the *owner*
                 # turn task. Explicit ACP cancellation must still propagate.
-                future.set_result(CancelledOutcome())
+                future.set_result(CancelledAnswer())
         self.pending.clear()
 
     async def publish_update(self, *, session_id: AcpSessionId, update: BaseModel) -> bool:
@@ -326,17 +310,13 @@ class RuntimeServer(AcpUpdateSink):
     def is_controller(self, session_id: AcpSessionId, controller: SocketClient) -> bool:
         return controller in self.clients.get(session_id, ()) and not controller.writer.is_closing()
 
-    async def request_permission(
-        self,
-        session_id: AcpSessionId,
-        controller: SocketClient,
-        tool_call: dict[str, object],
-        options: list[dict[str, object]],
-    ) -> PermissionOutcome:
+    async def ask(
+        self, session_id: AcpSessionId, controller: SocketClient, question: Question,
+    ) -> Answer:
         if not self.is_controller(session_id, controller):
-            return CancelledOutcome()
-        reply = await controller.permission(tool_call, options)
-        return reply if self.is_controller(session_id, controller) else CancelledOutcome()
+            return CancelledAnswer()
+        reply = await controller.put(question)
+        return reply if self.is_controller(session_id, controller) else CancelledAnswer()
 
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         client = SocketClient(writer)

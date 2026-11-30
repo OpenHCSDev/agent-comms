@@ -14,21 +14,16 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from acp.schema import (
-    PermissionOption,
-    RequestPermissionResponse,
-    SessionNotification,
-    ToolCallUpdate,
-)
+from acp.schema import SessionNotification
 
 from agent_comms.acp_extension import decode_updates
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import Refused
-from agent_comms.execution.controller import ACP_PERMISSION_TIMEOUT_SECONDS, PermissionOutcome
+from agent_comms.execution.acp_questions import AcpQuestionAsker
 from agent_comms.execution.owner_protocol import (
     IncompatibleOwnerError,
     OwnerLine,
-    OwnerPermissionRequest,
+    OwnerQuestion,
     OwnerReady,
     OwnerUpdate,
     UnannouncedOwner,
@@ -44,7 +39,7 @@ from agent_comms.transport.owner_connection import (
 )
 from agent_comms.transport.runtime_request import RuntimeRequest
 from agent_comms.transport.runtime_requests import SubscribeRuntimeRequest
-from agent_comms.transport.runtime_server import ClientPermissionResponse
+from agent_comms.transport.runtime_server import ClientAnswer
 
 if TYPE_CHECKING:
     from agent_comms.execution.acp import CommsAgent
@@ -93,7 +88,7 @@ class RuntimeProxy(RuntimeConnection):
         self.writer: asyncio.StreamWriter | None = None
         self.task: asyncio.Task[None] | None = None
         self._controller_token: str | NoControllerToken = NoControllerToken()
-        self._permission_tasks: dict[str, asyncio.Task[None]] = {}
+        self._question_tasks: dict[str, asyncio.Task[None]] = {}
 
     @property
     def controller_token(self) -> str | NoControllerToken:
@@ -158,30 +153,19 @@ class RuntimeProxy(RuntimeConnection):
             session_id=self.session_id, update=notification.update
         )
 
-    def ask(self, request: OwnerPermissionRequest) -> None:
-        if len(self._permission_tasks) >= 4 or request.id in self._permission_tasks:
+    def ask(self, request: OwnerQuestion) -> None:
+        if len(self._question_tasks) >= 4 or request.id in self._question_tasks:
             return
         token = self._controller_token
 
         async def ask() -> None:
-            response = ClientPermissionResponse.cancelled(request.id)
+            response = ClientAnswer.cancelled(request.id)
             try:
                 if token == self._controller_token:
-                    reply = await asyncio.wait_for(
-                        self.agent.sessions.client.request_permission(
-                            session_id=self.session_id,
-                            tool_call=ToolCallUpdate.model_validate(request.tool_call),
-                            options=[
-                                PermissionOption.model_validate(option)
-                                for option in request.options
-                            ],
-                        ),
-                        timeout=ACP_PERMISSION_TIMEOUT_SECONDS,
-                    )
-                    response = ClientPermissionResponse(
+                    response = ClientAnswer(
                         id=request.id,
-                        outcome=PermissionOutcome.from_acp(
-                            RequestPermissionResponse.model_validate(reply).outcome),
+                        answer=await request.question.ask(
+                            AcpQuestionAsker(self.agent.sessions.client, self.session_id)),
                     )
             finally:
                 try:
@@ -193,9 +177,9 @@ class RuntimeProxy(RuntimeConnection):
                         self.writer.write(response.wire())
                         await asyncio.wait_for(self.writer.drain(), timeout=1)
                 finally:
-                    self._permission_tasks.pop(request.id, None)
+                    self._question_tasks.pop(request.id, None)
 
-        self._permission_tasks[request.id] = asyncio.create_task(ask())
+        self._question_tasks[request.id] = asyncio.create_task(ask())
 
     async def forward(self, reader: asyncio.StreamReader) -> None:
         while not self._closed:
@@ -225,7 +209,7 @@ class RuntimeProxy(RuntimeConnection):
                     await asyncio.sleep(0.1)
 
     async def close_permissions(self) -> None:
-        tasks = tuple(self._permission_tasks.values())
+        tasks = tuple(self._question_tasks.values())
         for permission in tasks:
             permission.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
