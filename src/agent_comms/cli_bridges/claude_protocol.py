@@ -346,7 +346,7 @@ class MonitorShown(DeliveredMonitorFrame, declared_name='shown'):
                     await bridge.record_mismatch(
                         delivery, 'Shown lines do not equal the original message')
                     continue
-                return await frame.whole_part.confirm(bridge, record)
+                return await frame.whole_part.confirmed(bridge, record)
         return ()
 
 

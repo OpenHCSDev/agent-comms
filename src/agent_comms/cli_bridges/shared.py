@@ -1324,9 +1324,9 @@ class HarnessDeliveryRecords(WaitsOnBusyStore, ABC):
 
     async def finish(self, delivery: HarnessDelivery,
                      change: Callable[[HarnessDelivery], HarnessDelivery]) -> None:
-        with self.uncertain_on_contention(delivery.message_id):
-            stored = await self.coordinator_write(partial(delivery.apply, change))
-            self.log(f'{stored.outcome.declared_name}: {delivery.message_id}')
+        """One write inside its caller's contention boundary, which owns what a busy store ends."""
+        stored = await self.coordinator_write(partial(delivery.apply, change))
+        self.log(f'{stored.outcome.declared_name}: {delivery.message_id}')
 
 
 @dataclass(eq=False, repr=False)
@@ -1803,12 +1803,19 @@ class MonitorPart(MonitorFrame, declared_name='part'):
         return self
 
     async def confirm(self, bridge: TranscriptConfirmsDelivery, record: ObservedMonitor) -> tuple[MessageReference, ...]:
-        """The whole confirmation (attempt read, observed parts, mismatch, final outcome) is one
-        contention boundary: a busy coordinator cannot tear down the monitor mid-confirmation."""
-        references: list[MessageReference] = []
+        """A Monitor event showing this one part: the event is the contention boundary, so a
+        busy coordinator cannot tear down the monitor mid-confirmation."""
         with bridge.uncertain_on_contention(self.id):
-            for delivery in await bridge.attempts(self.id):
-                references.extend(await delivery.monitor.confirm(bridge, delivery, self, record))
+            return await self.confirmed(bridge, record)
+        return ()
+
+    async def confirmed(self, bridge: TranscriptConfirmsDelivery, record: ObservedMonitor) -> tuple[MessageReference, ...]:
+        """Attempt read, observed parts, mismatch and final outcome, inside the boundary of
+        whatever showed this part: one event, or one Read of the whole export. A busy store
+        ends that whole observation once, never one wait per part."""
+        references: list[MessageReference] = []
+        for delivery in await bridge.attempts(self.id):
+            references.extend(await delivery.monitor.confirm(bridge, delivery, self, record))
         return tuple(references)
 
 
@@ -1860,14 +1867,15 @@ class BridgeInputObserved(DeliveredInput, HiddenItem):
         if not attempts:
             raise RelationViolationError("Observed bus input has no original delivery attempt")
         references: list[MessageReference] = []
-        for delivery in attempts:
-            message = await bridge.message(delivery.reference)
-            if message is None:
-                continue
-            if self.text != bridge.incoming_frame(message, await bridge.files_of(message)).text:
-                raise RelationViolationError("Observed bus input differs from its original delivery")
-            await bridge.finish(delivery, partial(replace, outcome=DeliveredOutcome, monitor=self.record))
-            references.extend(message.opening_references(bridge.transcript_thread))
+        with bridge.uncertain_on_contention(self.message_id):
+            for delivery in attempts:
+                message = await bridge.message(delivery.reference)
+                if message is None:
+                    continue
+                if self.text != bridge.incoming_frame(message, await bridge.files_of(message)).text:
+                    raise RelationViolationError("Observed bus input differs from its original delivery")
+                await bridge.finish(delivery, partial(replace, outcome=DeliveredOutcome, monitor=self.record))
+                references.extend(message.opening_references(bridge.transcript_thread))
         return replace(self, references=tuple(references))
 
 
@@ -1939,7 +1947,7 @@ class TranscriptConfirmsDelivery(PublishesToBus, HarnessDeliveryRecords):
                     for message in await self.messages((exact.reference,)):
                         files = await self.files_of(message)
                         for part in self.incoming_frame(message, files).read_parts(rows):
-                            references.extend(await part.confirm(self, read.record))
+                            references.extend(await part.confirmed(self, read.record))
                         await self.retire_read(exact, read, notice)
         return tuple(references)
 

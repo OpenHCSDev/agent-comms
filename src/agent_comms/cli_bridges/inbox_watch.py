@@ -266,7 +266,8 @@ class PushedTranscript(ReceivesWatchReports, TranscriptConfirmsDelivery, ClaudeJ
             outcome=UnconfirmedOutcome)))
         for delivery in unconfirmed:
             if delivery.reference in printed:
-                await self.finish(delivery, partial(replace, outcome=EmittedOutcome))
+                with self.uncertain_on_contention(delivery.message_id):
+                    await self.finish(delivery, partial(replace, outcome=EmittedOutcome))
 
     async def reconnectable(self) -> None:
         """The socket's own standing URL, the one minted when it opened: a second mint would
