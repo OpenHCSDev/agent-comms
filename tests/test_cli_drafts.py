@@ -179,6 +179,17 @@ def test_live_text_grows_across_two_publishes_whatever_it_is(tmp_path, event_typ
     assert type(event) is event_type and event.text == 'The user wants me'
 
 
+def test_a_codex_reasoning_summary_grows_by_each_delta(tmp_path):
+    """Codex streams its summary as deltas into one paragraph draft, published as they arrive."""
+    turn, item = NativeTurnId('t'), NativeItemId('reasoning')
+    output = _output(tmp_path)
+    output.publish_batch([StartedItem(turn, item, ModelWaitPhase('Thinking'), ParagraphDraft.from_parts(
+        ThinkingTranscript, ('**Plan**',), RecordedEventTime(1.0), item))])
+    output.publish_batch([AppendDraftItem(turn, item, ' then act')])
+    event, = draft(output).events
+    assert (type(event), event.text) == (ThinkingTranscript, '**Plan** then act')
+
+
 def test_tool_start_is_one_draft_row_then_one_completed_row(tmp_path):
     t_turn_id = NativeTurnId('t')
     output = _output(tmp_path)
