@@ -361,8 +361,8 @@ class CommsZMQServer(ZMQServer):
         request = FieldCodec.decode(ToolRequest, tool_payload)
         tool_name = type(request).declared_name
         try:
-            result = ServedRequest.serving(request).apply(
-                self.comms, ToolCaller.from_actor(caller_thread))
+            result = ToolCaller.from_actor(caller_thread).invoke(
+                ServedRequest.serving(request), self.comms)
         except Exception as error:
             self.publish_event(
                 ToolExecutedEvent(
