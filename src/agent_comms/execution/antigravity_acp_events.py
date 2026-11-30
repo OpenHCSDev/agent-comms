@@ -7,6 +7,7 @@ import re
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 from pydantic import ConfigDict, Field, JsonValue
 
@@ -16,6 +17,7 @@ from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
 from agent_comms.config_option import CatalogChoice
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.runtime_observations import ContextInfo
+from agent_comms.execution.turn_failure import ModelRequestFailed
 from agent_comms.execution.turn_phase import (
     ModelWaitPhase,
     ReplyingPhase,
@@ -299,6 +301,51 @@ class AntigravityAcpUpdate(ConvertedEvent, DeclaredWireFamily, affix="AcpUpdate"
     def convert(self, state: AcpTurnStreamState) -> Iterator[AgentEvent]:
         del state
         return iter(())
+
+
+class AcpReply(ABC):
+    """What an ACP turn's final text turns out to be. Antigravity writes its provider's quota
+    banner as agent text, so the text is decoded once at the turn's end, here at the
+    boundary, instead of being posted as the agent's reply. Only a turn whose whole text is
+    the banner is one: a reply that mentions a quota, or ends on the banner after saying
+    something, is still what the agent said."""
+
+    # Antigravity's one-line quota banner, in its text and in its terminal pane alike.
+    QUOTA_BANNER: ClassVar[re.Pattern[str]] = re.compile(
+        r"⚠ (?:Third-party|Individual) quota reached\..*"
+    )
+
+    @classmethod
+    def read(cls, text: str) -> AcpReply:
+        if cls.QUOTA_BANNER.fullmatch(text.strip()):
+            return QuotaBannerReply(text)
+        return SpokenReply(text)
+
+    @abstractmethod
+    def done(self) -> tuple[AgentEvent, ...]:
+        """The turn's terminal events for this text."""
+
+
+@dataclass(frozen=True)
+class SpokenReply(AcpReply):
+    text: str
+
+    def done(self) -> tuple[AgentEvent, ...]:
+        return (events.Done(text=self.text, ok=True),)
+
+
+@dataclass(frozen=True)
+class QuotaBannerReply(AcpReply):
+    """The provider refused the request; nothing the agent said, so the turn fails and the
+    message it was answering stays unanswered."""
+
+    text: str
+
+    def done(self) -> tuple[AgentEvent, ...]:
+        return (
+            events.Error(text=self.text),
+            events.Done(text=self.text, ok=False, failure=ModelRequestFailed(self.text)),
+        )
 
 
 class AgentMessageChunkAcpUpdate(AntigravityAcpUpdate, declared_name="agent_message_chunk"):

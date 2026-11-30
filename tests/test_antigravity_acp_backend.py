@@ -1586,3 +1586,48 @@ async def _collect_backend_events(backend, thread, text, delivery):
 
 
 
+
+
+_THIRD_PARTY = ("\n⚠ Third-party quota reached. Please switch to Gemini models or upgrade your "
+                "subscription to increase your limits. Resets in {}.\n")
+_INDIVIDUAL = ("\n⚠ Individual quota reached. Please upgrade your subscription to increase "
+               "your limits. Resets in {}.\n")
+
+
+@pytest.mark.parametrize("text, ok", [
+    # Banners posted as answers on the bus: #model 12841, 12843-12845, 12835-12836, 12638.
+    *((_THIRD_PARTY.format(reset), False) for reset in ("4h58m8s", "4h58m2s", "4h58m1s")),
+    *((_INDIVIDUAL.format(reset), False) for reset in ("133h21m19s", "133h21m4s", "21m2s")),
+    # Real replies that mention the quota (#comms 8365, 8366, 8391, 15193), and two that
+    # only say the words.
+    ("`agy` hit `Individual quota reached. Resets in 9m45s.` and dropped back to `>` "
+     "**without writing any error/end record to `transcript.jsonl`**.", True),
+    ("> hit `Individual quota reached` right after `--wait-log` exits\n"
+     "> mfw quota turned me into a meditating monk on the sidebar", True),
+    ("If a session stays `RUN_STATE_IDLE` after a 5 s grace window or aborts mid-turn on "
+     "`Individual quota reached` (`comms-a`, `nra-forge`), it parses `Resets in XhYmZs`.", True),
+    ("pm-lossless/closure/eval-loop all \"answered\" him with \"⚠ Third-party quota "
+     "reached\". The turn's final text is now decoded at the ACP boundary.", True),
+    ("The Gemini quota reached its daily limit at 13:06, so I switched models.", True),
+    ("No quota reached yet", True),
+    # Something said before the banner is still what the agent said.
+    ("Merged #5208." + _INDIVIDUAL.format("9m45s"), True),
+    ("numbers look clean", True),
+])
+def test_a_quota_banner_ends_the_turn_as_a_failure_not_a_reply(text: str, ok: bool) -> None:
+    """Antigravity writes its provider's quota banner as agent text. In #model on 2026-11-30
+    three agents posted it as their answer to Tristan's message (seq 12843-12845). Only a
+    text that is the banner fails; a reply that mentions the quota is posted."""
+    import os
+    from agent_comms import agent_events as events
+    from agent_comms.execution.antigravity_backend import SettledAcpTurn
+    from agent_comms.execution.process_identity import ProcessIdentity
+    from agent_comms.execution.turn_failure import ModelRequestFailed
+
+    state = AcpTurnStreamState()
+    state.append_text(text)
+    ending = SettledAcpTurn().events(state, ProcessIdentity.capture(os.getpid()))
+    done, = [event for event in ending if isinstance(event, events.Done)]
+    assert done.ok is ok
+    assert isinstance(done.failure, ModelRequestFailed) is (not ok)
+    assert any(isinstance(event, events.Error) for event in ending) is (not ok)

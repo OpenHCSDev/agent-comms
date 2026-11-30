@@ -29,6 +29,7 @@ from agent_comms.agent_backend import (
     TurnInputAcknowledger,
     TurnTranscriptSink,
 )
+from agent_comms.cli_bridges.history import AntigravityAcpSession
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.antigravity_acp import (
     AcpLivePrompt,
@@ -45,6 +46,7 @@ from agent_comms.execution.antigravity_acp_events import (
     ANTIGRAVITY_ACP_EVENT_KINDS,
     AcpConfigKey,
     AcpPromptFrame,
+    AcpReply,
     AcpTurnStreamState,
     AntigravityAcpUpdate,
 )
@@ -54,8 +56,8 @@ from agent_comms.execution.backend_declarations import (
     AntigravitySessionDeclaration,
 )
 from agent_comms.execution.backend_query import TurnInputContent
-from agent_comms.execution.process_identity import ProcessIdentity, ProcessState
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.process_identity import ProcessIdentity, ProcessState
 from agent_comms.execution.runtime_observations import (
     AgentInfo,
     ReportedNativeSessionPath,
@@ -69,7 +71,6 @@ from agent_comms.execution.turn_phase import (
     SilenceEndings,
     TurnPhase,
 )
-from agent_comms.cli_bridges.history import AntigravityAcpSession
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.field_codec import (
@@ -151,7 +152,7 @@ class SettledAcpTurn(AcpTurnEnding):
         return (
             NativePhaseChanged(SettlingStatsPhase(), identity),
             events.StreamSettled(),
-            events.Done(text=state.full_text, ok=True),
+            *AcpReply.read(state.full_text).done(),
         )
 
 
