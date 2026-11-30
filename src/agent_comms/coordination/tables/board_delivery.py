@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
+import time
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -13,12 +15,60 @@ from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import CoordinationBeginUnavailable
 from agent_comms.coordination.schema import CoordinatorRow
 from agent_comms.coordination.session import CoordinationSession
+from agent_comms.nominal.field_codec import MalformedRecord
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
 from agent_comms.storage.typed_table import Column, WithoutRowid
 from agent_comms.task_attachments.team_pings import TeamUpdate
 from agent_comms_hooks.board import BoardEntry, SessionBoard
+
+
+class ObservedBoard(ABC):
+    """The board a verb's reply will carry, read before the verb acts, so nothing the read
+    raises reports a verb that landed as one that failed."""
+
+    @abstractmethod
+    def lines(self) -> tuple[str, ...]: ...
+
+
+class NoObservedBoard(ObservedBoard):
+    def lines(self) -> tuple[str, ...]:
+        return ()
+
+
+@dataclass(frozen=True)
+class UnreadableBoard(ObservedBoard):
+    """A stored row this runtime cannot decode. A verb does not depend on the board, so it
+    still acts, and its reply says what the board could not."""
+
+    refusal: MalformedRecord
+
+    def lines(self) -> tuple[str, ...]:
+        return (f"BOARD UNREADABLE, your open rows are not shown: {self.refusal}",)
+
+
+@dataclass(frozen=True)
+class ReaderObservedBoard(ObservedBoard):
+    """One reader's retained packets; which rows are still open is asked when they print, so a
+    row the verb itself cleared is not printed on its own reply."""
+
+    comms: BusContext
+    reader: ThreadIncarnation
+    packets: tuple[TeamUpdate, ...]
+
+    @classmethod
+    def read(cls, comms: BusContext, reader: ThreadIncarnation) -> ObservedBoard:
+        try:
+            return cls(comms, reader, TeamUpdate.latest(comms, reader))
+        except MalformedRecord as refusal:
+            return UnreadableBoard(refusal)
+
+    def lines(self) -> tuple[str, ...]:
+        entries = tuple(entry for packet in self.packets
+                        for entry in packet.reader_board(self.comms, self.reader.name))
+        return ReaderBoardDelivery.deliver(
+            self.comms.root, self.reader, entries, time.time()).lines
 
 
 @dataclass(frozen=True)

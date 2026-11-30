@@ -13,6 +13,7 @@ from typing import ClassVar, NoReturn, Self, cast
 from pydantic import JsonValue
 
 from agent_comms.bus_context import BusContext
+from agent_comms.coordination.tables.board_delivery import NoObservedBoard, ObservedBoard
 from agent_comms.execution.async_retirement import AsyncWork
 from agent_comms.execution.child_process import ReadWork
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -220,9 +221,10 @@ class ServedRequest[Caller: ToolCaller = ToolCaller, Result: ToolResult = ToolRe
         self, comms: BusContext, caller: ToolCaller,
     ) -> tuple[dict[str, JsonValue], tuple[str, ...], str]:
         """Execute once and return (structured_reply, board_lines, compact_text)."""
+        board = self.board(comms, caller)
         applied = self._applied(comms, caller)
         reply = self.reply(applied.to_wire(), caller)
-        return reply, self.board(comms, caller), applied.compact_text()
+        return reply, board.lines(), applied.compact_text()
 
     def started_in_background(self, comms: BusContext, caller: ToolCaller) -> BackgroundRunStarted:
         """Detach the apply as a background run: its result is the run's output, and the
@@ -235,8 +237,8 @@ class ServedRequest[Caller: ToolCaller = ToolCaller, Result: ToolResult = ToolRe
             store.log_directory, owner, self.declared_name,
             partial(caller.invoke, cast(ServedRequest, self), comms)))
 
-    def board(self, comms: BusContext, caller: ToolCaller) -> tuple[str, ...]:
-        """The new board rows naming the caller of this verb, carried beside its reply: the
+    def board(self, comms: BusContext, caller: ToolCaller) -> ObservedBoard:
+        """The board naming the caller of this verb, whose new rows its reply carries: the
         reply itself stays the tool's declared result, which remote readers decode."""
         return caller.board(comms)
 
@@ -347,9 +349,9 @@ class ReadTool[Result: ToolResult = ToolResult](
     def require_read_only(self) -> None:
         """The declared read capability controls access, independently of MCP hints."""
 
-    def board(self, comms: BusContext, caller: ToolCaller) -> tuple[str, ...]:
+    def board(self, comms: BusContext, caller: ToolCaller) -> ObservedBoard:
         """A read is not a verb: it carries what it read, and the board stays in comms_board."""
-        return ()
+        return NoObservedBoard()
 
     @classmethod
     def require_entry_open(cls, root: Path) -> None:
