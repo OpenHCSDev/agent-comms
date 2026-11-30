@@ -58,7 +58,7 @@ from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_settings import CliTransportMode
 from agent_comms.transport.request import CoreAccess, ToolRequest
-from agent_comms.transport.tool_caller import HumanCaller
+from agent_comms.transport.tool_caller import ToolCaller
 from agent_comms.transport.tool_request import ServedRequest
 from agent_comms.transport.tool_result import ToolResult
 
@@ -356,10 +356,13 @@ class CommsZMQServer(ZMQServer):
         tool_payload: dict[str, JsonValue],
         caller_thread: str,
     ) -> dict[str, object]:
+        """A socket says who is calling but proves nothing, so the call runs as the thread it
+        names (or as no thread), never as the owner: an owner-only tool is refused here."""
         request = FieldCodec.decode(ToolRequest, tool_payload)
         tool_name = type(request).declared_name
         try:
-            result = ServedRequest.serving(request).apply_without_thread(self.comms, HumanCaller())
+            result = ToolCaller.from_actor(caller_thread).invoke(
+                ServedRequest.serving(request), self.comms)
         except Exception as error:
             self.publish_event(
                 ToolExecutedEvent(

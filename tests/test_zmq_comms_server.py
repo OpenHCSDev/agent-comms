@@ -12,6 +12,8 @@ from zmqruntime import EndpointStartupStatus, TransportMode
 
 from agent_comms.registry.agent_settings_wire import ScopedSettingsProjection
 from agent_comms.registry.thread_settings import CliTransportMode
+from agent_comms.transport.served_tools.served import ServedRequest
+from agent_comms.transport.tool_caller import HumanCaller
 from agent_comms.transport.tools.sidebar import (
     CommsAgentSettingsTool,
     CommsSetAgentSettingsTool,
@@ -121,20 +123,20 @@ def test_zmq_comms_server_unified_cli_core_access_and_live_events(
         heartbeated = client.heartbeat_cli("claude-cli-1", pid=4242)
         assert heartbeated.connected_clis == ("claude-cli-1",)
 
-        # 4. CoreAccess.call executes real ToolRequests over ZMQ and broadcasts ToolExecutedEvent.
-        updated = client.call(
-            CommsSetAgentSettingsTool(
-                scope="project::agent-comms",
-                values={"cli_inbox.transport": cli_mode.value, "thread.thinking_level": "low"},
-            )
-        )
-        assert isinstance(updated, ScopedSettingsProjection)
-        assert updated.resolved["thread.thinking_level"].value == "low"
-        assert updated.resolved["cli_inbox.transport"].value == cli_mode.value
+        # 4. The socket names its caller but proves nothing, so a CLI's call runs as its own
+        # thread: an owner-only edit is refused, and a read sees what the owner set.
+        settings = {"cli_inbox.transport": cli_mode.value, "thread.thinking_level": "low"}
+        with pytest.raises(RuntimeError, match="human"):
+            client.call(CommsSetAgentSettingsTool(scope="project::agent-comms", values=settings))
+        ServedRequest.serving(
+            CommsSetAgentSettingsTool(scope="project::agent-comms", values=settings)
+        ).apply(comms, HumanCaller())
 
         read_back = client.call(
             CommsAgentSettingsTool(scope="project::agent-comms::thread::claude-cli-1")
         )
+        assert isinstance(read_back, ScopedSettingsProjection)
+        assert read_back.resolved["thread.thinking_level"].value == "low"
         assert read_back.resolved["cli_inbox.transport"].value == cli_mode.value
 
         # 5. Detach clears connected CLI and emits CliDetachedEvent.
@@ -156,7 +158,7 @@ def test_zmq_comms_server_unified_cli_core_access_and_live_events(
         assert any(
             isinstance(ev, ToolExecutedEvent)
             and ev.tool_name == "comms_set_agent_settings"
-            and ev.ok
+            and not ev.ok
             for ev in events
         )
         assert any(
