@@ -20,7 +20,7 @@ from agent_comms.planning.goals import (
 )
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import Thread
-from agent_comms.ui_model.observation import ReadRefused, UnreadableHistory
+from agent_comms.ui_model.observation import ReadRefused, ServiceResult, UnreadableHistory
 from agent_comms.ui_model.unread import (
     CappedReplyUnread,
     EmptyCappedReplyUnread,
@@ -119,3 +119,13 @@ def test_a_changed_draft_keeps_retry_semantics_across_the_observation_wire() -> 
     assert isinstance(received, ReadAgain)
     assert isinstance(received, DeferredRead)
     assert received.args == sent.args
+
+
+def test_a_union_reports_the_refusal_of_the_member_a_record_names():
+    """A record names its member: the union reports why that member refused it, never the
+    first alternative's 'is not a member' (the phone's log on 2026-11-30 said only that)."""
+    with pytest.raises(MalformedRecord) as refused:
+        FieldCodec.decode(ServiceResult, {"kind": "sidebar_observed", "request_id": 1})
+
+    reason = str(refused.value)
+    assert "Missing required fields for SidebarObserved" in reason and "not a member" not in reason
