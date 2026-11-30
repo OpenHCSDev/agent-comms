@@ -3,6 +3,7 @@ background runs it started, listed under it and never at the top of a channel.""
 
 from __future__ import annotations
 
+import threading
 from dataclasses import replace
 
 import pytest
@@ -13,8 +14,15 @@ from agent_comms.messaging.channel_targets import CommandTarget, PersonalChannel
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import SubagentThread
-from agent_comms.transport.background_runs import BackgroundRunStore, ShellRun
+from agent_comms.transport.background_runs import (
+    BackgroundRunStore,
+    EndedState,
+    ExitedOutcome,
+    ShellRun,
+)
 from agent_comms.transport.served_tools.served import ServedCommsThreadBranchTool
+from agent_comms.transport.tool_caller import ActsForTeam
+from agent_comms.transport.tools.background import CommsRunBackgroundTool
 from agent_comms.transport.tools.sidebar import BackgroundRuns, ThreadBranch
 from agent_comms.ui_model.sidebar import SidebarModel
 
@@ -71,7 +79,6 @@ def test_a_threads_own_channel_holds_it_and_its_subagents_and_goes_with_it(wired
 
 def test_a_long_lived_threads_ended_runs_are_its_newest_few_and_their_count(wired: Comms) -> None:
 
-    from agent_comms.transport.background_runs import EndedState, ExitedOutcome
 
     store = BackgroundRunStore.of(wired)
     owner = wired.registry.require("PR111").incarnation
@@ -90,16 +97,16 @@ def test_a_long_lived_threads_ended_runs_are_its_newest_few_and_their_count(wire
         float(started) for started in reversed(range(2, total))]
 
 
+class ConnectorCaller(ActsForTeam):
+    """A connector client acting for PR111, with no transcript bridge of its own."""
+
+    def authority(self, comms: Comms):
+        return comms.registry.require("PR111")
+
+
 def test_a_run_a_connector_caller_starts_moves_its_threads_activity(wired: Comms) -> None:
     """A connector client's background call has no transcript bridge reporting activity after
     it, so the run's own write moves what a thread's branch is re-read on."""
-    from agent_comms.transport.tool_caller import ActsForTeam
-    from agent_comms.transport.tools.background import CommsRunBackgroundTool
-
-    class ConnectorCaller(ActsForTeam):
-        def authority(self, comms: Comms):
-            return comms.registry.require("PR111")
-
     before = wired.views.revision().activity
     started = CommsRunBackgroundTool(thread="PR111", command="true").apply(
         wired, ConnectorCaller("PR111"))
@@ -108,6 +115,9 @@ def test_a_run_a_connector_caller_starts_moves_its_threads_activity(wired: Comms
     runs = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None).background_runs
     assert after_start != before
     assert [run.run_id for run in (*runs.live, *runs.ended)] == [started.run_id]
+    for watcher in threading.enumerate():
+        if watcher.name == f"background-{started.run_id}":
+            watcher.join(10)  # its end writes to this test's bus, which teardown deletes
 
 
 def test_a_post_to_a_threads_own_channel_is_unread_there_and_its_page_reads_it(
