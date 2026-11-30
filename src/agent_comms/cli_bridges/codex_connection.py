@@ -23,7 +23,8 @@ from agent_comms.cli_bridges.codex_protocol import (
     ReadRateLimits,
     Request,
     RequestParams,
-    RpcNotification,
+    CodexReply,
+    RpcIncoming,
     RpcReply,
     RpcReplyTarget,
 )
@@ -40,7 +41,7 @@ class CodexConnection(RpcReplyTarget):
     def __init__(self, socket: aiohttp.ClientWebSocketResponse) -> None:
         self.socket = socket
         self.sequence = 0
-        self.pending: deque[RpcNotification] = deque()
+        self.pending: deque[RpcIncoming] = deque()
         self.answers: dict[int, asyncio.Future[JsonValue]] = {}
         self.initialized: InitializeResponse
 
@@ -71,12 +72,18 @@ class CodexConnection(RpcReplyTarget):
             del self.answers[request.id]
             future.cancel()
 
-    async def notifications(self) -> AsyncIterator[RpcNotification]:
+    async def incoming(self) -> AsyncIterator[RpcIncoming]:
+        """What Codex sends unasked, in order: its notifications and its requests."""
         while True:
             if self.pending:
                 yield self.pending.popleft()
                 continue
             (await self.receive()).route(self)
+
+    async def respond(self, reply: CodexReply) -> None:
+        """Answer one of Codex's requests; no reply sends nothing."""
+        if (sent := reply.sent()) is not None:
+            await self.socket.send_str(sent)
 
     @classmethod
     @asynccontextmanager

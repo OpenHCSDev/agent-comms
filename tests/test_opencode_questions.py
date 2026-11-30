@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import threading
 
 import aiohttp
 import pytest
@@ -16,8 +15,7 @@ from agent_comms.cli_bridges.opencode_protocol import OpenCodeEvent, OpenCodeRep
 from agent_comms.comms import Comms
 from agent_comms.execution.questions import FilledAnswer, PermissionOptionId, SelectedAnswer
 from agent_comms.transport.asked_questions import AskedQuestions
-from agent_comms.transport.served_tools.served import ServedCommsAnswerQuestionTool
-from agent_comms.transport.tool_caller import HumanCaller
+from asked_person_fixture import answer_when_asked, until_asked
 
 SESSION = "ses_1"
 
@@ -57,29 +55,10 @@ def questions_on_bus(wired: Comms, connection: Connection, bridge: Bridge | None
                           connection.post, (bridge or Bridge()).report_failure)
 
 
-async def until_asked(wired: Comms) -> None:
-    thread = wired.registry.require("PR111").incarnation
-    for _ in range(200):
-        if AskedQuestions(wired).open_for(thread):
-            return
-        await asyncio.sleep(0.02)
-
 
 def event(kind: str, **properties) -> str:
     return json.dumps({"id": "evt", "type": kind, "properties": {"sessionID": SESSION, **properties}})
 
-
-def answer_when_asked(wired: Comms, answer) -> None:
-    """The person, answering the first open question as soon as it is on the bus."""
-    def answer_it() -> None:
-        thread = wired.registry.require("PR111").incarnation
-        for _ in range(200):
-            if open_ := AskedQuestions(wired).open_for(thread):
-                ServedCommsAnswerQuestionTool(
-                    question_id=open_[0].question_id, answer=answer).apply(wired, HumanCaller())
-                return
-            threading.Event().wait(0.02)
-    threading.Thread(target=answer_it, daemon=True).start()
 
 
 async def asked(wired: Comms, payload: str) -> Connection:

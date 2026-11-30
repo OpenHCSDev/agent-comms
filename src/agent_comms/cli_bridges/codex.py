@@ -29,6 +29,8 @@ from agent_comms.cli_bridges.codex_protocol import (
     ToolOutput,
 )
 from agent_comms.cli_bridges.delivery_outcome import AcceptedOutcome, Outcome
+from agent_comms.cli_bridges.harness_questions import QuestionsOnBus
+from agent_comms.transport.asked_questions import AskedQuestions
 from agent_comms.cli_bridges.history import CodexHistory, HarnessAddress, OnlineHistory
 from agent_comms.cli_bridges.runtime_updates import (
     EarlierPublishedPage,
@@ -125,10 +127,12 @@ class CodexBridge(CodexAppServer, DirectDeliveryBridge[CodexOptions]):
         async with CodexConnection.open(self.socket) as codex:
             async for update in self.seen(codex):
                 yield update
-            stream = ItemStream(self.thread)
-            async for notification in codex.notifications():
-                if (update := stream.receive(notification)) is not None:
-                    yield update
+            async with QuestionsOnBus(AskedQuestions(self.comms), partial(self.binding.recipient, self.comms),
+                                      codex.respond, self.report_failure) as questions:
+                stream = ItemStream(self.thread, questions)
+                async for message in codex.incoming():
+                    if (update := message.received(stream)) is not None:
+                        yield update
 
     async def earlier(self, request: EarlierItems) -> None:
         transcript = await asyncio.to_thread(self.comms.transcripts.external, self.binding.bus)

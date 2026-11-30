@@ -31,7 +31,6 @@ from agent_comms.cli_bridges.runtime_updates import (
     DraftAccumulator,
     FailedTurn,
     FinishedTurn,
-    HiddenItem,
     PageItem,
     ParagraphDraft,
     PresentableDraft,
@@ -330,9 +329,9 @@ class RpcError(WireModel):
 
 
 class RpcReplyTarget(ABC):
-    """Match replies and retain notifications on their existing connection."""
+    """Match replies and retain what Codex sends unasked on their existing connection."""
 
-    pending: deque[RpcNotification]
+    pending: deque[RpcIncoming]
 
     @abstractmethod
     def answer(self, request_id: int) -> Future[JsonValue]: ...
@@ -496,7 +495,7 @@ class AskedInput(WireModel):
     id: str
     question: str
     header: str = ''
-    options: tuple[AskedOption, ...] | None = None
+    options: list[AskedOption] | None = None
 
     def field(self) -> FormField:
         """A choice among its options, or written text when it offers none."""
@@ -510,7 +509,7 @@ class InputRequest(CodexAsk, declared_name='item/tool/requestUserInput'):
     """Codex's question tool: one form field per question, answered under its id."""
 
     kind: ClassVar[str] = 'codex.question'
-    questions: tuple[AskedInput, ...]
+    questions: list[AskedInput]
 
     def question(self) -> Question:
         return FormQuestion(message='Codex is asking', fields=tuple(item.field() for item in self.questions))
