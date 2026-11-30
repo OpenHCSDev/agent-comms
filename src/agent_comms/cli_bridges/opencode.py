@@ -5,8 +5,10 @@ import argparse
 import asyncio
 import os
 import sqlite3
+from collections.abc import Collection, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from itertools import chain
 from pathlib import Path
 from typing import AsyncIterator, ClassVar, Self
 from urllib.parse import quote
@@ -31,14 +33,15 @@ from agent_comms.cli_bridges.opencode_protocol import (
     Toast,
 )
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate
+from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.cli_bridges.shared import (
     CliBridge,
+    DirectDeliveryBridge,
     GivenBinding,
     GivenThread,
     Options,
     SessionBinding,
     SuppliedSession,
-    DirectDeliveryBridge,
     TranscriptBridge,
     Watch,
     run_bridge,
@@ -48,6 +51,7 @@ from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.send_result import SendResult
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.threads import Thread
 
 
 async def event_payloads(response: aiohttp.ClientResponse) -> AsyncIterator[str]:
@@ -79,11 +83,28 @@ class OpenCodeOptions(Options):
 
 @dataclass(frozen=True)
 class AttachedBinding(GivenBinding):
-    """The selected native session supplies its bus name unless one was given."""
+    """The selected native session supplies its bus name unless one was given: the thread it is
+    already enrolled to, else the picked thread whose tmux session this process runs in while
+    nothing reads that thread, else its own `opencode-<session>`. A session enrolled to a
+    picked thread is that thread's only inside its tmux session, so reopened elsewhere it is
+    its own again."""
+
+    @staticmethod
+    def bus_thread(threads: Mapping[str, Thread], read: Collection[str], session: str,
+                   enrolled: Iterable[str], pid: int) -> str:
+        own = (name for name in enrolled
+               if name in threads and threads[name].model.holds_session(name, pid, name in read))
+        picked = (name for name, thread in threads.items()
+                  if thread.model.takes_session(name, pid, name in read))
+        return next(chain(own, picked), f'opencode-{session}')
 
     @classmethod
     def from_arguments(cls, arguments: CliArguments, bridge: type[CliBridge]) -> Self:
-        arguments.binding_thread = GivenThread(f'opencode-{arguments.binding_session.session}')
+        session = arguments.binding_session.session
+        snapshot = wire(arguments.root).registry.snapshot()
+        arguments.binding_thread = GivenThread(cls.bus_thread(
+            snapshot.threads, frozenset(snapshot.claimed_readers(snapshot.threads)), session,
+            (record.bus for record in WatchClaim(session).bindings()), arguments.pid))
         return super().from_arguments(arguments, bridge)
 
 

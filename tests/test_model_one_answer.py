@@ -8,10 +8,11 @@ import pytest
 
 from agent_comms.cli_verbs.new import NewThreadCliCommand
 from agent_comms.cli_verbs.target_fields import TargetField
-from agent_comms.execution.acp import CommsAgent
 from agent_comms.config_options import CatalogChoice, ModelConfigOption
+from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.native_arguments import NativeArguments
 from agent_comms.execution.runtime_observations import NativeMetadataObservation
+from agent_comms.installer.harness_install import OpenCodeHarness
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_configuration import ThreadConfiguration
@@ -146,6 +147,8 @@ async def test_menu_reports_the_model_the_runtime_runs(tmp_path, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_menu_offers_the_catalog_when_the_running_model_left_it(tmp_path, monkeypatch):
+    # The host's OpenCode would add its live list to the menu; this test has none.
+    monkeypatch.setattr(OpenCodeHarness, "found", classmethod(lambda cls: False))
     monkeypatch.setenv("AGENT_COMMS_AGENT_MODELS", "test/one,test/two")
     comms = installed_comms(tmp_path / "w")
     owner = CommsAgent(comms, auto_wake=False)

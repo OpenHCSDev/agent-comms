@@ -6,6 +6,7 @@ runtime publication links and configures it, and install registers its bus threa
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import pkgutil
@@ -13,6 +14,7 @@ import shutil
 import subprocess
 import sys
 from abc import abstractmethod
+from collections.abc import Iterator
 from dataclasses import dataclass
 from importlib import import_module
 from importlib.metadata import EntryPoints, entry_points
@@ -20,8 +22,8 @@ from importlib.resources import files
 from pathlib import Path
 from typing import ClassVar, Self
 
-import agent_comms_hooks
 import agent_comms.cli_bridges
+import agent_comms_hooks
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_process import Platform, ResidentManager
 from agent_comms.host_services import SystemdUserService
@@ -31,6 +33,8 @@ from agent_comms.nominal.field_codec import ScratchName
 from agent_comms_hooks import ClaudeHookProgram
 from agent_comms_hooks.antigravity import (
     ANTIGRAVITY_HOOK_NAME,
+)
+from agent_comms_hooks.antigravity import (
     hook_entry as antigravity_hook_entry,
 )
 
@@ -83,30 +87,6 @@ class Harness(DeclaredFamily, affix="Harness"):
 
     # External threads install registers for this harness; a harness that registers itself has none.
     bus_threads: ClassVar[tuple[str, ...]] = ()
-
-    # The models a session of this harness is started on from the model picker, as
-    # (model id, label). A harness that names none is attached to by hand, never started.
-    models: ClassVar[tuple[tuple[str, str], ...]] = ()
-
-    @classmethod
-    def require_startable(cls) -> None:
-        """Refuse, before a pick changes anything, a start this machine cannot make."""
-        raise RelationViolationError(
-            f"{cls.declared_name} sessions are attached by hand; none is started from the picker.")
-
-    @classmethod
-    def start(cls, thread: str, model: str, worktree: Path) -> None:
-        """Start a session of this harness on ``model`` in ``worktree``, told to connect as
-        ``thread``; a session already running for ``thread`` is kept.
-
-        Runs only when the owner picks this harness's model; a decode, a probe or a restart
-        never starts a session, because a session spends the owner's usage."""
-        cls.require_startable()
-
-    @classmethod
-    def stop(cls, thread: str) -> None:
-        """Stop the session this harness started for ``thread``; a hand-attached one is the
-        person's to end."""
 
     @classmethod
     def found(cls) -> bool:
@@ -187,22 +167,35 @@ class ConnectorClientHarness(InstalledHarness):
     def register_connector(self, url: str, token: str) -> None: ...
 
 
-@dataclass(frozen=True)
-class ClaudeCodeHarness(ConnectorClientHarness):
-    """Claude Code reads the bus through a Monitor on `agent-comms-claude-bridge watch`;
-    no config holds it."""
+class TmuxStartedHarness(InstalledHarness):
+    """A harness the owner's model pick starts: a detached tmux session named for its thread,
+    in the thread's worktree. Only the owner's pick starts one, because a session spends the
+    owner's usage; a decode, a probe or a restart never does."""
 
-    executable: ClassVar[str] = "claude"
-    skills_dir: ClassVar[str] = ".claude/skills"
-    bus_threads: ClassVar[tuple[str, ...]] = ("claude-code",)
-    models: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("opus", "Claude Opus (Claude Code)"),
-        ("sonnet", "Claude Sonnet (Claude Code)"),
-        ("haiku", "Claude Haiku (Claude Code)"),
-    )
+    title: ClassVar[str]
 
     # The tmux command its sessions run under; a test points it at a private server.
     tmux: ClassVar[tuple[str, ...]] = ("tmux",)
+
+    @classmethod
+    def declared_models(cls) -> tuple[tuple[str, str], ...]:
+        """The models this harness declares, as (model id, label): offered everywhere a model
+        is listed, without asking the harness anything."""
+        return ()
+
+    @classmethod
+    async def offered_models(cls) -> tuple[tuple[str, str], ...]:
+        """The models a pick can start a session on now; the menu asks when it opens."""
+        return cls.declared_models()
+
+    @classmethod
+    def model_label(cls, model: str) -> str:
+        return dict(cls.declared_models()).get(model, model)
+
+    @classmethod
+    @abstractmethod
+    def launch(cls, thread: str, model: str) -> tuple[str, ...]:
+        """The command a session for ``thread`` runs on ``model``."""
 
     @staticmethod
     def session(thread: str) -> str:
@@ -216,14 +209,16 @@ class ClaudeCodeHarness(ConnectorClientHarness):
 
     @classmethod
     def require_startable(cls) -> None:
+        """Refuse, before a pick changes anything, a start this machine cannot make."""
+        program = cls.launch("thread", "model")[0]
         if not shutil.which(cls.tmux[0]):
-            raise RelationViolationError("Starting Claude Code from the picker needs tmux on the bus host.")
-        if not cls.bin("claude-comms").exists():
-            raise RelationViolationError(f"{cls.bin('claude-comms')} is missing; reinstall agent-comms.")
+            raise RelationViolationError(f"Starting {cls.title} from the picker needs tmux on the bus host.")
+        if not shutil.which(program):
+            raise RelationViolationError(f"{program} is missing; reinstall agent-comms.")
         if not cls.found():
             raise RelationViolationError(
-                "Claude Code (`claude`) is not on the bus host's PATH, so a started session would "
-                "exit at once; install it or add it to the agent-comms service's PATH.")
+                f"{cls.title} (`{cls.executable}`) is not on the bus host's PATH, so a started "
+                "session would exit at once; install it or add it to the agent-comms service's PATH.")
 
     @classmethod
     def running(cls, thread: str) -> bool:
@@ -231,27 +226,66 @@ class ClaudeCodeHarness(ConnectorClientHarness):
             (*cls.tmux, "has-session", "-t", cls.target(thread)), capture_output=True).returncode == 0
 
     @classmethod
+    def runs_process(cls, thread: str, pid: int) -> bool:
+        """Whether process ``pid`` runs in ``thread``'s tmux session: one of its panes, or a
+        child of one, as a harness installed behind a wrapper that does not exec is. Which of
+        those processes is the thread's is the reader's to decide (``takes_session``)."""
+        panes = subprocess.run((*cls.tmux, "list-panes", "-s", "-t", cls.target(thread), "-F", "#{pane_pid}"),
+                               capture_output=True, text=True)
+        return not panes.returncode and not set(panes.stdout.split()).isdisjoint(map(str, cls.lineage(pid)))
+
+    @staticmethod
+    def lineage(pid: int) -> Iterator[int]:
+        """``pid`` and each of its parents, as /proc on the bus host shows them."""
+        while pid > 1:
+            yield pid
+            try:
+                stat = Path(f"/proc/{pid}/stat").read_text()
+            except FileNotFoundError:
+                return
+            pid = int(stat.rpartition(")")[2].split()[1])
+
+    @classmethod
     def start(cls, thread: str, model: str, worktree: Path) -> None:
-        """A detached tmux session in ``worktree`` running `claude-comms` (the deal in its
-        system prompt), on ``model``, whose first prompt connects it to the bus as ``thread``.
-        A session already running for ``thread`` is kept: picking twice starts one."""
+        """A session already running for ``thread`` is kept: picking twice starts one."""
         cls.require_startable()
         if cls.running(thread):
             return
         launched = subprocess.run(
             (*cls.tmux, "new-session", "-d", "-s", cls.session(thread), "-c", str(worktree),
-             str(cls.bin("claude-comms")), "--model", model, f"connect as {thread}"),
+             *cls.launch(thread, model)),
             capture_output=True, text=True,
         )
         if launched.returncode:
             raise RelationViolationError(
-                f"{thread} is on Claude Code {model}, but its session did not start "
+                f"{thread} is on {cls.title} {model}, but its session did not start "
                 f"({launched.stderr.strip()}); pick it again to retry.")
 
     @classmethod
     def stop(cls, thread: str) -> None:
         if cls.running(thread):
             subprocess.run((*cls.tmux, "kill-session", "-t", cls.target(thread)), check=True)
+
+
+@dataclass(frozen=True)
+class ClaudeCodeHarness(TmuxStartedHarness, ConnectorClientHarness):
+    """Claude Code reads the bus through a Monitor on `agent-comms-claude-bridge watch`;
+    no config holds it."""
+
+    executable: ClassVar[str] = "claude"
+    skills_dir: ClassVar[str] = ".claude/skills"
+    bus_threads: ClassVar[tuple[str, ...]] = ("claude-code",)
+    title: ClassVar[str] = "Claude Code"
+
+    @classmethod
+    def declared_models(cls) -> tuple[tuple[str, str], ...]:
+        return (("opus", "Claude Opus"), ("sonnet", "Claude Sonnet"), ("haiku", "Claude Haiku"))
+
+    @classmethod
+    def launch(cls, thread: str, model: str) -> tuple[str, ...]:
+        """`claude-comms` carries the deal in its system prompt; the first prompt connects it
+        to the bus as ``thread``."""
+        return (str(cls.bin("claude-comms")), "--model", model, f"connect as {thread}")
 
     def connector_registered(self) -> bool:
         return subprocess.run(
@@ -389,12 +423,41 @@ class CodexHarness(InstalledHarness):
 
 
 @dataclass(frozen=True)
-class OpenCodeHarness(InstalledHarness, declared_name="opencode"):
+class OpenCodeHarness(TmuxStartedHarness, declared_name="opencode"):
     """OpenCode loads the TUI plugin, which attaches its session to the bus itself;
     run `opencode-comms`."""
 
     executable: ClassVar[str] = "opencode"
     skills_dir: ClassVar[str] = ".config/opencode/skills"
+    title: ClassVar[str] = "OpenCode"
+
+    # How long the menu waits for `opencode models`, which goes to the network.
+    listing_timeout: ClassVar[float] = 10.0
+
+    @classmethod
+    async def offered_models(cls) -> tuple[tuple[str, str], ...]:
+        """What `opencode models` lists: the list follows the owner's logins, config and the
+        network, so it is read from OpenCode when the menu opens, never declared or cached."""
+        if not cls.found():
+            return ()
+        listing = await asyncio.create_subprocess_exec(
+            cls.executable, "models", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        try:
+            listed, failure = await asyncio.wait_for(listing.communicate(), cls.listing_timeout)
+        except TimeoutError:
+            listing.kill()
+            await listing.wait()
+            raise RelationViolationError(
+                f"`opencode models` gave no list within {cls.listing_timeout:g}s.") from None
+        if listing.returncode:
+            raise RelationViolationError(f"`opencode models` failed: {failure.decode().strip()}")
+        return tuple((model, model) for model in listed.decode().split())
+
+    @classmethod
+    def launch(cls, thread: str, model: str) -> tuple[str, ...]:
+        """The first prompt opens a session, which the plugin's bridge attaches to ``thread``
+        because it runs in ``thread``'s tmux session (``AttachedBinding``)."""
+        return (str(cls.bin("opencode-comms")), "--model", model, "--prompt", f"connect as {thread}")
 
     @property
     def plugin(self) -> Path:

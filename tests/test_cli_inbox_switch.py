@@ -18,11 +18,12 @@ from agent_comms.config_options import (
     ModelConfigOption,
 )
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend, CliInboxRuntime
 from agent_comms.execution.pi_durable_backend import PiDurableBackend
+from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
+from agent_comms.installer.harness_install import OpenCodeHarness
 from agent_comms.pi_counts import ReportedCount
 from agent_comms.pi_native_backend import PiNativeBackend
 from agent_comms.pi_payloads import ModelsData, ReportedModel, ReportedText
@@ -42,8 +43,14 @@ from agent_comms.transport.connector_caller import DirectorCaller, ForkingCaller
 from agent_comms.transport.owner_requests import RetainedOwnerLaunch
 from agent_comms.transport.served_tools.served import (
     ServedCommsCliInboxTool as CommsCliInboxTool,
+)
+from agent_comms.transport.served_tools.served import (
     ServedCommsForkTool as CommsForkTool,
+)
+from agent_comms.transport.served_tools.served import (
     ServedCommsNativeThreadTool as CommsNativeThreadTool,
+)
+from agent_comms.transport.served_tools.served import (
     invoke_tool,
 )
 from agent_comms_hooks import ToolRefusedError
@@ -187,6 +194,8 @@ def test_subagent_refusal_and_delete_cleans_preserved_session(tmp_path: Path) ->
 
 
 def test_models_json_invalidates_catalog_and_surfaces_labels(tmp_path: Path, monkeypatch) -> None:
+    # The host's OpenCode would add its live list to the menu; this test has none.
+    monkeypatch.setattr(OpenCodeHarness, "found", classmethod(lambda cls: False))
     comms = installed_comms(tmp_path / "wire")
     native_dir = tmp_path / "pi-agent"
     native_dir.mkdir()

@@ -107,7 +107,7 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
         return [
             *(await self.owner.models.choices(self.owner, thread.project_path)),
             *(CatalogChoice(name=label, value=model.to_wire(), description=description)
-              for label, model, description in ThreadModelChoices.cli_inbox_catalog()),
+              for label, model, description in await ThreadModelChoices.offered_cli_inbox_catalog()),
         ]
 
     async def apply(
