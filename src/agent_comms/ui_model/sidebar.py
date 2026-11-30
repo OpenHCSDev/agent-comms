@@ -135,7 +135,8 @@ class ChannelRowModel:
             tuple(sorted(channel.tags)),
             UnreadPresentation.for_channel(snapshot, channel.name),
             sum(name in working for name in view.members),
-            tuple(name for name in view.members if name in snapshot.threads),
+            tuple(name for name in view.members
+                  if name in snapshot.threads and not snapshot.threads[name].thread.nesting_parents()),
             frozenset(view.pinned_members),
             channel.order,
         )

@@ -96,6 +96,7 @@ from agent_comms.transport.request import (
     tool_field,
 )
 from agent_comms.transport.runtime_request import RuntimeRequest
+from agent_comms.transport.background_runs import BackgroundRun
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.working_memory.working_memory_labels import ModelLabel
@@ -108,6 +109,17 @@ class SavedManifestRequest[R: ToolResult = ToolResult](ReadRequest[R], declared_
     owner: Annotated[str, *tool_field("Thread whose retained manifest to read")]
     reference: Annotated[ContextManifestReference, *tool_field("The retained manifest")]
     position: Annotated[int, *tool_field("Segment position")]
+
+
+@dataclass(frozen=True, kw_only=True)
+class ThreadBranch(ToolResult):
+    """What one thread heads in the conversation tree, below its own row: the threads working
+    inside its turns and the background runs it started. A view walks these fields; none of
+    them is listed at the top of a channel."""
+
+    thread: str
+    subagents: tuple[Thread, ...]
+    background_runs: tuple[BackgroundRun, ...]
 
 
 @dataclass(frozen=True)
@@ -586,6 +598,15 @@ class CommsThreadPresentationTool(ReadRequest[NotifiedThreadPresentation]):
 
     label = "Thread presentation"
     description = "Read one thread's published presentation."
+    thread: Annotated[str, *tool_field("Thread name")]
+
+
+@dataclass(frozen=True, kw_only=True)
+class CommsThreadBranchTool(ReadRequest[ThreadBranch]):
+    """One thread's branch of the conversation tree."""
+
+    label = "Thread branch"
+    description = "What one thread heads: the subagents in its turns and its background runs."
     thread: Annotated[str, *tool_field("Thread name")]
 
 

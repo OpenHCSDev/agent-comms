@@ -843,6 +843,11 @@ class Thread(
         only an executable role contributes one."""
         return self.role.executor(self)
 
+    def nesting_parents(self) -> tuple[str, ...]:
+        """The threads this one is listed under, inside their branch, instead of at the top
+        of a channel. A session of its own is listed at the top."""
+        return ()
+
     def forks(self) -> tuple[Thread, ...]:
         """The thread when it is a fork working inside its teammate's turn."""
         return ()
@@ -1393,6 +1398,10 @@ class SubagentThread(ExternalThread, declared_name="subagent_execution"):
     def independent_threads(self) -> tuple[Thread, ...]:
         """A genuine in-turn child acts through its parent, not as another session."""
         return ()
+
+    def nesting_parents(self) -> tuple[str, ...]:
+        """A child working inside its parent's turn is listed under that parent."""
+        return self.parent.names()
 
     def join_forking_caller(self, join_child: Callable[[], None]) -> None:
         """An in-turn child stays bound to its spawning parent's grant."""

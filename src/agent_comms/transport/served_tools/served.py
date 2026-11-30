@@ -179,6 +179,7 @@ from agent_comms.transport.tools.commands import (
     VisibleCollaborator,
     WorkBranchList,
 )
+from agent_comms.transport.background_runs import BackgroundRunStore
 from agent_comms.transport.tools.sidebar import (
     ChannelOrderSet,
     CommsCaptureHumanInputTool,
@@ -216,6 +217,7 @@ from agent_comms.transport.tools.sidebar import (
     CommsTargetActionsTool,
     CommsTargetEditTool,
     CommsThreadConfigurationTool,
+    CommsThreadBranchTool,
     CommsThreadPresentationTool,
     CommsThreadRelationshipsTool,
     CommsUserSendTool,
@@ -230,6 +232,7 @@ from agent_comms.transport.tools.sidebar import (
     SavedManifestRequest,
     ServedRoot,
     TargetActionsRead,
+    ThreadBranch,
     ThreadViewMarked,
 )
 from agent_comms.registry.agent_settings import AgentSettings
@@ -480,6 +483,20 @@ class ServedCommsMarkPageReadTool(ScreensArea, HumanToolRequest[PageMarked], Com
     def answered(self, comms: Comms) -> PageMarked:
         comms.views.mark_page_read(self.page, worktree=self.worktree)
         return PageMarked(len(self.page.messages))
+
+
+class ServedCommsThreadBranchTool(ScreensArea, CoreRead[ThreadBranch], CommsThreadBranchTool):
+    """Serving CommsThreadBranchTool."""
+
+    def apply(self, comms: Comms, caller: ToolCaller) -> ThreadBranch:
+        snapshot = comms.registry.snapshot()
+        owner = snapshot.require_active(self.thread)
+        return ThreadBranch(
+            thread=owner.name,
+            subagents=tuple(thread for thread in snapshot.threads.values()
+                            if owner.name in thread.nesting_parents()),
+            background_runs=BackgroundRunStore.of(comms).for_thread(owner.incarnation),
+        )
 
 
 class ServedCommsThreadRelationshipsTool(
