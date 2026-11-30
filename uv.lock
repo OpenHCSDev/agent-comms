@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.14.*"
 
 [[package]]
@@ -1291,8 +1291,8 @@ wheels = [
 
 [[package]]
 name = "python-introspect"
-version = "0.3.0"
-source = { git = "https://github.com/OpenHCSDev/python-introspect?rev=main#f2876b9ee089c65789607284949e11a9f58283fe" }
+version = "0.4.0"
+source = { git = "https://github.com/OpenHCSDev/python-introspect?rev=main#3a5c72ba8d74260f5e15d3d4223f16e685a1d7e6" }
 dependencies = [
     { name = "annotated-types" },
     { name = "metaclass-registry" },
