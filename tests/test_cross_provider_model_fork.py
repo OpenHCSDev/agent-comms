@@ -7,17 +7,21 @@ import threading
 import time
 from pathlib import Path
 
+import pytest
+
 from zmqruntime import TransportMode
 
 from agent_comms.execution.antigravity_backend import AntigravityAcpBackend
 from agent_comms.execution.pi_vocabulary import HighThinkingLevel, LowThinkingLevel
 from agent_comms.execution.session_file import RegistrySessionLocation
+from agent_comms.installer.harness_install import ClaudeCodeHarness
 from agent_comms.pi_native_backend import PiNativeBackend
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import (
     CliInboxSelection,
     CliInboxThreadModel,
     DeclaredModel,
+    HarnessThreadModel,
     ModelSelection,
     UndeclaredModel,
 )
@@ -32,7 +36,7 @@ from agent_comms.registry.threads import (
     NativeThread,
 )
 from agent_comms.transport.served_tools.served import invoke_tool
-from agent_comms.transport.tool_caller import HumanCaller
+from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller
 from agent_comms.transport.tools.commands import CommsModelTool, ModelChanged, NamedSubject
 from agent_comms.transport.zmq_comms_server import (
     CommsZMQClient,
@@ -237,3 +241,74 @@ def test_a_cli_inbox_spelling_decodes_as_its_own_model_choice() -> None:
     assert FieldCodec.decode(ModelChoice, CliInboxSelection.wire_value) == CliInboxModelChoice()
     assert FieldCodec.decode(ModelChoice, "anthropic/claude-opus-4-6") == ChosenModel(
         "anthropic/claude-opus-4-6")
+
+
+
+class RecordedSessions:
+    """Claude Code's tmux sessions as the harness sees them, recorded instead of launched."""
+
+    def __init__(self, monkeypatch) -> None:
+        self.running: dict[str, tuple[str, Path]] = {}
+        self.starts = 0
+        monkeypatch.setattr(ClaudeCodeHarness, "require_startable", classmethod(lambda cls: None))
+        monkeypatch.setattr(ClaudeCodeHarness, "running",
+                            classmethod(lambda cls, thread: thread in self.running))
+        monkeypatch.setattr(ClaudeCodeHarness, "stop",
+                            classmethod(lambda cls, thread: self.running.pop(thread, None)))
+
+        def start(cls, thread: str, model: str, worktree: Path) -> None:
+            if thread not in self.running:
+                self.starts += 1
+                self.running[thread] = (model, worktree)
+        monkeypatch.setattr(ClaudeCodeHarness, "start", classmethod(start))
+
+
+def test_the_owners_pick_of_a_harness_model_starts_one_session_and_leaving_it_stops_it(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    """One inbox: a CLI harness's model is one more pick. The thread keeps its identity on the
+    CLI inbox, records the harness's model, and the harness starts one session as that thread;
+    moving the thread back to a native model stops it."""
+    sessions = RecordedSessions(monkeypatch)
+    comms = installed_comms(tmp_path / "wire")
+    comms.registry.declare(
+        NativeThread("designer", frozenset({"comms"}), Checkout(tmp_path),
+                     model=DeclaredModel("anthropic/claude-sonnet-4-5")),
+        StoppedThreadStatus(),
+    )
+    assert "claude_code:opus" in {choice.value for choice in ModelSelection.provider_catalog_choices()}
+
+    def pick(model: str) -> dict:
+        return invoke_tool(comms, "comms_model", {"thread": "designer", "model": model},
+                           caller=HumanCaller())
+
+    assert pick("claude_code:opus")["thread"] == "designer"
+    moved = comms.registry.require("designer")
+    assert isinstance(moved, ExternalThread)
+    assert moved.model == HarnessThreadModel("claude_code:opus")
+    assert moved.model.harness is ClaudeCodeHarness
+    assert sessions.running == {"designer": ("opus", tmp_path)}
+
+    pick("claude_code:opus")
+    assert sessions.starts == 1
+
+    pick("anthropic/claude-opus-4-6")
+    assert isinstance(comms.registry.require("designer"), NativeThread)
+    assert sessions.running == {}
+
+
+def test_an_agent_cannot_pick_a_harness_model(tmp_path: Path, monkeypatch) -> None:
+    """A session spends the owner's usage, so only the owner's pick starts one: a thread caller
+    holding comms_model is refused before anything changes."""
+    sessions = RecordedSessions(monkeypatch)
+    comms = installed_comms(tmp_path / "wire")
+    native = comms.registry.declare(
+        NativeThread("designer", frozenset({"comms"}), Checkout(tmp_path),
+                     model=DeclaredModel("anthropic/claude-sonnet-4-5")),
+        StoppedThreadStatus(),
+    )
+    with pytest.raises(Exception, match="Only a human UI caller"):
+        invoke_tool(comms, "comms_model", {"thread": "designer", "model": "claude_code:opus"},
+                    caller=ThreadCaller("designer"))
+    assert comms.registry.require("designer") == native
+    assert sessions.starts == 0

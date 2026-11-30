@@ -93,9 +93,12 @@ from agent_comms.registry.thread_model import (
     CliInboxSelection,
     CliInboxThreadModel,
     DeclaredModel,
+    HarnessSelection,
+    HarnessThreadModel,
     ModelSelection,
     NativeModelText,
     ThreadModel,
+    UndeclaredModel,
     UnselectedModel,
 )
 from agent_comms.registry.thread_presentation import (
@@ -275,6 +278,8 @@ class ThreadConfigurationTarget(Protocol):
 
     def switch_to_native(self, name: str) -> NativeThread: ...
 
+    def set_cli_inbox_model(self, original: Thread, model: ThreadModel) -> ExternalThread: ...
+
 
 class AcpModelChanges[Configuration, Command](Protocol):
     def configure_thread(
@@ -284,11 +289,34 @@ class AcpModelChanges[Configuration, Command](Protocol):
     def switch_to_cli_inbox(self, thread: Thread) -> Awaitable[None]: ...
 
 
+class OwnerAuthority(ABC):
+    """What an owner-only effect asks of the request it serves: whether the owner made it."""
+
+    @abstractmethod
+    def require_human(self) -> None: ...
+
+
+class ShellAuthority(OwnerAuthority):
+    """A command line: any agent with a shell runs one, so it never stands for the owner."""
+
+    def require_human(self) -> None:
+        raise RelationViolationError(
+            "A CLI harness session starts only from the owner's pick in the app.")
+
+
 class ModelChoice(NextTurnSetting, SubclassUnion, ModelSelection, affix="Model"):
     @abstractmethod
     def apply_to_thread(
         self, threads: ThreadConfigurationTarget, original: Thread, configuration: NextTurnConfiguration,
     ) -> Thread: ...
+
+    def apply_for(
+        self, authority: OwnerAuthority, threads: ThreadConfigurationTarget,
+        original: Thread, configuration: NextTurnConfiguration,
+    ) -> Thread:
+        """Apply this pick for the request ``authority`` describes; only a pick that starts a
+        session, spending the owner's usage, asks it anything."""
+        return self.apply_to_thread(threads, original, configuration)
 
     @abstractmethod
     async def apply_acp[Configuration, Command](
@@ -358,6 +386,33 @@ class CliInboxModelChoice(CliInboxSelection, ModelChoice):
         set_model: Callable[..., Command],
     ) -> None:
         await owner.switch_to_cli_inbox(thread)
+
+
+class HarnessModelChoice(HarnessSelection, CliInboxModelChoice):
+    """Picking a CLI harness's model: the thread moves onto the CLI inbox (keeping its identity),
+    records the harness's model, and the harness starts a session on it as that thread."""
+
+    __slots__ = ()
+
+    def configured(self, thread: Thread) -> Thread:
+        return replace(thread, model=HarnessThreadModel(self.text))
+
+    def apply_for(
+        self, authority: OwnerAuthority, threads: ThreadConfigurationTarget,
+        original: Thread, configuration: NextTurnConfiguration,
+    ) -> Thread:
+        authority.require_human()
+        self.harness.require_startable()
+        return super().apply_for(authority, threads, original, configuration)
+
+    def apply_to_thread(
+        self, threads: ThreadConfigurationTarget, original: Thread, configuration: NextTurnConfiguration,
+    ) -> Thread:
+        picked = HarnessThreadModel(self.text)
+        original.model.leaves_for(picked, original.name)
+        moved = threads.set_cli_inbox_model(original.apply_cli_inbox(threads), picked)
+        self.harness.start(moved.name, self.model_id, moved.worktree.path)
+        return moved
 
 
 class KeptModel(UnselectedModel, KeptSetting, ModelChoice):
@@ -1204,13 +1259,14 @@ class ExternalThread(Thread):
         return self.backend.is_forkable() and self.external_command_available(command, status)
 
     def catalog_model(self, observed: ThreadModel) -> ThreadModel:
-        return CliInboxThreadModel()
+        return self.model.on_cli_inbox()
 
     def apply_chosen_model(
         self, threads: ThreadConfigurationTarget, configuration: NextTurnConfiguration,
     ) -> Thread:
         if configuration.model.crosses_provider_from(self.model):
             return threads.fork_for_model_switch(self, configuration)
+        self.model.leaves_for(UndeclaredModel(), self.name)
         native = threads.switch_to_native(self.name)
         return threads.set_thread_configuration(native, configuration)
 

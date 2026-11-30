@@ -11,7 +11,11 @@ from agent_comms.cli_verbs.model_context import ModelContextArguments
 from agent_comms.comms import Comms
 from agent_comms.config_options import ConfigOptions
 from agent_comms.registry.thread_model import UndeclaredModel
-from agent_comms.registry.threads import ConfigurableThreadCommand, NextTurnConfiguration
+from agent_comms.registry.threads import (
+    ConfigurableThreadCommand,
+    NextTurnConfiguration,
+    ShellAuthority,
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -42,7 +46,7 @@ class ConfigureCliCommand(
         options = ConfigOptions.for_route(ctx.route)
         asyncio.run(options.validate(candidate))
         self.apply_model_context(options.launch.configuration, candidate.model)
-        updated = self.model.apply_to_thread(ctx.threads, thread, self)
+        updated = self.model.apply_for(ShellAuthority(), ctx.threads, thread, self)
         return ThreadConfiguredResult(
             configured=updated.name,
             model=updated.catalog_model(UndeclaredModel()),

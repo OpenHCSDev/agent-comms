@@ -608,7 +608,7 @@ class ServedCommsModelTool(
         """Change this thread's model or switch execution mode for future turns."""
         thread_name = self.thread.name(caller)
         original = comms.registry.require(thread_name)
-        thread = self.model.apply_to_thread(comms.threads, original, self)
+        thread = self.model.apply_for(caller, comms.threads, original, self)
         return ModelChanged(
             thread=thread.name,
             model=thread.catalog_model(UndeclaredModel()),
