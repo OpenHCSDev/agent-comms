@@ -161,13 +161,6 @@ class CoordinationSession(CoordinationStore, CoordinationSessionOwner):
             raise CoordinationError("native boundary belongs to another coordinator")
         return boundary_type(bus)
 
-    @classmethod
-    def _begin_transaction(cls, connection: sqlite3.Connection) -> None:
-        """Retire existing rollback-journal readers before changing any state."""
-        if connection.in_transaction:
-            raise CoordinationError("nested coordinator transaction is not allowed")
-        connection.execute("BEGIN EXCLUSIVE")
-
     @contextmanager
     def settlement(
         self, boundary: CoordinationCapture = CoordinationCapture(),
