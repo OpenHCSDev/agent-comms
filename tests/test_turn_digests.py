@@ -290,7 +290,7 @@ def test_recorded_claude_transcript_pages_through_tool_without_loss(tmp_path, mo
                         if any(event == AssistantTranscript(
                                 'done', position=event.position,
                                 timestamp=datetime.fromisoformat(final['timestamp']).timestamp(),
-                        ).with_publications(()) for turn in turns.turns for event in turn.events):
+                        ) for turn in turns.turns for event in turn.events):
                             break
         finally:
             task.cancel()

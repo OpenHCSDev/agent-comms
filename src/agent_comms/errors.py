@@ -51,6 +51,11 @@ class UnregisteredThreadError(ToolRefusedError):
     """A reference does not resolve to a registered thread."""
 
 
+class RetiredThreadError(UnregisteredThreadError):
+    """The addressed incarnation was deleted or replaced under its name. Only
+    `ThreadIncarnation.require_current` raises it, so it is never about another thread's name."""
+
+
 class OutsideRegistrySlice(ToolRefusedError):  # noqa: N818 - a refusal, named for its case
     """A name the registry slice was not asked for: it may well be registered, so it is never
     an unregistered thread, and a handler for gone threads never sees it."""

@@ -21,7 +21,6 @@ from typing import ClassVar
 
 from agent_comms.context_store import ContextStore
 from agent_comms.coordination.work import CoordinationWork
-from agent_comms.errors import UnregisteredThreadError
 from agent_comms.execution.owner_lifecycle import OwnerLifecycle
 from agent_comms.execution.transcript_sources import TranscriptSource
 from agent_comms.history_views import HistoryViews
@@ -153,8 +152,7 @@ class Comms(
     def watched_batch(self, name: str, reader: ThreadIncarnation, after: InboxStart) -> InboxPage:
         with Comms.client(self.route) as comms:
             batch = comms.bus.inbox_at(name, comms.registry.snapshot(), after=after)
-            if not reader.current(comms.registry.snapshot()):
-                raise UnregisteredThreadError("Watched thread was removed or replaced")
+            reader.require_current(comms.registry.snapshot())
             return batch
 
     def history_source(self, name: str) -> TranscriptSource:
