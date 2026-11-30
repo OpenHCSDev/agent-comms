@@ -24,6 +24,7 @@ from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.audience_manifest import freeze_audience
 from agent_comms.messaging.bus import Bus, BusSnapshot, ClaimRecord, PrivateRecord
 from agent_comms.messaging.message_reads import RecordBuilder
+from agent_comms.messaging.carried import Carried, CarriesNothing
 from agent_comms.messaging.channel_targets import CommandTarget, NamedTarget
 from agent_comms.messaging.channels import Channel
 from agent_comms.messaging.envelope_claim_transitions import (
@@ -183,7 +184,8 @@ class InitialWrites(Publisher):
     """Publish an initial message and its frozen delivery decisions together."""
 
     def publish_ordinary(self, message: Message, *, origin: InitialOrigin,
-                         destination: NamedTarget) -> BusRecord:
+                         destination: NamedTarget,
+                         carries: Carried = CarriesNothing()) -> BusRecord:
         """Hold the registry/catalog cut; check source conditions in the append transaction."""
         with (
             self.opened_activity() as activity,
@@ -213,6 +215,7 @@ class InitialWrites(Publisher):
                     snapshot=snapshot, original_source=source,
                 )
                 origin.require_source(source, sender, stored.message_id)
+                carries.named(stored.reference)
                 revision = hashlib.sha256(
                     repr((
                         FileRevision.capture(self.registry.store.path),
