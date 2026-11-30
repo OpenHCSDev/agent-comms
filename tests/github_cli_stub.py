@@ -11,6 +11,15 @@ import sys
 from pathlib import Path
 
 
+class Repositories(dict):
+    """GitHub names a repository whatever its letter case; Core writes it lower case."""
+
+    def __missing__(self, name: str) -> dict:
+        if name == name.casefold():
+            raise KeyError(name)
+        return self[name.casefold()]
+
+
 def follow_git(request):
     """The foreign forge's branch head and PR ref follow the actual Git push."""
     for remote in request.get("remotes", ()):
@@ -52,7 +61,7 @@ def main():
             raise FileNotFoundError("The actual gh executable is required for its option declarations.")
         os.execv(executable, [executable, *arguments])
     _held = hold(directory)  # released when this process exits
-    repositories = json.loads((directory / "pull_requests.json").read_text())
+    repositories = Repositories(json.loads((directory / "pull_requests.json").read_text()))
     for repository in repositories.values():
         for request in repository["requests"].values():
             follow_git(request)

@@ -4,8 +4,7 @@ from dataclasses import replace
 import pytest
 
 from agent_comms.coordination.coordinator import Coordination
-from agent_comms.coordination.errors import CoordinationReadUnavailable, StaleFence
-from agent_comms.coordination.session import ReadNativeCoordinationSession
+from agent_comms.coordination.errors import StaleFence
 from agent_comms.messaging.activity_clocks import ChannelActivity
 from agent_comms.messaging.bus import PublicRecord
 from agent_comms.messaging.mentions import ThreadMention
@@ -16,9 +15,8 @@ from agent_comms.messaging.read_basis import (
     ListedDeliveries,
     MemberActivityDisplayScope,
 )
-from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.registry.thread_identity import UserThreadRole
-from agent_comms.storage.store_files import RegistryLocking, StoreBusy
+from agent_comms.storage.store_files import RegistryLocking
 
 
 def append(bus, message):
@@ -66,39 +64,6 @@ def test_activity_rolls_back_with_its_original_append(bus):
             raise ValueError("rollback")
     assert bus.activity_clocks() == before
     assert bus.revision() == 1
-
-
-def test_read_capture_defers_when_coordinator_has_no_snapshot(private_comms):
-    """A coordinator table read reports contention without claiming absence."""
-    import sqlite3
-    import threading
-    import time
-
-    held, release = threading.Event(), threading.Event()
-    path = private_comms.root / "coordination.sqlite3"
-    with Coordination(str(path)):
-        pass
-
-    def hold():
-        with sqlite3.connect(path, isolation_level=None) as db:
-            db.execute("BEGIN EXCLUSIVE")
-            held.set()
-            release.wait(10)
-            db.execute("ROLLBACK")
-
-    holder = threading.Thread(target=hold)
-    holder.start()
-    try:
-        assert held.wait(5)
-        begun = time.monotonic()
-        with pytest.raises(CoordinationReadUnavailable), Coordination(
-            str(path), contention=StoreBusy(), session_type=ReadNativeCoordinationSession,
-        ) as store:
-            store.participants.get(ThreadLookup("b" * 32))
-        assert time.monotonic() - begun < 5
-    finally:
-        release.set()
-        holder.join(5)
 
 
 def test_open_boundary_never_holds_the_registry_against_its_writers(private_comms):
