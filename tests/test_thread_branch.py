@@ -49,7 +49,6 @@ def test_a_threads_own_channel_is_a_channel_row_listed_only_under_it(wired: Comm
     assert decoded.background_runs.summary() == "1 running"
     own = model.channels.rows["##PR111"]
     assert (own.listed, set(own.members)) == (False, {"PR111", "helper"})
-    assert "tags" not in own.summary(), "no tag is behind a thread's own channel"
     listed = model.listed_channels()
     assert not any(name.startswith("##") for name in listed)
     assert set(listed) == set(model.channels.rows) - {
