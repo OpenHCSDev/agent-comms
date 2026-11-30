@@ -11,7 +11,7 @@ from acp.schema import SessionInfoUpdate
 from agent_comms.execution.acp import CommsAgent, CommsClient
 from agent_comms.comms import wire
 from agent_comms.execution.process_identity import ProcessIdentity
-from agent_comms.execution.controller import CancelledOutcome
+from agent_comms.execution.questions import CancelledAnswer, PermissionQuestion
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
@@ -66,8 +66,8 @@ async def test_close_retires_one_real_subscription_and_permission(tmp_path, monk
         for name, proxy in (("alpha", alpha), ("beta", beta)):
             selected[name] = next(socket for socket in owner._runtime.clients[name]
                                   if socket.token == proxy.controller_token)
-            permissions.append(asyncio.create_task(owner._runtime.request_permission(
-                name, selected[name], {"toolCallId": "call"}, [])))
+            permissions.append(asyncio.create_task(owner._runtime.ask(
+                name, selected[name], PermissionQuestion(title="Run?", body="Run it.", call_id="call", options=()))))
         async with asyncio.timeout(5):
             await asyncio.gather(*(event.wait() for event in callbacks.entered.values()))
         router = build_agent_router(client, use_unstable_protocol=client.use_unstable_protocol)
@@ -76,11 +76,11 @@ async def test_close_retires_one_real_subscription_and_permission(tmp_path, monk
         assert result == {}  # SDK normalize_result serializes the official response.
         assert "alpha" not in client.sessions.proxies
         assert client.sessions.proxies["beta"] is beta
-        assert alpha.task.done() and not alpha._permission_tasks and not alpha._requests
+        assert alpha.task.done() and not alpha._question_tasks and not alpha._requests
         assert callbacks.retired == {"alpha"}
         async with asyncio.timeout(5):
             # A permission whose controller closed is answered cancelled, as the server declares.
-            assert await permissions[0] == CancelledOutcome()
+            assert await permissions[0] == CancelledAnswer()
         assert not permissions[1].done()
         assert comms.registry.require("alpha").require_process() == retained_owner
         assert retained_owner.alive() and comms.registry.status("alpha").is_running()

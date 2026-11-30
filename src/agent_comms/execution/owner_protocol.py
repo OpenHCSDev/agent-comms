@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from agent_comms import package_stamp
 from agent_comms.coordination.errors import Refused
+from agent_comms.execution.questions import Question
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
@@ -112,12 +113,11 @@ class OwnerUpdate(OwnerLine):
 
 
 @dataclass(frozen=True, kw_only=True)
-class OwnerPermissionRequest(OwnerLine):
-    """A permission dialog for the attached controller, answered by its id."""
+class OwnerQuestion(OwnerLine):
+    """A question for the person at the attached controller, answered by its id."""
 
     id: str
-    tool_call: Annotated[dict[str, object], WireName("toolCall")]
-    options: list[dict[str, object]]
+    question: Question
 
     async def deliver(self, proxy: RuntimeProxy) -> None:
         proxy.ask(self)
@@ -198,7 +198,7 @@ class ClientLine(SocketLine):
 
     declared_name = None  # a direction, not a line
 
-    def answer(self, client: SocketClient) -> None:
+    def apply_to(self, client: SocketClient) -> None:
         raise MalformedRecord(f"The client sent {self.declared_name} to the owner.")
 
 
