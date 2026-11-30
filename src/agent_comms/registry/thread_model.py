@@ -341,14 +341,15 @@ class ThreadModel(SubclassUnion, ModelSelection, affix="Model"):
         """How a picker shows this model when no catalog row names it."""
         return str(self) or "Default (no override)"
 
-    def holds_session(self, thread: str, pid: int) -> bool:
+    def holds_session(self, thread: str, pid: int, read: bool) -> bool:
         """Whether a harness session enrolled to ``thread`` stays ``thread``'s when it is opened
-        in process ``pid``: a session attached by hand is its thread's wherever it reopens."""
+        in process ``pid`` (``read``: a live reader already holds ``thread``'s inbox): a session
+        attached by hand is its thread's wherever it reopens."""
         return True
 
-    def started_as(self, thread: str, pid: int) -> bool:
-        """Whether process ``pid`` runs the harness session the owner's pick started for
-        ``thread``; only a picked harness model starts one."""
+    def takes_session(self, thread: str, pid: int, read: bool) -> bool:
+        """Whether a session with no thread, opened in process ``pid``, is ``thread``'s; only a
+        picked harness model takes one."""
         return False
 
 
@@ -435,12 +436,15 @@ class HarnessThreadModel(HarnessSelection, CliInboxThreadModel):
     def picker_label(self) -> str:
         return f"{self.harness.model_label(self.model_id)} ({self.harness.title})"
 
-    def holds_session(self, thread: str, pid: int) -> bool:
-        """A session the pick started is ``thread``'s only inside that started process."""
-        return self.started_as(thread, pid)
+    def holds_session(self, thread: str, pid: int, read: bool) -> bool:
+        """A session enrolled to a picked thread is that thread's only inside its tmux session."""
+        return self.takes_session(thread, pid, read)
 
-    def started_as(self, thread: str, pid: int) -> bool:
-        return self.harness.runs_process(thread, pid)
+    def takes_session(self, thread: str, pid: int, read: bool) -> bool:
+        """The first process in ``thread``'s tmux session to attach while nothing reads its
+        inbox: a second OpenCode in a split, or one the agent starts from its own shell, keeps
+        its own thread rather than make two live sessions of one."""
+        return not read and self.harness.runs_process(thread, pid)
 
 
 class UndeclaredModel(UnselectedModel, ThreadModel):

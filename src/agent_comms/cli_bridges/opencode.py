@@ -5,7 +5,7 @@ import argparse
 import asyncio
 import os
 import sqlite3
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from itertools import chain
@@ -84,22 +84,26 @@ class OpenCodeOptions(Options):
 @dataclass(frozen=True)
 class AttachedBinding(GivenBinding):
     """The selected native session supplies its bus name unless one was given: the thread it is
-    already enrolled to, else the thread whose picked OpenCode session this process is, else
-    its own `opencode-<session>`. A session enrolled to a picked thread is that thread's only
-    inside the picked process, so reopened elsewhere it is its own again."""
+    already enrolled to, else the picked thread whose tmux session this process runs in while
+    nothing reads that thread, else its own `opencode-<session>`. A session enrolled to a
+    picked thread is that thread's only inside its tmux session, so reopened elsewhere it is
+    its own again."""
 
     @staticmethod
-    def bus_thread(threads: Mapping[str, Thread], session: str, enrolled: Iterable[str], pid: int) -> str:
+    def bus_thread(threads: Mapping[str, Thread], read: Collection[str], session: str,
+                   enrolled: Iterable[str], pid: int) -> str:
         own = (name for name in enrolled
-               if name in threads and threads[name].model.holds_session(name, pid))
-        picked = (name for name, thread in threads.items() if thread.model.started_as(name, pid))
+               if name in threads and threads[name].model.holds_session(name, pid, name in read))
+        picked = (name for name, thread in threads.items()
+                  if thread.model.takes_session(name, pid, name in read))
         return next(chain(own, picked), f'opencode-{session}')
 
     @classmethod
     def from_arguments(cls, arguments: CliArguments, bridge: type[CliBridge]) -> Self:
         session = arguments.binding_session.session
+        snapshot = wire(arguments.root).registry.snapshot()
         arguments.binding_thread = GivenThread(cls.bus_thread(
-            wire(arguments.root).registry.snapshot().threads, session,
+            snapshot.threads, frozenset(snapshot.claimed_readers(snapshot.threads)), session,
             (record.bus for record in WatchClaim(session).bindings()), arguments.pid))
         return super().from_arguments(arguments, bridge)
 

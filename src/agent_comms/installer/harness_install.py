@@ -227,9 +227,9 @@ class TmuxStartedHarness(InstalledHarness):
 
     @classmethod
     def runs_process(cls, thread: str, pid: int) -> bool:
-        """Whether process ``pid`` runs in ``thread``'s session: it is one of the session's
-        panes, or a child of one when the harness is installed behind a wrapper that does not
-        exec."""
+        """Whether process ``pid`` runs in ``thread``'s tmux session: one of its panes, or a
+        child of one, as a harness installed behind a wrapper that does not exec is. Which of
+        those processes is the thread's is the reader's to decide (``takes_session``)."""
         panes = subprocess.run((*cls.tmux, "list-panes", "-s", "-t", cls.target(thread), "-F", "#{pane_pid}"),
                                capture_output=True, text=True)
         return not panes.returncode and not set(panes.stdout.split()).isdisjoint(map(str, cls.lineage(pid)))
@@ -455,8 +455,8 @@ class OpenCodeHarness(TmuxStartedHarness, declared_name="opencode"):
 
     @classmethod
     def launch(cls, thread: str, model: str) -> tuple[str, ...]:
-        """The first prompt opens a session, which the plugin attaches to ``thread``: the
-        thread on OpenCode in this worktree."""
+        """The first prompt opens a session, which the plugin's bridge attaches to ``thread``
+        because it runs in ``thread``'s tmux session (``AttachedBinding``)."""
         return (str(cls.bin("opencode-comms")), "--model", model, "--prompt", f"connect as {thread}")
 
     @property

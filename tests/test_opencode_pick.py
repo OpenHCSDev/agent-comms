@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import os
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -71,49 +72,77 @@ def test_no_opencode_on_the_host_offers_no_opencode_models(monkeypatch) -> None:
     assert asyncio.run(OpenCodeHarness.offered_models()) == ()
 
 
+def tmux_pids(server: str, *command: str) -> list[int]:
+    return [int(pid) for pid in subprocess.run(("tmux", "-L", server, *command), capture_output=True,
+                                               text=True, check=True).stdout.split()]
+
+
+def child_of(pane: int) -> int:
+    """The pane's forked child, waited for: right after new-session the pane has not forked."""
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        found = subprocess.run(("pgrep", "-P", str(pane)), capture_output=True, text=True).stdout.split()
+        if found:
+            return int(found[0])
+        time.sleep(0.02)
+    raise AssertionError(f"pane {pane} forked no child within 5 s")
+
+
 @pytest.fixture
 def picked_window(tmp_path: Path, monkeypatch):
-    """Thread `planner` on OpenCode, its picked session running under a wrapper shell whose
-    child stands in for OpenCode, on a private tmux server."""
+    """Thread `planner` on OpenCode: its picked tmux session's first pane is a wrapper shell
+    whose child stands in for OpenCode, and a second pane is split into the same window."""
     server = f"comms-test-{tmp_path.name}"
     monkeypatch.setattr(OpenCodeHarness, "tmux", ("tmux", "-L", server))
     try:
         subprocess.run(("tmux", "-L", server, "new-session", "-d", "-s", OpenCodeHarness.session("planner"),
                         "sh", "-c", "sleep 60 & wait"), check=True)
-        pane = int(subprocess.run(
-            ("tmux", "-L", server, "list-panes", "-t", "=comms-planner", "-F", "#{pane_pid}"),
-            capture_output=True, text=True, check=True).stdout)
-        child = int(subprocess.run(("pgrep", "-P", str(pane)), capture_output=True, text=True,
-                                   check=True).stdout.split()[0])
+        pane, = tmux_pids(server, "list-panes", "-t", "=comms-planner", "-F", "#{pane_pid}")
+        child = child_of(pane)
+        subprocess.run(("tmux", "-L", server, "split-window", "-t", "=comms-planner:", "sleep", "60"), check=True)
+        split, = set(tmux_pids(server, "list-panes", "-t", "=comms-planner", "-F", "#{pane_pid}")) - {pane}
         threads = {
             "planner": RegistryThread(HarnessThreadModel("opencode:openai/gpt-5.4")),
             "reviewer": RegistryThread(CliInboxThreadModel()),
         }
-        yield threads, pane, child
+        yield threads, pane, child, split
     finally:
         subprocess.run(("tmux", "-L", server, "kill-server"), capture_output=True)
 
 
-def test_a_new_session_in_the_picked_window_attaches_to_the_picked_thread(picked_window) -> None:
-    threads, pane, child = picked_window
-    assert AttachedBinding.bus_thread(threads, "ses_new", (), pane) == "planner"
+NOTHING_READS: frozenset[str] = frozenset()
+PLANNER_READ = frozenset({"planner"})
+
+
+def test_the_first_opencode_in_the_picked_window_attaches_to_the_picked_thread(picked_window) -> None:
+    threads, pane, child, _split = picked_window
+    assert AttachedBinding.bus_thread(threads, NOTHING_READS, "ses_new", (), pane) == "planner"
     # OpenCode behind a wrapper that does not exec runs as the pane's child.
-    assert AttachedBinding.bus_thread(threads, "ses_new", (), child) == "planner"
+    assert AttachedBinding.bus_thread(threads, NOTHING_READS, "ses_new", (), child) == "planner"
+
+
+def test_a_second_opencode_in_the_picked_window_keeps_its_own_thread(picked_window) -> None:
+    """Once the picked thread's OpenCode reads it, one started from the agent's shell or in a
+    split of the window would make two live sessions of one thread."""
+    threads, _pane, child, split = picked_window
+    assert AttachedBinding.bus_thread(threads, PLANNER_READ, "ses_child", (), child) == "opencode-ses_child"
+    assert AttachedBinding.bus_thread(threads, PLANNER_READ, "ses_split", (), split) == "opencode-ses_split"
 
 
 def test_an_opencode_opened_by_hand_keeps_its_own_thread(picked_window) -> None:
-    threads, _pane, _child = picked_window
-    assert AttachedBinding.bus_thread(threads, "ses_hand", (), os.getpid()) == "opencode-ses_hand"
+    threads, _pane, _child, _split = picked_window
+    assert AttachedBinding.bus_thread(
+        threads, NOTHING_READS, "ses_hand", (), os.getpid()) == "opencode-ses_hand"
 
 
 def test_a_session_that_has_a_thread_keeps_it_in_the_picked_window(picked_window) -> None:
-    threads, pane, _child = picked_window
-    assert AttachedBinding.bus_thread(threads, "ses_old", ("reviewer",), pane) == "reviewer"
+    threads, pane, _child, _split = picked_window
+    assert AttachedBinding.bus_thread(threads, NOTHING_READS, "ses_old", ("reviewer",), pane) == "reviewer"
 
 
 def test_the_picked_threads_session_reopened_elsewhere_is_its_own_again(picked_window) -> None:
-    threads, pane, _child = picked_window
-    assert AttachedBinding.bus_thread(threads, "ses_was_picked", ("planner",), pane) == "planner"
+    threads, pane, _child, _split = picked_window
     assert AttachedBinding.bus_thread(
-        threads, "ses_was_picked", ("planner",), os.getpid()) == "opencode-ses_was_picked"
-
+        threads, NOTHING_READS, "ses_was_picked", ("planner",), pane) == "planner"
+    assert AttachedBinding.bus_thread(
+        threads, NOTHING_READS, "ses_was_picked", ("planner",), os.getpid()) == "opencode-ses_was_picked"
