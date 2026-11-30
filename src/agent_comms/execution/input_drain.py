@@ -90,6 +90,7 @@ from agent_comms.input_attempt import (
 )
 from agent_comms.input_disposition import InputDispositions, InputDocument
 from agent_comms.messaging.bus import Bus
+from agent_comms.messaging.message_reference import NewestUnreadStart
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.read_basis import DisplayBasis
 from agent_comms.messaging.routing import ScheduledTurn
@@ -289,6 +290,42 @@ class InboxWork:
     maintenance_generation: int
 
 
+class InboxHandover(ABC):
+    """How one kind of backend takes its undelivered messages. Whether a drain is owed, and
+    when it has settled, is the session's inbox debt and the same for every backend."""
+
+    @abstractmethod
+    async def drain(self, inputs: InputDrain, session_id: AcpSessionId, root_id: RootId) -> None: ...
+
+    async def behind_execution(
+        self, inputs: InputDrain, session_id: AcpSessionId, root_id: RootId,
+    ) -> None:
+        """A previous execution blocks new input until its stored state changes."""
+
+
+class PrivateHandover(InboxHandover):
+    """Native Pi: the reviewed one-shot reservation and send."""
+
+    async def drain(self, inputs: InputDrain, session_id: AcpSessionId, root_id: RootId) -> None:
+        await inputs.effects._drain_private_nk(session_id, root_id)
+
+
+@dataclass(frozen=True)
+class DirectHandover(InboxHandover):
+    """A direct ACP backend: its messages become this session's scheduled turns."""
+
+    thread: Thread
+
+    async def drain(self, inputs: InputDrain, session_id: AcpSessionId, root_id: RootId) -> None:
+        await inputs._hand_over_direct(session_id, self.thread)
+
+    async def behind_execution(
+        self, inputs: InputDrain, session_id: AcpSessionId, root_id: RootId,
+    ) -> None:
+        """A native execution's pointer says nothing about a direct turn."""
+        await self.drain(inputs, session_id, root_id)
+
+
 @dataclass(frozen=True, slots=True)
 class PrivateObservation(PrivateObservationState):
     """One drain's observation: its message cut, registry entry and own coordination work."""
@@ -303,15 +340,19 @@ class PrivateObservation(PrivateObservationState):
         return (self.source_prefix.require_current(bus) > through
                 and bus.received_after(lookup, through))
 
-    async def drain(self, inputs, session_id: AcpSessionId, root_id: RootId) -> None:
-        await inputs.effects._drain_private_nk(session_id, root_id)
+    async def drain(
+        self, handover: InboxHandover, inputs: InputDrain, session_id: AcpSessionId, root_id: RootId,
+    ) -> None:
+        await handover.drain(inputs, session_id, root_id)
 
 
 class ExecutionWaitingObservation(PrivateObservation):
     """A previous execution blocks new input until its stored state changes."""
 
-    async def drain(self, inputs, session_id: AcpSessionId, root_id: RootId) -> None:
-        """Nothing to hand over until that execution's stored state changes."""
+    async def drain(
+        self, handover: InboxHandover, inputs: InputDrain, session_id: AcpSessionId, root_id: RootId,
+    ) -> None:
+        await handover.behind_execution(inputs, session_id, root_id)
 
 
 class InboxNews(ABC):
@@ -1496,7 +1537,9 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
         async with self.state(session_id).lock:
             await self.drain_owned_inbox(session_id)
 
-    async def _drain_private_if_changed(self, session_id: AcpSessionId, root_id: RootId) -> None:
+    async def _drain_if_changed(
+        self, session_id: AcpSessionId, root_id: RootId, handover: InboxHandover,
+    ) -> None:
         # The caller still validates the current private marker each time. The
         # ordinary loop still synchronizes configuration and schedules goals.
         state = self.state(session_id)
@@ -1507,7 +1550,7 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
             return
         state.inbox = InboxDraining()
         try:
-            await seen.drain(self, session_id, root_id)
+            await seen.drain(handover, self, session_id, root_id)
             await state.inbox.conclude(self, session_id, root_id, seen)
         finally:
             state.inbox = state.inbox.abandoned()
@@ -1519,7 +1562,7 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
 
     async def drain_private_inbox(self, session_id: AcpSessionId) -> None:
         private_root = self.comms.owners.require_private_launch().wire_root_id
-        await self._drain_private_if_changed(session_id, private_root)
+        await self._drain_if_changed(session_id, private_root, PrivateHandover())
         WakeScheduleCheck(session_id=session_id, inputs=self).schedule()
 
     def _partition_direct_inbox(
@@ -1574,7 +1617,8 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
             owner = snapshot.require(thread.name)
             if snapshot.status(owner.name).is_stopped():
                 return ()
-            inbox = self.comms.bus.inbox(owner.name)
+            inbox = self.comms.bus.untaken_at(
+                owner.name, snapshot, after=NewestUnreadStart())
             messages = tuple(sorted(inbox.page.messages, key=lambda item: item.seq))
             if not messages:
                 return ()
@@ -1587,6 +1631,10 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
             await DirectDeliveredInput.deliver_direct(self, session_id, owner, waking)
 
     async def drain_direct_inbox(self, session_id: AcpSessionId, thread: Thread) -> None:
+        root_id = self.comms.owners.require_private_launch().wire_root_id
+        await self._drain_if_changed(session_id, root_id, DirectHandover(thread))
+
+    async def _hand_over_direct(self, session_id: AcpSessionId, thread: Thread) -> None:
         if self.background_wakes_disabled:
             return
         if self.turn_live(session_id):
@@ -1604,7 +1652,8 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
             owner = snapshot.require(thread.name)
             if snapshot.status(owner.name).is_stopped():
                 return ()
-            inbox = self.comms.bus.inbox(owner.name)
+            inbox = self.comms.bus.untaken_at(
+                owner.name, snapshot, after=NewestUnreadStart())
             messages = tuple(sorted(inbox.page.messages, key=lambda item: item.seq))
             if not messages:
                 return ()

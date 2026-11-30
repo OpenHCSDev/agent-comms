@@ -1212,7 +1212,7 @@ async def test_antigravity_acp_waking_dm_survives_restart_before_turn_starts(
     )
     dm = comms.messaging.send("tristan", thread.name, "SURVIVE_RESTART_9852")
     ref = dm.message.reference
-    first_agent.sessions.published[sid] = thread.name
+    first_agent.sessions.publish(sid, thread)
     first_agent.inputs.state(sid).owned_launch = launch
     await first_agent.inputs.drain_direct_inbox(sid, thread)
     assert len(first_agent.inputs.state(sid).pending_turns) == 1
@@ -1268,7 +1268,7 @@ async def test_drain_direct_inbox_skips_stored_not_sent_without_replaying_or_dis
     sid = AcpSessionId(thread.name)
     monkeypatch.setattr(agent.inputs, "ensure_live_drain", lambda *_a, **_kw: None)
     try:
-        agent.sessions.published[sid] = thread.name
+        agent.sessions.publish(sid, thread)
         agent.inputs.state(sid).owned_launch = launch
 
         first = comms.messaging.send("tristan", thread.name, "PRIOR_UNSENT_11150").message

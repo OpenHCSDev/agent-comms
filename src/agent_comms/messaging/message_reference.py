@@ -72,7 +72,7 @@ class InboxStart(SubclassUnion, affix="Start"):
 
     def read_basis(self, reads: ReadLedger, actor: str, snapshot: RegistrySnapshot
                    ) -> tuple[ReadDocument, ReadCursor]:
-        document = reads.read()
+        document = reads.read_shared()
         return document, reads.cursor(actor, snapshot, document=document)
 
     def advanced(self, reference: MessageReference) -> AfterMessageStart:
