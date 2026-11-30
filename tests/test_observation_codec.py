@@ -50,9 +50,9 @@ def test_a_declared_unreadable_history_arrives_equal() -> None:
     assert round_trip(sent, ReadRefused) == sent
 
 
-def test_an_undeclared_error_is_reported_never_rebuilt() -> None:
+def test_an_undeclared_error_is_reported_and_caught_as_its_class() -> None:
     received = round_trip(ReadRefused(6, RouteChangedError("moved"), "trace"), ReadRefused)
-    assert type(received.error) is ReportedError
+    assert isinstance(received.error, ReportedError) and isinstance(received.error, RouteChangedError)
     assert (received.error.kind, received.error.message) == ("agent_comms.errors.RouteChangedError", "moved")
 
 

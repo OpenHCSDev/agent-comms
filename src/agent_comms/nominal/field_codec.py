@@ -4543,15 +4543,17 @@ class _PydanticDecoder(ValueDecoder[object]):
 class ReportedError(Exception):
     """An error raised on the other side of a boundary, reported by its class and message.
     Its arguments are not its constructor's inputs or its whole state, so the original is
-    never rebuilt; a field typed with an error class receives the reported error that also
-    inherits that class (declared beside it), or the decode is refused."""
+    never rebuilt. It inherits the class it reports where this process has that class, so a
+    handler written for the error catches its report; a class that keeps state of its own
+    cannot be stood in for, and its ancestors are inherited instead."""
 
     reports: ClassVar[type[BaseException]] = Exception
     reporting: ClassVar[dict[type[BaseException], type[ReportedError]]] = {}
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)
-        ReportedError.reporting[cls.reports] = cls
+        if "reports" in cls.__dict__:
+            ReportedError.reporting[cls.reports] = cls
 
     @classmethod
     def reporting_for(cls, target: type[BaseException]) -> type[ReportedError]:
@@ -4561,9 +4563,44 @@ class ReportedError(Exception):
             raise MalformedRecord(f"No reported error is declared for {target.__name__}")
         return reporting[target]
 
+    @classmethod
+    def report(cls, kind: str, message: str, target: type[BaseException]) -> ReportedError:
+        reported = cls.reporting_for(target)
+        module, _, name = kind.rpartition(".")
+        # Only a class this process already loaded: a peer's record imports nothing.
+        named = vars(sys.modules[module]).get(name) if module in sys.modules else None
+        if isinstance(named, type) and issubclass(named, Exception):
+            standing = cls.standing_for(named)
+            if issubclass(standing, target):
+                reported = standing
+        return reported(kind, message)
+
+    @classmethod
+    @cache
+    def standing_for(cls, named: type[Exception]) -> type[ReportedError]:
+        """The reported error that is also a ``named``."""
+        ancestors = tuple(dict.fromkeys(cls.stateless(named)))
+        bases = tuple(base for base in ancestors if not any(
+            other is not base and issubclass(other, base) for other in ancestors))
+        return type(f"Reported{named.__name__}", (ReportedError, *bases), {})
+
+    @classmethod
+    def stateless(cls, named: type) -> Iterator[type[Exception]]:
+        if not issubclass(named, Exception):
+            return
+        if isinstance(named.__init__, types.FunctionType) or issubclass(named, DeclaredError):
+            for base in named.__bases__:
+                yield from cls.stateless(base)
+        else:
+            yield named
+
     def __init__(self, kind: str, message: str):
-        super().__init__(kind, message)
+        Exception.__init__(self, kind, message)
         self.kind, self.message = kind, message
+
+    def __reduce__(self):
+        # The class it stands for is this process's; another process finds its own.
+        return ReportedError.report, (self.kind, self.message, type(self).reports), self.__dict__
 
     def __str__(self) -> str:
         return f"{self.kind}: {self.message}"
@@ -4605,7 +4642,7 @@ class ReportedErrorRecord(TaggedRecordMember, ErrorRecord):
     message: str
 
     def error(self, target: type[BaseException]) -> BaseException:
-        return ReportedError.reporting_for(target)(self.error_class, self.message)
+        return ReportedError.report(self.error_class, self.message, target)
 
 
 class ErrorRecorder(MroDispatch):

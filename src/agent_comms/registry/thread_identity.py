@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import TYPE_CHECKING, Annotated, ClassVar, Self, TypeVar
 
-from agent_comms.errors import RelationViolationError
+from agent_comms.errors import RelationViolationError, RetiredThreadError
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.messaging.message_clock_source import SenderClockSource
 from agent_comms.messaging.projection_source import ProducedRow, ProjectionSource
@@ -228,6 +228,10 @@ class ThreadIncarnation(CompactText, JsonFlagRecord, WireValue):
     def current(self, snapshot: RegistryProvenance) -> bool:
         thread = snapshot.threads.get(snapshot.canonical_name(self.name))
         return thread is not None and thread.incarnation == self
+
+    def require_current(self, snapshot: RegistryProvenance) -> None:
+        if not self.current(snapshot):
+            raise RetiredThreadError(f"Thread {self.name!r} was deleted or replaced.")
 
     def recorded_or(
         self, make: Callable[[RecordedThreadIncarnation], T], otherwise: Callable[[], T]
