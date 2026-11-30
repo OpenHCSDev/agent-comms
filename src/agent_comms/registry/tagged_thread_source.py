@@ -7,3 +7,7 @@ class TaggedThreadSource(ThreadIdentitySource):
     __slots__ = ()
 
     tags: frozenset[str]
+
+    def channel_tags(self) -> frozenset[str]:
+        """What makes this source a channel member: its tags, unless it has more."""
+        return self.tags

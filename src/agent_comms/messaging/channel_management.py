@@ -140,7 +140,7 @@ class ChannelManagement(
                     ))
                 if pinned:
                     message = f"Thread {thread.name!r} is not a member of {view.name}."
-                    if not view.matches(thread.channel_tags()):
+                    if not view.admits(thread):
                         raise ValueError(message)
                     snapshot.status(thread.name).require_visible(message)
                 document.set_thread_pinned(view.name, thread.name, pinned)

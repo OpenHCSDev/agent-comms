@@ -709,7 +709,7 @@ class ChannelTarget(NamedTarget):
         channel = require_channel(self.name)
         names = [recipient.name for thread in snapshot.channel_audience()
                  for recipient in thread.channel_recipients()
-                 if recipient.name != sender and channel.matches(recipient.channel_tags())]
+                 if recipient.name != sender and channel.admits(recipient)]
         outside = sorted({mention.thread for mention in snapshot.mentions(message.body)}
                          - {sender, *names})
         if outside:
@@ -736,7 +736,7 @@ class ChannelTarget(NamedTarget):
         channel = catalog.require_channel(self.name, activity)
         return tuple(MetadataChange(name) for name in names
                      if (thread := snapshot.threads.get(name)) is not None
-                     and channel.matches(thread.channel_tags()))
+                     and channel.admits(thread))
 
     def mark_view_read(self, views: HistoryViews, worktree: Checkout) -> None:
         from agent_comms.presentation import ReadAll

@@ -32,7 +32,7 @@ class PinThreadCliCommand(PinMenuLabel, MultipleTargets, NamedCliCommand, Target
                 cls(name=thread.name, channel=name,
                     pinned=thread.name not in catalog.pinned_threads(name))
                 for name in channel.names_for_binding()
-                if catalog.require_channel(name, activity).matches(thread.channel_tags())
+                if catalog.require_channel(name, activity).admits(thread)
             )
 
     def apply(self, ctx: CliBus) -> ThreadPinnedResult:

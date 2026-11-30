@@ -87,6 +87,10 @@ class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThr
     @abstractmethod
     def matches(self, tags: frozenset[str]) -> bool: ...
 
+    def admits(self, thread: TaggedThreadSource) -> bool:
+        """Whether ``thread`` is a member: by its tags, unless the kind says otherwise."""
+        return self.matches(thread.tags)
+
     @abstractmethod
     def members[Member: ChannelMemberSource](self, index: ChannelMemberIndex[Member]) -> tuple[Member, ...]: ...
 
@@ -390,7 +394,11 @@ class PersonalChannel(MembershipChannel, TagChannelIdentity):
         return index[self.name]
 
     def matches(self, tags: frozenset[str]) -> bool:
-        return self.name in tags
+        """No tag makes a thread a member of another thread's own channel."""
+        return False
+
+    def admits(self, thread: TaggedThreadSource) -> bool:
+        return self.name in thread.channel_tags()
 
     def exact_tags(self) -> tuple[str, ...]:
         """No tag is behind a thread's own channel."""
