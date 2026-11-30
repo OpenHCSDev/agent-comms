@@ -49,7 +49,7 @@ function childFailure(error: unknown): never {
 
 function run(args: string[], launchArguments: string[], timeout = 30_000): Record<string, unknown> {
 	try {
-		const stdout = execFileSync(CLI, [...launchArguments, ...args], {
+		const stdout = execFileSync(CLI, [...launchArguments, "--json", ...args], {
 			encoding: "utf-8",
 			timeout,
 			maxBuffer: MAX_REPLY_BYTES,
@@ -65,7 +65,7 @@ const executeFile = promisify(execFile);
 async function runTool(args: string[], launchArguments: string[], signal?: AbortSignal): Promise<Record<string, unknown>> {
 	try {
 		// Core owns each operation's time bound; Pi owns cancellation of this call.
-		const { stdout } = await executeFile(CLI, [...launchArguments, ...args], {
+		const { stdout } = await executeFile(CLI, [...launchArguments, "--json", ...args], {
 			encoding: "utf-8",
 			maxBuffer: MAX_REPLY_BYTES,
 			signal,

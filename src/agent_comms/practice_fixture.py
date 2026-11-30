@@ -11,6 +11,7 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 
+from agent_comms.cli_verbs.reply_output import JsonReplyOutput
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.comms import Comms, client_wire, wire
 from agent_comms.messaging.bus import Bus
@@ -158,7 +159,7 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
-    return args.operation.execute(args).write(sys.stdout)
+    return args.operation.execute(args).write(JsonReplyOutput(sys.stdout))
 
 
 if __name__ == "__main__":

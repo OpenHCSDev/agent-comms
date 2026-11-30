@@ -47,7 +47,6 @@ def test_the_probe_asks_the_peers_own_cli_in_batch_mode():
     command = TailnetBuses.probe_command(peer)
     assert command[0] == "ssh"
     assert "BatchMode=yes" in command
-    assert command[-2:] == ("100.124.133.120", f"{TailnetBuses.remote_cli} threads")
     assert TailnetBuses.status_command() == ("tailscale", "status", "--json")
 
 

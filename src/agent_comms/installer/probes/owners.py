@@ -4,9 +4,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from io import StringIO
 from pathlib import Path
-from typing import Annotated, TextIO
+from typing import Annotated
 
 from agent_comms.cli_verbs.cli_command import TargetBatchResult
+from agent_comms.cli_verbs.reply_output import ReplyOutput, JsonReplyOutput
 from agent_comms.comms import wire
 from agent_comms.execution.owner_restart import OwnerRestartRequest
 from agent_comms.installer.interpreter_operation import RuntimeProbe
@@ -18,12 +19,12 @@ from agent_comms.nominal.field_codec import FieldCodec, PathText
 class OwnerActionsProbe(CliCommandProbe):
     """The selected runtime decodes its own batch before emitting owner reports."""
 
-    def execute(self, arguments: Sequence[str], output: TextIO) -> int:
+    def execute(self, arguments: Sequence[str], output: ReplyOutput) -> int:
         command_output = StringIO()
-        super().execute(arguments, command_output)
+        super().execute(arguments, JsonReplyOutput(command_output))
         batch = FieldCodec.decode(TargetBatchResult, FieldCodec.parse(command_output.getvalue()))
         owners = tuple(outcome.owner_start() for outcome in batch.outcomes)
-        print(FieldCodec.compact(FieldCodec.encode(owners, tuple[OwnerStart, ...])), file=output)
+        output.line(FieldCodec.compact(FieldCodec.encode(owners, tuple[OwnerStart, ...])))
         return 0
 
 

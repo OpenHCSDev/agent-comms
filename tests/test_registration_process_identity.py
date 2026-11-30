@@ -49,7 +49,7 @@ def test_cli_worktree_edit_preserves_live_external_owner(tmp_path):
         process_identity=identity))
     before = comms.registry.snapshot()
     result = subprocess.run(
-        (sys.executable, '-m', 'agent_comms.cli', '--root', str(comms.root),
+        (sys.executable, '-m', 'agent_comms.cli', '--json', '--root', str(comms.root),
          'register', '--name', original.name, '--worktree', str(tmp_path / 'new')),
         capture_output=True, text=True, timeout=30,
     )

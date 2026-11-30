@@ -39,7 +39,7 @@ def isolated_cli(isolated_home):
 
     def run(root, *arguments):
         result = subprocess.run(
-            [sys.executable, "-m", "agent_comms.cli", "--root", str(root), *arguments],
+            [sys.executable, "-m", "agent_comms.cli", "--json", "--root", str(root), *arguments],
             cwd=home,
             env=env,
             capture_output=True,

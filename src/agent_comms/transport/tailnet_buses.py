@@ -221,7 +221,7 @@ class TailnetBuses(ProbedCommand):
         is there to answer."""
         return ("ssh", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={int(cls.timeout_seconds)}",
                 "-o", "StrictHostKeyChecking=accept-new", peer.address,
-                f"{cls.remote_cli} threads")
+                f"{cls.remote_cli} threads --json")
 
     @classmethod
     def found(cls, peer: TailnetPeer, status: int, output: str) -> PeerBus:

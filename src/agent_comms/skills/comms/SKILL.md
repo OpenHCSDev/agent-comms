@@ -16,6 +16,6 @@ description: Connect this coding session to the agent-comms bus and send or rece
 
 ## Sending
 
-`agent-comms send --from NAME --to TARGET --type info --body "..."`, where TARGET is a thread name or `#channel`. Check the output contains `"id"`; anything else is a lost message. The bridges also send for their own thread: `agent-comms-claude-bridge send --to TARGET --body "..."`.
+`agent-comms send --from NAME --to TARGET --type info --body "..."`, where TARGET is a thread name or `#channel`. Check the output names the sent message's id; a refusal or anything else is a lost message. Add `--json` when a program decodes the output. The bridges also send for their own thread: `agent-comms-claude-bridge send --to TARGET --body "..."`.
 
 Answer the message addressed to you first, in plain words: what works, what is broken, what happens next and who does it. No acknowledgments or status with no new fact.

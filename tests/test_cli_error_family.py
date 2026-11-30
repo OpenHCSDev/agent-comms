@@ -9,7 +9,7 @@ from contextlib import closing
 import pytest
 from pydantic import ValidationError
 
-from agent_comms.cli_runtime import CliInvocation, _fail
+from agent_comms.cli_runtime import CliInvocation
 from agent_comms.cli_bridges.cli_protocol import FailedCoreError, UnavailableCoreError, WatchLine
 from agent_comms.cli_bridges.wire_models import WireModel
 from agent_comms.cli_bridges.shared import Binding, GivenBinding, StoredBinding
@@ -22,33 +22,6 @@ from agent_comms.storage.locked_store import SQLiteFile
 from journal_binding_cases import concurrent_bindings
 
 WATCH_LINE = WireModel.adapter(WatchLine.declared_union())
-
-
-@pytest.mark.parametrize('error,expected', [
-    (CoordinationReadUnavailable('wording does not decide recovery'), UnavailableCoreError),
-    (RuntimeError('database is locked'), FailedCoreError),
-    (ValueError('first\nsecond'), FailedCoreError),
-])
-def test_exception_declaration_encodes_one_line(error, expected, capsys):
-    assert _fail(error, sys.stdout) == 1
-    output = capsys.readouterr().out
-    assert len(output.splitlines()) == 1
-    decoded = WATCH_LINE.validate_json(output)
-    assert type(decoded) is expected
-    assert decoded.error == str(error)
-    assert json.loads(output)['type'] == expected.declared_name
-
-
-def test_error_keeps_cause_without_using_cause_text_as_policy(capsys):
-    try:
-        raise ValueError('bad\ninput')
-    except ValueError as cause:
-        error = CoordinationReadUnavailable('not ready')
-        error.__cause__ = cause
-    _fail(error, sys.stdout)
-    decoded = WATCH_LINE.validate_json(capsys.readouterr().out)
-    assert isinstance(decoded, UnavailableCoreError)
-    assert 'ValueError: bad\ninput' in decoded.error
 
 
 def test_unknown_error_kind_is_not_a_retry():

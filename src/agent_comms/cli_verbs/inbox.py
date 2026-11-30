@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Annotated, TextIO
+from typing import Annotated
 
+from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.cli_verbs.cli_verb import BusOpener, CliBus, CliCommand
 from agent_comms.cli_verbs.cli_commands import ThreadArgument
 from agent_comms.cli_verbs.cli_result import CliResult
@@ -45,7 +46,7 @@ class InboxCliCommand(ThreadArgument, CliCommand):
     def apply(self, ctx: CliBus) -> CliResult:
         return self._read(ctx.bus)
 
-    def execute(self, route: CommsRoute, output: TextIO, open_bus: BusOpener) -> int:
+    def execute(self, route: CommsRoute, output: ReplyOutput, open_bus: BusOpener) -> int:
         with RouteClient.client(route) as client:
             bus = BusReader(client.root, client.registry)
             return self._read(bus).write(output)
