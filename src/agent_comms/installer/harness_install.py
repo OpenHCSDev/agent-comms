@@ -211,6 +211,10 @@ class ClaudeCodeHarness(ConnectorClientHarness):
             raise RelationViolationError("Starting Claude Code from the picker needs tmux on the bus host.")
         if not cls.bin("claude-comms").exists():
             raise RelationViolationError(f"{cls.bin('claude-comms')} is missing; reinstall agent-comms.")
+        if not cls.found():
+            raise RelationViolationError(
+                "Claude Code (`claude`) is not on the bus host's PATH, so a started session would "
+                "exit at once; install it or add it to the agent-comms service's PATH.")
 
     @classmethod
     def running(cls, thread: str) -> bool:
