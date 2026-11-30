@@ -146,3 +146,12 @@ def test_the_picked_threads_session_reopened_elsewhere_is_its_own_again(picked_w
         threads, NOTHING_READS, "ses_was_picked", ("planner",), pane) == "planner"
     assert AttachedBinding.bus_thread(
         threads, NOTHING_READS, "ses_was_picked", ("planner",), os.getpid()) == "opencode-ses_was_picked"
+
+
+def test_the_first_opencode_prompt_asks_the_model_to_do_nothing() -> None:
+    """The plugin's bridge connects the session; told "connect as T", the model ran
+    `agent-comms status`, `threads` and `--help` itself on 2026-11-30, sending thread names
+    and unread counts to its provider."""
+    prompt = OpenCodeHarness.launch("planner", "opencode/free")[-1]
+    assert "planner" in prompt and "nothing to do" in prompt
+    assert "connect" not in prompt.lower()
