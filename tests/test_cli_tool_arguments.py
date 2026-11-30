@@ -1,6 +1,8 @@
 """External tool spellings select one declared shape; refused calls stay as sent."""
 
+import os
 import runpy
+import socket
 from abc import abstractmethod
 from types import SimpleNamespace
 
@@ -9,9 +11,11 @@ from metaclass_registry import DuplicateRegistryKeyError
 
 from agent_comms.cli_bridges import tool_calls
 from agent_comms.cli_bridges.claude_protocol import ToolUse
-from agent_comms.cli_bridges.opencode_parts import ToolPart
+from agent_comms.cli_bridges.opencode import LoopbackListener
+from agent_comms.cli_bridges.opencode_parts import AssistantMessage, ToolPart
 from agent_comms.cli_bridges.tool_calls import CliToolArguments, ToolCall
-from agent_comms.execution.turn_item import NativeItemId
+from agent_comms.execution.transcript_sources import DraftFold
+from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.transport.native_tools import (
     BashTool,
     EditTool,
@@ -132,3 +136,41 @@ def test_overlapping_alias_groups_cannot_silently_choose_an_owner(argument_famil
     assert argument_family.CliToolArguments.decode(sent, arguments).tool == ReadTool(
         call_id='unique', path='owner.py',
     )
+
+
+def test_an_opencode_call_pending_then_running_grows_one_draft_without_a_refusal():
+    """claude-toad, live on 2026-11-30: a call that went pending, then running, in two
+    publishes killed the bridge ('A draft update replaced a non-text event'): the pending
+    state published a start with no arguments, the running one another, and a start cannot
+    grow. A pending call has not started, so its draft holds no start."""
+    message = AssistantMessage.model_validate({
+        'id': 'message', 'sessionID': 'session', 'role': 'assistant', 'parentID': 'user',
+        'time': {'created': 1000}})
+
+    def drafted(state: dict) -> tuple:
+        part = ToolPart.model_validate({'type': 'tool', 'id': 'part', 'sessionID': 'session',
+                                        'messageID': 'message', 'callID': 'call', 'tool': 'question',
+                                        'state': state})
+        (started,) = part.present(message)
+        return started.accumulator.events
+
+    pending = drafted({'status': 'pending', 'input': {}})
+    running = drafted({'status': 'running', 'input': {'questions': [{'question': 'Red or blue?'}]},
+                       'time': {'start': 2000}})
+    draft = DraftFold('thread', NativeTurnId('turn'), NativeItemId('part'), pending)
+
+    assert pending == ()
+    assert draft.appended(running) == running
+    assert running[0].raw_input == {'questions': [{'question': 'Red or blue?'}]}
+
+
+def test_an_opencode_session_is_the_process_listening_on_its_server():
+    """Every bridge command gives the server address; the session's process is whoever
+    listens there, so watch and send need no pid the plugin alone used to pass."""
+    with socket.socket() as server:
+        server.bind(('127.0.0.1', 0))
+        server.listen()
+        port = server.getsockname()[1]
+        assert LoopbackListener.serving(f'http://127.0.0.1:{port}').process().pid == os.getpid()
+    with pytest.raises(ProcessLookupError):
+        LoopbackListener.serving(f'http://127.0.0.1:{port}').process()

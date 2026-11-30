@@ -37,6 +37,7 @@ from agent_comms.transcript.transcript_events import (
     ContextTranscript,
     LiveTextTranscript,
     ThinkingTranscript,
+    ToolStartTranscript,
     UserTranscript,
 )
 
@@ -206,23 +207,34 @@ class ToolState(TaggedWire, affix=""):
 
 
 class PendingTool(ToolState, declared_name='pending'):
+    """A call OpenCode has not given its arguments yet: the turn is running a tool, but the
+    call has not started, so its draft holds no start event. A start cannot grow, so one
+    published now could never become the running call's start under the same draft."""
 
     def started_at(self, message: AssistantMessage) -> RecordedEventTime:
         return RecordedEventTime(message.time.created / 1000)
+
+    def started(self, part: ToolPart, call: ToolCall, at: RecordedEventTime) -> tuple[ToolStartTranscript, ...]:
+        return ()
 
     def present(self, part: ToolPart, message: AssistantMessage) -> tuple[RuntimeUpdate, ...]:
         call = self.call(part)
         started_at = self.started_at(message)
         return (StartedItem(message.turn, part.id,
                             ToolRunningPhase(tools=((part.call_id, call.title),)),
-                            ToolDraft(started_at, (call.started(part.id, started_at.at),))),)
+                            ToolDraft(started_at, self.started(part, call, started_at))),)
 
 
 class RunningTool(PendingTool, declared_name='running'):
+    """The call has its arguments and has started: its draft holds its start."""
+
     time: PartTime
 
     def started_at(self, message: AssistantMessage) -> RecordedEventTime:
         return RecordedEventTime(self.time.start / 1000)
+
+    def started(self, part: ToolPart, call: ToolCall, at: RecordedEventTime) -> tuple[ToolStartTranscript, ...]:
+        return (call.started(part.id, at.at),)
 
 
 class EndedPartTime(PartTime):
