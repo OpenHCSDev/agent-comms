@@ -201,6 +201,7 @@ class TurnProgress(AgentEventConsumer[Comms]):
         if self._is_suppressed_channel_ignore(progress):
             self.reply_parts.clear()
             self.transcript_sink.discard_reply()
+            self._settle_unanswered_channel_origins()
             return ()
         if self.active_reply_targets:
             if progress and "".join(self.reply_parts) == progress:
