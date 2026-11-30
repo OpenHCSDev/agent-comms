@@ -10,18 +10,22 @@ import time
 from pathlib import Path
 
 import pytest
-
 from zmqruntime import TransportMode
 
 from agent_comms.cli_verbs.cli_command import TargetEdit
 from agent_comms.cli_verbs.configure import ConfigureCliCommand
 from agent_comms.config_options import DiscoveredModels
 from agent_comms.errors import RelationViolationError
-from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.execution.antigravity_backend import AntigravityAcpBackend
-from agent_comms.execution.pi_vocabulary import HighThinkingLevel, LowThinkingLevel
+from agent_comms.execution.pi_vocabulary import (
+    HighThinkingLevel,
+    LowThinkingLevel,
+    NoThinkingOverride,
+)
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.installer.harness_install import ClaudeCodeHarness
+from agent_comms.messaging.channel_targets import CommandTarget
+from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.pi_native_backend import PiNativeBackend
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import (
@@ -34,7 +38,6 @@ from agent_comms.registry.thread_model import (
 )
 from agent_comms.registry.thread_status import NoBridgeThreadStatus, StoppedThreadStatus
 from agent_comms.registry.thread_text import ForkedParent
-from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.threads import (
     ChosenModel,
     CliInboxModelChoice,
@@ -356,13 +359,32 @@ def without_pi_discovery(monkeypatch) -> None:
     monkeypatch.setattr(DiscoveredModels, "choices", nothing_discovered)
 
 
-def declare_native(comms, tmp_path: Path, *names: str) -> None:
+def declare_native(comms, tmp_path: Path, *names: str, thinking_level=NoThinkingOverride) -> None:
     for name in names:
         comms.registry.declare(
             NativeThread(name, frozenset({"comms"}), Checkout(tmp_path),
-                         model=DeclaredModel("anthropic/claude-sonnet-4-5")),
+                         model=DeclaredModel("anthropic/claude-sonnet-4-5"),
+                         thinking_level=thinking_level),
             StoppedThreadStatus(),
         )
+
+
+@pytest.mark.parametrize("model", ["cli-inbox", "claude_code:opus"])
+def test_a_thread_with_a_thinking_level_moves_to_a_cli_inbox_model(
+    tmp_path: Path, monkeypatch, model: str,
+) -> None:
+    """A CLI inbox model takes no thinking level, so the thread's stored level has nothing to
+    be checked against: Configure moves the thread instead of refusing "high" against an empty
+    list of levels."""
+    RecordedSessions(monkeypatch)
+    without_pi_discovery(monkeypatch)
+    comms = installed_comms(tmp_path / "wire")
+    declare_native(comms, tmp_path, "designer", thinking_level=HighThinkingLevel)
+
+    invoke_tool(comms, "comms_target_edit",
+                {"edit": FieldCodec.encode(configure_edit(tmp_path, "designer", model=model))},
+                caller=HumanCaller())
+    assert comms.registry.require("designer").catalog_model(UndeclaredModel()).to_wire() == model
 
 
 def test_the_owners_configure_edit_starts_the_harness_session(tmp_path: Path, monkeypatch) -> None:
