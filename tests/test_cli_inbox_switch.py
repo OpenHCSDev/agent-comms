@@ -28,7 +28,7 @@ from agent_comms.pi_native_backend import PiNativeBackend
 from agent_comms.pi_payloads import ModelsData, ReportedModel, ReportedText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import PeerIdentity
-from agent_comms.registry.thread_model import CliInboxThreadModel
+from agent_comms.registry.thread_model import CliInboxThreadModel, ThreadModelChoices
 from agent_comms.registry.thread_status import NoBridgeThreadStatus, StoppedThreadStatus
 from agent_comms.registry.thread_text import ForkedParent
 from agent_comms.registry.threads import (
@@ -247,11 +247,8 @@ def test_models_json_invalidates_catalog_and_surfaces_labels(tmp_path: Path, mon
             description=None,
         ),
         *expected_antigravity,
-        CatalogChoice(
-            name="CLI inbox",
-            value="cli-inbox",
-            description="External CLI or MCP session on this thread's inbox",
-        ),
+        *(CatalogChoice(name=label, value=model.to_wire(), description=description)
+          for label, model, description in ThreadModelChoices.cli_inbox_catalog()),
     ]
     # Cached on repeat call when neither auth.json nor models.json changed.
     assert asyncio.run(catalog.choices(thread)) == first
