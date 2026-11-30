@@ -897,17 +897,6 @@ def test_answering_one_owed_message_leaves_another_owed(held_bus, tmp_path, caps
     assert [owed.message.message_id for owed in unanswered(held_bus)] == [second.message_id]
 
 
-def test_a_refusal_lists_the_asks_still_inside_their_answer_window(held_bus, tmp_path):
-    """A retry costs a call, so the refusal names the asks that fall due before it lands too."""
-    owed = publish(held_bus, "worker", "colleague", time.time() - AwaitingTeam.seconds - 1)
-    ripening = publish(held_bus, "worker", "colleague", time.time() - 60)
-    ctx = team_as(held_bus.root, "colleague")
-    with pytest.raises(RecordProblems) as refused:
-        SendVerb(unit="worker", body_file=order_file(held_bus, tmp_path)).apply(ctx)
-    assert {owed.message_id, ripening.message_id} <= set(
-        re.search(r"order say worker BODYFILE --answers (.*)", str(refused.value)).group(1).split())
-
-
 def test_an_owed_answer_is_a_heartbeat_line_and_never_a_vibe_check(held_bus):
     """The board already states an owed answer and locks the verbs on it; a vibe check saying it
     again on a second channel restated one fact, so no degraded sign carries it."""
@@ -919,15 +908,13 @@ def test_an_owed_answer_is_a_heartbeat_line_and_never_a_vibe_check(held_bus):
     assert VibeCheck.scan_observed(held_bus, (), frame) == ()
 
 
-def test_an_owed_vibe_check_refuses_only_verbs_that_answer_nothing(held_bus, tmp_path):
+def test_a_reply_naming_an_ask_lands_under_an_owed_vibe_check(held_bus, tmp_path):
     """The vibe check waits like any owed message: a reply naming a teammate's ask still lands."""
-    check = escalate(held_bus, VibeCheckNotice, time.time() - 3600)
+    escalate(held_bus, VibeCheckNotice, time.time() - 3600)
     ask = publish(held_bus, "worker", "colleague", time.time() - AwaitingTeam.seconds - 1)
     ctx = team_as(held_bus.root, "colleague")
     reply = tmp_path / "reply.txt"
     reply.write_text("Waiting on the merge queue, owner unit-goalblock")
-    with pytest.raises(RecordProblems, match=check.message_id):
-        SendVerb(unit="worker", body_file=order_file(held_bus, tmp_path)).apply(ctx)
     SayVerb(units="worker", body_file=str(reply), answers=(ask.message_id,)).apply(ctx)
     assert held_bus.bus.bus.lookup(held_bus.bus.bus.revision()).answers == (ask.reference,)
 

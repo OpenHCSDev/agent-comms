@@ -89,10 +89,11 @@ class TestEndToEndLifecycle:
             assert result['created'] == 'kid'
             detail = await cli(source_programs, root, 'thread', '--name', 'kid')
             assert detail['parent'] == 'PR111' and detail['task'] == 'review the diff'
-            assert detail['process_identity']['pid'] > 0
+            owner_pid = comms.registry.require('kid').process_identity.pid
+            assert owner_pid > 0
             await cli(source_programs, root, 'stop', '--name', 'kid')
             assert comms.registry.status('kid').declared_name == 'stopped'
-            assert not socket_path(root, detail['process_identity']['pid']).exists()
+            assert not socket_path(root, owner_pid).exists()
 
             # The actual fork has been exercised. Explicit CLI consumers are
             # external participants, not extinct native processes fabricated by env.
