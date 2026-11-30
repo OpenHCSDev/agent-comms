@@ -48,6 +48,7 @@ from agent_comms.cli_bridges.shared import (
 )
 from agent_comms.comms import wire
 from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.send_result import SendResult
 from agent_comms.projects.checkouts import Checkout
@@ -282,7 +283,9 @@ class Attach(Watch[OpenCodeBridge]):
 
     @classmethod
     def from_arguments(cls, arguments: argparse.Namespace) -> Self:
-        arguments.root = str(wire(vars(arguments).get('root')).root)
+        # The plugin that starts this has no root to pass; a process's root never comes from its
+        # environment, so a bare attach reads the installation's published bus.
+        arguments.root = str(vars(arguments).get('root') or ActiveRoute.published_launch().path)
         return super().from_arguments(arguments)
 
 
