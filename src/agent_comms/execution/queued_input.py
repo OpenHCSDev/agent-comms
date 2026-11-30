@@ -188,7 +188,7 @@ class HeldExpectedInputOwner(ExpectedInputOwner):
     value: OwnerIdentity
 
     def verify_owner(self, owner, canonical, snapshot: RegistrySnapshot) -> None:
-        self.value.require_current(owner, snapshot.owner_identity(canonical).generation, ProcessIdentity.capture(os.getpid()))
+        owner.require_owned_by(self.value, snapshot.owner_identity(canonical).generation, ProcessIdentity.capture(os.getpid()))
 
 
 @dataclass(frozen=True, slots=True)
