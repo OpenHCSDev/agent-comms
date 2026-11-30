@@ -4,30 +4,31 @@ import asyncio
 from dataclasses import dataclass, replace
 
 from agent_comms.cli_support.named import NamedCliCommand
-from agent_comms.cli_support.thread_bound import ThreadBoundCliCommand
+from agent_comms.cli_support.thread_bound import DirectThreadCliCommand
 from agent_comms.cli_verbs.cli_command import ConfigurationCommand, TargetActionCommand
 from agent_comms.cli_verbs.cli_commands import ThreadConfiguredResult
 from agent_comms.cli_verbs.model_context import ModelContextArguments
 from agent_comms.comms import Comms
 from agent_comms.config_options import ConfigOptions
 from agent_comms.registry.thread_model import UndeclaredModel
-from agent_comms.registry.threads import ConfigurableThreadCommand, NextTurnConfiguration, Thread
+from agent_comms.registry.threads import ConfigurableThreadCommand, NextTurnConfiguration
 
 
 @dataclass(frozen=True, kw_only=True)
 class ConfigureCliCommand(
-    ModelContextArguments, NamedCliCommand, NextTurnConfiguration, ConfigurableThreadCommand,
-    ThreadBoundCliCommand, ConfigurationCommand,
-    TargetActionCommand[ThreadConfiguredResult], declared_name="configure"
+    ModelContextArguments,
+    NamedCliCommand,
+    NextTurnConfiguration,
+    ConfigurableThreadCommand,
+    DirectThreadCliCommand,
+    ConfigurationCommand,
+    TargetActionCommand[ThreadConfiguredResult],
+    declared_name="configure",
 ):
     """Next-turn settings and execution mode (native Pi model or CLI inbox) for a thread."""
 
     help = "Set a thread's model, thinking level, or service tier for its next turn"
     menu_label = "Configure"
-
-    @classmethod
-    def thread_binding(cls, thread: Thread) -> ConfigureCliCommand:
-        return cls(name=thread.name)
 
     def catalog_selection(self, catalogs: ConfigOptions) -> object:
         """Discover against this thread after applying the form's proposed changes."""

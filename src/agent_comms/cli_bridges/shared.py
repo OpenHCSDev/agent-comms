@@ -1655,6 +1655,13 @@ class MonitorFrame(TaggedWire, affix=""):
         return (self,)
 
 
+class DeliveredMonitorFrame(MonitorFrame, declared_name=None):
+    """Monitor frames that confirm delivery on arrival."""
+
+    def delivered(self) -> tuple[MessageReference, ...]:
+        return (self.reference,)
+
+
 class MonitorProtocolFrame(MonitorFrame, declared_name=None):
     """A line the monitor writes itself; the transcript scan knows it by its protocol prefix."""
     protocol: Literal['agent-comms-monitor'] = 'agent-comms-monitor'
@@ -1674,7 +1681,11 @@ class MonitorProbe(MonitorProtocolFrame, declared_name='probe'):
         return ()
 
 
-class MonitorReadFile(MonitorProtocolFrame, declared_name='read-file'):
+class MonitorReadFile(
+    DeliveredMonitorFrame,
+    MonitorProtocolFrame,
+    declared_name='read-file',
+):
     """The one bounded event for a message no single Monitor event holds.
 
     Claude cuts each event line at 500 UTF-16 units and flushes a joined batch after 200 ms,
@@ -1734,9 +1745,6 @@ class MonitorReadFile(MonitorProtocolFrame, declared_name='read-file'):
         """A consumed body's export is evidence nobody reads again."""
         with self.directory() as directory, suppress(FileNotFoundError):
             os.unlink(Path(self.path).name, dir_fd=directory)
-
-    def delivered(self) -> tuple[MessageReference, ...]:
-        return (self.reference,)
 
     async def confirm(self, bridge: TranscriptConfirmsDelivery, record: ObservedMonitor) -> tuple[MessageReference, ...]:
         """The notice frees only its own reservation; it confirms no body."""

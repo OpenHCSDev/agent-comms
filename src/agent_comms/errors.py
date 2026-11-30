@@ -20,6 +20,13 @@ class RejectedEnforcementError(ValueError):
         return self.reason
 
 
+class ExplainedEnforcementError(RejectedEnforcementError):
+    """Rejected enforcement errors whose explanation is their message text."""
+
+    def explanation(self) -> str:
+        return str(self)
+
+
 class BirthChangedError(RejectedEnforcementError):
     """The thread an action was decided for was replaced under its name before it applied."""
 
@@ -85,11 +92,8 @@ class UnexposedToolError(ToolRefusedError, RelationViolationError):
     refusal decoded before it was."""
 
 
-class ThreadNotVisibleError(RelationViolationError, RejectedEnforcementError):
+class ThreadNotVisibleError(RelationViolationError, ExplainedEnforcementError):
     """A direct target refused publication before a standing-rule action could apply."""
-
-    def explanation(self) -> str:
-        return str(self)
 
 
 class GoalRefused(Refused, ToolRefusedError, RelationViolationError):

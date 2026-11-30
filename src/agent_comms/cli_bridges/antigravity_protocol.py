@@ -12,7 +12,7 @@ from typing import ClassVar
 from pydantic import Field, JsonValue
 
 from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorFrame, ClaudeToolDraft
-from agent_comms.cli_bridges.cli_protocol import HistoryRecord, TaggedWire
+from agent_comms.cli_bridges.cli_protocol import HistoryBoundaryRecord, HistoryRecord, TaggedWire
 from agent_comms.cli_bridges.runtime_updates import (
     ActiveItem,
     CatchUpReadingPhase,
@@ -328,13 +328,14 @@ class GenericStepRecord(AntigravityRecord, declared_name="GENERIC"):
         return observations
 
 
-class CheckpointRecord(AntigravityRecord, declared_name="CHECKPOINT"):
+class CheckpointRecord(
+    HistoryBoundaryRecord,
+    AntigravityRecord,
+    declared_name="CHECKPOINT",
+):
     """Compaction checkpoint marking where current history begins."""
 
     content: str = ""
-
-    def begins_history(self) -> bool:
-        return True
 
     def compacted_at(self) -> tuple[tuple[int, str], ...]:
         return ((self.step_index, self.created_at),)

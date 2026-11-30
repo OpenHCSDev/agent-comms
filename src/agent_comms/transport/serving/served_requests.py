@@ -440,9 +440,16 @@ class ServedUpdateGoalRuntimeRequest(
         return self.status(expect=self.held_precondition(thread))
 
 
+class DefaultHeldGoalChange(ServedHeldGoalChange, declared_name=None):
+    """Held goal-change requests sharing the default held_reply response."""
+
+    def held_reply(self, comms: Comms, goal: GoalDeclaration) -> DeclaredReply:
+        return GoalReply(goal.require())
+
+
 class ServedRetryGoalRuntimeRequest(
     ServedGoalRevisionRuntimeRequest,
-    ServedHeldGoalChange,
+    DefaultHeldGoalChange,
     RetryGoalRuntimeRequest,
 ):
     async def result(self, ctx: AttachedRuntimeRequestContext) -> GoalReply:
@@ -454,13 +461,10 @@ class ServedRetryGoalRuntimeRequest(
     def held_action(self, thread: Thread) -> GoalAction:
         return RetryGoalAction(expect=self.held_precondition(thread))
 
-    def held_reply(self, comms: Comms, goal: GoalDeclaration) -> DeclaredReply:
-        return GoalReply(goal.require())
-
 
 class ServedSetGoalRuntimeRequest(
     ServedGoalTextRuntimeRequest,
-    ServedHeldGoalChange,
+    DefaultHeldGoalChange,
     SetGoalRuntimeRequest,
 ):
     async def result(self, ctx: AttachedRuntimeRequestContext) -> GoalReply:
@@ -469,9 +473,6 @@ class ServedSetGoalRuntimeRequest(
 
     def held_action(self, thread: Thread) -> GoalAction:
         return SetGoalAction(text=self.text)
-
-    def held_reply(self, comms: Comms, goal: GoalDeclaration) -> DeclaredReply:
-        return GoalReply(goal.require())
 
 
 class ServedContextRuntimeRequest(
@@ -569,12 +570,13 @@ class ServedContextRecordedSegmentRuntimeRequest(
 
     async def result(self, ctx: AttachedRuntimeRequestContext):
         segment = await self.selected_segment(ctx)
+        return await self._result_step(ctx, segment)
+
+    async def _result_step(self, ctx: AttachedRuntimeRequestContext, segment):
         agent = ctx.server.agent
         owner = await CoordinationWork.run_worker(partial(agent._comms.registry.require, ctx.name))
-
         async def read_reference(original):
             return await agent.turns.inspect_context_segment(ctx.session, owner, original)
-
         text = await segment.public_text(read_reference)
         return ContextSourceText(segment.public_description(), text)
 
@@ -583,8 +585,7 @@ class ServedContextAnnotationsRuntimeRequest(
     ServedContextRecordedSegmentRuntimeRequest,
     ContextAnnotationsRuntimeRequest,
 ):
-    async def result(self, ctx: AttachedRuntimeRequestContext):
-        segment = await self.selected_segment(ctx)
+    async def _result_step(self, ctx: AttachedRuntimeRequestContext, segment):
         labels = await CoordinationWork.run_worker(partial(WorkingMemoryAnnotations.for_segment,
             ctx.server.agent._comms.registry.store.coordinator_reader,
             segment, self.classifier))
@@ -596,8 +597,7 @@ class ServedContextAnnotationCorrectionRuntimeRequest(
     ServedContextRecordedSegmentRuntimeRequest,
     ContextAnnotationCorrectionRuntimeRequest,
 ):
-    async def result(self, ctx: AttachedRuntimeRequestContext):
-        segment = await self.selected_segment(ctx)
+    async def _result_step(self, ctx: AttachedRuntimeRequestContext, segment):
         if not segment.contains_span(self.label.span):
             raise ValueError("Correction belongs to another original context source")
         return await CoordinationWork.run_worker(partial(self.correct, ctx.server.agent._comms))

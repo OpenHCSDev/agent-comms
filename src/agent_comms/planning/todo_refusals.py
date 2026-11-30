@@ -3,15 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import ClassVar
 
-from agent_comms.errors import RejectedEnforcementError, TodoError
+from agent_comms.errors import ExplainedEnforcementError, TodoError
 from agent_comms.registry.thread_identity import ThreadIncarnation
 
 
-class TodoRefusal(TodoError, RejectedEnforcementError):
+class TodoRefusal(TodoError, ExplainedEnforcementError):
     """A todo refusal a standing rule reports as not applied, in the refusal's own words."""
-
-    def explanation(self) -> str:
-        return str(self)
 
 
 class SharedWorktreeRefusal(TodoRefusal):

@@ -23,3 +23,11 @@ class ThreadBoundCliCommand(ThreadCommandAvailability, TargetCommand):
     @classmethod
     @abstractmethod
     def thread_binding(cls, thread: Thread) -> Self: ...
+
+
+class DirectThreadCliCommand(ThreadBoundCliCommand, declared_name=None):
+    """Thread-bound CLI commands whose binding carries only the thread name."""
+
+    @classmethod
+    def thread_binding(cls, thread: Thread) -> Self:
+        return cls(name=thread.name)

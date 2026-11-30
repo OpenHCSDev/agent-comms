@@ -99,12 +99,16 @@ class ObservationEnded(CoordinationError):
     """
 
 
-class ObserverRetired(ReadAgain, ObservationEnded, ObserverStatus):
-    """This observation process closed and never answers again; the read is dropped, and the
-    owner's replacement process reads afresh. Retrying here never answers: no DeferredRead."""
+class StoppedObserverStatus(ObserverStatus):
+    """Stopped observer statuses that raise on failure."""
 
     def raise_if_failed(self) -> None:
         raise self
+
+
+class ObserverRetired(ReadAgain, ObservationEnded, StoppedObserverStatus):
+    """This observation process closed and never answers again; the read is dropped, and the
+    owner's replacement process reads afresh. Retrying here never answers: no DeferredRead."""
 
 
 @dataclass(frozen=True)
@@ -119,15 +123,12 @@ class ObserverReadFailed(ObserverStatus):
         process.abandon_reads(self.error)
 
 
-class ObserverDied(ObservationEnded, ObserverStatus):
+class ObserverDied(ObservationEnded, StoppedObserverStatus):
     """The observation service ended; reads share its reported cause.
 
     Presentation and recovery belong to the consuming application; each member says how it
     ended.
     """
-
-    def raise_if_failed(self) -> None:
-        raise self
 
     def failure(self, create: Callable[[], ObserverDied]) -> ObserverDied:
         return self
