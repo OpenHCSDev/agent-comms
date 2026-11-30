@@ -88,3 +88,23 @@ def test_a_long_lived_threads_ended_runs_are_its_newest_few_and_their_count(wire
     assert (runs.ended_count, runs.live) == (total, ())
     assert [run.started_at for run in runs.ended] == [
         float(started) for started in reversed(range(2, total))]
+
+
+def test_a_run_a_connector_caller_starts_moves_its_threads_activity(wired: Comms) -> None:
+    """A connector client's background call has no transcript bridge reporting activity after
+    it, so the run's own write moves what a thread's branch is re-read on."""
+    from agent_comms.transport.tool_caller import ActsForTeam
+    from agent_comms.transport.tools.background import CommsRunBackgroundTool
+
+    class ConnectorCaller(ActsForTeam):
+        def authority(self, comms: Comms):
+            return comms.registry.require("PR111")
+
+    before = wired.views.revision().activity
+    started = CommsRunBackgroundTool(thread="PR111", command="true").apply(
+        wired, ConnectorCaller("PR111"))
+    after_start = wired.views.revision().activity
+
+    runs = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None).background_runs
+    assert after_start != before
+    assert [run.run_id for run in (*runs.live, *runs.ended)] == [started.run_id]

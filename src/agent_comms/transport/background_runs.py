@@ -23,6 +23,8 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar
 
+from pydantic import JsonValue
+
 from agent_comms.bus_context import BusContext
 from agent_comms.execution.child_process import (
     ExitCodeSummary,
@@ -37,6 +39,7 @@ from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, PresentMember
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Terminal
+from agent_comms.registry.activity import ActivityStore
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.locked_store import (
@@ -468,6 +471,12 @@ class BackgroundRunRecord(
 
     def empty(self) -> StoredBackgroundRun:
         return AbsentRun()
+
+    def _publish_encoded_unlocked(self, encoded: JsonValue) -> None:
+        """A thread's branch shows its runs, so every write of a run (started, ended, told,
+        forgotten) also wakes the readers of thread activity, whoever started it."""
+        super()._publish_encoded_unlocked(encoded)
+        ActivityStore(self.bus_root(self.path)).announce()
 
     def settle(self, state: RunState) -> None:
         current = self.read()
