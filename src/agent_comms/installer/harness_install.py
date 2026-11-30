@@ -105,6 +105,11 @@ class Harness(DeclaredFamily, affix="Harness"):
         raise RelationViolationError(
             f"{cls.declared_name} sessions have no declared bridge to retire; re-home refused.")
 
+    @staticmethod
+    def commands(home: Path) -> Path:
+        """Where publication links every command of the installation."""
+        return home / ".local/bin"
+
     def links(self) -> dict[Path, Path]:
         """Every packaged skill, linked where this harness looks for skills."""
         return {}
@@ -257,8 +262,12 @@ class TmuxStartedHarness(InstalledHarness):
 
     @classmethod
     def environment(cls) -> dict[str, str]:
-        """The picker's values of the variables a session runs with."""
-        return {name: os.environ[name] for name in cls.session_variables if name in os.environ}
+        """The picker's values of the variables a session runs with. The installation's commands
+        are on its PATH whatever the picker's is: a service's own PATH lacks them, and then the
+        harness's bridge, which its plugin starts by name, never starts."""
+        picked = {name: os.environ[name] for name in cls.session_variables if name in os.environ}
+        path = (str(cls.commands(Path.home())), picked.get("PATH", os.defpath))
+        return {**picked, "PATH": os.pathsep.join(path)}
 
     @classmethod
     def environment_file(cls) -> Path:
@@ -411,7 +420,7 @@ class AntigravityHarness(ConnectorClientHarness, declared_name="antigravity"):
         merge_json(self.mcp_config, add_comms)
 
     def _hook_command(self) -> str:
-        installed = self.home / ".local/bin/agent-comms-antigravity-hook"
+        installed = self.commands(self.home) / "agent-comms-antigravity-hook"
         if installed.exists():
             return str(installed)
         return shutil.which("agent-comms-antigravity-hook") or str(installed)

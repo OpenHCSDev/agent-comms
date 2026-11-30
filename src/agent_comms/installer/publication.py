@@ -40,7 +40,7 @@ class RuntimePublication:
         packages = tuple(
             member.distribution for member in RuntimePackage.members_with(ConsoleScriptPackage))
         links = {
-            Path.home() / '.local/bin' / entry.name: binary / entry.name
+            Harness.commands(Path.home()) / entry.name: binary / entry.name
             for package in packages
             for entry in distribution(package).entry_points.select(group='console_scripts')
         }
