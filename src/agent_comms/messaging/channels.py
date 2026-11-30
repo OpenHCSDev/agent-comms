@@ -56,6 +56,10 @@ class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThr
     listed: ClassVar[bool] = True
     """Whether the channel lists show it at the top; every channel has a row either way."""
 
+    def tag_phrase(self) -> str:
+        """How the channel's row names the tags behind it; a channel behind no tag shows all."""
+        return f" · tags: {', '.join(sorted(self.tags)) or 'all'}"
+
     def drawn_members(self, members: Iterable[str], nested: Callable[[str], bool]) -> tuple[str, ...]:
         """The members its row draws: a thread working inside another's turns is drawn under
         that thread, not beside it."""
@@ -398,6 +402,10 @@ class PersonalChannel(MembershipChannel, TagChannelIdentity):
     in its owner's branch."""
 
     listed = False
+
+    def tag_phrase(self) -> str:
+        """No tag is behind a thread's own channel; its address is how it holds its members."""
+        return ""
 
     def drawn_members(self, members: Iterable[str], nested: Callable[[str], bool]) -> tuple[str, ...]:
         """Its subagents are what it lists, beside the owner."""
