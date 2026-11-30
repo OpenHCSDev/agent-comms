@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.bus import BusSnapshot
@@ -61,9 +61,10 @@ class CapturedSelection:
         channel, though no list shows it at the top."""
         declared = self.catalog.views(self.activity)
         return Channels({**declared, **{
-            channel.name: channel for channel in (
-                self.catalog.require_channel(PersonalChannelTarget.address(name), self.activity)
-                for name in self.registry.threads)}})
+            channel.name: replace(channel, archived=self.registry.status(name).is_archived())
+            for name in self.registry.threads
+            for channel in (self.catalog.require_channel(
+                PersonalChannelTarget.address(name), self.activity),)}})
 
     @property
     def scopes(self) -> tuple[ChannelDisplayScope, ...]:

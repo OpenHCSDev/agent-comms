@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from abc import abstractmethod
 from collections import defaultdict
-from collections.abc import Container, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Annotated, ClassVar
 
@@ -56,10 +56,10 @@ class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThr
     listed: ClassVar[bool] = True
     """Whether the channel lists show it at the top; every channel has a row either way."""
 
-    def drawn_members(self, members: Iterable[str], nested: Container[str]) -> tuple[str, ...]:
+    def drawn_members(self, members: Iterable[str], nested: Callable[[str], bool]) -> tuple[str, ...]:
         """The members its row draws: a thread working inside another's turns is drawn under
         that thread, not beside it."""
-        return tuple(name for name in members if name not in nested)
+        return tuple(name for name in members if not nested(name))
 
     name: str
     tags: frozenset[str] = frozenset()
@@ -170,6 +170,10 @@ class Channels(dict[str, Channel]):
 
     def history_activity(self, by_target: Mapping[str, ChannelActivity]) -> Mapping[str, ChannelActivity]:
         return {name: channel.history_activity(by_target) for name, channel in self.items()}
+
+    def listed(self) -> Channels:
+        """The channels a channel list shows at the top, each thread's own left out."""
+        return Channels((name, channel) for name, channel in self.items() if channel.listed)
 
     def visible(self, visibility: RosterVisibility) -> Iterator[Channel]:
         return (channel for channel in self.values() if visibility.archived or not channel.archived)
@@ -395,7 +399,7 @@ class PersonalChannel(MembershipChannel, TagChannelIdentity):
 
     listed = False
 
-    def drawn_members(self, members: Iterable[str], nested: Container[str]) -> tuple[str, ...]:
+    def drawn_members(self, members: Iterable[str], nested: Callable[[str], bool]) -> tuple[str, ...]:
         """Its subagents are what it lists, beside the owner."""
         return tuple(members)
 
