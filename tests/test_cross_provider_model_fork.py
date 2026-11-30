@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import socket
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -312,3 +313,24 @@ def test_an_agent_cannot_pick_a_harness_model(tmp_path: Path, monkeypatch) -> No
                     caller=ThreadCaller("designer"))
     assert comms.registry.require("designer") == native
     assert sessions.starts == 0
+
+
+
+def test_a_threads_claude_session_is_found_and_stopped_by_its_exact_name(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    """tmux targets match by prefix: with only `comms-ab` running, thread `a` must not see it as
+    its own session, and stopping `a` must leave `ab` running."""
+    server = f"comms-test-{tmp_path.name}"
+    monkeypatch.setattr(ClaudeCodeHarness, "tmux", ("tmux", "-L", server))
+    try:
+        subprocess.run(("tmux", "-L", server, "new-session", "-d", "-s", "comms-ab", "sleep", "60"),
+                       check=True)
+        assert ClaudeCodeHarness.running("ab")
+        assert not ClaudeCodeHarness.running("a")
+        ClaudeCodeHarness.stop("a")
+        assert ClaudeCodeHarness.running("ab")
+        ClaudeCodeHarness.stop("ab")
+        assert not ClaudeCodeHarness.running("ab")
+    finally:
+        subprocess.run(("tmux", "-L", server, "kill-server"), capture_output=True)

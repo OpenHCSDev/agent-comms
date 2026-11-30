@@ -201,13 +201,22 @@ class ClaudeCodeHarness(ConnectorClientHarness):
         ("haiku", "Claude Haiku (Claude Code)"),
     )
 
+    # The tmux command its sessions run under; a test points it at a private server.
+    tmux: ClassVar[tuple[str, ...]] = ("tmux",)
+
     @staticmethod
     def session(thread: str) -> str:
         return f"comms-{thread}"
 
     @classmethod
+    def target(cls, thread: str) -> str:
+        """``thread``'s session and no other: a bare tmux target matches by prefix, so
+        `comms-a` would find `comms-ab`."""
+        return f"={cls.session(thread)}"
+
+    @classmethod
     def require_startable(cls) -> None:
-        if not shutil.which("tmux"):
+        if not shutil.which(cls.tmux[0]):
             raise RelationViolationError("Starting Claude Code from the picker needs tmux on the bus host.")
         if not cls.bin("claude-comms").exists():
             raise RelationViolationError(f"{cls.bin('claude-comms')} is missing; reinstall agent-comms.")
@@ -218,8 +227,8 @@ class ClaudeCodeHarness(ConnectorClientHarness):
 
     @classmethod
     def running(cls, thread: str) -> bool:
-        return bool(shutil.which("tmux")) and subprocess.run(
-            ("tmux", "has-session", "-t", cls.session(thread)), capture_output=True).returncode == 0
+        return bool(shutil.which(cls.tmux[0])) and subprocess.run(
+            (*cls.tmux, "has-session", "-t", cls.target(thread)), capture_output=True).returncode == 0
 
     @classmethod
     def start(cls, thread: str, model: str, worktree: Path) -> None:
@@ -230,7 +239,7 @@ class ClaudeCodeHarness(ConnectorClientHarness):
         if cls.running(thread):
             return
         launched = subprocess.run(
-            ("tmux", "new-session", "-d", "-s", cls.session(thread), "-c", str(worktree),
+            (*cls.tmux, "new-session", "-d", "-s", cls.session(thread), "-c", str(worktree),
              str(cls.bin("claude-comms")), "--model", model, f"connect as {thread}"),
             capture_output=True, text=True,
         )
@@ -242,7 +251,7 @@ class ClaudeCodeHarness(ConnectorClientHarness):
     @classmethod
     def stop(cls, thread: str) -> None:
         if cls.running(thread):
-            subprocess.run(("tmux", "kill-session", "-t", cls.session(thread)), check=True)
+            subprocess.run((*cls.tmux, "kill-session", "-t", cls.target(thread)), check=True)
 
     def connector_registered(self) -> bool:
         return subprocess.run(
