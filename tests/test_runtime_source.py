@@ -22,8 +22,6 @@ from agent_comms.execution.launch_runtime import (
 )
 from agent_comms.execution.owner_lifecycle import (
     OwnerLifecycle,
-    OwnerStartFailed,
-    OwnerStartsFailed,
 )
 from agent_comms.execution.owner_restart import OwnerRestartHandoff
 from agent_comms.execution.systemd_unit import AgentsSlice
@@ -263,12 +261,14 @@ def test_a_failed_restart_wave_joins_admitted_owners_and_admits_no_successor(mon
     assert tuple(owner.name for owner in handoff.owners) == names
 
 
-def test_a_lost_install_start_names_its_owner_and_still_starts_the_rest(monkeypatch):
+def test_a_failed_install_start_still_starts_the_rest_and_raises_as_itself(monkeypatch):
     """The 2026-11-30 install: the third of five owners lost its reply, and the two behind it
     were never started. A plain start has no recovery that starts them later, unlike a restart
-    (whose failed wave goes to its stopped-batch disposition), so every wave runs."""
+    (whose failed wave goes to its stopped-batch disposition), so every wave runs. The failure
+    keeps its own type, which callers and the CLI's error output read."""
     events = []
     _handoff, lifecycle, threads = _launch_wave_lifecycle(5, events)
+    failing = {"owner-2"}
 
     @contextmanager
     def launching_owner(thread, _binary, _arguments, *, launch_runtime):
@@ -276,15 +276,22 @@ def test_a_lost_install_start_names_its_owner_and_still_starts_the_rest(monkeypa
         try:
             yield thread
         finally:
-            if thread.name == "owner-2":
-                raise OwnerStartFailed(f"{thread.name}: Worker host disconnected after dispatch")
+            if thread.name in failing:
+                raise ConnectionResetError(f"{thread.name}: worker host disconnected")
 
     lifecycle.launching_owner = launching_owner
     names = tuple(thread.name for thread in threads)
-    with pytest.raises(OwnerStartsFailed, match="3 owner.s. started: owner-2: Worker host"):
+    with pytest.raises(ConnectionResetError, match="owner-2"):
         OwnerLifecycle.start_many(lifecycle, names)
     assert tuple(name for event, name in events if event == "start") == names
 
+    events.clear()
+    failing.add("owner-4")
+    with pytest.raises(ExceptionGroup) as raised:
+        OwnerLifecycle.start_many(lifecycle, names)
+    assert sorted(str(failure) for failure in raised.value.exceptions) == [
+        "owner-2: worker host disconnected", "owner-4: worker host disconnected"]
+    assert tuple(name for event, name in events if event == "start") == names
 
 def test_a_recorded_target_keeps_the_import_path_its_capture_selected(tmp_path):
     """A queued restart rebuilds its runtime from the stored record. The capture projected the

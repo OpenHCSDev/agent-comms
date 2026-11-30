@@ -219,19 +219,6 @@ class LaunchingOwnerStart(PreparedOwnerStart):
 from agent_comms.execution.owner_cutover import OwnerCutover, PreserveOwnerRuntime
 
 
-class OwnerStartFailed(RelationViolationError):
-    """One owner's start failed or lost its reply; the text names the owner."""
-
-
-class OwnerStartsFailed(RelationViolationError):
-    """Some owner-start waves failed; every wave was still launched."""
-
-    def __init__(self, failures: Sequence[Exception], started: int) -> None:
-        super().__init__(
-            f"{len(failures)} owner start wave(s) failed, {started} owner(s) started: "
-            + "; ".join(str(failure) for failure in failures))
-
-
 class OwnerLifecycle:
 
     def launch_waves[Item, Result](
@@ -328,7 +315,8 @@ class OwnerLifecycle:
 
         Unlike a restart, a plain start has no recovery that later starts the owners a failed
         wave left unadmitted, so a failed wave does not cost the waves after it their starts:
-        every wave runs, and the failures are raised together afterwards, each naming its owner."""
+        every wave runs. A single failure is then raised as itself; several are raised together
+        as an ExceptionGroup that keeps each one."""
         starts = tuple(PreparedOwnerStart.preflight(self, name) for name in names)
         results: list[OwnerStartResult] = []
         failures: list[Exception] = []
@@ -341,8 +329,10 @@ class OwnerLifecycle:
                 ))
             except Exception as failure:
                 failures.append(failure)
+        if len(failures) > 1:
+            raise ExceptionGroup(f"{len(failures)} owner start waves failed", failures)
         if failures:
-            raise OwnerStartsFailed(failures, len(results))
+            raise failures[0]
         return tuple(results)
 
     @cached_property
@@ -511,7 +501,8 @@ class OwnerLifecycle:
                 try:
                     OwnerConnection.reply(response)
                 except Exception as failure:
-                    raise OwnerStartFailed(f"{owned.name}: {failure}") from failure
+                    failure.add_note(f"Owner start: {owned.name}")
+                    raise
 
     def _finish_stopped_owners(self, owners: Sequence[tuple[Thread, int]]) -> None:
         if not owners:
