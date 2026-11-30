@@ -92,47 +92,15 @@ class ModelSelection(TextChoice):
 
     @classmethod
     def provider_catalog_choices(cls) -> tuple[ProviderCatalogChoice, ...]:
-        """Generic provider-driven model catalog across every declared ``ModelProvider``."""
-        seen: dict[str, ProviderCatalogChoice] = {}
-        for source in ThreadModelChoices._sources:
-            for label, model in source():
-                wire = model.to_wire() if isinstance(model, WireValue) else str(model)
-                if not wire:
-                    continue
-                seen.setdefault(
-                    wire,
-                    ProviderCatalogChoice(
-                        value=wire,
-                        name=label,
-                        description=None,
-                        provider=model.provider_name() or "",
-                    ),
-                )
-        for provider in ModelProvider.members_with(ModelProvider):
-            provider_name = provider.declared_name
-            if not provider_name:
-                continue
-            for model_id, display_label, description in provider.catalog_models():
-                qualified = f"{provider_name}/{model_id}"
-                seen.setdefault(
-                    qualified,
-                    ProviderCatalogChoice(
-                        value=qualified,
-                        name=display_label,
-                        description=description,
-                        provider=provider_name,
-                    ),
-                )
-        seen.setdefault(
-            CliInboxSelection.wire_value,
+        """Every choice the model picker offers, by its wire spelling."""
+        return tuple(
             ProviderCatalogChoice(
-                value=CliInboxSelection.wire_value,
-                name=CliInboxSelection.choice_label,
-                description=CliInboxSelection.choice_description,
-                provider="",
-            ),
+                value=model.to_wire(), name=label, description=description,
+                provider=model.provider_name() or "",
+            )
+            for label, model, description in ThreadModelChoices.catalog()
+            if model.to_wire()
         )
-        return tuple(seen.values())
 
 
 class CliInboxSelection(ExternalField, WireValue, ModelSelection):
@@ -314,13 +282,19 @@ class ThreadModel(SubclassUnion, ModelSelection, affix="Model"):
         return native_create(spec)
 
 
-class DeclaredModel(NamedModel, ThreadModel):
+class NativeModelText(NamedModel):
+    """A model native Pi runs: never the CLI-inbox spelling, which its own member decodes."""
+
     __slots__ = ()
 
     def __init__(self, text: str) -> None:
         super().__init__(text)
         if self.text == CliInboxSelection.wire_value:
             raise ValueError(f"{CliInboxSelection.wire_value!r} selects CLI inbox, not a native model.")
+
+
+class DeclaredModel(NativeModelText, ThreadModel):
+    __slots__ = ()
 
     def applied(self, previous: ThreadModel) -> DeclaredModel:
         return self
@@ -408,20 +382,26 @@ class ThreadModelChoices(AnnotationChoices):
         if source not in cls._sources:
             cls._sources.append(source)
 
-    def labelled_choices(self) -> tuple[tuple[str, ThreadModel], ...]:
-        seen: dict[ThreadModel, str] = {UndeclaredModel(): "Default (no override)"}
-        for source in self._sources:
+    @classmethod
+    def catalog(cls) -> tuple[tuple[str, ThreadModel, str | None], ...]:
+        """Every model the picker offers, as (label, model, description): registered sources,
+        each native provider's catalog, and CLI inbox."""
+        seen: dict[ThreadModel, tuple[str, str | None]] = {
+            UndeclaredModel(): ("Default (no override)", None)}
+        for source in cls._sources:
             for label, model in source():
-                seen.setdefault(model, label)
+                seen.setdefault(model, (label, None))
         for provider in ModelProvider.members_with(ModelProvider):
-            provider_name = provider.declared_name
-            if not provider_name:
+            if not provider.declared_name:
                 continue
-            for model_id, display_label, _description in provider.catalog_models():
-                model = DeclaredModel(f"{provider_name}/{model_id}")
-                seen.setdefault(model, display_label)
-        seen.setdefault(CliInboxThreadModel(), CliInboxSelection.choice_label)
-        return tuple((label, model) for model, label in seen.items())
+            for model_id, label, description in provider.catalog_models():
+                seen.setdefault(DeclaredModel(f"{provider.declared_name}/{model_id}"), (label, description))
+        seen.setdefault(CliInboxThreadModel(),
+                        (CliInboxSelection.choice_label, CliInboxSelection.choice_description))
+        return tuple((label, model, description) for model, (label, description) in seen.items())
+
+    def labelled_choices(self) -> tuple[tuple[str, ThreadModel], ...]:
+        return tuple((label, model) for label, model, _description in self.catalog())
 
     def choices(self) -> Sequence[object]:
         return _ThreadModelChoiceSequence(tuple(model for _, model in self.labelled_choices()))

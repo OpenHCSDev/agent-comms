@@ -23,7 +23,14 @@ from agent_comms.registry.thread_model import (
 )
 from agent_comms.registry.thread_status import NoBridgeThreadStatus, StoppedThreadStatus
 from agent_comms.registry.thread_text import ForkedParent
-from agent_comms.registry.threads import ChosenModel, ExternalThread, NativeThread
+from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.registry.threads import (
+    ChosenModel,
+    CliInboxModelChoice,
+    ExternalThread,
+    ModelChoice,
+    NativeThread,
+)
 from agent_comms.transport.served_tools.served import invoke_tool
 from agent_comms.transport.tool_caller import HumanCaller
 from agent_comms.transport.tools.commands import CommsModelTool, ModelChanged, NamedSubject
@@ -222,3 +229,11 @@ def test_external_thread_switch_and_zmq_roundtrip(tmp_path: Path) -> None:
         client.disconnect()
         stop.set()
         thread.join(timeout=3.0)
+
+
+def test_a_cli_inbox_spelling_decodes_as_its_own_model_choice() -> None:
+    """A native choice refuses the CLI-inbox spelling, so the union reaches the member that
+    owns it instead of aborting inside the native model's provider decode."""
+    assert FieldCodec.decode(ModelChoice, CliInboxSelection.wire_value) == CliInboxModelChoice()
+    assert FieldCodec.decode(ModelChoice, "anthropic/claude-opus-4-6") == ChosenModel(
+        "anthropic/claude-opus-4-6")
