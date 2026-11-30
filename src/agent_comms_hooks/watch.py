@@ -201,13 +201,13 @@ class HookSession(SocketWatch, ABC):
         return watch.unbound_state(held)
 
     @abstractmethod
-    def invoke(self, program: type[ClaudeHookProgram], record: Mapping[str, object]) -> None: ...
+    def invoke(self, program: type[SessionHookProgram], record: Mapping[str, object]) -> None: ...
 
 
 class UnboundSession(HookSession):
     """A genuinely unenrolled session keeps the program's existing local answer."""
 
-    def invoke(self, program: type[ClaudeHookProgram], record: Mapping[str, object]) -> None:
+    def invoke(self, program: type[SessionHookProgram], record: Mapping[str, object]) -> None:
         program.unbound(record)
 
 
@@ -241,7 +241,7 @@ class BoundSession(HookSession):
             raise ConnectionResetError("the bound session bridge closed without answering")
         return HookAnswer.replied(json.loads(raw))
 
-    def invoke(self, program: type[ClaudeHookProgram], record: Mapping[str, object]) -> None:
+    def invoke(self, program: type[SessionHookProgram], record: Mapping[str, object]) -> None:
         try:
             answer = self.answer(program, record, timeout=program.reply_wait)
         except (FileNotFoundError, ConnectionRefusedError):
@@ -257,7 +257,7 @@ class BoundSession(HookSession):
 class AbsentSession(BoundSession):
     """Enrollment survives the outage; only the declared recovery command may bypass it."""
 
-    def invoke(self, program: type[ClaudeHookProgram], record: Mapping[str, object]) -> None:
+    def invoke(self, program: type[SessionHookProgram], record: Mapping[str, object]) -> None:
         program.absent(record, NoSessionBridge(self.endpoint.thread))
 
 
@@ -267,7 +267,7 @@ class SwappingSession(AbsentSession, HeldSocketWatch):
 
     wait: ClassVar[float] = 5
 
-    def invoke(self, program: type[ClaudeHookProgram], record: Mapping[str, object]) -> None:
+    def invoke(self, program: type[SessionHookProgram], record: Mapping[str, object]) -> None:
         deadline = time.monotonic() + self.wait
         bound = BoundSession(self.endpoint)
         while time.monotonic() < deadline:
