@@ -44,7 +44,7 @@ from agent_comms.execution.owner_lifecycle import OwnerStartResult
 from agent_comms.execution.restart_queue import QueuedRestart, RestartQueue, RestartQueued
 from agent_comms.execution.turn_context import ContextManifest, ContextSourceText, SegmentManifest
 from agent_comms.messaging.bus_identity import BusIdentityStore
-from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget
+from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget, PersonalChannelTarget
 from agent_comms.messaging.channels import Channel, SavedView, ViewPredicate
 from agent_comms.messaging.display_references import ReferenceNames
 from agent_comms.messaging.exporting import WireExportProvenance
@@ -491,11 +491,18 @@ class ServedCommsThreadBranchTool(ScreensArea, CoreRead[ThreadBranch], CommsThre
     def apply(self, comms: Comms, caller: ToolCaller) -> ThreadBranch:
         snapshot = comms.registry.snapshot()
         owner = snapshot.require(self.thread)
+        subagents = tuple(thread for thread in snapshot.threads.values()
+                          if owner.name in thread.nesting_parents())
+        runs = BackgroundRunStore.of(comms).for_thread(owner.incarnation)
         return ThreadBranch(
             thread=owner.name,
-            subagents=tuple(thread for thread in snapshot.threads.values()
-                            if owner.name in thread.nesting_parents()),
-            background_runs=BackgroundRunStore.of(comms).for_thread(owner.incarnation),
+            personal_channel=comms.bus.require_channel(PersonalChannelTarget.address(owner.name)),
+            live_subagents=tuple(child for child in subagents
+                                 if snapshot.status(child.name).may_be_active()),
+            past_subagents=tuple(child for child in subagents
+                                 if not snapshot.status(child.name).may_be_active()),
+            running_runs=tuple(run for run in runs if run.state.still_running()),
+            ended_runs=tuple(run for run in runs if not run.state.still_running()),
         )
 
 

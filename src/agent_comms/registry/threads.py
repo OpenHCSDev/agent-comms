@@ -35,7 +35,7 @@ from agent_comms.execution.turn_lease import (
     TurnState,
 )
 from agent_comms.messaging.channel_sources import ChannelMemberSource
-from agent_comms.messaging.channel_targets import DeclaredTag, Tag
+from agent_comms.messaging.channel_targets import DeclaredTag, PersonalChannelTarget, Tag
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     Argument,
@@ -847,6 +847,12 @@ class Thread(
         """The threads this one is listed under, inside their branch, instead of at the top
         of a channel. A session of its own is listed at the top."""
         return ()
+
+    def channel_tags(self) -> frozenset[str]:
+        """What makes this thread a channel member: its tags, its own channel, and the own
+        channel of every thread it works under."""
+        return self.tags | frozenset(
+            PersonalChannelTarget.address(name) for name in (self.name, *self.nesting_parents()))
 
     def nested_in(self, present: Container[str]) -> bool:
         """Whether a thread listed in ``present`` draws this one in its branch. A child whose

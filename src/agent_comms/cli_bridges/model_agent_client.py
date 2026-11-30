@@ -34,6 +34,7 @@ from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.provider_records import ParsedThinking
 from agent_comms.installer.active_route import resolve_comms_route
 from agent_comms.messaging.agent_inbox import TakenInputStart
+from agent_comms.messaging.channel_targets import ChannelTarget, Tag
 from agent_comms.messaging.message_reference import AfterMessageStart, InboxStart
 from agent_comms.messaging.messages import InfoKind
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -467,8 +468,8 @@ def main() -> None:
         rejection_k=max(args.rejection_k, 1),
         skip_backlog=not args.include_backlog,
         verifier_context=verifier_context,
-        channels=frozenset(name.strip().lstrip("#") for name in args.channels.split(",")
-                           if name.strip().lstrip("#")),
+        channels=frozenset(Tag(ChannelTarget.bare_name(name.strip())).name
+                           for name in args.channels.split(",") if name.strip()),
         takeover=args.takeover,
     )
     try:

@@ -18,7 +18,7 @@ from agent_comms.messaging.channel_sources import (
     ChannelMemberSource,
     ChannelScopeFactory,
 )
-from agent_comms.messaging.channel_targets import ChannelTarget, Tag
+from agent_comms.messaging.channel_targets import ChannelTarget, PersonalChannelTarget, Tag
 from agent_comms.messaging.display_sources import ChannelSortView, SortedChannel, StoredThreadOrder
 from agent_comms.messaging.membership_transition import MembershipTransition
 from agent_comms.messaging.projection_source import ProjectionSource
@@ -40,7 +40,7 @@ class ChannelMemberIndex[Member: ChannelMemberSource](dict[str, tuple[Member, ..
         executable = []
         for executor in (member for thread in threads for member in thread.role.executor(thread)):
             executable.append(executor)
-            for tag in executor.tags:
+            for tag in executor.channel_tags():
                 by_tag[tag].append(executor)
         self.threads = tuple(executable)
         super().__init__((tag, tuple(members)) for tag, members in by_tag.items())
@@ -93,6 +93,11 @@ class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThr
     @property
     @abstractmethod
     def exact(self) -> bool: ...
+
+    def exact_tags(self) -> tuple[str, ...]:
+        """The tag a tag command (rename, delete) acts on through this channel: none, unless
+        the channel is exactly one tag."""
+        return ()
 
     @property
     @abstractmethod
@@ -350,6 +355,9 @@ class TagChannelIdentity(GroupedChannel, Channel):
     def history_targets(self) -> frozenset[str]:
         return frozenset({self.name})
 
+    def exact_tags(self) -> tuple[str, ...]:
+        return (ChannelTarget.bare_name(self.name),)
+
 
 @dataclass(frozen=True, slots=True)
 class TagChannel(MembershipChannel, TagChannelIdentity):
@@ -365,6 +373,28 @@ class TagChannel(MembershipChannel, TagChannelIdentity):
 
     def matches(self, tags: frozenset[str]) -> bool:
         return bool(self.tags & tags)
+
+
+@dataclass(frozen=True, slots=True)
+class PersonalChannel(MembershipChannel, TagChannelIdentity):
+    """A thread's own channel, ``##owner``: the thread, the subagents working in its turns,
+    and the person. Resolved from the owner, never stored, and gone with it; it is listed only
+    in its owner's branch."""
+
+    def validate_declaration(self) -> None:
+        PersonalChannelTarget(self.name).validate()
+        if self.tags != frozenset({self.name}):
+            raise ValueError("A thread's own channel is its exact address.")
+
+    def members[Member: ChannelMemberSource](self, index: ChannelMemberIndex[Member]) -> tuple[Member, ...]:
+        return index[self.name]
+
+    def matches(self, tags: frozenset[str]) -> bool:
+        return self.name in tags
+
+    def exact_tags(self) -> tuple[str, ...]:
+        """No tag is behind a thread's own channel."""
+        return ()
 
 
 @dataclass(frozen=True, slots=True)

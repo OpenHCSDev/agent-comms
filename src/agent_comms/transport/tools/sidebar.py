@@ -38,7 +38,7 @@ from agent_comms.messaging.channel_targets import (
     NamedTarget,
     NoChannel,
 )
-from agent_comms.messaging.channels import Channel
+from agent_comms.messaging.channels import Channel, PersonalChannel
 from agent_comms.messaging.display_references import ReferenceNames
 from agent_comms.messaging.exporting import (
     WireExportFormat,
@@ -113,13 +113,17 @@ class SavedManifestRequest[R: ToolResult = ToolResult](ReadRequest[R], declared_
 
 @dataclass(frozen=True, kw_only=True)
 class ThreadBranch(ToolResult):
-    """What one thread heads in the conversation tree, below its own row: the threads working
-    inside its turns and the background runs it started. A view walks these fields; none of
-    them is listed at the top of a channel."""
+    """What one thread heads in the conversation tree, below its own row: its own channel,
+    the threads working inside its turns and the background runs it started, each split into
+    what is live now and what has ended. A view walks these fields; none of them is listed at
+    the top of a channel."""
 
     thread: str
-    subagents: tuple[Thread, ...]
-    background_runs: tuple[BackgroundRun, ...]
+    personal_channel: PersonalChannel
+    live_subagents: tuple[Thread, ...]
+    past_subagents: tuple[Thread, ...]
+    running_runs: tuple[BackgroundRun, ...]
+    ended_runs: tuple[BackgroundRun, ...]
 
 
 @dataclass(frozen=True)

@@ -3,6 +3,8 @@ background runs it started, listed under it and never at the top of a channel.""
 
 from __future__ import annotations
 
+import pytest
+
 from agent_comms.comms import Comms
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
@@ -25,9 +27,13 @@ def test_a_threads_branch_holds_its_subagent_and_run_and_its_channel_lists_neith
     branch = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None)
     decoded = FieldCodec.decode(ThreadBranch, FieldCodec.encode(branch))
 
-    assert [(type(child), child.name) for child in decoded.subagents] == [(SubagentThread, "helper")]
-    assert [found.run_id for found in decoded.background_runs] == [run.run_id]
-    assert ServedCommsThreadBranchTool(thread="helper").apply(wired, None).subagents == ()
+    assert decoded.personal_channel.name == "##PR111"
+    assert [(type(child), child.name) for child in (*decoded.live_subagents, *decoded.past_subagents)] == [
+        (SubagentThread, "helper")]
+    assert [found.run_id for found in decoded.running_runs] == [run.run_id]
+    assert decoded.ended_runs == ()
+    helper = ServedCommsThreadBranchTool(thread="helper").apply(wired, None)
+    assert (helper.live_subagents, helper.past_subagents) == ((), ())
     channels, _threads = SidebarModel.derive(wired.views.viewer_snapshot(Checkout(wired.root)))
     assert "helper" not in channels["#base"].members
     assert {"PR111", "fixer"} <= set(channels["#base"].members) | set(channels["#auth"].members)
@@ -43,3 +49,19 @@ def test_a_child_whose_parent_is_archived_stays_at_the_top_and_its_branch_still_
 
     assert "helper" in channels["#base"].members
     assert ServedCommsThreadBranchTool(thread="helper").apply(wired, None).thread == "helper"
+
+
+def test_a_threads_own_channel_holds_it_and_its_subagents_and_goes_with_it(wired: Comms) -> None:
+    from agent_comms.errors import UnregisteredThreadError
+    from agent_comms.messaging.channel_targets import CommandTarget, PersonalChannelTarget
+
+    wired.registry.register_child("helper", "PR111", SubagentThread, wired.goals)
+    channel = wired.bus.require_channel("##PR111")
+    members = {resolved.thread.name for resolved in wired.registry.snapshot().resolve_channel(channel).members}
+
+    assert type(CommandTarget.named("##PR111")) is PersonalChannelTarget
+    assert members == {"PR111", "helper"}
+    assert "##PR111" not in wired.channels.channels()
+    with pytest.raises(UnregisteredThreadError):
+        PersonalChannelTarget("##gone").initial_delivery(
+            "PR111", None, wired.registry.snapshot(), wired.bus.require_channel)

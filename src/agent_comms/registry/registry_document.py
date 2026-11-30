@@ -240,7 +240,7 @@ class RegistryPresence[StatusMap: Mapping[str, ThreadStatus]](
         """A channel's visible members and statuses share this one registry cut."""
         members = tuple(self.resolve_thread(thread.name)
                         for thread in self.channel_audience()
-                        if channel.matches(thread.tags))
+                        if channel.matches(thread.channel_tags()))
         return ResolvedChannel(channel, members)
 
     def receiving(self, name: str) -> bool:

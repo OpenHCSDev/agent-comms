@@ -114,6 +114,10 @@ class RunState(DeclaredFamily, LifecycleState, affix="State"):
         """This state as a touch finds it now, for a run no watcher here holds."""
         return self
 
+    def still_running(self) -> bool:
+        """Whether the run has not ended: a view lists running runs first."""
+        return False
+
     def watched(self, store: BackgroundRunStore, run: BackgroundRun) -> None:
         """Only a running run has an end to wait for."""
 
@@ -131,6 +135,9 @@ class RunningState(RunState):
     @classmethod
     def successors(cls) -> tuple[type[LifecycleState], ...]:
         return (EndedState,)
+
+    def still_running(self) -> bool:
+        return True
 
     @property
     def summary(self) -> str:
