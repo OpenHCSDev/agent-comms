@@ -3,9 +3,10 @@ is in agent_comms.transport.served_tools.served, which only the server imports."
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Self
 
 from pydantic import JsonValue
 
@@ -112,25 +113,50 @@ class SavedManifestRequest[R: ToolResult = ToolResult](ReadRequest[R], declared_
 
 
 @dataclass(frozen=True, kw_only=True)
+class BranchGroup[Member]:
+    """One kind of thing a thread heads: what of it is live, and what has ended (the newest
+    few, beside how many there are, so a long-lived thread's branch stays small)."""
+
+    label: ClassVar[str]
+    ended_shown: ClassVar[int] = 10
+
+    live: tuple[Member, ...]
+    ended: tuple[Member, ...]
+    ended_count: int
+
+    @classmethod
+    def of(cls, live: Iterable[Member], ended_newest_first: Sequence[Member]) -> Self:
+        return cls(live=tuple(live), ended=tuple(ended_newest_first[:cls.ended_shown]),
+                   ended_count=len(ended_newest_first))
+
+    def summary(self) -> str:
+        return f"{len(self.live)} live, {self.ended_count} ended"
+
+
+@dataclass(frozen=True, kw_only=True)
+class Subagents(BranchGroup[Thread]):
+    """The threads working inside this thread's turns."""
+
+    label = "Subagents"
+
+
+@dataclass(frozen=True, kw_only=True)
+class BackgroundRuns(BranchGroup[BackgroundRun]):
+    """The detached runs this thread started."""
+
+    label = "Background runs"
+
+
+@dataclass(frozen=True, kw_only=True)
 class ThreadBranch(ToolResult):
     """What one thread heads in the conversation tree, below its own row: its own channel,
-    the threads working inside its turns and the background runs it started, each split into
-    what is live now and what has ended; the ended ones newest first, at most ``past_shown`` of
-    them, beside how many there are. A view walks these fields; none of them is listed at
-    the top of a channel."""
+    the threads working inside its turns and the background runs it started. A view walks
+    these fields, each a node of the tree; none of them is listed at the top of a channel. The
+    request names the thread, so the answer does not restate it."""
 
-    # What has ended is shown as a count and its newest few, so a long-lived thread's
-    # branch stays one small answer.
-    past_shown: ClassVar[int] = 10
-
-    thread: str
     personal_channel: PersonalChannel
-    live_subagents: tuple[Thread, ...]
-    past_subagents: tuple[Thread, ...]
-    past_subagent_count: int
-    running_runs: tuple[BackgroundRun, ...]
-    ended_runs: tuple[BackgroundRun, ...]
-    ended_run_count: int
+    subagents: Subagents
+    background_runs: BackgroundRuns
 
 
 @dataclass(frozen=True)

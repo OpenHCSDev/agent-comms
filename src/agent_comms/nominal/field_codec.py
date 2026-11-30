@@ -3017,7 +3017,32 @@ class FieldCodec(MroDispatch, Sealed):
         for base in reversed(declaration.__mro__):
             hints |= FieldCodec._evaluate_annotations(base, annotationlib.get_annotations(
                 base, format=annotationlib.Format.FORWARDREF))
-        return hints
+        arguments = FieldCodec._type_arguments(declaration)
+        return {name: FieldCodec._substituted(hint, arguments) for name, hint in hints.items()}
+
+    @staticmethod
+    def _type_arguments(declaration: type) -> dict[object, object]:
+        """What each generic base's type parameters are bound to in ``declaration``: a field a
+        base declares as ``tuple[Member, ...]`` is ``tuple[Thread, ...]`` in a subclass of
+        ``Base[Thread]``."""
+        bound: dict[object, object] = {}
+        for base in reversed(declaration.__mro__):
+            for original in getattr(base, "__orig_bases__", ()):
+                parameters = getattr(get_origin(original), "__type_params__", ())
+                bound |= {
+                    parameter: FieldCodec._substituted(argument, bound)
+                    for parameter, argument in zip(parameters, get_args(original), strict=False)
+                }
+        return bound
+
+    @staticmethod
+    def _substituted(hint: object, bound: dict[object, object]) -> object:
+        if hint in bound:
+            return bound[hint]
+        free = getattr(hint, "__parameters__", ())
+        if free and all(parameter in bound for parameter in free):
+            return hint[tuple(bound[parameter] for parameter in free)]
+        return hint
 
     @staticmethod
     def _evaluate_annotations(

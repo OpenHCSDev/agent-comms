@@ -11,7 +11,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import SubagentThread
 from agent_comms.transport.background_runs import BackgroundRunStore, ShellRun
 from agent_comms.transport.served_tools.served import ServedCommsThreadBranchTool
-from agent_comms.transport.tools.sidebar import ThreadBranch
+from agent_comms.transport.tools.sidebar import BackgroundRuns, ThreadBranch
 from agent_comms.ui_model.sidebar import SidebarModel
 
 
@@ -28,12 +28,13 @@ def test_a_threads_branch_holds_its_subagent_and_run_and_its_channel_lists_neith
     decoded = FieldCodec.decode(ThreadBranch, FieldCodec.encode(branch))
 
     assert decoded.personal_channel.name == "##PR111"
-    assert [(type(child), child.name) for child in (*decoded.live_subagents, *decoded.past_subagents)] == [
+    subagents = decoded.subagents
+    assert [(type(child), child.name) for child in (*subagents.live, *subagents.ended)] == [
         (SubagentThread, "helper")]
-    assert [found.run_id for found in decoded.running_runs] == [run.run_id]
-    assert decoded.ended_runs == ()
+    assert [found.run_id for found in decoded.background_runs.live] == [run.run_id]
+    assert decoded.background_runs.summary() == "1 live, 0 ended"
     helper = ServedCommsThreadBranchTool(thread="helper").apply(wired, None)
-    assert (helper.live_subagents, helper.past_subagents) == ((), ())
+    assert helper.subagents.summary() == "0 live, 0 ended"
     channels, _threads = SidebarModel.derive(wired.views.viewer_snapshot(Checkout(wired.root)))
     assert "helper" not in channels["#base"].members
     assert {"PR111", "fixer"} <= set(channels["#base"].members) | set(channels["#auth"].members)
@@ -48,7 +49,7 @@ def test_a_child_whose_parent_is_archived_stays_at_the_top_and_its_branch_still_
     channels, _threads = SidebarModel.derive(wired.views.viewer_snapshot(Checkout(wired.root)))
 
     assert "helper" in channels["#base"].members
-    assert ServedCommsThreadBranchTool(thread="helper").apply(wired, None).thread == "helper"
+    assert ServedCommsThreadBranchTool(thread="helper").apply(wired, None).personal_channel.name == "##helper"
 
 
 def test_a_threads_own_channel_holds_it_and_its_subagents_and_goes_with_it(wired: Comms) -> None:
@@ -75,7 +76,7 @@ def test_a_long_lived_threads_ended_runs_are_its_newest_few_and_their_count(wire
     store = BackgroundRunStore.of(wired)
     owner = wired.registry.require("PR111").incarnation
     launched = ShellRun.launched(store.log_directory, owner, "true", 60)
-    total = ThreadBranch.past_shown + 2
+    total = BackgroundRuns.ended_shown + 2
     for started in range(total):
         run = replace(launched, run_id=f"{launched.run_id}-{started}", started_at=float(started),
                       state=EndedState(ExitedOutcome(at=float(started), code=0)))
@@ -83,7 +84,7 @@ def test_a_long_lived_threads_ended_runs_are_its_newest_few_and_their_count(wire
 
     branch = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None)
 
-    assert branch.ended_run_count == total
-    assert [run.started_at for run in branch.ended_runs] == [
+    runs = branch.background_runs
+    assert (runs.ended_count, runs.live) == (total, ())
+    assert [run.started_at for run in runs.ended] == [
         float(started) for started in reversed(range(2, total))]
-    assert branch.running_runs == ()

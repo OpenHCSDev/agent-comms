@@ -181,6 +181,7 @@ from agent_comms.transport.tools.commands import (
 )
 from agent_comms.transport.background_runs import BackgroundRunStore
 from agent_comms.transport.tools.sidebar import (
+    BackgroundRuns,
     ChannelOrderSet,
     CommsCaptureHumanInputTool,
     CommsChannelTool,
@@ -231,6 +232,7 @@ from agent_comms.transport.tools.sidebar import (
     RelationshipOrdered,
     SavedManifestRequest,
     ServedRoot,
+    Subagents,
     TargetActionsRead,
     ThreadBranch,
     ThreadViewMarked,
@@ -494,20 +496,16 @@ class ServedCommsThreadBranchTool(ScreensArea, CoreRead[ThreadBranch], CommsThre
         subagents = tuple(thread for thread in snapshot.threads.values()
                           if owner.name in thread.nesting_parents())
         runs = BackgroundRunStore.of(comms).for_thread(owner.incarnation)
-        past = sorted((child for child in subagents if not snapshot.status(child.name).may_be_active()),
-                      key=lambda child: child.created_at, reverse=True)
-        ended = sorted((run for run in runs if not run.state.still_running()),
-                       key=lambda run: run.started_at, reverse=True)
         return ThreadBranch(
-            thread=owner.name,
             personal_channel=comms.bus.require_channel(PersonalChannelTarget.address(owner.name)),
-            live_subagents=tuple(child for child in subagents
-                                 if snapshot.status(child.name).may_be_active()),
-            past_subagents=tuple(past[:ThreadBranch.past_shown]),
-            past_subagent_count=len(past),
-            running_runs=tuple(run for run in runs if run.state.still_running()),
-            ended_runs=tuple(ended[:ThreadBranch.past_shown]),
-            ended_run_count=len(ended),
+            subagents=Subagents.of(
+                (child for child in subagents if snapshot.status(child.name).may_be_active()),
+                sorted((child for child in subagents if not snapshot.status(child.name).may_be_active()),
+                       key=lambda child: child.created_at, reverse=True)),
+            background_runs=BackgroundRuns.of(
+                (run for run in runs if run.state.still_running()),
+                sorted((run for run in runs if not run.state.still_running()),
+                       key=lambda run: run.started_at, reverse=True)),
         )
 
 
