@@ -10,7 +10,15 @@ from dataclasses import dataclass, field
 from typing import ClassVar, Self
 
 from agent_comms.execution.process_identity import ProcessIdentity
-from agent_comms.execution.questions import ChoiceRequest, Question
+from agent_comms.execution.questions import (
+    AllowOnceOption,
+    ChoiceRequest,
+    PermissionOptionId,
+    PermissionQuestion,
+    Question,
+    QuestionOption,
+    RejectOnceOption,
+)
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.asked_questions import AskedQuestions, AskingCall
 
@@ -31,6 +39,43 @@ class AsksPerson[Reply](ChoiceRequest[Reply]):
 
     def call(self) -> AskingCall:
         return AskingCall(tool=self.kind, tool_input={'requestID': self.key})
+
+    def choice(self, option_id: PermissionOptionId) -> Reply:
+        """A request that offers no options takes any choice as nothing answered."""
+        return self.cancelled()
+
+
+class OnceOrReject[Reply](AsksPerson[Reply]):
+    """May the harness do this? The person allows it once or rejects it; never for good,
+    which is the harness's own decision to offer, not one tap's to take."""
+
+    allow: ClassVar[PermissionOptionId] = PermissionOptionId('allow-once')
+    reject: ClassVar[PermissionOptionId] = PermissionOptionId('reject')
+
+    @property
+    @abstractmethod
+    def title(self) -> str: ...
+
+    @property
+    @abstractmethod
+    def body(self) -> str:
+        """Everything the harness said about what it wants to do."""
+
+    @abstractmethod
+    def allowed(self) -> Reply: ...
+
+    @abstractmethod
+    def rejected(self) -> Reply: ...
+
+    def question(self) -> Question:
+        return PermissionQuestion(
+            title=self.title, body=self.body, call_id=str(self.key),
+            options=(QuestionOption(id=self.allow, label='Allow once', kind=AllowOnceOption()),
+                     QuestionOption(id=self.reject, label='Reject', kind=RejectOnceOption())),
+        )
+
+    def choice(self, option_id: PermissionOptionId) -> Reply:
+        return self.allowed() if option_id == self.allow else self.rejected()
 
 
 class HarnessQuestions[Reply](ABC):
