@@ -155,3 +155,25 @@ def test_the_first_opencode_prompt_asks_the_model_to_do_nothing() -> None:
     prompt = OpenCodeHarness.launch("planner", "opencode/free")[-1]
     assert "planner" in prompt and "nothing to do" in prompt
     assert "connect" not in prompt.lower()
+
+
+def test_a_picked_session_runs_in_the_starting_process_environment_not_the_tmux_servers(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    """A tmux server keeps the environment of whoever started it first; a session the pick
+    starts on that server still runs with the picking process's own environment."""
+    server = f"comms-test-{tmp_path.name}"
+    monkeypatch.setattr(OpenCodeHarness, "tmux", ("tmux", "-L", server))
+    monkeypatch.setattr(OpenCodeHarness, "launch", classmethod(lambda cls, thread, model: ("sleep", "60")))
+    monkeypatch.setattr(OpenCodeHarness, "found", classmethod(lambda cls: True))
+    try:
+        subprocess.run(("tmux", "-L", server, "new-session", "-d", "-s", "first", "sleep", "60"),
+                       check=True, env={**os.environ, "XDG_CONFIG_HOME": "/elsewhere"})
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+        OpenCodeHarness.start("planner", "opencode/free", tmp_path)
+        pane, = tmux_pids(server, "list-panes", "-t", "=comms-planner", "-F", "#{pane_pid}")
+        environ = dict(entry.split("=", 1) for entry in
+                       Path(f"/proc/{pane}/environ").read_text().split("\0") if "=" in entry)
+        assert environ["XDG_CONFIG_HOME"] == str(tmp_path)
+    finally:
+        subprocess.run(("tmux", "-L", server, "kill-server"), capture_output=True)

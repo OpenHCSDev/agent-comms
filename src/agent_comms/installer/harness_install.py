@@ -245,6 +245,16 @@ class TmuxStartedHarness(InstalledHarness):
                 return
             pid = int(stat.rpartition(")")[2].split()[1])
 
+    @staticmethod
+    def environment() -> Iterator[str]:
+        """This process's environment, set on the session: a new tmux session otherwise starts
+        from the environment of whoever started the tmux server, which can be another
+        installation's runtime or a terminal with nothing of ours on its PATH. The tmux
+        variables name the caller's own pane, so they stay tmux's."""
+        for name, value in os.environ.items():
+            if not name.startswith("TMUX"):
+                yield from ("-e", f"{name}={value}")
+
     @classmethod
     def start(cls, thread: str, model: str, worktree: Path) -> None:
         """A session already running for ``thread`` is kept: picking twice starts one."""
@@ -253,7 +263,7 @@ class TmuxStartedHarness(InstalledHarness):
             return
         launched = subprocess.run(
             (*cls.tmux, "new-session", "-d", "-s", cls.session(thread), "-c", str(worktree),
-             *cls.launch(thread, model)),
+             *cls.environment(), *cls.launch(thread, model)),
             capture_output=True, text=True,
         )
         if launched.returncode:
