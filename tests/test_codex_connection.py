@@ -43,14 +43,14 @@ async def test_codex_call_routes_the_parsed_reply(frames, outcome):
     connection = CodexConnection(Socket(frames))
     with outcome as expected:
         assert await connection.call(Initialize(clientInfo=ClientInfo(), capabilities=Capabilities())) == expected
-        assert (await anext(connection.notifications())).method == 'notice'
+        assert (await anext(connection.incoming())).method == 'notice'
     assert not connection.answers
 
 
-async def test_codex_notifications_reject_an_unrequested_answer():
+async def test_codex_incoming_rejects_an_unrequested_answer():
     connection = CodexConnection(Socket([{'id': 1, 'result': {}}]))
     with pytest.raises(ValueError):
-        await anext(connection.notifications())
+        await anext(connection.incoming())
 
 
 @pytest.mark.parametrize('params,method,payload', [

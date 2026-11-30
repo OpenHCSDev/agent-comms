@@ -5,9 +5,9 @@ import argparse
 import asyncio
 import os
 import sqlite3
-from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import partial
 from itertools import chain
 from pathlib import Path
@@ -19,14 +19,13 @@ import aiohttp
 from agent_comms.cli_bridges.delivery_outcome import Outcome, PersistedOutcome
 from agent_comms.cli_bridges.history import HarnessAddress, OnlineHistory, OpenCodeHistory
 from agent_comms.cli_bridges.opencode_parts import SavedMessage, UserMessage
+from agent_comms.cli_bridges.harness_questions import QuestionsOnBus
 from agent_comms.cli_bridges.opencode_protocol import (
     MESSAGES,
     SESSION_STATUSES,
     Connected,
     IdleStatus,
-    OpenCodeAsk,
     OpenCodeEvent,
-    OpenCodeQuestions,
     OpenCodeReply,
     OpenCodeStream,
     Prompt,
@@ -56,7 +55,6 @@ from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.send_result import SendResult
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.transport.asked_questions import AskedQuestions
 
@@ -268,54 +266,6 @@ class OpenCodeServer(OpenCodeHistory, OnlineHistory):
         yield await connection.status()
 
 
-@dataclass(eq=False)
-class QuestionsOnBus(OpenCodeQuestions):
-    """Puts OpenCode's requests to the person on the bus and posts the answer back, for one
-    event stream. Each request waits in its own task, kept under OpenCode's request id, so the
-    stream keeps reading and OpenCode settling a request ends exactly that wait. The waits end
-    with the stream: a reconnect starts a new one, and nothing waits on a dead connection."""
-
-    connection: OpenCodeConnection
-    questions: AskedQuestions
-    thread: Callable[[], ThreadIncarnation]
-    failed: Callable[[str], Awaitable[None]]
-    waiting: dict[str, asyncio.Task[None]] = field(default_factory=dict)
-
-    async def __aenter__(self) -> Self:
-        return self
-
-    async def __aexit__(self, *exc_info: object) -> None:
-        pending = tuple(self.waiting.values())
-        for task in pending:
-            task.cancel()
-        await asyncio.gather(*pending, return_exceptions=True)
-
-    def ask(self, request: OpenCodeAsk) -> None:
-        task = asyncio.create_task(self.answered(request))
-        self.waiting[request.id] = task
-        task.add_done_callback(lambda _: self.waiting.pop(request.id, None))
-
-    def withdraw(self, request_id: str) -> None:
-        if (task := self.waiting.get(request_id)) is not None:
-            task.cancel()
-
-    async def answered(self, request: OpenCodeAsk) -> None:
-        try:
-            recorded = asyncio.ensure_future(asyncio.to_thread(
-                self.questions.ask, self.thread(), request.call(), request.question(),
-                ProcessIdentity.current()))
-            try:
-                answer = await asyncio.to_thread(self.questions.await_answer, await asyncio.shield(recorded))
-            except asyncio.CancelledError:
-                # Settled in OpenCode or the stream ended, maybe before the question was even
-                # stored: it goes once it is, and its waiting thread wakes to the withdrawal.
-                await asyncio.to_thread(self.questions.withdraw, await recorded)
-                raise
-            await self.connection.post(answer.answer(request))
-        except Exception as error:
-            await self.failed(f"OpenCode's {request.kind} request {request.id} got no answer from the bus: {error!r}")
-
-
 class OpenCodeBridge(OpenCodeServer, DirectDeliveryBridge[OpenCodeOptions]):
     state_directory = Path('.local/state/opencode-comms-inbox')
     query = {'limit': '20'}  # A restarted bridge publishes again only the newest messages.
@@ -342,9 +292,9 @@ class OpenCodeBridge(OpenCodeServer, DirectDeliveryBridge[OpenCodeOptions]):
             async with connection.http.get('/event', timeout=aiohttp.ClientTimeout(total=None)) as response:
                 payloads = event_payloads(response)
                 Connected.model_validate_json(await anext(payloads))
-                async with QuestionsOnBus(connection, AskedQuestions(self.comms),
+                async with QuestionsOnBus(AskedQuestions(self.comms),
                                           partial(self.binding.recipient, self.comms),
-                                          self.report_failure) as questions:
+                                          connection.post, self.report_failure) as questions:
                     stream = OpenCodeStream(connection, questions)
                     async for update in self.seen(connection, stream):
                         yield update

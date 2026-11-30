@@ -11,7 +11,7 @@ from abc import ABC, abstractmethod
 from asyncio import Future
 from collections import deque
 from dataclasses import dataclass
-from typing import Annotated, ClassVar, Generic, Literal, TypeVar
+from typing import Annotated, ClassVar, Generic, Literal, TypeVar, cast
 
 from pydantic import (
     Field,
@@ -22,6 +22,8 @@ from pydantic import (
 )
 
 from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire, TextWire
+from agent_comms.cli_bridges.harness_questions import AsksPerson, HarnessQuestions, IgnoredQuestions, OnceOrReject
+from agent_comms.execution.questions import ChoiceField, FormField, FormQuestion, Question, TextField
 from agent_comms.cli_bridges.harness_delivery_states import ObservedBridgeInput
 from agent_comms.cli_bridges.runtime_updates import (
     AppendDraftItem,
@@ -29,7 +31,6 @@ from agent_comms.cli_bridges.runtime_updates import (
     DraftAccumulator,
     FailedTurn,
     FinishedTurn,
-    HiddenItem,
     PageItem,
     ParagraphDraft,
     PresentableDraft,
@@ -328,9 +329,9 @@ class RpcError(WireModel):
 
 
 class RpcReplyTarget(ABC):
-    """Match replies and retain notifications on their existing connection."""
+    """Match replies and retain what Codex sends unasked on their existing connection."""
 
-    pending: deque[RpcNotification]
+    pending: deque[RpcIncoming]
 
     @abstractmethod
     def answer(self, request_id: int) -> Future[JsonValue]: ...
@@ -367,15 +368,156 @@ class RpcConnectionFailure(RpcFailure):
         raise ConnectionError('Codex reported a failure outside any request')
 
 
-class RpcNotification(RpcReply):
+class RpcIncoming(RpcReply, ABC):
+    """What Codex sends unasked, kept in order for the stream that reads it."""
+
     method: str
     params: JsonValue
 
     def route(self, connection: RpcReplyTarget) -> None:
         connection.pending.append(self)
 
+    @abstractmethod
+    def received(self, stream: ItemStream) -> RuntimeUpdate | None: ...
 
-RPC_RESPONSE = WireModel.adapter(RpcSuccess | RpcRequestFailure | RpcConnectionFailure | RpcNotification)
+
+class RpcNotification(RpcIncoming):
+    def received(self, stream: ItemStream) -> RuntimeUpdate | None:
+        return stream.receive(self)
+
+
+class RpcServerRequest(RpcIncoming):
+    """A request Codex sends this client and waits on: an approval, or a question for the
+    person. Without an id of its own it would pass for a notification nobody answers."""
+
+    id: int | str
+
+    def received(self, stream: ItemStream) -> RuntimeUpdate | None:
+        stream.requested(self)
+        return None
+
+
+RPC_RESPONSE = WireModel.adapter(
+    RpcSuccess | RpcRequestFailure | RpcConnectionFailure | RpcServerRequest | RpcNotification)
+
+
+class CodexReply(ABC):
+    """What the bridge answers one of Codex's requests with, or nothing."""
+
+    @abstractmethod
+    def sent(self) -> str | None:
+        """The JSON-RPC response to send; None leaves the request to Codex's own prompt."""
+
+
+class NoCodexReply(CodexReply):
+    def sent(self) -> None:
+        return None
+
+
+@dataclass(frozen=True)
+class CodexResult(CodexReply):
+    request: int | str
+    result: JsonValue
+
+    def sent(self) -> str:
+        # Codex's app-server neither sends nor expects a "jsonrpc" field.
+        return json.dumps({'id': self.request, 'result': self.result})
+
+
+class CodexAsk(DeclaredWireFamily, WireModel, AsksPerson[CodexReply], ABC, affix=""):
+    """One of Codex's requests to the person, named by its JSON-RPC method. Its id comes
+    from the request around these params."""
+
+    requestId: int | str
+    threadId: str
+    turnId: str
+    itemId: str
+
+    @property
+    def key(self) -> int | str:
+        return self.requestId
+
+    def cancelled(self) -> CodexReply:
+        return NoCodexReply()
+
+    def result(self, result: JsonValue) -> CodexReply:
+        return CodexResult(self.requestId, result)
+
+
+class CodexApproval(CodexAsk, OnceOrReject[CodexReply], declared_name=None):
+    """Approved for this one action, or declined so the turn goes on without it; never
+    accepted for the session."""
+
+    reason: str | None = None
+
+    def allowed(self) -> CodexReply:
+        return self.result({'decision': 'accept'})
+
+    def rejected(self) -> CodexReply:
+        return self.result({'decision': 'decline'})
+
+
+class CommandApproval(CodexApproval, declared_name='item/commandExecution/requestApproval'):
+    kind: ClassVar[str] = 'codex.command'
+    command: str | None = None
+    cwd: str | None = None
+
+    @property
+    def title(self) -> str:
+        return f'Codex: run {self.command}' if self.command else 'Codex: run a command'
+
+    @property
+    def body(self) -> str:
+        return json.dumps({'command': self.command, 'cwd': self.cwd, 'reason': self.reason},
+                          indent=2, ensure_ascii=False)
+
+
+class FileChangeApproval(CodexApproval, declared_name='item/fileChange/requestApproval'):
+    kind: ClassVar[str] = 'codex.file_change'
+    grantRoot: str | None = None
+
+    @property
+    def title(self) -> str:
+        return 'Codex: change files'
+
+    @property
+    def body(self) -> str:
+        return json.dumps({'reason': self.reason, 'grantRoot': self.grantRoot},
+                          indent=2, ensure_ascii=False)
+
+
+class AskedOption(WireModel):
+    label: str
+    description: str = ''
+
+
+class AskedInput(WireModel):
+    id: str
+    question: str
+    header: str = ''
+    options: list[AskedOption] | None = None
+
+    def field(self) -> FormField:
+        """A choice among its options, or written text when it offers none."""
+        options = self.options or ()
+        if options:
+            return ChoiceField(name=self.id, title=self.question, options=tuple(o.label for o in options))
+        return TextField(name=self.id, title=self.question)
+
+
+class InputRequest(CodexAsk, declared_name='item/tool/requestUserInput'):
+    """Codex's question tool: one form field per question, answered under its id."""
+
+    kind: ClassVar[str] = 'codex.question'
+    questions: list[AskedInput]
+
+    def question(self) -> Question:
+        return FormQuestion(message='Codex is asking', fields=tuple(item.field() for item in self.questions))
+
+    def filled(self, content: dict[str, JsonValue]) -> CodexReply:
+        return self.result({'answers': {
+            item.id: {'answers': [str(content[item.id])] if item.id in content else []}
+            for item in self.questions}})
 
 
 class Item(TaggedWire, affix=""):
@@ -898,7 +1040,17 @@ class TranscriptNotification(DeclaredWireFamily, WireModel, ABC, affix=""):
     threadId: str
 
     @abstractmethod
-    def apply(self, stream: ItemStream) -> RuntimeUpdate: ...
+    def apply(self, stream: ItemStream) -> RuntimeUpdate | None: ...
+
+
+class RequestResolved(TranscriptNotification, declared_name='serverRequest/resolved'):
+    """Codex settled one of its requests, answered by another client or ended with its
+    turn: nothing is asked of the person any more."""
+
+    requestId: int | str
+
+    def apply(self, stream: ItemStream) -> None:
+        stream.questions.withdraw(self.requestId)
 
 
 class TurnHeader(WireModel):
@@ -985,10 +1137,23 @@ class ReasoningDelta(TextDelta, declared_name='item/reasoning/summaryTextDelta')
 
 
 class ItemStream:
-    """Decode this thread's parts; the shared output owns their accumulation."""
+    """Decode this thread's parts; the shared output owns their accumulation. Its requests
+    to the person go to `questions`."""
 
-    def __init__(self, thread: str):
+    def __init__(self, thread: str, questions: HarnessQuestions[CodexReply] = IgnoredQuestions()):
         self.thread = thread
+        self.questions = questions
+
+    def requested(self, request: RpcServerRequest) -> None:
+        """Codex asks this thread's person only through the requests it declares; any other
+        is left for a client that answers it (the TUI refreshes its own auth, say)."""
+        try:
+            declaration = CodexAsk.member_named(request.method)
+        except UnknownFamilyMember:
+            return
+        ask = declaration.model_validate({**cast(dict, request.params), 'requestId': request.id})
+        if ask.threadId == self.thread:
+            self.questions.ask(ask)
 
     def receive(self, notification: RpcNotification) -> RuntimeUpdate | None:
         try:

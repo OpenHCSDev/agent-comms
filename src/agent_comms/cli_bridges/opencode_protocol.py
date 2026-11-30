@@ -12,6 +12,7 @@ from urllib.parse import quote
 from pydantic import Field, JsonValue
 
 from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire
+from agent_comms.cli_bridges.harness_questions import AsksPerson, HarnessQuestions, IgnoredQuestions, OnceOrReject
 from agent_comms.cli_bridges.opencode_parts import MessageInfo, Part, SavedMessage, UserMessage
 from agent_comms.cli_bridges.runtime_updates import (
     AllTurnsEnded,
@@ -22,19 +23,12 @@ from agent_comms.cli_bridges.runtime_updates import (
 )
 from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
 from agent_comms.execution.questions import (
-    AllowOnceOption,
     ChoiceField,
-    ChoiceRequest,
     FormField,
     FormQuestion,
     MultiChoiceField,
-    PermissionOptionId,
-    PermissionQuestion,
     Question,
-    QuestionOption,
-    RejectOnceOption,
 )
-from agent_comms.transport.asked_questions import AskingCall
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.nominal.declared_family import UnknownFamilyMember
 from agent_comms.nominal.field_codec import FieldCodec
@@ -185,49 +179,43 @@ class QuestionReply(OpenCodeReply):
                 {'answers': [list(labels) for labels in self.answers]})
 
 
-class OpenCodeAsk(WireModel, ChoiceRequest[OpenCodeReply]):
+class OpenCodeAsk(WireModel, AsksPerson[OpenCodeReply]):
     """One request OpenCode puts to the person: the bus asks it, and the person's answer is
     posted back. Nothing answered posts nothing."""
 
     id: str
     sessionID: str
-    kind: ClassVar[str]
 
-    def call(self) -> AskingCall:
-        return AskingCall(tool=self.kind, tool_input={'requestID': self.id})
-
-    @abstractmethod
-    def question(self) -> Question: ...
-
-    def choice(self, option_id: PermissionOptionId) -> OpenCodeReply:
-        return NoReply()
+    @property
+    def key(self) -> str:
+        return self.id
 
     def cancelled(self) -> OpenCodeReply:
         return NoReply()
 
 
-class PermissionAsk(OpenCodeAsk):
-    """May OpenCode use this permission on these patterns? Allow once or reject; never always."""
+class PermissionAsk(OpenCodeAsk, OnceOrReject[OpenCodeReply]):
+    """May OpenCode use this permission on these patterns?"""
 
     kind: ClassVar[str] = 'opencode.permission'
-    allow: ClassVar[PermissionOptionId] = PermissionOptionId('allow-once')
-    reject: ClassVar[PermissionOptionId] = PermissionOptionId('reject')
     permission: str
     patterns: tuple[str, ...]
     metadata: dict[str, JsonValue]
 
-    def question(self) -> Question:
-        return PermissionQuestion(
-            title=f'OpenCode: {self.permission}',
-            body=json.dumps({'patterns': list(self.patterns), 'metadata': self.metadata},
-                            indent=2, ensure_ascii=False),
-            call_id=self.id,
-            options=(QuestionOption(id=self.allow, label='Allow once', kind=AllowOnceOption()),
-                     QuestionOption(id=self.reject, label='Reject', kind=RejectOnceOption())),
-        )
+    @property
+    def title(self) -> str:
+        return f'OpenCode: {self.permission}'
 
-    def choice(self, option_id: PermissionOptionId) -> OpenCodeReply:
-        return PermissionReply(self.id, 'once' if option_id == self.allow else 'reject')
+    @property
+    def body(self) -> str:
+        return json.dumps({'patterns': list(self.patterns), 'metadata': self.metadata},
+                          indent=2, ensure_ascii=False)
+
+    def allowed(self) -> OpenCodeReply:
+        return PermissionReply(self.id, 'once')
+
+    def rejected(self) -> OpenCodeReply:
+        return PermissionReply(self.id, 'reject')
 
 
 class AskedChoice(WireModel):
@@ -274,25 +262,6 @@ class QuestionAsk(OpenCodeAsk):
 class ReplyRecord(WireModel):
     sessionID: str
     requestID: str
-
-
-class OpenCodeQuestions(ABC):
-    """Who puts OpenCode's requests to the person for one event stream."""
-
-    @abstractmethod
-    def ask(self, request: OpenCodeAsk) -> None: ...
-
-    @abstractmethod
-    def withdraw(self, request_id: str) -> None:
-        """Answered or rejected in OpenCode itself: nothing is asked any more."""
-
-
-class IgnoredQuestions(OpenCodeQuestions):
-    """A stream that only replays history puts nothing to anyone."""
-
-    def ask(self, request: OpenCodeAsk) -> None: ...
-
-    def withdraw(self, request_id: str) -> None: ...
 
 
 class EventHeader(WireModel):
@@ -418,7 +387,7 @@ class OpenCodeStream:
     """Decode message/part metadata; the shared output assembles live text."""
 
     def __init__(self, connection: OpenCodeConnection,
-                 questions: OpenCodeQuestions = IgnoredQuestions()) -> None:
+                 questions: HarnessQuestions[OpenCodeReply] = IgnoredQuestions()) -> None:
         self.connection = connection
         self.questions = questions
         self.messages: dict[str, MessageInfo] = {}
