@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from typing import NoReturn
 
 from agent_comms.display_order import ChannelSort, NameChannelSort, ThreadSort
+from agent_comms.messaging.channel_targets import PersonalChannelTarget
 from agent_comms.messaging.display_references import (
     PendingReferences,
     RetiredThreadReference,
@@ -144,17 +145,38 @@ class ChannelRowModel:
 
 
 @dataclass(frozen=True)
-class PeerUnread(ThreadReferenceReader[UnreadPresentation]):
-    """A DM peer's unread count, as one sidebar observation answers it."""
+class ThreadUnread(ThreadReferenceReader[UnreadPresentation]):
+    """The unread count a tab keyed by a thread's birth shows, as one sidebar observation
+    answers it: under the thread's current name, so a tab follows a rename, and nothing for a
+    retired birth, whose tab can paint once before retirement closes it."""
 
     observation: SidebarObservation
 
+    @abstractmethod
+    def under(self, name: str) -> UnreadPresentation:
+        """The count this kind of tab reads for a thread's current name."""
+
     def current(self, reference: ThreadDisplayReference) -> UnreadPresentation:
-        return self.observation.bus_unread(reference.name)
+        return self.under(reference.name)
 
     def retired(self, reference: RetiredThreadReference) -> UnreadPresentation:
-        """A retired birth's tab can paint once before retirement closes it: nothing unread."""
         return UnobservedUnread()
+
+
+@dataclass(frozen=True)
+class PeerUnread(ThreadUnread):
+    """A DM tab: the bus conversation with the peer."""
+
+    def under(self, name: str) -> UnreadPresentation:
+        return self.observation.bus_unread(name)
+
+
+@dataclass(frozen=True)
+class PersonalChannelUnread(ThreadUnread):
+    """A thread's own channel tab: ##name, which a rename moves with the thread."""
+
+    def under(self, name: str) -> UnreadPresentation:
+        return self.observation.channel_unread(PersonalChannelTarget.address(name))
 
 
 class SidebarObservation(ABC):
@@ -181,6 +203,11 @@ class SidebarObservation(ABC):
 
     def peer_unread(self, peer: ThreadIncarnation) -> UnreadPresentation:
         """A DM peer's unread, named by its birth: before a read there is no count to show."""
+        return UnobservedUnread()
+
+    def personal_unread(self, owner: ThreadIncarnation) -> UnreadPresentation:
+        """A thread's own channel's unread, named by the owner's birth: before a read there is
+        no count to show."""
         return UnobservedUnread()
 
     def unavailable(self) -> NoReturn:
@@ -260,6 +287,11 @@ class ObservedSidebar(SidebarObservation):
         caller resolved from an earlier cut can be one a rename has since replaced, and a
         retired birth answers for itself."""
         return self.snapshot.references.thread(peer).read(PeerUnread(self))
+
+    def personal_unread(self, owner: ThreadIncarnation) -> UnreadPresentation:
+        """The owner's current ##channel and its unread count from this one snapshot: a renamed
+        owner's tab reads its new channel, and a retired owner's tab reads nothing."""
+        return self.snapshot.references.thread(owner).read(PersonalChannelUnread(self))
 
     def references_for(self, root):
         return self.snapshot.references.at(root)
