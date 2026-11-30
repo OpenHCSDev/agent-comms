@@ -1,10 +1,10 @@
-"""OpenHCS agent communications — JSON CLI.
+"""OpenHCS agent communications.
 
-Commands print one JSON result, except watch, which streams messages as JSON
-lines. Errors are one JSON line carrying a declared type and error text.
-They exit 0 on success or 1 on failure. This is the adapter surface for the pi extension and other
-process-based clients: they shell out and parse JSON, they do not own
-orchestration semantics.
+Commands print their result as compact text, except watch, which streams messages as
+JSON lines. With --json a command prints one line of JSON and an error is one JSON line
+carrying a declared type and its text: programs that shell out pass it. Commands exit 0
+on success or 1 on failure. The CLI is the adapter surface for the Pi extension and other
+process-based clients; they do not own orchestration semantics.
 """
 
 from __future__ import annotations
@@ -145,6 +145,10 @@ def format_top_level_help() -> str:
         "--root",
         help="Explicit Comms root directory (otherwise uses the published active route)",
     )
+    parser.add_argument("--json", action="store_true",
+                        help="Print the declared result as one line of JSON, for a program to decode")
+    parser.add_argument("--text", action="store_true",
+                        help="Print the result as compact text (the default at the command line)")
     subparsers = parser.add_subparsers(required=True)
     for name, help_text in discover_cli_verbs().items():
         subparsers.add_parser(name, help=help_text)

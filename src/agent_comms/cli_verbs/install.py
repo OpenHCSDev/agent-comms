@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass
-from typing import Annotated, Literal, TextIO
+from typing import Annotated, Literal
 
+from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.cli_verbs.cli_verb import BusOpener, CliCommand
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.installer.active_route import CommsRoute, RouteFile, active_route_path
@@ -26,9 +27,9 @@ class InstallCliCommand(InstallRequest, CliCommand, declared_name=InstallRequest
         still selects it, otherwise the default root, where install creates one."""
         return LaunchRoot.from_path(RouteFile.read(active_route_path()).launch_root())
 
-    def execute(self, route: CommsRoute, output: TextIO, open_bus: BusOpener) -> int:
+    def execute(self, route: CommsRoute, output: ReplyOutput, open_bus: BusOpener) -> int:
         """The bus may be unreadable by this runtime, or absent, until the target's own
         source has carried or created it, so nothing opens it here."""
         with InstallLogs(route.root).launching():
             run = InstallRun.start(self, route.root, ProcessLauncherPhase())
-            return run.launch(output)
+            return run.launch(output.stream)

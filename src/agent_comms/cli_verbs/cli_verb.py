@@ -13,8 +13,9 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from inspect import iscoroutinefunction, signature
 from types import get_original_bases
-from typing import Generic, TextIO, TypeVar, cast, get_args, get_origin
+from typing import Generic, TypeVar, cast, get_args, get_origin
 
+from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.cli_verbs.declared_verb import DeclaredCommand
 from agent_comms.execution.launch_root import LaunchRoot
@@ -34,7 +35,7 @@ class CliExecution[Answer: CliResult = CliResult](Command[CliBus, Answer]):
     """The dispatcher contract, including methods selected through multiple inheritance."""
 
     @abstractmethod
-    def execute(self, route: CommsRoute, output: TextIO, open_bus: BusOpener) -> int:
+    def execute(self, route: CommsRoute, output: ReplyOutput, open_bus: BusOpener) -> int:
         """Execute against the selected route and write to the caller's stream."""
 
     def __init_subclass__(cls) -> None:
@@ -79,7 +80,7 @@ class CliCommand(
         """This command's invocation on the agent-comms command line."""
         return (cls.declared_name, *arguments)
 
-    def run(self, ctx: CliBus, output: TextIO) -> int:
+    def run(self, ctx: CliBus, output: ReplyOutput) -> int:
         """Run this command and write its declared result."""
         return self.apply(ctx).write(output)
 
@@ -88,7 +89,7 @@ class CliCommand(
         """The root a command reads when no --root is given."""
         return ActiveRoute.published_launch()
 
-    def execute(self, route: CommsRoute, output: TextIO, open_bus: BusOpener) -> int:
+    def execute(self, route: CommsRoute, output: ReplyOutput, open_bus: BusOpener) -> int:
         """Open the bus this command reads, then run it; a command that must act before
         the bus opens overrides this."""
         with open_bus(route) as comms:

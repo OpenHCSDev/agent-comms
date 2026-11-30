@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TextIO
 
+from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.cli_verbs.cli_verb import BusOpener, CliBus, CliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.installer.active_route import CommsRoute
@@ -34,6 +34,6 @@ class ReadBackCliCommand(CliCommand[BusReadBack], declared_name="read-back"):
     def apply(self, ctx: CliBus) -> BusReadBack:
         return self.answer(ctx.root)
 
-    def execute(self, route: CommsRoute, output: TextIO, open_bus: BusOpener) -> int:
+    def execute(self, route: CommsRoute, output: ReplyOutput, open_bus: BusOpener) -> int:
         """Before its carries, the installer reads only the existing registry."""
         return self.answer(route.root).write(output)

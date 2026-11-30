@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Mapping, Sequence
+from enum import Enum
 from typing import ClassVar
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
@@ -118,11 +119,15 @@ class CompactRenderer(MroDispatch):
 
     @handles(float)
     def _float(self, value: float) -> str:
-        return f"{value:g}"
+        return f"{value:.12g}"
 
     @handles(str)
     def _str(self, value: str) -> str:
         return value
+
+    @handles(Enum)
+    def _enum(self, value: Enum) -> str:
+        return self.render(value.value)
 
     @handles(type)
     def _type(self, value: type) -> str:

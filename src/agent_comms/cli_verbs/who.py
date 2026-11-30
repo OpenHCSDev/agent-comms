@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Annotated, TextIO
+from typing import Annotated
 
+from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.cli_verbs.cli_verb import BusOpener, CliBus, CliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.installer.active_route import CommsRoute
@@ -24,7 +25,7 @@ class WhoCliCommand(CliCommand):
     def apply(self, ctx: CliBus) -> WhoResult:
         return WhoResult(ctx.views.who())
 
-    def execute(self, route: CommsRoute, output: TextIO, open_bus: BusOpener) -> int:
+    def execute(self, route: CommsRoute, output: ReplyOutput, open_bus: BusOpener) -> int:
         with ActivityClient.client(route) as client:
             goals = GoalSnapshotReader(client.root, client.agents)
             return WhoResult(ThreadView.who(

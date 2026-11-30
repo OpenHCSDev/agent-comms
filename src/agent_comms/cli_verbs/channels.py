@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TextIO
 
+from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.cli_verbs.cli_verb import BusOpener, CliBus, CliCommand
 from agent_comms.execution.launch_runtime import LaunchRuntime
@@ -24,7 +24,7 @@ class ChannelsCliCommand(CliCommand):
     def apply(self, ctx: CliBus) -> CliResult:
         return ChannelsResult(tuple(ctx.channels.channels()))
 
-    def execute(self, route: CommsRoute, output: TextIO, open_bus: BusOpener) -> int:
+    def execute(self, route: CommsRoute, output: ReplyOutput, open_bus: BusOpener) -> int:
         def read_recorded() -> int:
             route.observe_root()
             return ChannelsResult(

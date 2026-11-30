@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TextIO, cast
+from typing import cast
 
 from pydantic import JsonValue
 
+from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.nominal.field_codec import FieldCodec, PresenceExclude, SubclassUnion
 from agent_comms.transport.tool_result import DeclaredReply, ToolResult
 
@@ -40,10 +40,9 @@ class CliResult(DeclaredReply):
     def exit_code(self) -> int:
         return 0
 
-    def write(self, output: TextIO) -> int:
-        """Write this result to the caller's stream; its exit code."""
-        json.dump(self.to_wire(), output, indent=2)
-        output.write("\n")
+    def write(self, output: ReplyOutput) -> int:
+        """Write this result in the form the caller asked for; its exit code."""
+        output.reply(self)
         return self.exit_code()
 
 

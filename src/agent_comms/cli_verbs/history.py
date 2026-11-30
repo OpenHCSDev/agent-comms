@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Annotated, TextIO
+from typing import Annotated
 
+from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.cli_verbs.cli_verb import BusOpener, CliBus, CliCommand
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.messaging.channel_targets import CommandTarget
@@ -72,7 +73,7 @@ class HistoryCliCommand(CliCommand):
     def apply(self, ctx: CliBus) -> HistoryPageResult:
         return self._read(ctx.views.presentation)
 
-    def execute(self, route: CommsRoute, output: TextIO, open_bus: BusOpener) -> int:
+    def execute(self, route: CommsRoute, output: ReplyOutput, open_bus: BusOpener) -> int:
         with ActivityClient.client(route) as client:
             bus = HistoricalBusReader(client.root, client.registry)
             goals = GoalSnapshotReader(client.root, client.agents)

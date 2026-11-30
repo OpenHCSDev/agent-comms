@@ -56,7 +56,7 @@ async def test_cli_registration_refuses_unbound_then_uses_original_owned_session
     client = CommsAgent(comms, auto_wake=False)
     registered = await asyncio.to_thread(
         subprocess.run,
-        [sys.executable, "-m", "agent_comms.cli", "--root", str(root),
+        [sys.executable, "-m", "agent_comms.cli", '--json', "--root", str(root),
          "register", "--name", "registered", "--worktree", str(project),
          "--pid", str(os.getpid())],
         capture_output=True, text=True, check=True,

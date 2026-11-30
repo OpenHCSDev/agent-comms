@@ -30,7 +30,7 @@ async def native(tmp_path, native_runtime_package):
 async def cli_result(programs, root, *arguments):
     # CLI and in-process wire share an interpreter: a root refuses two runtimes.
     return await BoundedRun.run(
-        (sys.executable, str(programs.script(main)), '--root', str(root), *arguments),
+        (sys.executable, str(programs.script(main)), '--json', '--root', str(root), *arguments),
         timeout=60, env=dict(os.environ),
     )
 

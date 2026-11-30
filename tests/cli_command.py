@@ -19,14 +19,14 @@ def core(*argv: str) -> subprocess.CompletedProcess[str]:
     """``agent-comms ARGV``."""
     output, error = StringIO(), StringIO()
     with redirect_stdout(output), redirect_stderr(error):
-        code = cli.main(list(argv))
+        code = cli.main(['--json', *argv])
     return subprocess.CompletedProcess(argv, code, output.getvalue(), error.getvalue())
 
 
 def core_process(*argv: str) -> subprocess.CompletedProcess[str]:
     """Run the real Core process when testing launch-environment independence."""
     return subprocess.run(
-        (sys.executable, '-m', cli.__name__, *argv),
+        (sys.executable, '-m', cli.__name__, '--json', *argv),
         capture_output=True, text=True, timeout=60,
     )
 

@@ -20,6 +20,7 @@ from pydantic import (
 from pydantic_core import CoreSchema
 from typing_extensions import TypeForm
 
+from agent_comms.cli_verbs.reply_output import PrintedReply
 from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.errors import RelationViolationError, UnexposedToolError
@@ -156,13 +157,19 @@ class WatchLine(TaggedWire, affix=""):
     """One declared line a Core command writes for its caller to decode."""
 
 
-class CoreError(WatchLine, declared_name=None):
+class CoreError(PrintedReply, WatchLine, declared_name=None):
     """One-line Core failure; each member owns its source and watch behavior."""
 
     exception_type: ClassVar[builtins.type[BaseException]]
     def is_retryable(self) -> bool:
         return False
     error: str
+
+    def to_wire(self) -> object:
+        return self.model_dump(mode="json", by_alias=True)
+
+    def compact_text(self) -> str:
+        return f"{self.declared_name}: {self.error}"
 
     @classmethod
     def decoded(cls, text: str) -> CoreError:

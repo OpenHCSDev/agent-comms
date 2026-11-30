@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TextIO
 
+from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.cli_verbs.cli_verb import BusOpener, CliBus, CliCommand
 from agent_comms.cli_verbs.cli_commands import RouteReplacedResult
 from agent_comms.installer.active_route import (
@@ -30,7 +30,7 @@ class ReplaceRouteCliCommand(CliCommand[RouteReplacedResult],
     def apply(self, ctx: CliBus) -> RouteReplacedResult:
         return self.answer(ctx.root)
 
-    def execute(self, route: CommsRoute, output: TextIO, open_bus: BusOpener) -> int:
+    def execute(self, route: CommsRoute, output: ReplyOutput, open_bus: BusOpener) -> int:
         """Every client borrows the published route, and a route that selects no bus refuses
         each borrower, so the repair of that route borrows none."""
         return self.answer(route.root).write(output)
