@@ -17,7 +17,7 @@ class BoardActionOffer(
     TaggedRecordMember,
     DeclaredFamily,
     affix="Offer",
-    discovery_package="agent_comms.team",
+    discovery_package="agent_comms.team.order",
 ):
     """One action retains its declaration and bound source identity across the UI boundary."""
 

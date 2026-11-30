@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 from abc import abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
@@ -10,7 +9,11 @@ from typing import TYPE_CHECKING, Annotated
 from agent_comms.cli_verbs.cli_result import ToolCatalogResult
 from agent_comms.cli_verbs.thread_catalog_result import ThreadToolCatalogResult
 from agent_comms.bus_context import BusContext
-from agent_comms.coordination.tables.board_delivery import ReaderBoardDelivery
+from agent_comms.coordination.tables.board_delivery import (
+    NoObservedBoard,
+    ObservedBoard,
+    ReaderObservedBoard,
+)
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.turn_phase import IdlePhase
 from agent_comms.messaging.bus_publication import AgentOrigin
@@ -69,10 +72,10 @@ class ToolCaller(ReadAuthority):
     @abstractmethod
     def invoke(self, request: ServedRequest, comms: BusContext) -> ToolResult: ...
 
-    def board(self, comms: BusContext) -> tuple[str, ...]:
-        """The board rows a verb's reply carries for this caller; a caller acting as no thread
-        is named by no row."""
-        return ()
+    def board(self, comms: BusContext) -> ObservedBoard:
+        """The board a verb's reply carries rows from for this caller; a caller acting as no
+        thread is named by no row."""
+        return NoObservedBoard()
 
     @abstractmethod
     def listing(self, comms: BusContext, threads: tuple[ThreadRecord, ...]) -> ThreadListing: ...
@@ -187,10 +190,10 @@ class ThreadCaller(NonDirectiveToolCaller):
     def invoke(self, request: ServedRequest[ThreadCaller], comms: BusContext) -> ToolResult:
         return request.apply(comms, self)
 
-    def board(self, comms: BusContext) -> tuple[str, ...]:
-        """The new rows naming this thread, stamped delivered in the call that returns them, so
-        the session's hook and its verb replies print a row once between them."""
-        return ReaderBoardDelivery.lines(comms, self.authority(comms).incarnation, time.time())
+    def board(self, comms: BusContext) -> ObservedBoard:
+        """The board naming this thread, its new rows stamped delivered in the call that prints
+        them, so the session's hook and its verb replies print a row once between them."""
+        return ReaderObservedBoard.read(comms, self.authority(comms).incarnation)
 
     def listing(self, comms: BusContext, threads: tuple[ThreadRecord, ...]) -> ThreadListing:
         presentation = comms.views.thread_presentations((self.name,)).require(self.name)

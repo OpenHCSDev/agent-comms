@@ -529,7 +529,7 @@ def test_a_verb_reply_carries_the_new_rows_naming_its_caller(notification_bus):
 
     def answered(tool, arguments) -> AnsweredCall:
         request = tool.decoded(comms, arguments)
-        return AnsweredCall(request.replied(comms, caller), request.board(comms, caller))
+        return AnsweredCall(request.replied(comms, caller), request.board(comms, caller).lines())
 
     # A send to the row's own subject is the action that disposes it, so speak to someone else.
     send = {"to": "outsider", "body": "Reading P2 now"}
@@ -558,7 +558,7 @@ def test_a_busy_core_writer_never_fails_a_verb_that_landed(notification_bus):
 
     def answered() -> AnsweredCall:
         request = CommsSendTool.decoded(comms, send)
-        return AnsweredCall(request.replied(comms, caller), request.board(comms, caller))
+        return AnsweredCall(request.replied(comms, caller), request.board(comms, caller).lines())
 
     holder = sqlite3.connect(CoordinationStore.path_in(comms.root), timeout=0)
     holder.execute("BEGIN IMMEDIATE")
