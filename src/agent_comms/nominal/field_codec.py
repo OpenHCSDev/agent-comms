@@ -744,7 +744,9 @@ class FieldPlan(ViewColumn):
 
     @property
     def fix(self) -> str:
-        return f"supply {self.annotation}"
+        """What to supply: the field's own description when it declares one, which a caller
+        reads, rather than the annotation's repr."""
+        return f"supply {Description.read(self.annotation, self.annotation)}"
 
     def locate(self, problems: dict[str, str], refused: MalformedRecord) -> None:
         """Known problems only; a decoder plan encloses unknown fields itself (unknown_under)."""
@@ -4395,9 +4397,10 @@ class _RecordDecoder[T](_ContextDecoder[T]):
                      for path in entry.field_paths(key, seen))
 
     def missing_fields(self, data: dict) -> dict[str, str]:
-        return {key: f"Missing required fields for {self.target.__name__}: {key}; "
-                     'fix: supply this declared field'
-                for key in self.plan.required_wire_keys.difference(data)}
+        missing = self.plan.required_wire_keys.difference(data)
+        return {entry.key: f"Missing required fields for {self.target.__name__}: {entry.key}; "
+                           f"fix: {entry.fix}"
+                for entry in self.plan.bindings if entry.key in missing}
 
     def unknown_fields(self, data: dict) -> tuple[UnknownField, ...]:
         return tuple(UnknownField(self, (key,)) for key in data.keys() - self.plan.accepted_keys)
