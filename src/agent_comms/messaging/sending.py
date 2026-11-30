@@ -38,7 +38,7 @@ from agent_comms.messaging.channel_targets import (
 )
 from agent_comms.messaging.initial_origin import HumanOrigin, InitialOrigin
 from agent_comms.messaging.message_bus import MessageBus
-from agent_comms.messaging.message_files import FileUpload, MessageFiles
+from agent_comms.messaging.message_files import CarriedFiles, FileUpload, MessageFiles
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.message_send_reads import PresenceMessageSender
 from agent_comms.messaging.messages import (
@@ -119,17 +119,16 @@ class Messaging(InputUserIdentity[Thread], PresenceMessageSender):
                  *, destination: NamedTarget, files: tuple[FileUpload, ...] = ()) -> Message:
         """Record the meaning of a committed ordinary send beyond its bus transaction.
 
-        Its files' bytes are kept before the message is published and named as its files once
-        it has a reference, so a message is never published over bytes that failed to write."""
+        Its files' bytes are kept before the message is published and named as its files
+        before the commit its readers wake on, so no reader is shown it without them."""
         self.files.keep(files)
         try:
             committed = self.bus.publisher.publish_ordinary(
-                message, origin=origin, destination=destination)
+                message, origin=origin, destination=destination,
+                carries=CarriedFiles(self.files, files))
         except CommittedMessageError as error:
-            self.files.attach(error.record.reference, files)
             origin.complete(self.goals, error.record)
             raise
-        self.files.attach(committed.reference, files)
         return origin.complete(self.goals, committed)
 
     def send(

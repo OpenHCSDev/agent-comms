@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import Annotated, ClassVar
 
+from agent_comms.messaging.carried import Carried
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import FieldCodec, MessageId, WireName, WireOmitDefault
 from agent_comms.storage.typed_table import (
@@ -228,10 +229,13 @@ class MessageFiles(DurableStore):
                 FileContentRow(upload.sha256, upload.data).insert_if_absent(db)
 
     def attach(self, message: MessageReference, uploads: tuple[FileUpload, ...]) -> None:
-        """Name kept bytes as the files of a published message, in the order they were sent."""
+        """Name kept bytes as the files of a message about to be published, in the order they
+        were sent. Nothing else has read this sequence, so rows already naming it belong to a
+        publication that never committed, and go."""
         if not uploads:
             return
         with self.writing() as db:
+            MessageFileRow.delete(db, seq=message.seq)
             for position, upload in enumerate(uploads):
                 MessageFileRow(
                     message.seq,
@@ -267,3 +271,14 @@ class MessageFiles(DurableStore):
             if file.position == position:
                 return file
         raise ToolRefusedError(f"Message {message.name} has no file {position}.")
+
+
+@dataclass(frozen=True)
+class CarriedFiles(Carried):
+    """Uploads whose bytes are kept, waiting for the message that carries them."""
+
+    store: MessageFiles
+    uploads: tuple[FileUpload, ...]
+
+    def named(self, message: MessageReference) -> None:
+        self.store.attach(message, self.uploads)
