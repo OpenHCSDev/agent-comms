@@ -182,6 +182,21 @@ class CoordinationStore(FileStore, CarriedWriter, ReconciledFile, InputCaptureFi
         return info
 
     @contextmanager
+    def read(self) -> Iterator[None]:
+        """Project one committed database state, or reuse an enclosing write transaction."""
+        db = self._connection
+        if db.in_transaction:
+            yield
+            return
+        with CoordinationReadUnavailable.checking():
+            try:
+                self.begin_snapshot(db)
+                yield
+            finally:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+
+    @contextmanager
     def writing(self) -> Iterator[sqlite3.Connection]:
         with CoordinationReadUnavailable.checking(), StoreWriter.transaction(self, self._connection) as db:
             yield db

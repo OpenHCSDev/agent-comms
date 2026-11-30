@@ -12,7 +12,7 @@ from agent_comms.coordination.errors import IdentityConflict, SchemaVersionError
 from agent_comms.coordination.private_runtime_schema import PrivateCoordinatorTable
 from agent_comms.coordination.response_acknowledgement import _canonical
 from agent_comms.coordination.schema import CoordinationFileTable, CoordinatorTable
-from agent_comms.coordination.session import CoordinationSessionOwner
+from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.tables.assignments import ExecutionAssignmentLink, WakeAssignment
 from agent_comms.coordination.tables.executions import ExecutionRecord
 from agent_comms.coordination.tables.participants import OwnerGenerations, OwnerRecord, Participants
@@ -406,10 +406,10 @@ class PrivateCoordinatorSchema(
     """
 
     @classmethod
-    def install(cls, store: CoordinationSessionOwner) -> None:
+    def install(cls, store: CoordinationStore) -> None:
         """Create absent file families; reject existing drift without repairing it."""
         PrivateCoordinatorTable.declarations()
-        with store.session.writing() as db:
+        with store.writing() as db:
             rows = cls.schema_rows()
             for family in cls.schema_families():
                 if not family.stored_schema(db, rows):

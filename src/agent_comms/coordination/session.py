@@ -12,10 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Self
 
 from agent_comms.coordination.database import CoordinationStore
-from agent_comms.coordination.errors import (
-    CoordinationReadUnavailable,
-    CoordinationError,
-)
+from agent_comms.coordination.errors import CoordinationError
 from agent_comms.execution.publication_measurements import PublicationMeasurements
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.bus import StoredBusReader
@@ -181,21 +178,6 @@ class CoordinationSession(CoordinationStore, CoordinationSessionOwner):
 
     def settlement_capture(self) -> AbstractContextManager[CoordinationCapture]:
         return nullcontext(CoordinationCapture())
-
-    @contextmanager
-    def read(self) -> Iterator[None]:
-        """Project one committed database state, or reuse an enclosing write transaction."""
-        db = self._connection
-        if db.in_transaction:
-            yield
-            return
-        with CoordinationReadUnavailable.checking():
-            try:
-                self.begin_snapshot(db)
-                yield
-            finally:
-                if db.in_transaction:
-                    db.execute("ROLLBACK")
 
 
 class NativeCoordinationSession(CoordinationSession):

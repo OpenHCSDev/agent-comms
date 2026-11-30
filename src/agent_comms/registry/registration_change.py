@@ -12,8 +12,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
+from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.participant_store import ParticipantStore
-from agent_comms.coordination.session import CoordinationSession
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import ProcessRestart
 from agent_comms.planning.goals import GoalDeclaration, NoGoal
@@ -68,7 +68,7 @@ class InitialRegistration(RegistrationChange):
         """The participant commits before the registry makes this incarnation visible."""
         root = registry.path.parent
         privacy = registry.privacy()
-        with CoordinationSession(str(CoordinationSession.path_in(root))) as session:
+        with CoordinationStore(CoordinationStore.path_in(root)) as session:
             ParticipantStore(session).register(self.thread.incarnation.lookup, committed=True)
             with session.writing() as db:
                 privacy.declare_acceptance(db, self.thread.incarnation.lookup)
