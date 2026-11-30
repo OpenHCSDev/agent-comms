@@ -84,6 +84,30 @@ class Harness(DeclaredFamily, affix="Harness"):
     # External threads install registers for this harness; a harness that registers itself has none.
     bus_threads: ClassVar[tuple[str, ...]] = ()
 
+    # The models a session of this harness is started on from the model picker, as
+    # (model id, label). A harness that names none is attached to by hand, never started.
+    models: ClassVar[tuple[tuple[str, str], ...]] = ()
+
+    @classmethod
+    def require_startable(cls) -> None:
+        """Refuse, before a pick changes anything, a start this machine cannot make."""
+        raise RelationViolationError(
+            f"{cls.declared_name} sessions are attached by hand; none is started from the picker.")
+
+    @classmethod
+    def start(cls, thread: str, model: str, worktree: Path) -> None:
+        """Start a session of this harness on ``model`` in ``worktree``, told to connect as
+        ``thread``; a session already running for ``thread`` is kept.
+
+        Runs only when the owner picks this harness's model; a decode, a probe or a restart
+        never starts a session, because a session spends the owner's usage."""
+        cls.require_startable()
+
+    @classmethod
+    def stop(cls, thread: str) -> None:
+        """Stop the session this harness started for ``thread``; a hand-attached one is the
+        person's to end."""
+
     @classmethod
     def found(cls) -> bool:
         """Whether install finds this harness on this machine."""
@@ -171,6 +195,63 @@ class ClaudeCodeHarness(ConnectorClientHarness):
     executable: ClassVar[str] = "claude"
     skills_dir: ClassVar[str] = ".claude/skills"
     bus_threads: ClassVar[tuple[str, ...]] = ("claude-code",)
+    models: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("opus", "Claude Opus (Claude Code)"),
+        ("sonnet", "Claude Sonnet (Claude Code)"),
+        ("haiku", "Claude Haiku (Claude Code)"),
+    )
+
+    # The tmux command its sessions run under; a test points it at a private server.
+    tmux: ClassVar[tuple[str, ...]] = ("tmux",)
+
+    @staticmethod
+    def session(thread: str) -> str:
+        return f"comms-{thread}"
+
+    @classmethod
+    def target(cls, thread: str) -> str:
+        """``thread``'s session and no other: a bare tmux target matches by prefix, so
+        `comms-a` would find `comms-ab`."""
+        return f"={cls.session(thread)}"
+
+    @classmethod
+    def require_startable(cls) -> None:
+        if not shutil.which(cls.tmux[0]):
+            raise RelationViolationError("Starting Claude Code from the picker needs tmux on the bus host.")
+        if not cls.bin("claude-comms").exists():
+            raise RelationViolationError(f"{cls.bin('claude-comms')} is missing; reinstall agent-comms.")
+        if not cls.found():
+            raise RelationViolationError(
+                "Claude Code (`claude`) is not on the bus host's PATH, so a started session would "
+                "exit at once; install it or add it to the agent-comms service's PATH.")
+
+    @classmethod
+    def running(cls, thread: str) -> bool:
+        return bool(shutil.which(cls.tmux[0])) and subprocess.run(
+            (*cls.tmux, "has-session", "-t", cls.target(thread)), capture_output=True).returncode == 0
+
+    @classmethod
+    def start(cls, thread: str, model: str, worktree: Path) -> None:
+        """A detached tmux session in ``worktree`` running `claude-comms` (the deal in its
+        system prompt), on ``model``, whose first prompt connects it to the bus as ``thread``.
+        A session already running for ``thread`` is kept: picking twice starts one."""
+        cls.require_startable()
+        if cls.running(thread):
+            return
+        launched = subprocess.run(
+            (*cls.tmux, "new-session", "-d", "-s", cls.session(thread), "-c", str(worktree),
+             str(cls.bin("claude-comms")), "--model", model, f"connect as {thread}"),
+            capture_output=True, text=True,
+        )
+        if launched.returncode:
+            raise RelationViolationError(
+                f"{thread} is on Claude Code {model}, but its session did not start "
+                f"({launched.stderr.strip()}); pick it again to retry.")
+
+    @classmethod
+    def stop(cls, thread: str) -> None:
+        if cls.running(thread):
+            subprocess.run((*cls.tmux, "kill-session", "-t", cls.target(thread)), check=True)
 
     def connector_registered(self) -> bool:
         return subprocess.run(

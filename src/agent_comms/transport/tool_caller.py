@@ -25,7 +25,7 @@ from agent_comms.thread_views import ThreadRecord
 from agent_comms.projects.head_review import HeadReviewOrder, PullRequestHead
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import ThreadIncarnation
-from agent_comms.registry.threads import ForkThread, SubagentThread, Thread
+from agent_comms.registry.threads import ForkThread, OwnerAuthority, SubagentThread, Thread
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import ToolRefusedError
 from agent_comms_hooks.watch import SessionEndpoint
@@ -60,7 +60,7 @@ class ThreadListing(ToolResult):
         return "\n\n".join(sections) if sections else "No threads"
 
 
-class ToolCaller(ReadAuthority):
+class ToolCaller(ReadAuthority, OwnerAuthority):
     def acting_caller(self, grant: ToolCaller) -> ToolCaller:
         return self
 

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from agent_comms.registry.threads import ShellAuthority
 from agent_comms.cli_verbs.archive import ArchiveCliCommand
 from agent_comms.cli_verbs.cli_command import (
     OneTarget,
@@ -86,10 +87,10 @@ def test_one_target_stops_a_registered_thread_and_refuses_an_unknown_one(running
     comms = running_first
     with pytest.raises(ValueError):
         StopCliCommand.execute_target(comms, OneTarget((CommandTarget.named("ghost"),)), {},
-                                      project=str(tmp_path))
+                                      authority=ShellAuthority(), project=str(tmp_path))
     assert not comms.registry.status("first").is_stopped()
     result = StopCliCommand.execute_target(comms, OneTarget((CommandTarget.named("first"),)), {},
-                                           project=str(tmp_path))
+                                           authority=ShellAuthority(), project=str(tmp_path))
     assert result.stopped == "first"
     assert comms.registry.status("first").is_stopped()
 
@@ -97,12 +98,12 @@ def test_one_target_stops_a_registered_thread_and_refuses_an_unknown_one(running
 def test_target_batch_reports_an_unknown_target_as_a_failed_outcome(running_first, tmp_path):
     comms = running_first
     missed = StopCliCommand.execute_target(comms, TargetBatch((CommandTarget.named("ghost"),)), {},
-                                           project=str(tmp_path))
+                                           authority=ShellAuthority(), project=str(tmp_path))
     assert type(missed) is TargetBatchResult and not missed.successful
     assert type(missed.outcomes[0]) is TargetFailed
     assert not comms.registry.status("first").is_stopped()
     stopped = StopCliCommand.execute_target(comms, TargetBatch((CommandTarget.named("first"),)), {},
-                                            project=str(tmp_path))
+                                            authority=ShellAuthority(), project=str(tmp_path))
     assert stopped.successful and stopped.outcomes[0].result.stopped == "first"
     assert comms.registry.status("first").is_stopped()
 
@@ -117,10 +118,10 @@ def test_batch_capability_owns_selection_catalog_and_execution(comms, tmp_path):
     assert any(action.declaration is ArchiveCliCommand for action in catalog)
     assert all(action.declaration is not QueueRestartCliCommand for action in catalog)
     with pytest.raises(ValueError, match="single target"):
-        RestartCliCommand.execute_target(comms, RestartCliCommand.selected_targets(tuple(CommandTarget.named(name) for name in names)), {}, project=str(tmp_path))
+        RestartCliCommand.execute_target(comms, RestartCliCommand.selected_targets(tuple(CommandTarget.named(name) for name in names)), {}, authority=ShellAuthority(), project=str(tmp_path))
     assert all(comms.registry.status(name) == StoppedThreadStatus() for name in names)
     result = ArchiveCliCommand.execute_target(
-        comms, ArchiveCliCommand.selected_targets(tuple(CommandTarget.named(name) for name in names)), {}, confirmed=True, project=str(tmp_path))
+        comms, ArchiveCliCommand.selected_targets(tuple(CommandTarget.named(name) for name in names)), {}, confirmed=True, authority=ShellAuthority(), project=str(tmp_path))
     assert len(result.outcomes) == 2 and result.exit_code() == 0
     assert tuple(outcome.target for outcome in result.outcomes) == tuple(
         CommandTarget.named(name) for name in names)

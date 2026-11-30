@@ -20,6 +20,7 @@ from agent_comms.execution.native_arguments import (
 )
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingChoice
+from agent_comms.installer.harness_install import Harness
 from agent_comms.nominal.field_codec import (
     Argument,
     DecoderPlan,
@@ -221,6 +222,48 @@ class NamedModel(RequiredTextChoice, ExternalField, WireValue, ModelSelection):
         return cls(FieldCodec.decode(str, data))
 
 
+class HarnessSelection(NamedModel):
+    """A model a CLI harness runs, spelled `harness:model`. The selection names its harness, so
+    a thread on it records which harness drives it, and picking it starts that harness."""
+
+    __slots__ = ()
+    separator: ClassVar[str] = ":"
+    discovers_thinking_levels: ClassVar[bool] = False
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        if not self.names_harness(text):
+            raise ValueError(f"{text!r} names no harness that runs a picked model.")
+
+    @staticmethod
+    def started_harnesses() -> tuple[type[Harness], ...]:
+        return tuple(member for member in Harness.members_with(Harness) if member.models)
+
+    @classmethod
+    def names_harness(cls, text: str) -> bool:
+        name, separator, model = text.partition(cls.separator)
+        return bool(separator and model and "/" not in text) and any(
+            harness.declared_name == name for harness in cls.started_harnesses())
+
+    @classmethod
+    def of(cls, harness: type[Harness], model: str) -> Self:
+        return cls(f"{harness.declared_name}{cls.separator}{model}")
+
+    @property
+    def harness(self) -> type[Harness]:
+        return Harness.member_named(self.text.partition(self.separator)[0])
+
+    @property
+    def model_id(self) -> str:
+        return self.text.partition(self.separator)[2]
+
+    def native(self, arguments: NativeArguments) -> NativeArguments:
+        return arguments
+
+    def provider_name(self) -> str | None:
+        return None
+
+
 class UnselectedModel(AbsentText, ModelSelection):
     __slots__ = ()
 
@@ -281,9 +324,18 @@ class ThreadModel(SubclassUnion, ModelSelection, affix="Model"):
     ) -> Created:
         return native_create(spec)
 
+    def on_cli_inbox(self) -> ThreadModel:
+        """This model on a thread that a CLI inbox runs: a native model does not carry over."""
+        return CliInboxThreadModel()
+
+    def leaves_for(self, following: ThreadModel, thread: str) -> None:
+        """``thread`` moves from this model to ``following``: a model whose harness session
+        runs stops it, unless the thread stays on that same model."""
+
 
 class NativeModelText(NamedModel):
-    """A model native Pi runs: never the CLI-inbox spelling, which its own member decodes."""
+    """A model native Pi runs: never the CLI-inbox or a harness spelling, which their own
+    members decode."""
 
     __slots__ = ()
 
@@ -291,6 +343,8 @@ class NativeModelText(NamedModel):
         super().__init__(text)
         if self.text == CliInboxSelection.wire_value:
             raise ValueError(f"{CliInboxSelection.wire_value!r} selects CLI inbox, not a native model.")
+        if HarnessSelection.names_harness(self.text):
+            raise ValueError(f"{self.text!r} selects a CLI harness, not a native model.")
 
 
 class DeclaredModel(NativeModelText, ThreadModel):
@@ -327,12 +381,37 @@ class CliInboxThreadModel(CliInboxSelection, ThreadModel):
     def qualified_by(self, provider: ProviderChoice) -> CliInboxThreadModel:
         return self
 
+    def on_cli_inbox(self) -> ThreadModel:
+        return self
+
     def create_thread[Spec, Management, Created](
         self, spec: Spec, management: Management,
         native_create: Callable[[Spec], Created],
         cli_inbox_create: Callable[[Spec], Created],
     ) -> Created:
         return cli_inbox_create(spec)
+
+
+class HarnessThreadModel(HarnessSelection, CliInboxThreadModel):
+    """A CLI-inbox thread whose harness was picked with its model: the thread knows what drives
+    it, and leaving the model stops the session the pick started."""
+
+    __slots__ = ()
+
+    def create_thread[Spec, Management, Created](
+        self, spec: Spec, management: Management,
+        native_create: Callable[[Spec], Created],
+        cli_inbox_create: Callable[[Spec], Created],
+    ) -> Created:
+        """Threads are created from a command line, which never stands for the owner; a
+        harness session starts only from the owner's pick on a thread in the app."""
+        raise ValueError(
+            f"Create the thread, then pick {self.text} for it in the app; a command line never "
+            "starts a CLI harness session.")
+
+    def leaves_for(self, following: ThreadModel, thread: str) -> None:
+        if following != self:
+            self.harness.stop(thread)
 
 
 class UndeclaredModel(UnselectedModel, ThreadModel):
@@ -385,7 +464,7 @@ class ThreadModelChoices(AnnotationChoices):
     @classmethod
     def catalog(cls) -> tuple[tuple[str, ThreadModel, str | None], ...]:
         """Every model the picker offers, as (label, model, description): registered sources,
-        each native provider's catalog, and CLI inbox."""
+        each native provider's catalog, each started harness's models, and plain CLI inbox."""
         seen: dict[ThreadModel, tuple[str, str | None]] = {
             UndeclaredModel(): ("Default (no override)", None)}
         for source in cls._sources:
@@ -396,9 +475,20 @@ class ThreadModelChoices(AnnotationChoices):
                 continue
             for model_id, label, description in provider.catalog_models():
                 seen.setdefault(DeclaredModel(f"{provider.declared_name}/{model_id}"), (label, description))
-        seen.setdefault(CliInboxThreadModel(),
-                        (CliInboxSelection.choice_label, CliInboxSelection.choice_description))
+        for label, model, description in cls.cli_inbox_catalog():
+            seen.setdefault(model, (label, description))
         return tuple((label, model, description) for model, (label, description) in seen.items())
+
+    @staticmethod
+    def cli_inbox_catalog() -> tuple[tuple[str, ThreadModel, str | None], ...]:
+        """The picks a CLI inbox runs: each started harness's models, then plain CLI inbox.
+        Native Pi's own discovery never lists these, so whoever lists Pi's adds them."""
+        return (
+            *((label, HarnessThreadModel.of(harness, model_id), None)
+              for harness in HarnessSelection.started_harnesses()
+              for model_id, label in harness.models),
+            (CliInboxSelection.choice_label, CliInboxThreadModel(), CliInboxSelection.choice_description),
+        )
 
     def labelled_choices(self) -> tuple[tuple[str, ThreadModel], ...]:
         return tuple((label, model) for label, model, _description in self.catalog())

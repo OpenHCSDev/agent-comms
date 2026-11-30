@@ -564,6 +564,13 @@ class ThreadManagement(BusThreads):
         ThreadCatalog.publish(updated, self.root)
         return updated
 
+    def set_cli_inbox_model(self, original: Thread, model: ThreadModel) -> ExternalThread:
+        """Record the model a CLI-inbox thread's harness runs; the inbox and identity stay."""
+        updated = self.registry.update_member(
+            original.name, ExternalThread, lambda thread: replace(thread, model=model))
+        ThreadCatalog.publish(updated, self.root)
+        return updated
+
     def fork_for_model_switch(
         self, original: Thread, configuration: NextTurnConfiguration,
     ) -> NativeThread:
@@ -735,6 +742,8 @@ class ThreadManagement(BusThreads):
                 edit.commit()
             for state in states:
                 state.remove_threads(originals)
+            for original in originals:
+                original.model.leaves_for(UndeclaredModel(), original.name)
             # A failure from here leaves a Deleting declaration to retry, not orphans.
             freed = {name: sum(item.delete() for item in files) for name, files in sessions.items()}
             detached = self.registry.remove_originals(originals)

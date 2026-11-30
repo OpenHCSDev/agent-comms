@@ -36,7 +36,7 @@ from agent_comms.messaging.watched import FileSource
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.thread_model import CatalogSelection, CliInboxSelection
+from agent_comms.registry.thread_model import CatalogSelection, ThreadModelChoices
 from agent_comms.registry.thread_settings import (
     ContextEditPolicy,
     ContextEditSetting,
@@ -106,11 +106,8 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
     async def discover(self, thread: CatalogSelection) -> list[CatalogChoice]:
         return [
             *(await self.owner.models.choices(self.owner, thread.project_path)),
-            CatalogChoice(
-                name=CliInboxSelection.choice_label,
-                value=CliInboxSelection.wire_value,
-                description=CliInboxSelection.choice_description,
-            ),
+            *(CatalogChoice(name=label, value=model.to_wire(), description=description)
+              for label, model, description in ThreadModelChoices.cli_inbox_catalog()),
         ]
 
     async def apply(
