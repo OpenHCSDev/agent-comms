@@ -157,6 +157,16 @@ def test_the_first_opencode_prompt_asks_the_model_to_do_nothing() -> None:
     assert "connect" not in prompt.lower()
 
 
+def harness_environ(pane: int) -> dict[str, str]:
+    """The environment the pane's harness runs with, once the pane has exec'd into it."""
+    deadline = time.monotonic() + 5
+    while Path(f"/proc/{pane}/cmdline").read_bytes().split(b"\0")[0] != b"sleep":
+        assert time.monotonic() < deadline, "the session never reached its harness"
+        time.sleep(0.02)
+    return dict(entry.split("=", 1) for entry in
+                Path(f"/proc/{pane}/environ").read_text().split("\0") if "=" in entry)
+
+
 def test_a_picked_session_runs_with_its_pickers_declared_variables_and_no_others(
     tmp_path: Path, monkeypatch,
 ) -> None:
@@ -177,12 +187,7 @@ def test_a_picked_session_runs_with_its_pickers_declared_variables_and_no_others
         monkeypatch.setenv("FAKE_API_KEY", "picker-secret")
         OpenCodeHarness.start("planner", "opencode/free", tmp_path)
         pane, = tmux_pids(server, "list-panes", "-t", "=comms-planner", "-F", "#{pane_pid}")
-        deadline = time.monotonic() + 5
-        while Path(f"/proc/{pane}/cmdline").read_bytes().split(b"\0")[0] != b"sleep":
-            assert time.monotonic() < deadline, "the session never reached its harness"
-            time.sleep(0.02)
-        environ = dict(entry.split("=", 1) for entry in
-                       Path(f"/proc/{pane}/environ").read_text().split("\0") if "=" in entry)
+        environ = harness_environ(pane)
         server_pid, = tmux_pids(server, "display-message", "-p", "#{pid}")
         assert environ["XDG_CONFIG_HOME"] == str(tmp_path)
         assert "XDG_DATA_HOME" not in environ
@@ -190,8 +195,17 @@ def test_a_picked_session_runs_with_its_pickers_declared_variables_and_no_others
         assert b"picker-secret" not in Path(f"/proc/{server_pid}/cmdline").read_bytes()
         assert not list(tmp_path.glob("comms-session-*"))
         subprocess.run(("tmux", "-L", server, "kill-server"), check=True)
+        monkeypatch.setenv("AGENT_COMMS_THREAD", "owner-thread")
         OpenCodeHarness.start("planner", "opencode/free", tmp_path)
         server_pid, = tmux_pids(server, "display-message", "-p", "#{pid}")
+        pane, = tmux_pids(server, "list-panes", "-t", "=comms-planner", "-F", "#{pane_pid}")
+        environ = harness_environ(pane)
+        global_environment = subprocess.run(("tmux", "-L", server, "show-environment", "-g"),
+                                            capture_output=True, text=True, check=True).stdout
         assert b"picker-secret" not in Path(f"/proc/{server_pid}/cmdline").read_bytes()
+        assert environ["XDG_CONFIG_HOME"] == str(tmp_path)
+        for name in ("FAKE_API_KEY", "AGENT_COMMS_THREAD"):
+            assert name not in environ
+            assert name not in global_environment
     finally:
         subprocess.run(("tmux", "-L", server, "kill-server"), capture_output=True)

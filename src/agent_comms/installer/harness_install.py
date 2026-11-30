@@ -256,13 +256,18 @@ class TmuxStartedHarness(InstalledHarness):
             pid = int(stat.rpartition(")")[2].split()[1])
 
     @classmethod
+    def environment(cls) -> dict[str, str]:
+        """The picker's values of the variables a session runs with."""
+        return {name: os.environ[name] for name in cls.session_variables if name in os.environ}
+
+    @classmethod
     def environment_file(cls) -> Path:
-        """The picker's values of the variables a session runs with, in a file only this user
-        can read; the session reads and deletes it (`session_environment`). A name the picker
-        lacks is recorded as absent, so the tmux server's value cannot stand in for it."""
+        """`environment`, in a file only this user can read; the session reads and deletes it
+        (`session_environment`). A name the picker lacks is absent there too, so the tmux
+        server's value cannot stand in for it."""
         descriptor, path = tempfile.mkstemp(prefix="comms-session-", suffix=".json")
         with os.fdopen(descriptor, "w") as declared:
-            json.dump({name: os.environ.get(name) for name in cls.session_variables}, declared)
+            json.dump(cls.environment(), declared)
         return Path(path)
 
     @classmethod
@@ -274,9 +279,9 @@ class TmuxStartedHarness(InstalledHarness):
         declared = cls.environment_file()
         launched = subprocess.run(
             (*cls.tmux, "new-session", "-d", "-s", cls.session(thread), "-c", str(worktree),
-             sys.executable, "-m", session_environment.__name__, str(declared),
+             sys.executable, "-I", session_environment.__file__, str(declared),
              *cls.launch(thread, model)),
-            capture_output=True, text=True,
+            capture_output=True, text=True, env=cls.environment(),
         )
         if launched.returncode:
             declared.unlink(missing_ok=True)
