@@ -157,11 +157,12 @@ class ThreadBranch(ToolResult):
     these fields, each a node of the tree; none of them is listed at the top of a channel. The
     request names the thread, so the answer does not restate it."""
 
+    questions: tuple[AskedQuestion, ...]
+    """What it is asking the person right now, first because it waits on them; an answered
+    or withdrawn question is gone."""
     personal_channel: PersonalChannel
     subagents: Subagents
     background_runs: BackgroundRuns
-    questions: tuple[AskedQuestion, ...]
-    """What it is asking the person right now; an answered or withdrawn question is gone."""
 
 
 @dataclass(frozen=True)
