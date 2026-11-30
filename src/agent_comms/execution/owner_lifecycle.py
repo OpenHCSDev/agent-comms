@@ -24,7 +24,6 @@ import agent_comms.execution.worker
 from agent_comms.cli_verbs.cli_result import TargetEditResult
 from agent_comms.coordination.attempt_recovery import RecoveryMonitorCapability
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_identity import ProcessPlatform, ProcessIdentity
 from agent_comms.execution.diagnostics import OwnerProcessOutput
 from agent_comms.execution.input_key import AcpInputKey, InputKey
 from agent_comms.execution.launch_root import LaunchRoot
@@ -34,7 +33,6 @@ from agent_comms.execution.launch_runtime import (
     RestartEnvironment,
     SetVariable,
 )
-from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.native_arguments import (
     ConfiguredBinary,
     InheritedArguments,
@@ -43,6 +41,7 @@ from agent_comms.execution.native_arguments import (
     NativeArguments,
 )
 from agent_comms.execution.private_nk_entrypoint import PrivateNkLaunch, RootLaunch
+from agent_comms.execution.process_identity import ProcessIdentity, ProcessPlatform
 from agent_comms.execution.restart_refusals import (
     OwnerBusyRefusal,
     OwnerGenerationChangedRefusal,
@@ -51,6 +50,7 @@ from agent_comms.execution.restart_refusals import (
 from agent_comms.execution.restart_scope import AllOwners, RestartScope
 from agent_comms.execution.root_host_store import RootHostStore
 from agent_comms.execution.systemd_unit import AgentsSlice
+from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.input_disposition import InputDispositions
 from agent_comms.installer.active_route import resolve_comms_route
 from agent_comms.messaging.channel_targets import ThreadTarget
@@ -311,12 +311,29 @@ class OwnerLifecycle:
         self, names: Sequence[str], *, agent_bin: LaunchBinary = ConfiguredBinary(),
         agent_args: LaunchArguments = InheritedArguments(),
     ) -> tuple[OwnerStartResult, ...]:
-        """Join each admitted owner-start wave before admitting its successor."""
+        """Join each admitted owner-start wave before admitting its successor.
+
+        Unlike a restart, a plain start has no recovery that later starts the owners a failed
+        wave left unadmitted, so a failed wave does not cost the waves after it their starts:
+        every wave runs. A single failure is then raised as itself; several are raised together
+        as an ExceptionGroup that keeps each one."""
         starts = tuple(PreparedOwnerStart.preflight(self, name) for name in names)
-        return self.launch_waves(
-            starts,
-            lambda launches, start: start.launch(self, launches, agent_bin, agent_args),
-        )
+        results: list[OwnerStartResult] = []
+        failures: list[Exception] = []
+        capacity = AgentsSlice.owner_initialization_capacity
+        for first in range(0, len(starts), capacity):
+            try:
+                results.extend(self.launch_waves(
+                    starts[first:first + capacity],
+                    lambda launches, start: start.launch(self, launches, agent_bin, agent_args),
+                ))
+            except Exception as failure:
+                failures.append(failure)
+        if len(failures) > 1:
+            raise ExceptionGroup(f"{len(failures)} owner start waves failed", failures)
+        if failures:
+            raise failures[0]
+        return tuple(results)
 
     @cached_property
     def launch_authority(self) -> RootLaunch:
@@ -481,7 +498,11 @@ class OwnerLifecycle:
                 yield owned
             finally:
                 # Even a later launch failure must join every already-dispatched start.
-                OwnerConnection.reply(response)
+                try:
+                    OwnerConnection.reply(response)
+                except Exception as failure:
+                    failure.add_note(f"Owner start: {owned.name}")
+                    raise
 
     def _finish_stopped_owners(self, owners: Sequence[tuple[Thread, int]]) -> None:
         if not owners:
