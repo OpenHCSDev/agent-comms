@@ -306,14 +306,20 @@ class AntigravityAcpUpdate(ConvertedEvent, DeclaredWireFamily, affix="AcpUpdate"
 class AcpReply(ABC):
     """What an ACP turn's final text turns out to be. Antigravity writes its provider's quota
     banner as agent text, so the text is decoded once at the turn's end, here at the
-    boundary, instead of being posted as the agent's reply."""
+    boundary, instead of being posted as the agent's reply. Only a turn whose whole text is
+    the banner is one: a reply that mentions a quota, or ends on the banner after saying
+    something, is still what the agent said."""
 
-    # Antigravity's quota banner, in its text and in its terminal pane alike.
-    QUOTA_BANNER: ClassVar[re.Pattern[str]] = re.compile(r"quota reached", re.IGNORECASE)
+    # Antigravity's one-line quota banner, in its text and in its terminal pane alike.
+    QUOTA_BANNER: ClassVar[re.Pattern[str]] = re.compile(
+        r"⚠ (?:Third-party|Individual) quota reached\..*"
+    )
 
     @classmethod
     def read(cls, text: str) -> AcpReply:
-        return QuotaBannerReply(text) if cls.QUOTA_BANNER.search(text) else SpokenReply(text)
+        if cls.QUOTA_BANNER.fullmatch(text.strip()):
+            return QuotaBannerReply(text)
+        return SpokenReply(text)
 
     @abstractmethod
     def done(self) -> tuple[AgentEvent, ...]:
