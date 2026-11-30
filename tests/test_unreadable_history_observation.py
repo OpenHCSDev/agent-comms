@@ -122,10 +122,6 @@ def test_store_read_only_retains_the_named_busy_state(comms, error_type):
             raise self.error
 
     error = error_type("original store read explanation")
-    if error_type is SchemaVersionError:
-        with pytest.raises(error_type):
-            FailingRead(str(comms.root), error).answer(comms)
-        return
     answer = FailingRead(str(comms.root), error).answer(comms)
     if error_type is CoordinationReadUnavailable:
         assert isinstance(answer, ReadBusy)
@@ -158,7 +154,7 @@ def test_a_read_that_defers_staleness_answers_a_reload(comms, error, answered):
     (ToolRefusedError, True), (RelationViolationError, True),
     (ConnectionError, True), (TimeoutError, True),
     (OwnerIdentityChangedError, True), (OwnerReplyLostError, True),
-    (RuntimeError, False), (ValueError, False), (TypeError, False),
+    (ValueError, True), (RuntimeError, False), (TypeError, False),
 ])
 async def test_owner_reply_preserves_its_own_failure_type(comms, error_type, refused):
     @dataclass(frozen=True)

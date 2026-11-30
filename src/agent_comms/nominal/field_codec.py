@@ -4578,7 +4578,9 @@ class ReportedError(Exception):
     @classmethod
     @cache
     def standing_for(cls, named: type[Exception]) -> type[ReportedError]:
-        """The reported error that is also a ``named``."""
+        """The reported error that is also a ``named``: the one declared beside it, or made here."""
+        if named in cls.reporting:
+            return cls.reporting[named]
         ancestors = tuple(dict.fromkeys(cls.stateless(named)))
         bases = tuple(base for base in ancestors if not any(
             other is not base and issubclass(other, base) for other in ancestors))
