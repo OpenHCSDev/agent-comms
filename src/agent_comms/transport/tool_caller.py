@@ -22,6 +22,7 @@ from agent_comms.messaging.read_basis import DisplayViewer, OperatorOutcomes, Re
 from agent_comms.nominal.field_codec import FieldCodec, WireForm
 from agent_comms.presentation import SentMessageSummary
 from agent_comms.thread_views import ThreadRecord
+from agent_comms.transport.connector_profile import UiGrantId
 from agent_comms.projects.head_review import HeadReviewOrder, PullRequestHead
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import ThreadIncarnation
@@ -116,6 +117,10 @@ class ToolCaller(ReadAuthority, OwnerAuthority):
     def background_owner(self, comms: BusContext, tool_name: str) -> ThreadIncarnation:
         """Only a thread caller can receive a detached background run's completion notice."""
         raise ToolRefusedError(f"{tool_name}: background runs need a thread caller to notify.")
+
+    def renewed_grant(self) -> UiGrantId:
+        """The grant a renewal asked by this caller replaces: only a UI grant renews itself."""
+        raise ToolRefusedError("Only a UI grant can renew itself.")
 
     def origin(self) -> AgentOrigin:
         """Who this caller's sends speak for; an agent speaks only for itself."""

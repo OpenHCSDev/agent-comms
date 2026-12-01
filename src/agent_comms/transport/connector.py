@@ -234,16 +234,6 @@ class ServedByConnector:
 
 
 @dataclass(frozen=True, kw_only=True)
-class AskedByGrant:
-    """A tool whose answer depends on the grant the call arrived under, not who it acts as."""
-
-    grant: Annotated[ConnectorCaller, WireTransient()] = field(default=CALLER, compare=False)
-
-    def asked_by(self, grant: ConnectorCaller) -> Self:
-        return replace(self, grant=grant)
-
-
-@dataclass(frozen=True, kw_only=True)
 class ConnectorWatchTool(ServedByConnector, MessagesArea, ThreadConnectorTool,
                          declared_name="comms_watch"):
     label = "Watch Inbox"
@@ -270,10 +260,11 @@ class ConnectorWatchTool(ServedByConnector, MessagesArea, ThreadConnectorTool,
 
 @dataclass(frozen=True, kw_only=True)
 class ConnectorRenewUiGrantTool(
-        ServedByConnector, AskedByGrant, ScreensArea, RenewUiGrantTool, UiConnectorTool,
+        ServedByConnector, ScreensArea, RenewUiGrantTool, UiConnectorTool,
         declared_name=CommsRenewUiGrantTool.declared_name):
     def apply(self, comms: Comms, caller: ToolCaller) -> UiGrantRenewed:
-        return self.service.ui_renewed(self.grant.renewed_grant())
+        """A UI grant acts as itself, so the caller is the grant being renewed."""
+        return self.service.ui_renewed(caller.renewed_grant())
 
 
 @dataclass(frozen=True)
@@ -297,7 +288,7 @@ class ToolsFound(ToolResult):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ToolMenu(AskedByGrant, ConnectorTool, declared_name=None):
+class ToolMenu(ConnectorTool, declared_name=None):
     """A short-list tool that shows other tools. What it shows is what the grant it was
     asked under may call, described as that grant's own list would describe it. Many
     matches are named in a line each; a few come with everything they take, so a broad
@@ -309,6 +300,10 @@ class ToolMenu(AskedByGrant, ConnectorTool, declared_name=None):
         "its tools, with `about` to read what one takes, and with `do` and `given` to run "
         "one. comms_find_tool searches all of them."
     )
+    grant: Annotated[ConnectorCaller, WireTransient()] = field(default=CALLER, compare=False)
+
+    def asked_by(self, grant: ConnectorCaller) -> Self:
+        return replace(self, grant=grant)
 
     def shown(self, offered: Iterable[type[ServedRequest]], words: str) -> ToolsFound:
         found = tuple(

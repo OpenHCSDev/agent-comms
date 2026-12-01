@@ -89,10 +89,6 @@ class ConnectorCaller(ToolCaller):
         reply, board, text = request.answered_parts(comms, acting)
         return AnsweredCall(reply, board, text)
 
-    def renewed_grant(self) -> UiGrantId:
-        """The grant a renewal asked under this caller replaces: only a UI grant's own."""
-        raise GrantRefusedError("Only a UI grant can renew itself.")
-
 
 @dataclass(frozen=True)
 class ThreadConnectorCaller(ConnectorCaller, ThreadCaller):
