@@ -140,6 +140,8 @@ from agent_comms.transport.mcp_wire import (
 )
 from agent_comms.transport.progress import CancellableWireExport, WireExportObserver
 from agent_comms.transport.request import ToolCall, ToolRequest
+from agent_comms.transport.tool_result import ToolResult
+from agent_comms.transport.tools.ui_grant import CommsRenewUiGrantTool
 from agent_comms.transport.tool_caller import HumanCaller, NoThreadCaller, ThreadCaller
 from agent_comms.transport.tool_request import ReadTool, ScreensArea
 from agent_comms.transport.tools.channels import ChannelListing, CommsChannelsTool
@@ -1382,14 +1384,15 @@ def test_ui_profile_publication_is_private_exclusive_and_independently_revocable
     ])
     assert command.apply(store) == 0
     reply = capsys.readouterr().out
-    receipt = FieldCodec.decode(UiGrantSummary, FieldCodec.parse(reply))
+    summary = FieldCodec.decode(UiGrantSummary, FieldCodec.parse(reply))
     profile = UiConnectionProfile.read(destination)
-    assert receipt.grant_id == profile.credential.grant_id
-    assert receipt.namespace == comms.registry.store.privacy().namespace
+    assert summary.grant_id == profile.credential.grant_id
+    assert summary.namespace == comms.registry.store.privacy().namespace
     assert profile.credential.token not in reply
     assert destination.stat().st_mode & 0o777 == 0o600
     assert destination.parent.stat().st_mode & 0o777 == 0o700
-    assert store.read().caller_for(profile.credential.token) == grant_type.caller_type(receipt.namespace)
+    assert store.read().caller_for(profile.credential.token) == grant_type.caller_type(
+        summary.grant_id, summary.namespace)
     before = destination.read_bytes(), store.read()
     with pytest.raises(FileExistsError):
         command.apply(store)
@@ -1403,12 +1406,13 @@ def test_ui_profile_publication_is_private_exclusive_and_independently_revocable
         UiConnectionProfile.read(alias)
     assert refused_alias.value.errno == errno.ELOOP
     assert store.read() == before[1] and destination.read_bytes() == before[0]
-    independent = store.update(lambda grants: grants.ui_issued(receipt.namespace, 60))
-    revoke = ConnectorVerb.parse(["revoke-ui", "--grant", str(receipt.grant_id)])
+    independent = store.update(lambda grants: grants.ui_issued(summary.namespace, 60))
+    revoke = ConnectorVerb.parse(["revoke-ui", "--grant", str(summary.grant_id)])
     assert revoke.apply(store) == 0
     with pytest.raises(GrantRefusedError):
         store.read().caller_for(profile.credential.token)
-    assert store.read().caller_for(independent.token) == UiReadCaller(receipt.namespace)
+    assert store.read().caller_for(independent.token) == UiReadCaller(
+        independent.grant_id, summary.namespace)
     destination.chmod(0o644)
     with pytest.raises(ValueError):
         UiConnectionProfile.read(destination)
@@ -1425,14 +1429,14 @@ def test_ui_grant_expiry_scope_and_direct_mutation_admission(
     expired = UiReadAccess(UiGrantId.mint(), namespace, expires_at=time.time() - 1)
     with pytest.raises(GrantRefusedError):
         expired.caller()
-    foreign = caller_type(RootId.mint())
+    foreign = caller_type(UiGrantId.mint(), RootId.mint())
     with pytest.raises(GrantRefusedError):
         foreign.require_root(comms.root)
     with pytest.raises(GrantRefusedError):
         foreign.prepare_call(comms, foreign)
     with pytest.raises(GrantRefusedError):
         foreign.invoke(CommsChannelsTool(), comms)
-    reader = UiReadCaller(namespace)
+    reader = UiReadCaller(UiGrantId.mint(), namespace)
     reader.require_root(comms.root)
     with pytest.raises(ToolRefusedError, match="declared reads only"):
         reader.invoke(CommsPinChannelTool(name="#any", pinned=True), comms)
@@ -1494,13 +1498,60 @@ async def test_ui_mcp_uses_granted_capability_without_an_agent(
     assert comms.registry.snapshot() == before[1]
 
 
+@pytest.mark.parametrize("grant_type", UiGrantAccess.members_with(UiGrantAccess))
+async def test_a_ui_grant_renews_itself_and_its_old_grant_ends_when_the_new_one_is_used(
+    store: ConnectorStore, comms: Comms, client: TestClient, grant_type: type[UiGrantAccess],
+) -> None:
+    """The phone's way out of the 2026-11-30 lockout: over its still-valid bearer it gets the
+    same access again for the offered week, and the old grant answers until the new bearer
+    comes back, so a reply lost on the way never leaves it holding only a revoked grant."""
+    prepare_native_comms(comms)
+    namespace = comms.registry.store.privacy().namespace
+    old = store.update(lambda grants: grants.ui_issued(namespace, 60, grant_type))
+    assert old.renewal_due(time.time())
+
+    async def renewed(token: str) -> UiCredential:
+        return (await remote_answer(client, token, CommsRenewUiGrantTool())).credential
+
+    async def listed(token: str) -> int:
+        return (await client.post(
+            "/mcp", json=LIST, headers={"Authorization": f"Bearer {token}"})).status
+
+    lost = await renewed(old.token)
+    assert (lost.namespace, type(store.read().held_for(lost.token))) == (namespace, grant_type)
+    assert lost.grant_id != old.grant_id
+    assert lost.expires_at > time.time() + grant_type.offered_seconds - 60
+    assert not lost.renewal_due(time.time())
+    assert await listed(old.token) == 200
+    # The reply never arrived, so the old grant asks again and still answers.
+    fresh = await renewed(old.token)
+    assert await listed(old.token) == 200
+    assert store.read().caller_for(fresh.token) == grant_type.caller_type(fresh.grant_id, namespace)
+    assert await listed(fresh.token) == 200
+    assert await listed(old.token) == 401
+    assert await listed(fresh.token) == 200
+    assert await listed((await renewed(fresh.token)).token) == 200
+    with store.granted("not a UI grant") as director:
+        call = ToolsCallMessage(jsonrpc="2.0", id=3, params=CommsRenewUiGrantTool().called())
+        response = await client.post(
+            "/mcp", json=FieldCodec.encode(call), headers={"Authorization": f"Bearer {director}"})
+        assert FieldCodec.decode(ToolsCallReply, await response.json()).result.is_error is True
+    expired = store.update(lambda grants: grants.ui_held(
+        grant_type(UiGrantId.mint(), namespace, expires_at=time.time() - 1)))
+    with pytest.raises(GrantRefusedError):
+        store.caller_for(expired.token)
+    with pytest.raises(GrantRefusedError):
+        store.ui_renewed(expired.grant_id)
+
+
 def test_human_publication_refuses_other_principals_before_changing_state(comms: Comms) -> None:
     prepare_native_comms(comms)
     namespace = comms.registry.store.privacy().namespace
     before = comms.bus.bus.revision(), comms.registry.snapshot()
     request = ServedCommsUserSendTool(target="recipient", body="not human input")
     for caller in (NoThreadCaller(), ThreadCaller("recipient"), CALLER,
-                   UiReadCaller(namespace), UiCaller(RootId.mint())):
+                   UiReadCaller(UiGrantId.mint(), namespace),
+                   UiCaller(UiGrantId.mint(), RootId.mint())):
         with pytest.raises(ToolRefusedError):
             caller.invoke(request, comms)
         assert comms.bus.bus.revision() == before[0]
@@ -1552,7 +1603,8 @@ def test_a_cloud_session_on_the_claude_ai_grant_acts_under_its_own_name(comms):
     assert "fork" in CALLER.input_schema(CommsSendTool)["properties"]
 
 
-async def remote_answer(client: TestClient, token: str, request):
+async def remote_answer[R: ToolResult](
+        client: TestClient, token: str, request: ToolRequest[R]) -> R:
     """One request through the real HTTP tools/call, decoded the way RemoteCoreAccess does."""
 
     envelope = ToolsCallMessage(jsonrpc="2.0", id=3, params=request.called())

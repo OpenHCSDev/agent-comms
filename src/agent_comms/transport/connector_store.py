@@ -23,8 +23,11 @@ from agent_comms.nominal.field_codec import (
     MalformedRecord,
     NominalSpelling,
     NominalText,
+    NullMember,
     RootId,
     SingleFieldValue,
+    TaggedRecordMember,
+    TaggedUnion,
     boundary_decoder,
 )
 from agent_comms.storage.locked_store import DocumentChange, ExternalFile, FilesRequest
@@ -43,6 +46,7 @@ from agent_comms.transport.connector_caller import (
 )
 from agent_comms.transport.connector_profile import (
     MCP_PATH,
+    UI_GRANT_SECONDS,
     BearerSecret,
     HttpsMcpEndpoint,
     ScopedUiGrant,
@@ -56,11 +60,6 @@ from agent_comms.transport.held_ui_profiles import connector_state_directory
 from agent_comms.transport.served_endpoints import HttpScheme, HttpsScheme, HttpUrlScheme
 
 ACCESS_SECONDS = 3600
-
-
-UI_GRANT_SECONDS = 7 * 24 * 3600
-"""A UI grant is minted by the host owner (grant-ui on the host) and revocable by its ID, so it
-may outlive an OAuth access token. UiGrantAccess declares its own default lifetime."""
 
 
 CODE_SECONDS = 300
@@ -324,6 +323,14 @@ class ConnectorAccess(GrantLifetime, DeclaredFamily, affix=""):
         redemption returns the same document, which the store does not rewrite."""
         return grants
 
+    def first_used(self, store: ConnectorStore, key: str) -> None:
+        """What resolving this bearer, stored at ``key``, changes: nothing, unless it is a
+        renewed UI grant whose holder has just shown that the renewal reached it."""
+
+    def renewal(self, now: float) -> UiGrantAccess:
+        """The same grant again from ``now``: only a UI grant renews itself."""
+        raise GrantRefusedError("Only a UI grant can renew itself.")
+
 
 @dataclass(frozen=True)
 class UnissuedAccess(ConnectorAccess):
@@ -412,28 +419,59 @@ class WatchReconnect(ConnectorAccess):
                                        if held != key})
 
 
+class ReplacedGrant(TaggedUnion, affix="Grant"):
+    """The UI grant a renewal ends once its holder uses the new bearer.
+
+    Ending it when the renewal is issued would lock out a holder whose reply was lost on the
+    way: it would hold only the revoked grant, the 401 renewal exists to prevent. The new
+    bearer coming back is the proof its answer arrived.
+    """
+
+    def first_used(self, store: ConnectorStore, key: str, renewed: UiGrantAccess) -> None:
+        """Nothing is replaced, so using the bearer changes nothing."""
+
+
+@dataclass(frozen=True)
+class NoReplacedGrant(NullMember, ReplacedGrant):
+    """An issued grant, or a renewal its holder has used."""
+
+
+@dataclass(frozen=True)
+class ReplacedUiGrant(TaggedRecordMember, ReplacedGrant):
+    grant_id: UiGrantId
+
+    def first_used(self, store: ConnectorStore, key: str, renewed: UiGrantAccess) -> None:
+        store.update(lambda grants: DocumentChange.to(
+            grants.renewal_settled(key, renewed, self.grant_id)))
+
+
 @dataclass(frozen=True)
 class UiGrantAccess(ScopedUiGrant, ExpiringGrant, ConnectorAccess, declared_name=None):
     """Shared UI issuance facts; the concrete member declares its caller capability."""
 
+    replaces: ReplacedGrant = NoReplacedGrant()
     maximum_seconds: ClassVar[int] = UI_GRANT_SECONDS
     default_seconds: ClassVar[int] = 3600
     """A UI grant's own default lifetime, an hour; not the OAuth access clock, which may move."""
-    offered_seconds: ClassVar[int] = UI_GRANT_SECONDS
-    """What a profile handed to a machine the tailnet admitted lasts (`offer-ui`): the longest a
-    grant may, since tailscale vouched for the caller and an expired grant cannot ask for a
-    new one through the connector it was refused by (Tristan, 2026-11-07: a bus on his own
-    tailnet should just connect)."""
     caller_type: ClassVar[type[ScopedUiCaller]]
 
     def authorized_caller(self) -> ConnectorCaller:
-        return self.caller_type(self.namespace)
+        return self.caller_type(self.grant_id, self.namespace)
 
     def holds_ui_grant(self, grant_id: UiGrantId) -> bool:
         return self.grant_id == grant_id
 
     def credential(self, token: BearerSecret) -> UiCredential:
         return UiCredential(self.grant_id, self.namespace, self.expires_at, token)
+
+    def first_used(self, store: ConnectorStore, key: str) -> None:
+        self.replaces.first_used(store, key, self)
+
+    def renewal(self, now: float) -> UiGrantAccess:
+        """This grant's own member and namespace, so a read grant renews to a read grant, for
+        the offered lifetime, ending this one when its holder first uses the new bearer."""
+        return replace(self, grant_id=UiGrantId.mint(), expires_at=now + self.offered_seconds,
+                       replaces=ReplacedUiGrant(self.grant_id))
 
 
 @dataclass(frozen=True)
@@ -528,8 +566,11 @@ class ConnectorGrants:
         )
         return DocumentChange(grants, IssuedTokens(access, refresh))
 
+    def held_for(self, token: str) -> ConnectorAccess:
+        return self.access.get(digest(token), UnissuedAccess())
+
     def caller_for(self, token: str) -> ConnectorCaller:
-        return self.access.get(digest(token), UnissuedAccess()).caller()
+        return self.held_for(token).caller()
 
     def thread_held(self, thread: str) -> bool:
         return any(grant.holds_thread(thread) for grant in self.access.values())
@@ -545,13 +586,38 @@ class ConnectorGrants:
             raise ValueError(
                 f"A UI grant lasts between one and {grant_type.maximum_seconds} seconds")
         now = time.time()
-        token = BearerSecret(secrets.token_urlsafe(32))
-        held = grant_type(UiGrantId.mint(), namespace, expires_at=now + seconds)
+        return self.unexpired(now).ui_held(
+            grant_type(UiGrantId.mint(), namespace, expires_at=now + seconds))
+
+    def ui_renewed(self, grant_id: UiGrantId) -> DocumentChange[ConnectorGrants, UiCredential]:
+        """A fresh grant for the live UI grant ``grant_id``.
+
+        Asking again leaves an unused renewal live: two clients on one machine hold the same
+        profile (a terminal and a window), and revoking the one that renewed first would leave
+        it on a dead bearer that is never due for renewal again. A reply lost on the way
+        leaves a bearer nobody holds, which expires with the offered week."""
+        now = time.time()
         current = self.unexpired(now)
+        held = next((grant for grant in current.access.values() if grant.holds_ui_grant(grant_id)),
+                    UnissuedAccess())
+        return current.ui_held(held.renewal(now))
+
+    def ui_held(self, held: UiGrantAccess) -> DocumentChange[ConnectorGrants, UiCredential]:
+        """``held`` under a bearer minted here; the secret leaves only in the credential."""
+        token = BearerSecret(secrets.token_urlsafe(32))
         return DocumentChange(
-            replace(current, access=current.access | {digest(token): held}),
-            held.credential(token),
-        )
+            replace(self, access=self.access | {digest(token): held}), held.credential(token))
+
+    def renewal_settled(
+        self, key: str, renewed: UiGrantAccess, replaced: UiGrantId,
+    ) -> ConnectorGrants:
+        """The renewal at ``key`` reached its holder: the grant it replaces ends, and it
+        replaces nothing more. A renewal revoked meanwhile stays revoked."""
+        revoked = self.ui_revoked(replaced)
+        return replace(revoked, access=revoked.access | {
+            held: replace(renewed, replaces=NoReplacedGrant())
+            for held in revoked.access.keys() & {key}
+        })
 
     def ui_revoked(self, grant_id: UiGrantId) -> ConnectorGrants:
         return replace(self, access={
@@ -605,8 +671,15 @@ class ConnectorStore(SingleFileStore, CarriedDocument[ConnectorGrants], Connecto
         return ConnectorGrants()
 
     def caller_for(self, token: str) -> ConnectorCaller:
-        """Resolve one bearer without deep-copying the grants document on every HTTP request."""
-        return self.read_shared().caller_for(token)
+        """Resolve one bearer without deep-copying the grants document on every HTTP request;
+        only a renewal's first use writes."""
+        held = self.read_shared().held_for(token)
+        caller = held.caller()
+        held.first_used(self, digest(token))
+        return caller
+
+    def ui_renewed(self, grant_id: UiGrantId) -> UiCredential:
+        return self.update(lambda grants: grants.ui_renewed(grant_id))
 
     def thread_granted(self, thread: str) -> str:
         token = secrets.token_urlsafe(32)

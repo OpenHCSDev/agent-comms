@@ -6,6 +6,7 @@ import pytest
 
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.transport.connector_caller import UiCaller, UiReadCaller
+from agent_comms.transport.connector_profile import UiGrantId
 from agent_comms.transport.core_access import LocalCoreAccess
 from agent_comms.transport.tailnet_buses import (
     NamedHost,
@@ -58,7 +59,7 @@ def test_a_read_only_ui_cannot_issue_profiles(comms, monkeypatch):
     prepare_native_comms(comms)
     namespace = comms.registry.store.privacy().namespace
     with pytest.raises(ToolRefusedError, match="reads only"):
-        UiReadCaller(namespace).invoke(request, comms)
+        UiReadCaller(UiGrantId.mint(), namespace).invoke(request, comms)
 
 
 def test_profile_requests_use_core_membership_and_return_values(comms, monkeypatch):
@@ -70,12 +71,12 @@ def test_profile_requests_use_core_membership_and_return_values(comms, monkeypat
     request = ServedRequest.serving(CommsTailnetProfileTool(found=BUS))
     prepare_native_comms(comms)
     namespace = comms.registry.store.privacy().namespace
-    answer = UiCaller(namespace).invoke(request, comms)
+    answer = UiCaller(UiGrantId.mint(), namespace).invoke(request, comms)
     assert FieldCodec.decode(AskedPeer, FieldCodec.encode(answer)) == refused
     assert calls == [(BUS, ())]
     monkeypatch.setattr(TailnetBuses, "peers", classmethod(lambda cls: ()))
     with pytest.raises(ValueError, match="no longer a peer"):
-        UiCaller(namespace).invoke(request, comms)
+        UiCaller(UiGrantId.mint(), namespace).invoke(request, comms)
     assert len(calls) == 1, "caller-supplied addresses never become arbitrary host-side SSH"
 
 
