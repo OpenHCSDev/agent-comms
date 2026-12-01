@@ -46,6 +46,7 @@ from aiohttp.typedefs import Handler
 from aiohttp.web_urldispatcher import AbstractResource, ResourceRoute, SystemRoute
 from yarl import URL
 
+from agent_comms.bus_context import BusContext
 from agent_comms.cli_bridges.claude_transcript import WATCH_REPLACED
 from agent_comms.cli_bridges.inbox_watch import InboxWatch, OpenWatch, WatchRoute, WatchTickets
 from agent_comms.cli_bridges.open_viewer import OpenObservation, OpenViewer
@@ -262,7 +263,7 @@ class ConnectorWatchTool(ServedByConnector, MessagesArea, ThreadConnectorTool,
 class ConnectorRenewUiGrantTool(
         ServedByConnector, ScreensArea, RenewUiGrantTool, UiConnectorTool,
         declared_name=CommsRenewUiGrantTool.declared_name):
-    def apply(self, comms: Comms, caller: ToolCaller) -> UiGrantRenewed:
+    def apply(self, comms: BusContext, caller: ToolCaller) -> UiGrantRenewed:
         """A UI grant acts as itself, so the caller is the grant being renewed."""
         return self.service.ui_renewed(caller.renewed_grant())
 
