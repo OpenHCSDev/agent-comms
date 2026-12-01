@@ -331,10 +331,6 @@ class ConnectorAccess(GrantLifetime, DeclaredFamily, affix=""):
         """The same grant again from ``now``: only a UI grant renews itself."""
         raise GrantRefusedError("Only a UI grant can renew itself.")
 
-    def renews(self, grant_id: UiGrantId) -> bool:
-        """Whether this is a renewal of ``grant_id`` its holder has not used yet."""
-        return False
-
 
 @dataclass(frozen=True)
 class UnissuedAccess(ConnectorAccess):
@@ -434,9 +430,6 @@ class ReplacedGrant(TaggedUnion, affix="Grant"):
     def first_used(self, store: ConnectorStore, key: str, renewed: UiGrantAccess) -> None:
         """Nothing is replaced, so using the bearer changes nothing."""
 
-    def names(self, grant_id: UiGrantId) -> bool:
-        return False
-
 
 @dataclass(frozen=True)
 class NoReplacedGrant(NullMember, ReplacedGrant):
@@ -450,9 +443,6 @@ class ReplacedUiGrant(TaggedRecordMember, ReplacedGrant):
     def first_used(self, store: ConnectorStore, key: str, renewed: UiGrantAccess) -> None:
         store.update(lambda grants: DocumentChange.to(
             grants.renewal_settled(key, renewed, self.grant_id)))
-
-    def names(self, grant_id: UiGrantId) -> bool:
-        return self.grant_id == grant_id
 
 
 @dataclass(frozen=True)
@@ -482,9 +472,6 @@ class UiGrantAccess(ScopedUiGrant, ExpiringGrant, ConnectorAccess, declared_name
         the offered lifetime, ending this one when its holder first uses the new bearer."""
         return replace(self, grant_id=UiGrantId.mint(), expires_at=now + self.offered_seconds,
                        replaces=ReplacedUiGrant(self.grant_id))
-
-    def renews(self, grant_id: UiGrantId) -> bool:
-        return self.replaces.names(grant_id)
 
 
 @dataclass(frozen=True)
@@ -603,17 +590,17 @@ class ConnectorGrants:
             grant_type(UiGrantId.mint(), namespace, expires_at=now + seconds))
 
     def ui_renewed(self, grant_id: UiGrantId) -> DocumentChange[ConnectorGrants, UiCredential]:
-        """A fresh grant for the live UI grant ``grant_id``. Asking again replaces the
-        renewal it has not used yet and revokes it, as asking a peer again does
-        (TailnetProfiles.hold), so a lost reply leaves no second live bearer behind."""
+        """A fresh grant for the live UI grant ``grant_id``.
+
+        Asking again leaves an unused renewal live: two clients on one machine hold the same
+        profile (a terminal and a window), and revoking the one that renewed first would leave
+        it on a dead bearer that is never due for renewal again. A reply lost on the way
+        leaves a bearer nobody holds, which expires with the offered week."""
         now = time.time()
         current = self.unexpired(now)
         held = next((grant for grant in current.access.values() if grant.holds_ui_grant(grant_id)),
                     UnissuedAccess())
-        renewal = held.renewal(now)
-        return replace(current, access={
-            key: grant for key, grant in current.access.items() if not grant.renews(grant_id)
-        }).ui_held(renewal)
+        return current.ui_held(held.renewal(now))
 
     def ui_held(self, held: UiGrantAccess) -> DocumentChange[ConnectorGrants, UiCredential]:
         """``held`` under a bearer minted here; the secret leaves only in the credential."""

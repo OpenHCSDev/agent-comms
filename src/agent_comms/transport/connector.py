@@ -159,6 +159,7 @@ from agent_comms.transport.tool_request import (
     HostArea,
     MessagesArea,
     NoConnectorService,
+    ScreensArea,
     ServedRequest,
     ShortListed,
     ThreadsArea,
@@ -269,7 +270,7 @@ class ConnectorWatchTool(ServedByConnector, MessagesArea, ThreadConnectorTool,
 
 @dataclass(frozen=True, kw_only=True)
 class ConnectorRenewUiGrantTool(
-        ServedByConnector, AskedByGrant, RenewUiGrantTool, UiConnectorTool,
+        ServedByConnector, AskedByGrant, ScreensArea, RenewUiGrantTool, UiConnectorTool,
         declared_name=CommsRenewUiGrantTool.declared_name):
     def apply(self, comms: Comms, caller: ToolCaller) -> UiGrantRenewed:
         return self.service.ui_renewed(self.grant.renewed_grant())
