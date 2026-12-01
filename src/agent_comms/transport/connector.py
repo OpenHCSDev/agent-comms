@@ -1706,6 +1706,7 @@ class HoldUiVerb(ConnectorVerb, declared_name="hold-ui"):
         print(FieldCodec.compact(FieldCodec.encode(UiGrantSummary(
             held.credential.grant_id, held.credential.namespace,
             held.credential.expires_at, held.write_new(destination),
+            issued=held.credential.issued,
         )), allow_nan=False))
         return 0
 
