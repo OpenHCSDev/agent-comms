@@ -20,6 +20,7 @@ from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.team.team_hud import TeamHud, TeamLoad
 from agent_comms.team.vibe_check import ChokeholdReleased
 from agent_comms.transport.connector_caller import UiReadCaller
+from agent_comms.transport.connector_profile import UiGrantId
 from agent_comms.transport.mcp import McpMessage
 from agent_comms.transport.mcp_wire import AnsweredCall, StructuredAnsweredCall
 from agent_comms.transport.tool_caller import ThreadCaller
@@ -166,7 +167,7 @@ def test_chokehold_released_without_pattern_catalog_recitation(comms: Comms) -> 
 
 def test_scoped_ui_caller_omits_unused_text_copy_and_mcp_gzips_large_replies(comms: Comms) -> None:
     namespace = comms.registry.store.prepare_native_root().namespace
-    ui_caller = UiReadCaller(namespace)
+    ui_caller = UiReadCaller(UiGrantId.mint(), namespace)
     req = ServedRequest.member_named("comms_channels").decoded(comms, {})
     answered = ui_caller.answered_call(req, comms, ui_caller)
     assert isinstance(answered, StructuredAnsweredCall)

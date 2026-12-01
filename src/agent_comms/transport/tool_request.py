@@ -26,6 +26,7 @@ from agent_comms.transport.background_runs import (
     ToolCallRun,
 )
 from agent_comms.transport.native_tools import CoordinationCall, NativeToolDeclaration
+from agent_comms.transport.connector_profile import UiGrantId
 from agent_comms.transport.progress import WireExportObserver
 from agent_comms.transport.request import (
     ObservedRequest,
@@ -38,6 +39,7 @@ from agent_comms.transport import served_tools
 from agent_comms.transport.tool_caller import NoThreadCaller, ThreadCaller, ToolCaller
 from agent_comms.transport.tool_declaration import NativeRequestTools
 from agent_comms.transport.tool_result import ToolResult
+from agent_comms.transport.tools.ui_grant import UiGrantRenewed
 from agent_comms_hooks import ToolRefusedError
 
 class ToolArgumentsRefusedError(MalformedRecord, ToolRefusedError):
@@ -51,10 +53,16 @@ class ConnectorService(ABC):
     @abstractmethod
     def watch_url(self, thread: str) -> ToolResult: ...
 
+    @abstractmethod
+    def ui_renewed(self, grant_id: UiGrantId) -> UiGrantRenewed: ...
+
 
 class NoConnectorService(ConnectorService):
     def watch_url(self, thread: str) -> ToolResult:
         raise ToolRefusedError("Only a connector call can open an inbox watch.")
+
+    def ui_renewed(self, grant_id: UiGrantId) -> UiGrantRenewed:
+        raise ToolRefusedError("Only a connector call can renew a UI grant.")
 
 
 class ShortListed:

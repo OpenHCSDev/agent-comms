@@ -12,11 +12,12 @@ from pydantic import JsonValue
 from agent_comms.bus_context import BusContext
 from agent_comms.messaging.bus_publication import DirectorOrigin
 from agent_comms.messaging.read_basis import OperatorOutcomes
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, RootId
+from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.planning.order_words import DirectiveText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.threads import ExternalThread
+from agent_comms.transport.connector_profile import ScopedUiGrant, UiGrantId
 from agent_comms.transport.mcp_wire import AnsweredCall, StructuredAnsweredCall
 from agent_comms.transport.request import ToolRequest, tool_field
 from agent_comms.transport.tool_caller import (
@@ -88,6 +89,10 @@ class ConnectorCaller(ToolCaller):
         reply, board, text = request.answered_parts(comms, acting)
         return AnsweredCall(reply, board, text)
 
+    def renewed_grant(self) -> UiGrantId:
+        """The grant a renewal asked under this caller replaces: only a UI grant's own."""
+        raise GrantRefusedError("Only a UI grant can renew itself.")
+
 
 @dataclass(frozen=True)
 class ThreadConnectorCaller(ConnectorCaller, ThreadCaller):
@@ -129,11 +134,17 @@ class ReadOnlyConnectorCaller(ConnectorCaller, NoThreadCaller):
 
 
 @dataclass(frozen=True)
-class ScopedUiCaller(ConnectorCaller, NoThreadCaller):
-    """A UI caller acts for the owner without a thread, inside one original native
-    namespace, whether or not it may write."""
+class ScopedUiCaller(ScopedUiGrant, ConnectorCaller, NoThreadCaller):
+    """A UI caller is the grant it was resolved from, acting for the owner without a thread
+    inside one original native namespace, whether or not it may write."""
 
-    namespace: RootId
+    def exposed(self) -> dict[str, type[ServedRequest] | type[ConnectorTool]]:
+        return super().exposed() | {
+            tool.declared_name: tool for tool in ConnectorTool.members_with(UiConnectorTool)
+        }
+
+    def renewed_grant(self) -> UiGrantId:
+        return self.grant_id
 
     def require_root(self, root: Path) -> None:
         RegistryStore.at(root).privacy().require_root(
@@ -234,7 +245,7 @@ class ShortListDirectorCaller(DirectorCaller):
         return {name: tool for name, tool in self.exposed().items() if issubclass(tool, ShortListed)}
 
 
-class ConnectorTool[Caller: ThreadCaller = DirectorCaller](
+class ConnectorTool[Caller: ToolCaller = DirectorCaller](
     ServedRequest[Caller], affix="ConnectorTool"
 ):
     """Connector-only declarations are absent from the native/CLI tool registry."""
@@ -242,6 +253,14 @@ class ConnectorTool[Caller: ThreadCaller = DirectorCaller](
 
 class ThreadConnectorTool(ConnectorTool[ThreadCaller], declared_name=None):
     """Connector-only declarations any registered thread grant may call."""
+
+
+class UiConnectorTool(ConnectorTool[ToolCaller], declared_name=None):
+    """Connector-only declarations any UI grant may call, read-only or not: each acts on the
+    grant asking alone, so it gives a read grant nothing it lacks."""
+
+    def require_read_only(self) -> None:
+        """A read grant may ask for its own grant again; the answer reads no more."""
 
 
 CALLER = DirectorCaller("claude-ai")  # Owner-typed calls act as this registered bus thread.

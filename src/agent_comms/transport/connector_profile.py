@@ -10,7 +10,7 @@ import ssl
 from abc import abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated, Self
+from typing import Annotated, ClassVar, Self
 
 import aiohttp
 from aiohttp.abc import AbstractResolver, ResolveResult
@@ -233,12 +233,24 @@ class ReachedRoute(TaggedRecordMember, EndpointRoute):
         return self.address == address
 
 
+UI_GRANT_SECONDS = 7 * 24 * 3600
+"""The longest a UI grant lasts. It is minted by the host owner (grant-ui on the host) and
+revocable by its ID, so it may outlive an OAuth access token."""
+
+
 @dataclass(frozen=True)
 class ScopedUiGrant:
-    """A UI grant record carrying its grant identifier and namespace."""
+    """A UI grant record carrying its grant identifier and namespace: the server's stored
+    grant and the profile a client holds both are one."""
 
     grant_id: UiGrantId
     namespace: RootId
+    offered_seconds: ClassVar[int] = UI_GRANT_SECONDS
+    """What a profile handed to a machine the tailnet admitted lasts (`offer-ui`), and what a
+    renewal lasts: the longest a grant may, since tailscale vouched for the caller and an
+    expired grant cannot ask for a new one through the connector it was refused by (Tristan,
+    2026-11-07: a bus on his own tailnet should just connect). The holder renews against the
+    same number, so the server's issue and the client's schedule cannot disagree."""
 
 
 @dataclass(frozen=True)
@@ -246,6 +258,12 @@ class UiGrant(ScopedUiGrant):
     """Which UI grant was issued, for which bus root, and when it expires."""
 
     expires_at: float
+
+    def renewal_due(self, now: float) -> bool:
+        """Past half the lifetime a renewal gives, so the holder renews while this grant still
+        answers: an expired one is refused before any tool runs (2026-11-30, every phone
+        request answered 401). A grant issued shorter than that is due at once."""
+        return self.expires_at - now <= self.offered_seconds / 2
 
 
 @dataclass(frozen=True)

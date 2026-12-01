@@ -102,6 +102,7 @@ from agent_comms.transport.connector_caller import (
     ConnectorTool,
     GrantRefusedError,
     ThreadConnectorTool,
+    UiConnectorTool,
 )
 from agent_comms.transport.connector_profile import (
     MCP_PATH,
@@ -169,6 +170,11 @@ from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.orders import CommsHeadVerdictTool, HeadVerdictTool
 from agent_comms.transport.tools.send import CommsSendTool, SendTool
 from agent_comms.transport.tools.commands import SearchToolLookup
+from agent_comms.transport.tools.ui_grant import (
+    CommsRenewUiGrantTool,
+    RenewUiGrantTool,
+    UiGrantRenewed,
+)
 from agent_comms.ui_model.observation_service import (
     OBSERVATION_PRELOAD_MODULE,
     serve_encoded,
@@ -216,7 +222,29 @@ class ConnectorSendTool(
 
 
 @dataclass(frozen=True, kw_only=True)
-class ConnectorWatchTool(MessagesArea, ThreadConnectorTool, declared_name="comms_watch"):
+class ServedByConnector:
+    """A tool that asks the connector serving it; outside a connector call nothing answers."""
+
+    service: Annotated[ConnectorService, WireTransient()] = field(
+        default_factory=NoConnectorService, compare=False)
+
+    def served_by(self, service: ConnectorService) -> Self:
+        return replace(self, service=service)
+
+
+@dataclass(frozen=True, kw_only=True)
+class AskedByGrant:
+    """A tool whose answer depends on the grant the call arrived under, not who it acts as."""
+
+    grant: Annotated[ConnectorCaller, WireTransient()] = field(default=CALLER, compare=False)
+
+    def asked_by(self, grant: ConnectorCaller) -> Self:
+        return replace(self, grant=grant)
+
+
+@dataclass(frozen=True, kw_only=True)
+class ConnectorWatchTool(ServedByConnector, MessagesArea, ThreadConnectorTool,
+                         declared_name="comms_watch"):
     label = "Watch Inbox"
     description = (
         "Get a one-use wss:// URL that pushes your inbox, so a message wakes this session. Open it "
@@ -234,14 +262,17 @@ class ConnectorWatchTool(MessagesArea, ThreadConnectorTool, declared_name="comms
         "whenever it ends. While it runs your thread shows bridged and each message wakes you; "
         "without it you show 'no bridge' whenever you are idle and nothing reaches you."
     )
-    service: Annotated[ConnectorService, WireTransient()] = field(
-        default_factory=NoConnectorService, compare=False)
-
-    def served_by(self, service: ConnectorService) -> Self:
-        return replace(self, service=service)
 
     def apply(self, comms: Comms, caller: ThreadCaller) -> ToolResult:
         return self.service.watch_url(caller.identity(comms).name)
+
+
+@dataclass(frozen=True, kw_only=True)
+class ConnectorRenewUiGrantTool(
+        ServedByConnector, AskedByGrant, RenewUiGrantTool, UiConnectorTool,
+        declared_name=CommsRenewUiGrantTool.declared_name):
+    def apply(self, comms: Comms, caller: ToolCaller) -> UiGrantRenewed:
+        return self.service.ui_renewed(self.grant.renewed_grant())
 
 
 @dataclass(frozen=True)
@@ -265,7 +296,7 @@ class ToolsFound(ToolResult):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ToolMenu(ConnectorTool, declared_name=None):
+class ToolMenu(AskedByGrant, ConnectorTool, declared_name=None):
     """A short-list tool that shows other tools. What it shows is what the grant it was
     asked under may call, described as that grant's own list would describe it. Many
     matches are named in a line each; a few come with everything they take, so a broad
@@ -277,10 +308,6 @@ class ToolMenu(ConnectorTool, declared_name=None):
         "its tools, with `about` to read what one takes, and with `do` and `given` to run "
         "one. comms_find_tool searches all of them."
     )
-    grant: Annotated[ConnectorCaller, WireTransient()] = field(default=CALLER, compare=False)
-
-    def asked_by(self, grant: ConnectorCaller) -> Self:
-        return replace(self, grant=grant)
 
     def shown(self, offered: Iterable[type[ServedRequest]], words: str) -> ToolsFound:
         found = tuple(
@@ -918,6 +945,9 @@ class Connector(ConnectorService, McpServer):
 
     def watch_url(self, thread: str) -> ToolResult:
         return self.watch_tickets.issued(thread, URL(self.issuer))
+
+    def ui_renewed(self, grant_id: UiGrantId) -> UiGrantRenewed:
+        return UiGrantRenewed(self.store.ui_renewed(grant_id))
 
     async def inbox_watch(self, request: web.Request) -> web.WebSocketResponse:
         """The ticket in the path is the only credential; log_route logs the route's template.
