@@ -1629,7 +1629,7 @@ class OfferUiVerb(ConnectorVerb, declared_name="offer-ui"):
     seconds: Annotated[
         int, Argument(flags=("--seconds",), options={
             "help": f"Lifetime, at most {UiGrantAccess.maximum_seconds} seconds"}),
-    ] = UiGrantAccess.default_seconds
+    ] = UiGrantAccess.offered_seconds
     access: Annotated[
         type[UiGrantAccess],
         Argument(flags=("--access",), options={"help": "Declared UI grant capability"}),
