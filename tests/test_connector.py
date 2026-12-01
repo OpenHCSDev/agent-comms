@@ -91,6 +91,7 @@ from agent_comms.transport.connector_caller import (
 )
 from agent_comms.transport.connector_profile import (
     BearerSecret,
+    GrantIssue,
     HttpsMcpEndpoint,
     MCP_PATH,
     OBSERVE_PATH,
@@ -1573,10 +1574,10 @@ def test_a_ui_grant_is_due_for_renewal_past_half_its_own_life(
     assert not renewal.renewal_due(now + 3.4 * 24 * 3600)
     assert renewal.renewal_due(now + 3.6 * 24 * 3600)
     # Profiles held before grants recorded their issue (the phone's week) keep the week rule.
-    recorded = FieldCodec.encode(UiConnectionProfile(
-        HttpsMcpEndpoint(URL("https://core.example/mcp")), hour))
-    del recorded["credential"]["issued"]
-    unrecorded = FieldCodec.decode(UiConnectionProfile, recorded).credential
+    issue_fields = {plan.key for plan in FieldCodec.field_plans(GrantIssue)}
+    unrecorded = FieldCodec.decode(UiCredential, {
+        key: value for key, value in FieldCodec.encode_fields(hour).items()
+        if key not in issue_fields})
     assert unrecorded == replace(hour, issued=UnrecordedIssue())
     assert unrecorded.renewal_due(now)
     six_days = replace(unrecorded, expires_at=now + 6 * 24 * 3600)
