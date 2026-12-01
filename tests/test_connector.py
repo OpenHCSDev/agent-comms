@@ -1998,3 +1998,23 @@ async def test_an_unexposed_tool_is_refused_as_unexposed(client, comms, older_co
     with pytest.raises(UnexposedToolError) as refused:
         await asyncio.to_thread(access.exchange, FILES)
     assert isinstance(refused.value, RelationViolationError)
+
+
+def test_a_profile_offered_over_the_tailnet_lasts_the_week(store, comms):
+    """The ask (`offer-ui` with no lifetime, as the PC runs it over ssh) hands out a grant
+    that lasts the longest a UI grant may: an hour-long one locked the phone out an hour
+    after it connected, since an expired grant cannot ask the same connector for another
+    (2026-11-30, every phone request answered 401)."""
+    import time
+
+    from agent_comms.transport.connector import OfferUiVerb
+    from agent_comms.transport.connector_profile import HttpsMcpEndpoint
+    from agent_comms.transport.connector_store import UiReadAccess
+    from agent_comms.registry.registry_store import RegistryStore
+
+    prepare_native_comms(comms)
+    offer = OfferUiVerb.parse(["offer-ui", "--access", "ui_access"])
+    namespace = RegistryStore.at(comms.root).privacy().namespace
+    profile = store.offer_ui_profile(
+        namespace, HttpsMcpEndpoint(URL("https://ts-gaming.example/mcp")), offer.seconds, offer.access)
+    assert profile.credential.expires_at > time.time() + UiReadAccess.maximum_seconds - 60

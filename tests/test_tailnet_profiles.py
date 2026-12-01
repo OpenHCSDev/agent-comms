@@ -133,3 +133,4 @@ def test_asking_again_replaces_what_was_held_and_revokes_it(tmp_path, monkeypatc
     revokes = [command for command in asked if "revoke-ui" in command[-1]]
     assert len(revokes) == 1, f"the replaced grant is ended on the peer: {asked}"
     assert "7f3a9c2b" in revokes[0][-1], "by the id the replaced profile named"
+

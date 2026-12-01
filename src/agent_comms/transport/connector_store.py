@@ -419,6 +419,11 @@ class UiGrantAccess(ScopedUiGrant, ExpiringGrant, ConnectorAccess, declared_name
     maximum_seconds: ClassVar[int] = UI_GRANT_SECONDS
     default_seconds: ClassVar[int] = 3600
     """A UI grant's own default lifetime, an hour; not the OAuth access clock, which may move."""
+    offered_seconds: ClassVar[int] = UI_GRANT_SECONDS
+    """What a profile handed to a machine the tailnet admitted lasts (`offer-ui`): the longest a
+    grant may, since tailscale vouched for the caller and an expired grant cannot ask for a
+    new one through the connector it was refused by (Tristan, 2026-11-07: a bus on his own
+    tailnet should just connect)."""
     caller_type: ClassVar[type[ScopedUiCaller]]
 
     def authorized_caller(self) -> ConnectorCaller:
