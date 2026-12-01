@@ -140,6 +140,7 @@ from agent_comms.transport.mcp_wire import (
 )
 from agent_comms.transport.progress import CancellableWireExport, WireExportObserver
 from agent_comms.transport.request import ToolCall, ToolRequest
+from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.ui_grant import CommsRenewUiGrantTool
 from agent_comms.transport.tool_caller import HumanCaller, NoThreadCaller, ThreadCaller
 from agent_comms.transport.tool_request import ReadTool, ScreensArea
@@ -1390,7 +1391,8 @@ def test_ui_profile_publication_is_private_exclusive_and_independently_revocable
     assert profile.credential.token not in reply
     assert destination.stat().st_mode & 0o777 == 0o600
     assert destination.parent.stat().st_mode & 0o777 == 0o700
-    assert store.read().caller_for(profile.credential.token) == grant_type.caller_type(summary.grant_id, summary.namespace)
+    assert store.read().caller_for(profile.credential.token) == grant_type.caller_type(
+        summary.grant_id, summary.namespace)
     before = destination.read_bytes(), store.read()
     with pytest.raises(FileExistsError):
         command.apply(store)
@@ -1601,7 +1603,8 @@ def test_a_cloud_session_on_the_claude_ai_grant_acts_under_its_own_name(comms):
     assert "fork" in CALLER.input_schema(CommsSendTool)["properties"]
 
 
-async def remote_answer(client: TestClient, token: str, request):
+async def remote_answer[R: ToolResult](
+        client: TestClient, token: str, request: ToolRequest[R]) -> R:
     """One request through the real HTTP tools/call, decoded the way RemoteCoreAccess does."""
 
     envelope = ToolsCallMessage(jsonrpc="2.0", id=3, params=request.called())
