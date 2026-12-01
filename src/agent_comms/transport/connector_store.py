@@ -48,7 +48,9 @@ from agent_comms.transport.connector_profile import (
     MCP_PATH,
     UI_GRANT_SECONDS,
     BearerSecret,
+    GrantIssue,
     HttpsMcpEndpoint,
+    RecordedIssue,
     ScopedUiGrant,
     UiConnectionProfile,
     UiCredential,
@@ -446,7 +448,7 @@ class ReplacedUiGrant(TaggedRecordMember, ReplacedGrant):
 
 
 @dataclass(frozen=True)
-class UiGrantAccess(ScopedUiGrant, ExpiringGrant, ConnectorAccess, declared_name=None):
+class UiGrantAccess(GrantIssue, ScopedUiGrant, ExpiringGrant, ConnectorAccess, declared_name=None):
     """Shared UI issuance facts; the concrete member declares its caller capability."""
 
     replaces: ReplacedGrant = NoReplacedGrant()
@@ -462,7 +464,8 @@ class UiGrantAccess(ScopedUiGrant, ExpiringGrant, ConnectorAccess, declared_name
         return self.grant_id == grant_id
 
     def credential(self, token: BearerSecret) -> UiCredential:
-        return UiCredential(self.grant_id, self.namespace, self.expires_at, token)
+        return UiCredential(self.grant_id, self.namespace, self.expires_at, token,
+                            issued=self.issued)
 
     def first_used(self, store: ConnectorStore, key: str) -> None:
         self.replaces.first_used(store, key, self)
@@ -471,7 +474,7 @@ class UiGrantAccess(ScopedUiGrant, ExpiringGrant, ConnectorAccess, declared_name
         """This grant's own member and namespace, so a read grant renews to a read grant, for
         the offered lifetime, ending this one when its holder first uses the new bearer."""
         return replace(self, grant_id=UiGrantId.mint(), expires_at=now + self.offered_seconds,
-                       replaces=ReplacedUiGrant(self.grant_id))
+                       issued=RecordedIssue(now), replaces=ReplacedUiGrant(self.grant_id))
 
 
 @dataclass(frozen=True)
@@ -586,8 +589,8 @@ class ConnectorGrants:
             raise ValueError(
                 f"A UI grant lasts between one and {grant_type.maximum_seconds} seconds")
         now = time.time()
-        return self.unexpired(now).ui_held(
-            grant_type(UiGrantId.mint(), namespace, expires_at=now + seconds))
+        return self.unexpired(now).ui_held(grant_type(
+            UiGrantId.mint(), namespace, expires_at=now + seconds, issued=RecordedIssue(now)))
 
     def ui_renewed(self, grant_id: UiGrantId) -> DocumentChange[ConnectorGrants, UiCredential]:
         """A fresh grant for the live UI grant ``grant_id``.
@@ -744,7 +747,8 @@ class ConnectorStore(SingleFileStore, CarriedDocument[ConnectorGrants], Connecto
             credential = changed.result
             profile = UiConnectionProfile(endpoint, credential).write_new(path)
             return DocumentChange(changed.document, UiGrantSummary(
-                credential.grant_id, namespace, credential.expires_at, profile))
+                credential.grant_id, namespace, credential.expires_at, profile,
+                issued=credential.issued))
         return self.update(publish)
 
     def revoke_ui(self, grant_id: UiGrantId) -> None:

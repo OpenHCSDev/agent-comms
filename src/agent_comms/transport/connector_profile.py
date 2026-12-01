@@ -253,17 +253,52 @@ class ScopedUiGrant:
     same number, so the server's issue and the client's schedule cannot disagree."""
 
 
+class IssueTime(TaggedUnion, affix="Issue"):
+    """When a UI grant was issued, as far as its record says: where half its life falls."""
+
+    @abstractmethod
+    def halfway(self, expires_at: float, offered_seconds: int) -> float:
+        """The moment past which a grant expiring at ``expires_at`` is due for renewal."""
+
+
 @dataclass(frozen=True)
-class UiGrant(ScopedUiGrant):
-    """Which UI grant was issued, for which bus root, and when it expires."""
+class UnrecordedIssue(NullMember, IssueTime):
+    """A grant issued before grants recorded when (the phone's week-long profile among them).
+    Its lifetime is unknown, so it is taken to be the offered week, which those were."""
+
+    def halfway(self, expires_at: float, offered_seconds: int) -> float:
+        return expires_at - offered_seconds / 2
+
+
+@dataclass(frozen=True)
+class RecordedIssue(TaggedRecordMember, IssueTime):
+    issued_at: float
+
+    def halfway(self, expires_at: float, offered_seconds: int) -> float:
+        return self.issued_at + (expires_at - self.issued_at) / 2
+
+
+@dataclass(frozen=True, kw_only=True)
+class GrantIssue:
+    """When a grant was issued: the server's stored grant and the credential it hands out
+    carry the same fact."""
+
+    issued: IssueTime = UnrecordedIssue()
+
+
+@dataclass(frozen=True)
+class UiGrant(GrantIssue, ScopedUiGrant):
+    """Which UI grant was issued, for which bus root, when, and when it expires."""
 
     expires_at: float
 
     def renewal_due(self, now: float) -> bool:
-        """Past half the lifetime a renewal gives, so the holder renews while this grant still
-        answers: an expired one is refused before any tool runs (2026-11-30, every phone
-        request answered 401). A grant issued shorter than that is due at once."""
-        return self.expires_at - now <= self.offered_seconds / 2
+        """Past half its own lifetime, so the holder renews while this grant still answers: an
+        expired one is refused before any tool runs (2026-11-30, every phone request answered
+        401). An hour-long grant is due after half an hour, not at once: due at once, a
+        short grant became a self-renewing week the moment its client connected, and a second
+        process on the same profile met the revoked original (the APK's shipped run)."""
+        return now >= self.issued.halfway(self.expires_at, self.offered_seconds)
 
 
 @dataclass(frozen=True)

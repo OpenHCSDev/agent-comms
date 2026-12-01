@@ -95,10 +95,12 @@ from agent_comms.transport.connector_profile import (
     MCP_PATH,
     OBSERVE_PATH,
     SHORT_MCP_PATH,
+    RecordedIssue,
     UiConnectionProfile,
     UiCredential,
     UiGrantId,
     UiGrantSummary,
+    UnrecordedIssue,
 )
 from agent_comms.transport.connector_store import (
     CODE_SECONDS,
@@ -1508,7 +1510,6 @@ async def test_a_ui_grant_renews_itself_and_its_old_grant_ends_when_the_new_one_
     prepare_native_comms(comms)
     namespace = comms.registry.store.privacy().namespace
     old = store.update(lambda grants: grants.ui_issued(namespace, 60, grant_type))
-    assert old.renewal_due(time.time())
 
     async def renewed(token: str) -> UiCredential:
         return (await remote_answer(client, token, CommsRenewUiGrantTool())).credential
@@ -1542,6 +1543,45 @@ async def test_a_ui_grant_renews_itself_and_its_old_grant_ends_when_the_new_one_
         store.caller_for(expired.token)
     with pytest.raises(GrantRefusedError):
         store.ui_renewed(expired.grant_id)
+
+
+def test_a_ui_grant_is_due_for_renewal_past_half_its_own_life(
+    store: ConnectorStore, comms: Comms,
+) -> None:
+    """Half the grant's own lifetime, not half a week: an hour-long `grant-ui` grant due at
+    once became a self-renewing week the moment its client connected, and the APK's second
+    shipped run met the revoked original with 401s."""
+    prepare_native_comms(comms)
+    namespace = comms.registry.store.privacy().namespace
+    now = time.time()
+    hour = store.update(lambda grants: grants.ui_issued(namespace, UiReadAccess.default_seconds))
+    assert not hour.renewal_due(now)
+    assert not hour.renewal_due(hour.expires_at - 1801)
+    assert hour.renewal_due(hour.expires_at - 1799)
+    week = store.offer_ui_profile(
+        namespace, HttpsMcpEndpoint(URL("https://core.example/mcp")),
+        UiReadAccess.offered_seconds).credential
+    assert not week.renewal_due(now + 3.4 * 24 * 3600)
+    assert week.renewal_due(now + 3.6 * 24 * 3600)
+    # A renewal records its own issue, not the one it replaces: issued six days ago, a
+    # grant renewed now is due in another 3.5 days.
+    aged = store.update(lambda grants: grants.ui_held(UiReadAccess(
+        UiGrantId.mint(), namespace, expires_at=now + 24 * 3600,
+        issued=RecordedIssue(now - 6 * 24 * 3600))))
+    assert aged.renewal_due(now)
+    renewal = store.ui_renewed(aged.grant_id)
+    assert not renewal.renewal_due(now + 3.4 * 24 * 3600)
+    assert renewal.renewal_due(now + 3.6 * 24 * 3600)
+    # Profiles held before grants recorded their issue (the phone's week) keep the week rule.
+    recorded = FieldCodec.encode(UiConnectionProfile(
+        HttpsMcpEndpoint(URL("https://core.example/mcp")), hour))
+    del recorded["credential"]["issued"]
+    unrecorded = FieldCodec.decode(UiConnectionProfile, recorded).credential
+    assert unrecorded == replace(hour, issued=UnrecordedIssue())
+    assert unrecorded.renewal_due(now)
+    six_days = replace(unrecorded, expires_at=now + 6 * 24 * 3600)
+    assert not six_days.renewal_due(now + 2.4 * 24 * 3600)
+    assert six_days.renewal_due(now + 2.6 * 24 * 3600)
 
 
 def test_human_publication_refuses_other_principals_before_changing_state(comms: Comms) -> None:
