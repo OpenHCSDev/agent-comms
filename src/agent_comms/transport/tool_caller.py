@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
@@ -15,7 +16,7 @@ from agent_comms.coordination.tables.board_delivery import (
     ReaderObservedBoard,
 )
 from agent_comms.execution.launch_root import LaunchRoot
-from agent_comms.execution.turn_phase import IdlePhase
+from agent_comms.execution.turn_phase import IdlePhase, TurnPhase
 from agent_comms.messaging.bus_publication import AgentOrigin
 from agent_comms.messaging.notification_evidence import OutcomeViewer, OwnerOutcomes
 from agent_comms.messaging.read_basis import DisplayViewer, OperatorOutcomes, ReadAuthority
@@ -232,13 +233,22 @@ class SubagentCaller(ThreadCaller):
     """A child working inside its parent session's turn."""
 
     def end(self, comms: BusContext) -> None:
+        """A child that stopped without answering reports it as it is archived."""
+        self.archive(comms, self.leaving)
+
+    def answered(self, comms: BusContext) -> None:
+        """A child whose harness reports it finished has handed its answer to its parent's
+        session, so nothing of its work is missing: it is archived without a report."""
+        self.archive(comms, lambda comms: None)
+
+    def archive(self, comms: BusContext, report: Callable[[BusContext], None]) -> None:
         """A child that has stopped is archived, so no ended child stays subscribed; the next
         declaration of the same name redeclares onto it and keeps its history, and a child
         already archived has already ended."""
         if comms.registry.status(self.name).is_archived():
             return
         comms.registry.require_member(self.name, SubagentThread)
-        self.leaving(comms)
+        report(comms)
         comms.agents.enter_phase(self.name, IdlePhase())
         comms.registry.unregister(self.name)
         comms.threads.archive(self.name)
@@ -288,6 +298,14 @@ class ForkCaller(ActsForTeam, SubagentCaller):
         A connector grant names its holder, so a fork of another parent is refused."""
         comms.registry.register_child(self.name, parent, ForkThread, comms.goals)
 
+    def started(self, comms: BusContext, parent: str, phase: TurnPhase) -> None:
+        """The one start of a Claude subagent's fork, whichever signal reaches Core first: one
+        of its hook events, or its transcript appearing beside its parent's. A fork already
+        working is not declared again; it only enters ``phase``."""
+        if self.name not in comms.registry or comms.registry.status(self.name).is_vacant():
+            self.join(comms, parent)
+        comms.agents.enter_phase(self.name, phase)
+
     def spawner(self, comms: BusContext) -> str:
         """The parent the hook registered; before it has, the bus thread the calling Claude
         session is bound to, which is the session that spawned this fork."""
@@ -307,12 +325,24 @@ class ForkCaller(ActsForTeam, SubagentCaller):
         return comms.registry.require(comms.registry.require(self.name).teammate())
 
     @staticmethod
-    def end_session(comms: BusContext, callers: tuple[ForkCaller, ...]) -> tuple[ForkCaller, ...]:
-        """Only children that joined this bus can be ended; every entry uses the same owner."""
-        registered = tuple(caller for caller in callers if caller.name in comms.registry)
+    def joined(comms: BusContext, callers: Iterable[ForkCaller]) -> tuple[ForkCaller, ...]:
+        """The children that joined this bus: only they can be ended."""
+        return tuple(caller for caller in callers if caller.name in comms.registry)
+
+    @classmethod
+    def end_session(cls, comms: BusContext, callers: tuple[ForkCaller, ...]) -> tuple[ForkCaller, ...]:
+        """Every child still on the bus ends with its session; every entry uses the same owner."""
+        registered = cls.joined(comms, callers)
         for caller in registered:
             caller.end(comms)
         return registered
+
+    @classmethod
+    def answered_while_unfollowed(cls, comms: BusContext, callers: Iterable[ForkCaller]) -> None:
+        """Children whose harness reported them finished while no bridge followed them: one a
+        hook joined is archived as answered."""
+        for caller in cls.joined(comms, callers):
+            caller.answered(comms)
 
     def recorded(self, comms: BusContext) -> bool:
         """A fork's record in Core is what it sent on the bus or a head verdict it recorded:

@@ -604,6 +604,16 @@ class ClaudeSession:
         return (ending,)
 
 
+@dataclass(frozen=True)
+class SubagentStop:
+    """Claude Code's report, in the parent session's transcript, that the background agent its
+    Agent call ``tool_use`` started has stopped: completed, failed, killed or stopped. The agent
+    can be resumed after it, so it stops only the run before ``at``."""
+
+    tool_use: str
+    at: float
+
+
 class SubagentProgress(ABC):
     """Where a Claude subagent stands, read from the newest transcript record that says it."""
 
@@ -715,6 +725,10 @@ class ClaudeRecord(TaggedWire, HistoryRecord, affix=""):
 
     def subagent_progress(self) -> tuple[SubagentProgress, ...]:
         """Where this record says its agent stands; metadata and notices say nothing."""
+        return ()
+
+    def subagent_stops(self) -> tuple[SubagentStop, ...]:
+        """The background agents this record reports stopped; only a task notification does."""
         return ()
 
     def tally(self, ledger: SessionLedger) -> None:
@@ -930,6 +944,10 @@ class PromptOrigin(TaggedWire, affix=""):
         """The bus messages this prompt carried; only a watch's task notification carries any."""
         return ()
 
+    def stopped_tool_uses(self, text: str) -> tuple[str, ...]:
+        """The Agent calls whose background agents this prompt reports stopped."""
+        return ()
+
 
 class Prompting(PromptOrigin, declared_name=None):
     """An origin whose text is a request to the model."""
@@ -978,6 +996,9 @@ class TaskNotification(PromptOrigin, declared_name='task-notification'):
     def delivered(self, text: str) -> tuple[MessageReference, ...]:
         return TaskEnvelope.from_text(text).delivered()
 
+    def stopped_tool_uses(self, text: str) -> tuple[str, ...]:
+        return TaskEnvelope.from_text(text).stopped_tool_uses()
+
 
 class PeerMessage(AgentPrompt, declared_name='peer'):
     pass
@@ -1009,6 +1030,9 @@ class Originated(WireModel):
 
     def delivered(self) -> tuple[MessageReference, ...]:
         return self.origin.delivered(self.prompt_text())
+
+    def stopped_tool_uses(self) -> tuple[str, ...]:
+        return self.origin.stopped_tool_uses(self.prompt_text())
 
 
 class UserBlock(TaggedWire, affix=""):
@@ -1074,24 +1098,38 @@ class TaskEnvelope(WireModel, ABC):
             # A transcript replays its window on every re-arm, so raising here would stop the
             # session's chat and activity for good over one record.
             return ForeignTaskNotification(text=text)
+        if (tool_use := root.find('tool-use-id')) is not None:
+            return AgentTaskNotification(tool_use=''.join(tool_use.itertext()))
         event = root.find('event')
         if event is None:
             return ForeignTaskNotification(text=text)
         return MonitorTaskNotification(frames=ClaudeMonitorFrame.decode_event(''.join(event.itertext())))
 
-    @abstractmethod
-    def updates(self, record: TimedRecord, source_turn: SourceTurn) -> tuple[RuntimeUpdate, ...]: ...
+    def updates(self, record: TimedRecord, source_turn: SourceTurn) -> tuple[RuntimeUpdate, ...]:
+        """What this notification shows live; only a watch's event shows anything."""
+        return ()
 
     def delivered(self) -> tuple[MessageReference, ...]:
         """The bus messages this notification put in front of the model."""
+        return ()
+
+    def stopped_tool_uses(self) -> tuple[str, ...]:
+        """The Agent calls whose background agents this notification reports stopped."""
         return ()
 
 
 class ForeignTaskNotification(TaskEnvelope):
     text: str
 
-    def updates(self, record: TimedRecord, source_turn: SourceTurn) -> tuple[RuntimeUpdate, ...]:
-        return ()
+
+class AgentTaskNotification(TaskEnvelope):
+    """Claude Code telling the session that one of its background tasks stopped, named by the
+    tool call that started it. It fires each time the task stops; it shows nothing live."""
+
+    tool_use: str
+
+    def stopped_tool_uses(self) -> tuple[str, ...]:
+        return (self.tool_use,)
 
 
 @dataclass(frozen=True)
@@ -1155,6 +1193,9 @@ class TaskContent(WireModel):
     def delivered(self) -> tuple[MessageReference, ...]:
         return self.text.delivered()
 
+    def stopped_tool_uses(self) -> tuple[str, ...]:
+        return self.text.stopped_tool_uses()
+
 
 class TaskText(TaskContent):
     type: Literal['text'] = 'text'
@@ -1168,6 +1209,9 @@ class TaskMessage(ContentBlocks):
 
     def delivered(self) -> tuple[MessageReference, ...]:
         return tuple(reference for block in self.content for reference in block.delivered())
+
+    def stopped_tool_uses(self) -> tuple[str, ...]:
+        return tuple(tool_use for block in self.content for tool_use in block.stopped_tool_uses())
 
 
 class ToolResult(UserBlock, ContentBlocks, declared_name='tool_result'):
@@ -1218,6 +1262,9 @@ class UserRecord(
     def ends_turn(self) -> bool:
         return any(block.ends_turn() for block in self.message.content)
 
+    def subagent_stops(self) -> tuple[SubagentStop, ...]:
+        return tuple(SubagentStop(tool_use, self.timestamp) for tool_use in self.stopped_tool_uses())
+
     def opened_updates(self, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
         return tuple(update for block in self.message.content for update in block.updates(self, session))
 
@@ -1253,6 +1300,10 @@ class TaskRecord(ClaudeRecord, TimedRecord, declared_name=None):
 
     def delivered(self) -> tuple[MessageReference, ...]:
         return self.message.delivered()
+
+    def subagent_stops(self) -> tuple[SubagentStop, ...]:
+        return tuple(SubagentStop(tool_use, self.timestamp)
+                     for tool_use in self.message.stopped_tool_uses())
 
 
 class TaskNoticeRecord(TaskRecord, declared_name='task-notice'):
@@ -1442,6 +1493,10 @@ class AttachmentPayload(OpenWire, affix=""):
         """The bus messages this attachment carried; only a queued prompt carries any."""
         return ()
 
+    def stopped_tool_uses(self) -> tuple[str, ...]:
+        """The Agent calls this attachment reports stopped; only a queued prompt reports any."""
+        return ()
+
 
 class QueuedCommand(Originated, AttachmentPayload, declared_name='queued_command'):
     """A prompt sent while a turn runs: its origin decides what the folded-in text is."""
@@ -1477,6 +1532,10 @@ class Attachment(ClaudeRecord, TimedRecord, declared_name='attachment'):
 
     def delivered(self) -> tuple[MessageReference, ...]:
         return self.attachment.delivered()
+
+    def subagent_stops(self) -> tuple[SubagentStop, ...]:
+        return tuple(SubagentStop(tool_use, self.timestamp)
+                     for tool_use in self.attachment.stopped_tool_uses())
 
 
 class QueueOperation(MetadataRecord, declared_name='queue-operation'):

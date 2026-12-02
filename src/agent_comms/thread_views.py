@@ -222,11 +222,15 @@ class ThreadView(ThreadRecord):
         }
         activity = CapturedActivity(agents.all_activity(captured.values(), snapshot=snapshot))
         executions = goals.snapshots_for(threads, snapshot, waits, activity)
+        # A parent's forks working inside its turns are its work, whatever its own turn says.
+        shown = {**activity.observed, **{
+            parent: activity.observed[parent].through_forks(forks)
+            for parent, forks in snapshot.working_forks().items() if parent in activity.observed}}
         return tuple(
             cls(
                 thread,
                 snapshot.status(thread.name),
-                activity.observed[thread.name],
+                shown[thread.name],
                 goal.execution,
                 runtime[thread.name],
                 snapshot.seen_at(thread.name),

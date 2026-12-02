@@ -173,6 +173,10 @@ class ThreadPresentationStatus(DeclaredFamily, affix="ThreadPresentationStatus")
         """Report whether this thread status counts as working in sidebar aggregation."""
         return ()
 
+    def through_forks[A](self, activity: A, working: Callable[[], A]) -> A:
+        """An idle thread whose forks still work reads as working through them."""
+        return working()
+
 
 @dataclass(frozen=True, slots=True)
 class IdleThreadPresentationStatus(ThreadPresentationStatus):
@@ -213,6 +217,10 @@ class WorkingThreadPresentationStatus(ThreadPresentationStatus):
 
     def include_as_working(self, name):
         return (name,)
+
+    def through_forks[A](self, activity: A, working: Callable[[], A]) -> A:
+        """A thread already working keeps its own activity."""
+        return activity
 
 
 @dataclass(frozen=True, slots=True)

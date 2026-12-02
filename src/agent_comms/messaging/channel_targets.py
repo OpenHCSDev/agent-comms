@@ -782,8 +782,13 @@ class PersonalChannelTarget(ChannelTarget):
         self, sender: str, message: Message, snapshot: RegistrySnapshot,
         require_channel: Callable[[str], Channel],
     ) -> tuple[NamedTarget, Message, list[str]]:
-        """A thread's channel goes with it: a post to one whose owner is gone is refused."""
-        snapshot.require(self.bare_name(self.name))
+        """A thread's channel goes with it: a post to one whose owner is gone, or to a thread
+        that has no channel of its own, is refused."""
+        owner = snapshot.require(self.bare_name(self.name))
+        if self.address(owner.name) not in owner.own_channels():
+            raise RelationViolationError(
+                f"{owner.name} has no channel of its own: it is a subagent working inside"
+                f" {owner.teammate()}'s turn, and talks in {self.address(owner.teammate())}.")
         return super().initial_delivery(sender, message, snapshot, require_channel)
 
 @dataclass(frozen=True)

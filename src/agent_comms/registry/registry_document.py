@@ -224,6 +224,15 @@ class RegistryPresence[StatusMap: Mapping[str, ThreadStatus]](
         return (self.threads[name] for name, status in self.statuses.items()
                 if status.may_be_active())
 
+    def working_forks(self) -> dict[str, tuple[str, ...]]:
+        """Each parent's forks still working inside its turns. A fork is archived when it ends,
+        so the live presences hold every working one."""
+        working: dict[str, tuple[str, ...]] = {}
+        for thread in self.active_candidates():
+            for fork in thread.forks():
+                working[fork.teammate()] = (*working.get(fork.teammate(), ()), fork.name)
+        return working
+
     def set_status(self: RegistryPresence[dict[str, ThreadStatus]], name: str, status: ThreadStatus) -> None:
         self.statuses[name] = status.declaration()
 

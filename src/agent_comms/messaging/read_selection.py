@@ -4,7 +4,6 @@ from dataclasses import dataclass, replace
 
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.bus import BusSnapshot
-from agent_comms.messaging.channel_targets import PersonalChannelTarget
 from agent_comms.messaging.channels import Channels
 from agent_comms.messaging.display_unread_selection import DisplayUnreadSelection
 from agent_comms.messaging.read_basis import (
@@ -62,9 +61,9 @@ class CapturedSelection:
         declared = self.catalog.views(self.activity)
         return Channels({**declared, **{
             channel.name: replace(channel, archived=self.registry.status(name).is_archived())
-            for name in self.registry.threads
-            for channel in (self.catalog.require_channel(
-                PersonalChannelTarget.address(name), self.activity),)}})
+            for name, thread in self.registry.threads.items()
+            for address in thread.own_channels()
+            for channel in (self.catalog.require_channel(address, self.activity),)}})
 
     @property
     def scopes(self) -> tuple[ChannelDisplayScope, ...]:

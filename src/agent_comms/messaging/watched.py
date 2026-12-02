@@ -16,6 +16,7 @@ from agent_comms.storage.native_changes import (
     DirectorySource,
     FileLifetimeSource,
     FileSource,
+    SourceChanges,
 )
 
 
@@ -52,7 +53,7 @@ class ChangeSignal(ChangedSources, asyncio.Queue[SourceChange]):
     def __init__(self, loop: asyncio.AbstractEventLoop, *sources: ChangeSource):
         asyncio.Queue.__init__(self, maxsize=1)
         self.loop = loop
-        self.observed_paths: frozenset[Path] = frozenset()
+        self.observed = SourceChanges(frozenset(), frozenset(), complete=False)
         super().__init__(*sources)
 
     def _publish(self, change: SourceChange) -> None:
@@ -81,7 +82,7 @@ class ChangeSignal(ChangedSources, asyncio.Queue[SourceChange]):
 
     def prepare(self) -> None:
         self._drain()
-        self.observed_paths = self._take_changes().declared
+        self.observed = self._take_changes()
         try:
             change = self.get_nowait()
         except asyncio.QueueEmpty:

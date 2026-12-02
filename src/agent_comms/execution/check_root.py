@@ -105,7 +105,8 @@ class CheckRoot:
         catalog = self.source.channels.catalog.read()
         aliases = frozenset(alias for alias, name in snapshot.aliases.items() if name in selected)
         targets = frozenset(
-            target for name in names for target in catalog.targets_for(snapshot.require(name).tags)
+            target for name in names for thread in (snapshot.require(name),)
+            for target in catalog.targets_for(thread.tags) | thread.personal_channels()
         )
         scope = MemberActivityDisplayScope("#check", targets, participant_names=selected | aliases)
         with self.source.bus.bus.reading() as source:
