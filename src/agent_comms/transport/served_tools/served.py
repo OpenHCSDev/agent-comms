@@ -75,6 +75,7 @@ from agent_comms.registry.registry_document import (
 from agent_comms.registry.relationships import ThreadCommsSnapshot
 from agent_comms.registry.thread_identity import ToolName
 from agent_comms.registry.thread_model import UndeclaredModel
+from agent_comms.registry.thread_settings import ModelSetting
 from agent_comms.registry.thread_results import (
     ProjectChangeResult,
     RenameThreadResult,
@@ -218,7 +219,9 @@ from agent_comms.transport.tools.sidebar import (
     CommsSortChannelTool,
     CommsTargetActionsTool,
     CommsTargetEditTool,
+    CommsModelCatalogTool,
     CommsThreadConfigurationTool,
+    ModelCatalog,
     CommsAnswerQuestionTool,
     CommsThreadBranchTool,
     CommsThreadPresentationTool,
@@ -574,6 +577,17 @@ class ServedCommsRetiredViewsTool(ScreensArea, CoreRead[RetiredViews], CommsReti
 
     def apply(self, comms: Comms, caller: ToolCaller) -> RetiredViews:
         return comms.views.retired_views(self.threads, self.channels)
+
+
+class ServedCommsModelCatalogTool(
+    ScreensArea, CoreRead[ModelCatalog], CommsModelCatalogTool, AwaitsWork,
+):
+    """Serving CommsModelCatalogTool."""
+
+    def apply(self, comms: Comms, caller: ToolCaller) -> ModelCatalog:
+        option = comms.configuration_catalogs.catalog_for(ModelSetting)
+        return ModelCatalog(tuple(self.run_awaited(
+            option.choices(comms.threads.running_selection(self.thread)))))
 
 
 class ServedCommsThreadConfigurationTool(

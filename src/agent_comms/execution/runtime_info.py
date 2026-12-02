@@ -13,7 +13,13 @@ from typing import TYPE_CHECKING, Annotated, ClassVar
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.context_reading import ContextReading, UnmeasuredContext
 from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import FieldCodec, SingleFieldValue, WireName, WireRequired
+from agent_comms.nominal.field_codec import (
+    FieldCodec,
+    SingleFieldValue,
+    WireName,
+    WireOmitDefault,
+    WireRequired,
+)
 from agent_comms.pi_counts import PiCount, UnreportedCount
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.registry.thread_owned_state import ThreadOwnedState
@@ -33,6 +39,8 @@ class RuntimeInfo(DeclaredFamily, affix="RuntimeInfo"):
     model: ThreadModel
     context_used: PiCount
     context_size: PiCount
+    cli_session: str
+    cli_directory: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +52,7 @@ class UnobservedRuntimeInfo(RuntimeInfo):
 
     model = UndeclaredModel()
     context_used = context_size = UnreportedCount()
+    cli_session = cli_directory = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +63,8 @@ class AgentRuntimeInfo(RuntimeInfo):
     model: ThreadModel = UndeclaredModel()
     context_used: PiCount = field(default_factory=UnreportedCount)
     context_size: PiCount = field(default_factory=UnreportedCount)
+    cli_session: Annotated[str, WireOmitDefault()] = ""
+    cli_directory: Annotated[str, WireOmitDefault()] = ""
     timestamp: Annotated[
         float, WireName("ts"), WireRequired()
     ] = field(kw_only=True)

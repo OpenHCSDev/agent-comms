@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import time
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Container, Mapping
+from collections.abc import Callable, Container, Mapping
 from dataclasses import dataclass, field, fields, replace
 from functools import cached_property
 from pathlib import Path
@@ -89,6 +89,8 @@ from agent_comms.registry.thread_identity import (
     TurnIdentity,
     UnobservedTools,
 )
+from agent_comms.execution.runtime_info import RuntimeInfo
+from agent_comms.registry.thread_connection import CliConnection, NativeConnection, ThreadConnection
 from agent_comms.registry.thread_model import (
     CatalogSelection,
     CliInboxSelection,
@@ -279,15 +281,9 @@ class ThreadConfigurationTarget(Protocol):
 
     def switch_to_native(self, name: str) -> NativeThread: ...
 
-    def set_cli_inbox_model(self, original: Thread, model: ThreadModel) -> ExternalThread: ...
-
-
-class AcpModelChanges[Configuration, Command](Protocol):
-    def configure_thread(
-        self, configuration: Configuration, thread: Thread, command: Command,
-    ) -> Awaitable[None]: ...
-
-    def switch_to_cli_inbox(self, thread: Thread) -> Awaitable[None]: ...
+    def set_cli_inbox_configuration(
+        self, original: Thread, model: ThreadModel, configuration: NextTurnConfiguration,
+    ) -> ExternalThread: ...
 
 
 class OwnerAuthority(ABC):
@@ -319,15 +315,6 @@ class ModelChoice(NextTurnSetting, SubclassUnion, ModelSelection, affix="Model")
         session, spending the owner's usage, asks it anything."""
         return self.apply_to_thread(threads, original, configuration)
 
-    @abstractmethod
-    async def apply_acp[Configuration, Command](
-        self,
-        owner: AcpModelChanges[Configuration, Command],
-        configuration: Configuration,
-        thread: Thread,
-        set_model: Callable[..., Command],
-    ) -> None: ...
-
 
 class ChosenModel(NativeModelText, ModelChoice):
     __slots__ = ()
@@ -353,18 +340,6 @@ class ChosenModel(NativeModelText, ModelChoice):
     ) -> Thread:
         return original.apply_chosen_model(threads, configuration)
 
-    async def apply_acp[Configuration, Command](
-        self,
-        owner: AcpModelChanges[Configuration, Command],
-        configuration: Configuration,
-        thread: Thread,
-        set_model: Callable[..., Command],
-    ) -> None:
-        selected = SelectedModel.decode(self.text)
-        await owner.configure_thread(
-            configuration, thread, set_model(provider=selected.provider, model_id=selected.model),
-        )
-
 
 class CliInboxModelChoice(CliInboxSelection, ModelChoice):
     """Selecting CLI inbox switches a native Pi thread onto a CLI inbox without losing identity."""
@@ -382,18 +357,11 @@ class CliInboxModelChoice(CliInboxSelection, ModelChoice):
     def apply_to_thread(
         self, threads: ThreadConfigurationTarget, original: Thread, configuration: NextTurnConfiguration,
     ) -> Thread:
+        configuration.require_cli_inbox(original.name)
         stored = self.stored(original)
         original.model.leaves_for(stored, original.name)
-        return threads.set_cli_inbox_model(original.apply_cli_inbox(threads), stored)
-
-    async def apply_acp[Configuration, Command](
-        self,
-        owner: AcpModelChanges[Configuration, Command],
-        configuration: Configuration,
-        thread: Thread,
-        set_model: Callable[..., Command],
-    ) -> None:
-        await owner.switch_to_cli_inbox(thread)
+        return threads.set_cli_inbox_configuration(
+            original.apply_cli_inbox(threads), stored, configuration)
 
 
 class HarnessModelChoice(HarnessSelection, CliInboxModelChoice):
@@ -432,18 +400,11 @@ class KeptModel(UnselectedModel, KeptSetting, ModelChoice):
     ) -> Thread:
         return original.apply_kept_model(threads, configuration)
 
-    async def apply_acp[Configuration, Command](
-        self,
-        owner: AcpModelChanges[Configuration, Command],
-        configuration: Configuration,
-        thread: Thread,
-        set_model: Callable[..., Command],
-    ) -> None:
-        return None
-
 
 class ServiceTierChoice(NextTurnSetting, SubclassUnion, affix="ServiceTier"):
-    pass
+    def require_kept(self, refusal: Exception) -> None:
+        """A thread whose CLI picks its own provider tier takes none: asking raises ``refusal``."""
+        raise refusal
 
 
 @dataclass(frozen=True, slots=True)
@@ -456,7 +417,8 @@ class ChosenServiceTier(SingleFieldValue, ServiceTierChoice):
 
 @dataclass(frozen=True, slots=True)
 class KeptServiceTier(NullMember, KeptSetting, ServiceTierChoice):
-    pass
+    def require_kept(self, refusal: Exception) -> None:
+        pass
 
 
 class ContextEditChoice(NextTurnSetting, SubclassUnion, affix="ContextEdit"):
@@ -500,6 +462,20 @@ class NextTurnConfiguration:
         thought = replace(thread, thinking_level=self.thinking_level.applied(thread.thinking_level))
         configured = self.service_tier.configured(self.model.configured(thought))
         return self.context_edit_policy.configured(configured)
+
+    def require_cli_inbox(self, name: str) -> None:
+        """A CLI inbox thread's CLI picks its own thinking level and provider tier, so a request
+        naming either is refused with that reason instead of being dropped."""
+        self.thinking_level.require_kept(RelationViolationError(
+            f"{name!r} runs on a CLI inbox, whose CLI picks its own thinking level; "
+            "set it in that CLI, or switch the thread to a native model first."))
+        self.service_tier.require_kept(RelationViolationError(
+            f"{name!r} runs on a CLI inbox, whose CLI picks its own provider tier; "
+            "set it in that CLI, or switch the thread to a native model first."))
+
+    def cli_inbox_configured(self, thread: ExternalThread, model: ThreadModel) -> ExternalThread:
+        """The settings a CLI inbox thread keeps: its model and its context edits."""
+        return self.context_edit_policy.configured(replace(thread, model=model))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1175,6 +1151,22 @@ class Thread(
     def catalog_model(self, observed: ThreadModel) -> ThreadModel:
         return self.model.applied(observed)
 
+    def running_model(self, observed: ThreadModel, default: ThreadModel) -> ThreadModel:
+        """The model this thread runs now: the one it is configured with, else the one its
+        runtime reported, else Core's default."""
+        return self.model.applied(observed.applied(default))
+
+    def connection(
+        self, status: ThreadStatus, info: RuntimeInfo, default: ThreadModel,
+    ) -> ThreadConnection:
+        """What runs this thread and how, as the Coordination panel shows it."""
+        return NativeConnection(
+            self.running_model(info.model, default), self.process_identity,
+            status.display_label(), self.backend)
+
+    def left_native_runtime(self, close: Callable[[], None]) -> None:
+        """After its owner's own pick: a thread still on its native runtime keeps it."""
+
     def apply_chosen_model(
         self, threads: ThreadConfigurationTarget, configuration: NextTurnConfiguration,
     ) -> Thread:
@@ -1298,6 +1290,22 @@ class ExternalThread(Thread):
     def catalog_model(self, observed: ThreadModel) -> ThreadModel:
         return self.model.on_cli_inbox()
 
+    def running_model(self, observed: ThreadModel, default: ThreadModel) -> ThreadModel:
+        """The model the CLI's bridge reported (naming its harness), else the CLI pick."""
+        return observed.applied(self.catalog_model(observed))
+
+    def connection(
+        self, status: ThreadStatus, info: RuntimeInfo, default: ThreadModel,
+    ) -> ThreadConnection:
+        return CliConnection(
+            self.running_model(info.model, default), self.process_identity,
+            status.display_label(), self.offered.version_label(),
+            info.cli_session, info.cli_directory)
+
+    def left_native_runtime(self, close: Callable[[], None]) -> None:
+        """A thread its owner just moved onto a CLI inbox no longer runs on that runtime."""
+        close()
+
     def apply_chosen_model(
         self, threads: ThreadConfigurationTarget, configuration: NextTurnConfiguration,
     ) -> Thread:
@@ -1310,7 +1318,8 @@ class ExternalThread(Thread):
     def apply_kept_model(
         self, threads: ThreadConfigurationTarget, configuration: NextTurnConfiguration,
     ) -> Thread:
-        return self
+        configuration.require_cli_inbox(self.name)
+        return threads.set_cli_inbox_configuration(self, self.model, configuration)
 
     def apply_cli_inbox(self, threads: ThreadConfigurationTarget) -> Thread:
         return self

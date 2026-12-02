@@ -6,7 +6,6 @@ from abc import (
     abstractmethod,
 )
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
@@ -36,16 +35,6 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.registry.thread_text import AbsentText, RequiredTextChoice, TextChoice
 
 
-@dataclass(frozen=True, slots=True)
-class ProviderCatalogChoice:
-    """One model choice declared by a ``ModelProvider`` or registered catalog source."""
-
-    value: str
-    name: str
-    description: str | None = None
-    provider: str = ""
-
-
 logger = logging.getLogger(__name__)
 
 
@@ -70,42 +59,14 @@ class ModelSelection(TextChoice):
         return None
 
     def crosses_provider_from(self, current: ModelSelection) -> bool:
-        """True when both selections declare concrete providers and those providers differ."""
+        """Whether picking this for a thread on ``current`` forks it: both name a provider and
+        the providers differ. Core's pick and every picker's fork badge ask this one rule."""
         current_provider = current.provider_name()
         target_provider = self.provider_name()
         return (
             current_provider is not None
             and target_provider is not None
             and current_provider != target_provider
-        )
-
-    @classmethod
-    def crosses_provider_values(cls, current_wire: str, target_wire: str) -> bool:
-        """Decide whether switching from ``current_wire`` to ``target_wire`` crosses providers."""
-        if (
-            not current_wire
-            or not target_wire
-            or current_wire == CliInboxSelection.wire_value
-            or target_wire == CliInboxSelection.wire_value
-            or "/" not in current_wire
-            or "/" not in target_wire
-        ):
-            return False
-        return (
-            SelectedModel.decode(current_wire).provider
-            != SelectedModel.decode(target_wire).provider
-        )
-
-    @classmethod
-    def provider_catalog_choices(cls) -> tuple[ProviderCatalogChoice, ...]:
-        """Every choice the model picker offers, by its wire spelling."""
-        return tuple(
-            ProviderCatalogChoice(
-                value=model.to_wire(), name=label, description=description,
-                provider=model.provider_name() or "",
-            )
-            for label, model, description in ThreadModelChoices.catalog()
-            if model.to_wire()
         )
 
 
@@ -296,6 +257,12 @@ class ThreadModel(SubclassUnion, ModelSelection, affix="Model"):
     def reported(name: str | None) -> ThreadModel:
         """The model an external producer reports by name, or none."""
         return ThreadModel.from_wire(name)
+
+    @staticmethod
+    @boundary_decoder
+    def reported_by(harness: type[TmuxStartedHarness], name: str) -> ThreadModel:
+        """The model a CLI's bridge reports by name: that CLI's harness running it, or none."""
+        return HarnessThreadModel.of(harness, name) if name else UndeclaredModel()
 
     @staticmethod
     @boundary_decoder

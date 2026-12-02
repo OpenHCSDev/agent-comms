@@ -199,6 +199,10 @@ class ProcessState(SubclassUnion, affix=""):
     def conflicts_with(self, previous: ProcessState) -> bool: ...
 
     @abstractmethod
+    def pid_label(self) -> str:
+        """The process as a person reads it."""
+
+    @abstractmethod
     def registration_change[Change](
         self,
         previous: ProcessState,
@@ -257,6 +261,9 @@ class ProcessState(SubclassUnion, affix=""):
 class NoProcess(NullMember, ProcessState):
     def allows_owner_start(self) -> bool:
         return True
+
+    def pid_label(self) -> str:
+        return "no process"
 
     def allows_inactive_stop(self) -> bool:
         return True
@@ -352,6 +359,9 @@ class ProcessIdentity(RecordMember, ProcessState):
     def __post_init__(self) -> None:
         if self.pid <= 0 or self.start_time <= 0:
             raise ValueError("A positive PID and platform start time are required")
+
+    def pid_label(self) -> str:
+        return f"pid {self.pid}"
 
     def memory(self, proc: Path = Path("/proc")) -> ResidentMemory:
         platform = ProcessPlatform.current()

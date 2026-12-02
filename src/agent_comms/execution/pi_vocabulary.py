@@ -254,6 +254,12 @@ class ThinkingChoice(ABC):
     def require_reported(cls, refusal: Exception) -> type[ThinkingLevel]:
         """The level a native report named; no override raises ``refusal``."""
 
+    @classmethod
+    def require_kept(cls, refusal: Exception) -> None:
+        """A thread whose runtime picks its own level takes no level: asking for one raises
+        ``refusal``."""
+        raise refusal
+
 
 class ThinkingLevel(ThinkingChoice, DeclaredFamily, affix="ThinkingLevel"):
     ordinary_choice = True
@@ -291,6 +297,10 @@ class NoThinkingOverride(ThinkingChoice):
     @classmethod
     def require_reported(cls, refusal: Exception) -> type[ThinkingLevel]:
         raise refusal
+
+    @classmethod
+    def require_kept(cls, refusal: Exception) -> None:
+        pass
 
 
 class ThinkingLevelValue(AcceptsNull):

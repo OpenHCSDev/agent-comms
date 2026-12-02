@@ -29,4 +29,6 @@ class ThreadConfiguration:
             thread.thinking_level.wire_value(),
             thread.display_title,
             info.context_reading(),
+            thread.model,
+            self.threads.connection(thread.name),
         )

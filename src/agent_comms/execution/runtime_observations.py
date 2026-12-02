@@ -72,6 +72,22 @@ class TranscriptModelUsage(ModelObservation, ContextUsageObservation):
     """A CLI transcript's answer names its model and context usage, never the window."""
 
 
+@dataclass(frozen=True, kw_only=True)
+class CliSessionObservation(RuntimeInfoObservation):
+    """A CLI bridge names the CLI's own session and the directory it runs in; each fact it
+    reports replaces the last one, and a fact it leaves out keeps the one before."""
+
+    session: str = ""
+    directory: str = ""
+
+    def project_runtime_info(self, current: AgentRuntimeInfo) -> AgentRuntimeInfo:
+        return replace(
+            super().project_runtime_info(current),
+            cli_session=self.session or current.cli_session,
+            cli_directory=self.directory or current.cli_directory,
+        )
+
+
 class NativeSessionPathObservation(ABC):
     """A reported runtime path is evidence, never authority to replace its turn."""
 

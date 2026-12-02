@@ -439,7 +439,8 @@ class AgentBackend(DeclaredFamily, affix="Backend"):
         thread: Thread,
         command: Command,
     ) -> None:
-        """Apply one runtime setting change (`SetModel` or `SetThinkingLevel`) for this backend."""
+        """Apply a thinking level change (`SetThinkingLevel`) for this backend; a model pick is
+        Core's (`ModelChoice.apply_for`)."""
         await owner.configure_pi_thread(configuration, thread, command)
 
     @classmethod
