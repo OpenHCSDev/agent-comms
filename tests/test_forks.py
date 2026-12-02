@@ -1226,10 +1226,45 @@ def subagent_records(agent: str, answer: str) -> str:
                      "content": [{"type": "text", "text": answer}]}}))
 
 
-def subagent_meta(*, finished: bool) -> str:
+def subagent_meta(*, finished: bool, tool_use: str = "toolu_launch") -> str:
     return json.dumps({"agentType": "Explore", "description": "Find the fork owner",
-                       "requestShape": "background", "spawnDepth": 1,
+                       "toolUseId": tool_use, "requestShape": "background", "spawnDepth": 1,
                        **({"finished": True} if finished else {})})
+
+
+def subagent_calling(agent: str) -> str:
+    """A subagent transcript whose newest record is a tool call it is still waiting on."""
+    return json.dumps(
+        {"type": "assistant", "uuid": str(uuid.uuid4()), "timestamp": "2026-12-02T01:00:01Z",
+         "sessionId": "colleague-session", "isSidechain": True, "agentId": agent,
+         "message": {"role": "assistant", "content": [
+             {"type": "tool_use", "id": f"toolu_{agent}_call", "name": "Bash",
+              "input": {"command": "sleep 600"}}]}}) + "\n"
+
+
+def subagent_interrupted(agent: str) -> str:
+    """A subagent transcript Claude Code ended with an interruption."""
+    return json.dumps(
+        {"type": "user", "uuid": str(uuid.uuid4()), "timestamp": "2026-12-02T01:00:02Z",
+         "sessionId": "colleague-session", "isSidechain": True, "agentId": agent,
+         "promptId": f"{agent}-prompt",
+         "message": {"role": "user", "content": [
+             {"type": "text", "text": "[Request interrupted by user for tool use]"}]}}) + "\n"
+
+
+def session_stop_notice(tool_use: str, status: str) -> str:
+    """The task notification Claude Code queues into the session when a background agent
+    stops, written after the agent's meta."""
+    stamp = datetime.fromtimestamp(time.time() + 1, UTC).isoformat().replace("+00:00", "Z")
+    text = (f"<task-notification>\n<task-id>x</task-id>\n<tool-use-id>{tool_use}</tool-use-id>\n"
+            f"<output-file>/x.output</output-file>\n<status>{status}</status>\n"
+            "<summary>Agent stopped</summary>\n</task-notification>")
+    return json.dumps(
+        {"type": "attachment", "uuid": str(uuid.uuid4()), "timestamp": stamp,
+         "sessionId": "colleague-session", "isSidechain": False,
+         "attachment": {"type": "queued_command", "prompt": text,
+                        "commandMode": "task-notification",
+                        "origin": {"kind": "task-notification"}}}) + "\n"
 
 
 async def until(condition) -> None:
@@ -1265,7 +1300,7 @@ def test_a_background_subagents_transcript_starts_publishes_and_retires_its_fork
     async def scenario() -> None:
         bridge = asyncio.create_task(subagent_bridge.publish_transcript())
         try:
-            (subagents / "agent-b1.jsonl").write_text(subagent_records("b1", "The owner is ForkCaller."))
+            (subagents / "agent-b1.jsonl").write_text(subagent_calling("b1"))
             (subagents / "agent-b1.meta.json").write_text(subagent_meta(finished=False))
             await until(working)
             fork = comms.registry.require_member("claude-b1", ForkThread)
@@ -1274,9 +1309,11 @@ def test_a_background_subagents_transcript_starts_publishes_and_retires_its_fork
             await asyncio.to_thread(run, ReadGateRequest, agent_id="b1", tool_name="Bash",
                                     tool_input={"command": "pwd"})
             assert joined == ["colleague"]
-            await until(published)
+            with (subagents / "agent-b1.jsonl").open("a") as transcript:
+                transcript.write(subagent_records("b1", "The owner is ForkCaller."))
             (subagents / "agent-b1.meta.json").write_text(subagent_meta(finished=True))
             await until(lambda: isinstance(comms.registry.status("claude-b1"), ArchivedThreadStatus))
+            assert published()
         finally:
             bridge.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -1312,6 +1349,40 @@ def test_a_fork_whose_subagent_finished_unfollowed_is_archived_when_the_bridge_s
 
     asyncio.run(scenario())
     assert "claude-b6" not in comms.registry
+
+
+def test_a_subagent_the_session_or_its_own_transcript_reports_stopped_never_becomes_a_fork(
+        subagent_bridge, tmp_path):
+    """An unfinished meta is not enough: a subagent killed while it waited on a call has its stop
+    in the session's transcript, and one interrupted with the session ends its own transcript.
+    Neither is registered; a subagent still waiting on its call is, until the session reports it
+    stopped."""
+    comms = subagent_bridge.comms
+    session = tmp_path / "colleague-session.jsonl"
+    subagents = session.with_suffix("") / "subagents"
+    subagents.mkdir(parents=True)
+    for agent, transcript in (("b7", subagent_calling("b7")), ("b8", subagent_interrupted("b8")),
+                              ("b9", subagent_calling("b9"))):
+        (subagents / f"agent-{agent}.jsonl").write_text(transcript)
+        (subagents / f"agent-{agent}.meta.json").write_text(
+            subagent_meta(finished=False, tool_use=f"toolu_{agent}"))
+    session.write_text(session_stop_notice("toolu_b7", "killed"))
+
+    async def scenario() -> None:
+        follow = asyncio.create_task(
+            SubagentDirectory.of_session(comms, "colleague", session).follow())
+        try:
+            await until(lambda: "claude-b9" in comms.registry)
+            with session.open("a") as written:
+                written.write(session_stop_notice("toolu_b9", "stopped"))
+            await until(lambda: isinstance(comms.registry.status("claude-b9"), ArchivedThreadStatus))
+        finally:
+            follow.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await follow
+
+    asyncio.run(scenario())
+    assert "claude-b7" not in comms.registry and "claude-b8" not in comms.registry
 
 
 def presented(comms: Comms, name: str) -> ThreadPresentation:
