@@ -9,7 +9,8 @@ import pytest
 from agent_comms import history_views
 from agent_comms.execution.transcript_sources import TranscriptCursor
 from agent_comms.messaging import historical_views
-from agent_comms.messaging.historical_views import HistoricalThread, HistorySource
+from agent_comms.messaging.historical_views import HistoricalThread
+from agent_comms.messaging.history_source import HistorySource
 from agent_comms.registry.threads import ThreadProvenance
 from agent_comms.transcript.transcript_events import (
     AgentTextTranscript,

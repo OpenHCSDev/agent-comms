@@ -1,4 +1,7 @@
-"""Source-bound historical display values. These carry no delivery authority."""
+"""Views that read message pages through the live bus and its attached history archive.
+
+The archive's sources and the messages they recorded are display values in
+agent_comms.messaging.history_source; nothing here has delivery authority."""
 
 from __future__ import annotations
 
@@ -6,28 +9,20 @@ import shutil
 import tempfile
 from abc import ABC, abstractmethod
 from collections import deque
-from collections.abc import Callable, Collection, Iterator, Sequence
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import cache, partial
 from pathlib import Path
-from typing import Self
 
-from agent_comms.coordination.errors import DMScopeChanged, HistoricalSourceChanged
+from agent_comms.coordination.errors import HistoricalSourceChanged
 from agent_comms.errors import UnregisteredThreadError
 from agent_comms.execution.host_platform import HostPlatform
-from agent_comms.execution.transcript_routes import TranscriptRoutes
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.messaging.channel_targets import CommandTarget, NamedTarget, ThreadTarget
 from agent_comms.messaging.channels import Channel
-from agent_comms.messaging.display_references import (
-    HistoryReferenceSource,
-    MessageHistory,
-    ReferenceContext,
-)
-from agent_comms.messaging.human_read_cut import HumanReadCut
-from agent_comms.messaging.message_notification import MessageNotification, NotificationWindow
+from agent_comms.messaging.history_source import HistoricalMessage, HistorySource
 from agent_comms.messaging.message_page import (
     NEWEST_PAGE,
     ConversationMessagePageRequest,
@@ -35,104 +30,45 @@ from agent_comms.messaging.message_page import (
     MessagePageRequest,
     PageBounds,
 )
-from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.messaging.messages import CarriesEnvelope, Message
-from agent_comms.messaging.notification_evidence import (
-    FirstRecipient,
-    OutcomeViewer,
-    RecipientCursor,
-    RecipientLimit,
-)
-from agent_comms.messaging.page_traversal import HistoryCursor, HistorySourceKey, OlderTraversal
+from agent_comms.messaging.page_traversal import OlderTraversal
 from agent_comms.messaging.read_basis import (
     AnonymousViewer,
     ChannelDisplayIdentity,
     ChannelDisplayScope,
-    DisplayBasis,
     DisplayIdentity,
     DisplayViewer,
     DMDisplayBasis,
     DMDisplayIdentity,
     DMDisplayScope,
     MessageDisplayScope,
-    SenderDisplayScope,
     NamedViewer,
     NoDisplaySelection,
-    SelectedDisplay,
-    SourceDisplayIdentity,
+    SenderDisplayScope,
 )
-from agent_comms.messaging.read_ledger import ReadLedger
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.messaging.revision_views import BusSourceView
 from agent_comms.nominal.field_codec import (
-    FieldCodec,
     NullMember,
     RecordMember,
     ScratchName,
     SingleFieldValue,
     SubclassUnion,
-    TaggedRecordMember,
 )
 from agent_comms.presentation import BusPresentation, WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_document import CatalogDocument
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.history_read_source import HistoryReadSource
-from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_provenance import RegistryProvenance
-from agent_comms.registry.registry_tables import RegistryRowRevision
 from agent_comms.registry.thread_identity import UnrecordedThreadIncarnation
 from agent_comms.registry.threads import Thread, ThreadProvenance
-from agent_comms.storage.file_observation import (
-    FileObservation,
-    FileRevision,
-)
-from agent_comms.storage.locked_store import DocumentChange, RegistryFile, RootFile
+from agent_comms.storage.file_observation import FileObservation, FileRevision
+from agent_comms.storage.locked_store import DocumentChange, RootFile
 from agent_comms.storage.maintenance_barrier import CarriedDocument
-from agent_comms.storage.private_path import (
-    ObservedPath,
-    PrivateDirectoryRole,
-)
+from agent_comms.storage.private_path import PrivateDirectoryRole
 from agent_comms.storage.store_files import SingleFileStore, SourceTier, StoreOwner
 from agent_comms.transport.tool_result import ToolResult
-
-@dataclass(frozen=True, slots=True)
-class HistoricalSelection(TaggedRecordMember, SelectedDisplay):
-    displayed: HistoricalDisplay
-
-    @property
-    def identity(self) -> SourceDisplayIdentity:
-        return SourceDisplayIdentity(
-            viewer=self.displayed.displayed.viewer_identity,
-            history_revision=self.history_revision,
-            bus_identity=self.displayed.displayed.bus_identity,
-        )
-
-    def acknowledge(self, views: HistoryReadSource, page: MessagePage, *, worktree: Checkout) -> None:
-        self.displayed.acknowledge(views.bus.history, views.registry)
-
-    def select_evidence(self, selected: frozenset[int]) -> Self:
-        return replace(self, displayed=self.displayed.select(selected))
-
-
-@dataclass(frozen=True, slots=True)
-class HistoricalDisplay:
-    source: HistorySource
-    displayed: DisplayBasis
-
-    def select(self, sequences: Collection[int]) -> HistoricalDisplay:
-        return HistoricalDisplay(self.source, self.displayed.select(sequences))
-
-    def acknowledge(self, archive: HistoryArchive, registry: Registration) -> None:
-        """Acknowledge exactly painted historical membership in its own ledger."""
-        viewer = registry.require(self.displayed.viewer)
-        viewer.role.require_user(DMScopeChanged("Historical viewer changed; refresh history"))
-        if viewer.incarnation != self.displayed.viewer_identity:
-            raise DMScopeChanged("Historical viewer changed; refresh history")
-        if self.source not in archive.sources():
-            raise HistoricalSourceChanged("Historical source detached; refresh history")
-        self.source.acknowledge(self.displayed)
 
 
 class HistoryView(ABC):
@@ -393,203 +329,6 @@ class DMDisplayHistory(ConversationHistoryView, DMHistory):
             self.second,
             worktree=self.worktree, bounds=bounds,
         )
-
-
-@dataclass(frozen=True, slots=True)
-class HistorySource(MessageHistory, HistoryReferenceSource):
-    """An immutable bus/registry snapshot attached by the destination MessageBus."""
-
-    root: str
-    original_root: str
-    bus_identity: RecordedBusIdentity
-    snapshot_bus_identity: RecordedBusIdentity
-    snapshot_bus_revision: int
-    snapshot_registry_revision: RegistryRowRevision
-    provenance: RegistryProvenance
-
-    def references_from(self, context: ReferenceContext) -> ReferenceContext:
-        return context.for_history(self)
-
-    def selection(self, displayed: DisplayBasis) -> HistoricalSelection:
-        return HistoricalSelection(HistoricalDisplay(self, displayed))
-
-    def __post_init__(self) -> None:
-        # Archived transcripts stay with the original root; the snapshot copies no sessions.
-        object.__setattr__(self, "provenance", self.provenance.bound_to(Path(self.original_root)))
-
-    @property
-    def key(self) -> HistorySourceKey:
-        return HistorySourceKey(self.root)
-
-    @property
-    def snapshot_identity(self) -> tuple[HistorySourceKey, int, RegistryRowRevision]:
-        """One root is captured again at later revisions, and those captures record other names."""
-        return self.key, self.snapshot_bus_revision, self.snapshot_registry_revision
-
-    @classmethod
-    def capture_original(cls, root: Path) -> HistorySource:
-        """The original namespace and file revision come from the same retained document."""
-        captured = Registration(RegistryFile.path_in(root)).store.read_revision()
-        identity = RecordedBusIdentity.capture(Bus.path_in(root))
-        return cls(
-            str(root), str(root), identity, identity, Bus(Bus.path_in(root)).revision(),
-            captured.source.revision, RegistryProvenance.capture(captured.document),
-        )
-
-    @staticmethod
-    def matching_original(sources: tuple[HistorySource, ...], root: Path) -> Iterator[HistorySource]:
-        """Every archive of this original, in the catalog's declared order."""
-        return (source for source in sources if source.original_root == str(root))
-
-    def retain(self, destination: Path) -> HistorySource:
-        """Copy this original into an unpublished directory without changing its inputs."""
-        root = Path(self.original_root)
-        self.require_original(root)
-        catalog_path = ChannelCatalog.path_in(root)
-        catalog_revision = FileRevision.capture(catalog_path)
-        archived = Bus(Bus.path_in(destination))
-        Bus(Bus.path_in(root)).backup(archived.path)
-        registry = Registration(RegistryFile.path_in(root)).store.retain(destination)
-        if catalog_path.exists():
-            target = destination / catalog_path.name
-            shutil.copy2(catalog_path, target)
-            HostPlatform.current().sync_file(target)
-        TranscriptRoutes(root).retain(destination)
-        self.require_original(root)
-        if FileRevision.capture(catalog_path) != catalog_revision:
-            raise ValueError("Historical catalog changed during snapshot; retry")
-        if archived.revision() != self.snapshot_bus_revision:
-            raise ValueError("Historical bus changed during snapshot; retry")
-        if not self.provenance.threads:
-            raise ValueError("Historical source has no identity declarations")
-        HostPlatform.current().sync_directory(destination)
-        return HistorySource(
-            str(destination.resolve()), self.original_root, self.bus_identity,
-            RecordedBusIdentity.capture(archived.path), self.snapshot_bus_revision,
-            registry.source.revision, self.provenance,
-        )
-
-    def validate(self) -> None:
-        root = Path(self.root)
-        error = ValueError("Historical snapshot changed; restore it before browsing")
-        if not self.snapshot_bus_identity.matches(ObservedPath.at(Bus.path_in(root))):
-            raise error
-        if Bus(Bus.path_in(root)).revision() != self.snapshot_bus_revision:
-            raise error
-        if not Registration(RegistryFile.path_in(root)).store.has_revision(self.snapshot_registry_revision):
-            raise error
-
-    def acknowledge(self, displayed: DisplayBasis) -> None:
-        """Validate this archived source before updating its own read ledger."""
-        self.validate()
-        ReadLedger.at(self.root).mark_displayed(displayed.viewer, displayed)
-
-    def require_original(self, root: Path) -> None:
-        """Check an original typed acquisition before destination publication."""
-        root = root.resolve()
-        if self.root != str(root) or self.original_root != str(root):
-            raise ValueError("Recorded provenance belongs to another original source")
-        self.validate()
-        if not self.bus_identity.matches(ObservedPath.at(Bus.path_in(root))):
-            raise ValueError("Recorded provenance lost original bus ownership")
-
-    @classmethod
-    def require(cls, sources: tuple[HistorySource, ...], key: HistorySourceKey) -> HistorySource:
-        for source in sources:
-            if source.key == key:
-                source.validate()
-                return source
-        raise HistoricalSourceChanged("Historical source detached; refresh history")
-
-    def notification_references(
-        self,
-        sources: tuple[HistorySource, ...],
-        references: Sequence[MessageReference],
-        viewer: OutcomeViewer,
-        *,
-        after: RecipientCursor = FirstRecipient(),
-        limit: RecipientLimit = RecipientLimit(),
-    ) -> NotificationWindow:
-        """Read this namespace within its archive's current catalogue read, as this viewer
-        may see it."""
-
-        if self.require(sources, self.key) != self:
-            raise HistoricalSourceChanged("Historical source changed; refresh history")
-        root = Path(self.root)
-        result = MessageNotification.read_references(
-            Bus(Bus.path_in(root)),
-            references,
-            partial(
-                MessageNotification.recorded_delivery_window,
-                HumanReadCut(root),
-                self.provenance,
-                viewer=viewer,
-                after=after,
-                limit=limit,
-            ),
-        )
-        self.validate()
-        return result
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class HistoricalMessage(CarriesEnvelope):
-    source: HistorySource
-    source_order: int
-    sender_created_at: float | None
-    target_created_at: float | None
-
-    @classmethod
-    def project(
-        cls, message: Message, source: HistorySource, order: int, snapshot: RegistryProvenance
-    ) -> HistoricalMessage:
-        message = message.history_snapshot
-
-        def creation(name: str) -> float | None:
-            declaration = snapshot.threads.get(snapshot.canonical_name(name))
-            # A registration created after the message cannot identify its sender
-            # or recipient. The saved registry can still be inspected separately.
-            return (
-                declaration.created_at
-                if declaration is not None and declaration.created_at <= message.timestamp
-                else None
-            )
-
-        return cls.from_message(
-            message,
-            role=message.role.as_historical(),
-            source=source,
-            source_order=order,
-            sender_created_at=creation(message.sender),
-            target_created_at=creation(message.target),
-        )
-
-    @property
-    def history_source(self) -> HistorySource:
-        return self.source
-
-    @property
-    def view_cursor(self) -> HistoryCursor:
-        return HistoryCursor(source=self.source.key, sequence=self.seq)
-
-    @property
-    def view_key(self) -> tuple[str, int]:
-        return self.source.key, self.seq
-
-    @property
-    def view_order(self) -> tuple[int, int, int]:
-        return 0, self.source_order, self.seq
-
-    @property
-    def display_metadata(self) -> dict:
-        return {
-            "history": {
-                "source": self.source.original_root,
-                "bus_identity": FieldCodec.encode(self.source.bus_identity),
-                "sender_created_at": self.sender_created_at,
-                "target_created_at": self.target_created_at,
-            },
-        }
 
 
 class HistoricalSenders(SubclassUnion, affix="HistoricalSender"):

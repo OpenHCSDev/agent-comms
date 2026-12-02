@@ -10,9 +10,10 @@ from dataclasses import (
     field,
     replace,
 )
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
 from agent_comms.messaging.bus import BusReader
+from agent_comms.messaging.history_source import HistoricalMessage, HistorySource
 from agent_comms.messaging.messages import Message, MessageKind
 from agent_comms.messaging.page_traversal import OlderTraversal, PageCursor, PageTraversal
 from agent_comms.messaging.read_basis import (
@@ -22,6 +23,7 @@ from agent_comms.messaging.read_basis import (
     NoDisplaySelection,
     SelectedDisplay,
 )
+from agent_comms.nominal.field_codec import WireOmitDefault
 from agent_comms.transport.tool_result import ToolResult
 
 
@@ -30,14 +32,19 @@ class MessagePage(ToolResult):
     """A bounded, ascending page from the durable message log, and the reply a UI's page
     request returns, in process or through the connector.
 
-    Cursors are exclusive message sequence numbers. Page size counts messages.
+    Cursors are exclusive message sequence numbers. Page size counts messages. A message
+    an attached history recorded crosses as itself, so a remote reader keeps its source
+    and order; it is listed first because a union encodes a value as the first member
+    it is an instance of, and a recorded message is also a Message. Its record names its
+    source by key, and the page lists each source its messages hold once.
     """
 
-    messages: tuple[Message, ...]
+    messages: tuple[HistoricalMessage | Message, ...]
     has_older: bool
     has_newer: bool
     selection: SelectedDisplay
     source_pages: tuple[MessagePage, ...] = ()
+    history_sources: Annotated[tuple[HistorySource, ...], WireOmitDefault()] = ()
 
     def same_display(self, earlier: MessagePage) -> bool:
         """Read-scope safety compares the original pages, never a client identity copy."""
@@ -74,6 +81,14 @@ class MessagePage(ToolResult):
         return self.messages[-1].view_cursor if self.messages else None
 
     def __post_init__(self) -> None:
+        """The messages own their sources: the listed ones complete messages decoded from a
+        page's wire, then the list is what the messages hold, whatever was passed."""
+        listed = {source.key: source for source in self.history_sources}
+        messages = tuple(message.with_page_sources(listed) for message in self.messages)
+        object.__setattr__(self, "messages", messages)
+        object.__setattr__(self, "history_sources", tuple({
+            source.key: source for message in messages
+            for source in message.history_source.attached()}.values()))
         sequences = [message.view_order for message in self.messages]
         if sequences != sorted(sequences) or len(sequences) != len(set(sequences)):
             raise ValueError("Message pages must contain unique messages in source order.")

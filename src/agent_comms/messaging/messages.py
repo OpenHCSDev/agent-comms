@@ -50,7 +50,7 @@ from agent_comms.messaging.message_reads import (
 )
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.message_sender import PublicSender
-from agent_comms.messaging.page_traversal import LiveCursor, PageCursor
+from agent_comms.messaging.page_traversal import HistorySourceKey, LiveCursor, PageCursor
 from agent_comms.messaging.projection_source import ProducedRow, ProjectionOutputs, ProjectionSource
 from agent_comms.messaging.response_message_source import ResponseMessageSource
 from agent_comms.messaging.response_policy import (
@@ -1143,6 +1143,14 @@ class Message(
     def display_metadata(self) -> dict:
         """Live messages carry no historical provenance decoration."""
         return {}
+
+    def with_page_sources(self, sources: Mapping[HistorySourceKey, MessageHistory]) -> Self:
+        """This message holding the attached source its page lists; a live message names none."""
+        return self
+
+    def live_references(self) -> tuple[MessageReference, ...]:
+        """The references the live bus reads this message by, its files included."""
+        return (self.reference,)
 
     @classmethod
     def stored_wire_query(cls, db: sqlite3.Connection, identity: type[TypedTable]) -> str:

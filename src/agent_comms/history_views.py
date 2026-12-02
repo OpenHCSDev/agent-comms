@@ -38,9 +38,9 @@ from agent_comms.messaging.exporting import (
 from agent_comms.messaging.historical_views import (
     ChannelDisplayHistory,
     DMDisplayHistory,
-    HistorySource,
     HistoryView,
 )
+from agent_comms.messaging.history_source import HistorySource
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.message_notification import (
     MessageNotification,

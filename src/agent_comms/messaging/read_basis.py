@@ -54,7 +54,8 @@ if TYPE_CHECKING:
 
     from agent_comms.history_views import HistoryViews
     from agent_comms.messaging.bus import Bus, BusReader, BusSnapshot
-    from agent_comms.messaging.historical_views import DMHistory, HistoricalSelection, HistorySource
+    from agent_comms.messaging.historical_views import DMHistory
+    from agent_comms.messaging.history_source import HistoricalSelection, HistorySource
     from agent_comms.messaging.message_bus import MessageBus
     from agent_comms.messaging.message_page import MessagePage, PageBounds
     from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger

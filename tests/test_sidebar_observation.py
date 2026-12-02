@@ -21,7 +21,7 @@ from agent_comms.messaging.display_references import (
     RetiredThreadReference,
     ThreadDisplayReference,
 )
-from agent_comms.messaging.historical_views import HistorySource
+from agent_comms.messaging.history_source import HistorySource
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import HistoricalRootPurpose, ThreadRows

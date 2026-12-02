@@ -31,7 +31,7 @@ from agent_comms.execution.input_origin import WireInputOrigin
 from agent_comms.input_disposition import InputDispositions
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.channel_targets import CommandTarget
-from agent_comms.messaging.historical_views import HistoricalDisplay
+from agent_comms.messaging.history_source import HistoricalDisplay
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.notification_evidence import AllOutcomes
 from agent_comms.messaging.notification_progress import (
@@ -104,7 +104,8 @@ def test_recorded_display_is_sparse_and_exact_incarnation(archived_notification)
     basis = live.bus.reads.capture(
         'reader', messages[1:], live.registry.snapshot(), Bus(Bus.path_in(Path(source.root))),
         document=document, conversation_snapshot=source.provenance)
-    HistoricalDisplay(source, basis.select((messages[1].seq,))).acknowledge(live.bus.history, live.registry)
+    HistoricalDisplay(source, basis.select((messages[1].seq,))).acknowledge(
+        live.bus.history.sources(), live.registry)
     with live.bus.history.read_sources() as sources:
         results = source.notification_references(sources, tuple(message.reference for message in messages[1:]),
                                                AllOutcomes())
@@ -119,7 +120,7 @@ def test_recorded_display_is_sparse_and_exact_incarnation(archived_notification)
     document = ledger.read()
     reused = replace(basis, viewer_created_at=111.0)
     with pytest.raises(DMScopeChanged):
-        HistoricalDisplay(source, reused).acknowledge(live.bus.history, live.registry)
+        HistoricalDisplay(source, reused).acknowledge(live.bus.history.sources(), live.registry)
     assert ledger.read() == document
     newer_namespace = replace(source.provenance, threads={
         **source.provenance.threads,

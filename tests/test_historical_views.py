@@ -22,11 +22,13 @@ from agent_comms.messaging.bus import Bus, PublicRecord
 from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
 from agent_comms.messaging.historical_views import (
     AllHistoricalSenders,
+    HistoryArchive,
+    NamedHistoricalSender,
+)
+from agent_comms.messaging.history_source import (
     HistoricalMessage,
     HistoricalSelection,
-    HistoryArchive,
     HistorySource,
-    NamedHistoricalSender,
 )
 from agent_comms.messaging.message_page import (
     MessagePageRequest,
@@ -59,6 +61,8 @@ from agent_comms.transcript.transcripts import (
     TranscriptReadIdentity,
 )
 from agent_comms.transport.tools.reads import TranscriptPageRead
+from agent_comms.transport.tools.sidebar import CommsConversationPageTool
+from agent_comms.ui_model.observation import CoreReadOperation
 from test_locked_store import process
 from test_transcript_pages import shared_page
 
@@ -178,6 +182,52 @@ def test_sparse_historical_ack_does_not_ack_live(migrated):
                 displayed=replace(page.selection.displayed.displayed, viewer_created_at=-9.0),
             ))), worktree=Checkout(live.root),
         )
+
+
+@pytest.mark.parametrize("conversation", [CommandTarget.named("#team"), ThreadTarget("alice")])
+async def test_a_page_with_attached_history_crosses_the_child_as_itself(migrated, conversation):
+    """On 2026-12-02 an observation child's conversation page holding attached history
+    crossed as plain live messages: the live and historical seq 1 decoded as the same live
+    message, and the reply was refused as a page out of source order."""
+    _, _, live, _ = migrated
+    request = CoreReadOperation(str(live.root), CommsConversationPageTool(
+        conversation=conversation, project=Checkout(live.root)))
+    page = request.read(live)
+    answer = request.answered_value(page)
+    sent = FieldCodec.parse(FieldCodec.compact(answer.wire))
+    received = await replace(answer, wire=sent).settled(request, live)
+    assert len({message.seq for message in page.messages}) < len(page.messages)
+    parts = zip(received.source_pages, page.source_pages, strict=True)
+    for got, painted in ((received, page), *parts):
+        assert [m.view_order for m in got.messages] == [m.view_order for m in painted.messages]
+        assert got.messages == tuple(
+            m if isinstance(m, HistoricalMessage) else Message.from_message(m)
+            for m in painted.messages)
+    recorded = [m for m in received.messages if isinstance(m, HistoricalMessage)]
+    assert recorded and all(m.role == m.role.as_historical() for m in recorded)
+    assert all(m.live_references() == () for m in recorded)
+    assert received.history_sources == page.history_sources and len(page.history_sources) == 2
+    assert received.selection == page.selection
+
+
+def recorded_record(root, threads):
+    """The wire record of the one message an attached source with this many threads recorded."""
+    old = wire(root / "old")
+    for n in range(threads):
+        old.registry.declare(NativeThread(
+            f"peer{n}", frozenset({"team"}), Checkout(old.root), created_at=10.0 + n))
+    old.messaging.send("peer0", "#team", "recorded")
+    live = wire(root / "live")
+    live.views.attach_history(old.root)
+    page = live.views.channel_display_page("#team")
+    return FieldCodec.compact(FieldCodec.encode(page)["messages"][0])
+
+
+def test_a_recorded_message_record_does_not_grow_with_its_source_registry(tmp_path):
+    """The page lists each source and its registry snapshot once; a message names it by key.
+    Carried per message, the snapshot made every record about 175 bytes longer per thread."""
+    one, fifty = recorded_record(tmp_path / "a", 1), recorded_record(tmp_path / "b", 50)
+    assert abs(len(fifty) - len(one)) < 32, (len(one), len(fifty))
 
 
 @pytest.mark.parametrize("conversation", ["channel", "dm"])
