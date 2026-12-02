@@ -41,7 +41,6 @@ from agent_comms.registry.thread_settings import (
     ContextEditSetting,
     ModelSetting,
     ServiceTierSetting,
-    SettingRequest,
     ThinkingSetting,
 )
 from agent_comms.registry.threads import (
@@ -60,7 +59,7 @@ class ConfigurationChanges[Configuration](ABC):
 
     @abstractmethod
     async def configure_thread(
-        self, configuration: Configuration, thread: Thread, command: SettingRequest,
+        self, configuration: Configuration, thread: Thread, command: SetThinkingLevel,
     ) -> None: ...
 
     @abstractmethod

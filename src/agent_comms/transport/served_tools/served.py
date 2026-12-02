@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from abc import abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -580,12 +579,14 @@ class ServedCommsRetiredViewsTool(ScreensArea, CoreRead[RetiredViews], CommsReti
         return comms.views.retired_views(self.threads, self.channels)
 
 
-class ServedCommsModelCatalogTool(ScreensArea, CoreRead[ModelCatalog], CommsModelCatalogTool):
+class ServedCommsModelCatalogTool(
+    ScreensArea, CoreRead[ModelCatalog], CommsModelCatalogTool, AwaitsWork,
+):
     """Serving CommsModelCatalogTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ModelCatalog:
         option = comms.configuration_catalogs.catalog_for(ModelSetting)
-        return ModelCatalog(tuple(asyncio.run(
+        return ModelCatalog(tuple(self.run_awaited(
             option.choices(comms.threads.running_selection(self.thread)))))
 
 
