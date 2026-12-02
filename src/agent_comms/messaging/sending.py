@@ -33,6 +33,7 @@ from agent_comms.input_disposition import InputDispositions
 from agent_comms.messaging.bus_publication import AgentOrigin, AutomatedOrigin
 from agent_comms.messaging.channel_targets import (
     CommandTarget,
+    HarnessDeliveredTarget,
     IncarnationThreadTarget,
     NamedTarget,
 )
@@ -186,6 +187,13 @@ class Messaging(InputUserIdentity[Thread], PresenceMessageSender):
         else:
             correction = CorrectionComplete()
         return SendResult(committed, correction)
+
+    def record_delivered(self, sender: str, target: str, body: str, at: float) -> Message:
+        """Record words a harness already delivered, at the time its transcript shows them: the
+        same words at the same time are the same message, so recording again returns it."""
+        message = Message(sender=self.registry.require(sender).name, target=target, body=body,
+                          type=InfoKind, timestamp=at)
+        return self._publish(message, AgentOrigin(), destination=HarnessDeliveredTarget(target))
 
     def acknowledge_deliveries(
         self,

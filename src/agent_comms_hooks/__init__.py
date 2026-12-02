@@ -77,6 +77,11 @@ class SubagentId(str):
         """Claude Code names a subagent's transcript `agent-<id>.jsonl`."""
         return cls(transcript.stem.removeprefix("agent-"))
 
+    @classmethod
+    def of_fork(cls, fork: str) -> SubagentId:
+        """The subagent the teammate fork ``fork`` names."""
+        return cls(fork.removeprefix(cls("").fork))
+
 
 class LaunchedPrompt:
     """The system prompt a Core launcher gave this Claude process (claude_launch). Claude Code

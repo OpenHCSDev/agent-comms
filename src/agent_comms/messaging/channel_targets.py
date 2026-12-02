@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, ClassVar
 
 from agent_comms.cli_verbs.cli_result import CliResult
@@ -523,7 +523,7 @@ class ThreadTarget(NamedTarget):
     ) -> tuple[NamedTarget, Message, list[str]]:
         target = self.selected_name(snapshot)
         recipient = snapshot.require(target)
-        snapshot.status(target).require_visible()
+        recipient.require_reachable(snapshot.status(target))
         if target == sender and message.type.is_conversation_message():
             raise RelationViolationError("A thread cannot message itself.")
         message, names = recipient.role.initial_delivery(message, target)
@@ -585,6 +585,19 @@ class BirthTarget:
 @dataclass(frozen=True)
 class IncarnationThreadTarget(BirthTarget, ThreadTarget):
     """A retained DM addresses its peer's birth."""
+
+
+class HarnessDeliveredTarget(ThreadTarget):
+    """A direct message a harness already put in front of its recipient (a Claude Code session
+    and the subagents working in its turns pass words to each other themselves). It is
+    recorded where the two talk, as a notice no inbox holds, so no route delivers it again."""
+
+    def initial_delivery(
+        self, sender: str, message: Message, snapshot: RegistrySnapshot,
+        require_channel: Callable[[str], Channel],
+    ) -> tuple[NamedTarget, Message, list[str]]:
+        target, message, _ = super().initial_delivery(sender, message, snapshot, require_channel)
+        return target, replace(message, role=message.role.as_notice()), []
 
 
 class ChannelTarget(NamedTarget):

@@ -605,6 +605,15 @@ class ClaudeSession:
 
 
 @dataclass(frozen=True)
+class TimedWords:
+    """Words a transcript record holds, at the time the record was written: what the session
+    said to its subagent, or the subagent's answer."""
+
+    text: str
+    at: float
+
+
+@dataclass(frozen=True)
 class SubagentStop:
     """Claude Code's report, in the parent session's transcript, that the background agent its
     Agent call ``tool_use`` started has stopped: completed, failed, killed or stopped. The agent
@@ -731,6 +740,15 @@ class ClaudeRecord(TaggedWire, HistoryRecord, affix=""):
         """The background agents this record reports stopped; only a task notification does."""
         return ()
 
+    def parent_inputs(self) -> tuple[TimedWords, ...]:
+        """In a subagent's transcript, what the session that started it said to it here: its
+        task, or a later message. Most records carry none."""
+        return ()
+
+    def answer(self) -> tuple[TimedWords, ...]:
+        """What the model answered in this record, without its reasoning or tool calls."""
+        return ()
+
     def tally(self, ledger: SessionLedger) -> None:
         """What this record adds to the session's ledger; most records add nothing."""
 
@@ -750,6 +768,10 @@ class AssistantBlock(TaggedWire, affix="", declared_name=None):
 
     def said(self) -> tuple[str, ...]:
         """The words this block shows the reader; a tool call or hidden reasoning shows none."""
+        return ()
+
+    def answered(self) -> tuple[str, ...]:
+        """The words this block answers with; only text does."""
         return ()
 
     def tally(self, ledger: SessionLedger) -> None:
@@ -788,6 +810,9 @@ class AssistantText(TextWire, AssistantBlock, TextContent, declared_name='text')
         return (AnsweredSubagent(),)
 
     def said(self) -> tuple[str, ...]:
+        return (self.text,)
+
+    def answered(self) -> tuple[str, ...]:
         return (self.text,)
 
     def events(self, record: TimedRecord) -> tuple[TranscriptEvent, ...]:
@@ -876,6 +901,10 @@ class AssistantRecord(ConversationClaudeRecord, TimedRecord, declared_name='assi
     def said(self) -> tuple[str, ...]:
         return tuple(words for block in self.message.content for words in block.said())
 
+    def answer(self) -> tuple[TimedWords, ...]:
+        words = tuple(text for block in self.message.content for text in block.answered())
+        return (TimedWords('\n\n'.join(words), self.timestamp),) if words else ()
+
     def updates(self, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
         """Claude can answer with no prompt record of its own, right after the last turn's
         duration: a queued notification is one way. The assistant record then opens the turn."""
@@ -948,6 +977,17 @@ class PromptOrigin(TaggedWire, affix=""):
         """The Agent calls whose background agents this prompt reports stopped."""
         return ()
 
+    def parent_words(self, text: str) -> tuple[str, ...]:
+        """What the session that started a subagent said to it in this prompt."""
+        return ()
+
+
+class ParentWritten(PromptOrigin, declared_name=None):
+    """A prompt the session that started a subagent wrote to it: its task, or a later message."""
+
+    def parent_words(self, text: str) -> tuple[str, ...]:
+        return (text,)
+
 
 class Prompting(PromptOrigin, declared_name=None):
     """An origin whose text is a request to the model."""
@@ -1004,7 +1044,7 @@ class PeerMessage(AgentPrompt, declared_name='peer'):
     pass
 
 
-class CoordinatorMessage(AgentPrompt, declared_name='coordinator'):
+class CoordinatorMessage(ParentWritten, AgentPrompt, declared_name='coordinator'):
     """The session that started this subagent, writing to it while it works."""
 
 
@@ -1012,9 +1052,10 @@ class AutoContinuation(PromptOrigin, declared_name='auto-continuation'):
     pass
 
 
-class ToolSupplied(Prompting, declared_name=None):
+class ToolSupplied(ParentWritten, Prompting, declared_name=None):
     """Text Claude records without a sender: a subagent's task, or a local command's echo.
-    It starts a turn; the live view does not show it as the person's prompt."""
+    It starts a turn; the live view does not show it as the person's prompt. In a subagent's
+    transcript it is the task its session gave it."""
 
 
 class Originated(WireModel):
@@ -1033,6 +1074,10 @@ class Originated(WireModel):
 
     def stopped_tool_uses(self) -> tuple[str, ...]:
         return self.origin.stopped_tool_uses(self.prompt_text())
+
+    def parent_words(self) -> tuple[str, ...]:
+        """A record holding only tool results says nothing."""
+        return self.origin.parent_words(text) if (text := self.prompt_text()) else ()
 
 
 class UserBlock(TaggedWire, affix=""):
@@ -1265,6 +1310,9 @@ class UserRecord(
     def subagent_stops(self) -> tuple[SubagentStop, ...]:
         return tuple(SubagentStop(tool_use, self.timestamp) for tool_use in self.stopped_tool_uses())
 
+    def parent_inputs(self) -> tuple[TimedWords, ...]:
+        return tuple(TimedWords(text, self.timestamp) for text in self.parent_words())
+
     def opened_updates(self, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
         return tuple(update for block in self.message.content for update in block.updates(self, session))
 
@@ -1287,6 +1335,10 @@ class CompactSummary(UserRecord, declared_name='compact-summary'):
 
     def request(self) -> str:
         return ''
+
+    def parent_inputs(self) -> tuple[TimedWords, ...]:
+        """A summary of the conversation, written by Claude Code, is no one's message."""
+        return ()
 
 
 class TaskRecord(ClaudeRecord, TimedRecord, declared_name=None):
@@ -1497,6 +1549,10 @@ class AttachmentPayload(OpenWire, affix=""):
         """The Agent calls this attachment reports stopped; only a queued prompt reports any."""
         return ()
 
+    def parent_words(self) -> tuple[str, ...]:
+        """What the session said to its subagent in this attachment; only a queued prompt says any."""
+        return ()
+
 
 class QueuedCommand(Originated, AttachmentPayload, declared_name='queued_command'):
     """A prompt sent while a turn runs: its origin decides what the folded-in text is."""
@@ -1536,6 +1592,9 @@ class Attachment(ClaudeRecord, TimedRecord, declared_name='attachment'):
     def subagent_stops(self) -> tuple[SubagentStop, ...]:
         return tuple(SubagentStop(tool_use, self.timestamp)
                      for tool_use in self.attachment.stopped_tool_uses())
+
+    def parent_inputs(self) -> tuple[TimedWords, ...]:
+        return tuple(TimedWords(text, self.timestamp) for text in self.attachment.parent_words())
 
 
 class QueueOperation(MetadataRecord, declared_name='queue-operation'):

@@ -302,9 +302,13 @@ class ForkCaller(ActsForTeam, SubagentCaller):
         """The one start of a Claude subagent's fork, whichever signal reaches Core first: one
         of its hook events, or its transcript appearing beside its parent's. A fork already
         working is not declared again; it only enters ``phase``."""
-        if self.name not in comms.registry or comms.registry.status(self.name).is_vacant():
+        if not self.working(comms):
             self.join(comms, parent)
         comms.agents.enter_phase(self.name, phase)
+
+    def working(self, comms: BusContext) -> bool:
+        """Whether the fork is declared and not yet archived."""
+        return self.name in comms.registry and not comms.registry.status(self.name).is_vacant()
 
     def spawner(self, comms: BusContext) -> str:
         """The parent the hook registered; before it has, the bus thread the calling Claude
@@ -336,13 +340,6 @@ class ForkCaller(ActsForTeam, SubagentCaller):
         for caller in registered:
             caller.end(comms)
         return registered
-
-    @classmethod
-    def answered_while_unfollowed(cls, comms: BusContext, callers: Iterable[ForkCaller]) -> None:
-        """Children whose harness reported them finished while no bridge followed them: one a
-        hook joined is archived as answered."""
-        for caller in cls.joined(comms, callers):
-            caller.answered(comms)
 
     def recorded(self, comms: BusContext) -> bool:
         """A fork's record in Core is what it sent on the bus or a head verdict it recorded:

@@ -23,7 +23,7 @@ class AntigravityBridge(RecentAntigravityWindow, AntigravityHistory, LineMonitor
     """Follow an Antigravity conversation's `transcript.jsonl` and deliver bus messages
     through the shared `LineMonitorBridge` delivery journal."""
 
-    incoming_frame = ClaudeMonitorFrame
+    frame_type = ClaudeMonitorFrame
     window_bytes = ClaudeMonitorFrame.BATCH_CHARS * 2
     state_directory = Path(".local/state/antigravity-comms-inbox")
     goal_harness = AntigravityGoalHarness

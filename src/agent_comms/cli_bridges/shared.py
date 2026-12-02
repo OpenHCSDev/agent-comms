@@ -7,6 +7,7 @@ import inspect
 import io
 import json
 import os
+import re
 import secrets
 import signal
 import socket
@@ -142,6 +143,7 @@ from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice
 from agent_comms.registry.threads import ExternalThread
 from agent_comms.storage.locked_store import FilesRequest, RegistryFile, SQLiteFile
 from agent_comms.storage.maintenance_barrier import MaintenanceHeldError
+from agent_comms.storage.native_changes import FileSource
 from agent_comms.storage.private_path import (
     PrivateDirectoryRole,
     PrivateFileRole,
@@ -160,6 +162,7 @@ from agent_comms.storage.typed_table import (
     WriterOwnedStore,
 )
 from agent_comms.transcript.transcript_publication import PublishesToBus, WaitsOnBusyStore
+from agent_comms_hooks import SubagentId
 from agent_comms_hooks.watch import SessionCommandError
 
 if TYPE_CHECKING:
@@ -1185,6 +1188,12 @@ class IncomingFrame(ABC):
         """This frame for a bridge whose session answers through `reply_route`."""
         return type(cls.__name__, (cls,), {'reply_route': reply_route})
 
+    @classmethod
+    def passed_on(cls) -> type[Self]:
+        """This frame for a message the session receives for one of its subagents: it says
+        how to pass the message on, and the subagent, not the session, answers it."""
+        return type(cls.__name__, (PassedOnFrame, cls), {'reply_route': ''})
+
     @property
     def route(self) -> str:
         """The reply line, under a message whose sender hears each reply (a person)."""
@@ -1223,6 +1232,32 @@ class IncomingFrame(ABC):
     def text(self) -> str:
         return self.header + self.message.body + self.tail
 
+
+class PassedOnFrame(IncomingFrame):
+    """A message for a subagent working in the session's turn: Claude Code alone can put it in
+    front of the subagent, through SendMessage, and the forwarded copy names this message so
+    Core records it once."""
+
+    FORWARDED = 'Forwarded '
+    """How a forwarded copy's first line starts, before the message's reference."""
+
+    @property
+    def tail(self) -> str:
+        agent = SubagentId.of_fork(self.message.target)
+        return (super().tail + f'\nThis is for your subagent {agent}: pass it on with'
+                f' SendMessage, to: {agent}, starting with the line'
+                f' "{self.FORWARDED}{self.message.reference.name}".')
+
+    MARKER: ClassVar[re.Pattern[str]] = re.compile(rf'^"?{re.escape(FORWARDED)}(\d+-[0-9a-f]+)"?$')
+    """A whole marker line, as the session copies it."""
+
+    @classmethod
+    def forwarded(cls, text: str) -> tuple[MessageReference, ...]:
+        """The messages a forwarded copy names on its marker lines."""
+        return tuple(MessageReference.named(found.group(1)) for line in text.splitlines()
+                     if (found := cls.MARKER.match(line.strip())))
+
+
 class BridgeLog(io.TextIOBase):
     """The bridge process's stderr, including tracebacks and partial print writes."""
 
@@ -1252,11 +1287,25 @@ class HarnessDeliveryRecords(WaitsOnBusyStore, ABC):
     through this parent: neither can store an outcome the other would have had to prove."""
 
     comms: Comms
-    incoming_frame: ClassVar[type[IncomingFrame]] = IncomingFrame
+    frame_type: ClassVar[type[IncomingFrame]] = IncomingFrame
 
     @property
     @abstractmethod
     def recipient_lookup(self) -> ThreadLookup: ...
+
+    def delivered_as(self, message: Message) -> ThreadLookup:
+        """The recipient this route delivers ``message`` as: its own thread, unless the message
+        reached it through the lane of a thread it delivers for (one of its subagents)."""
+        return self.recipient_lookup
+
+    def delivered_lookups(self) -> frozenset[ThreadLookup]:
+        """Every recipient this route delivers as: its own thread, and each thread whose lane
+        it carries."""
+        return frozenset({self.recipient_lookup})
+
+    def incoming_frame(self, message: Message, files: tuple[MessageFile, ...]) -> IncomingFrame:
+        """How this route shows ``message``, rebuilt identically whenever its showing is judged."""
+        return self.frame_type(message, files)
 
     async def files_of(self, message: Message) -> tuple[MessageFile, ...]:
         """The files this route names under a message, each with the read that returns it."""
@@ -1269,7 +1318,7 @@ class HarnessDeliveryRecords(WaitsOnBusyStore, ABC):
 
     def attempt(self, message: Message, outcome: type[Outcome]) -> HarnessDelivery:
         reference = message.reference
-        return HarnessDelivery(self.delivery_kind, self.recipient_lookup, reference.message_id,
+        return HarnessDelivery(self.delivery_kind, self.delivered_as(message), reference.message_id,
                                reference.seq, outcome)
 
     async def coordinator_write[Result](
@@ -1301,8 +1350,12 @@ class HarnessDeliveryRecords(WaitsOnBusyStore, ABC):
         return await self.comms.bus.when_open(read)
 
     async def attempts(self, message_id: MessageId) -> tuple[HarnessDelivery, ...]:
-        return await self.coordinator_read(lambda db: tuple(HarnessDelivery.select(
-            db, bridge=self.delivery_kind, recipient_lookup=self.recipient_lookup, message_id=message_id)))
+        """This route's attempts at the message, for its own thread and every lane it carries."""
+        lookups = await asyncio.to_thread(self.delivered_lookups)
+        return await self.coordinator_read(lambda db: tuple(
+            attempt for attempt in HarnessDelivery.select(
+                db, bridge=self.delivery_kind, message_id=message_id)
+            if attempt.recipient_lookup in lookups))
 
     async def messages(self, references: tuple[MessageReference, ...]) -> tuple[Message, ...]:
         """The messages the bus still holds at these references; a gone one is simply absent."""
@@ -1415,9 +1468,13 @@ class CliBridge(
 
     async def resume_after(self) -> InboxStart:
         """The binding and the attempts own progress, including uncertain emissions."""
+        return await self.resumed_from(self.binding.start, self.recipient_lookup)
+
+    async def resumed_from(self, start: InboxStart, recipient: ThreadLookup) -> InboxStart:
+        """Where delivery to ``recipient`` resumes: after its newest attempt, or at ``start``."""
         latest = await self.coordinator_read(
-            lambda db: HarnessDelivery.latest(db, self.delivery_kind, self.recipient_lookup))
-        return max((self.binding.start, *(BridgeStart(reference) for reference in latest)),
+            lambda db: HarnessDelivery.latest(db, self.delivery_kind, recipient))
+        return max((start, *(BridgeStart(reference) for reference in latest)),
                    key=lambda point: point.cursor())
 
     async def prepare_delivery(self) -> None:
@@ -1461,6 +1518,7 @@ class CliBridge(
         try:
             async with asyncio.TaskGroup() as tasks:
                 tasks.create_task(self.read_messages(lines))
+                tasks.create_task(self.read_lanes(lines))
                 tasks.create_task(self.read_requests(lines))
                 tasks.create_task(self.deliver_lines(lines))
         except* MaintenanceHeldError as held:  # the bus owns waiting and its next attempt
@@ -1480,6 +1538,9 @@ class CliBridge(
             await self.once_available('Watch read', subscription)
             # Nothing else would say so: delivery alone would keep the session deaf and silent.
             raise CoreWatchEnded('The bus read ended on its own')
+
+    async def read_lanes(self, lines: asyncio.Queue[Callable[[], Awaitable[None]]]) -> None:
+        """A route that carries other threads' lanes reads each here; most carry none."""
 
     async def read_requests(self, lines: asyncio.Queue[Callable[[], Awaitable[None]]]) -> None:
         async def subscription() -> None:
@@ -1921,7 +1982,7 @@ class TranscriptConfirmsDelivery(PublishesToBus, HarnessDeliveryRecords):
         """Only a bridge that sent a probe waits on one; an old probe in a replayed window is
         history."""
 
-    incoming_frame: ClassVar[type[MonitorIncomingFrame]]
+    frame_type: ClassVar[type[MonitorIncomingFrame]]
 
     def exported(self, path: str) -> tuple[MonitorReadFile, ...]:
         """The notice whose export a Read showed; a route that exported no file names none."""
@@ -1979,11 +2040,54 @@ class LineMonitorBridge(TranscriptConfirmsDelivery, TranscriptBridge[Options]):
 
     def __init__(self, options: Options, address: SessionBinding, db: sqlite3.Connection) -> None:
         super().__init__(options, address, db)
-        self.incoming_frame = type(self).incoming_frame.routed(self.reply_route())
+        self.frame_type = type(self).frame_type.routed(self.reply_route())
         self.owed: set[asyncio.Task[None]] = set()
         self.reader: ReaderState = NoReader()
         self.reader_changed = asyncio.Condition()
         self.retirement: BridgeExit = BridgeExit()
+
+    def lanes(self) -> dict[str, ThreadLookup]:
+        """Every subagent fork of its thread, by name: a fork's attempts stay this bridge's to
+        judge after the fork is archived."""
+        snapshot = self.comms.registry.snapshot()
+        return {fork.name: fork.incarnation.require_recorded().lookup
+                for child in snapshot.children(self.binding.bus) for fork in child.forks()}
+
+    def delivered_lookups(self) -> frozenset[ThreadLookup]:
+        return frozenset({self.recipient_lookup, *self.lanes().values()})
+
+    def delivered_as(self, message: Message) -> ThreadLookup:
+        """A message addressed to one of its forks is delivered in that fork's lane."""
+        return self.lanes().get(message.target, self.recipient_lookup)
+
+    def incoming_frame(self, message: Message, files: tuple[MessageFile, ...]) -> MonitorIncomingFrame:
+        """A message for one of the session's subagents is shown as one to pass on."""
+        own = self.delivered_as(message) == self.recipient_lookup
+        return (self.frame_type if own else self.frame_type.passed_on())(message, files)
+
+    async def read_lanes(self, lines: asyncio.Queue[Callable[[], Awaitable[None]]]) -> None:
+        """Each subagent fork working in this session's turns has its messages delivered here,
+        in a lane keyed to the fork, from when the registry shows it working until it is
+        archived."""
+        lanes: dict[str, asyncio.Task[None]] = {}
+        async with (asyncio.TaskGroup() as tasks,
+                    aclosing(Bus.watch_sources(FileSource(self.comms.registry.store.path))) as changes):
+            async for _ in changes:
+                snapshot = await asyncio.to_thread(self.comms.registry.snapshot)
+                working = frozenset(snapshot.working_forks().get(self.binding.bus, ()))
+                for fork in working - lanes.keys():
+                    lanes[fork] = tasks.create_task(self.read_lane(fork, lines))
+                for fork in lanes.keys() - working:
+                    lanes.pop(fork).cancel()
+
+    async def read_lane(self, fork: str, lines: asyncio.Queue[Callable[[], Awaitable[None]]]) -> None:
+        """One fork's messages, from its first one or after its newest attempt."""
+        thread = await asyncio.to_thread(self.comms.registry.require, fork)
+        start = await self.resumed_from(BridgeBeginning(), thread.incarnation.require_recorded().lookup)
+        async with aclosing(self.comms.watch(fork, after=start)) as messages:
+            async for message in messages:
+                lines.put_nowait(partial(self.accept, message))
+                await lines.join()
 
     async def declare_reader(self, status: ThreadStatus) -> None:
         await self.comms.bus.when_open(lambda: self.comms.registry.register(
