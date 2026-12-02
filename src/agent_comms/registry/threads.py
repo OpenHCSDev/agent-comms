@@ -853,10 +853,9 @@ class Thread(
         and the person talk."""
         return (PersonalChannelTarget.address(self.name),)
 
-    def channel_tags(self) -> frozenset[str]:
-        """What makes this thread a channel member: its tags, its own channel, and the own
-        channel of every thread it works under."""
-        return self.tags | frozenset(self.own_channels()) | frozenset(
+    def personal_channels(self) -> frozenset[str]:
+        """Its own channel, and the own channel of every thread it works under."""
+        return frozenset(self.own_channels()) | frozenset(
             PersonalChannelTarget.address(name) for name in self.nesting_parents())
 
     def require_heads_children(self) -> None:

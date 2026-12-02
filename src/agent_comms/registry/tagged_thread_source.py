@@ -8,6 +8,10 @@ class TaggedThreadSource(ThreadIdentitySource):
 
     tags: frozenset[str]
 
+    def personal_channels(self) -> frozenset[str]:
+        """The ``##owner`` channels this source is a member of beside its tags."""
+        return frozenset()
+
     def channel_tags(self) -> frozenset[str]:
-        """What makes this source a channel member: its tags, unless it has more."""
-        return self.tags
+        """What makes this source a channel member: its tags and its personal channels."""
+        return self.tags | self.personal_channels()
