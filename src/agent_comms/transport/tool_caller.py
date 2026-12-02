@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
@@ -325,12 +325,24 @@ class ForkCaller(ActsForTeam, SubagentCaller):
         return comms.registry.require(comms.registry.require(self.name).teammate())
 
     @staticmethod
-    def end_session(comms: BusContext, callers: tuple[ForkCaller, ...]) -> tuple[ForkCaller, ...]:
-        """Only children that joined this bus can be ended; every entry uses the same owner."""
-        registered = tuple(caller for caller in callers if caller.name in comms.registry)
+    def joined(comms: BusContext, callers: Iterable[ForkCaller]) -> tuple[ForkCaller, ...]:
+        """The children that joined this bus: only they can be ended."""
+        return tuple(caller for caller in callers if caller.name in comms.registry)
+
+    @classmethod
+    def end_session(cls, comms: BusContext, callers: tuple[ForkCaller, ...]) -> tuple[ForkCaller, ...]:
+        """Every child still on the bus ends with its session; every entry uses the same owner."""
+        registered = cls.joined(comms, callers)
         for caller in registered:
             caller.end(comms)
         return registered
+
+    @classmethod
+    def answered_while_unfollowed(cls, comms: BusContext, callers: Iterable[ForkCaller]) -> None:
+        """Children whose harness reported them finished while no bridge followed them: one a
+        hook joined is archived as answered."""
+        for caller in cls.joined(comms, callers):
+            caller.answered(comms)
 
     def recorded(self, comms: BusContext) -> bool:
         """A fork's record in Core is what it sent on the bus or a head verdict it recorded:

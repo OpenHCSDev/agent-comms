@@ -24,6 +24,7 @@ from source_revision_fixture import SourceRepository
 from team_heartbeat_fixture import ObservedHeartbeat, capture_frame
 
 from agent_comms.cli_bridges.claude import ClaudeBridge
+from agent_comms.cli_bridges.claude_subagents import SubagentDirectory
 from agent_comms.cli_bridges.shared import Serve
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.turn_phase import ModelWaitPhase
@@ -1283,6 +1284,34 @@ def test_a_background_subagents_transcript_starts_publishes_and_retires_its_fork
 
     asyncio.run(scenario())
     assert not comms.bus.bus.latest_addressed(frozenset({"claude-b1"}), frozenset({"colleague"}))
+
+
+def test_a_fork_whose_subagent_finished_unfollowed_is_archived_when_the_bridge_starts(
+        subagent_hook, subagent_bridge, tmp_path):
+    """A fork a hook joined, whose meta reported it finished while no bridge followed it, is
+    archived once the bridge reads the directory; a finished subagent with no fork stays off."""
+    comms, run = subagent_hook
+    session = tmp_path / "colleague-session.jsonl"
+    session.write_text("")
+    subagents = session.with_suffix("") / "subagents"
+    subagents.mkdir(parents=True)
+    run(SubagentStartRequest, agent_id="b5")
+    for agent in ("b5", "b6"):
+        (subagents / f"agent-{agent}.jsonl").write_text(subagent_records(agent, "Done."))
+        (subagents / f"agent-{agent}.meta.json").write_text(subagent_meta(finished=True))
+
+    async def scenario() -> None:
+        follow = asyncio.create_task(
+            SubagentDirectory.of_session(comms, "colleague", session).follow())
+        try:
+            await until(lambda: isinstance(comms.registry.status("claude-b5"), ArchivedThreadStatus))
+        finally:
+            follow.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await follow
+
+    asyncio.run(scenario())
+    assert "claude-b6" not in comms.registry
 
 
 def presented(comms: Comms, name: str) -> ThreadPresentation:

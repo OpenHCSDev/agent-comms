@@ -96,14 +96,24 @@ class SubagentDirectory:
         return (path for path in changes.events if path.match(self.PATTERN))
 
     def appeared(self, metas: Iterable[Path]) -> tuple[FollowedSubagent, ...]:
-        """Working subagents not yet followed."""
+        """Subagents not yet followed, working or already finished."""
         found = tuple(
             FollowedSubagent(self.comms, self.parent,
                              meta.with_name(meta.name.removesuffix('.meta.json') + '.jsonl'))
             for meta in metas if meta not in self.followed)
-        working = tuple(subagent for subagent in found if subagent.follows())
         self.followed.update(subagent.meta_path for subagent in found)
-        return working
+        return found
+
+    async def take(self, tasks: asyncio.TaskGroup, metas: Iterable[Path]) -> None:
+        """Each working subagent is followed; one that finished before it was followed (a
+        bridge restarted, or a fork a hook joined) has its fork archived if it has one."""
+        found = self.appeared(metas)
+        for subagent in found:
+            if subagent.follows():
+                tasks.create_task(subagent.run())
+        await self.comms.bus.when_open(partial(
+            ForkCaller.answered_while_unfollowed, self.comms,
+            tuple(ForkCaller(subagent.agent.fork) for subagent in found if not subagent.follows())))
 
     async def follow(self) -> None:
         async with (asyncio.TaskGroup() as tasks,
@@ -111,6 +121,5 @@ class SubagentDirectory:
             await anext(changes)
             metas: Iterable[Path] = self.every_meta()
             while True:
-                for subagent in self.appeared(metas):
-                    tasks.create_task(subagent.run())
+                await self.take(tasks, metas)
                 metas = self.changed_metas((await anext(changes)).observed)
