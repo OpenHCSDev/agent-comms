@@ -56,6 +56,10 @@ class OfferedTools(DeclaredFamily, affix="OfferedTools"):
     """No observation, a reported catalogue, or an explicitly unreported catalogue."""
 
     @abstractmethod
+    def version_label(self) -> str:
+        """The CLI version its runtime reported."""
+
+    @abstractmethod
     def changes_from(self, previous: OfferedTools) -> tuple[str, ...]: ...
 
     @abstractmethod
@@ -106,6 +110,9 @@ class UnobservedTools(OfferedTools):
     def restarted_over(self, before: OfferedTools) -> OfferedTools:
         return before  # Nothing observed: the last real record stays the comparison.
 
+    def version_label(self) -> str:
+        return "not reported"
+
     def filled_by(self, current: OfferedTools) -> bool:
         return True
 
@@ -113,6 +120,9 @@ class UnobservedTools(OfferedTools):
 @dataclass(frozen=True)
 class ObservedTools(OfferedTools, declared_name=None):
     version: str
+
+    def version_label(self) -> str:
+        return self.version
 
     def unreported_change(self, version: str) -> tuple[str, ...]:
         return (

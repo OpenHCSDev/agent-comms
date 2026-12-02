@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, ClassVar, Self
 
 from agent_comms.cli_bridges.cli_protocol import WatchLine
 from agent_comms.execution.provider_records import ProviderDiagnosticError
-from agent_comms.execution.runtime_observations import RuntimeInfoObservation
+from agent_comms.execution.runtime_observations import CliSessionObservation, RuntimeInfoObservation
 from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId, NoSourceTurn, TurnItem
 from agent_comms.execution.turn_phase import FailedPhase, IdlePhase, ModelWaitPhase, TurnPhase
@@ -594,8 +594,10 @@ class Summarized(UnpublishedRuntimeUpdate):
 
 
 @dataclass(frozen=True)
-class SessionFacts(UnpublishedRuntimeUpdate):
-    """Which session this is, where it ran and its title; a later fact replaces an earlier one."""
+class SessionFacts(RuntimeUpdate):
+    """Which session this is, where it ran and its title; a later fact replaces an earlier one.
+    A live bridge records the session and directory beside the CLI's model, so the thread's
+    Coordination panel shows them."""
 
     source_id: str = ""
     project: str = ""
@@ -603,6 +605,12 @@ class SessionFacts(UnpublishedRuntimeUpdate):
 
     def add_to(self, history: ImportBuffer) -> None:
         history.describe(self)
+
+    def publish(self, output: ThreadOutput) -> None:
+        output.agents.observe_runtime_info(
+            output.activity_thread,
+            CliSessionObservation(session=self.source_id, directory=self.project),
+        )
 
 
 @dataclass(frozen=True)

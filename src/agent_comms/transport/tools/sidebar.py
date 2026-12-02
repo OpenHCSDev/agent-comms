@@ -10,6 +10,7 @@ from typing import Annotated, ClassVar
 from pydantic import JsonValue
 
 from agent_comms.acp_extension import CoordinationChangedUpdate
+from agent_comms.config_option import CatalogChoice
 from agent_comms.cli_bridges.codex_records import CodexRolloutProvenance
 from agent_comms.cli_verbs.cli_command import (
     PreparedTargetAction,
@@ -614,6 +615,23 @@ class CommsThreadConfigurationTool(ReadRequest[CoordinationChangedUpdate]):
 
     label = "Thread configuration"
     description = "One thread's configuration: its model, thinking level, title and worktree."
+    thread: Annotated[str, *tool_field("Thread name")]
+
+
+@dataclass(frozen=True)
+class ModelCatalog(ToolResult):
+    """The models one thread can be picked onto, in the order a picker lists them."""
+
+    choices: tuple[CatalogChoice, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class CommsModelCatalogTool(ReadRequest[ModelCatalog]):
+    """A UI's model picker lists Core's one model catalog for a thread, as its ACP session
+    and Configure do."""
+
+    label = "Model catalog"
+    description = "The models one thread can be switched to, CLI inbox picks included."
     thread: Annotated[str, *tool_field("Thread name")]
 
 

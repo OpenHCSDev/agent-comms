@@ -5,7 +5,7 @@ import re
 from abc import abstractmethod
 from collections.abc import Sequence
 from contextlib import ExitStack
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from functools import partial
 from pathlib import Path
 from typing import Self
@@ -81,6 +81,7 @@ from agent_comms.registry.thread_results import (
 from agent_comms.registry.thread_settings import ContextEditPolicy, ThreadSettings
 from agent_comms.registry.thread_status import NoBridgeThreadStatus, StoppedThreadStatus
 from agent_comms.registry.thread_text import ForkedParent, GivenThreadText, ThreadText
+from agent_comms.registry.thread_connection import ThreadConnection
 from agent_comms.registry.threads import (
     ExternalThread,
     KeptModel,
@@ -307,7 +308,7 @@ class ThreadManagement(BusThreads):
                     raise
         return ThreadImported.of(name, session_path, snapshot)
 
-    def switch_to_cli_inbox(self, name: str, *, stop_owner: bool = True) -> ExternalThread:
+    def switch_to_cli_inbox(self, name: str) -> ExternalThread:
         """Switch a native Pi thread onto a CLI inbox without changing its identity.
 
         The birth (``created_at``), aliases, tags, goal, orders, storage roots, inbox
@@ -319,8 +320,7 @@ class ThreadManagement(BusThreads):
         selected.status(original.name).require_visible(
             f"Thread {original.name!r} is not visible; restore it before switching execution."
         )
-        if stop_owner:
-            self.owners.stop(original.name)
+        self.stop_owner_for_switch(original.name)
         with self.registry.store.editing() as edit:
             current = edit.document.require(original.name)
             if current.incarnation != original.incarnation:
@@ -332,6 +332,14 @@ class ThreadManagement(BusThreads):
             self.registry.require_declaration_available(switched, NoBridgeThreadStatus())
             self.registry._declare_in(edit, switched, NoBridgeThreadStatus())
             return ExternalThread.stored(edit.document.require(original.name))
+
+    def stop_owner_for_switch(self, name: str) -> None:
+        """Stop the native owner first, so one inbox never has two deliverers."""
+        self.owners.stop(name)
+
+    def for_running_owner(self) -> RunningOwnerThreads:
+        """These threads as the running owner of one of them changes it."""
+        return RunningOwnerThreads(**{declared.name: getattr(self, declared.name) for declared in fields(self)})
 
     def switch_to_native(self, name: str) -> NativeThread:
         """Switch an independent CLI-inbox thread onto native Pi without changing its identity.
@@ -564,10 +572,14 @@ class ThreadManagement(BusThreads):
         ThreadCatalog.publish(updated, self.root)
         return updated
 
-    def set_cli_inbox_model(self, original: Thread, model: ThreadModel) -> ExternalThread:
-        """Record the model a CLI-inbox thread's harness runs; the inbox and identity stay."""
+    def set_cli_inbox_configuration(
+        self, original: Thread, model: ThreadModel, configuration: NextTurnConfiguration,
+    ) -> ExternalThread:
+        """Record the model a CLI-inbox thread's harness runs and the settings a CLI inbox
+        keeps; the inbox and identity stay."""
         updated = self.registry.update_member(
-            original.name, ExternalThread, lambda thread: replace(thread, model=model))
+            original.name, ExternalThread,
+            lambda thread: configuration.cli_inbox_configured(thread, model))
         ThreadCatalog.publish(updated, self.root)
         return updated
 
@@ -659,6 +671,13 @@ class ThreadManagement(BusThreads):
     ) -> str:
         """The running model, otherwise the declared default."""
         return self.running_selection(name).model.otherwise(default.text)
+
+    def connection(self, name: str) -> ThreadConnection:
+        """What runs the thread now and how: the one current-model fact every frontend reads."""
+        snapshot = self.registry.snapshot()
+        thread = snapshot.require(name)
+        return thread.connection(
+            snapshot.status(name), self.agents.agent_info_of(name), NativeThreadDefaults.model)
 
     def attach_session(
         self, original: Thread, source_path: str, *, process: ProcessState,
@@ -771,3 +790,12 @@ class ThreadManagement(BusThreads):
 
     def _create_cli_inbox(self, spec: NewThreadSpec) -> ExternalThread:
         return spec.declare_cli_inbox(self)
+
+
+class RunningOwnerThreads(ThreadManagement):
+    """The thread management a native owner uses on its own thread. A switch onto a CLI inbox
+    never stops that owner from inside: it replies first, then closes its runtime
+    (``Thread.left_native_runtime``)."""
+
+    def stop_owner_for_switch(self, name: str) -> None:
+        pass

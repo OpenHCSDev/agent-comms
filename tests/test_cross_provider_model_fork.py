@@ -14,7 +14,10 @@ from zmqruntime import TransportMode
 
 from agent_comms.cli_verbs.cli_command import TargetEdit
 from agent_comms.cli_verbs.configure import ConfigureCliCommand
-from agent_comms.config_options import DiscoveredModels
+from agent_comms.cli_bridges.claude_protocol import AssistantMessage, ClaudeSession, ClaudeUsage
+from agent_comms.config_options import DiscoveredModels, ModelConfigOption
+from agent_comms.execution.acp import CommsAgent
+from agent_comms.execution.runtime_observations import CliSessionObservation
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.antigravity_backend import AntigravityAcpBackend
 from agent_comms.execution.pi_vocabulary import (
@@ -33,7 +36,8 @@ from agent_comms.registry.thread_model import (
     CliInboxThreadModel,
     DeclaredModel,
     HarnessThreadModel,
-    ModelSelection,
+    ThreadModel,
+    ThreadModelChoices,
     UndeclaredModel,
 )
 from agent_comms.registry.thread_status import NoBridgeThreadStatus, StoppedThreadStatus
@@ -70,21 +74,6 @@ def test_cross_provider_detection_and_generic_provider_catalog() -> None:
     assert agy_gemini.crosses_provider_from(anthropic_sonnet)
     assert agy_gemini.crosses_provider_from(codex_gpt)
 
-    assert ModelSelection.crosses_provider_values(
-        "anthropic/claude-opus-4-6", "openai-codex/gpt-5.6-sol"
-    )
-    assert not ModelSelection.crosses_provider_values(
-        "anthropic/claude-sonnet-4-5", "anthropic/claude-opus-4-6"
-    )
-    assert not ModelSelection.crosses_provider_values(
-        "anthropic/claude-opus-4-6", CliInboxSelection.wire_value
-    )
-    assert not ModelSelection.crosses_provider_values("", "anthropic/claude-opus-4-6")
-
-    catalog = ModelSelection.provider_catalog_choices()
-    values = {choice.value for choice in catalog}
-    assert "antigravity/gemini-4-neon" in values
-    assert CliInboxSelection.wire_value in values
 
 
 def test_cross_provider_model_switch_forks_preserving_parent(tmp_path: Path) -> None:
@@ -287,7 +276,8 @@ def test_the_owners_pick_of_a_harness_model_starts_one_session_and_leaving_it_st
                      model=DeclaredModel("anthropic/claude-sonnet-4-5")),
         StoppedThreadStatus(),
     )
-    assert "claude_code:opus" in {choice.value for choice in ModelSelection.provider_catalog_choices()}
+    assert HarnessThreadModel("claude_code:opus") in {
+        model for _label, model, _description in ThreadModelChoices.cli_inbox_catalog()}
 
     def pick(model: str) -> dict:
         return invoke_tool(comms, "comms_model", {"thread": "designer", "model": model},
@@ -455,3 +445,82 @@ def test_plain_cli_inbox_leaves_a_harness_model_and_stops_its_session(tmp_path: 
     owner_picks("reviewer", "cli-inbox")
     assert comms.registry.require("reviewer").model == DeclaredModel("anthropic/claude-sonnet-4-5")
     assert comms.registry.require("reviewer").catalog_model(UndeclaredModel()).to_wire() == "cli-inbox"
+
+
+def declare_designer(comms, tmp_path: Path, name: str) -> NativeThread:
+    return comms.registry.declare(
+        NativeThread(name, frozenset({"comms"}), Checkout(tmp_path),
+                     model=DeclaredModel("anthropic/claude-sonnet-4-5")),
+        StoppedThreadStatus(),
+    )
+
+
+@pytest.mark.asyncio
+async def test_an_acp_pick_and_a_comms_model_pick_of_one_cross_provider_model_agree(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    """Core makes one decision for "pick model M for thread T": the owner's pick in its ACP
+    session takes the same path comms_model takes, so both fork the same child and leave the
+    parent as it was."""
+    monkeypatch.setenv("AGENT_COMMS_AGENT_MODELS", "anthropic/claude-sonnet-4-5,openai-codex/gpt-5.6-sol")
+    comms = installed_comms(tmp_path / "wire")
+    owner = CommsAgent(comms, auto_wake=False)
+    try:
+        acp_parent = declare_designer(comms, tmp_path, "designer")
+        tool_parent = declare_designer(comms, tmp_path, "reviewer")
+        option = owner.inputs.configuration.catalog_for(ModelConfigOption)
+        await option.apply(owner.sessions.config, acp_parent, "openai-codex/gpt-5.6-sol")
+        reply = invoke_tool(comms, "comms_model",
+                            {"thread": "reviewer", "model": "openai-codex/gpt-5.6-sol"},
+                            caller=HumanCaller())
+    finally:
+        await owner.shutdown()
+
+    assert reply["forked_from"] == "reviewer"
+    outcomes = []
+    for parent, child_name in ((acp_parent, "designer-openai-codex"),
+                               (tool_parent, reply["thread"])):
+        child = comms.registry.require(child_name)
+        kept = comms.registry.require(parent.name)
+        outcomes.append((type(child), child.parent == ForkedParent(parent.name), child.model,
+                         child.backend, kept.model, kept.session_file == parent.session_file))
+    assert outcomes[0] == outcomes[1] == (
+        NativeThread, True, DeclaredModel("openai-codex/gpt-5.6-sol"), PiNativeBackend,
+        DeclaredModel("anthropic/claude-sonnet-4-5"), True)
+
+
+def test_a_cli_inbox_thread_reports_the_model_its_cli_runs(tmp_path: Path) -> None:
+    """The model a CLI inbox thread runs is the one its bridge saw answer, with the harness
+    that ran it; the thread's pick (plain CLI inbox) stays what a picker marks current."""
+    comms = installed_comms(tmp_path / "wire")
+    comms.registry.declare(
+        ExternalThread("cli", frozenset({"comms"}), Checkout(tmp_path)), NoBridgeThreadStatus())
+    answered = ClaudeSession().answered(AssistantMessage(
+        content=[], model="claude-opus-4-6", usage=ClaudeUsage(input_tokens=1200)))
+    comms.agents.observe_runtime_info("cli", answered.observation)
+    comms.agents.observe_runtime_info("cli", CliSessionObservation(
+        session="8f1c", directory=str(tmp_path / "elsewhere")))
+
+    record = comms.configuration.answer("cli")
+
+    assert record.model == "cli-inbox"
+    assert record.connection.running_model == HarnessThreadModel("claude_code:claude-opus-4-6")
+    assert record.status_label.startswith("claude-opus-4-6 (Claude Code)")
+    lines = record.connection_lines()
+    assert "Model: claude-opus-4-6 (Claude Code)" in lines
+    assert "CLI session: 8f1c" in lines
+    assert f"CLI directory: {tmp_path / 'elsewhere'} (thread worktree is {tmp_path})" in lines
+
+
+@pytest.mark.parametrize("setting", [{"thinking_level": "high"}, {"service_tier": "priority"}])
+def test_a_cli_inbox_thread_refuses_a_setting_its_cli_picks_itself(
+    tmp_path: Path, setting: dict,
+) -> None:
+    """A CLI inbox thread's CLI picks its own thinking level and provider tier: a request for
+    either is refused with that reason, and the thread is left as it was."""
+    comms = installed_comms(tmp_path / "wire")
+    declared = comms.registry.declare(
+        ExternalThread("cli", frozenset({"comms"}), Checkout(tmp_path)), NoBridgeThreadStatus())
+    with pytest.raises(RelationViolationError, match="runs on a CLI inbox, whose CLI picks its own"):
+        invoke_tool(comms, "comms_model", {"thread": "cli", **setting}, caller=HumanCaller())
+    assert comms.registry.require("cli") == declared

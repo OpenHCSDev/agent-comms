@@ -87,6 +87,7 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.pi_counts import PiCount, PiCountWire
 from agent_comms.registry.thread_identity import OfferedTools, ToolName, UnobservedTools
+from agent_comms.installer.harness_install import ClaudeCodeHarness
 from agent_comms.registry.thread_model import ThreadModel
 from agent_comms.registry.thread_text import ThreadText
 from agent_comms.storage.recorded_time import EventTime
@@ -563,7 +564,7 @@ class ClaudeSession:
         """A model call reports its model and usage once; Claude repeats them on every block."""
         for used in message.usage.context_used.present():
             observation = TranscriptModelUsage(
-                model=ThreadModel.reported(message.model), context_used=used)
+                model=ThreadModel.reported_by(ClaudeCodeHarness, message.model), context_used=used)
             if observation != self.answered_by:
                 self.answered_by = observation
                 return RuntimeInfoObserved(observation)

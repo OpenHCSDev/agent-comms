@@ -24,7 +24,6 @@ from agent_comms.execution.native_arguments import ModelProvider, NativeArgument
 from agent_comms.execution.pi_commands import (
     GetAvailableModels,
     GetAvailableThinkingLevels,
-    SetModel,
     SetThinkingLevel,
 )
 from agent_comms.execution.pi_vocabulary import ServiceTier
@@ -70,7 +69,8 @@ class ConfigurationChanges[Configuration](ABC):
     ) -> None: ...
 
     @abstractmethod
-    async def switch_to_cli_inbox(self, thread: Thread) -> None: ...
+    async def pick_model(self, thread: Thread, choice: ModelChoice) -> None:
+        """Apply ``choice`` to ``thread`` through Core's one model pick (``ModelChoice.apply_for``)."""
 
 
 class SessionConfigOption(CatalogConfigOption, declared_name=None):
@@ -94,11 +94,8 @@ class SessionConfigOption(CatalogConfigOption, declared_name=None):
 
 
 class ModelConfigOption(ModelSetting, SessionConfigOption):
-
-
-
-
-
+    """The one model catalog: what native Pi discovers and each provider declares, then the
+    CLI inbox picks. ACP sessions, Configure and the pickers of both frontends list it."""
 
     def cache_key(self, thread: CatalogSelection) -> tuple[Path, tuple[str, ...]]:
         return (thread.project_path, self.owner.agent_args.argv)
@@ -113,8 +110,7 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
     async def apply(
         self, owner: ConfigurationChanges[ConfigOptions], thread: Thread, value: str
     ) -> None:
-        choice = FieldCodec.decode(ModelChoice, value)
-        await choice.apply_acp(owner, self.owner, thread, SetModel)
+        await owner.pick_model(thread, FieldCodec.decode(ModelChoice, value))
 
 
 class ThinkingLevelConfigOption(ThinkingSetting, SessionConfigOption):

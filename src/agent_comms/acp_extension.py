@@ -48,6 +48,8 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.planning.goal_presentation import GoalExecutionControls, GoalSnapshot
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.thread_connection import ThreadConnection
+from agent_comms.registry.thread_model import ThreadModel
 from agent_comms.registry.thread_identity import ClaimedIdentity, ThreadIncarnation
 from agent_comms.transcript.transcript_drafts import NoDraft
 from agent_comms.transcript.transcripts import (
@@ -432,6 +434,13 @@ class UnidentifiedInputStarted(InputStartedUpdate):
 
 @dataclass(frozen=True)
 class CoordinationChangedUpdate(AgentCommsUpdate, ToolResult):
+    """One thread's configuration and connection, as every frontend shows it.
+
+    ``model`` is the pick a model picker marks current; ``declared_model`` is the model the
+    thread is declared with, which a pick forks from when it crosses providers
+    (``ModelSelection.crosses_provider_from``); ``connection`` holds the model running now
+    and what runs it, for the status line and the Coordination panel."""
+
     thread: ThreadIncarnation
     wire_root: str
     owner: ProcessIdentity
@@ -440,18 +449,20 @@ class CoordinationChangedUpdate(AgentCommsUpdate, ToolResult):
     thinking_level: str | None
     title: str
     context_usage: ContextReading
+    declared_model: ThreadModel
+    connection: ThreadConnection
 
     @property
     def status_label(self) -> str:
-        return " · ".join((self.model, *self.context_usage.label_parts()))
+        return " · ".join(
+            (self.connection.running_model.picker_label(), *self.context_usage.label_parts()))
 
-    @property
-    def persistence(self) -> str:
-        return "shared on-disk wire"
-
-    @property
-    def transport(self) -> str:
-        return "per-session stdio ACP"
+    def connection_lines(self) -> tuple[str, ...]:
+        """The Coordination panel's details: what runs the thread, then its context use."""
+        return (
+            *self.connection.connection_lines(self.worktree),
+            f"Context: {' · '.join(self.context_usage.label_parts()) or 'not reported'}",
+        )
 
 
 @dataclass(frozen=True)

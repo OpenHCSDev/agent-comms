@@ -39,8 +39,9 @@ from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 from agent_comms.registry.thread_model import CatalogSelection
-from agent_comms.registry.threads import ChosenModel, NextTurnConfiguration, Thread
+from agent_comms.registry.threads import ChosenModel, ModelChoice, NextTurnConfiguration, Thread
 from agent_comms.transport.runtime_server import RuntimeServer
+from agent_comms.transport.tool_caller import HumanCaller
 
 
 class SessionConfigOptions(
@@ -174,12 +175,14 @@ class SessionConfigOptions(
             self.comms.threads.set_thread_configuration, thread, change,
         ))
 
-    async def switch_to_cli_inbox(self, thread: Thread) -> None:
-        """Switch this running native Pi thread onto a CLI inbox, then close its own runtime."""
-        await CoordinationWork.run_worker(partial(
-            self.comms.threads.switch_to_cli_inbox, thread.name, stop_owner=False,
+    async def pick_model(self, thread: Thread, choice: ModelChoice) -> None:
+        """The owner's pick in its ACP session takes Core's one path, as comms_model and
+        Configure do; a thread that left this runtime for a CLI inbox closes it after replying."""
+        picked = await CoordinationWork.run_worker(partial(
+            choice.apply_for, HumanCaller(), self.comms.threads.for_running_owner(), thread,
+            NextTurnConfiguration(model=choice),
         ))
-        self.runtime.background(self._retire_after_switch())
+        picked.left_native_runtime(lambda: self.runtime.background(self._retire_after_switch()))
 
     async def _retire_after_switch(self) -> None:
         await asyncio.sleep(0)
