@@ -10,7 +10,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO, ClassVar, Literal, Self
 
-from pydantic import Field
 
 from agent_comms.cli_bridges.claude_protocol import (
     CLAUDE_RECORD,
@@ -50,7 +49,6 @@ class SubagentMeta(WireModel):
     starts the subagent, and writes again with `finished` once the subagent has answered."""
 
     description: str
-    tool_use: str = Field(alias='toolUseId')
     finished: bool = False
 
 

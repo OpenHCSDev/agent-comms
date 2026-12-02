@@ -1226,9 +1226,9 @@ def subagent_records(agent: str, answer: str) -> str:
                      "content": [{"type": "text", "text": answer}]}}))
 
 
-def subagent_meta(*, finished: bool, tool_use: str = "toolu_launch") -> str:
+def subagent_meta(*, finished: bool) -> str:
     return json.dumps({"agentType": "Explore", "description": "Find the fork owner",
-                       "toolUseId": tool_use, "requestShape": "background", "spawnDepth": 1,
+                       "toolUseId": "toolu_launch", "requestShape": "background", "spawnDepth": 1,
                        **({"finished": True} if finished else {})})
 
 
@@ -1260,19 +1260,22 @@ WAITING_NOTE = ("This agent stopped with background work of its own still runnin
                 " again if it does; the result below may be interim.")
 
 
-def session_stop_notice(tool_use: str, status: str, note: str = STOPPED_NOTE, *, after: float = 1) -> str:
-    """The task notification Claude Code queues into the session each time a background agent
-    ends a turn, written just after the agent's last transcript record."""
+def session_stop_notice(agent: str, status: str, note: str = STOPPED_NOTE, *, after: float = 1,
+                        tool_use: str = "toolu_resumed") -> str:
+    """The task notification Claude Code writes into the session each time a background agent
+    ends a turn, just after the agent's last transcript record, as the prompt it opens: its
+    task is the agent's id, and its tool call is whichever call last started or resumed the
+    agent (here a SendMessage resume, not the Agent call in the meta)."""
     stamp = datetime.fromtimestamp(time.time() + after, UTC).isoformat().replace("+00:00", "Z")
-    text = (f"<task-notification>\n<task-id>x</task-id>\n<tool-use-id>{tool_use}</tool-use-id>\n"
-            f"<output-file>/x.output</output-file>\n<status>{status}</status>\n"
-            f"<summary>Agent stopped</summary>\n<note>{note}</note>\n</task-notification>")
+    text = (f"<task-notification>\n<task-id>{agent}</task-id>\n<tool-use-id>{tool_use}</tool-use-id>\n"
+            f"<output-file>/tmp/tasks/{agent}.output</output-file>\n<status>{status}</status>\n"
+            f"<summary>Agent \"Find the fork owner\" stopped</summary>\n<note>{note}</note>\n"
+            "<result>Interim result.</result>\n</task-notification>")
     return json.dumps(
-        {"type": "attachment", "uuid": str(uuid.uuid4()), "timestamp": stamp,
-         "sessionId": "colleague-session", "isSidechain": False,
-         "attachment": {"type": "queued_command", "prompt": text,
-                        "commandMode": "task-notification",
-                        "origin": {"kind": "task-notification"}}}) + "\n"
+        {"parentUuid": str(uuid.uuid4()), "isSidechain": False, "promptId": str(uuid.uuid4()),
+         "type": "user", "uuid": str(uuid.uuid4()), "timestamp": stamp,
+         "sessionId": "colleague-session", "message": {"role": "user", "content": text},
+         "origin": {"kind": "task-notification", "producer": "session-task"}}) + "\n"
 
 
 async def until(condition) -> None:
@@ -1375,8 +1378,8 @@ def test_a_subagent_the_session_or_its_own_transcript_reports_stopped_never_beco
                               ("b9", subagent_calling("b9"))):
         (subagents / f"agent-{agent}.jsonl").write_text(transcript)
         (subagents / f"agent-{agent}.meta.json").write_text(
-            subagent_meta(finished=False, tool_use=f"toolu_{agent}"))
-    session.write_text(session_stop_notice("toolu_b7", "killed"))
+            subagent_meta(finished=False))
+    session.write_text(session_stop_notice("b7", "killed"))
 
     async def scenario() -> None:
         follow = asyncio.create_task(
@@ -1384,7 +1387,7 @@ def test_a_subagent_the_session_or_its_own_transcript_reports_stopped_never_beco
         try:
             await until(lambda: "claude-b9" in comms.registry)
             with session.open("a") as written:
-                written.write(session_stop_notice("toolu_b9", "stopped"))
+                written.write(session_stop_notice("b9", "stopped"))
             await until(lambda: isinstance(comms.registry.status("claude-b9"), ArchivedThreadStatus))
         finally:
             follow.cancel()
@@ -1481,9 +1484,9 @@ def test_a_subagent_waiting_on_its_own_background_work_works_until_a_notice_says
         subagent_task("c2", "Run the suites.") + subagent_answer("c2", "2026-12-02T01:00:03Z",
                                                              "The suites run; I'll read them."))
     # As Claude Code does it: the notice, then the meta written finished just after it.
-    session.write_text(session_stop_notice("toolu_c2", "completed", WAITING_NOTE, after=0))
+    session.write_text(session_stop_notice("c2", "completed", WAITING_NOTE, after=0))
     time.sleep(0.05)
-    (subagents / "agent-c2.meta.json").write_text(subagent_meta(finished=True, tool_use="toolu_c2"))
+    (subagents / "agent-c2.meta.json").write_text(subagent_meta(finished=True))
 
     async def scenario() -> None:
         follow = asyncio.create_task(
@@ -1492,7 +1495,7 @@ def test_a_subagent_waiting_on_its_own_background_work_works_until_a_notice_says
             await until(lambda: "claude-c2" in comms.registry
                         and comms.registry.status("claude-c2").is_receiving())
             with session.open("a") as written:
-                written.write(session_stop_notice("toolu_c2", "completed"))
+                written.write(session_stop_notice("c2", "completed"))
             await until(lambda: isinstance(comms.registry.status("claude-c2"), ArchivedThreadStatus))
         finally:
             follow.cancel()
@@ -1512,8 +1515,8 @@ def test_a_subagent_stopped_at_start_and_then_resumed_becomes_its_fork_again(sub
     transcript = subagents / "agent-c3.jsonl"
     transcript.write_text(subagent_task("c3", "Find it.") + subagent_answer(
         "c3", "2026-12-02T01:00:03Z", "Found it."))
-    (subagents / "agent-c3.meta.json").write_text(subagent_meta(finished=True, tool_use="toolu_c3"))
-    session.write_text(session_stop_notice("toolu_c3", "completed"))
+    (subagents / "agent-c3.meta.json").write_text(subagent_meta(finished=True))
+    session.write_text(session_stop_notice("c3", "completed"))
 
     async def scenario() -> None:
         follow = asyncio.create_task(
@@ -1522,7 +1525,7 @@ def test_a_subagent_stopped_at_start_and_then_resumed_becomes_its_fork_again(sub
             await asyncio.sleep(1)
             assert "claude-c3" not in comms.registry
             (subagents / "agent-c3.meta.json").write_text(
-                subagent_meta(finished=False, tool_use="toolu_c3"))
+                subagent_meta(finished=False))
             await asyncio.sleep(1)
             stamp = datetime.fromtimestamp(time.time() + 5, UTC).isoformat().replace("+00:00", "Z")
             with transcript.open("a") as written:

@@ -616,11 +616,12 @@ class TimedWords:
 
 @dataclass(frozen=True)
 class SubagentNotice(ABC):
-    """Claude Code's report, in the parent session's transcript, on the background agent its
-    Agent call ``tool_use`` started, at ``at``. The agent can be resumed after any notice, so
-    a notice speaks only for the run before its meta is written again."""
+    """Claude Code's report, in the parent session's transcript, on its background task
+    ``task``, at ``at``. A subagent's task is its agent id, the same across every resume; the
+    notice's tool call is whichever call last started or resumed it, so it names no agent. The
+    agent can be resumed after any notice, so a notice speaks only for the run before it."""
 
-    tool_use: str
+    task: str
     at: float
 
     @abstractmethod
@@ -1177,8 +1178,8 @@ class TaskEnvelope(WireModel, ABC):
             # A transcript replays its window on every re-arm, so raising here would stop the
             # session's chat and activity for good over one record.
             return ForeignTaskNotification(text=text)
-        if (tool_use := root.find('tool-use-id')) is not None:
-            return AgentTaskNotification.of(''.join(tool_use.itertext()), root.findtext('note', ''))
+        if root.find('tool-use-id') is not None:
+            return AgentTaskNotification.of(root.findtext('task-id', ''), root.findtext('note', ''))
         event = root.find('event')
         if event is None:
             return ForeignTaskNotification(text=text)
@@ -1203,25 +1204,24 @@ class ForeignTaskNotification(TaskEnvelope):
 
 class AgentTaskNotification(TaskEnvelope):
     """Claude Code telling the session that one of its background tasks ended its turn, named
-    by the tool call that started it. It fires each time; it shows nothing live. Its status is
-    "completed" whether the task finished or only waits on work of its own, so its note says
-    which."""
+    by its task id. It fires each time; it shows nothing live. Its status is "completed"
+    whether the task finished or only waits on work of its own, so its note says which."""
 
-    tool_use: str
+    task: str
 
     @classmethod
-    def of(cls, tool_use: str, note: str) -> AgentTaskNotification:
+    def of(cls, task: str, note: str) -> AgentTaskNotification:
         """The member the note names; the boundary decides it once."""
         if AgentWaitingNotification.NOTE in note:
-            return AgentWaitingNotification(tool_use=tool_use)
-        return AgentStoppedNotification(tool_use=tool_use)
+            return AgentWaitingNotification(task=task)
+        return AgentStoppedNotification(task=task)
 
 
 class AgentStoppedNotification(AgentTaskNotification):
     """The task stopped with nothing of its own still running."""
 
     def notices(self, at: float) -> tuple[SubagentNotice, ...]:
-        return (SubagentStop(self.tool_use, at),)
+        return (SubagentStop(self.task, at),)
 
 
 class AgentWaitingNotification(AgentTaskNotification):
@@ -1232,7 +1232,7 @@ class AgentWaitingNotification(AgentTaskNotification):
     """What Claude Code's note on such a notification says."""
 
     def notices(self, at: float) -> tuple[SubagentNotice, ...]:
-        return (SubagentWaiting(self.tool_use, at),)
+        return (SubagentWaiting(self.task, at),)
 
 
 @dataclass(frozen=True)
