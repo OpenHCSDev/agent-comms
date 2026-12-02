@@ -8,7 +8,7 @@ import pytest
 from agent_comms.comms import Comms, wire
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.channel_targets import ThreadTarget
-from agent_comms.messaging.historical_views import (
+from agent_comms.messaging.history_source import (
     HistoricalDisplay,
     HistoricalSelection,
     HistorySource,
@@ -51,7 +51,8 @@ class ArchivedReaders:
         return HistoricalSelection(HistoricalDisplay(self.source, basis))
 
     def paint(self, name: str) -> None:
-        self.selection(name).displayed.acknowledge(self.live.bus.history, self.live.registry)
+        self.selection(name).displayed.acknowledge(
+            self.live.bus.history.sources(), self.live.registry)
 
     def live_page(self, name: str) -> MessagePage:
         """Read only this physical bus, not the integrated archive's nonempty page."""

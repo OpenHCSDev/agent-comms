@@ -13,6 +13,7 @@ from dataclasses import (
 from typing import ClassVar
 
 from agent_comms.messaging.bus import BusReader
+from agent_comms.messaging.history_source import HistoricalMessage
 from agent_comms.messaging.messages import Message, MessageKind
 from agent_comms.messaging.page_traversal import OlderTraversal, PageCursor, PageTraversal
 from agent_comms.messaging.read_basis import (
@@ -30,10 +31,13 @@ class MessagePage(ToolResult):
     """A bounded, ascending page from the durable message log, and the reply a UI's page
     request returns, in process or through the connector.
 
-    Cursors are exclusive message sequence numbers. Page size counts messages.
+    Cursors are exclusive message sequence numbers. Page size counts messages. A message
+    an attached history recorded crosses as itself, so a remote reader keeps its source
+    and order; it is listed first because a union encodes a value as the first member
+    it is an instance of, and a recorded message is also a Message.
     """
 
-    messages: tuple[Message, ...]
+    messages: tuple[HistoricalMessage | Message, ...]
     has_older: bool
     has_newer: bool
     selection: SelectedDisplay

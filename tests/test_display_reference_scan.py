@@ -8,7 +8,7 @@ from agent_comms.messaging.display_references import (
     CurrentDisplayReferences,
     DisplayReferences,
 )
-from agent_comms.messaging.historical_views import HistorySource
+from agent_comms.messaging.history_source import HistorySource
 from agent_comms.messaging.messages import InfoKind, Message, PublicRecord
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation

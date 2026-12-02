@@ -22,11 +22,13 @@ from agent_comms.messaging.bus import Bus, PublicRecord
 from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
 from agent_comms.messaging.historical_views import (
     AllHistoricalSenders,
+    HistoryArchive,
+    NamedHistoricalSender,
+)
+from agent_comms.messaging.history_source import (
     HistoricalMessage,
     HistoricalSelection,
-    HistoryArchive,
     HistorySource,
-    NamedHistoricalSender,
 )
 from agent_comms.messaging.message_page import (
     MessagePageRequest,
@@ -59,6 +61,8 @@ from agent_comms.transcript.transcripts import (
     TranscriptReadIdentity,
 )
 from agent_comms.transport.tools.reads import TranscriptPageRead
+from agent_comms.transport.tools.sidebar import CommsConversationPageTool
+from agent_comms.ui_model.observation import CoreReadOperation
 from test_locked_store import process
 from test_transcript_pages import shared_page
 
@@ -178,6 +182,30 @@ def test_sparse_historical_ack_does_not_ack_live(migrated):
                 displayed=replace(page.selection.displayed.displayed, viewer_created_at=-9.0),
             ))), worktree=Checkout(live.root),
         )
+
+
+@pytest.mark.parametrize("conversation", [CommandTarget.named("#team"), ThreadTarget("alice")])
+async def test_a_page_with_attached_history_crosses_the_child_as_itself(migrated, conversation):
+    """On 2026-12-02 an observation child's conversation page holding attached history
+    crossed as plain live messages: the live and historical seq 1 decoded as the same live
+    message, and the reply was refused as a page out of source order."""
+    _, _, live, _ = migrated
+    request = CoreReadOperation(str(live.root), CommsConversationPageTool(
+        conversation=conversation, project=Checkout(live.root)))
+    page = request.read(live)
+    answer = request.answered_value(page)
+    sent = FieldCodec.parse(FieldCodec.compact(answer.wire))
+    received = await replace(answer, wire=sent).settled(request, live)
+    assert len({message.seq for message in page.messages}) < len(page.messages)
+    parts = zip(received.source_pages, page.source_pages, strict=True)
+    for got, painted in ((received, page), *parts):
+        assert [m.view_order for m in got.messages] == [m.view_order for m in painted.messages]
+        assert got.messages == tuple(
+            m if isinstance(m, HistoricalMessage) else Message.from_message(m)
+            for m in painted.messages)
+    recorded = [m for m in received.messages if isinstance(m, HistoricalMessage)]
+    assert recorded and all(m.role == m.role.as_historical() for m in recorded)
+    assert received.selection == page.selection
 
 
 @pytest.mark.parametrize("conversation", ["channel", "dm"])

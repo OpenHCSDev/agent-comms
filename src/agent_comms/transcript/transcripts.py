@@ -61,7 +61,7 @@ from agent_comms.execution.turn_lease import TurnLeaseFence, TurnState
 from agent_comms.input_disposition import InputDispositions
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_publication import Delivered
-from agent_comms.messaging.historical_views import HistorySource
+from agent_comms.messaging.history_source import HistorySource
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.message_notification import (
     MessageNotification,
