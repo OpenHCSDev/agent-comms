@@ -88,17 +88,17 @@ class SubagentAnswered(RuntimeUpdate):
 @dataclass
 class SubagentNotices(RecentClaudeWindow):
     """What Claude Code reports on the session's background agents in the session's own
-    transcript, the newest notice per Agent call: read from the session's recent window, then
+    transcript, the newest notice per task: read from the session's recent window, then
     as the transcript grows. Only lines naming a tool call are decoded."""
 
     source: Path
     notices: dict[str, SubagentNotice] = field(default_factory=dict)
     read_to: int = -1
 
-    def latest_since(self, tool_use: str, since: float) -> SubagentNotice | NoSubagentNotice:
-        """The newest notice on the agent ``tool_use`` started, if it came after ``since``."""
+    def latest_since(self, task: str, since: float) -> SubagentNotice | NoSubagentNotice:
+        """The newest notice on background task ``task``, if it came after ``since``."""
         self.read()
-        latest = self.notices.get(tool_use, NoSubagentNotice())
+        latest = self.notices.get(task, NoSubagentNotice())
         return latest if latest.at >= since else NoSubagentNotice()
 
     def read(self) -> None:
@@ -108,8 +108,8 @@ class SubagentNotices(RecentClaudeWindow):
             for offset, raw in self.complete_lines(stream, start, end):
                 if self.NAMES_A_CALL in raw:
                     for notice in self.decode_line(raw, offset).subagent_notices():
-                        self.notices[notice.tool_use] = max(
-                            (notice, self.notices.get(notice.tool_use, NoSubagentNotice())),
+                        self.notices[notice.task] = max(
+                            (notice, self.notices.get(notice.task, NoSubagentNotice())),
                             key=lambda kept: kept.at)
             self.read_to = stream.tell()
 
@@ -187,7 +187,7 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
         unfinished meta and a next record owed. A subagent killed, failed or interrupted with
         the session keeps an unfinished meta, and a notice or its transcript stops it."""
         meta = self.meta()
-        return self.session_notices.latest_since(meta.tool_use, self.last_written()).working(
+        return self.session_notices.latest_since(self.agent, self.last_written()).working(
             meta.finished, self.owes)
 
     def record_updates(self, record: ClaudeRecord, state: ClaudeSession, offset: int,
