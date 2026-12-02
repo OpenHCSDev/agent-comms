@@ -523,7 +523,7 @@ class ThreadTarget(NamedTarget):
     ) -> tuple[NamedTarget, Message, list[str]]:
         target = self.selected_name(snapshot)
         recipient = snapshot.require(target)
-        snapshot.status(target).require_visible()
+        recipient.require_reachable(snapshot.status(target))
         if target == sender and message.type.is_conversation_message():
             raise RelationViolationError("A thread cannot message itself.")
         message, names = recipient.role.initial_delivery(message, target)

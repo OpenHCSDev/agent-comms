@@ -837,6 +837,10 @@ class Thread(
     def require_heads_children(self) -> None:
         """An independent thread can head children of its own."""
 
+    def require_reachable(self, status: ThreadStatus) -> None:
+        """A direct message reaches this thread only while it is visible."""
+        status.require_visible()
+
     def nested_in(self, present: Container[str]) -> bool:
         """Whether a thread listed in ``present`` draws this one in its branch. A child whose
         parents are all gone (archived, forgotten, renamed away) stays at the top, never
@@ -1477,6 +1481,13 @@ class ForkThread(NoChannelInbox, SubagentThread, declared_name="fork_execution")
     def own_channels(self) -> tuple[str, ...]:
         """A fork is terminal: it talks in its parent's own channel and has none of its own."""
         return ()
+
+    def require_reachable(self, status: ThreadStatus) -> None:
+        """A fork is archived once its subagent finished: Claude Code can no longer pass
+        anything to it, and its parent session is who can act on the message."""
+        status.require_visible(
+            f"{self.name} is a Claude Code subagent of {self.teammate()} and it has finished,"
+            f" so it takes no more input. Message {self.teammate()}.")
 
     @classmethod
     def child_of(cls, parent: Thread, child: Thread) -> Thread:

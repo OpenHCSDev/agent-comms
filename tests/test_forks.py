@@ -1416,6 +1416,15 @@ def test_a_subagent_fork_is_terminal_in_its_parents_channel(fork_bus):
     assert "claude-b4" not in comms.registry
 
 
+def test_a_message_to_a_finished_subagent_fork_is_refused_naming_its_parent(fork_bus):
+    comms = fork_bus[0]
+    fork = ForkCaller("claude-c1")
+    fork.started(comms, "colleague", ModelWaitPhase())
+    fork.answered(comms)
+    with pytest.raises(ValueError, match="has finished, so it takes no more input. Message colleague"):
+        comms.messaging.send("worker", "claude-c1", "Are you done?")
+
+
 def test_a_post_to_a_threads_own_channel_reaches_that_threads_inbox(fork_bus):
     comms = fork_bus[0]
     sent = comms.messaging.send("worker", "##colleague", "Balls").message
