@@ -19,7 +19,7 @@ from agent_comms.cli_bridges.claude_transcript import FollowsClaudeTranscript, S
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.messaging.watched import Watched
-from agent_comms.storage.native_changes import ChangeSource, DirectorySource, FileSource, SourceChanges
+from agent_comms.storage.native_changes import ChangeSource, FileSource, SourceChanges, WrittenFilesSource
 from agent_comms.transcript.transcript_publication import PublishesToBus
 from agent_comms.transport.tool_caller import ForkCaller
 from agent_comms_hooks import SubagentId
@@ -70,8 +70,9 @@ class FollowedSubagent(FollowsClaudeTranscript, PublishesToBus):
 @dataclass
 class SubagentDirectory:
     """Where a bound Claude session's subagents appear. A subagent is followed once, from the
-    first sight of its meta file, whether that is the directory's state when the bridge starts
-    or a file created while it runs."""
+    first sight of its written meta file, whether that is the directory's state when the bridge
+    starts or a file written while it runs. Only completed writes wake it, so a running
+    subagent appending to its transcript costs this directory nothing."""
 
     comms: Comms
     parent: str
@@ -95,20 +96,18 @@ class SubagentDirectory:
         return (path for path in changes.events if path.match(self.PATTERN))
 
     def appeared(self, metas: Iterable[Path]) -> tuple[FollowedSubagent, ...]:
-        """Working subagents not yet followed. A meta file created but not yet written is not
-        read: the write that fills it wakes the directory again."""
+        """Working subagents not yet followed."""
         found = tuple(
             FollowedSubagent(self.comms, self.parent,
                              meta.with_name(meta.name.removesuffix('.meta.json') + '.jsonl'))
-            for meta in metas
-            if meta not in self.followed and meta.is_file() and meta.stat().st_size)
+            for meta in metas if meta not in self.followed)
         working = tuple(subagent for subagent in found if subagent.follows())
         self.followed.update(subagent.meta_path for subagent in found)
         return working
 
     async def follow(self) -> None:
         async with (asyncio.TaskGroup() as tasks,
-                    aclosing(Watched.watch_sources(DirectorySource(self.directory))) as changes):
+                    aclosing(Watched.watch_sources(WrittenFilesSource(self.directory))) as changes):
             await anext(changes)
             metas: Iterable[Path] = self.every_meta()
             while True:

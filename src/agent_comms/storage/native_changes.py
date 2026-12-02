@@ -174,6 +174,8 @@ class FileLifetimeSource(FileSource):
 
 
 class DirectorySource(ChangeSource):
+    entry_events: ClassVar[int] = _MASK
+
     @property
     def directory(self) -> Path:
         return self.path
@@ -182,8 +184,16 @@ class DirectorySource(ChangeSource):
         return path == self.path or path.parent == self.path
 
     def _native_watches_step(self, directory) -> Iterable[NativeWatch]:
-        mask = _MASK if directory == self.path else _ENTRIES | _SELF
+        mask = self.entry_events if directory == self.path else _ENTRIES | _SELF
         yield DirectoryWatch.observed(directory, mask)
+
+
+class WrittenFilesSource(DirectorySource):
+    """A directory's files as each is completely written: closed after writing, or moved in
+    whole. A file still being created, or appended to by a writer that keeps it open, does
+    not wake its reader."""
+
+    entry_events = _CLOSE_WRITE | _MOVED_TO | _SELF
 
 
 @dataclass(frozen=True)
