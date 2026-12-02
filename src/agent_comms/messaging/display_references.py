@@ -208,6 +208,10 @@ class MessageHistory:
         """The names a body recorded here links through; a live message uses the current ones."""
         return context
 
+    def attached(self) -> tuple[MessageHistory, ...]:
+        """The attached source a page lists once for its messages recorded here; none if live."""
+        return ()
+
 
 class NoHistorySource(MessageHistory):
     """A live message: no snapshot recorded it."""

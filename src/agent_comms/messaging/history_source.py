@@ -7,11 +7,12 @@ message pages and reads none.
 from __future__ import annotations
 
 import shutil
-from collections.abc import Collection, Iterator, Sequence
+from abc import ABC, abstractmethod
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
-from typing import Self
+from typing import Annotated, Self
 
 from agent_comms.coordination.errors import DMScopeChanged, HistoricalSourceChanged
 from agent_comms.execution.host_platform import HostPlatform
@@ -36,7 +37,13 @@ from agent_comms.messaging.page_traversal import HistoryCursor, HistorySourceKey
 from agent_comms.messaging.read_basis import DisplayBasis, SelectedDisplay, SourceDisplayIdentity
 from agent_comms.messaging.read_ledger import ReadLedger
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
-from agent_comms.nominal.field_codec import FieldCodec, TaggedRecordMember
+from agent_comms.nominal.field_codec import (
+    FieldCodec,
+    FieldRepresentation,
+    JsonValue,
+    MalformedRecord,
+    TaggedRecordMember,
+)
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.registration import Registration
@@ -88,8 +95,54 @@ class HistoricalDisplay:
         self.source.acknowledge(self.displayed)
 
 
+class RecordedSource(ABC):
+    """The history a recorded message names: the attached source itself or, as a message
+    page's wire carries it, the key that page lists the source under."""
+
+    __slots__ = ()
+    key: HistorySourceKey
+
+    @abstractmethod
+    def bound_message(
+        self, message: HistoricalMessage, sources: Mapping[HistorySourceKey, MessageHistory],
+    ) -> HistoricalMessage:
+        """The message holding the attached source this names, from its page's sources."""
+
+
 @dataclass(frozen=True, slots=True)
-class HistorySource(MessageHistory, HistoryReferenceSource):
+class ListedSource(RecordedSource):
+    """A source named by key on a page's wire. The page that lists it completes it as its
+    messages are built, so no message on a page keeps one."""
+
+    key: HistorySourceKey
+
+    def bound_message(
+        self, message: HistoricalMessage, sources: Mapping[HistorySourceKey, MessageHistory],
+    ) -> HistoricalMessage:
+        if self.key not in sources:
+            raise MalformedRecord(f"The page lists no history source {self.key}")
+        return replace(message, source=sources[self.key])
+
+
+class SourceKeyForm(FieldRepresentation[RecordedSource]):
+    """A recorded message's source crosses as its key: the page carries each source, with
+    its registry snapshot, once, so a message's record does not grow with that registry."""
+
+    @classmethod
+    def encode(cls, value: RecordedSource) -> object:
+        return FieldCodec.encode(value.key, HistorySourceKey)
+
+    @classmethod
+    def decode(cls, value: object) -> RecordedSource:
+        return ListedSource(FieldCodec.decode(HistorySourceKey, value))
+
+    @classmethod
+    def schema(cls) -> dict[str, JsonValue]:
+        return FieldCodec.value_schema(HistorySourceKey)
+
+
+@dataclass(frozen=True, slots=True)
+class HistorySource(MessageHistory, HistoryReferenceSource, RecordedSource):
     """An immutable bus/registry snapshot attached by the destination MessageBus."""
 
     root: str
@@ -102,6 +155,14 @@ class HistorySource(MessageHistory, HistoryReferenceSource):
 
     def references_from(self, context: ReferenceContext) -> ReferenceContext:
         return context.for_history(self)
+
+    def attached(self) -> tuple[HistorySource, ...]:
+        return (self,)
+
+    def bound_message(
+        self, message: HistoricalMessage, sources: Mapping[HistorySourceKey, MessageHistory],
+    ) -> HistoricalMessage:
+        return message
 
     def selection(self, displayed: DisplayBasis) -> HistoricalSelection:
         return HistoricalSelection(HistoricalDisplay(self, displayed))
@@ -227,7 +288,7 @@ class HistorySource(MessageHistory, HistoryReferenceSource):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HistoricalMessage(CarriesEnvelope):
-    source: HistorySource
+    source: Annotated[RecordedSource, SourceKeyForm]
     source_order: int
     sender_created_at: CreationTime | None
     target_created_at: CreationTime | None
@@ -260,6 +321,13 @@ class HistoricalMessage(CarriesEnvelope):
         """A recorded message answers with its role's historical form, however it was built."""
         super().__post_init__()
         object.__setattr__(self, "role", self.role.as_historical())
+
+    def with_page_sources(self, sources: Mapping[HistorySourceKey, MessageHistory]) -> Self:
+        return self.source.bound_message(self, sources)
+
+    def live_references(self) -> tuple[MessageReference, ...]:
+        """The live bus holds no message an attached history recorded, nor its files."""
+        return ()
 
     @property
     def history_source(self) -> HistorySource:

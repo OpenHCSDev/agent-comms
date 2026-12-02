@@ -205,7 +205,29 @@ async def test_a_page_with_attached_history_crosses_the_child_as_itself(migrated
             for m in painted.messages)
     recorded = [m for m in received.messages if isinstance(m, HistoricalMessage)]
     assert recorded and all(m.role == m.role.as_historical() for m in recorded)
+    assert all(m.live_references() == () for m in recorded)
+    assert received.history_sources == page.history_sources and len(page.history_sources) == 2
     assert received.selection == page.selection
+
+
+def recorded_record(root, threads):
+    """The wire record of the one message an attached source with this many threads recorded."""
+    old = wire(root / "old")
+    for n in range(threads):
+        old.registry.declare(NativeThread(
+            f"peer{n}", frozenset({"team"}), Checkout(old.root), created_at=10.0 + n))
+    old.messaging.send("peer0", "#team", "recorded")
+    live = wire(root / "live")
+    live.views.attach_history(old.root)
+    page = live.views.channel_display_page("#team")
+    return FieldCodec.compact(FieldCodec.encode(page)["messages"][0])
+
+
+def test_a_recorded_message_record_does_not_grow_with_its_source_registry(tmp_path):
+    """The page lists each source and its registry snapshot once; a message names it by key.
+    Carried per message, the snapshot made every record about 175 bytes longer per thread."""
+    one, fifty = recorded_record(tmp_path / "a", 1), recorded_record(tmp_path / "b", 50)
+    assert abs(len(fifty) - len(one)) < 32, (len(one), len(fifty))
 
 
 @pytest.mark.parametrize("conversation", ["channel", "dm"])
