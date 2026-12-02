@@ -244,7 +244,7 @@ class PushedTranscript(ReceivesWatchReports, TranscriptConfirmsDelivery, ClaudeJ
     active_decoder: ActiveWatchDecoder = field(default_factory=ActiveWatchDecoder)
 
     delivery_kind: ClassVar[type[RemoteWatchHistory]] = RemoteWatchHistory
-    incoming_frame: ClassVar[type[ClaudeMonitorFrame]] = ClaudeMonitorFrame
+    frame_type: ClassVar[type[ClaudeMonitorFrame]] = ClaudeMonitorFrame
 
     def exported(self, path: str) -> tuple[MonitorReadFile, ...]:
         """The file is on the session's machine, wherever its client keeps exports: its name

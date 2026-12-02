@@ -1320,7 +1320,9 @@ def test_a_background_subagents_transcript_starts_publishes_and_retires_its_fork
                 await bridge
 
     asyncio.run(scenario())
-    assert not comms.bus.bus.latest_addressed(frozenset({"claude-b1"}), frozenset({"colleague"}))
+    # Its answer is recorded, as Claude Code handed it over; no report says its work is missing.
+    assert [message.body for message in comms.bus.bus.latest_addressed(
+        frozenset({"claude-b1"}), frozenset({"colleague"}))] == ["The owner is ForkCaller."]
 
 
 def test_a_fork_whose_subagent_finished_unfollowed_is_archived_when_the_bridge_starts(
@@ -1383,6 +1385,79 @@ def test_a_subagent_the_session_or_its_own_transcript_reports_stopped_never_beco
 
     asyncio.run(scenario())
     assert "claude-b7" not in comms.registry and "claude-b8" not in comms.registry
+
+
+def subagent_line(agent: str, stamp: str, **record) -> str:
+    return json.dumps({"uuid": str(uuid.uuid4()), "timestamp": stamp, "sessionId": "colleague-session",
+                       "isSidechain": True, "agentId": agent, **record}) + "\n"
+
+
+def subagent_task(agent: str, task: str) -> str:
+    """The prompt Claude Code opens a subagent's transcript with: the task its session gave."""
+    return subagent_line(agent, "2026-12-02T01:00:00Z", type="user", promptId=f"{agent}-task",
+                         message={"role": "user", "content": task})
+
+
+def session_message(agent: str, stamp: str, text: str) -> str:
+    """What the session sent the running subagent with SendMessage, queued into its turn."""
+    return subagent_line(agent, stamp, type="attachment", attachment={
+        "type": "queued_command", "prompt": text, "origin": {"kind": "coordinator"}})
+
+
+def subagent_answer(agent: str, stamp: str, answer: str) -> str:
+    return subagent_line(agent, stamp, type="assistant", message={
+        "role": "assistant", "stop_reason": "end_turn", "content": [{"type": "text", "text": answer}]})
+
+
+def conversation(comms: Comms, *names: str) -> list[tuple[str, str, str]]:
+    return [(record.sender, record.target, record.body) for record in comms.bus.bus.since(0, 500)
+            if {record.sender, record.target} <= set(names)]
+
+
+def test_what_a_session_and_its_subagent_passed_each_other_is_recorded_once(subagent_bridge, tmp_path):
+    """Claude Code passes a subagent its task and later messages and hands its answer back;
+    Core records each once, where the fork and its session talk, with no inbox holding it. A
+    message forwarded as a lane message asked is that message, never a second record, and a
+    follower reading the same transcript again records nothing new."""
+    comms = subagent_bridge.comms
+    session = tmp_path / "colleague-session.jsonl"
+    session.write_text("")
+    subagents = session.with_suffix("") / "subagents"
+    subagents.mkdir(parents=True)
+    transcript = subagents / "agent-b2.jsonl"
+    transcript.write_text(subagent_task("b2", "Find the fork owner.") + subagent_calling("b2"))
+    (subagents / "agent-b2.meta.json").write_text(subagent_meta(finished=False))
+    task = ("colleague", "claude-b2", "Find the fork owner.")
+
+    async def scenario() -> None:
+        for restarted in range(2):
+            followed = asyncio.create_task(
+                SubagentDirectory.of_session(comms, "colleague", session).follow())
+            try:
+                await until(lambda: task in conversation(comms, "colleague", "claude-b2"))
+                if restarted:
+                    lane = comms.messaging.send("worker", "claude-b2", "Check the hook path too.").message
+                    with transcript.open("a") as written:
+                        written.write(session_message("b2", "2026-12-02T01:00:05Z", "Also read registry.py."))
+                        written.write(session_message(
+                            "b2", "2026-12-02T01:00:06Z",
+                            f"Forwarded {lane.reference.name}\nCheck the hook path too."))
+                        written.write(subagent_answer("b2", "2026-12-02T01:00:09Z", "ForkCaller owns it."))
+                    (subagents / "agent-b2.meta.json").write_text(subagent_meta(finished=True))
+                    await until(lambda: isinstance(comms.registry.status("claude-b2"), ArchivedThreadStatus))
+            finally:
+                followed.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await followed
+
+    asyncio.run(scenario())
+    assert conversation(comms, "colleague", "claude-b2", "worker") == [
+        task,
+        ("worker", "claude-b2", "Check the hook path too."),
+        ("colleague", "claude-b2", "Also read registry.py."),
+        ("claude-b2", "colleague", "ForkCaller owns it."),
+    ]
+    assert not comms.bus.inbox_at("colleague", comms.registry.snapshot()).page.messages
 
 
 def presented(comms: Comms, name: str) -> ThreadPresentation:

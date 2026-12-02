@@ -250,12 +250,22 @@ class ThreadOutput(activity.ThreadOutput):
 
 
 @dataclass
-class ReplyingThreadOutput(ThreadOutput):
+class MessagingOutput(ThreadOutput):
+    """An output that also writes messages: replies, or what a harness passed between threads."""
+
+    messaging: Messaging = field(kw_only=True)
+
+    @classmethod
+    def for_comms(cls, transcript: ExternalTranscript, comms: Comms) -> Self:
+        return cls(transcript, comms.agents, messaging=comms.messaging)
+
+
+@dataclass
+class ReplyingThreadOutput(MessagingOutput):
     """What a session says replies to the deliveries of its turn: its last finished assistant
     item to all of them, and every earlier one, as soon as it is finished, to the senders who
     hear each reply (`ThreadRole.hears_each_reply`: a person)."""
 
-    messaging: Messaging = field(kw_only=True)
     pending: dict[TurnItem, FinishedItem] = field(default_factory=dict)
     # Sent is sent: staging shares this one map, so a refused batch never sends a reply again.
     sent: dict[tuple[TurnItem, str], tuple[MessageReference, ...]] = field(default_factory=dict)
@@ -269,11 +279,6 @@ class ReplyingThreadOutput(ThreadOutput):
         for sent in tuple(self.sent):
             if sent[0] not in self.pending:
                 del self.sent[sent]
-
-    @classmethod
-    def for_comms(cls, transcript: ExternalTranscript, comms: Comms) -> Self:
-        """Every live external endpoint follows the delivered message's reply policy."""
-        return cls(transcript, comms.agents, messaging=comms.messaging)
 
     def flush_before(self, key: TurnItem) -> None:
         """A later item makes each held assistant item no longer its turn's last: it is said

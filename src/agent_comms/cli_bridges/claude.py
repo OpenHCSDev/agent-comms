@@ -28,7 +28,7 @@ class ClaudeBridge(FollowsClaudeTranscript, ClaudeHistory, LineMonitorBridge):
     the delivery attempt was stored under.
     """
 
-    incoming_frame = ClaudeMonitorFrame
+    frame_type = ClaudeMonitorFrame
     window_bytes = ClaudeMonitorFrame.BATCH_CHARS * 2
     state_directory = Path('.local/state/claude-comms-inbox')
     goal_harness = ClaudeGoalHarness

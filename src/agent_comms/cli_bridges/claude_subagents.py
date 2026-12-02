@@ -9,17 +9,21 @@ as that fork's, and it is archived once its meta reports it finished.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import AsyncIterator, Iterable, Iterator
 from contextlib import aclosing
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
+from typing import ClassVar
 
+from agent_comms.cli_bridges.claude_protocol import ClaudeRecord, ClaudeSession, TimedWords
 from agent_comms.cli_bridges.claude_transcript import (
     FollowsClaudeTranscript,
     RecentClaudeWindow,
     SubagentMeta,
 )
+from agent_comms.cli_bridges.runtime_updates import MessagingOutput, RuntimeUpdate, ThreadOutput
+from agent_comms.cli_bridges.shared import PassedOnFrame
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.messaging.watched import Watched
@@ -27,6 +31,49 @@ from agent_comms.storage.native_changes import ChangeSource, FileSource, SourceC
 from agent_comms.transcript.transcript_publication import PublishesToBus
 from agent_comms.transport.tool_caller import ForkCaller
 from agent_comms_hooks import SubagentId
+
+
+@dataclass
+class SubagentOutput(MessagingOutput):
+    """Where a followed subagent's transcript lands: its fork's transcript, and, recorded where
+    the fork and its session talk, the words Claude Code passed between them."""
+
+    @property
+    def session(self) -> str:
+        return self.messaging.registry.require(self.activity_thread).teammate()
+
+    def record_from_session(self, words: TimedWords) -> None:
+        """What the session said to the fork. A copy of a message the session was shown for
+        the fork, forwarded as that message asked, is that message: it is not recorded again."""
+        fork = self.activity_thread
+        if any(message.target == fork for message in self.messaging.bus.bus.messages_for_references(
+                PassedOnFrame.forwarded(words.text))):
+            return
+        self.messaging.record_delivered(self.session, fork, words.text, words.at)
+
+    def record_answer(self, words: TimedWords) -> None:
+        """The fork's answer, which Claude Code already handed to its session."""
+        self.messaging.record_delivered(self.activity_thread, self.session, words.text, words.at)
+
+
+@dataclass(frozen=True)
+class SessionSaid(RuntimeUpdate):
+    """Words a subagent's transcript shows its session gave it: its task or a later message."""
+
+    words: TimedWords
+
+    def publish(self, output: SubagentOutput) -> None:
+        output.record_from_session(self.words)
+
+
+@dataclass(frozen=True)
+class SubagentAnswered(RuntimeUpdate):
+    """The answer a subagent's transcript ends with once it has stopped."""
+
+    words: TimedWords
+
+    def publish(self, output: SubagentOutput) -> None:
+        output.record_answer(self.words)
 
 
 @dataclass
@@ -74,6 +121,8 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
 
     source: Path
 
+    output_type: ClassVar[type[ThreadOutput]] = SubagentOutput
+
     @property
     def agent(self) -> SubagentId:
         return SubagentId.of_transcript(self.source)
@@ -115,6 +164,29 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
         meta = self.meta()
         return (not meta.finished and self.owes() and not self.session_stops.stopped_since(
             meta.tool_use, self.meta_path.stat().st_mtime))
+
+    def record_updates(self, record: ClaudeRecord, state: ClaudeSession, offset: int,
+                       raw: bytes) -> Iterator[RuntimeUpdate]:
+        yield from super().record_updates(record, state, offset, raw)
+        for words in record.parent_inputs():
+            yield SessionSaid(words)
+
+    async def transcript(self) -> AsyncIterator[RuntimeUpdate]:
+        """The fork's transcript, then the answer it stopped on, if it answered."""
+        async for update in super().transcript():
+            yield update
+        for words in await asyncio.to_thread(self.final_answer):
+            yield SubagentAnswered(words)
+
+    def final_answer(self) -> tuple[TimedWords, ...]:
+        """The answer of its newest deciding record, if that record answers: one interrupted, or
+        stopped while still owing a call, answered nothing."""
+        with self.source.open('rb') as stream:
+            for offset, raw in self.reverse_lines(stream, stream.seek(0, 2)):
+                record = self.decode_line(raw, offset)
+                if progress := record.subagent_progress():
+                    return () if any(step.owing() for step in progress) else record.answer()
+        return ()
 
     async def run(self) -> None:
         fork = ForkCaller(self.agent.fork)
@@ -166,16 +238,14 @@ class SubagentDirectory(ParentSession):
             self.following.discard(subagent.meta_path)
 
     async def take(self, tasks: asyncio.TaskGroup, metas: Iterable[Path]) -> None:
-        """Each working subagent is followed; one that stopped before anything followed it (a
-        bridge restarted, or a fork a hook joined) has its fork archived if it has one."""
-        found = self.subagents(metas)
-        working = tuple(subagent for subagent in found if subagent.follows())
-        for subagent in working:
-            self.following.add(subagent.meta_path)
-            tasks.create_task(self.followed(subagent))
-        await self.comms.bus.when_open(partial(
-            ForkCaller.answered_while_unfollowed, self.comms,
-            tuple(ForkCaller(subagent.agent.fork) for subagent in found if subagent not in working)))
+        """Each subagent that works, or whose fork still works though the subagent stopped
+        while nothing followed it (a bridge restarted, or a hook joined it), is followed: its
+        transcript is read up to its end, its answer recorded and its fork archived."""
+        for subagent in self.subagents(metas):
+            if subagent.follows() or await self.comms.bus.when_open(
+                    partial(ForkCaller(subagent.agent.fork).working, self.comms)):
+                self.following.add(subagent.meta_path)
+                tasks.create_task(self.followed(subagent))
 
     async def follow(self) -> None:
         async with (asyncio.TaskGroup() as tasks,
