@@ -9,6 +9,8 @@ as that fork's, and it is archived once its meta reports it finished.
 from __future__ import annotations
 
 import asyncio
+import json
+import math
 from collections.abc import AsyncIterator, Iterable, Iterator
 from contextlib import aclosing
 from dataclasses import dataclass, field
@@ -16,7 +18,13 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar
 
-from agent_comms.cli_bridges.claude_protocol import ClaudeRecord, ClaudeSession, TimedWords
+from agent_comms.cli_bridges.claude_protocol import (
+    ClaudeRecord,
+    ClaudeSession,
+    NoSubagentNotice,
+    SubagentNotice,
+    TimedWords,
+)
 from agent_comms.cli_bridges.claude_transcript import (
     FollowsClaudeTranscript,
     RecentClaudeWindow,
@@ -27,6 +35,7 @@ from agent_comms.cli_bridges.shared import PassedOnFrame
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.messaging.watched import Watched
+from agent_comms.nominal.field_codec import TimestampText
 from agent_comms.storage.native_changes import ChangeSource, FileSource, SourceChanges, WrittenFilesSource
 from agent_comms.transcript.transcript_publication import PublishesToBus
 from agent_comms.transport.tool_caller import ForkCaller
@@ -77,19 +86,20 @@ class SubagentAnswered(RuntimeUpdate):
 
 
 @dataclass
-class SubagentStops(RecentClaudeWindow):
-    """The stops Claude Code reports for the session's background agents in the session's own
-    transcript, newest per Agent call: read from the session's recent window, then as the
-    transcript grows. Only lines naming a tool call are decoded."""
+class SubagentNotices(RecentClaudeWindow):
+    """What Claude Code reports on the session's background agents in the session's own
+    transcript, the newest notice per Agent call: read from the session's recent window, then
+    as the transcript grows. Only lines naming a tool call are decoded."""
 
     source: Path
-    stops: dict[str, float] = field(default_factory=dict)
+    notices: dict[str, SubagentNotice] = field(default_factory=dict)
     read_to: int = -1
 
-    def stopped_since(self, tool_use: str, since: float) -> bool:
-        """Whether the agent ``tool_use`` started stopped after ``since``."""
+    def latest_since(self, tool_use: str, since: float) -> SubagentNotice | NoSubagentNotice:
+        """The newest notice on the agent ``tool_use`` started, if it came after ``since``."""
         self.read()
-        return tool_use in self.stops and self.stops[tool_use] >= since
+        latest = self.notices.get(tool_use, NoSubagentNotice())
+        return latest if latest.at >= since else NoSubagentNotice()
 
     def read(self) -> None:
         with self.source.open('rb') as stream:
@@ -97,8 +107,10 @@ class SubagentStops(RecentClaudeWindow):
             start = self.history_start(stream, end) if self.read_to < 0 else self.read_to
             for offset, raw in self.complete_lines(stream, start, end):
                 if self.NAMES_A_CALL in raw:
-                    for stop in self.decode_line(raw, offset).subagent_stops():
-                        self.stops[stop.tool_use] = max(stop.at, self.stops.get(stop.tool_use, stop.at))
+                    for notice in self.decode_line(raw, offset).subagent_notices():
+                        self.notices[notice.tool_use] = max(
+                            (notice, self.notices.get(notice.tool_use, NoSubagentNotice())),
+                            key=lambda kept: kept.at)
             self.read_to = stream.tell()
 
     NAMES_A_CALL = b'<tool-use-id>'
@@ -111,7 +123,7 @@ class ParentSession:
 
     comms: Comms
     parent: str
-    session_stops: SubagentStops
+    session_notices: SubagentNotices
 
 
 @dataclass
@@ -143,7 +155,7 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
 
     def change_sources(self) -> tuple[ChangeSource, ...]:
         return (*super().change_sources(), FileSource(self.meta_path),
-                FileSource(self.session_stops.source))
+                FileSource(self.session_notices.source))
 
     def owes(self) -> bool:
         """Whether its own transcript still owes its next record. One Claude Code has not yet
@@ -156,14 +168,27 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
                     return bool(progress.owing())
         return True
 
+    def last_written(self) -> float:
+        """When its own transcript was last written, by its newest timed record. Claude Code
+        writes the session's notice on a turn it ended just after that record, and writes the
+        meta after the notice, so the record, not the meta, orders a notice against the run."""
+        if not self.source.is_file():
+            return -math.inf
+        with self.source.open('rb') as stream:
+            for _, raw in self.reverse_lines(stream, stream.seek(0, 2)):
+                if (stamp := json.loads(raw).get('timestamp')) is not None:
+                    return TimestampText.from_text(stamp).at.timestamp()
+        return -math.inf
+
     def follows(self) -> bool:
-        """Working: its meta is not finished, its own transcript owes its next record, and the
-        session reports no stop of it since its meta was last written (a resume rewrites it).
-        A stopped subagent whose meta stays unfinished (killed, failed, the session interrupted)
-        is stopped by either of the last two."""
+        """Working, as the newest notice the session has on it since its own transcript was last
+        written says: stopped, or waiting on background work of its own. With no such notice
+        (it is mid-turn, or resumed after the last one) its meta and its transcript say: an
+        unfinished meta and a next record owed. A subagent killed, failed or interrupted with
+        the session keeps an unfinished meta, and a notice or its transcript stops it."""
         meta = self.meta()
-        return (not meta.finished and self.owes() and not self.session_stops.stopped_since(
-            meta.tool_use, self.meta_path.stat().st_mtime))
+        return self.session_notices.latest_since(meta.tool_use, self.last_written()).working(
+            meta.finished, self.owes)
 
     def record_updates(self, record: ClaudeRecord, state: ClaudeSession, offset: int,
                        raw: bytes) -> Iterator[RuntimeUpdate]:
@@ -207,27 +232,38 @@ class SubagentDirectory(ParentSession):
 
     directory: Path
     following: set[Path] = field(default_factory=set)
+    metas: set[Path] = field(default_factory=set)
+    """Every meta file this directory has seen written."""
 
     PATTERN = 'agent-*.meta.json'
 
     @classmethod
     def of_session(cls, comms: Comms, parent: str, transcript: Path) -> SubagentDirectory:
-        return cls(comms, parent, SubagentStops(transcript), transcript.with_suffix('') / 'subagents')
+        return cls(comms, parent, SubagentNotices(transcript), transcript.with_suffix('') / 'subagents')
 
     def every_meta(self) -> Iterable[Path]:
-        return self.directory.glob(self.PATTERN)
+        self.metas.update(found := tuple(self.directory.glob(self.PATTERN)))
+        return found
 
     def changed_metas(self, changes: SourceChanges) -> Iterable[Path]:
-        """The meta files this cut names; a cut that lost events names none exactly, so every
-        meta file is read again."""
+        """The metas of the subagents this cut wrote, by their meta or their transcript: a
+        resume rewrites the meta before the prompt that resumes the transcript, so the
+        transcript's write is when a resumed subagent first reads as working. A transcript
+        whose meta was never written names no subagent yet. A cut that lost events names none
+        exactly, so every meta file is read again."""
         if not changes.complete:
             return self.every_meta()
-        return (path for path in changes.events if path.match(self.PATTERN))
+        written = {path for path in changes.events if path.match(self.PATTERN)}
+        self.metas.update(written)
+        return written | {meta for path in changes.events if path.match(self.TRANSCRIPTS)
+                          for meta in (path.with_suffix('.meta.json'),) if meta in self.metas}
+
+    TRANSCRIPTS = 'agent-*.jsonl'
 
     def subagents(self, metas: Iterable[Path]) -> tuple[FollowedSubagent, ...]:
         """The subagents of these metas that nothing follows now."""
         return tuple(
-            FollowedSubagent(self.comms, self.parent, self.session_stops,
+            FollowedSubagent(self.comms, self.parent, self.session_notices,
                              meta.with_name(meta.name.removesuffix('.meta.json') + '.jsonl'))
             for meta in metas if meta not in self.following)
 
