@@ -4,13 +4,14 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
-from typing import Literal, Self
+from typing import ClassVar, Literal, Self
 from xml.etree import ElementTree
 
 from pydantic import (
@@ -614,13 +615,45 @@ class TimedWords:
 
 
 @dataclass(frozen=True)
-class SubagentStop:
-    """Claude Code's report, in the parent session's transcript, that the background agent its
-    Agent call ``tool_use`` started has stopped: completed, failed, killed or stopped. The agent
-    can be resumed after it, so it stops only the run before ``at``."""
+class SubagentNotice(ABC):
+    """Claude Code's report, in the parent session's transcript, on the background agent its
+    Agent call ``tool_use`` started, at ``at``. The agent can be resumed after any notice, so
+    a notice speaks only for the run before its meta is written again."""
 
     tool_use: str
     at: float
+
+    @abstractmethod
+    def working(self, finished: bool, owes: Callable[[], bool]) -> bool:
+        """Whether the agent works after this notice, given whether its meta says it finished
+        and, through ``owes``, its own transcript."""
+
+
+class SubagentStop(SubagentNotice):
+    """It stopped: completed, failed, killed or stopped, with nothing of its own running."""
+
+    def working(self, finished: bool, owes: Callable[[], bool]) -> bool:
+        return False
+
+
+class SubagentWaiting(SubagentNotice):
+    """It ended its turn to wait on background work of its own, and resumes when that work
+    reports: it is working, though its own transcript owes nothing and Claude Code writes its
+    meta finished."""
+
+    def working(self, finished: bool, owes: Callable[[], bool]) -> bool:
+        return True
+
+
+@dataclass(frozen=True)
+class NoSubagentNotice:
+    """No notice on the agent since its own transcript was last written: its meta and its
+    transcript decide."""
+
+    at: float = -math.inf
+
+    def working(self, finished: bool, owes: Callable[[], bool]) -> bool:
+        return not finished and owes()
 
 
 class SubagentProgress(ABC):
@@ -736,8 +769,9 @@ class ClaudeRecord(TaggedWire, HistoryRecord, affix=""):
         """Where this record says its agent stands; metadata and notices say nothing."""
         return ()
 
-    def subagent_stops(self) -> tuple[SubagentStop, ...]:
-        """The background agents this record reports stopped; only a task notification does."""
+    def subagent_notices(self) -> tuple[SubagentNotice, ...]:
+        """What this record reports on the session's background agents; only a task
+        notification reports anything."""
         return ()
 
     def parent_inputs(self) -> tuple[TimedWords, ...]:
@@ -973,8 +1007,8 @@ class PromptOrigin(TaggedWire, affix=""):
         """The bus messages this prompt carried; only a watch's task notification carries any."""
         return ()
 
-    def stopped_tool_uses(self, text: str) -> tuple[str, ...]:
-        """The Agent calls whose background agents this prompt reports stopped."""
+    def subagent_notices(self, text: str, at: float) -> tuple[SubagentNotice, ...]:
+        """What this prompt, written at ``at``, reports on the session's background agents."""
         return ()
 
     def parent_words(self, text: str) -> tuple[str, ...]:
@@ -1036,8 +1070,8 @@ class TaskNotification(PromptOrigin, declared_name='task-notification'):
     def delivered(self, text: str) -> tuple[MessageReference, ...]:
         return TaskEnvelope.from_text(text).delivered()
 
-    def stopped_tool_uses(self, text: str) -> tuple[str, ...]:
-        return TaskEnvelope.from_text(text).stopped_tool_uses()
+    def subagent_notices(self, text: str, at: float) -> tuple[SubagentNotice, ...]:
+        return TaskEnvelope.from_text(text).notices(at)
 
 
 class PeerMessage(AgentPrompt, declared_name='peer'):
@@ -1072,8 +1106,8 @@ class Originated(WireModel):
     def delivered(self) -> tuple[MessageReference, ...]:
         return self.origin.delivered(self.prompt_text())
 
-    def stopped_tool_uses(self) -> tuple[str, ...]:
-        return self.origin.stopped_tool_uses(self.prompt_text())
+    def notices_at(self, at: float) -> tuple[SubagentNotice, ...]:
+        return self.origin.subagent_notices(self.prompt_text(), at)
 
     def parent_words(self) -> tuple[str, ...]:
         """A record holding only tool results says nothing."""
@@ -1144,7 +1178,7 @@ class TaskEnvelope(WireModel, ABC):
             # session's chat and activity for good over one record.
             return ForeignTaskNotification(text=text)
         if (tool_use := root.find('tool-use-id')) is not None:
-            return AgentTaskNotification(tool_use=''.join(tool_use.itertext()))
+            return AgentTaskNotification.of(''.join(tool_use.itertext()), root.findtext('note', ''))
         event = root.find('event')
         if event is None:
             return ForeignTaskNotification(text=text)
@@ -1158,8 +1192,8 @@ class TaskEnvelope(WireModel, ABC):
         """The bus messages this notification put in front of the model."""
         return ()
 
-    def stopped_tool_uses(self) -> tuple[str, ...]:
-        """The Agent calls whose background agents this notification reports stopped."""
+    def notices(self, at: float) -> tuple[SubagentNotice, ...]:
+        """What this notification, written at ``at``, reports on the session's background agents."""
         return ()
 
 
@@ -1168,13 +1202,37 @@ class ForeignTaskNotification(TaskEnvelope):
 
 
 class AgentTaskNotification(TaskEnvelope):
-    """Claude Code telling the session that one of its background tasks stopped, named by the
-    tool call that started it. It fires each time the task stops; it shows nothing live."""
+    """Claude Code telling the session that one of its background tasks ended its turn, named
+    by the tool call that started it. It fires each time; it shows nothing live. Its status is
+    "completed" whether the task finished or only waits on work of its own, so its note says
+    which."""
 
     tool_use: str
 
-    def stopped_tool_uses(self) -> tuple[str, ...]:
-        return (self.tool_use,)
+    @classmethod
+    def of(cls, tool_use: str, note: str) -> AgentTaskNotification:
+        """The member the note names; the boundary decides it once."""
+        if AgentWaitingNotification.NOTE in note:
+            return AgentWaitingNotification(tool_use=tool_use)
+        return AgentStoppedNotification(tool_use=tool_use)
+
+
+class AgentStoppedNotification(AgentTaskNotification):
+    """The task stopped with nothing of its own still running."""
+
+    def notices(self, at: float) -> tuple[SubagentNotice, ...]:
+        return (SubagentStop(self.tool_use, at),)
+
+
+class AgentWaitingNotification(AgentTaskNotification):
+    """The task ended its turn with background work of its own still running, and resumes
+    when that work reports."""
+
+    NOTE: ClassVar[str] = 'stopped with background work of its own still running'
+    """What Claude Code's note on such a notification says."""
+
+    def notices(self, at: float) -> tuple[SubagentNotice, ...]:
+        return (SubagentWaiting(self.tool_use, at),)
 
 
 @dataclass(frozen=True)
@@ -1238,8 +1296,8 @@ class TaskContent(WireModel):
     def delivered(self) -> tuple[MessageReference, ...]:
         return self.text.delivered()
 
-    def stopped_tool_uses(self) -> tuple[str, ...]:
-        return self.text.stopped_tool_uses()
+    def notices(self, at: float) -> tuple[SubagentNotice, ...]:
+        return self.text.notices(at)
 
 
 class TaskText(TaskContent):
@@ -1255,8 +1313,8 @@ class TaskMessage(ContentBlocks):
     def delivered(self) -> tuple[MessageReference, ...]:
         return tuple(reference for block in self.content for reference in block.delivered())
 
-    def stopped_tool_uses(self) -> tuple[str, ...]:
-        return tuple(tool_use for block in self.content for tool_use in block.stopped_tool_uses())
+    def notices(self, at: float) -> tuple[SubagentNotice, ...]:
+        return tuple(notice for block in self.content for notice in block.notices(at))
 
 
 class ToolResult(UserBlock, ContentBlocks, declared_name='tool_result'):
@@ -1307,8 +1365,8 @@ class UserRecord(
     def ends_turn(self) -> bool:
         return any(block.ends_turn() for block in self.message.content)
 
-    def subagent_stops(self) -> tuple[SubagentStop, ...]:
-        return tuple(SubagentStop(tool_use, self.timestamp) for tool_use in self.stopped_tool_uses())
+    def subagent_notices(self) -> tuple[SubagentNotice, ...]:
+        return self.notices_at(self.timestamp)
 
     def parent_inputs(self) -> tuple[TimedWords, ...]:
         return tuple(TimedWords(text, self.timestamp) for text in self.parent_words())
@@ -1353,9 +1411,8 @@ class TaskRecord(ClaudeRecord, TimedRecord, declared_name=None):
     def delivered(self) -> tuple[MessageReference, ...]:
         return self.message.delivered()
 
-    def subagent_stops(self) -> tuple[SubagentStop, ...]:
-        return tuple(SubagentStop(tool_use, self.timestamp)
-                     for tool_use in self.message.stopped_tool_uses())
+    def subagent_notices(self) -> tuple[SubagentNotice, ...]:
+        return self.message.notices(self.timestamp)
 
 
 class TaskNoticeRecord(TaskRecord, declared_name='task-notice'):
@@ -1545,8 +1602,8 @@ class AttachmentPayload(OpenWire, affix=""):
         """The bus messages this attachment carried; only a queued prompt carries any."""
         return ()
 
-    def stopped_tool_uses(self) -> tuple[str, ...]:
-        """The Agent calls this attachment reports stopped; only a queued prompt reports any."""
+    def notices_at(self, at: float) -> tuple[SubagentNotice, ...]:
+        """What this attachment reports on background agents; only a queued prompt reports any."""
         return ()
 
     def parent_words(self) -> tuple[str, ...]:
@@ -1589,9 +1646,8 @@ class Attachment(ClaudeRecord, TimedRecord, declared_name='attachment'):
     def delivered(self) -> tuple[MessageReference, ...]:
         return self.attachment.delivered()
 
-    def subagent_stops(self) -> tuple[SubagentStop, ...]:
-        return tuple(SubagentStop(tool_use, self.timestamp)
-                     for tool_use in self.attachment.stopped_tool_uses())
+    def subagent_notices(self) -> tuple[SubagentNotice, ...]:
+        return self.attachment.notices_at(self.timestamp)
 
     def parent_inputs(self) -> tuple[TimedWords, ...]:
         return tuple(TimedWords(text, self.timestamp) for text in self.attachment.parent_words())
