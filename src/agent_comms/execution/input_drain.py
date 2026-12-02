@@ -876,7 +876,7 @@ class InputObservation(BusSessionsRuntime, ABC):
                                if state.observing()}
                     names = tuple(self.sessions.require(session_id) for session_id in targets)
                     observed = current = observed.following(
-                        names, not registry_paths.isdisjoint(watcher.observed_paths),
+                        names, not registry_paths.isdisjoint(watcher.observed.declared),
                         self._reading_registry,
                     )
                     read = current.read
@@ -892,7 +892,7 @@ class InputObservation(BusSessionsRuntime, ABC):
                     else:
                         self.effects.turns.goals.observe_root(
                             document, (owner for state in targets.values()
-                                       for owner in state.executors()), watcher.observed_paths,
+                                       for owner in state.executors()), watcher.observed.declared,
                         )
                         # An owner's own turn claims itself and is seen again in its entry;
                         # its end reaches the session as a local change.
@@ -907,8 +907,8 @@ class InputObservation(BusSessionsRuntime, ABC):
                                 state.receive(RowMoved())
                         entries = read_entries
                     self.observed_registry = read
-                    inbox_changed = any(source.path in watcher.observed_paths for source in inbox_sources)
-                    if not bus_paths.isdisjoint(watcher.observed_paths):
+                    inbox_changed = any(source.path in watcher.observed.declared for source in inbox_sources)
+                    if not bus_paths.isdisjoint(watcher.observed.declared):
                         for state in self.drained.values():
                             state.receive(BusCommitted())
                     for state in targets.values():

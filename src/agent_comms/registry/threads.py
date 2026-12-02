@@ -848,11 +848,19 @@ class Thread(
         of a channel. A session of its own is listed at the top."""
         return ()
 
+    def own_channels(self) -> tuple[str, ...]:
+        """The thread's own channel, ``##name``: where it, the subagents working in its turns
+        and the person talk."""
+        return (PersonalChannelTarget.address(self.name),)
+
     def channel_tags(self) -> frozenset[str]:
         """What makes this thread a channel member: its tags, its own channel, and the own
         channel of every thread it works under."""
-        return self.tags | frozenset(
-            PersonalChannelTarget.address(name) for name in (self.name, *self.nesting_parents()))
+        return self.tags | frozenset(self.own_channels()) | frozenset(
+            PersonalChannelTarget.address(name) for name in self.nesting_parents())
+
+    def require_heads_children(self) -> None:
+        """An independent thread can head children of its own."""
 
     def nested_in(self, present: Container[str]) -> bool:
         """Whether a thread listed in ``present`` draws this one in its branch. A child whose
@@ -1426,6 +1434,12 @@ class SubagentThread(ExternalThread, declared_name="subagent_execution"):
         parent, = self.parent.names()
         return parent
 
+    def require_heads_children(self) -> None:
+        """A child working inside its parent's turn is terminal: it starts no children."""
+        raise RelationViolationError(
+            f"{self.name} is a subagent working inside {self.teammate()}'s turn; a subagent"
+            " starts no subagents of its own.")
+
     @classmethod
     def child_of(cls, parent: Thread, child: Thread) -> Thread:
         return replace(child, tags=DeclaredTag.for_child(parent.tags))
@@ -1451,6 +1465,10 @@ class ForkThread(NoChannelInbox, SubagentThread, declared_name="fork_execution")
 
     def forks(self) -> tuple[Thread, ...]:
         return (self,)
+
+    def own_channels(self) -> tuple[str, ...]:
+        """A fork is terminal: it talks in its parent's own channel and has none of its own."""
+        return ()
 
     @classmethod
     def child_of(cls, parent: Thread, child: Thread) -> Thread:

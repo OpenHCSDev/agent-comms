@@ -9,6 +9,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from enum import Enum
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, ClassVar, Self
 
@@ -281,6 +282,12 @@ class ActivityData:
     def with_status(self, state: ActivityState, detail: str) -> Self:
         """Project current status without changing this activity's provenance."""
         return replace(self, state=state, detail=self.format_detail(detail))
+
+    def through_forks(self, forks: tuple[str, ...]) -> Self:
+        """This thread while ``forks`` still work inside its turns: an idle thread is working
+        through them, and a working one keeps its own activity."""
+        return self.state.presentation_status.through_forks(self, partial(
+            self.with_status, ActivityState.WORKING, f"Subagents working: {', '.join(forks)}"))
 
     def presentation(self, title: str) -> ThreadPresentation:
         """Present ordinary activity; acquired observations add their own diagnostics."""

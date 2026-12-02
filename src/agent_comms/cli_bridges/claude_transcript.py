@@ -4,7 +4,8 @@ from __future__ import annotations
 import asyncio
 import json
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Iterator
+from collections.abc import AsyncIterator, Iterable, Iterator
+from contextlib import aclosing
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO, ClassVar, Literal, Self
@@ -36,11 +37,18 @@ from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_files import MessageFile, MessageFileContent
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
+from agent_comms.messaging.watched import Watched
 from agent_comms.nominal.field_codec import FieldCodec, StoredSessionId
 from agent_comms.registry.thread_text import NamedSession, NoThreadText, ThreadText
+from agent_comms.storage.file_observation import FileRevision
+from agent_comms.storage.native_changes import ChangeSource, FileSource
 
 class SubagentMeta(WireModel):
+    """What Claude Code writes beside a subagent's transcript (`agent-<id>.meta.json`) when it
+    starts the subagent, and writes again with `finished` once the subagent has answered."""
+
     description: str
+    finished: bool = False
 
 
 class ClaudeJsonLines(JsonLines[ClaudeRecord]):
@@ -341,6 +349,49 @@ class RecentClaudeWindow(ClaudeJsonLines):
             stream.readline()
             start = stream.tell()
         return self.opening_before(stream, start)
+
+
+class FollowsClaudeTranscript(RecentClaudeWindow):
+    """A transcript file Claude Code is writing, read from its recent window and then followed
+    as it grows. The session's bridge follows its session's file for as long as it runs; a
+    subagent's follower stops once its harness reports the subagent finished."""
+
+    @abstractmethod
+    def transcript_source(self) -> Path:
+        """The file followed."""
+
+    def change_sources(self) -> tuple[ChangeSource, ...]:
+        """What wakes the follower: the file, and whatever says it is finished."""
+        return (FileSource(self.transcript_source()),)
+
+    def follows(self) -> bool:
+        """Whether the file may still grow."""
+        return True
+
+    async def transcript(self) -> AsyncIterator[RuntimeUpdate]:
+        session = self.start_state()
+        source = self.transcript_source()
+        async with aclosing(Watched.watch_sources(*self.change_sources())) as changes:
+            await anext(changes)
+            while not source.exists():
+                await anext(changes)
+            with source.open('rb') as stream:
+                original = FileRevision.from_file(stream)
+                for update in self.decoded(stream, self.history_start(stream, original.size), original.size, session):
+                    yield update
+                # Only the current status is published from the recent window.
+                for update in session.phase.window_ended(session):
+                    yield update
+                while self.follows():
+                    await anext(changes)
+                    opened = FileRevision.from_file(stream)
+                    replaced = ValueError('Claude transcript was replaced or truncated')
+                    current = FileRevision.capture(source).require(replaced)
+                    if (current.identity != original.identity
+                            or min(opened.size, current.size) < stream.tell()):
+                        raise replaced
+                    for update in self.decoded(stream, stream.tell(), opened.size, session):
+                        yield update
 
 
 class RunningClaude(ClaudeTranscript, OnlineHistory):

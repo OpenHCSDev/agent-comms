@@ -246,6 +246,7 @@ class Registration(
     ) -> Thread:
         if edit.document.canonical_name(name) != name:
             raise RelationViolationError(f"Child thread {name!r} is an alias.")
+        parent.require_heads_children()
         if edit.document.taken(name):
             existing = edit.document.require(name).redeclared_child(execution)
             if not existing.parent.named(parent.name):

@@ -1,12 +1,14 @@
 """Team forks use registered identity and the original Todo assignment."""
 
 import asyncio
+import contextlib
 import io
 import json
 import os
 import subprocess
 import sys
 import time
+import uuid
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
@@ -22,6 +24,12 @@ from source_revision_fixture import SourceRepository
 from team_heartbeat_fixture import ObservedHeartbeat, capture_frame
 
 from agent_comms.cli_bridges.claude import ClaudeBridge
+from agent_comms.cli_bridges.shared import Serve
+from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.turn_phase import ModelWaitPhase
+from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
+from agent_comms.registry.thread_presentation import ThreadPresentation
+from agent_comms.thread_views import ThreadView
 from agent_comms.cli_bridges.hook_forks import SessionSubagents
 from agent_comms.cli_bridges.hook_requests import (
     ReadGateRequest,
@@ -36,7 +44,7 @@ from agent_comms.errors import RelationViolationError, TodoError
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.native_transcript import NativeTranscript
 from agent_comms.execution.transcript_sources import ExternalTranscript, StoreRead
-from agent_comms.execution.turn_bound import TurnBound, TurnsSince
+from agent_comms.execution.turn_bound import LastTurns, TurnBound, TurnsSince
 from agent_comms.execution.turn_digests import (
     OrderEditCountRead,
     OrderEditCountReadings,
@@ -1203,6 +1211,116 @@ def test_a_bound_subagent_stop_without_a_start_is_an_intentional_failure(
         assert result.stdout == ""
         assert "never-started" in result.stderr
         assert not comms.registry.snapshot().children("worker")
+
+
+def subagent_records(agent: str, answer: str) -> str:
+    """A subagent's transcript as Claude Code writes it: its task, then its answer."""
+    return "".join(json.dumps(record) + "\n" for record in (
+        {"type": "user", "uuid": str(uuid.uuid4()), "timestamp": "2026-12-02T01:00:00Z",
+         "sessionId": "colleague-session", "isSidechain": True, "agentId": agent,
+         "message": {"role": "user", "content": "Find the owner of subagent forks."}},
+        {"type": "assistant", "uuid": str(uuid.uuid4()), "timestamp": "2026-12-02T01:00:01Z",
+         "sessionId": "colleague-session", "isSidechain": True, "agentId": agent,
+         "message": {"role": "assistant", "stop_reason": "end_turn",
+                     "content": [{"type": "text", "text": answer}]}}))
+
+
+def subagent_meta(*, finished: bool) -> str:
+    return json.dumps({"agentType": "Explore", "description": "Find the fork owner",
+                       "requestShape": "background", "spawnDepth": 1,
+                       **({"finished": True} if finished else {})})
+
+
+async def until(condition) -> None:
+    async with asyncio.timeout(20):
+        while not await asyncio.to_thread(condition):
+            await asyncio.sleep(0.05)
+
+
+def test_a_background_subagents_transcript_starts_publishes_and_retires_its_fork(
+        subagent_hook, subagent_bridge, tmp_path, monkeypatch):
+    """Claude Code raises no hook for a background subagent: its transcript beside the session's
+    starts its fork, its records are the fork's transcript, and its finished meta archives it.
+    A hook event for the same subagent joins the same fork, never a second one."""
+    comms, run = subagent_hook
+    session = tmp_path / "colleague-session.jsonl"
+    session.write_text("")
+    subagents = session.with_suffix("") / "subagents"
+    subagents.mkdir(parents=True)
+    subagent_bridge.options = replace(subagent_bridge.options, operation=Serve(
+        owner=ProcessIdentity.current(), transcript=session))
+    joined: list[str] = []
+    join = ForkCaller.join
+    monkeypatch.setattr(ForkCaller, "join", lambda self, comms, parent: (
+        joined.append(parent), join(self, comms, parent)))
+
+    def working() -> bool:
+        return "claude-b1" in comms.registry and comms.registry.status("claude-b1").is_receiving()
+
+    def published() -> bool:
+        return "The owner is ForkCaller." in repr(
+            comms.transcripts.external("claude-b1").turns(LastTurns(10)))
+
+    async def scenario() -> None:
+        bridge = asyncio.create_task(subagent_bridge.publish_transcript())
+        try:
+            (subagents / "agent-b1.jsonl").write_text(subagent_records("b1", "The owner is ForkCaller."))
+            (subagents / "agent-b1.meta.json").write_text(subagent_meta(finished=False))
+            await until(working)
+            fork = comms.registry.require_member("claude-b1", ForkThread)
+            assert fork.parent.named("colleague")
+            await asyncio.to_thread(run, SubagentStartRequest, agent_id="b1")
+            await asyncio.to_thread(run, ReadGateRequest, agent_id="b1", tool_name="Bash",
+                                    tool_input={"command": "pwd"})
+            assert joined == ["colleague"]
+            await until(published)
+            (subagents / "agent-b1.meta.json").write_text(subagent_meta(finished=True))
+            await until(lambda: isinstance(comms.registry.status("claude-b1"), ArchivedThreadStatus))
+        finally:
+            bridge.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await bridge
+
+    asyncio.run(scenario())
+    assert not comms.bus.bus.latest_addressed(frozenset({"claude-b1"}), frozenset({"colleague"}))
+
+
+def presented(comms: Comms, name: str) -> ThreadPresentation:
+    view, = ThreadView.roster(comms.registry.snapshot(), comms.agents, comms.goals,
+                              DEFAULT_ROSTER, names=(name,))
+    return view.presentation
+
+
+def test_a_parent_works_while_its_fork_works_and_is_ready_once_it_answers(fork_bus):
+    comms = fork_bus[0]
+    with comms.registry.external_process("colleague", ProcessIdentity.current()):
+        assert presented(comms, "colleague").summary == "Ready"
+        fork = ForkCaller("claude-b2")
+        fork.started(comms, "colleague", ModelWaitPhase())
+        shown = presented(comms, "colleague")
+        assert shown.status.is_working() and "claude-b2" in shown.summary
+        fork.answered(comms)
+        assert presented(comms, "colleague").summary == "Ready"
+
+
+def test_a_subagent_fork_is_terminal_in_its_parents_channel(fork_bus):
+    """It is listed in its parent's own channel, has none of its own, and starts no children."""
+    comms = fork_bus[0]
+    ForkCaller("claude-b3").started(comms, "colleague", ModelWaitPhase())
+    fork = comms.registry.require("claude-b3")
+    assert "##colleague" in fork.channel_tags() and "##claude-b3" not in fork.channel_tags()
+    with pytest.raises(RelationViolationError, match="talks in ##colleague"):
+        comms.messaging.send("worker", "##claude-b3", "Where are you?")
+    with pytest.raises(RelationViolationError, match="starts no subagents"):
+        ForkCaller("claude-b4").join(comms, "claude-b3")
+    assert "claude-b4" not in comms.registry
+
+
+def test_a_post_to_a_threads_own_channel_reaches_that_threads_inbox(fork_bus):
+    comms = fork_bus[0]
+    sent = comms.messaging.send("worker", "##colleague", "Balls").message
+    page = comms.bus.inbox("colleague")
+    assert sent.reference in {message.reference for message in page.page.messages}
 
 
 def test_a_subagent_role_names_its_slots_in_thread_name_characters():

@@ -25,10 +25,7 @@ class SubagentActivity(ClaudeSubagentHook):
         """Claude Code does not raise SubagentStart for every agent type (a web-fetch agent's
         first event is its first tool call), so the fork is declared on whichever of its events
         arrives first, under the same parent the start event would have used."""
-        actor = self.actor(comms, binding)
-        if self.agent_id.fork not in comms.registry:
-            ForkCaller(self.agent_id.fork).join(comms, actor.name)
-        comms.agents.enter_phase(self.agent_id.fork, phase)
+        ForkCaller(self.agent_id.fork).started(comms, self.actor(comms, binding).name, phase)
 
 
 @dataclass(frozen=True)
@@ -39,11 +36,10 @@ class SubagentHook(SubagentActivity):
 
     def register(self, comms: Comms, binding: Binding) -> None:
         fork = self.agent_id.fork
-        ForkCaller(fork).join(comms, self.actor(comms, binding).name)
+        self.enter(comms, binding, ModelWaitPhase())
         self.warn(f"Core registered you as in-turn fork {fork}: pass `--fork {fork}`"
                   " on every agent-comms-team verb; the action keeps your parent authority"
                   " and records your own incarnation. Record what you found before stopping.")
-        self.enter(comms, binding, ModelWaitPhase())
 
 
 @dataclass(frozen=True)

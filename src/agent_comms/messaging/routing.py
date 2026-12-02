@@ -243,7 +243,7 @@ class DeliveryScope(MessageDisplayScope):
         cls, name: str, snapshot: RegistryNames[TaggedThreadSource], catalog: CatalogDocument
     ) -> DeliveryScope:
         thread = snapshot.require(name)
-        return cls(thread.name, snapshot.aliases, catalog.targets_for(thread.tags))
+        return cls(thread.name, snapshot.aliases, catalog.targets_for(thread.channel_tags()))
 
     @property
     def index_targets(self) -> frozenset[str]:
