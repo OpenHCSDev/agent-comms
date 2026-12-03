@@ -12,6 +12,7 @@ from typing import Annotated, ClassVar, Never, Self, Union
 from pydantic import (
     Discriminator,
     GetCoreSchemaHandler,
+    JsonValue,
     Tag,
     computed_field,
     field_validator,
@@ -25,7 +26,7 @@ from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.errors import RelationViolationError, UnexposedToolError
 from agent_comms.nominal.declared_family import UnknownFamilyMember
-from agent_comms.nominal.field_codec import TimestampText
+from agent_comms.nominal.field_codec import DeclaredError, DeclaredErrorRecord, ErrorRecorder, TimestampText
 from agent_comms.storage.maintenance_barrier import MaintenanceHeldError
 from agent_comms.storage.recorded_time import UnrecordedTimeError
 
@@ -160,7 +161,9 @@ class WatchLine(TaggedWire, affix=""):
 class CoreError(PrintedReply, WatchLine, declared_name=None):
     """One-line Core failure; each member owns its source and watch behavior."""
 
-    exception_type: ClassVar[builtins.type[BaseException]]
+    exception_type: ClassVar[builtins.type]
+    """The errors this member carries: the first member along an error's MRO carries it."""
+
     def is_retryable(self) -> bool:
         return False
     error: str
@@ -190,8 +193,13 @@ class CoreError(PrintedReply, WatchLine, declared_name=None):
             cause = cause.__cause__ or (None if cause.__suppress_context__ else cause.__context__)
         for declaration in builtins.type(error).__mro__:
             if declaration in members:
-                return members[declaration](error=message)
+                return members[declaration].carrying(error, message)
         raise TypeError("No declared Core error handles this exception")
+
+    @classmethod
+    def carrying(cls, error: BaseException, message: str) -> Self:
+        """This member carrying ``error``, told as ``message``."""
+        return cls(error=message)
 
 
 class UnavailableCoreError(CoreError, declared_name="unavailable"):
@@ -213,8 +221,30 @@ class UnexposedCoreError(CoreError, declared_name="unexposed"):
     exception_type = UnexposedToolError
 
 
+class DeclaredCoreError(CoreError, declared_name="declared"):
+    """A declared error crosses as itself: its class's name and its declared form, rebuilt on
+    the far side as that same error. A refusal a caller recovers from (a ReloadRequired page
+    read, a Refused command) stays that refusal on a remote UI rather than a failed call."""
+
+    exception_type = DeclaredError
+    error_class: str
+    declared: JsonValue
+
+    @classmethod
+    def carrying(cls, error: BaseException, message: str) -> Self:
+        record = ErrorRecorder.declared(error)
+        return cls(error=message, error_class=record.error_class, declared=record.declared)
+
+    def raise_error(self) -> Never:
+        raise DeclaredErrorRecord(self.error_class, self.declared).error(BaseException)
+
+
 class FailedCoreError(CoreError, declared_name="failed"):
-    exception_type = BaseException
+    """Any other failure. Declared on ``object``, which every MRO ends with: a declared error
+    lists DeclaredError after its exception base, so BaseException precedes it in that MRO
+    (ErrorRecorder declares its reported form on ``object`` for the same reason)."""
+
+    exception_type = object
 
     def raise_error(self) -> Never:
         """An unspecified Core failure remains a failed call, never a deferral."""
