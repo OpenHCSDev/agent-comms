@@ -100,6 +100,9 @@ class ToolCaller(ReadAuthority, OwnerAuthority):
     def retire(self, comms: BusContext) -> None:
         self.end(comms)
 
+    def note_activity(self, on_thread: Callable[[str], None]) -> None:
+        """Notify a thread activity observer; only callers acting as a bus thread have one."""
+
     def end(self, comms: BusContext) -> None:
         raise ToolRefusedError('Only a teammate fork can retire through this verb.')
 
@@ -221,6 +224,9 @@ class ThreadCaller(NonDirectiveToolCaller):
 
     def own_thread(self) -> str:
         return self.name
+
+    def note_activity(self, on_thread: Callable[[str], None]) -> None:
+        on_thread(self.name)
 
     def own_incarnation(self, comms: BusContext) -> ThreadIncarnation:
         """The thread this caller is, whoever it acts for: what is started for a caller is

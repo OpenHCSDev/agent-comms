@@ -23,6 +23,7 @@ import time
 from abc import ABC, abstractmethod
 from contextlib import aclosing
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from functools import reduce
 from pathlib import Path
 from typing import BinaryIO, ClassVar
@@ -49,6 +50,7 @@ from agent_comms.cli_bridges.claude_transcript import (
     WATCH_REPLACED,
     WATCH_STOPPED,
     WINDOW_ENDED,
+    AntigravityTaskLogWatch,
     AntigravityWatch,
     FilesWanted,
     PrintedLedger,
@@ -57,6 +59,7 @@ from agent_comms.cli_bridges.claude_transcript import (
     ReconnectsAlone,
     ReconnectUrl,
     RunningClaude,
+    TurnActive,
     WatchedDelivery,
     WatchedFilePart,
 )
@@ -66,6 +69,7 @@ from agent_comms.execution.launch_runtime import RunningSource
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.watched import FileSource
+from agent_comms.storage.native_changes import WrittenFilesSource
 from agent_comms.ui_model.observation_wire import (
     WEBSOCKET_CLIENT_TIMEOUT,
     WEBSOCKET_CONNECT_TIMEOUT,
@@ -135,7 +139,18 @@ class TranscriptRoute(ABC):
 
 
 @dataclass(frozen=True)
-class LocalFileTranscriptRoute(TranscriptRoute):
+class SessionTranscriptRoute(TranscriptRoute):
+    """A route belonging to a named local session, keeping a printed ledger for replay with proof."""
+
+    @abstractmethod
+    def ledger_name(self) -> str: ...
+
+    def ledger(self, state: Path) -> PrintLedger:
+        return SessionLedger(state / "printed" / self.ledger_name())
+
+
+@dataclass(frozen=True)
+class LocalFileTranscriptRoute(SessionTranscriptRoute):
     """A local JSONL transcript tailed from its recent window onward, with watch URLs redacted."""
 
     source: Path
@@ -147,9 +162,6 @@ class LocalFileTranscriptRoute(TranscriptRoute):
 
     def ledger_name(self) -> str:
         return self.source.stem
-
-    def ledger(self, state: Path) -> PrintLedger:
-        return SessionLedger(state / "printed" / self.ledger_name())
 
     def opening_frames(self) -> tuple[str, ...]:
         return ()
@@ -241,6 +253,106 @@ class AntigravityFollowedTranscript(LocalFileTranscriptRoute, RecentAntigravityW
 
 
 @dataclass(frozen=True)
+class AntigravityTaskLogRoute(SessionTranscriptRoute):
+    """Cloud Antigravity devbox route (`jetski_remote_agents_3p_devbox`) where no local
+    `logs/transcript.jsonl` exists: observes completed `.system_generated/tasks/task-*.log`
+    files (excluding this watch process's own stdout/stderr) to confirm inline monitor wakes
+    byte-for-byte into Read receipts and report live turn activity."""
+
+    tasks_dir: Path
+
+    def ledger_name(self) -> str:
+        return AntigravityTranscript.conversation_id_of(self.tasks_dir)
+
+    @staticmethod
+    def _self_file_ids() -> frozenset[tuple[int, int]]:
+        ids: set[tuple[int, int]] = set()
+        for stream in (sys.stdout, sys.stderr):
+            try:
+                st = os.fstat(stream.fileno())
+            except (OSError, ValueError, AttributeError):
+                continue
+            ids.add((st.st_dev, st.st_ino))
+        return frozenset(ids)
+
+    def _snapshot_logs(self, self_ids: frozenset[tuple[int, int]]) -> dict[Path, tuple[int, int]]:
+        seen: dict[Path, tuple[int, int]] = {}
+        for path in self.tasks_dir.glob("task-*.log"):
+            try:
+                st = path.stat()
+            except OSError:
+                continue
+            if (st.st_dev, st.st_ino) in self_ids:
+                continue
+            seen[path] = (st.st_ino, st.st_size)
+        return seen
+
+    def _read_new_chunks(
+        self, seen: dict[Path, tuple[int, int]], self_ids: frozenset[tuple[int, int]],
+    ) -> list[str]:
+        chunks: list[str] = []
+        for path in sorted(self.tasks_dir.glob("task-*.log")):
+            try:
+                st = path.stat()
+            except OSError:
+                continue
+            if (st.st_dev, st.st_ino) in self_ids:
+                continue
+            prev = seen.get(path)
+            if prev is not None and prev[0] == st.st_ino:
+                offset = prev[1]
+                if st.st_size <= offset:
+                    continue
+            else:
+                if st.st_size == 0:
+                    seen[path] = (st.st_ino, 0)
+                    continue
+                offset = 0
+            try:
+                with path.open("rb") as stream:
+                    stream.seek(offset)
+                    raw = stream.read(st.st_size - offset)
+            except OSError:
+                continue
+            seen[path] = (st.st_ino, offset + len(raw))
+            if raw:
+                chunks.append(LocalFileTranscriptRoute.hidden(raw.decode("utf-8", errors="replace")))
+        return chunks
+
+    @staticmethod
+    def _has_monitor_frame(text: str) -> bool:
+        return any(
+            frame.observed_frames()
+            for frame in ClaudeMonitorFrame.decode_event(text)
+        )
+
+    async def sent(self, socket: ClientWebSocketResponse) -> None:
+        await socket.send_str(AntigravityTaskLogWatch(printed=()).line())
+        await socket.send_str(WINDOW_ENDED)
+        self_ids = self._self_file_ids()
+        seen = self._snapshot_logs(self_ids)
+        step = 0
+        async with aclosing(Bus.watch_sources(WrittenFilesSource(self.tasks_dir))) as changes:
+            await anext(changes)
+            while True:
+                for text in self._read_new_chunks(seen, self_ids):
+                    if self._has_monitor_frame(text):
+                        step += 1
+                        record = {
+                            "step_index": step,
+                            "source": "SYSTEM",
+                            "type": "SYSTEM_MESSAGE",
+                            "status": "DONE",
+                            "created_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                            "content": f"Command output:\n{text}",
+                        }
+                        await socket.send_str(json.dumps(record))
+                    elif text.strip():
+                        await socket.send_str(TurnActive(printed=()).line())
+                await anext(changes)
+
+
+@dataclass(frozen=True)
 class UnfoundTranscript(TranscriptRoute):
     """Push still works without the transcript, so its absence is reported, not fatal."""
 
@@ -271,7 +383,10 @@ def session_transcript(transcript: Path | None = None, *, home: Path | None = No
     try:
         return _antigravity_route(RunningAntigravity.active(home=home).source)
     except (ValueError, KeyError, OSError) as failure:
-        return UnfoundTranscript(f"{type(failure).__name__}: {failure}")
+        try:
+            return AntigravityTaskLogRoute(RunningAntigravity.active_task_dir(home=home))
+        except (ValueError, KeyError, OSError):
+            return UnfoundTranscript(f"{type(failure).__name__}: {failure}")
 
 
 class WatchEnd(ABC):

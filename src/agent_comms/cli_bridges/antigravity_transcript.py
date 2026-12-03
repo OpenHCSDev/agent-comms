@@ -105,11 +105,17 @@ class RecentAntigravityWindow(AntigravityJsonLines):
 class RunningAntigravity(AntigravityTranscript, OnlineHistory):
     """A live Antigravity conversation found under `~/.gemini/` (CLI, desktop, IDE, or cloud)."""
 
-    TRANSCRIPT_GLOBS: ClassVar[tuple[str, ...]] = (
-        ".gemini/antigravity-cli/brain/{thread}/.system_generated/logs/transcript.jsonl",
-        ".gemini/antigravity/brain/{thread}/.system_generated/logs/transcript.jsonl",
-        ".gemini/antigravity-ide/brain/{thread}/.system_generated/logs/transcript.jsonl",
-        ".gemini/jetski/brain/*/*/*/{thread}/.system_generated/logs/transcript.jsonl",
+    BRAIN_GLOBS: ClassVar[tuple[str, ...]] = (
+        ".gemini/antigravity-cli/brain/{thread}/.system_generated",
+        ".gemini/antigravity/brain/{thread}/.system_generated",
+        ".gemini/antigravity-ide/brain/{thread}/.system_generated",
+        ".gemini/jetski/brain/*/*/*/{thread}/.system_generated",
+    )
+    TRANSCRIPT_GLOBS: ClassVar[tuple[str, ...]] = tuple(
+        f"{root}/logs/transcript.jsonl" for root in BRAIN_GLOBS
+    )
+    TASK_DIR_GLOBS: ClassVar[tuple[str, ...]] = tuple(
+        f"{root}/tasks" for root in BRAIN_GLOBS
     )
 
     def __init__(self, thread: str, *, home: Path | None = None) -> None:
@@ -129,6 +135,32 @@ class RunningAntigravity(AntigravityTranscript, OnlineHistory):
     def connected(cls, thread: str, address: HarnessAddress, directory: Path) -> Self:
         del address, directory
         return cls(thread)
+
+    @classmethod
+    def _task_dir_mtime(cls, directory: Path) -> float:
+        latest = directory.stat().st_mtime
+        for entry in directory.glob("task-*.log"):
+            try:
+                latest = max(latest, entry.stat().st_mtime)
+            except OSError:
+                continue
+        return latest
+
+    @classmethod
+    def active_task_dir(cls, *, home: Path | None = None) -> Path:
+        """Locate the active Antigravity `.system_generated/tasks` directory when this runtime
+        (such as a remote cloud devbox) writes task logs without `logs/transcript.jsonl`."""
+        base = home or Path.home()
+        thread = os.environ.get("ANTIGRAVITY_CONVERSATION_ID", "").strip() or "*"
+        candidates = tuple(
+            path
+            for pattern in cls.TASK_DIR_GLOBS
+            for path in base.glob(pattern.format(thread=thread))
+            if path.is_dir()
+        )
+        if not candidates:
+            raise ValueError("No Antigravity task directory found under ~/.gemini/")
+        return max(candidates, key=cls._task_dir_mtime)
 
     @classmethod
     def active(cls, *, home: Path | None = None) -> Self:

@@ -255,6 +255,9 @@ class ConnectorWatchTool(ServedByConnector, MessagesArea, ThreadConnectorTool,
         "without it you show 'no bridge' whenever you are idle and nothing reaches you."
     )
 
+    def marks_thread_active(self) -> bool:
+        return False
+
     def apply(self, comms: Comms, caller: ThreadCaller) -> ToolResult:
         return self.service.watch_url(caller.identity(comms).name)
 
@@ -965,13 +968,18 @@ class Connector(ConnectorService, McpServer):
             await held.viewer.close(code=WATCH_REPLACED, message=b"replaced by a newer watch")
         try:
             await ticket.opened(offer, viewer)
-            await InboxWatch(thread, self.root, offer).carried(viewer)
+            await InboxWatch(thread, self.root, offer, activity=watch.activity).carried(viewer)
         finally:
             self.open_viewers.remove(watch)
             # The access log says only that the socket ended; this says which side ended it.
             logging.info("Watch for %s ended with close code %s; error %r",
                          thread, viewer.close_code, viewer.exception())
         return viewer
+
+    def note_thread_activity(self, thread: str) -> None:
+        """Notify any open transcript-less inbox watch for `thread` that an active tool ran."""
+        for viewer in tuple(self.open_viewers):
+            viewer.note_tool_call(thread)
 
     def waited(self, task: asyncio.Task[object], now: float) -> str:
         """How long this task's request has been unanswered, for a task that is one."""
@@ -1080,6 +1088,8 @@ class Connector(ConnectorService, McpServer):
             acting, rest = caller.acting(arguments)
             caller.prepare_call(comms, acting)
             request = tool.decoded(comms, rest).bound(observer).served_by(self).asked_by(caller)
+            if request.marks_thread_active():
+                acting.note_activity(self.note_thread_activity)
             return caller.answered_call(request, comms, acting)
 
     def cancel_call(self, request_id: JsonRpcId) -> None:

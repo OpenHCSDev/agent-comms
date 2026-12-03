@@ -214,6 +214,10 @@ class ServedRequest[Caller: ToolCaller = ToolCaller, Result: ToolResult = ToolRe
         """A request that asks nothing of the grant it arrived under runs the same under any."""
         return self
 
+    def marks_thread_active(self) -> bool:
+        """Whether calling this tool shows the calling thread is actively working."""
+        return True
+
     def _applied(self, comms: BusContext, caller: ToolCaller) -> ToolResult:
         if self.background:
             return self.started_in_background(comms, caller)

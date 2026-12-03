@@ -420,11 +420,25 @@ class RuntimeUpdate(ABC):
     def add_to(self, history: ImportBuffer) -> None:  # noqa: B027 - default hook
         """What this update adds to an imported conversation; activity adds nothing."""
 
+    def activity_effect(self, sink: WatchActivitySink) -> None:  # noqa: B027 - default hook
+        """What this decoded update tells a watch's ephemeral activity tracker; non-status updates
+        change nothing."""
+
     @staticmethod
     def coalesced(updates: list[RuntimeUpdate]) -> list[RuntimeUpdate]:
         later: set[TurnItem] = set()
         kept = [update for update in reversed(updates) if update.retain_before(later)]
         return list(reversed(kept))
+
+
+class WatchActivitySink(ABC):
+    """Receives live turn-activity signals from decoded watch updates."""
+
+    @abstractmethod
+    def note_frame_activity(self) -> None: ...
+
+    @abstractmethod
+    def note_idle(self) -> None: ...
 
 
 class UnpublishedRuntimeUpdate(RuntimeUpdate):
@@ -439,6 +453,9 @@ class StatusUpdate(RuntimeUpdate):
 
     def during(self, phase: ReadingPhase) -> tuple[RuntimeUpdate, ...]:
         return phase.status(self)
+
+    def activity_effect(self, sink: WatchActivitySink) -> None:
+        sink.note_frame_activity()
 
 
 @dataclass(frozen=True)
@@ -475,6 +492,9 @@ class TurnStarted(StatusUpdate):
 
 @dataclass(frozen=True)
 class TurnEnded(StatusUpdate):
+    def activity_effect(self, sink: WatchActivitySink) -> None:
+        sink.note_idle()
+
     def accumulate_into(self, output: ThreadOutput, pending: list[RuntimeUpdate]) -> None:
         output.publish_pending(pending)
         self.publish(output)

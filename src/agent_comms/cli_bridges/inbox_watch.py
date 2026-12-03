@@ -14,8 +14,8 @@ import os
 import secrets
 import time
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator, Iterator
-from contextlib import AbstractContextManager, contextmanager
+from collections.abc import AsyncIterator, Iterable, Iterator
+from contextlib import AbstractContextManager, contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from pathlib import Path
@@ -43,7 +43,12 @@ from agent_comms.cli_bridges.delivery_outcome import EmittedOutcome, Unconfirmed
 from agent_comms.cli_bridges.harness_delivery_states import TakingLedger
 from agent_comms.cli_bridges.history import RemoteWatchHistory
 from agent_comms.cli_bridges.open_viewer import OpenViewer
-from agent_comms.cli_bridges.runtime_updates import AllTurnsEnded, RuntimeUpdate
+from agent_comms.cli_bridges.runtime_updates import (
+    AllTurnsEnded,
+    RuntimeUpdate,
+    TurnStarted,
+    WatchActivitySink,
+)
 from agent_comms.cli_bridges.shared import MonitorReadFile, TranscriptConfirmsDelivery
 from agent_comms.comms import Comms, client_wire
 from agent_comms.coordination.coordinator import Coordination
@@ -161,14 +166,141 @@ class WatchRoute:
     ticket: BearerSecret
 
 
+class WatchActivity(ABC):
+    """How one watch socket owns ephemeral working/idle activity when no local transcript
+    reports exact turn boundaries."""
+
+    def on_window_ended(self) -> WatchActivity:
+        """Once a full transcript finishes replay, that transcript owns all turn transitions."""
+        return TranscriptOwnedActivity()
+
+    def note_tool_call(self) -> None:
+        """A full transcript already publishes its own tool and turn phases."""
+
+    def note_frame_activity(self) -> None:
+        """A full transcript needs no idle settle timer."""
+
+    def note_idle(self) -> None:
+        """Nothing to cancel when no idle settle timer runs."""
+
+    def close(self) -> None:
+        """Release any scheduled timer when the watch socket ends."""
+
+
+class TranscriptOwnedActivity(WatchActivity):
+    """A full transcript (Claude Code or local Antigravity `transcript.jsonl`) owns turn state."""
+
+
+@dataclass
+class EphemeralWatchActivity(WatchActivity):
+    """Turn-activity owner for a watch with no full local transcript: marks the thread working
+    on MCP tool calls and task-log wakes, and retires it back to idle after `idle_timeout` of
+    quiet so it never stays stuck on either `ready` or `working`."""
+
+    slot: WatchActivitySlot
+    _idle_handle: asyncio.TimerHandle | None = field(default=None, init=False)
+
+    def _cancel_idle(self) -> None:
+        if self._idle_handle is not None:
+            self._idle_handle.cancel()
+            self._idle_handle = None
+
+    def _arm_idle(self) -> None:
+        self._cancel_idle()
+        loop = self.slot.loop
+        if loop is not None and not loop.is_closed():
+            self._idle_handle = loop.call_later(self.slot.idle_timeout, self._expire_idle)
+
+    def _expire_idle(self) -> None:
+        self._idle_handle = None
+        if self.slot.queue is not None:
+            self.slot.queue.put_nowait(AllTurnsEnded())
+
+    def on_window_ended(self) -> WatchActivity:
+        self._cancel_idle()
+        return TranscriptOwnedActivity()
+
+    def note_tool_call(self) -> None:
+        if self.slot.queue is not None:
+            self.slot.queue.put_nowait(TurnStarted())
+            self._arm_idle()
+
+    def note_frame_activity(self) -> None:
+        self._arm_idle()
+
+    def note_idle(self) -> None:
+        self._cancel_idle()
+
+    def close(self) -> None:
+        self._cancel_idle()
+
+
+class StickyEphemeralWatchActivity(EphemeralWatchActivity):
+    """Stays active across `WINDOW_ENDED` for cloud devbox watches that stream `.system_generated/tasks/`
+    monitor wakes and task activity instead of a full `transcript.jsonl`."""
+
+    def on_window_ended(self) -> WatchActivity:
+        return self
+
+
+@dataclass
+class WatchActivitySlot(WatchActivitySink):
+    """Mutable activity controller shared between `OpenWatch` (MCP calls) and `PushedTranscript`."""
+
+    DEFAULT_IDLE_TIMEOUT: ClassVar[float] = 90.0
+
+    idle_timeout: float = DEFAULT_IDLE_TIMEOUT
+    queue: asyncio.Queue[RuntimeUpdate | None] | None = field(default=None, init=False)
+    loop: asyncio.AbstractEventLoop | None = field(default=None, init=False)
+    mode: WatchActivity = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.mode = EphemeralWatchActivity(self)
+
+    def attach(
+        self, queue: asyncio.Queue[RuntimeUpdate | None], loop: asyncio.AbstractEventLoop,
+    ) -> None:
+        self.queue = queue
+        self.loop = loop
+
+    def use_sticky(self) -> None:
+        self.mode.close()
+        self.mode = StickyEphemeralWatchActivity(self)
+
+    def on_window_ended(self) -> None:
+        self.mode = self.mode.on_window_ended()
+
+    def note_tool_call(self) -> None:
+        self.mode.note_tool_call()
+
+    def note_tool_call_threadsafe(self) -> None:
+        loop = self.loop
+        if loop is not None and not loop.is_closed():
+            loop.call_soon_threadsafe(self.note_tool_call)
+
+    def note_frame_activity(self) -> None:
+        self.mode.note_frame_activity()
+
+    def note_idle(self) -> None:
+        self.mode.note_idle()
+
+    def close(self) -> None:
+        self.mode.close()
+
+
 @dataclass(frozen=True, eq=False, kw_only=True)
 class OpenWatch(OpenViewer):
     """One thread's open socket; each is its own, so a newer one can replace it."""
 
     thread: str
+    activity: WatchActivitySlot = field(default_factory=WatchActivitySlot, compare=False)
 
     def watching(self, thread: str) -> bool:
         return self.thread == thread
+
+    def note_tool_call(self, thread: str) -> None:
+        if self.watching(thread):
+            self.activity.note_tool_call_threadsafe()
 
 
 @dataclass
@@ -226,6 +358,9 @@ class ActiveWatchDecoder:
     def window_ended(self) -> tuple[RuntimeUpdate, ...]:
         return self.state.phase.window_ended(self.state)
 
+    def turn_active(self) -> tuple[RuntimeUpdate, ...]:
+        return TurnStarted().during(self.state.phase)
+
     def turn_idle(self) -> tuple[RuntimeUpdate, ...]:
         return AllTurnsEnded().during(self.state.phase)
 
@@ -242,6 +377,7 @@ class PushedTranscript(ReceivesWatchReports, TranscriptConfirmsDelivery, ClaudeJ
     offer: ReconnectUrl
     reported: ReportedLedger = field(default_factory=lambda: ReportedLedger())
     active_decoder: ActiveWatchDecoder = field(default_factory=ActiveWatchDecoder)
+    activity: WatchActivitySlot = field(default_factory=WatchActivitySlot)
 
     delivery_kind: ClassVar[type[RemoteWatchHistory]] = RemoteWatchHistory
     frame_type: ClassVar[type[ClaudeMonitorFrame]] = ClaudeMonitorFrame
@@ -293,25 +429,55 @@ class PushedTranscript(ReceivesWatchReports, TranscriptConfirmsDelivery, ClaudeJ
     async def stream_antigravity(self) -> None:
         self.active_decoder.use(AntigravityJsonLines())
 
+    async def stream_antigravity_tasks(self) -> None:
+        self.active_decoder.use(AntigravityJsonLines())
+        self.activity.use_sticky()
+
+    async def turn_active(self) -> tuple[RuntimeUpdate, ...]:
+        return self.active_decoder.turn_active()
+
     async def turn_idle(self) -> tuple[RuntimeUpdate, ...]:
         return self.active_decoder.turn_idle()
 
     async def transcript(self) -> AsyncIterator[RuntimeUpdate]:
-        offset = 0
-        async for frame in self.socket:
-            if frame.type is WSMsgType.TEXT and frame.data.startswith(WatchReport.wire_prefix):
-                for update in await WATCH_REPORT.validate_json(frame.data).received(self):
-                    yield update
-            elif frame.type is WSMsgType.TEXT and frame.data == WINDOW_ENDED:
-                # The same gate a local bridge opens after replaying its window: without it the
-                # reader stays in replay, so chat publishes and activity never does.
-                for update in self.active_decoder.window_ended():
-                    yield update
-            elif frame.type is WSMsgType.TEXT:
-                raw = frame.data.encode()
-                for update in self.active_decoder.line_updates(raw, offset, DAMAGED_RECORD):
-                    yield update
-                offset += len(raw) + 1
+        merged: asyncio.Queue[RuntimeUpdate | None] = asyncio.Queue()
+        self.activity.attach(merged, asyncio.get_running_loop())
+
+        async def read_socket() -> None:
+            offset = 0
+            try:
+                async for frame in self.socket:
+                    if frame.type is WSMsgType.TEXT and frame.data.startswith(WatchReport.wire_prefix):
+                        updates: Iterable[RuntimeUpdate] = await WATCH_REPORT.validate_json(frame.data).received(self)
+                    elif frame.type is WSMsgType.TEXT and frame.data == WINDOW_ENDED:
+                        # The same gate a local bridge opens after replaying its window: without it the
+                        # reader stays in replay, so chat publishes and activity never does.
+                        self.activity.on_window_ended()
+                        updates = self.active_decoder.window_ended()
+                    elif frame.type is WSMsgType.TEXT:
+                        raw = frame.data.encode()
+                        updates = tuple(self.active_decoder.line_updates(raw, offset, DAMAGED_RECORD))
+                        offset += len(raw) + 1
+                    else:
+                        continue
+                    for update in updates:
+                        update.activity_effect(self.activity)
+                        merged.put_nowait(update)
+            finally:
+                self.activity.close()
+                merged.put_nowait(None)
+
+        reader = asyncio.create_task(read_socket())
+        try:
+            while (update := await merged.get()) is not None:
+                yield update
+            await reader
+        finally:
+            self.activity.close()
+            if not reader.done():
+                reader.cancel()
+                with suppress(asyncio.CancelledError):
+                    await reader
 
 
 @dataclass(frozen=True)
@@ -341,6 +507,7 @@ class InboxWatch:
     root: Path
     offer: ReconnectUrl
     """The socket's one standing reconnect URL, minted when it opened."""
+    activity: WatchActivitySlot = field(default_factory=WatchActivitySlot)
 
     recheck_seconds: ClassVar[float] = 5
     """With no registry write to wake it, how often an open socket asks again whether this
@@ -536,7 +703,7 @@ class InboxWatch:
         with self.wire() as comms:
             try:
                 await PushedTranscript(
-                    comms, self.thread, socket, self.offer, reported,
+                    comms, self.thread, socket, self.offer, reported, activity=self.activity,
                 ).publish_transcript()
             except* Exception as failures:
                 logging.exception("Transcript from %s stopped", self.thread)

@@ -24,6 +24,10 @@ class OpenViewer:
         """Whether this viewer is that thread's open inbox watch. Most sockets are nobody's."""
         return False
 
+    def note_tool_call(self, thread: str) -> None:
+        """Observe an active tool call from `thread`; only an inbox watch without a full
+        transcript uses this to keep thread activity current."""
+
     async def ended(self) -> None:
         """Close the socket and end its handler. A handler busy away from the socket, as one
         still publishing its transcript is, does not see the close, and held the connector's

@@ -196,6 +196,7 @@ class DeliveryReceiptChoice(DeclaredFamily, affix="ReceiptChoice"):
     """What receipt state a recipient records for a received message."""
 
     outcome: ClassVar[type[Outcome]]
+    marks_thread_active: ClassVar[bool] = True
 
     @classmethod
     @abstractmethod
@@ -256,6 +257,7 @@ class NotAnsweringReceiptChoice(ExplicitReceiptChoice):
     """Record that this recipient read the message and chose not to answer."""
 
     outcome = FilteredOutcome
+    marks_thread_active = False
 
     @classmethod
     def monitor(cls, timestamp: float) -> MonitorEvidence:

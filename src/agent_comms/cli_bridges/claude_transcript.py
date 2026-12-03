@@ -168,6 +168,15 @@ class ReceivesWatchReports(ABC):
         """The client streams Antigravity `transcript.jsonl` records on this socket."""
 
     @abstractmethod
+    async def stream_antigravity_tasks(self) -> None:
+        """The client streams Antigravity cloud devbox `.system_generated/tasks/` wakes and
+        activity without a local `transcript.jsonl`."""
+
+    @abstractmethod
+    async def turn_active(self) -> tuple[RuntimeUpdate, ...]:
+        """The client observed active work with no full transcript record."""
+
+    @abstractmethod
     async def turn_idle(self) -> tuple[RuntimeUpdate, ...]:
         """The client's live run-state API reported the harness idle; retire any open turn."""
 
@@ -321,6 +330,23 @@ class AntigravityWatch(WatchReport, declared_name='antigravity'):
     async def received(self, pushed: ReceivesWatchReports) -> tuple[RuntimeUpdate, ...]:
         await pushed.stream_antigravity()
         return ()
+
+
+class AntigravityTaskLogWatch(AntigravityWatch, declared_name='antigravity_tasks'):
+    """This watch client runs in a transcript-less Antigravity cloud devbox and streams
+    monitor wakes and turn activity from `.system_generated/tasks/`."""
+
+    async def received(self, pushed: ReceivesWatchReports) -> tuple[RuntimeUpdate, ...]:
+        await pushed.stream_antigravity_tasks()
+        return ()
+
+
+class TurnActive(WatchReport, declared_name='turn_active'):
+    """The harness observed active work with no full transcript record (e.g. a completed cloud
+    devbox task log)."""
+
+    async def received(self, pushed: ReceivesWatchReports) -> tuple[RuntimeUpdate, ...]:
+        return await pushed.turn_active()
 
 
 class TurnIdle(WatchReport, declared_name='turn_idle'):

@@ -178,6 +178,9 @@ class CommsAckTool(MessagesArea, ThreadToolRequest, declared_name="comms_ack"):
         *tool_field("answering or not_answering"),
     ]
 
+    def marks_thread_active(self) -> bool:
+        return self.status.marks_thread_active
+
     def apply(self, comms: BusContext, caller: ThreadCaller) -> DeliveryAcknowledged:
         thread = caller.own_thread()
         acknowledged = comms.messaging.acknowledge_deliveries(
