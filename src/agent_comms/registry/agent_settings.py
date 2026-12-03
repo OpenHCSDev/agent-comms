@@ -123,7 +123,8 @@ GlobalAgentSettings = make_dataclass(
     frozen=True,
     module=__name__,
 )
-GlobalAgentSettings.__doc__ = "Single declared root for all agent settings groups and their global defaults."
+GlobalAgentSettings.__doc__ = (
+    "Single declared root for all agent settings groups and their global defaults.")
 mark_global_config_type(GlobalAgentSettings)
 
 # Register sub-config lazy types before creating AgentSettingsConfig so ObjectState

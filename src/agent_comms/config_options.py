@@ -111,7 +111,8 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
 
     def __init__(self, owner: ConfigOptions) -> None:
         super().__init__(owner)
-        self.listings: dict[tuple[type[Harness], tuple[object, ...]], asyncio.Task[ModelListing]] = {}
+        self.listings: dict[
+            tuple[type[Harness], tuple[object, ...]], asyncio.Task[ModelListing]] = {}
 
     async def listing(self, harness: type[Harness], worktree: Path) -> ModelListing:
         key = (harness, harness.listing_key(self.owner, worktree))
@@ -129,10 +130,11 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
         """What each harness installed here lists for ``thread``'s project."""
         if refresh:
             self.listings.clear()
-        harnesses = tuple(harness for harness in Harness.members_with(Harness) if harness.installed())
+        harnesses = tuple(harness for harness in Harness.members_with(Harness)
+                          if harness.installed())
         listings = await asyncio.gather(*(self.listing(harness, thread.project_path)
                                           for harness in harnesses))
-        return tuple(zip(harnesses, listings))
+        return tuple(zip(harnesses, listings, strict=True))
 
     # Plain CLI inbox: no harness's model, the thread's own inbox for any session to read.
     cli_inbox: ClassVar[CliModels] = CliModels(
@@ -155,8 +157,10 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
 
     async def discover(self, thread: CatalogSelection) -> list[CatalogChoice]:
         """The catalogue as one list."""
-        listings = (*(listing for _harness, listing in await self.listed(thread)), self.cli_inbox.listing)
-        return [CatalogChoice(name=model.name, value=model.value, description=model.description)
+        listings = (*(listing for _harness, listing in await self.listed(thread)),
+                    self.cli_inbox.listing)
+        return [CatalogChoice(name=model.name, value=model.value,
+                              description=model.description or None)
                 for listing in listings for model in listing.offered()]
 
     async def apply(

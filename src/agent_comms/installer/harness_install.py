@@ -49,6 +49,7 @@ from agent_comms.installer.model_listing import (
     AcpModelListing,
     CatalogModel,
     ClaudeCodeModelListing,
+    CliModelId,
     CliModels,
     CodexModelListing,
     ListedModels,
@@ -60,7 +61,7 @@ from agent_comms.installer.model_listing import (
     UnlistedModels,
 )
 from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import ScratchName
+from agent_comms.nominal.field_codec import FieldCodec, ScratchName
 from agent_comms_hooks import ClaudeHookProgram
 from agent_comms_hooks.antigravity import (
     ANTIGRAVITY_HOOK_NAME,
@@ -205,20 +206,22 @@ class PiHarness(Harness, declared_name="pi"):
         return models.native_listing_key(worktree)
 
     @classmethod
-    def catalog_model(cls, model_id: str, name: str, description: str | None,
+    def catalog_model(cls, model: CliModelId, name: str, description: str,
                       options: tuple[ModelOption, ...]) -> CatalogModel:
         """Pi's model ids are already the `provider/model` a native pick spells."""
-        return CatalogModel(name, model_id, description, options)
+        return CatalogModel(name, str(model), description, options)
 
     @classmethod
-    async def reported_models(cls, models: NativeModels, worktree: Path) -> tuple[CatalogModel, ...]:
-        listed_elsewhere = {member.native_provider.declared_name
-                            for member in Harness.members_with(NativeProviderHarness)
-                            if member.installed()}
+    async def reported_models(
+        cls, models: NativeModels, worktree: Path,
+    ) -> tuple[CatalogModel, ...]:
+        listed_elsewhere = {member.native_provider
+                            for member in NativeProviderHarness.installed_members()}
         return tuple(
-            cls.catalog_model(choice.editor_value, choice.name, choice.description, ())
+            cls.catalog_model(FieldCodec.decode(CliModelId, choice.editor_value), choice.name,
+                              choice.description or "", ())
             for choice in await models.native_choices(worktree)
-            if SelectedModel.decode(choice.editor_value).provider not in listed_elsewhere)
+            if SelectedModel.decode(choice.editor_value).provider_type not in listed_elsewhere)
 
 
 @dataclass(frozen=True)
@@ -248,11 +251,11 @@ class InstalledHarness(Harness):
     @classmethod
     def catalogued(cls, listing: ModelListing, settings: Mapping[type, object]) -> CliModels:
         """Each option starts on the value this harness's settings group prefers, and the
-        group's preferred model is marked."""
+        group's preferred model is listed first."""
         group = settings[cls.settings]
-        preferred = (cls.catalog_model(group.preferred_model, "", None, ()).value
-                     if group.preferred_model is not None else None)
-        return CliModels(cls.title, listing.preferred_by(group), preferred)
+        first = frozenset(cls.catalog_model(model, model, "", ()).value
+                          for model in group.preferred_models())
+        return CliModels(cls.title, listing.preferred_by(group, first))
 
     @staticmethod
     def bin(name: str) -> Path:
@@ -288,10 +291,13 @@ class NativeProviderHarness(InstalledHarness):
     native_provider: ClassVar[type[ModelProvider]]
 
     @classmethod
-    def catalog_model(cls, model_id: str, name: str, description: str | None,
+    def installed_members(cls) -> tuple[type[NativeProviderHarness], ...]:
+        return tuple(member for member in Harness.members_with(cls) if member.installed())
+
+    @classmethod
+    def catalog_model(cls, model: CliModelId, name: str, description: str,
                       options: tuple[ModelOption, ...]) -> CatalogModel:
-        return CatalogModel(name, SelectedModel(cls.native_provider.declared_name, model_id).qualified,
-                            description, options)
+        return CatalogModel(name, cls.native_provider.qualified(str(model)), description, options)
 
 
 class TmuxStartedHarness(InstalledHarness):
@@ -314,15 +320,15 @@ class TmuxStartedHarness(InstalledHarness):
     )
 
     @classmethod
-    def pick_text(cls, model_id: str) -> str:
-        return f"{cls.declared_name}{cls.pick_separator}{model_id}"
+    def pick_text(cls, model: str) -> str:
+        return f"{cls.declared_name}{cls.pick_separator}{model}"
 
     @classmethod
-    def catalog_model(cls, model_id: str, name: str, description: str | None,
+    def catalog_model(cls, model: CliModelId, name: str, description: str,
                       options: tuple[ModelOption, ...]) -> CatalogModel:
         """A pick on a started harness carries no options: the CLI picks its own reasoning
         level and service tier (`NextTurnConfiguration.require_cli_inbox`)."""
-        return CatalogModel(name, cls.pick_text(model_id), description)
+        return CatalogModel(name, cls.pick_text(model), description)
 
     @classmethod
     @abstractmethod

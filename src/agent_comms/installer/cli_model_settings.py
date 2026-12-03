@@ -16,6 +16,7 @@ from typing import Annotated
 from python_introspect import FieldLabel
 
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingLevel
+from agent_comms.installer.model_listing import CliModelId
 from agent_comms.nominal.configuration_record import ConfigurationRecord
 from agent_comms.nominal.field_codec import Catalog, Description
 from agent_comms.registry.setting_roles import ServiceTierSetting, ThinkingSetting
@@ -26,9 +27,14 @@ class CliModelSettings(ConfigurationRecord):
     """What every installed CLI's picks are configured by."""
 
     preferred_model: Annotated[
-        str | None, FieldLabel("Preferred model"),
-        Description("The model this CLI's picker marks first, by the CLI's own model id"),
+        CliModelId | None,
+        FieldLabel("Preferred model"),
+        Description("The model this CLI's picker lists first, by the CLI's own model id"),
     ] = None
+
+    def preferred_models(self) -> tuple[CliModelId, ...]:
+        """The preferred model, when one is configured here or on a scope above."""
+        return tuple(model for model in (self.preferred_model,) if model is not None)
 
 
 @dataclass(frozen=True)
@@ -36,7 +42,9 @@ class ReasoningPreference(ConfigurationRecord):
     """The reasoning level a pick starts on, for a CLI whose picks carry one."""
 
     reasoning: Annotated[
-        type[ThinkingLevel] | None, Catalog(ThinkingSetting), FieldLabel("Reasoning level"),
+        type[ThinkingLevel] | None,
+        Catalog(ThinkingSetting),
+        FieldLabel("Reasoning level"),
         Description("The reasoning level a pick on this CLI starts on, when its model takes it"),
     ] = None
 
@@ -46,7 +54,9 @@ class ServiceTierPreference(ConfigurationRecord):
     """The provider service a pick starts on, for a CLI whose picks carry one."""
 
     service_tier: Annotated[
-        ServiceTier | None, Catalog(ServiceTierSetting), FieldLabel("Service tier"),
+        ServiceTier | None,
+        Catalog(ServiceTierSetting),
+        FieldLabel("Service tier"),
         Description("The provider service a pick on this CLI starts on, when its model offers it"),
     ] = None
 

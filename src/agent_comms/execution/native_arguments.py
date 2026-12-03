@@ -253,6 +253,11 @@ class ModelProvider(DeclaredFamily, affix="Provider"):
         """Static thinking levels owned by this provider, or empty to query Pi dynamically."""
         return ()
 
+    @classmethod
+    def qualified(cls, model: str) -> str:
+        """``model`` of this provider, as a native pick spells it."""
+        return SelectedModel(cls.declared_name, model).qualified
+
 
 class NoSelectedModel(ModelProvider, declared_name=None):
     """A thread with no native model selected."""

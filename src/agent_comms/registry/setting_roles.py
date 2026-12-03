@@ -5,17 +5,23 @@ by `Catalog(role)`, so each finds the others through the role class."""
 from typing import ClassVar
 
 
-class ModelSetting:
+class SettingRole:
+    """A role, by its category: ACP's name for a session option filling it."""
+
+    category: ClassVar[str]
+
+
+class ModelSetting(SettingRole):
     category: ClassVar[str] = "model"
 
 
-class ThinkingSetting:
+class ThinkingSetting(SettingRole):
     category: ClassVar[str] = "thought_level"
 
 
-class ServiceTierSetting:
+class ServiceTierSetting(SettingRole):
     category: ClassVar[str] = "model_config"
 
 
-class ContextEditSetting:
+class ContextEditSetting(SettingRole):
     category: ClassVar[str] = "context_edit_policy"

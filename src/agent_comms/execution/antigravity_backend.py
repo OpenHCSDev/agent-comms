@@ -50,7 +50,6 @@ from agent_comms.execution.antigravity_acp_events import (
     AntigravityAcpUpdate,
 )
 from agent_comms.execution.antigravity_transcript import ExternalTurnTranscriptSink
-from agent_comms.installer.model_listing import AcpConfigKey
 from agent_comms.execution.backend_declarations import (
     AntigravityAcpBackendDeclaration,
     AntigravitySessionDeclaration,
@@ -71,6 +70,7 @@ from agent_comms.execution.turn_phase import (
     SilenceEndings,
     TurnPhase,
 )
+from agent_comms.installer.model_listing import AcpConfigKey
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.field_codec import (

@@ -90,16 +90,27 @@ def summary(instances: tuple[CliModels, ...]) -> dict[str, object]:
     value it starts on."""
     return {
         cli.name: [
-            (model.name, model.value,
-             [(type(option).__name__, [choice.value for choice in option.choices], option.default)
-              for option in model.options])
-            for model in cli.listing.offered()]
+            (
+                model.name,
+                model.value,
+                [
+                    (
+                        type(option).__name__,
+                        [choice.value for choice in option.choices],
+                        option.default,
+                    )
+                    for option in model.options
+                ],
+            )
+            for model in cli.listing.offered()
+        ]
         for cli in instances
     }
 
 
 def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on_another_forks(
-    tmp_path: Path, monkeypatch,
+    tmp_path: Path,
+    monkeypatch,
 ) -> None:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -108,8 +119,11 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
     install_cli(bin_dir, "opencode", "import time\ntime.sleep(30)\n")
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     # Only these three are installed: the host's own CLIs stay out of the test.
-    monkeypatch.setattr(InstalledHarness, "installed", classmethod(
-        lambda cls: cls in (AntigravityHarness, CodexHarness, OpenCodeHarness)))
+    monkeypatch.setattr(
+        InstalledHarness,
+        "installed",
+        classmethod(lambda cls: cls in (AntigravityHarness, CodexHarness, OpenCodeHarness)),
+    )
     monkeypatch.setattr(OpenCodeHarness, "listing_timeout", 0.5)
     # Native Pi's registry: its openai-codex models are Codex's to list while Codex is installed.
     monkeypatch.setenv("AGENT_COMMS_AGENT_MODELS", "anthropic/claude-opus-4-6,openai-codex/old-sol")
@@ -118,17 +132,24 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
     project = tmp_path / "alpha"
     project.mkdir()
     comms.registry.declare(
-        NativeThread("architect", frozenset({"comms"}), Checkout(project),
-                     model=DeclaredModel("anthropic/claude-opus-4-6")),
+        NativeThread(
+            "architect",
+            frozenset({"comms"}),
+            Checkout(project),
+            model=DeclaredModel("anthropic/claude-opus-4-6"),
+        ),
         StoppedThreadStatus(),
     )
     settings = AgentSettings.at(comms.root)
     settings.update_scope(GlobalSettingsScope(), {"reasoning.reasoning": "high"})
-    settings.update_scope(ProjectSettingsScope("alpha"), {
-        "codex.preferred_model": "terra-1", "codex.service_tier": "priority"})
+    settings.update_scope(
+        ProjectSettingsScope("alpha"),
+        {"codex.preferred_model": "terra-1", "codex.service_tier": "priority"},
+    )
 
-    catalogue = ServedRequest.serving(CommsModelCatalogTool(thread="architect")).apply_without_thread(
-        comms, HumanCaller())
+    catalogue = ServedRequest.serving(
+        CommsModelCatalogTool(thread="architect")
+    ).apply_without_thread(comms, HumanCaller())
 
     reasoning_ag = ("ReasoningOption", ["low", "high"], "high")
     # Codex's own default is low; every CLI's reasoning level (global) says high.
@@ -136,22 +157,29 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
     tier = ("ServiceTierOption", ["standard", "priority"], "priority")
     assert summary(catalogue.instances) == {
         "Pi": [("anthropic/claude-opus-4-6", "anthropic/claude-opus-4-6", [])],
-        "Antigravity": [("Gem A", "antigravity/gem-a", [reasoning_ag]),
-                        ("Gem B", "antigravity/gem-b", [reasoning_ag])],
-        "Codex": [("Sol 2", "openai-codex/sol-2", [reasoning_codex, tier]),
-                  ("Terra 1", "openai-codex/terra-1", [reasoning_codex, tier])],
+        "Antigravity": [
+            ("Gem A", "antigravity/gem-a", [reasoning_ag]),
+            ("Gem B", "antigravity/gem-b", [reasoning_ag]),
+        ],
+        # The project's preferred Codex model is listed first.
+        "Codex": [
+            ("Terra 1", "openai-codex/terra-1", [reasoning_codex, tier]),
+            ("Sol 2", "openai-codex/sol-2", [reasoning_codex, tier]),
+        ],
         "OpenCode": [],
         "CLI inbox": [("CLI inbox", "cli-inbox", [])],
     }
     by_name = {cli.name: cli for cli in catalogue.instances}
     assert by_name["OpenCode"].listing == UnlistedModels("OpenCode gave no answer within 0.5s")
-    assert by_name["Codex"].preferred == "openai-codex/terra-1"
 
     # The pick a picker sends for Antigravity's Gem B at its reasoning option: Core's one pick,
     # which forks a thread on another provider, carrying the option.
-    forked = invoke_tool(comms, "comms_model", {
-        "thread": "architect", "model": "antigravity/gem-b", "thinking_level": "low"},
-        caller=HumanCaller())
+    forked = invoke_tool(
+        comms,
+        "comms_model",
+        {"thread": "architect", "model": "antigravity/gem-b", "thinking_level": "low"},
+        caller=HumanCaller(),
+    )
     assert forked["forked_from"] == "architect"
     child = comms.registry.require(forked["thread"])
     assert child.model == DeclaredModel("antigravity/gem-b")

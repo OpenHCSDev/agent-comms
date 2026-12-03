@@ -13,10 +13,12 @@ from __future__ import annotations
 import asyncio
 import itertools
 import json
+import re
 from abc import ABC, abstractmethod
+from asyncio import StreamReader, StreamWriter
 from asyncio.subprocess import DEVNULL, PIPE, Process
 from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import ClassVar, Self
@@ -29,16 +31,23 @@ from agent_comms.nominal.field_codec import (
     Catalog,
     FieldCodec,
     FieldPlan,
+    NominalSpelling,
     NominalText,
     TaggedRecordMember,
     TaggedUnion,
 )
-from agent_comms.registry.setting_roles import ModelSetting, ServiceTierSetting, ThinkingSetting
+from agent_comms.registry.setting_roles import (
+    ModelSetting,
+    ServiceTierSetting,
+    SettingRole,
+    ThinkingSetting,
+)
 
 
 @dataclass(frozen=True, slots=True)
 class CatalogChoice:
     """A catalog value; only the ACP view needs a string for an unset value."""
+
     name: str
     value: str | None
     description: str | None = None
@@ -52,6 +61,14 @@ class ModelListingFailed(RuntimeError):
     """A CLI gave no model list: it failed, refused, or did not answer in time."""
 
 
+class CliModelId(NominalText):
+    """A model as its own CLI names it (`opus`, `gpt-6.2-sol`, `openai/gpt-5.4`)."""
+
+
+class CliModelIdText(NominalSpelling[CliModelId]):
+    spelling = re.compile(r"\S{1,512}")
+
+
 # ---- The options a pick carries ----
 
 
@@ -60,7 +77,7 @@ class OptionValues:
     """The values an option takes, as its CLI reports them, and the one a pick starts on."""
 
     choices: tuple[CatalogChoice, ...]
-    default: str | None = None
+    default: str
 
 
 class ModelOption(TaggedUnion, affix="Option"):
@@ -69,7 +86,7 @@ class ModelOption(TaggedUnion, affix="Option"):
     both found by that role (`Catalog`), never by a name."""
 
     choices: tuple[CatalogChoice, ...]
-    default: str | None
+    default: str
 
     # The values Core can apply for this role; a reported value outside them is left out.
     @classmethod
@@ -77,18 +94,21 @@ class ModelOption(TaggedUnion, affix="Option"):
     def applicable(cls) -> frozenset[str]: ...
 
     @classmethod
-    def reported(cls, values: Iterable[CatalogChoice], default: str | None) -> tuple[Self, ...]:
-        """The option a CLI reported, holding the values Core can apply; none when none are."""
+    def reported(cls, values: Iterable[CatalogChoice], default: str) -> tuple[Self, ...]:
+        """The option a CLI reported, holding the values Core can apply. It is offered only
+        when Core can start a pick where the CLI starts one, on ``default``."""
         choices = tuple(choice for choice in values if choice.value in cls.applicable())
-        if not choices:
-            return ()
-        kept = default if any(choice.value == default for choice in choices) else None
-        return (cls(choices=choices, default=kept),)
+        return tuple(
+            cls(choices=choices, default=default) for choice in choices if choice.value == default
+        )
 
     def plans_in(self, record: type) -> tuple[FieldPlan, ...]:
         """The field of ``record`` that plays this option's role; none when it has none."""
-        return tuple(plan for plan in FieldCodec.field_plans(record)
-                     if isinstance(self, Catalog.read(plan.annotation, NotARole)))
+        return tuple(
+            plan
+            for plan in FieldCodec.field_plans(record)
+            if isinstance(self, Catalog.read(plan.annotation, NotARole))
+        )
 
     def preferred_by(self, settings: object) -> Self:
         """This option starting on the value ``settings`` configures for its role, when that
@@ -111,7 +131,7 @@ class ReasoningOption(OptionValues, TaggedRecordMember, ModelOption, ThinkingSet
 
     @classmethod
     def applicable(cls) -> frozenset[str]:
-        return frozenset(level.declared_name for level in ThinkingLevel.members_with(ThinkingLevel))
+        return frozenset(ThinkingLevel.names())
 
 
 @dataclass(frozen=True)
@@ -133,11 +153,13 @@ class CatalogModel:
 
     name: str
     value: str
-    description: str | None = None
+    description: str = ""
     options: tuple[ModelOption, ...] = ()
 
     def preferred_by(self, settings: object) -> CatalogModel:
-        return replace(self, options=tuple(option.preferred_by(settings) for option in self.options))
+        return replace(
+            self, options=tuple(option.preferred_by(settings) for option in self.options)
+        )
 
 
 class ModelListing(TaggedUnion, affix="Models"):
@@ -147,7 +169,9 @@ class ModelListing(TaggedUnion, affix="Models"):
     def offered(self) -> tuple[CatalogModel, ...]: ...
 
     @abstractmethod
-    def preferred_by(self, settings: object) -> ModelListing: ...
+    def preferred_by(self, settings: object, first: frozenset[str]) -> ModelListing:
+        """Each option starting where ``settings`` prefer, and the picks in ``first`` listed
+        before the others."""
 
 
 @dataclass(frozen=True)
@@ -157,8 +181,9 @@ class ListedModels(TaggedRecordMember, ModelListing):
     def offered(self) -> tuple[CatalogModel, ...]:
         return self.models
 
-    def preferred_by(self, settings: object) -> ListedModels:
-        return ListedModels(tuple(model.preferred_by(settings) for model in self.models))
+    def preferred_by(self, settings: object, first: frozenset[str]) -> ListedModels:
+        configured = (model.preferred_by(settings) for model in self.models)
+        return ListedModels(tuple(sorted(configured, key=lambda model: model.value not in first)))
 
 
 @dataclass(frozen=True)
@@ -170,18 +195,17 @@ class UnlistedModels(TaggedRecordMember, ModelListing):
     def offered(self) -> tuple[CatalogModel, ...]:
         return ()
 
-    def preferred_by(self, settings: object) -> UnlistedModels:
+    def preferred_by(self, settings: object, first: frozenset[str]) -> UnlistedModels:
         return self
 
 
 @dataclass(frozen=True)
 class CliModels:
-    """One installed CLI in the catalogue: its name, what it listed, and the model its
-    configuration prefers (a pick's spelling, or none)."""
+    """One installed CLI in the catalogue: its name and what it listed, its configuration's
+    preferred model first."""
 
     name: str
     listing: ModelListing
-    preferred: str | None = None
 
 
 class NativeModels(ABC):
@@ -236,7 +260,7 @@ class AcpConfigOptionWire(AcpWireModel):
 
 
 class AcpModelInfoWire(AcpWireModel):
-    model_id: str = Field(alias="modelId")
+    model: CliModelId = Field(alias="modelId")
     name: str = ""
     description: str = ""
 
@@ -251,24 +275,31 @@ class AcpSessionModelsWire(AcpWireModel):
     models: AcpModelStateWire = Field(default_factory=AcpModelStateWire)
     config_options: list[AcpConfigOptionWire] = Field(default_factory=list, alias="configOptions")
 
-    def option(self, category: type) -> tuple[AcpConfigOptionWire, ...]:
+    def option(self, category: type[SettingRole]) -> tuple[AcpConfigOptionWire, ...]:
         """The session option of ``category``'s ACP category, if the agent offers one."""
-        return tuple(option for option in self.config_options
-                     if option.category == category.category)[:1]
+        return tuple(
+            option for option in self.config_options if option.category == category.category
+        )[:1]
 
     def model_choices(self) -> tuple[CatalogChoice, ...]:
         """The model option's values when the agent offers one: one row per model, its
         options beside it. Otherwise each model the agent reports."""
         for option in self.option(ModelSetting):
             return option.choices()
-        return tuple(CatalogChoice(name=model.name or model.model_id, value=model.model_id,
-                                   description=model.description or None)
-                     for model in self.models.available_models)
+        return tuple(
+            CatalogChoice(
+                name=model.name or model.model, value=model.model, description=model.description
+            )
+            for model in self.models.available_models
+        )
 
     def model_options(self) -> tuple[ModelOption, ...]:
         """The session's reasoning option, which applies to the model it runs."""
-        return tuple(reasoning for option in self.option(ThinkingSetting)
-                     for reasoning in ReasoningOption.reported(option.choices(), option.current_value))
+        return tuple(
+            reasoning
+            for option in self.option(ThinkingSetting)
+            for reasoning in ReasoningOption.reported(option.choices(), option.current_value)
+        )
 
 
 # ---- A CLI's own answers ----
@@ -288,27 +319,41 @@ class CodexServiceTierWire(AcpWireModel):
 class CodexModelWire(AcpWireModel):
     """One model the Codex app-server's ``model/list`` reports."""
 
-    id: str
+    id: CliModelId
     display_name: str = Field(default="", alias="displayName")
     description: str = ""
     hidden: bool = False
     supported_reasoning_efforts: list[CodexReasoningWire] = Field(
-        default_factory=list, alias="supportedReasoningEfforts")
+        default_factory=list, alias="supportedReasoningEfforts"
+    )
     default_reasoning_effort: str = Field(default="", alias="defaultReasoningEffort")
     service_tiers: list[CodexServiceTierWire] = Field(default_factory=list, alias="serviceTiers")
-    default_service_tier: str | None = Field(default=None, alias="defaultServiceTier")
 
     def options(self) -> tuple[ModelOption, ...]:
-        efforts = (CatalogChoice(name=effort.reasoning_effort.title(), value=effort.reasoning_effort,
-                                 description=effort.description or None)
-                   for effort in self.supported_reasoning_efforts)
+        """Its reasoning levels, and its service tiers beside Core's standard one, which a
+        pick starts on: Codex lists only the tiers it adds."""
+        efforts = (
+            CatalogChoice(
+                name=effort.reasoning_effort.title(),
+                value=effort.reasoning_effort,
+                description=effort.description,
+            )
+            for effort in self.supported_reasoning_efforts
+        )
         standard = ServiceTier.default()
-        tiers = (CatalogChoice(name=standard.value.title(), value=standard.value),
-                 *(CatalogChoice(name=tier.name or tier.id, value=tier.id,
-                                 description=tier.description or None)
-                   for tier in self.service_tiers))
-        return (*ReasoningOption.reported(efforts, self.default_reasoning_effort),
-                *ServiceTierOption.reported(tiers, self.default_service_tier or standard.value))
+        tiers = (
+            CatalogChoice(name=standard.value.title(), value=standard.value),
+            *(
+                CatalogChoice(
+                    name=tier.name or tier.id, value=tier.id, description=tier.description
+                )
+                for tier in self.service_tiers
+            ),
+        )
+        return (
+            *ReasoningOption.reported(efforts, self.default_reasoning_effort),
+            *ServiceTierOption.reported(tiers, standard.value),
+        )
 
 
 class CodexModelPageWire(AcpWireModel):
@@ -319,7 +364,7 @@ class CodexModelPageWire(AcpWireModel):
 class ClaudeModelWire(AcpWireModel):
     """One model Claude Code's ``initialize`` answer lists."""
 
-    value: str
+    value: CliModelId
     display_name: str = Field(default="", alias="displayName")
     description: str = ""
 
@@ -335,38 +380,43 @@ class ChildLines:
     """A CLI started for one listing, spoken to in JSON lines over its stdio; it is stopped
     when the listing ends, whatever it answered."""
 
-    def __init__(self, process: Process, timeout: float) -> None:
+    def __init__(
+        self, process: Process, stdin: StreamWriter, stdout: StreamReader, timeout: float
+    ) -> None:
         self.process = process
+        self.stdin = stdin
+        self.stdout = stdout
         self.timeout = timeout
 
     @classmethod
     @asynccontextmanager
-    async def started(cls, command: Sequence[str], cwd: Path, timeout: float) -> AsyncIterator[Self]:
+    async def started(
+        cls, command: Sequence[str], cwd: Path, timeout: float
+    ) -> AsyncIterator[Self]:
         try:
             process = await asyncio.create_subprocess_exec(
-                *command, cwd=cwd, stdin=PIPE, stdout=PIPE, stderr=DEVNULL, limit=16 * 1024 * 1024)
+                *command, cwd=cwd, stdin=PIPE, stdout=PIPE, stderr=DEVNULL, limit=16 * 1024 * 1024
+            )
         except OSError as error:
             raise ModelListingFailed(f"`{command[0]}` did not start: {error}") from error
         try:
-            yield cls(process, timeout)
+            if not isinstance(process.stdin, StreamWriter) or not isinstance(
+                process.stdout, StreamReader
+            ):
+                raise ModelListingFailed(f"`{command[0]}` started without its stdio pipes")
+            yield cls(process, process.stdin, process.stdout, timeout)
         finally:
-            if process.returncode is None:
+            with suppress(ProcessLookupError):
                 process.kill()
             await process.wait()
 
     async def send(self, frame: Mapping[str, JsonValue]) -> None:
-        stdin = self.process.stdin
-        if stdin is None:
-            raise ModelListingFailed("The listing child has no stdin.")
-        stdin.write(json.dumps(frame).encode() + b"\n")
-        await stdin.drain()
+        self.stdin.write(json.dumps(frame).encode() + b"\n")
+        await self.stdin.drain()
 
     async def frame(self) -> dict[str, JsonValue]:
-        stdout = self.process.stdout
-        if stdout is None:
-            raise ModelListingFailed("The listing child has no stdout.")
         try:
-            line = await asyncio.wait_for(stdout.readline(), self.timeout)
+            line = await asyncio.wait_for(self.stdout.readline(), self.timeout)
         except TimeoutError:
             raise ModelListingFailed(f"gave no answer within {self.timeout:g}s") from None
         if not line:
@@ -416,12 +466,15 @@ class ModelListingMechanism(ABC):
 
     @classmethod
     @abstractmethod
-    def catalog_model(cls, model_id: str, name: str, description: str | None,
-                      options: tuple[ModelOption, ...]) -> CatalogModel: ...
+    def catalog_model(
+        cls, model: CliModelId, name: str, description: str, options: tuple[ModelOption, ...]
+    ) -> CatalogModel: ...
 
     @classmethod
     @abstractmethod
-    async def reported_models(cls, models: NativeModels, worktree: Path) -> tuple[CatalogModel, ...]:
+    async def reported_models(
+        cls, models: NativeModels, worktree: Path
+    ) -> tuple[CatalogModel, ...]:
         """Every model the CLI reports now, as picks."""
 
     @classmethod
@@ -440,15 +493,27 @@ class AcpModelListing(ModelListingMechanism):
     acp_arguments: ClassVar[tuple[str, ...]] = ("acp",)
 
     @classmethod
-    async def reported_models(cls, models: NativeModels, worktree: Path) -> tuple[CatalogModel, ...]:
-        async with JsonRpcChild.started((cls.executable, *cls.acp_arguments), worktree,
-                                        cls.listing_timeout) as agent:
+    async def reported_models(
+        cls, models: NativeModels, worktree: Path
+    ) -> tuple[CatalogModel, ...]:
+        async with JsonRpcChild.started(
+            (cls.executable, *cls.acp_arguments), worktree, cls.listing_timeout
+        ) as agent:
             await agent.call("initialize", {"protocolVersion": 1, "clientCapabilities": {}})
-            session = cls.decoded(AcpSessionModelsWire, await agent.call(
-                "session/new", {"cwd": str(worktree), "mcpServers": []}))
+            session = cls.decoded(
+                AcpSessionModelsWire,
+                await agent.call("session/new", {"cwd": str(worktree), "mcpServers": []}),
+            )
         options = session.model_options()
-        return tuple(cls.catalog_model(choice.editor_value, choice.name, choice.description, options)
-                     for choice in session.model_choices())
+        return tuple(
+            cls.catalog_model(
+                FieldCodec.decode(CliModelId, choice.editor_value),
+                choice.name,
+                choice.description or "",
+                options,
+            )
+            for choice in session.model_choices()
+        )
 
 
 class CodexModelListing(ModelListingMechanism):
@@ -456,12 +521,17 @@ class CodexModelListing(ModelListingMechanism):
     service tiers; listing starts no thread."""
 
     @classmethod
-    async def reported_models(cls, models: NativeModels, worktree: Path) -> tuple[CatalogModel, ...]:
+    async def reported_models(
+        cls, models: NativeModels, worktree: Path
+    ) -> tuple[CatalogModel, ...]:
         listed: list[CodexModelWire] = []
-        async with JsonRpcChild.started((cls.executable, "app-server"), worktree,
-                                        cls.listing_timeout) as server:
-            await server.call("initialize", {"clientInfo": {"name": "agent-comms", "version": "0"},
-                                             "capabilities": {}})
+        async with JsonRpcChild.started(
+            (cls.executable, "app-server"), worktree, cls.listing_timeout
+        ) as server:
+            await server.call(
+                "initialize",
+                {"clientInfo": {"name": "agent-comms", "version": "0"}, "capabilities": {}},
+            )
             await server.notify("initialized", {})
             cursor: dict[str, JsonValue] = {}
             while True:
@@ -470,9 +540,13 @@ class CodexModelListing(ModelListingMechanism):
                 if not page.next_cursor:
                     break
                 cursor = {"cursor": page.next_cursor}
-        return tuple(cls.catalog_model(model.id, model.display_name or model.id,
-                                       model.description or None, model.options())
-                     for model in listed if not model.hidden)
+        return tuple(
+            cls.catalog_model(
+                model.id, model.display_name or model.id, model.description, model.options()
+            )
+            for model in listed
+            if not model.hidden
+        )
 
 
 class ClaudeCodeModelListing(ModelListingMechanism):
@@ -481,16 +555,32 @@ class ClaudeCodeModelListing(ModelListingMechanism):
     is ever sent."""
 
     listing_arguments: ClassVar[tuple[str, ...]] = (
-        "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-        "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence",
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--setting-sources",
+        "",
+        "--strict-mcp-config",
+        "--no-session-persistence",
     )
 
     @classmethod
-    async def reported_models(cls, models: NativeModels, worktree: Path) -> tuple[CatalogModel, ...]:
-        async with ChildLines.started((cls.executable, *cls.listing_arguments), worktree,
-                                      cls.listing_timeout) as claude:
-            await claude.send({"type": "control_request", "request_id": "models",
-                               "request": {"subtype": "initialize"}})
+    async def reported_models(
+        cls, models: NativeModels, worktree: Path
+    ) -> tuple[CatalogModel, ...]:
+        async with ChildLines.started(
+            (cls.executable, *cls.listing_arguments), worktree, cls.listing_timeout
+        ) as claude:
+            await claude.send(
+                {
+                    "type": "control_request",
+                    "request_id": "models",
+                    "request": {"subtype": "initialize"},
+                }
+            )
             while True:
                 frame = await claude.answer("type", "control_response")
                 response = frame.get("response")
@@ -500,6 +590,7 @@ class ClaudeCodeModelListing(ModelListingMechanism):
             raise ModelListingFailed(f"initialize failed: {response.get('error', response)}")
         answer = response.get("response")
         initialized = cls.decoded(ClaudeInitializeWire, answer if isinstance(answer, dict) else {})
-        return tuple(cls.catalog_model(model.value, model.display_name or model.value,
-                                       model.description or None, ())
-                     for model in initialized.models)
+        return tuple(
+            cls.catalog_model(model.value, model.display_name or model.value, model.description, ())
+            for model in initialized.models
+        )
