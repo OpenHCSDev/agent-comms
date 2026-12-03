@@ -18,17 +18,20 @@ class ThreadConfiguration:
         self.root, self.registry, self.threads, self.agents = root, registry, threads, agents
 
     def answer(self, name: str) -> CoordinationChangedUpdate:
+        """The pick a picker marks current is the model the thread runs: a CLI inbox thread's
+        is the model its CLI reported (that CLI's provider), not plain CLI inbox."""
         thread = self.registry.require(name)
         info = self.agents.agent_info_of(thread.name)
+        connection = self.threads.connection(thread.name)
         return CoordinationChangedUpdate(
             thread.incarnation.require_recorded(),
             str(self.root.resolve()),
             ProcessIdentity.capture(os.getpid()),
             thread.worktree,
-            self.threads.resolve_thread_model(thread.name),
+            str(connection.running_model),
             thread.thinking_level.wire_value(),
             thread.display_title,
             info.context_reading(),
             thread.model,
-            self.threads.connection(thread.name),
+            connection,
         )

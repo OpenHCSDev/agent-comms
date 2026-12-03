@@ -503,7 +503,8 @@ async def test_an_acp_pick_and_a_comms_model_pick_of_one_cross_provider_model_ag
 
 def test_a_cli_inbox_thread_reports_the_model_its_cli_runs(tmp_path: Path) -> None:
     """The model a CLI inbox thread runs is the one its bridge saw answer, with the harness
-    that ran it; the thread's pick (plain CLI inbox) stays what a picker marks current."""
+    that ran it, and that is what a picker marks current: the CLI is the thread's provider,
+    not an opaque plain CLI inbox row."""
     comms = installed_comms(tmp_path / "wire")
     comms.registry.declare(
         ExternalThread("cli", frozenset({"comms"}), Checkout(tmp_path)), NoBridgeThreadStatus())
@@ -515,7 +516,7 @@ def test_a_cli_inbox_thread_reports_the_model_its_cli_runs(tmp_path: Path) -> No
 
     record = comms.configuration.answer("cli")
 
-    assert record.model == "cli-inbox"
+    assert record.model == "claude_code:claude-opus-4-6"
     assert record.connection.running_model == HarnessThreadModel("claude_code:claude-opus-4-6")
     assert record.status_label.startswith("claude-opus-4-6 (Claude Code)")
     lines = record.connection_lines()
