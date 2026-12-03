@@ -157,3 +157,38 @@ class CloudAntigravityJournal:
             "step_index": step_index,
             "created_at": created_at,
         })
+
+    WATCH_LOG_MARKER: ClassVar[str] = "Watching your inbox;"
+
+    @property
+    def tasks_dir(self) -> Path | None:
+        """Sibling `.system_generated/tasks` directory on cloud Antigravity VMs, if present."""
+        if self.path.name != self.CLOUD_FILENAME:
+            return None
+        candidate = self.path.parent.parent / "tasks"
+        return candidate if candidate.is_dir() else None
+
+    @classmethod
+    def for_journal_path(cls, path: Path) -> CloudAntigravityJournal | None:
+        """Return a journal handle when `path` is a cloud journal file, else `None`."""
+        if path.name != cls.CLOUD_FILENAME:
+            return None
+        parts = path.parts
+        conv_id = path.stem
+        if ".system_generated" in parts:
+            idx = parts.index(".system_generated")
+            if idx > 0:
+                conv_id = parts[idx - 1]
+        return cls(path=path, session_id=conv_id)
+
+    def record_task_output(self, task_name: str, output: str) -> bool:
+        """Mirror one completed cloud `run_command` task log into the journal as a tool call.
+
+        Skips empty logs and `inbox-watch` daemon logs so watch chatter is never echoed back.
+        """
+        cleaned = output.strip()
+        if not cleaned or self.WATCH_LOG_MARKER in cleaned:
+            return False
+        self.record_tool_start("run_command", {"task": task_name})
+        self.record_tool_end(True, cleaned)
+        return True
