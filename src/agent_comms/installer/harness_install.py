@@ -306,9 +306,12 @@ class ConnectorClientHarness(InstalledHarness):
 
 
 class NativeProviderHarness(InstalledHarness):
-    """A harness whose models a native Pi provider runs: a pick on one is that provider's
+    """A harness whose models a native provider runs: a pick on one is that provider's
     `provider/model`, which Core applies as any native pick, forking a thread on another
-    provider. Pi's own listing leaves the provider to this harness."""
+    provider, and the thread runs on the backend declared for the provider
+    (`AgentBackend.for_provider`): Pi for `openai-codex`, the `agy acp` backend for
+    `antigravity`. A further native backend is one more member here, with its provider and
+    its listing mechanism. Pi's own listing leaves the provider to this harness."""
 
     native_provider: ClassVar[type[ModelProvider]]
 
