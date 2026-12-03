@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO, ClassVar, Literal, Self
 
+from pydantic import Field
 
 from agent_comms.cli_bridges.claude_protocol import (
     CLAUDE_RECORD,
@@ -49,6 +50,8 @@ class SubagentMeta(WireModel):
     starts the subagent, and writes again with `finished` once the subagent has answered."""
 
     description: str
+    agent_type: str = Field(alias='agentType')
+    """The type the Agent call named; a resumed subagent keeps it."""
     finished: bool = False
 
 
@@ -60,6 +63,18 @@ class ClaudeJsonLines(JsonLines[ClaudeRecord]):
 
     def decode_line(self, raw: bytes, position: int) -> ClaudeRecord:
         return self.records.validate_python({**json.loads(raw), 'position': position})
+
+    COMPACTS: ClassVar[bytes] = b'"compact_boundary"'
+    """Only a line naming a compact boundary is decoded to find the newest one."""
+
+    def last_compaction(self, stream: BinaryIO, end: int) -> tuple[float, ...]:
+        """When the context last compacted, by the newest compact boundary before ``end``;
+        none in a session that never compacted."""
+        for offset, raw in self.reverse_lines(stream, end):
+            if self.COMPACTS in raw:
+                for moment in self.decode_line(raw, offset).compacted_at():
+                    return (moment,)
+        return ()
 
     def ledger(self, lines: Iterable[bytes]) -> SessionLedger:
         """What these whole transcript lines show the session did, oldest first."""

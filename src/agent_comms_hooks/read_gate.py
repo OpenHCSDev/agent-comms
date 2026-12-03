@@ -2,12 +2,13 @@
 
 from collections.abc import Mapping
 
-from agent_comms_hooks import ClaudeHook, PermissionHookProgram
+from agent_comms_hooks import ClaudeHook, GateHooks, PermissionHookProgram
 from agent_comms_hooks.watch import SessionHookProgram
 
 
 class ReadGateProgram(SessionHookProgram, PermissionHookProgram):
     events = ("PreToolUse",)
+    family = GateHooks
 
     @classmethod
     def absent(cls, record: Mapping[str, object], error: BaseException) -> None:

@@ -11,7 +11,12 @@ from pydantic import JsonValue
 
 from agent_comms.cli_bridges.hook_deferral import StopHook
 from agent_comms.cli_bridges.hook_questions import PromptedCall
-from agent_comms.cli_bridges.hook_forks import SessionSubagents, SubagentHook, SubagentStopHook
+from agent_comms.cli_bridges.hook_forks import (
+    AgentCall,
+    SessionSubagents,
+    SubagentHook,
+    SubagentStopHook,
+)
 from agent_comms.cli_bridges.hook_read_gate import GatedCall
 from agent_comms.cli_bridges.hook_reread import ReminderCall
 from agent_comms.cli_bridges.monitor import (
@@ -42,6 +47,7 @@ from agent_comms_hooks.queue_bypass import QueueBypassGuard
 from agent_comms_hooks.read_gate import ReadGateProgram
 from agent_comms_hooks.reread import ReminderProgram
 from agent_comms_hooks.session import SessionEnded
+from agent_comms_hooks.subagent_reuse import SubagentReuseGuard
 from agent_comms_hooks.skill import DeckStart, Prime
 from agent_comms_hooks.watch import HookAnswer, SessionHookProgram, SkillText
 
@@ -86,8 +92,9 @@ class HookRequest[Event: ClaudeHook](SessionRequest[HookReply], SessionHookProgr
     @abstractmethod
     def run_hook(self, event: Event, comms: Comms, binding: Binding) -> None: ...
 
-    def from_peer(self, event: Event, peer: MonitorPeer) -> Event:
-        """What the event takes from the hook process that sent it; most take nothing."""
+    async def from_service(self, event: Event, service: MonitorService, peer: MonitorPeer) -> Event:
+        """What the event takes from the bridge serving it and the hook process that sent it;
+        most take nothing."""
         return event
 
     def completed(self, service: MonitorService) -> None:
@@ -107,7 +114,7 @@ class HookRequest[Event: ClaudeHook](SessionRequest[HookReply], SessionHookProgr
                                         service.bridge.binding, output)
         if event.session_id != service.bridge.binding.thread or event.hook_event_name not in self.events:
             return SessionRefused(error="Hook event does not belong to this resident session/program")
-        event = self.from_peer(event, peer)
+        event = await self.from_service(event, service, peer)
         reply = await asyncio.to_thread(self.evaluate, event, service.bridge.comms, output,
                                         service.bridge.binding)
         self.completed(service)
@@ -183,6 +190,19 @@ class SubagentStartRequest(SubagentStartProgram, HookRequest[SubagentHook], decl
 
 
 @dataclass(frozen=True)
+class SubagentReuseRequest(SubagentReuseGuard, HookRequest[AgentCall],
+                           declared_name=SubagentReuseGuard.wire_name()):
+    async def from_service(self, event: AgentCall, service: MonitorService,
+                           peer: MonitorPeer) -> AgentCall:
+        """The session bridge's subagents this call should resume instead."""
+        return replace(event, idle=await asyncio.to_thread(
+            service.bridge.resumable_idle, event.agent_type))
+
+    def run_hook(self, event: AgentCall, comms: Comms, binding: Binding) -> None:
+        event.require_none_idle()
+
+
+@dataclass(frozen=True)
 class SubagentStopRequest(SubagentStopProgram, HookRequest[SubagentStopHook], declared_name=SubagentStopProgram.wire_name()):
     def run_hook(self, event: SubagentStopHook, comms: Comms, binding: Binding) -> None:
         event.retire(comms, binding)
@@ -208,7 +228,8 @@ class PermissionPromptRequest(
     def decode_event(self, comms: Comms, binding: Binding, output: ResidentHookOutput) -> PromptedCall:
         return PromptedCall.of(self.payload, output=output, waiter=ProcessIdentity.current())
 
-    def from_peer(self, event: PromptedCall, peer: MonitorPeer) -> PromptedCall:
+    async def from_service(self, event: PromptedCall, service: MonitorService,
+                           peer: MonitorPeer) -> PromptedCall:
         """The hook process waits for the answer: its death, an Esc, withdraws the question."""
         return replace(event, waiter=peer.process())
 

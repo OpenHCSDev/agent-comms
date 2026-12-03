@@ -16,6 +16,7 @@ import json
 import math
 import time
 from collections.abc import AsyncIterator, Iterable, Iterator
+from datetime import datetime
 from contextlib import aclosing
 from dataclasses import dataclass, field
 from functools import cached_property, partial
@@ -125,6 +126,12 @@ class SubagentNotices(RecentClaudeWindow):
 
     NAMES_A_CALL = b'<tool-use-id>'
 
+    def context_start(self) -> float:
+        """Where the session's current context begins: its last compaction, or its start. A
+        subagent's answer from before it is not in front of the session any more."""
+        with self.source.open('rb') as stream:
+            return max(self.last_compaction(stream, stream.seek(0, 2)), default=-math.inf)
+
 
 @dataclass
 class ParentSession:
@@ -231,6 +238,20 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, ClaudeMonitorRout
                 if (stamp := json.loads(raw).get('timestamp')) is not None:
                     return TimestampText.from_text(stamp).at.timestamp()
         return -math.inf
+
+    def resumable_idle(self, agent_type: str, since: float) -> bool:
+        """Whether Claude Code can continue this subagent with SendMessage and it would fit an
+        Agent call for ``agent_type``: it has a transcript to resume, a resumed subagent keeps
+        the type it started with, it last worked in the session's current context (``since``),
+        and it is not working now."""
+        return (self.source.is_file() and self.meta().agent_type == agent_type
+                and self.last_written() >= since and not self.follows())
+
+    def resume_line(self) -> str:
+        """How the session resumes this subagent, and what it was doing."""
+        last = datetime.fromtimestamp(self.last_written()).astimezone().strftime('%H:%M')
+        return (f'{self.agent.fork} ("{self.meta().description}", last worked {last}):'
+                f' SendMessage to: {self.agent}')
 
     def follows(self) -> bool:
         """Working, as the newest notice the session has on it since its own transcript was last
@@ -384,12 +405,23 @@ class SubagentDirectory(ParentSession):
 
     TRANSCRIPTS = 'agent-*.jsonl'
 
+    def followers(self, metas: Iterable[Path]) -> Iterator[FollowedSubagent]:
+        """A follower for the subagent of each meta."""
+        return (FollowedSubagent(self.session, self.session_notices,
+                                 meta.with_name(meta.name.removesuffix('.meta.json') + '.jsonl'))
+                for meta in metas)
+
     def subagents(self, metas: Iterable[Path]) -> tuple[FollowedSubagent, ...]:
         """The subagents of these metas that nothing follows now."""
-        found = (FollowedSubagent(self.session, self.session_notices,
-                                  meta.with_name(meta.name.removesuffix('.meta.json') + '.jsonl'))
-                 for meta in metas)
-        return tuple(subagent for subagent in found if subagent.agent.fork not in self.following)
+        return tuple(subagent for subagent in self.followers(metas)
+                     if subagent.agent.fork not in self.following)
+
+    def resumable_idle(self, agent_type: str) -> tuple[FollowedSubagent, ...]:
+        """Every subagent of the session an Agent call for ``agent_type`` should resume instead
+        of starting another."""
+        since = self.session_notices.context_start()
+        return tuple(subagent for subagent in self.followers(self.every_meta())
+                     if subagent.resumable_idle(agent_type, since))
 
     async def followed(self, subagent: FollowedSubagent) -> None:
         try:
