@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from agent_comms.cli_bridges.antigravity_cloud import CloudAntigravityJournal
 from agent_comms.storage.native_changes import ChangedSources, FileSource
 
 _PTY_CRLF_RE = re.compile(r"\r+\n")
@@ -89,22 +90,40 @@ class LogGrowthState:
         return _PTY_CRLF_RE.sub("\n", text).replace("\r", "\n")
 
 
-def wait_for_log_growth_sync(path: Path, *, offset: int | None = None) -> str:
+def wait_for_log_growth_sync(
+    path: Path,
+    *,
+    offset: int | None = None,
+    journal: CloudAntigravityJournal | None = None,
+) -> str:
     """Block on native inotify until `path` grows, then return normalized appended text."""
     target = path.expanduser()
     state = LogGrowthState(target, offset=offset)
+    active_journal = journal if journal is not None else CloudAntigravityJournal.active()
+    if active_journal is not None:
+        active_journal.record_turn_idle()
     with ChangedSources(FileSource(target)) as changes:
         while True:
             changes.changes()
             if (chunk := state.poll()) is not None:
+                if active_journal is not None:
+                    active_journal.record_wake(chunk)
                 return chunk
             changes.block_until_change(60.0)
 
 
-async def wait_for_log_growth(path: Path, *, offset: int | None = None) -> str:
+async def wait_for_log_growth(
+    path: Path,
+    *,
+    offset: int | None = None,
+    journal: CloudAntigravityJournal | None = None,
+) -> str:
     """Async event-driven wrapper over `ChangedSources` for waiting on a watch log."""
     target = path.expanduser()
     state = LogGrowthState(target, offset=offset)
+    active_journal = journal if journal is not None else CloudAntigravityJournal.active()
+    if active_journal is not None:
+        active_journal.record_turn_idle()
     loop = asyncio.get_running_loop()
     ready = asyncio.Event()
     with ChangedSources(FileSource(target)) as changes:
@@ -114,6 +133,8 @@ async def wait_for_log_growth(path: Path, *, offset: int | None = None) -> str:
                 ready.clear()
                 changes.changes()
                 if (chunk := state.poll()) is not None:
+                    if active_journal is not None:
+                        active_journal.record_wake(chunk)
                     return chunk
                 await ready.wait()
         finally:
