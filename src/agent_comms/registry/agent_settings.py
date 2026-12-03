@@ -5,13 +5,15 @@ dataclass group (``ThreadSettings``, ``RuleGateSettings``, and future groups) as
 attributes. Each scope layer (Global -> Project -> [Channel] -> Thread) stores only
 authored overrides keyed by exact dotted field paths; omitted fields stay ``None`` and
 resolve lazily through ``objectstate.config_context`` + ``resolve_with_provenance``.
+Each group's field declares the scopes Core reads it at (``ReadAt``): resolution, writes
+and every reader take a group's overrides only from those scopes.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from contextlib import ExitStack
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
 from typing import Annotated
@@ -19,7 +21,6 @@ from typing import Annotated
 from objectstate import (
     GlobalConfigBase,
     LazyDataclassFactory,
-    ObjectState,
     ResolvedField,
     ScopeKey,
     config_context,
@@ -33,15 +34,17 @@ from pydantic import JsonValue
 from python_introspect import FieldLabel
 from python_introspect.validation import validate_annotated_dataclass
 
-from agent_comms.nominal.field_codec import FieldCodec, FieldPlan
+from agent_comms.nominal.field_codec import FieldCodec, FieldPlan, ValueDirective
 from agent_comms.registry.agent_settings_store import AgentSettingsStore
 from agent_comms.registry.agent_settings_wire import (
     SCOPE_SEPARATOR,
     AgentSettingsDocument,
     AgentSettingsScope,
+    GlobalSettingsScope,
     ProjectSettingsScope,
     ResolvedSetting,
     ScopedSettingsProjection,
+    ThreadSettingsScope,
 )
 from agent_comms.registry.native_settings import NativeThreadDefaults
 from agent_comms.registry.thread_settings import CliInboxSettings, ThreadConfig, ThreadSettings
@@ -58,19 +61,40 @@ def _default_thread_settings() -> ThreadSettings:
     )
 
 
+class ReadAt(ValueDirective[tuple[type[AgentSettingsScope], ...]]):
+    """The scopes whose overrides Core reads for one ``GlobalAgentSettings`` group, as classes
+    of the scope family. A value stored at any other scope is never read: Core leaves it out of
+    resolution and asks a writer for a scope that reads it."""
+
+    def reads(self, scope: AgentSettingsScope) -> bool:
+        return isinstance(scope, self.value)
+
+    def scope_names(self) -> str:
+        """The declared scopes, worded for a writer: ``Global, Project, Thread``."""
+        names = (kind.__name__.removesuffix("SettingsScope") for kind in self.value)
+        return ", ".join(names) or "none"
+
+
 @dataclass(frozen=True)
 class GlobalAgentSettings(GlobalConfigBase):
     """Single declared root for all agent settings groups and their global defaults."""
 
-    thread: Annotated[ThreadSettings, FieldLabel("Native thread settings")] = field(
-        default_factory=_default_thread_settings
-    )
-    cli_inbox: Annotated[CliInboxSettings, FieldLabel("CLI inbox settings")] = field(
-        default_factory=CliInboxSettings
-    )
-    rule_gate: Annotated[RuleGateSettings, FieldLabel("Rule gate settings")] = field(
-        default_factory=RuleGateSettings
-    )
+    thread: Annotated[
+        ThreadSettings, FieldLabel("Native thread settings"),
+        ReadAt((GlobalSettingsScope, ProjectSettingsScope)),
+    ] = field(default_factory=_default_thread_settings)
+    """The defaults for a new thread in a project (``AgentSettings.thread_defaults_for``)."""
+    cli_inbox: Annotated[
+        CliInboxSettings, FieldLabel("CLI inbox settings"), ReadAt(()),
+    ] = field(default_factory=CliInboxSettings)
+    """Read nowhere yet; stored files may hold values, which still load."""
+    rule_gate: Annotated[
+        RuleGateSettings, FieldLabel("Rule gate settings"),
+        ReadAt((GlobalSettingsScope, ProjectSettingsScope, ThreadSettingsScope)),
+    ] = field(default_factory=RuleGateSettings)
+    """An undealt session's rule gate (``PiThreadGate.stored`` through
+    ``AgentSettings.apply_rule_gate_overrides``). A thread can sit in several channels, so
+    no channel's value is its own."""
 
 
 mark_global_config_type(GlobalAgentSettings)
@@ -97,60 +121,6 @@ def lazy_config_type_for(config_type: type) -> type:
     return LazyDataclassFactory.make_lazy_simple(config_type)
 
 
-def build_scoped_object_state(
-    scope: AgentSettingsScope,
-    *,
-    overrides: Mapping[str, JsonValue] = (),
-    parent_state: ObjectState | None = None,
-    config_type: type | None = None,
-    scope_id: str | None = None,
-) -> ObjectState:
-    """Create a real ``ObjectState`` for ``scope`` ready for ``pyqt_reactive.ConfigWindow``.
-
-    Global scopes bind concrete ``GlobalAgentSettings``; child scopes bind lazy
-    ``AgentSettingsConfig`` (or a ``Thread`` subclass's lazy config dataclass such as
-    ``LazyThreadSettings`` / ``LazyCliInboxSettings``) with only authored overrides set.
-    """
-    _ensure_base_config_registered()
-    target_scope_id = scope.scope_id if scope_id is None else scope_id
-    override_map = dict(overrides)
-    if config_type is not None:
-        lazy_type = lazy_config_type_for(config_type)
-        plans = {plan.name: plan for plan in FieldCodec.field_plans(config_type)}
-        decoded = {
-            name: FieldCodec.decode(plans[name].annotation, raw_value)
-            for name, raw_value in override_map.items()
-            if raw_value is not None and name in plans
-        }
-        return ObjectState(
-            lazy_type(**decoded),
-            scope_id=target_scope_id,
-            parent_state=parent_state,
-        )
-
-    def build_global() -> ObjectState:
-        layer_object, = _decode_layer(scope, override_map)
-        return ObjectState(layer_object, scope_id=target_scope_id, parent_state=parent_state)
-
-    def build_scoped() -> ObjectState:
-        by_path = _field_schema_by_path()
-        grouped: dict[str, dict[str, object]] = {group.name: {} for group in _group_schemas()}
-        for dotted_path, raw_value in override_map.items():
-            if raw_value is None or dotted_path not in by_path:
-                continue
-            group, plan = by_path[dotted_path]
-            grouped[group.name][plan.name] = FieldCodec.decode(plan.annotation, raw_value)
-        instance = AgentSettingsConfig(
-            **{
-                group.name: group.lazy_type(**grouped[group.name])
-                for group in _group_schemas()
-            }
-        )
-        return ObjectState(instance, scope_id=target_scope_id, parent_state=parent_state)
-
-    return scope.build_layer(for_global=build_global, for_scoped=build_scoped)
-
-
 @dataclass(frozen=True, slots=True)
 class SettingGroupSchema:
     """Introspected schema for one settings group attribute on ``GlobalAgentSettings``."""
@@ -159,26 +129,54 @@ class SettingGroupSchema:
     concrete_type: type
     lazy_type: type
     plans: dict[str, FieldPlan]
+    read_at: ReadAt
 
 
 @cache
-def _group_schemas() -> tuple[SettingGroupSchema, ...]:
+def setting_groups() -> tuple[SettingGroupSchema, ...]:
+    """Every group declared on ``GlobalAgentSettings``, in declaration order."""
     defaults = GlobalAgentSettings()
     schemas: list[SettingGroupSchema] = []
-    for item in fields(GlobalAgentSettings):
+    for item in FieldCodec.field_plans(GlobalAgentSettings):
         concrete_type = type(getattr(defaults, item.name))
         lazy_type = LazyDataclassFactory.make_lazy_simple(concrete_type)
         plans = {plan.name: plan for plan in FieldCodec.field_plans(concrete_type)}
-        schemas.append(SettingGroupSchema(item.name, concrete_type, lazy_type, plans))
+        read_at, = ReadAt.single(item.annotation)
+        schemas.append(SettingGroupSchema(item.name, concrete_type, lazy_type, plans, read_at))
     return tuple(schemas)
 
 
+def setting_group(config_type: type) -> SettingGroupSchema:
+    """The ``GlobalAgentSettings`` group holding ``config_type``."""
+    return next(group for group in setting_groups() if group.concrete_type is config_type)
+
+
 @cache
-def _field_schema_by_path() -> dict[str, tuple[SettingGroupSchema, FieldPlan]]:
+def setting_paths() -> dict[str, tuple[SettingGroupSchema, FieldPlan]]:
+    """Each dotted ``group.field`` path on ``GlobalAgentSettings`` with its group and field."""
     return {
         f"{group.name}.{plan.name}": (group, plan)
-        for group in _group_schemas()
+        for group in setting_groups()
         for plan in group.plans.values()
+    }
+
+
+def setting_at(dotted_path: str) -> tuple[SettingGroupSchema, FieldPlan]:
+    """The group and field ``dotted_path`` names; an unknown path fails loud."""
+    try:
+        return setting_paths()[dotted_path]
+    except KeyError:
+        raise ValueError(f"Unknown agent setting path: {dotted_path!r}") from None
+
+
+def _read_at(
+    scope: AgentSettingsScope, overrides: Mapping[str, JsonValue]
+) -> dict[str, JsonValue]:
+    """The overrides stored at ``scope`` that Core reads there (each group's ``ReadAt``)."""
+    return {
+        dotted_path: raw_value
+        for dotted_path, raw_value in overrides.items()
+        if setting_at(dotted_path)[0].read_at.reads(scope)
     }
 
 
@@ -195,14 +193,11 @@ def _decode_layer(
     overrides: Mapping[str, JsonValue],
 ) -> tuple[object, ...]:
     """Decode one scope's authored overrides into ``objectstate`` context layer objects."""
-    by_path = _field_schema_by_path()
-    grouped: dict[str, dict[str, object]] = {group.name: {} for group in _group_schemas()}
+    grouped: dict[str, dict[str, object]] = {group.name: {} for group in setting_groups()}
     for dotted_path, raw_value in overrides.items():
-        if dotted_path not in by_path:
-            raise ValueError(f"Unknown agent setting path: {dotted_path!r}")
+        group, plan = setting_at(dotted_path)
         if raw_value is None:
             continue
-        group, plan = by_path[dotted_path]
         grouped[group.name][plan.name] = FieldCodec.decode(plan.annotation, raw_value)
 
     def build_global() -> tuple[object, ...]:
@@ -212,7 +207,7 @@ def _decode_layer(
                 base,
                 **{
                     group.name: replace(getattr(base, group.name), **grouped[group.name])
-                    for group in _group_schemas()
+                    for group in setting_groups()
                     if grouped[group.name]
                 },
             ),
@@ -221,28 +216,33 @@ def _decode_layer(
     def build_scoped() -> tuple[object, ...]:
         return tuple(
             group.lazy_type(**grouped[group.name])
-            for group in _group_schemas()
+            for group in setting_groups()
         )
 
     return scope.build_layer(for_global=build_global, for_scoped=build_scoped)
 
 
 def _canonicalize_updates(
+    scope: AgentSettingsScope,
     existing: Mapping[str, JsonValue],
     updates: Mapping[str, JsonValue],
 ) -> dict[str, JsonValue]:
-    """Validate and merge authored override updates; ``None`` clears a field back to inherit."""
-    by_path = _field_schema_by_path()
+    """Validate and merge authored override updates; ``None`` clears a field back to inherit.
+
+    A value needs a scope Core reads its group at; clearing is accepted anywhere."""
     merged = dict(existing)
     base = GlobalAgentSettings()
     grouped_decoded: dict[str, dict[str, object]] = {}
     for dotted_path, raw_value in updates.items():
-        if dotted_path not in by_path:
-            raise ValueError(f"Unknown agent setting path: {dotted_path!r}")
+        group, plan = setting_at(dotted_path)
         if raw_value is None:
             merged.pop(dotted_path, None)
             continue
-        group, plan = by_path[dotted_path]
+        if not group.read_at.reads(scope):
+            raise ValueError(
+                f"{dotted_path} needs a scope Core reads {group.name} settings at "
+                f"({group.read_at.scope_names()}); it does not read them at {scope.label}"
+            )
         decoded = FieldCodec.decode(plan.annotation, raw_value)
         grouped_decoded.setdefault(group.name, {})[plan.name] = decoded
         merged[dotted_path] = FieldCodec.encode(decoded, plan.annotation)
@@ -261,8 +261,19 @@ class ResolvedAgentSettings:
     resolved_fields: dict[str, ResolvedField]
     values: GlobalAgentSettings
 
+    def authored(self, group: SettingGroupSchema) -> dict[str, object]:
+        """``group``'s fields some scope of this chain authored, by field name, at their
+        resolved values; ``layers`` holds only what each scope's ``ReadAt`` reads."""
+        by_path = setting_paths()
+        return {
+            by_path[dotted_path][1].name: self.resolved_fields[dotted_path].value
+            for overrides in self.layers.values()
+            for dotted_path in overrides
+            if by_path[dotted_path][0] is group
+        }
+
     def to_projection(self) -> ScopedSettingsProjection:
-        by_path = _field_schema_by_path()
+        by_path = setting_paths()
         target_scope = self.scope.scope_id
         resolved_wire: dict[str, ResolvedSetting] = {}
         for dotted_path, resolved in self.resolved_fields.items():
@@ -300,14 +311,15 @@ class AgentSettings:
         channel: str = "",
         document: AgentSettingsDocument | None = None,
     ) -> ResolvedAgentSettings:
-        """Resolve all settings at ``scope`` through ``objectstate.config_context``."""
+        """Resolve all settings at ``scope`` through ``objectstate.config_context``, each layer
+        holding only the overrides Core reads at its scope."""
         _ensure_base_config_registered()
         saved = self.store.read() if document is None else document
         chain = scope.ancestry(channel=channel)
         layers_wire: dict[str, dict[str, JsonValue]] = {}
         decoded_layers: list[tuple[ScopeKey, tuple[object, ...]]] = []
         for member in chain:
-            overrides = saved.overrides_at(member.scope_id)
+            overrides = _read_at(member, saved.overrides_at(member.scope_id))
             layers_wire[member.scope_id] = overrides
             decoded_layers.append((ScopeKey(member.scope_id), _decode_layer(member, overrides)))
 
@@ -317,7 +329,7 @@ class AgentSettings:
             for scope_key, layer_objects in decoded_layers:
                 for layer_object in layer_objects:
                     stack.enter_context(config_context(layer_object, scope_id=str(scope_key)))
-            for group in _group_schemas():
+            for group in setting_groups():
                 group_values: dict[str, object] = {}
                 for field_name in group.plans:
                     resolved = resolve_with_provenance(group.lazy_type, field_name)
@@ -344,31 +356,15 @@ class AgentSettings:
         self,
         record: Record,
         scope: AgentSettingsScope,
-        *,
-        channel: str = "",
     ) -> Record:
-        """Apply only authored ``rule_gate.*`` overrides across ``scope``'s ancestry.
+        """Apply the rule gate fields a scope of ``scope``'s ancestry authored, where Core
+        reads them (``GlobalAgentSettings.rule_gate``'s ``ReadAt``).
 
         Un-overridden fields stay untouched so model-specific defaults (such as CLM's
-        ``OffDealMode``) remain intact unless explicitly overridden at Global, Project,
-        Channel, or Thread scope.
+        ``OffDealMode``) remain intact unless explicitly overridden.
         """
-        saved = self.store.read()
-        chain = scope.ancestry(channel=channel)
-        authored_paths = {
-            path
-            for member in chain
-            for path in saved.overrides_at(member.scope_id)
-            if path.startswith("rule_gate.")
-        }
-        if not authored_paths:
-            return record
-        resolved = self.resolve(scope, channel=channel, document=saved)
-        overrides = {
-            path.removeprefix("rule_gate."): resolved.resolved_fields[path].value
-            for path in authored_paths
-        }
-        return replace(record, **overrides)
+        resolved = self.resolve(scope)
+        return replace(record, **resolved.authored(setting_group(RuleGateSettings)))
 
     def update_scope(
         self,
@@ -381,7 +377,7 @@ class AgentSettings:
         def change(
             document: AgentSettingsDocument,
         ) -> DocumentChange[AgentSettingsDocument, AgentSettingsDocument]:
-            merged = _canonicalize_updates(document.overrides_at(scope.scope_id), values)
+            merged = _canonicalize_updates(scope, document.overrides_at(scope.scope_id), values)
             updated = document.with_scope_overrides(scope.scope_id, merged)
             return DocumentChange(updated, updated)
 
