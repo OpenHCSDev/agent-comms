@@ -169,6 +169,10 @@ class ModelListing(TaggedUnion, affix="Models"):
     def offered(self) -> tuple[CatalogModel, ...]: ...
 
     @abstractmethod
+    def unlisted_reasons(self) -> tuple[str, ...]:
+        """Why the CLI listed nothing; nothing when it listed its models."""
+
+    @abstractmethod
     def preferred_by(self, settings: object, first: frozenset[str]) -> ModelListing:
         """Each option starting where ``settings`` prefer, and the picks in ``first`` listed
         before the others."""
@@ -180,6 +184,9 @@ class ListedModels(TaggedRecordMember, ModelListing):
 
     def offered(self) -> tuple[CatalogModel, ...]:
         return self.models
+
+    def unlisted_reasons(self) -> tuple[str, ...]:
+        return ()
 
     def preferred_by(self, settings: object, first: frozenset[str]) -> ListedModels:
         configured = (model.preferred_by(settings) for model in self.models)
@@ -194,6 +201,9 @@ class UnlistedModels(TaggedRecordMember, ModelListing):
 
     def offered(self) -> tuple[CatalogModel, ...]:
         return ()
+
+    def unlisted_reasons(self) -> tuple[str, ...]:
+        return (self.reason,)
 
     def preferred_by(self, settings: object, first: frozenset[str]) -> UnlistedModels:
         return self
