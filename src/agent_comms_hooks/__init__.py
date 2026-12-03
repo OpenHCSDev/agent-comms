@@ -20,6 +20,8 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import ClassVar, NoReturn, Self, get_type_hints
 
+from agent_comms_hooks.antigravity import ANTIGRAVITY_HOOK_NAME
+
 
 class ToolRefusedError(ValueError):
     """An intentional refusal safe to return as a tool answer, not a transport failure."""
@@ -190,11 +192,74 @@ class ClaudeToolHook(ClaudeTranscriptHook):
     tool_input: dict
 
 
+class HookFamily:
+    """Hook programs the emergency stop can turn off on their own, by the family's name, while
+    every other hook keeps running. Install writes no entry for a stopped family's programs."""
+
+    name: ClassVar[str]
+
+    @staticmethod
+    def stopped_path(home: Path) -> Path:
+        return home / ".claude/agent-comms-stopped-hooks.json"
+
+    @classmethod
+    def named(cls, name: str) -> type[HookFamily]:
+        for family in cls.__subclasses__():
+            if family.name == name:
+                return family
+        raise ValueError(f"No hook family is named {name!r}; the families are "
+                         + ", ".join(family.name for family in cls.__subclasses__()) + ".")
+
+    @classmethod
+    def stopped(cls, home: Path) -> frozenset[type[HookFamily]]:
+        """The families stopped on this host."""
+        path = cls.stopped_path(home)
+        if not path.is_file():
+            return frozenset()
+        return frozenset(map(cls.named, json.loads(path.read_text())))
+
+    @classmethod
+    def stop(cls, home: Path) -> None:
+        names = sorted(family.name for family in cls.stopped(home) | {cls})
+        cls.stopped_path(home).write_text(json.dumps(names))
+
+    @classmethod
+    def start_every(cls, home: Path) -> frozenset[type[HookFamily]]:
+        """Run every family again; the ones that were stopped."""
+        stopped = cls.stopped(home)
+        cls.stopped_path(home).unlink(missing_ok=True)
+        return stopped
+
+    @classmethod
+    def stops_antigravity_gate(cls, document: dict) -> None:
+        """Only the gate's family has an Antigravity hook to turn off."""
+
+
+class CommsHooks(HookFamily):
+    """What joins a session to the bus and keeps its work there: the session bridge, subagent
+    onboarding, the reuse rule, the permission prompt and the command guards."""
+
+    name = "comms"
+
+
+class GateHooks(HookFamily):
+    """The rule gate: the read gate on every tool call and the re-deal after each one."""
+
+    name = "gate"
+
+    @classmethod
+    def stops_antigravity_gate(cls, document: dict) -> None:
+        entry = document.get(ANTIGRAVITY_HOOK_NAME)
+        if isinstance(entry, dict):
+            entry["enabled"] = False
+
+
 class ClaudeHookProgram(ABC):
     """A program Claude Code runs on each of `events`, whatever tool is involved."""
 
     events: ClassVar[tuple[str, ...]] = ()
     writer: ClassVar[str] = "agent-comms"
+    family: ClassVar[type[HookFamily]] = CommsHooks
 
     @classmethod
     def installation_members(cls) -> tuple[type[ClaudeHookProgram], ...]:

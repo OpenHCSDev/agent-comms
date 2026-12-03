@@ -10,8 +10,16 @@ from pydantic import JsonValue
 
 from agent_comms.cli_bridges.claude import ClaudeBridge
 from agent_comms.cli_bridges.hook_requests import HookReply, HookRequest, ResidentHookOutput
-from agent_comms.cli_bridges.shared import Binding, GivenBinding, Options, StoredBinding, Watch
+from agent_comms.cli_bridges.shared import (
+    Binding,
+    GivenBinding,
+    MonitorService,
+    Options,
+    StoredBinding,
+    Watch,
+)
 from agent_comms.comms import Comms
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms_hooks import ClaudeHook
 
 
@@ -37,6 +45,8 @@ def resident_hook[Event: ClaudeHook](
     request = program(payload=payload)
     output = ResidentHookOutput()
     event = request.decode_event(bridge.comms, bridge.binding, output)
+    service = MonitorService(bridge, ProcessIdentity.current(), lambda: None)
+    event = asyncio.run(request.from_service(event, service, None))
     return request.evaluate(event, bridge.comms, output, bridge.binding)
 
 

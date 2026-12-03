@@ -3,16 +3,24 @@ from __future__ import annotations
 
 import json
 import shlex
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import ClassVar
 
+from agent_comms.cli_bridges.claude_subagents import FollowedSubagent
 from agent_comms.cli_bridges.shared import Binding, Send, Watch
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_phase import ModelWaitPhase, TurnPhase
 from agent_comms.messaging.channel_targets import PersonalChannelTarget
 from agent_comms.registry.threads import Thread
 from agent_comms.transport.tool_caller import ForkCaller, ForkRecordOwed
-from agent_comms_hooks import ClaudeSubagentHook, ClaudeTranscriptHook, SubagentId, ToolRefusedError
+from agent_comms_hooks import (
+    ClaudeSubagentHook,
+    ClaudeToolHook,
+    ClaudeTranscriptHook,
+    SubagentId,
+    ToolRefusedError,
+)
 from agent_comms_hooks.shell_commands import ConnectCommand
 
 
@@ -90,3 +98,28 @@ class SessionSubagents(ClaudeTranscriptHook):
         except ToolRefusedError as refused:
             return str(refused)
         return None
+
+
+@dataclass(frozen=True)
+class AgentCall(ClaudeToolHook):
+    """A call of Claude Code's Agent tool, which starts a subagent of the type it names, with
+    the session's subagents an Agent call of that type should resume instead."""
+
+    idle: tuple[FollowedSubagent, ...] = field(default=(), kw_only=True)
+
+    UNNAMED_TYPE: ClassVar[str] = "general-purpose"
+    """The type Claude Code starts when the call names none."""
+
+    @property
+    def agent_type(self) -> str:
+        return self.tool_input.get("subagent_type", self.UNNAMED_TYPE)
+
+    def require_none_idle(self) -> None:
+        """A new subagent only while every resumable one of its type is working."""
+        if self.idle:
+            raise ToolRefusedError("\n".join((
+                f"Resume a {self.agent_type} subagent you already have instead of starting"
+                " another: none of these is working, and SendMessage continues each with its"
+                " context.",
+                *(f"- {subagent.resume_line()}" for subagent in self.idle),
+                f"Start a new {self.agent_type} subagent only while every one of these works.")))
