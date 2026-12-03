@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from agent_comms.cli_bridges.shared import (
         MonitorPart,
         MonitorReadFile,
+        TranscriptBridge,
         TranscriptConfirmsDelivery,
     )
     from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
@@ -53,6 +54,11 @@ class MonitorEvidence(PassthroughConsumptionEvidence, DeclaredFamily):
                             record: ObservedMonitor) -> tuple[MessageReference, ...]:
         """An attempt already settled is never judged again: a transcript read again after a
         restart shows what this attempt already proved or refused."""
+        return ()
+
+    async def confirm_input(self, bridge: TranscriptBridge, delivery: HarnessDelivery,
+                            text: str, record: ObservedBridgeInput) -> tuple[MessageReference, ...]:
+        """A harness echoing input to an attempt already settled changes nothing."""
         return ()
 
     def evidence(self, recorded: type[Outcome]) -> tuple[type[Outcome], MonitorEvidence]:
@@ -76,7 +82,13 @@ class MonitorEvidence(PassthroughConsumptionEvidence, DeclaredFamily):
 
 @dataclass(frozen=True)
 class UnrecordedMonitor(MonitorEvidence):
-    pass
+
+    async def confirm_input(self, bridge: TranscriptBridge, delivery: HarnessDelivery,
+                            text: str, record: ObservedBridgeInput) -> tuple[MessageReference, ...]:
+        """Input a bridge sent before it recorded what it sent: the echo can neither prove nor
+        refute it, so it settles once, with that reason, and is never judged again."""
+        await bridge.record_mismatch(delivery, 'Sent before its bridge recorded what it sent')
+        return ()
 
 
 @dataclass(frozen=True)
@@ -125,11 +137,11 @@ class ReceivingMonitor(MonitorEvidence):
 
 
 @dataclass(frozen=True)
-class ShownMonitor(ReceivingMonitor):
-    """An inline event awaiting the transcript, with a digest of the lines it was emitted as.
-    The transcript is judged against what was emitted, never against a rendering made later:
-    the reply line names the bridge's runtime and its wording changes, so a later rendering
-    drifts from what the session was shown."""
+class EmittedRecord(MonitorEvidence, declared_name=None):
+    """An attempt holding a digest of what its bridge put in front of the harness. What the
+    harness shows back is judged against what was emitted, never against a rendering made
+    later: the reply line names the bridge's runtime and its wording changes, so a later
+    rendering drifts from what the session was given."""
 
     shown: str
 
@@ -137,13 +149,37 @@ class ShownMonitor(ReceivingMonitor):
     def digest(lines: tuple[str, ...]) -> str:
         return hashlib.sha256('\n'.join(lines).encode()).hexdigest()
 
+    def emitted(self, lines: tuple[str, ...]) -> bool:
+        return self.digest(lines) == self.shown
+
+
+@dataclass(frozen=True)
+class ShownMonitor(EmittedRecord, ReceivingMonitor):
+    """An inline Monitor event awaiting the transcript, with what it was emitted as."""
+
     async def confirm_shown(self, bridge: TranscriptConfirmsDelivery, delivery: HarnessDelivery,
                             lines: tuple[str, ...], whole: MonitorPart,
                             record: ObservedMonitor) -> tuple[MessageReference, ...]:
-        if self.digest(lines) != self.shown:
+        if not self.emitted(lines):
             await bridge.record_mismatch(delivery, 'Shown lines do not equal what was emitted')
             return ()
         return await self.confirm(bridge, delivery, whole, record)
+
+
+@dataclass(frozen=True)
+class SentInputMonitor(EmittedRecord):
+    """Input sent to a harness that echoes it in its own transcript, with what was sent."""
+
+    async def confirm_input(self, bridge: TranscriptBridge, delivery: HarnessDelivery,
+                            text: str, record: ObservedBridgeInput) -> tuple[MessageReference, ...]:
+        if not self.emitted((text,)):
+            await bridge.record_mismatch(delivery, 'Echoed input does not equal what was sent')
+            return ()
+        message = await bridge.message(delivery.reference)
+        if message is None:
+            return ()
+        await bridge.finish(delivery, partial(replace, outcome=DeliveredOutcome, monitor=record))
+        return message.opening_references(bridge.transcript_thread)
 
 
 class TakingLedger:
