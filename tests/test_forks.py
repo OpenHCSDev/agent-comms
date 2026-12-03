@@ -1642,6 +1642,42 @@ def test_a_waiting_subagent_works_while_its_background_task_runs_and_retires_aft
         suite.wait()
 
 
+def test_a_subagent_whose_meta_is_written_before_its_transcript_is_followed_until_it_answers(
+        subagent_bridge, tmp_path):
+    """Claude Code writes a new subagent's meta before it creates its transcript. Until the
+    transcript exists the subagent has written nothing: it is starting, so its fork starts,
+    and the follower keeps following it (it once stat()ed the missing transcript and took the
+    whole bridge down). Once it writes and answers, its fork is archived."""
+    comms = subagent_bridge.comms
+    session = tmp_path / "colleague-session.jsonl"
+    session.write_text("")
+    subagents = session.with_suffix("") / "subagents"
+    subagents.mkdir(parents=True)
+
+    def working() -> bool:
+        return "claude-c6" in comms.registry and comms.registry.status("claude-c6").is_running()
+
+    async def scenario() -> None:
+        follow = asyncio.create_task(
+            SubagentDirectory.of_session(comms, "colleague", session).follow())
+        try:
+            (subagents / "agent-c6.meta.json").write_text(subagent_meta(finished=False))
+            await until(working)
+            await asyncio.sleep(0.3)
+            assert not follow.done(), follow.exception()
+            (subagents / "agent-c6.jsonl").write_text(subagent_task("c6", "Read the owner.")
+                                                      + subagent_answer("c6", recently(), "Read."))
+            (subagents / "agent-c6.meta.json").write_text(subagent_meta(finished=True))
+            await until(lambda: isinstance(comms.registry.status("claude-c6"), ArchivedThreadStatus))
+        finally:
+            follow.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await follow
+
+    with comms.registry.external_process("colleague", ProcessIdentity.current()):
+        asyncio.run(scenario())
+
+
 def test_a_parent_works_while_its_fork_works_and_is_ready_once_it_answers(fork_bus):
     comms = fork_bus[0]
     with comms.registry.external_process("colleague", ProcessIdentity.current()):

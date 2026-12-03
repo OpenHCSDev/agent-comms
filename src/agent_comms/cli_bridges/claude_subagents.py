@@ -9,6 +9,7 @@ as that fork's, and it is archived once its meta reports it finished.
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import math
 import time
@@ -17,7 +18,7 @@ from contextlib import aclosing
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
-from typing import ClassVar
+from typing import BinaryIO, ClassVar
 
 from agent_comms.cli_bridges.claude_protocol import (
     BackgroundTasks,
@@ -164,12 +165,20 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
         return (*super().change_sources(), FileSource(self.meta_path),
                 FileSource(self.session_notices.source))
 
+    def written(self) -> BinaryIO:
+        """Its own transcript as written so far. Claude Code writes a subagent's meta before
+        its transcript, so one it has not yet created has written nothing: it reads as empty,
+        owing its first record, last written never, with no task started and no answer."""
+        return self.source.open('rb') if self.source.is_file() else io.BytesIO()
+
+    def written_size(self) -> int:
+        with self.written() as stream:
+            return stream.seek(0, 2)
+
     def owes(self) -> bool:
         """Whether its own transcript still owes its next record. One Claude Code has not yet
         written a deciding record to is starting, and owes its first."""
-        if not self.source.is_file():
-            return True
-        with self.source.open('rb') as stream:
+        with self.written() as stream:
             for offset, raw in self.reverse_lines(stream, stream.seek(0, 2)):
                 for progress in self.decode_line(raw, offset).subagent_progress():
                     return bool(progress.owing())
@@ -179,9 +188,7 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
         """When its own transcript was last written, by its newest timed record. Claude Code
         writes the session's notice on a turn it ended just after that record, and writes the
         meta after the notice, so the record, not the meta, orders a notice against the run."""
-        if not self.source.is_file():
-            return -math.inf
-        with self.source.open('rb') as stream:
+        with self.written() as stream:
             for _, raw in self.reverse_lines(stream, stream.seek(0, 2)):
                 if (stamp := json.loads(raw).get('timestamp')) is not None:
                     return TimestampText.from_text(stamp).at.timestamp()
@@ -213,7 +220,7 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
         """Every background task its transcript says it started; only lines naming a task are
         decoded."""
         tasks: frozenset[str] = frozenset()
-        with self.source.open('rb') as stream:
+        with self.written() as stream:
             for offset, raw in self.complete_lines(stream, 0, stream.seek(0, 2)):
                 if any(name in raw for name in self.NAMES_A_TASK):
                     tasks = self.decode_line(raw, offset).started_task().joined(tasks)
@@ -239,12 +246,12 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
             wake.cancel()
         at, size = self.renewed
         if time.time() - at >= self.RENEWAL and (
-                self.source.stat().st_size != size or await asyncio.to_thread(self.owes)
+                await asyncio.to_thread(self.written_size) != size or await asyncio.to_thread(self.owes)
                 or await asyncio.to_thread(self.tasks_alive)):
             await self.renew()
 
     async def renew(self) -> None:
-        size = self.source.stat().st_size
+        size = await asyncio.to_thread(self.written_size)
         await self.once_available('Subagent presence', partial(
             self.comms.bus.when_open, partial(self.comms.registry.heartbeat, self.agent.fork)))
         self.renewed = (time.time(), size)
@@ -265,7 +272,7 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
     def final_answer(self) -> tuple[TimedWords, ...]:
         """The answer of its newest deciding record, if that record answers: one interrupted, or
         stopped while still owing a call, answered nothing."""
-        with self.source.open('rb') as stream:
+        with self.written() as stream:
             for offset, raw in self.reverse_lines(stream, stream.seek(0, 2)):
                 record = self.decode_line(raw, offset)
                 if progress := record.subagent_progress():
@@ -280,7 +287,7 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
         if await asyncio.to_thread(self.follows):
             await self.once_available('Subagent start', partial(
                 self.comms.bus.when_open, partial(fork.started, self.comms, self.parent, ModelWaitPhase())))
-            self.renewed = (time.time(), self.source.stat().st_size)
+            self.renewed = (time.time(), await asyncio.to_thread(self.written_size))
         await self.publish_transcript()
         await self.once_available('Subagent answer', partial(
             self.comms.bus.when_open, partial(fork.answered, self.comms)))
