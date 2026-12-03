@@ -5,6 +5,7 @@ import shutil
 import socket
 import sqlite3
 import stat
+import sys
 from collections.abc import Callable
 from contextlib import asynccontextmanager, closing, contextmanager, suppress
 from dataclasses import replace
@@ -35,6 +36,7 @@ from agent_comms.cli_bridges.harness_delivery_states import (
     MismatchedMonitor,
     ObservedMonitor,
     ReceivingMonitor,
+    ShownMonitor,
     UnrecordedMonitor,
 )
 from agent_comms.cli_bridges.monitor import MonitorPeer
@@ -230,7 +232,8 @@ async def test_busy_confirmation_keeps_monitor_serving_without_replaying(bridge)
                         held.execute('ROLLBACK')
                 uncertain, = await bridge.attempts(first.message_id)
                 assert uncertain.outcome is EmittedOutcome
-                assert uncertain.monitor == ReceivingMonitor(1)
+                assert uncertain.monitor == ShownMonitor(
+                    1, ShownMonitor.digest(tuple(part.rstrip() for part in line.split('\n'))))
                 assert not attachment.done()
                 await bridge.accept(second)
                 line = await event_from(reader)
@@ -666,6 +669,46 @@ async def test_a_persons_message_arrives_with_the_command_that_answers_them(brid
 
 
 @pytest.mark.asyncio
+async def test_a_shown_message_confirms_against_what_was_emitted_after_its_bridge_changes(
+        bridge, monkeypatch):
+    """A person's message carries the reply line, which names the bridge's runtime. After an
+    install the bridge renders that line differently, yet the transcript still shows what was
+    emitted: the event confirms against that, and reading the transcript again after a restart
+    leaves the confirmed attempt as it is."""
+    person = bridge.comms.messaging.send_user_message(
+        ThreadTarget('viewer'), 'are you reading me', worktree=Checkout(bridge.comms.root))
+    async with attached_monitor(bridge) as reader:
+        await bridge.accept(person)
+        line = await only_event(reader)
+    monkeypatch.setattr(sys, 'argv', ['/runtimes/core-newer/bin/agent-comms-claude-bridge'])
+    del bridge.routed_frame
+    assert bridge.incoming_frame(person, ()).observed != tuple(line.split('\n'))
+    await observe(bridge, notification(line).updates(ClaudeSession()))
+    confirmed, = await bridge.attempts(person.message_id)
+    assert confirmed.outcome is DeliveredOutcome
+    await observe(bridge, notification(line, record_id=transcript_record('replayed')).updates(
+        ClaudeSession()))
+    assert await bridge.attempts(person.message_id) == (confirmed,)
+
+
+@pytest.mark.asyncio
+async def test_an_inline_event_shown_before_its_bridge_kept_what_it_showed_settles_once(
+        bridge, emitted_delivery, capsys):
+    """An attempt an older bridge emitted keeps no record of what it showed: its event can
+    neither prove nor refute it, so it settles once, with that reason, and a restart's second
+    reading leaves it as it is."""
+    message = await emitted_delivery('emitted before the record')
+    line = bridge.incoming_frame(message, ()).shown_inline()
+    await observe(bridge, notification(line).updates(ClaudeSession()))
+    settled, = await stored_attempts(bridge)
+    assert settled.monitor == MismatchedMonitor('Shown before its bridge recorded what it showed')
+    await observe(bridge, notification(line, record_id=transcript_record('replayed')).updates(
+        ClaudeSession()))
+    assert await stored_attempts(bridge) == (settled,)
+    assert capsys.readouterr().err.count('not confirmable') == 1
+
+
+@pytest.mark.asyncio
 async def test_a_person_left_without_an_answer_is_named_to_the_session_until_it_answers(bridge):
     """The session's harness may have dropped what it wrote, and neither it nor the person
     can tell. The bridge reads the bus: a person's message with nothing sent back is named
@@ -1026,7 +1069,7 @@ async def test_wrong_complete_parts_stay_pending_without_claiming_delivery(bridg
     stored, = await stored_attempts(bridge)
     assert stored.outcome is EmittedOutcome
     assert isinstance(stored.monitor, MismatchedMonitor)
-    assert 'message remains pending' in capsys.readouterr().err
+    assert 'not confirmable' in capsys.readouterr().err
 
 
 def test_old_emission_has_no_invented_evidence_or_replay(bridge):

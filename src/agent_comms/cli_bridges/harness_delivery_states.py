@@ -6,6 +6,7 @@ attempts can declare these families without importing the bridge transport.
 
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 from abc import abstractmethod
 from dataclasses import dataclass, replace
@@ -45,6 +46,13 @@ class MonitorEvidence(PassthroughConsumptionEvidence, DeclaredFamily):
 
     async def confirm(self, bridge: TranscriptConfirmsDelivery, delivery: HarnessDelivery,
                       notification: MonitorPart, record: ObservedMonitor) -> tuple[MessageReference, ...]:
+        return ()
+
+    async def confirm_shown(self, bridge: TranscriptConfirmsDelivery, delivery: HarnessDelivery,
+                            lines: tuple[str, ...], whole: MonitorPart,
+                            record: ObservedMonitor) -> tuple[MessageReference, ...]:
+        """An attempt already settled is never judged again: a transcript read again after a
+        restart shows what this attempt already proved or refused."""
         return ()
 
     def evidence(self, recorded: type[Outcome]) -> tuple[type[Outcome], MonitorEvidence]:
@@ -106,6 +114,37 @@ class ReceivingMonitor(MonitorEvidence):
         await bridge.finish(delivery, partial(replace, outcome=DeliveredOutcome, monitor=record))
         return message.opening_references(bridge.transcript_thread)
 
+    async def confirm_shown(self, bridge: TranscriptConfirmsDelivery, delivery: HarnessDelivery,
+                            lines: tuple[str, ...], whole: MonitorPart,
+                            record: ObservedMonitor) -> tuple[MessageReference, ...]:
+        """An inline event a bridge showed before it recorded what it showed: nothing says what
+        it emitted, so the event can neither prove nor refute it. It is settled once, with that
+        reason, and never judged again."""
+        await bridge.record_mismatch(delivery, 'Shown before its bridge recorded what it showed')
+        return ()
+
+
+@dataclass(frozen=True)
+class ShownMonitor(ReceivingMonitor):
+    """An inline event awaiting the transcript, with a digest of the lines it was emitted as.
+    The transcript is judged against what was emitted, never against a rendering made later:
+    the reply line names the bridge's runtime and its wording changes, so a later rendering
+    drifts from what the session was shown."""
+
+    shown: str
+
+    @staticmethod
+    def digest(lines: tuple[str, ...]) -> str:
+        return hashlib.sha256('\n'.join(lines).encode()).hexdigest()
+
+    async def confirm_shown(self, bridge: TranscriptConfirmsDelivery, delivery: HarnessDelivery,
+                            lines: tuple[str, ...], whole: MonitorPart,
+                            record: ObservedMonitor) -> tuple[MessageReference, ...]:
+        if self.digest(lines) != self.shown:
+            await bridge.record_mismatch(delivery, 'Shown lines do not equal what was emitted')
+            return ()
+        return await self.confirm(bridge, delivery, whole, record)
+
 
 class TakingLedger:
     """No ledger took this attempt: an old client's, or one taken before its ledger arrived.
@@ -113,6 +152,10 @@ class TakingLedger:
 
     def receiving(self, total: int) -> MonitorEvidence:
         return ReceivingMonitor(total)
+
+    def shown(self, lines: tuple[str, ...]) -> MonitorEvidence:
+        """An inline event emitted as ``lines``: its one part, and what it was shown as."""
+        return ShownMonitor(1, ShownMonitor.digest(lines))
 
 
 @dataclass(frozen=True)
@@ -124,6 +167,9 @@ class PrintLedgerId(TakingLedger):
 
     def receiving(self, total: int) -> MonitorEvidence:
         return LedgerReceivingMonitor(total, self)
+
+    def shown(self, lines: tuple[str, ...]) -> MonitorEvidence:
+        return LedgerShownMonitor(total=1, shown=ShownMonitor.digest(lines), ledger=self)
 
 
 @dataclass(frozen=True)
@@ -138,6 +184,11 @@ class TakenUnderLedger(MonitorEvidence):
 class LedgerReceivingMonitor(TakenUnderLedger, ReceivingMonitor):
     """A message a cloud watch took under this ledger, awaiting every part: its one inline
     event, or each slice a Read of its export shows."""
+
+
+@dataclass(frozen=True)
+class LedgerShownMonitor(TakenUnderLedger, ShownMonitor):
+    """An inline event a cloud watch took under this ledger, with what it was emitted as."""
 
 
 @dataclass(frozen=True)
