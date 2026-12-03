@@ -9,6 +9,7 @@ from contextlib import aclosing
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
+from threading import Lock
 from typing import ClassVar
 
 from agent_comms.config_option import (
@@ -115,26 +116,36 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
     or updated CLI, native Pi's login) or a picker asks for a fresh read. A failure is not
     kept: the next read asks again."""
 
-    def __init__(self, owner: ConfigOptions) -> None:
-        super().__init__(owner)
-        self.listings: dict[tuple[type[Harness], tuple[object, ...]], Future[ModelListing]] = {}
-        self.workers = ThreadPoolExecutor(
-            max_workers=len(Harness.members_with(Harness)), thread_name_prefix="model-listing")
+    _lock: ClassVar[Lock] = Lock()
+    listings: ClassVar[dict[tuple[type[Harness], tuple[object, ...]], Future[ModelListing]]] = {}
+    _workers: ClassVar[ThreadPoolExecutor | None] = None
+
+    @classmethod
+    def _executor(cls) -> ThreadPoolExecutor:
+        if cls._workers is None:
+            cls._workers = ThreadPoolExecutor(
+                max_workers=len(Harness.members_with(Harness)),
+                thread_name_prefix="model-listing",
+            )
+        return cls._workers
 
     def listing(self, harness: type[Harness], worktree: Path) -> Future[ModelListing]:
         """``harness``'s listing for ``worktree``: kept, running, or asked now."""
         key = (harness, harness.listing_key(self.owner, worktree))
-        kept = self.listings.get(key)
-        if kept is None or kept.done() and kept.exception() is not None:
-            kept = self.listings[key] = self.workers.submit(
-                asyncio.run, harness.listed(self.owner, worktree))
-        return kept
+        with self._lock:
+            kept = self.listings.get(key)
+            if kept is None or (kept.done() and kept.exception() is not None):
+                kept = self.listings[key] = self._executor().submit(
+                    asyncio.run, harness.listed(self.owner, worktree)
+                )
+            return kept
 
     def listings_for(
         self, thread: CatalogSelection, *, refresh: bool = False,
     ) -> tuple[tuple[type[Harness], Future[ModelListing]], ...]:
         if refresh:
-            self.listings.clear()
+            with self._lock:
+                self.listings.clear()
         return tuple((harness, self.listing(harness, thread.project_path))
                      for harness in Harness.members_with(Harness) if harness.installed())
 
@@ -331,8 +342,14 @@ class ConfigOptions(ConfigCatalogSource, NativeModels):
         return await self.models.choices(self, worktree)
 
     def native_listing_key(self, worktree: Path) -> tuple[object, ...]:
-        """Pi's list follows its project, its launch and its logins."""
-        return (worktree, self.agent_args.argv, self.launch.configuration.auth_revision())
+        """Pi's list follows its project, its launch, its configured source and its logins."""
+        return (
+            worktree,
+            self.launch.binary,
+            self.agent_args.argv,
+            self.models,
+            self.launch.configuration.auth_revision(),
+        )
 
     @classmethod
     def configured(cls) -> ConfigOptions:
