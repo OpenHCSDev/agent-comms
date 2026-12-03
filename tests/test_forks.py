@@ -1589,6 +1589,59 @@ def test_a_waiting_subagent_whose_presence_lapses_leaves_its_parent_ready_and_is
         assert presented(comms, "colleague").summary == "Ready"
 
 
+def test_a_waiting_subagent_works_while_its_background_task_runs_and_retires_after_it_ends(
+        subagent_bridge, tmp_path, monkeypatch):
+    """A background task runs exactly while a process holds its output file open. A subagent
+    waiting on one keeps its fork working past any heartbeat's lifetime; once the task's process
+    ends, the fork's presence lapses and the fork is archived."""
+    monkeypatch.setattr(HeartbeatThreadStatus, "max_age", 1.0)
+    monkeypatch.setattr(FollowedSubagent, "RENEWAL", 0.5)
+    comms = subagent_bridge.comms
+    session = tmp_path / "colleague-session.jsonl"
+    subagents = session.with_suffix("") / "subagents"
+    subagents.mkdir(parents=True)
+    output = tmp_path / "claude-1000" / "project" / "colleague-session" / "tasks" / "bsuite1.output"
+    output.parent.mkdir(parents=True)
+    with output.open("w") as held:
+        suite = subprocess.Popen(["sleep", "60"], stdout=held)
+    started = subagent_line("c5", recently(), type="user", promptId="c5-task",
+                            toolUseResult={"stdout": "", "stderr": "", "interrupted": False,
+                                           "backgroundTaskId": "bsuite1"},
+                            message={"role": "user", "content": [
+                                {"type": "tool_result", "tool_use_id": "toolu_c5_suite",
+                                 "content": "Command running in background with ID: bsuite1."}]})
+    (subagents / "agent-c5.jsonl").write_text(subagent_task("c5", "Run the suites.") + started
+                                              + subagent_answer("c5", recently(), "The suites run."))
+    session.write_text(session_stop_notice("c5", "completed", WAITING_NOTE, after=0))
+    (subagents / "agent-c5.meta.json").write_text(subagent_meta(finished=True))
+
+    def working() -> bool:
+        return "claude-c5" in comms.registry and comms.registry.status("claude-c5").is_running()
+
+    async def scenario() -> None:
+        follow = asyncio.create_task(
+            SubagentDirectory.of_session(comms, "colleague", session).follow())
+        try:
+            await until(working)
+            await asyncio.sleep(2.5)
+            assert working() and presented(comms, "colleague").status.is_working()
+            suite.kill()
+            suite.wait()
+            await until(lambda: isinstance(comms.registry.status("claude-c5"), ArchivedThreadStatus))
+        finally:
+            follow.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await follow
+
+    try:
+        with comms.registry.external_process("colleague", ProcessIdentity.current()):
+            asyncio.run(scenario())
+            assert presented(comms, "colleague").summary == "Ready"
+    finally:
+        suite.kill()
+        suite.wait()
+
+
 def test_a_parent_works_while_its_fork_works_and_is_ready_once_it_answers(fork_bus):
     comms = fork_bus[0]
     with comms.registry.external_process("colleague", ProcessIdentity.current()):

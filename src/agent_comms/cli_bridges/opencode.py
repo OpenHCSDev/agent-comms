@@ -50,6 +50,7 @@ from agent_comms.cli_bridges.shared import (
     run_bridge,
 )
 from agent_comms.comms import wire
+from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.messaging.messages import Message
@@ -110,12 +111,9 @@ class LoopbackListener:
 
     def process(self) -> ProcessIdentity:
         links = {f'socket:[{inode}]' for inode in self.sockets()}
-        for descriptors in Path('/proc').glob('[0-9]*/fd'):
-            try:
-                if any(os.readlink(entry) in links for entry in descriptors.iterdir()):
-                    return ProcessIdentity.capture(int(descriptors.parent.name))
-            except OSError:
-                continue  # Another user's process, or one that exited while read.
+        for pid, target in HostPlatform.current().open_files():
+            if target in links:
+                return ProcessIdentity.capture(pid)
         raise ProcessLookupError(f'No process here listens on port {self.port}')
 
 

@@ -178,6 +178,10 @@ class HostFilesystem:
     def lock_holders(self, descriptor: int) -> tuple[LockHolder, ...]:
         return (UnidentifiedLockHolder(),)
 
+    def open_files(self) -> Iterator[tuple[int, str]]:
+        """Every (process id, path) a process of this user holds open."""
+        raise OSError("This host does not list other processes' open files.")
+
 
 class LinuxHostFilesystem(HostFilesystem):
     """Linux-specific TCP keepalive, procfs fd socket addresses and symbol mapping lookup."""
@@ -221,6 +225,22 @@ class LinuxHostFilesystem(HostFilesystem):
     @contextmanager
     def socket_address(self, path: Path, descriptor: int) -> Generator[Path]:
         yield Path(f"/proc/{os.getpid()}/fd/{descriptor}") / path.name
+
+    def open_files(self) -> Iterator[tuple[int, str]]:
+        """Every descriptor in /proc this user may read. Another user's process, or one that
+        exits or closes a descriptor while it is read, holds nothing this user's files need."""
+        for entry in os.scandir("/proc"):
+            if not entry.name.isdigit():
+                continue
+            try:
+                descriptors = tuple(os.scandir(f"/proc/{entry.name}/fd"))
+            except OSError:
+                continue
+            for descriptor in descriptors:
+                try:
+                    yield int(entry.name), os.readlink(descriptor.path)
+                except OSError:
+                    continue
 
     @staticmethod
     def _proc_cmdline(pid: int) -> tuple[str, ...]:

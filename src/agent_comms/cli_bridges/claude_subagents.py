@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from agent_comms.cli_bridges.claude_protocol import (
+    BackgroundTasks,
     ClaudeRecord,
     ClaudeSession,
     NoSubagentNotice,
@@ -199,18 +200,38 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
     def live(self) -> bool:
         """Whether its fork's presence is current, as Core keeps every presence: a heartbeat
         that lapses after HeartbeatThreadStatus.max_age of silence. A fork not yet declared has
-        only its transcript's last write to be seen by."""
+        only its transcript's last write to be seen by. A background task of its own still
+        running is its work too, whether or not anything renewed the presence yet."""
         snapshot = self.comms.registry.snapshot()
         if self.agent.fork in snapshot.threads:
-            return snapshot.status(self.agent.fork).is_running()
-        return HeartbeatThreadStatus().when_seen(self.last_written()).is_running()
+            seen = snapshot.status(self.agent.fork).is_running()
+        else:
+            seen = HeartbeatThreadStatus().when_seen(self.last_written()).is_running()
+        return seen or self.tasks_alive()
+
+    def background_tasks(self) -> BackgroundTasks:
+        """Every background task its transcript says it started; only lines naming a task are
+        decoded."""
+        tasks: frozenset[str] = frozenset()
+        with self.source.open('rb') as stream:
+            for offset, raw in self.complete_lines(stream, 0, stream.seek(0, 2)):
+                if any(name in raw for name in self.NAMES_A_TASK):
+                    tasks = self.decode_line(raw, offset).started_task().joined(tasks)
+        return BackgroundTasks(tasks)
+
+    NAMES_A_TASK: ClassVar[tuple[bytes, ...]] = (b'"backgroundTaskId"', b'"taskId"')
+
+    def tasks_alive(self) -> bool:
+        """Whether one of its background tasks still runs, in its session's tasks."""
+        return self.background_tasks().alive(self.session_notices.source.stem)
 
     async def next_change(self, changes: AsyncIterator[ChangeSignal], signal: ChangeSignal) -> None:
         """The next write to its transcript, its meta or the session's, or, failing one within
-        RENEWAL, a wake to judge it again. A write to its transcript, or a call it still owes
-        (a long one writes nothing), renews its fork's presence; a subagent that only waits on
-        background work of its own writes nothing and owes nothing, so its presence lapses after
-        the silence that lapses any heartbeat."""
+        RENEWAL, a wake to judge it again. A write to its transcript, a call it still owes (a
+        long one writes nothing), or a background task of its own still running renews its
+        fork's presence. Once a subagent waiting on background work of its own has no task
+        left running, nothing renews it, and its presence lapses after the silence that lapses
+        any heartbeat."""
         wake = asyncio.get_running_loop().call_later(self.RENEWAL, signal.wake)
         try:
             await anext(changes)
@@ -218,7 +239,8 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
             wake.cancel()
         at, size = self.renewed
         if time.time() - at >= self.RENEWAL and (
-                self.source.stat().st_size != size or await asyncio.to_thread(self.owes)):
+                self.source.stat().st_size != size or await asyncio.to_thread(self.owes)
+                or await asyncio.to_thread(self.tasks_alive)):
             await self.renew()
 
     async def renew(self) -> None:

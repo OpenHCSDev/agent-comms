@@ -71,6 +71,7 @@ from agent_comms.cli_bridges.shared import (
 )
 from agent_comms.cli_bridges.tool_calls import CliToolArguments, ToolCall
 from agent_comms.cli_bridges.wire_models import WireModel
+from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.runtime_observations import TranscriptModelUsage
 from agent_comms.execution.turn_item import (
     NamedSourceTurn,
@@ -648,6 +649,48 @@ class SubagentWaiting(SubagentNotice):
 
 
 @dataclass(frozen=True)
+class BackgroundTasks:
+    """The background tasks an agent started, backgrounded commands and Monitors, by task id.
+    Claude Code writes each task's output to `<its temporary directory>/<project>/<session>/
+    tasks/<id>.output`, and the task's process holds that file open exactly while it runs: a
+    finished, killed or stopped task leaves the file and no holder."""
+
+    tasks: frozenset[str]
+
+    def alive(self, session: str) -> bool:
+        """Whether a process of this user holds one of these tasks' output files open."""
+        outputs = {f'{task}.output' for task in self.tasks}
+        return any(path.name in outputs and path.parent.name == 'tasks'
+                   and path.parent.parent.name == session
+                   for path in (Path(target) for _, target in HostPlatform.current().open_files()))
+
+
+class StartedTask(ABC):
+    """Whether a tool's result started a background task that runs on."""
+
+    @abstractmethod
+    def joined(self, tasks: frozenset[str]) -> frozenset[str]:
+        """``tasks`` with the task this result started, if it started one."""
+
+
+@dataclass(frozen=True)
+class BackgroundTaskStarted(StartedTask):
+    """A backgrounded command or a Monitor, by its task id."""
+
+    task: str
+
+    def joined(self, tasks: frozenset[str]) -> frozenset[str]:
+        return tasks | {self.task}
+
+
+class NoTaskStarted(StartedTask):
+    """A result that started nothing that runs on."""
+
+    def joined(self, tasks: frozenset[str]) -> frozenset[str]:
+        return tasks
+
+
+@dataclass(frozen=True)
 class NoSubagentNotice:
     """No notice on the agent since its own transcript was last written: its meta and its
     transcript decide."""
@@ -775,6 +818,10 @@ class ClaudeRecord(TaggedWire, HistoryRecord, affix=""):
         """What this record reports on the session's background agents; only a task
         notification reports anything."""
         return ()
+
+    def started_task(self) -> StartedTask:
+        """The background task the call this record answers started; most start none."""
+        return NoTaskStarted()
 
     def parent_inputs(self) -> tuple[TimedWords, ...]:
         """In a subagent's transcript, what the session that started it said to it here: its
@@ -1362,6 +1409,19 @@ class UserRecord(
     declared_name='user',
 ):
     message: UserMessage
+    tool_use_result: JsonValue = Field(default=None, alias='toolUseResult')
+    """Claude Code's own record of a tool's result, whatever its tool."""
+
+    def started_task(self) -> StartedTask:
+        """Only two shapes name a task that runs on: a backgrounded command's
+        `backgroundTaskId`, or a Monitor's `taskId` beside its `timeoutMs`."""
+        result = self.tool_use_result
+        if isinstance(result, dict):
+            if isinstance(task := result.get('backgroundTaskId'), str):
+                return BackgroundTaskStarted(task)
+            if 'timeoutMs' in result and isinstance(task := result.get('taskId'), str):
+                return BackgroundTaskStarted(task)
+        return NoTaskStarted()
 
     def ends_turn(self) -> bool:
         return any(block.ends_turn() for block in self.message.content)
