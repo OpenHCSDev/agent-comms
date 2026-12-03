@@ -21,9 +21,9 @@
       "sources": [
         {
           "path": "/home/ts/.pi/agent/extensions/agent-comms/index.ts",
-          "sha256": "d72530a347eebf7370b2cb1a84b4b2d9477c24790cd7df3a07b65e4c395353d6",
+          "sha256": "3e7f424f9350a08a59755bd6ef7c3b5a1364f48d30d8cd3065fc283f9fce8d9f",
           "snapshot": "extensions/pi-agent-comms/index.ts",
-          "bytes": 9082
+          "bytes": 9102
         }
       ]
     },
