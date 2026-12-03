@@ -71,7 +71,8 @@ class ReadAt(ValueDirective[tuple[type[AgentSettingsScope], ...]]):
 
     def scope_names(self) -> str:
         """The declared scopes, worded for a writer: ``Global, Project, Thread``."""
-        return ", ".join(kind.__name__.removesuffix("SettingsScope") for kind in self.value) or "none"
+        names = (kind.__name__.removesuffix("SettingsScope") for kind in self.value)
+        return ", ".join(names) or "none"
 
 
 @dataclass(frozen=True)
