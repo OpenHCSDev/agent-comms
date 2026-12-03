@@ -390,17 +390,24 @@ async def test_a_tool_reply_is_exactly_the_json_rpc_response_shape(client, comms
 
 
 @pytest.mark.parametrize("arguments", ({"kind": "undeclared"}, {"unexpected": True}))
-async def test_expected_tool_argument_refusal_keeps_its_mcp_reply(client, comms, arguments):
+async def test_expected_tool_argument_refusal_keeps_its_mcp_reply(client, comms, arguments, caplog):
+    """A caller's malformed arguments are its refusal, not a Core failure: the reply says so,
+    and the log has one warning line naming the tool, with no ERROR and no traceback."""
     token = await approved_token(client, comms)
-    response = await client.post("/mcp", headers={"Authorization": f"Bearer {token}"}, json={
-        "jsonrpc": "2.0", "id": 31, "method": "tools/call",
-        "params": {"name": CommsChannelsTool.declared_name, "arguments": arguments},
-    })
+    with caplog.at_level(logging.WARNING):
+        response = await client.post("/mcp", headers={"Authorization": f"Bearer {token}"}, json={
+            "jsonrpc": "2.0", "id": 31, "method": "tools/call",
+            "params": {"name": CommsChannelsTool.declared_name, "arguments": arguments},
+        })
     reply = await response.json()
     assert response.status == 200
     assert reply["id"] == 31
     assert reply["result"]["isError"] is True
     assert json.loads(reply["result"]["content"][0]["text"])["error"]
+    tool = CommsChannelsTool.declared_name
+    assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
+    assert [record.getMessage().startswith(f"Connector tool {tool} refused: ")
+            for record in caplog.records if record.levelno == logging.WARNING] == [True]
 
 
 async def tool_call(client: TestClient, token: str, call_id: int, name: str, arguments: dict):
