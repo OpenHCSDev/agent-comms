@@ -49,6 +49,7 @@ from agent_comms.cli_bridges.inbox_watch_client import (
     WatchEnd,
     WatchReplaced,
     WatchStopped,
+    session_transcript,
 )
 from agent_comms.cli_bridges.shared import MonitorReadFile
 from agent_comms.comms import Comms
@@ -1244,3 +1245,58 @@ def test_inbox_watch_untaken_since_skips_irrelevant_targets_and_delivers_relevan
     seq4, delivered = watch.untaken_since(TakenInputStart(), seq3)
     assert [item.message.reference for item in delivered] == [direct.reference]
     assert seq4 == direct.reference.seq
+
+
+async def watch_without_transcript(client: TestClient, token: str, tmp_path: Path) -> asyncio.Task:
+    """A cloud session's watch whose VM wrote no transcript: the client's own route for it."""
+    url = str(client.make_url(await watch_path(client, token, "cloud")))
+    route = session_transcript(tmp_path / "absent" / "transcript.jsonl")
+    return asyncio.create_task(InboxSocket(url, tmp_path / "messages", route).carried())
+
+
+async def until_watched(watch: asyncio.Task, shown) -> None:
+    async with asyncio.timeout(20):
+        while not shown():
+            assert not watch.done(), watch.result()
+            await asyncio.sleep(0.05)
+
+
+async def test_a_watch_with_no_transcript_shows_its_thread_connected_not_ready(
+    session, comms: Comms, tmp_path: Path
+) -> None:
+    """A cloud Antigravity session whose VM writes no transcript sat at "Ready" forever, though
+    nothing could see its turns. Its watch says the transcript is absent; the roster row then
+    reads "Connected"."""
+    client, token = session
+    watch = await watch_without_transcript(client, token, tmp_path)
+
+    def summary() -> str:
+        activity = comms.agents.activity_of("cloud", snapshot=comms.registry.snapshot())
+        return activity.presentation("cloud").summary
+
+    try:
+        await until_watched(watch, lambda: summary() == "Connected")
+    except TimeoutError:
+        raise AssertionError(f"the thread reads {summary()!r}, not 'Connected'") from None
+    finally:
+        watch.cancel()
+
+
+async def test_a_watch_with_no_transcript_names_antigravity_as_what_runs_the_thread(
+    session, comms: Comms, tmp_path: Path
+) -> None:
+    """With no transcript the connector heard nothing that named the session's CLI and took it
+    for Claude Code. The watch's opening frame names Antigravity; Core's answer for the thread
+    then says Antigravity runs it."""
+    client, token = session
+    watch = await watch_without_transcript(client, token, tmp_path)
+
+    def connection() -> str:
+        return "\n".join(comms.configuration.answer("cloud").connection_lines())
+
+    try:
+        await until_watched(watch, lambda: "Antigravity" in connection())
+    except TimeoutError:
+        raise AssertionError(f"Core's answer for the thread reads {connection()!r}") from None
+    finally:
+        watch.cancel()
