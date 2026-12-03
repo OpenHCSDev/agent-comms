@@ -381,7 +381,7 @@ class ClaudeControlRequestWire(AcpWireModel):
     """The one control request a listing sends: ``initialize``, which no user message follows."""
 
     type: Literal["control_request"] = "control_request"
-    request_id: str = "models"
+    request_id: Literal["models"] = "models"
     request: ClaudeInitializeRequestWire = Field(default_factory=ClaudeInitializeRequestWire)
 
 
