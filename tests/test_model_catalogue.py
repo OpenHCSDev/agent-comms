@@ -6,7 +6,9 @@ across providers does."""
 from __future__ import annotations
 
 import asyncio
+import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -16,7 +18,11 @@ from agent_comms.installer.harness_install import (
     InstalledHarness,
     OpenCodeHarness,
 )
+import agent_comms
+from agent_comms.comms import wire
+from agent_comms.config_options import MODEL_LISTINGS
 from agent_comms.installer.model_listing import CliModels, ListingModels, UnlistedModels
+from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import GlobalSettingsScope, ProjectSettingsScope
@@ -158,7 +164,7 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
     # A read never waits on a CLI: each one still answering reads as listing.
     assert {name: cli.listing for name, cli in read().items()}["OpenCode"] == ListingModels()
     option = comms.configuration_catalogs.catalog_for(ModelSetting)
-    for (harness, _key), listing in tuple(option.listings.items()):
+    for harness, listing in option.listings_for(comms.threads.running_selection("architect")):
         if harness in (AntigravityHarness, CodexHarness):
             listing.result(timeout=10)
     answered = read()
@@ -200,3 +206,63 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
     assert child.model == DeclaredModel("antigravity/gem-b")
     assert child.thinking_level.declared_name == "low"
     assert comms.registry.require("architect").model == DeclaredModel("anthropic/claude-opus-4-6")
+
+
+# Each read in another interpreter: a one-shot command-line read, as `agent-comms tool` makes.
+ONE_SHOT_READ = """
+import json, sys
+from agent_comms.comms import wire
+from agent_comms.installer.harness_install import CodexHarness, InstalledHarness
+from agent_comms.transport.served_tools.served import invoke_tool
+from agent_comms.transport.tool_caller import HumanCaller
+InstalledHarness.installed = classmethod(lambda cls: cls is CodexHarness)
+answer = invoke_tool(wire(sys.argv[1]), "comms_model_catalog", {"thread": "architect"}, caller=HumanCaller())
+print(json.dumps(answer))
+"""
+
+
+def test_every_read_on_the_bus_shares_a_cli_listing_whichever_comms_or_process_serves_it(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """The connector serves each request on a new Comms and the command line each call in a new
+    process: a CLI asked by one read is not asked again by the next, which reads its list."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    launches = tmp_path / "launches"
+    install_cli(bin_dir, "codex", f"open({str(launches)!r}, 'a').write('started\\n')\n{CODEX_APP_SERVER}")
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setattr(InstalledHarness, "installed", classmethod(lambda cls: cls is CodexHarness))
+    comms = installed_comms(tmp_path / "wire")
+    project = tmp_path / "alpha"
+    project.mkdir()
+    comms.registry.declare(
+        NativeThread("architect", frozenset({"comms"}), Checkout(project),
+                     model=DeclaredModel("anthropic/claude-opus-4-6")),
+        StoppedThreadStatus(),
+    )
+
+    def codex() -> CliModels:
+        """Codex, as one request read on a Comms of its own."""
+        catalogue = ServedRequest.serving(
+            CommsModelCatalogTool(thread="architect")
+        ).apply_without_thread(wire(comms.root), HumanCaller())
+        return next(cli for cli in catalogue.instances if cli.name == "Codex")
+
+    assert codex().listing == ListingModels()
+    for (harness, _key), asked in tuple(MODEL_LISTINGS.asked.items()):
+        if harness is CodexHarness:
+            asked.result(timeout=10)
+    assert [model.value for model in codex().listing.offered()] == [
+        "openai-codex/sol-2", "openai-codex/terra-1"]
+    # A one-shot read in another process reads the kept list without asking Codex.
+    one_shot = subprocess.run(
+        (sys.executable, "-c", ONE_SHOT_READ, str(comms.root)),
+        capture_output=True, text=True, timeout=60, check=True,
+        env={**os.environ, "PYTHONPATH": str(Path(agent_comms.__file__).parents[1])},
+    )
+    codex_cli, = (FieldCodec.decode(CliModels, cli) for cli in json.loads(one_shot.stdout)["instances"]
+                  if cli["name"] == "Codex")
+    assert [model.value for model in codex_cli.listing.offered()] == [
+        "openai-codex/sol-2", "openai-codex/terra-1"]
+    assert launches.read_text() == "started\n"

@@ -38,7 +38,9 @@ from agent_comms.installer.model_listing import (
     ListingModels,
     ModelListing,
     NativeModels,
+    SavedListing,
     UnlistedModels,
+    UnsavedListingError,
 )
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.messaging.bus import Bus
@@ -103,39 +105,80 @@ class SessionConfigOption(CatalogConfigOption, declared_name=None):
         await self.apply(owner, thread, value)
 
 
-class ModelConfigOption(ModelSetting, SessionConfigOption):
-    """The one model catalog: each installed harness's models, as its CLI lists them
-    (`Harness.listed`). A picker reads it grouped by CLI (`catalogue`) without waiting for
-    any CLI: one still answering reads as listing, the others as they answered. ACP
-    sessions, Configure and validation wait for every list and read them as one, plain CLI
-    inbox last.
+class ModelListings:
+    """Every model listing this process has asked for, shared by every read it serves.
 
-    Each CLI is asked once, on a worker of its own that outlives the read that started it,
-    and its answer is kept until what it follows changes (`Harness.listing_key`: an installed
-    or updated CLI, native Pi's login) or a picker asks for a fresh read. A failure is not
-    kept: the next read asks again."""
+    A served read gets whatever Comms its host builds for it: the connector builds one per
+    request and the command line one per call, so a listing kept by a Comms would be dropped
+    with it, finished or not, and the next read would ask every CLI again and answer that it
+    is still listing. Each CLI is asked once per process instead, on a worker of its own that
+    outlives the read that started it. The list it gives is kept under the bus root
+    (`SavedListing`), so another process serving the bus, a one-shot command-line read among
+    them, reads it without asking; it is kept until what it follows changes
+    (`Harness.listing_key`: an installed or updated CLI, native Pi's login) or a picker asks
+    for a fresh read. A failure is not kept: the next read asks again."""
 
-    def __init__(self, owner: ConfigOptions) -> None:
-        super().__init__(owner)
-        self.listings: dict[tuple[type[Harness], tuple[object, ...]], Future[ModelListing]] = {}
+    def __init__(self) -> None:
+        self.asked: dict[tuple[type[Harness], tuple[object, ...]], Future[ModelListing]] = {}
         self.workers = ThreadPoolExecutor(
             max_workers=len(Harness.members_with(Harness)), thread_name_prefix="model-listing")
 
-    def listing(self, harness: type[Harness], worktree: Path) -> Future[ModelListing]:
-        """``harness``'s listing for ``worktree``: kept, running, or asked now."""
-        key = (harness, harness.listing_key(self.owner, worktree))
-        kept = self.listings.get(key)
-        if kept is None or kept.done() and kept.exception() is not None:
-            kept = self.listings[key] = self.workers.submit(
-                asyncio.run, harness.listed(self.owner, worktree))
-        return kept
+    def listing(
+        self, harness: type[Harness], models: NativeModels, root: Path, worktree: Path,
+        *, refresh: bool = False,
+    ) -> Future[ModelListing]:
+        """``harness``'s listing for ``worktree``: running or kept in this process, kept on
+        the bus, or asked now; ``refresh`` asks it now whatever is kept."""
+        key = harness.listing_key(models, worktree)
+        if refresh or not self.answering((harness, key)):
+            saved = SavedListing.of(root, harness, worktree, key)
+            self.asked[harness, key] = self.kept_or_asked(harness, models, worktree, saved, refresh)
+        return self.asked[harness, key]
+
+    def answering(self, key: tuple[type[Harness], tuple[object, ...]]) -> bool:
+        """Whether a listing for ``key`` is kept or running here; a failed one is not."""
+        return key in self.asked and not (self.asked[key].done() and self.asked[key].exception())
+
+    def kept_or_asked(
+        self, harness: type[Harness], models: NativeModels, worktree: Path, saved: SavedListing,
+        refresh: bool,
+    ) -> Future[ModelListing]:
+        if not refresh:
+            try:
+                listing = saved.read()
+            except UnsavedListingError:
+                pass
+            else:
+                kept: Future[ModelListing] = Future()
+                kept.set_result(listing)
+                return kept
+        return self.workers.submit(self.asked_now, harness, models, worktree, saved)
+
+    @staticmethod
+    def asked_now(
+        harness: type[Harness], models: NativeModels, worktree: Path, saved: SavedListing,
+    ) -> ModelListing:
+        listing = asyncio.run(harness.listed(models, worktree))
+        listing.keep(saved)
+        return listing
+
+
+MODEL_LISTINGS = ModelListings()
+
+
+class ModelConfigOption(ModelSetting, SessionConfigOption):
+    """The one model catalog: each installed harness's models, as its CLI lists them
+    (`Harness.listed`, kept by this process's `ModelListings`). A picker reads it grouped by
+    CLI (`catalogue`) without waiting for any CLI: one still answering reads as listing, the
+    others as they answered. ACP sessions, Configure and validation wait for every list and
+    read them as one, plain CLI inbox last."""
 
     def listings_for(
         self, thread: CatalogSelection, *, refresh: bool = False,
     ) -> tuple[tuple[type[Harness], Future[ModelListing]], ...]:
-        if refresh:
-            self.listings.clear()
-        return tuple((harness, self.listing(harness, thread.project_path))
+        root, worktree = self.owner.route.root, thread.project_path
+        return tuple((harness, MODEL_LISTINGS.listing(
+                          harness, self.owner, root, worktree, refresh=refresh))
                      for harness in Harness.members_with(Harness) if harness.installed())
 
     @staticmethod
