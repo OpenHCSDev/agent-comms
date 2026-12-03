@@ -24,7 +24,8 @@ from agent_comms.registry.thread_storage import StorageRoots
 from agent_comms.comms import wire
 from agent_comms.execution.launch_runtime import RestartEnvironment
 from agent_comms.execution.native_arguments import NativeArguments
-from agent_comms.execution.native_pi import CAPABILITY, NativePiRpcLaunch
+from agent_comms.execution.native_attestation import CAPABILITY
+from agent_comms.execution.native_pi import NativePiRpcLaunch
 from agent_comms.execution.pi_commands import GetState
 from agent_comms.execution.pi_events import ExtensionError
 from agent_comms.execution.pi_rpc import PiRpcChannel
