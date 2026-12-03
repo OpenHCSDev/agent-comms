@@ -265,9 +265,11 @@ class RecordedSessions:
 def test_the_owners_pick_of_a_harness_model_starts_one_session_and_leaving_it_stops_it(
     tmp_path: Path, monkeypatch,
 ) -> None:
-    """One inbox: a CLI harness's model is one more pick. The thread keeps its identity on the
-    CLI inbox, records the harness's model, and the harness starts one session as that thread;
-    moving the thread back to a native model stops it."""
+    """A CLI harness is a provider: picking its model for a thread on another provider forks,
+    as any pick across providers does, and the harness starts one session as the fork, which
+    records the harness's model. Within the harness a pick switches the session to the new
+    model; plain CLI inbox leaves the harness and stops it; a native pick forks again and
+    leaves the session running."""
     sessions = RecordedSessions(monkeypatch)
     comms = installed_comms(tmp_path / "wire")
     comms.registry.declare(
@@ -279,18 +281,31 @@ def test_the_owners_pick_of_a_harness_model_starts_one_session_and_leaving_it_st
         return invoke_tool(comms, "comms_model", {"thread": "designer", "model": model},
                            caller=HumanCaller())
 
-    assert pick("claude_code:opus")["thread"] == "designer"
-    moved = comms.registry.require("designer")
-    assert isinstance(moved, ExternalThread)
-    assert moved.model == HarnessThreadModel("claude_code:opus")
-    assert moved.model.harness is ClaudeCodeHarness
-    assert sessions.running == {"designer": ("opus", tmp_path)}
+    forked = pick("claude_code:opus")
+    assert forked["forked_from"] == "designer"
+    fork = comms.registry.require(forked["thread"])
+    assert isinstance(fork, ExternalThread)
+    assert fork.model == HarnessThreadModel("claude_code:opus")
+    assert fork.model.harness is ClaudeCodeHarness
+    assert comms.registry.require("designer").model == DeclaredModel("anthropic/claude-sonnet-4-5")
+    assert sessions.running == {fork.name: ("opus", tmp_path)}
 
-    pick("claude_code:opus")
+    def pick_on_fork(model: str) -> dict:
+        return invoke_tool(comms, "comms_model", {"thread": fork.name, "model": model},
+                           caller=HumanCaller())
+
+    assert pick_on_fork("claude_code:opus")["thread"] == fork.name
     assert sessions.starts == 1
+    assert pick_on_fork("claude_code:sonnet")["thread"] == fork.name
+    assert sessions.running == {fork.name: ("sonnet", tmp_path)}
 
-    pick("anthropic/claude-opus-4-6")
-    assert isinstance(comms.registry.require("designer"), NativeThread)
+    native = pick_on_fork("anthropic/claude-opus-4-6")
+    assert native["forked_from"] == fork.name
+    assert isinstance(comms.registry.require(native["thread"]), NativeThread)
+    assert sessions.running == {fork.name: ("sonnet", tmp_path)}
+
+    pick_on_fork("cli-inbox")
+    assert comms.registry.require(fork.name).model == CliInboxThreadModel()
     assert sessions.running == {}
 
 
@@ -355,13 +370,14 @@ def declare_native(comms, tmp_path: Path, *names: str, thinking_level=NoThinking
         )
 
 
-@pytest.mark.parametrize("model", ["cli-inbox", "claude_code:opus"])
+@pytest.mark.parametrize(("model", "thread"), [("cli-inbox", "designer"),
+                                               ("claude_code:opus", "designer-claude_code")])
 def test_a_thread_with_a_thinking_level_moves_to_a_cli_inbox_model(
-    tmp_path: Path, monkeypatch, model: str,
+    tmp_path: Path, monkeypatch, model: str, thread: str,
 ) -> None:
     """A CLI inbox model takes no thinking level, so the thread's stored level has nothing to
-    be checked against: Configure moves the thread instead of refusing "high" against an empty
-    list of levels."""
+    be checked against: Configure moves the thread (or forks it onto a harness, another
+    provider) instead of refusing "high" against an empty list of levels."""
     RecordedSessions(monkeypatch)
     without_pi_discovery(monkeypatch)
     comms = installed_comms(tmp_path / "wire")
@@ -370,7 +386,7 @@ def test_a_thread_with_a_thinking_level_moves_to_a_cli_inbox_model(
     invoke_tool(comms, "comms_target_edit",
                 {"edit": FieldCodec.encode(configure_edit(tmp_path, "designer", model=model))},
                 caller=HumanCaller())
-    assert comms.registry.require("designer").catalog_model(UndeclaredModel()).to_wire() == model
+    assert comms.registry.require(thread).catalog_model(UndeclaredModel()).to_wire() == model
 
 
 def test_the_owners_configure_edit_starts_the_harness_session(tmp_path: Path, monkeypatch) -> None:
@@ -384,8 +400,8 @@ def test_the_owners_configure_edit_starts_the_harness_session(tmp_path: Path, mo
 
     invoke_tool(comms, "comms_target_edit",
                 {"edit": FieldCodec.encode(configure_edit(tmp_path, "designer"))}, caller=HumanCaller())
-    assert comms.registry.require("designer").model == HarnessThreadModel("claude_code:opus")
-    assert sessions.running == {"designer": ("opus", tmp_path)}
+    assert comms.registry.require("designer-claude_code").model == HarnessThreadModel("claude_code:opus")
+    assert sessions.running == {"designer-claude_code": ("opus", tmp_path)}
 
     with pytest.raises(Exception, match="single target"):
         invoke_tool(comms, "comms_target_edit",
@@ -433,9 +449,9 @@ def test_plain_cli_inbox_leaves_a_harness_model_and_stops_its_session(tmp_path: 
                     caller=HumanCaller())
 
     owner_picks("designer", "claude_code:opus")
-    assert sessions.running == {"designer": ("opus", tmp_path)}
-    owner_picks("designer", "cli-inbox")
-    assert comms.registry.require("designer").model == CliInboxThreadModel()
+    assert sessions.running == {"designer-claude_code": ("opus", tmp_path)}
+    owner_picks("designer-claude_code", "cli-inbox")
+    assert comms.registry.require("designer-claude_code").model == CliInboxThreadModel()
     assert sessions.running == {}
 
     owner_picks("reviewer", "cli-inbox")

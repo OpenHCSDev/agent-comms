@@ -145,13 +145,19 @@ class Harness(DeclaredFamily, ModelListingMechanism, affix="Harness"):
         try:
             return ListedModels(await cls.reported_models(models, worktree))
         except ModelListingFailed as failure:
-            return UnlistedModels(f"{cls.title} {failure}")
+            return UnlistedModels(str(failure))
+
+    @classmethod
+    @abstractmethod
+    def login_command(cls) -> tuple[str, ...]:
+        """The program that signs in to the provider this harness's picks run on, on the bus
+        host."""
 
     @classmethod
     def catalogued(cls, listing: ModelListing, settings: Mapping[type, object]) -> CliModels:
         """This harness in the catalogue, as ``settings`` (each settings group by its class)
         configure its picks."""
-        return CliModels(cls.title, listing)
+        return CliModels(cls.title, listing, cls.login_command())
 
     @classmethod
     def present(cls, home: Path) -> tuple[Self, ...]:
@@ -206,6 +212,16 @@ class PiHarness(Harness, declared_name="pi"):
         return models.native_listing_key(worktree)
 
     @classmethod
+    def login_command(cls) -> tuple[str, ...]:
+        return cls.provider_login("")
+
+    @staticmethod
+    def provider_login(provider: str) -> tuple[str, ...]:
+        """Pi's own sign-in, for ``provider``, or for the provider the user chooses when it is
+        empty (``agent-comms-acp --login``, the command ACP clients run for Pi's login)."""
+        return (str(InstalledHarness.bin("agent-comms-acp")), "--login", provider)
+
+    @classmethod
     def catalog_model(cls, model: CliModelId, name: str, description: str,
                       options: tuple[ModelOption, ...]) -> CatalogModel:
         """Pi's model ids are already the `provider/model` a native pick spells."""
@@ -231,6 +247,12 @@ class InstalledHarness(Harness):
     skills_dir: ClassVar[str]
     # The settings its picks are configured by, one group of the agent-settings root each.
     settings: ClassVar[type[CliModelSettings]]
+    # After the executable, the command that signs this CLI in.
+    login_arguments: ClassVar[tuple[str, ...]]
+
+    @classmethod
+    def login_command(cls) -> tuple[str, ...]:
+        return (cls.executable, *cls.login_arguments)
 
     @classmethod
     def installed(cls) -> bool:
@@ -255,7 +277,7 @@ class InstalledHarness(Harness):
         group = settings[cls.settings]
         first = tuple(cls.catalog_model(model, model, "", ()).value
                       for model in group.preferred_models)
-        return CliModels(cls.title, listing.preferred_by(group, first))
+        return CliModels(cls.title, listing.preferred_by(group, first), cls.login_command())
 
     @staticmethod
     def bin(name: str) -> Path:
@@ -437,6 +459,7 @@ class ClaudeCodeHarness(ClaudeCodeModelListing, TmuxStartedHarness, ConnectorCli
     bus_threads: ClassVar[tuple[str, ...]] = ("claude-code",)
     title: ClassVar[str] = "Claude Code"
     settings: ClassVar[type[CliModelSettings]] = ClaudeCodeModelSettings
+    login_arguments: ClassVar[tuple[str, ...]] = ("auth", "login")
 
     @classmethod
     def launch(cls, thread: str, model: str) -> tuple[str, ...]:
@@ -515,6 +538,7 @@ class AntigravityHarness(AcpModelListing, NativeProviderHarness, ConnectorClient
     settings: ClassVar[type[CliModelSettings]] = AntigravityModelSettings
     native_provider: ClassVar[type[ModelProvider]] = AntigravityProvider
     acp_arguments: ClassVar[tuple[str, ...]] = ("acp", "--disable-telemetry")
+    login_arguments: ClassVar[tuple[str, ...]] = ("acp", "--login")
 
     @property
     def mcp_config(self) -> Path:
@@ -576,6 +600,11 @@ class CodexHarness(CodexModelListing, NativeProviderHarness):
     settings: ClassVar[type[CliModelSettings]] = CodexModelSettings
     native_provider: ClassVar[type[ModelProvider]] = OpenAICodexProvider
 
+    @classmethod
+    def login_command(cls) -> tuple[str, ...]:
+        """A pick runs on Pi's `openai-codex` provider, so it needs Pi signed in to it."""
+        return PiHarness.provider_login(cls.native_provider.declared_name)
+
     def configure(self) -> tuple[Path, ...]:
         ResidentManager.current().install(CodexInboxService, home=self.home)
         return (CodexInboxService.unit_file(self.home),)
@@ -598,6 +627,7 @@ class OpenCodeHarness(AcpModelListing, TmuxStartedHarness, declared_name="openco
     skills_dir: ClassVar[str] = ".config/opencode/skills"
     title: ClassVar[str] = "OpenCode"
     settings: ClassVar[type[CliModelSettings]] = OpenCodeModelSettings
+    login_arguments: ClassVar[tuple[str, ...]] = ("auth", "login")
 
     @classmethod
     def launch(cls, thread: str, model: str) -> tuple[str, ...]:

@@ -579,9 +579,7 @@ class ServedCommsRetiredViewsTool(ScreensArea, CoreRead[RetiredViews], CommsReti
         return comms.views.retired_views(self.threads, self.channels)
 
 
-class ServedCommsModelCatalogTool(
-    ScreensArea, CoreRead[ModelCatalog], CommsModelCatalogTool, AwaitsWork,
-):
+class ServedCommsModelCatalogTool(ScreensArea, CoreRead[ModelCatalog], CommsModelCatalogTool):
     """Serving CommsModelCatalogTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ModelCatalog:
@@ -591,8 +589,7 @@ class ServedCommsModelCatalogTool(
         settings = AgentSettings.at(comms.root).model_settings_for(
             selection.project_path, selection.thread.name)
         option = comms.configuration_catalogs.catalog_for(ModelSetting)
-        return ModelCatalog(self.run_awaited(
-            option.catalogue(selection, settings, refresh=self.refresh)))
+        return ModelCatalog(option.catalogue(selection, settings, refresh=self.refresh))
 
 
 class ServedCommsThreadConfigurationTool(

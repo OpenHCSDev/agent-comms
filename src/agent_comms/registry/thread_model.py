@@ -220,7 +220,9 @@ class HarnessSelection(NamedModel):
         return arguments
 
     def provider_name(self) -> str | None:
-        return None
+        """The harness is the provider: a pick within it switches its session, and a pick
+        across to another harness or a native provider forks, as any native pick does."""
+        return self.harness.declared_name
 
 
 class UnselectedModel(AbsentText, ModelSelection):

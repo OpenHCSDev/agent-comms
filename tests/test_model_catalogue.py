@@ -5,6 +5,7 @@ across providers does."""
 
 from __future__ import annotations
 
+import asyncio
 import os
 import sys
 from pathlib import Path
@@ -15,10 +16,11 @@ from agent_comms.installer.harness_install import (
     InstalledHarness,
     OpenCodeHarness,
 )
-from agent_comms.installer.model_listing import CliModels, UnlistedModels
+from agent_comms.installer.model_listing import CliModels, ListingModels, UnlistedModels
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import GlobalSettingsScope, ProjectSettingsScope
+from agent_comms.registry.setting_roles import ModelSetting
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.threads import NativeThread
@@ -124,7 +126,7 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
         "installed",
         classmethod(lambda cls: cls in (AntigravityHarness, CodexHarness, OpenCodeHarness)),
     )
-    monkeypatch.setattr(OpenCodeHarness, "listing_timeout", 0.5)
+    monkeypatch.setattr(OpenCodeHarness, "listing_timeout", 3.0)
     # Native Pi's registry: its openai-codex models are Codex's to list while Codex is installed.
     monkeypatch.setenv("AGENT_COMMS_AGENT_MODELS", "anthropic/claude-opus-4-6,openai-codex/old-sol")
 
@@ -147,15 +149,30 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
         {"codex.preferred_models": ["terra-1"], "codex.service_tier": "priority"},
     )
 
-    catalogue = ServedRequest.serving(
-        CommsModelCatalogTool(thread="architect")
-    ).apply_without_thread(comms, HumanCaller())
+    def read() -> dict[str, CliModels]:
+        catalogue = ServedRequest.serving(
+            CommsModelCatalogTool(thread="architect")
+        ).apply_without_thread(comms, HumanCaller())
+        return {cli.name: cli for cli in catalogue.instances}
+
+    # A read never waits on a CLI: each one still answering reads as listing.
+    assert {name: cli.listing for name, cli in read().items()}["OpenCode"] == ListingModels()
+    option = comms.configuration_catalogs.catalog_for(ModelSetting)
+    for (harness, _key), listing in tuple(option.listings.items()):
+        if harness in (AntigravityHarness, CodexHarness):
+            listing.result(timeout=10)
+    answered = read()
+    assert answered["OpenCode"].listing == ListingModels()
+    assert answered["Codex"].listing.offered()
+    # Once every CLI has answered (or given up), the catalogue holds them all.
+    asyncio.run(option.choices(comms.threads.running_selection("architect")))
+    catalogue = read()
 
     reasoning_ag = ("ReasoningOption", ["low", "high"], "high")
     # Codex's own default is low; Codex's reasoning level (global) says high.
     reasoning_codex = ("ReasoningOption", ["low", "high"], "high")
     tier = ("ServiceTierOption", ["standard", "priority"], "priority")
-    assert summary(catalogue.instances) == {
+    assert summary(tuple(catalogue.values())) == {
         "Pi": [("anthropic/claude-opus-4-6", "anthropic/claude-opus-4-6", [])],
         "Antigravity": [
             ("Gem A", "antigravity/gem-a", [reasoning_ag]),
@@ -167,10 +184,8 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
             ("Sol 2", "openai-codex/sol-2", [reasoning_codex, tier]),
         ],
         "OpenCode": [],
-        "CLI inbox": [("CLI inbox", "cli-inbox", [])],
     }
-    by_name = {cli.name: cli for cli in catalogue.instances}
-    assert by_name["OpenCode"].listing == UnlistedModels("OpenCode gave no answer within 0.5s")
+    assert catalogue["OpenCode"].listing == UnlistedModels("gave no answer within 3s")
 
     # The pick a picker sends for Antigravity's Gem B at its reasoning option: Core's one pick,
     # which forks a thread on another provider, carrying the option.

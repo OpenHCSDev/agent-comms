@@ -3,6 +3,7 @@
 import asyncio
 import os
 from abc import ABC, abstractmethod
+from concurrent.futures import Future, ThreadPoolExecutor
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import aclosing
 from dataclasses import dataclass, field
@@ -34,9 +35,10 @@ from agent_comms.installer.model_listing import (
     CatalogChoice,
     CatalogModel,
     CliModels,
-    ListedModels,
+    ListingModels,
     ModelListing,
     NativeModels,
+    UnlistedModels,
 )
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.messaging.bus import Bus
@@ -103,65 +105,74 @@ class SessionConfigOption(CatalogConfigOption, declared_name=None):
 
 class ModelConfigOption(ModelSetting, SessionConfigOption):
     """The one model catalog: each installed harness's models, as its CLI lists them
-    (`Harness.listed`), then plain CLI inbox. A picker reads it grouped by CLI
-    (`catalogue`); ACP sessions, Configure and validation read the same models as one list.
+    (`Harness.listed`). A picker reads it grouped by CLI (`catalogue`) without waiting for
+    any CLI: one still answering reads as listing, the others as they answered. ACP
+    sessions, Configure and validation wait for every list and read them as one, plain CLI
+    inbox last.
 
-    Each listing is kept until what it follows changes (`Harness.listing_key`: an installed
-    or updated CLI, native Pi's login) or a picker asks for a fresh read."""
+    Each CLI is asked once, on a worker of its own that outlives the read that started it,
+    and its answer is kept until what it follows changes (`Harness.listing_key`: an installed
+    or updated CLI, native Pi's login) or a picker asks for a fresh read. A failure is not
+    kept: the next read asks again."""
 
     def __init__(self, owner: ConfigOptions) -> None:
         super().__init__(owner)
-        self.listings: dict[
-            tuple[type[Harness], tuple[object, ...]], asyncio.Task[ModelListing]] = {}
+        self.listings: dict[tuple[type[Harness], tuple[object, ...]], Future[ModelListing]] = {}
+        self.workers = ThreadPoolExecutor(
+            max_workers=len(Harness.members_with(Harness)), thread_name_prefix="model-listing")
 
-    async def listing(self, harness: type[Harness], worktree: Path) -> ModelListing:
+    def listing(self, harness: type[Harness], worktree: Path) -> Future[ModelListing]:
+        """``harness``'s listing for ``worktree``: kept, running, or asked now."""
         key = (harness, harness.listing_key(self.owner, worktree))
-        if key not in self.listings:
-            self.listings[key] = asyncio.create_task(harness.listed(self.owner, worktree))
-        try:
-            return await asyncio.shield(self.listings[key])
-        except Exception:
-            self.listings.pop(key, None)
-            raise
+        kept = self.listings.get(key)
+        if kept is None or kept.done() and kept.exception() is not None:
+            kept = self.listings[key] = self.workers.submit(
+                asyncio.run, harness.listed(self.owner, worktree))
+        return kept
 
-    async def listed(
+    def listings_for(
         self, thread: CatalogSelection, *, refresh: bool = False,
-    ) -> tuple[tuple[type[Harness], ModelListing], ...]:
-        """What each harness installed here lists for ``thread``'s project."""
+    ) -> tuple[tuple[type[Harness], Future[ModelListing]], ...]:
         if refresh:
             self.listings.clear()
-        harnesses = tuple(harness for harness in Harness.members_with(Harness)
-                          if harness.installed())
-        listings = await asyncio.gather(*(self.listing(harness, thread.project_path)
-                                          for harness in harnesses))
-        return tuple(zip(harnesses, listings, strict=True))
+        return tuple((harness, self.listing(harness, thread.project_path))
+                     for harness in Harness.members_with(Harness) if harness.installed())
+
+    @staticmethod
+    def answered(listing: Future[ModelListing]) -> ModelListing:
+        """What a listing says now: its answer, why it failed, or that it is still coming."""
+        if not listing.done():
+            return ListingModels()
+        if (failure := listing.exception()) is not None:
+            return UnlistedModels(f"failed: {failure}")
+        return listing.result()
 
     # Plain CLI inbox: no harness's model, the thread's own inbox for any session to read.
-    cli_inbox: ClassVar[CliModels] = CliModels(
-        CliInboxSelection.choice_label, ListedModels((CatalogModel(
-            CliInboxSelection.choice_label, CliInboxSelection.wire_value,
-            CliInboxSelection.choice_description),)))
+    # Configure and the command line pick it; a picker shows each CLI that drives one instead.
+    cli_inbox: ClassVar[CatalogModel] = CatalogModel(
+        CliInboxSelection.choice_label, CliInboxSelection.wire_value,
+        CliInboxSelection.choice_description)
 
-    async def catalogue(
+    def catalogue(
         self, thread: CatalogSelection, settings: Mapping[type, object], *, refresh: bool = False,
     ) -> tuple[CliModels, ...]:
-        """Every installed harness's models, configured by ``settings`` (each settings group
-        at the picker's scope, by its class), then plain CLI inbox."""
-        return (*(harness.catalogued(listing, settings)
-                  for harness, listing in await self.listed(thread, refresh=refresh)),
-                self.cli_inbox)
+        """Every installed harness, as far as it has answered, configured by ``settings``
+        (each settings group at the picker's scope, by its class)."""
+        return tuple(harness.catalogued(self.answered(listing), settings)
+                     for harness, listing in self.listings_for(thread, refresh=refresh))
 
     async def choices(self, thread: CatalogSelection) -> list[CatalogChoice]:
         """Read on every ask: the listings it is made from are the only cache."""
         return await self.discover(thread)
 
     async def discover(self, thread: CatalogSelection) -> list[CatalogChoice]:
-        """The catalogue as one list."""
-        listings = (*(listing for _harness, listing in await self.listed(thread)),
-                    self.cli_inbox.listing)
+        """The catalogue as one list, once every CLI has answered."""
+        listings = [await asyncio.wrap_future(listing)
+                    for _harness, listing in self.listings_for(thread)]
+        models = (*(model for listing in listings for model in listing.offered()), self.cli_inbox)
         return [CatalogChoice(name=model.name, value=model.value,
                               description=model.description or None)
-                for listing in listings for model in listing.offered()]
+                for model in models]
 
     async def apply(
         self, owner: ConfigurationChanges[ConfigOptions], thread: Thread, value: str

@@ -169,8 +169,13 @@ class ModelListing(TaggedUnion, affix="Models"):
     def offered(self) -> tuple[CatalogModel, ...]: ...
 
     @abstractmethod
-    def unlisted_reasons(self) -> tuple[str, ...]:
-        """Why the CLI listed nothing; nothing when it listed its models."""
+    def notes(self) -> tuple[str, ...]:
+        """What a picker says beside the CLI's name when it lists nothing: why, or that its
+        list is still coming."""
+
+    def pending(self) -> bool:
+        """Whether the CLI has not answered yet, so a reader reads again for its models."""
+        return False
 
     @abstractmethod
     def preferred_by(self, settings: object, first: tuple[str, ...]) -> ModelListing:
@@ -185,7 +190,7 @@ class ListedModels(TaggedRecordMember, ModelListing):
     def offered(self) -> tuple[CatalogModel, ...]:
         return self.models
 
-    def unlisted_reasons(self) -> tuple[str, ...]:
+    def notes(self) -> tuple[str, ...]:
         return ()
 
     def preferred_by(self, settings: object, first: tuple[str, ...]) -> ListedModels:
@@ -203,7 +208,7 @@ class UnlistedModels(TaggedRecordMember, ModelListing):
     def offered(self) -> tuple[CatalogModel, ...]:
         return ()
 
-    def unlisted_reasons(self) -> tuple[str, ...]:
+    def notes(self) -> tuple[str, ...]:
         return (self.reason,)
 
     def preferred_by(self, settings: object, first: tuple[str, ...]) -> UnlistedModels:
@@ -211,12 +216,31 @@ class UnlistedModels(TaggedRecordMember, ModelListing):
 
 
 @dataclass(frozen=True)
+class ListingModels(TaggedRecordMember, ModelListing):
+    """The CLI was asked and has not answered yet; every other CLI's list does not wait."""
+
+    def offered(self) -> tuple[CatalogModel, ...]:
+        return ()
+
+    def notes(self) -> tuple[str, ...]:
+        return ("listing its models",)
+
+    def pending(self) -> bool:
+        return True
+
+    def preferred_by(self, settings: object, first: tuple[str, ...]) -> ListingModels:
+        return self
+
+
+@dataclass(frozen=True)
 class CliModels:
-    """One installed CLI in the catalogue: its name and what it listed, its configuration's
-    preferred models first."""
+    """One installed CLI in the catalogue: its name, what it listed (its configuration's
+    preferred models first), and the program that signs in to the provider its picks run on,
+    which runs on the bus host."""
 
     name: str
     listing: ModelListing
+    login: tuple[str, ...]
 
 
 class NativeModels(ABC):
