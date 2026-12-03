@@ -497,9 +497,11 @@ class PausedBridgeThreadStatus(
 class NoBridgeThreadStatus(SelfRenaming, CliInboxPresence, StoppedPresence):
     """A CLI inbox with no bridge attached; its messages wait unread.
 
-    With no live bridge process behind it, it follows StoppedPresence in roster views so
-    unchecking "show offline threads" filters it out alongside stopped threads.
-    """
+    Disconnected is its own visibility flag, separate from stopped: a stopped thread
+    finished its work, while a disconnected one just has no bridge right now."""
+
+    def in_view(self, visibility: RosterVisibility) -> bool:
+        return visibility.disconnected
 
     def paused_since(self, last_seen: float) -> tuple[float, ...]:
         return (last_seen,)
