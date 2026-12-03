@@ -116,11 +116,6 @@ AgentSettingsConfig = LazyDataclassFactory.make_lazy_simple(
 )
 
 
-def lazy_config_type_for(config_type: type) -> type:
-    """Return the registered ``objectstate`` lazy dataclass for a thread or agent config type."""
-    return LazyDataclassFactory.make_lazy_simple(config_type)
-
-
 @dataclass(frozen=True, slots=True)
 class SettingGroupSchema:
     """Introspected schema for one settings group attribute on ``GlobalAgentSettings``."""
