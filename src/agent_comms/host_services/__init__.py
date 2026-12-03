@@ -138,22 +138,25 @@ class SystemdUserService(SystemdUnit, HostService, declared_name=None):
     def unit_name(self) -> str:
         return self.unit
 
+    @staticmethod
+    def quote_word(word: str) -> str:
+        # systemd uses C-quoted words, then expands specifiers and environment
+        # references. Protect literal percent/dollar signs before quoting.
+        return json.dumps(word.replace("%", "%%").replace("$", "$$"), ensure_ascii=False)
+
     @classmethod
     def command_line(cls, arguments: tuple[str, ...]) -> str:
         executable = LaunchRuntime.current_pointer() / "bin" / cls.program
-        # systemd uses C-quoted words, then expands specifiers and environment
-        # references. Protect literal percent/dollar signs before quoting.
-        return " ".join(
-            json.dumps(word.replace("%", "%%").replace("$", "$$"), ensure_ascii=False)
-            for word in (str(executable), *arguments)
-        )
+        return " ".join(cls.quote_word(word) for word in (str(executable), *arguments))
 
     @classmethod
     def render_unit(cls, command: str) -> str:
         options = "\n".join(cls.service_options)
+        path = cls.quote_word(f"PATH={LaunchRuntime.service_path()}")
         return (
             f"[Unit]\nDescription={cls.unit}\n\n"
             f"[Service]\n{options}\n"
+            f"Environment={path}\n"
             f"ExecStart={command}\nRestart=on-failure\n\n"
             "[Install]\nWantedBy=default.target\n"
         )

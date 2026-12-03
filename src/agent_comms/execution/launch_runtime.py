@@ -87,6 +87,21 @@ class LaunchRuntime:
     def state_directory(home: Path) -> Path:
         return home / ".local/share/agent-comms"
 
+    @staticmethod
+    def commands_directory(home: Path) -> Path:
+        """Where publication links every command of the installation."""
+        return home / ".local/bin"
+
+    @classmethod
+    def service_path(cls, home: Path | None = None) -> str:
+        """A user service's PATH: the installation's command directory ahead of the ambient
+        PATH, deduplicated. systemd's user manager starts with only `/usr/local/bin:/usr/bin`,
+        lacking `~/.local/bin` where `claude`, `agy` and our own commands live."""
+        commands = str(cls.commands_directory(Path.home() if home is None else home))
+        ambient = os.environ.get("PATH", os.defpath)
+        entries = dict.fromkeys(entry for entry in (commands, *ambient.split(os.pathsep)) if entry)
+        return os.pathsep.join(entries)
+
     @classmethod
     def pointer_in(cls, state: Path) -> Path:
         """The moving pointer in a state directory: what an invocation names when it wants

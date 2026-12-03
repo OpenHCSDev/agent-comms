@@ -522,6 +522,8 @@ def test_connector_unit_owns_exec_start_and_readiness(tmp_path, monkeypatch):
         '"--issuer" "https://connector.example.test"'
     )
     assert expected in text.splitlines()
+    assert f'Environment="PATH={LaunchRuntime.service_path()}"' in text.splitlines()
+    assert f"{tmp_path}/.local/bin" in LaunchRuntime.service_path().split(os.pathsep)
     assert "Type=notify" in text.splitlines()
     assert "NotifyAccess=main" in text.splitlines()
 
