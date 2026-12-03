@@ -8,18 +8,19 @@ import pytest
 
 from agent_comms.cli_verbs.new import NewThreadCliCommand
 from agent_comms.cli_verbs.target_fields import TargetField
-from agent_comms.config_options import CatalogChoice, ModelConfigOption
+from agent_comms.config_options import ConfigOptions, ModelConfigOption
 from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.native_arguments import NativeArguments
 from agent_comms.execution.runtime_observations import NativeMetadataObservation
-from agent_comms.installer.harness_install import OpenCodeHarness
+from agent_comms.installer.harness_install import InstalledHarness
+from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_configuration import ThreadConfiguration
 from agent_comms.registry.thread_model import (
+    CliInboxSelection,
     DeclaredModel,
     ThreadModel,
-    ThreadModelChoices,
 )
 from agent_comms.registry.threads import ModelChoice, NativeThread
 from conftest import installed_comms
@@ -83,41 +84,45 @@ def test_keep_request_preserves_the_existing_model_and_chosen_request_replaces_i
 def test_serving_root_reuses_catalog_across_read_loops_and_authentication_invalidates_it(tmp_path, monkeypatch):
     import asyncio
 
+    monkeypatch.setattr(InstalledHarness, "installed", classmethod(lambda cls: False))
     comms = installed_comms(tmp_path / "wire")
     project = Checkout(tmp_path)
     selection, = NewThreadCliCommand.project_bindings(comms, project)
     discoveries = []
     fail_next = False
 
-    async def discovered(option, asked):
+    async def discovered(options, worktree):
         nonlocal fail_next
-        discoveries.append(asked.project_path)
+        discoveries.append(worktree)
         if fail_next:
             fail_next = False
             raise RuntimeError("Discovery interrupted")
         return [CatalogChoice(name="One", value="test/one")]
 
-    monkeypatch.setattr(ModelConfigOption, "discover", discovered)
+    monkeypatch.setattr(ConfigOptions, "native_choices", discovered)
+    listed = [CatalogChoice(name="One", value="test/one", description=None),
+              CatalogChoice(name=CliInboxSelection.choice_label, value=CliInboxSelection.wire_value,
+                            description=CliInboxSelection.choice_description)]
 
     def read_catalog():
         return comms.configuration_catalogs.catalog_for(ModelConfigOption)
 
     first = read_catalog()
-    assert asyncio.run(first.choices(selection)) == [CatalogChoice(name="One", value="test/one")]
+    assert asyncio.run(first.choices(selection)) == listed
     assert read_catalog() is first
-    assert asyncio.run(read_catalog().choices(selection)) == [CatalogChoice(name="One", value="test/one")]
+    assert asyncio.run(read_catalog().choices(selection)) == listed
     assert discoveries == [project.path]
     auth_file = first.owner.launch.configuration.auth_file
     assert auth_file.is_relative_to(tmp_path), "The control may only change its private credentials file"
     auth_file.parent.mkdir(parents=True, exist_ok=True)
     auth_file.write_text("{}")
-    assert asyncio.run(read_catalog().choices(selection)) == [CatalogChoice(name="One", value="test/one")]
+    assert asyncio.run(read_catalog().choices(selection)) == listed
     assert discoveries == [project.path, project.path]
     fail_next = True
     auth_file.write_text('{"providers": {}}')
     with pytest.raises(RuntimeError, match="Discovery interrupted"):
         asyncio.run(read_catalog().choices(selection))
-    assert asyncio.run(read_catalog().choices(selection)) == [CatalogChoice(name="One", value="test/one")]
+    assert asyncio.run(read_catalog().choices(selection)) == listed
     assert discoveries == [project.path] * 4
 
 
@@ -147,8 +152,8 @@ async def test_menu_reports_the_model_the_runtime_runs(tmp_path, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_menu_offers_the_catalog_when_the_running_model_left_it(tmp_path, monkeypatch):
-    # The host's OpenCode would add its live list to the menu; this test has none.
-    monkeypatch.setattr(OpenCodeHarness, "found", classmethod(lambda cls: False))
+    # The host's CLIs would add their models to the menu; this test has none.
+    monkeypatch.setattr(InstalledHarness, "installed", classmethod(lambda cls: False))
     monkeypatch.setenv("AGENT_COMMS_AGENT_MODELS", "test/one,test/two")
     comms = installed_comms(tmp_path / "w")
     owner = CommsAgent(comms, auto_wake=False)
@@ -167,7 +172,7 @@ async def test_menu_offers_the_catalog_when_the_running_model_left_it(tmp_path, 
             ("gone/model (unavailable)", "gone/model"),
             ("test/one", "test/one"),
             ("test/two", "test/two"),
-            *((label, model.to_wire()) for label, model, _ in ThreadModelChoices.cli_inbox_catalog()),
+            (CliInboxSelection.choice_label, CliInboxSelection.wire_value),
         ]
     finally:
         await owner.shutdown()

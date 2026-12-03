@@ -13,8 +13,7 @@ from pydantic import ConfigDict, Field, JsonValue
 
 from agent_comms import agent_events as events
 from agent_comms.agent_backend import ConvertedEvent, UnconvertedEvent
-from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
-from agent_comms.config_option import CatalogChoice
+from agent_comms.cli_bridges.wire_models import DeclaredWireFamily
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.runtime_observations import ContextInfo
 from agent_comms.execution.turn_failure import ModelRequestFailed
@@ -24,19 +23,15 @@ from agent_comms.execution.turn_phase import (
     ThinkingPhase,
     TurnPhase,
 )
+from agent_comms.installer.model_listing import (
+    AcpConfigKey,
+    AcpConfigOptionWire,
+    AcpWireModel,
+    CatalogChoice,
+)
 from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import NominalText, ToolCallId
+from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.pi_counts import ReportedCount, UnreportedCount
-
-
-class AcpConfigKey(NominalText):
-    """Nominal ACP configuration option key (`model`, `thought_level`, ...)."""
-
-
-class AcpWireModel(WireModel):
-    """Permissive-extras ACP wire record validated once at the JSON-RPC boundary."""
-
-    model_config = ConfigDict(extra="ignore", populate_by_name=True, defer_build=True)
 
 
 class AcpLeafContent(AcpWireModel):
@@ -55,29 +50,6 @@ class AcpContentBlock(AcpWireModel):
 
     def extract_text(self) -> str:
         return self.content.text or self.text
-
-
-class AcpConfigChoiceWire(AcpWireModel):
-    """One selectable option value advertised inside an ACP `configOptions` entry."""
-
-    value: str = ""
-    name: str = ""
-    description: str = ""
-
-    def to_catalog_choice(self) -> CatalogChoice:
-        return CatalogChoice(
-            name=self.name or self.value,
-            value=self.value,
-            description=self.description,
-        )
-
-
-class AcpConfigOptionWire(AcpWireModel):
-    """One ACP session configuration option (`model`, `thought_level`, `mode`, ...)."""
-
-    id: str = ""
-    current_value: str = Field(default="", alias="currentValue")
-    options: list[AcpConfigChoiceWire] = Field(default_factory=list)
 
 
 @dataclass

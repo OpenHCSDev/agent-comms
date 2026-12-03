@@ -40,7 +40,7 @@ from agent_comms.cli_verbs.cli_command import (
 from agent_comms.cli_verbs.pin_channel import PinChannelCliCommand
 from agent_comms.cli_verbs.pin_thread import PinThreadCliCommand
 from agent_comms.cli_verbs.stop import StopCliCommand
-from agent_comms.config_options import CatalogChoice
+from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.messaging.channel_targets import (
     ChannelSelection,
     CommandTarget,

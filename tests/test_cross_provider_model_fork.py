@@ -37,7 +37,6 @@ from agent_comms.registry.thread_model import (
     DeclaredModel,
     HarnessThreadModel,
     ThreadModel,
-    ThreadModelChoices,
     UndeclaredModel,
 )
 from agent_comms.registry.thread_status import NoBridgeThreadStatus, StoppedThreadStatus
@@ -276,9 +275,6 @@ def test_the_owners_pick_of_a_harness_model_starts_one_session_and_leaving_it_st
                      model=DeclaredModel("anthropic/claude-sonnet-4-5")),
         StoppedThreadStatus(),
     )
-    assert HarnessThreadModel("claude_code:opus") in {
-        model for _label, model, _description in ThreadModelChoices.cli_inbox_catalog()}
-
     def pick(model: str) -> dict:
         return invoke_tool(comms, "comms_model", {"thread": "designer", "model": model},
                            caller=HumanCaller())

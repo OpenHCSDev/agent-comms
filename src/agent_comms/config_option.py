@@ -3,7 +3,6 @@
 import asyncio
 from abc import ABC, abstractmethod
 from collections import Counter
-from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 from typing import ClassVar, Self
@@ -11,6 +10,7 @@ from typing import ClassVar, Self
 from metaclass_registry.discovery import import_module_preserving_root_logging
 
 from agent_comms.installer.active_route import CommsRoute
+from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import Description, FieldCodec, FieldPlan
 from agent_comms.registry.thread_model import CatalogSelection
@@ -22,18 +22,6 @@ from agent_comms.registry.thread_settings import (
 
 class InvalidConfigChoice(ValueError):
     """A configured value is not a member of its discovered catalog."""
-
-
-@dataclass(frozen=True, slots=True)
-class CatalogChoice:
-    """A catalog value; only the ACP view needs a string for an unset value."""
-    name: str
-    value: str | None
-    description: str | None = None
-
-    @property
-    def editor_value(self) -> str:
-        return self.value if self.value is not None else ""
 
 
 class ConfigCatalogSource(ABC):

@@ -2,7 +2,8 @@
 
 ``GlobalAgentSettings`` is the single declared root holding every agent configuration
 dataclass group (``ThreadSettings``, ``RuleGateSettings``, and future groups) as
-attributes. Each scope layer (Global -> Project -> [Channel] -> Thread) stores only
+attributes, and one group per installed-CLI harness, named for it and holding its
+``settings`` class (``CliModelSettings``): the harness family declares those groups. Each scope layer (Global -> Project -> [Channel] -> Thread) stores only
 authored overrides keyed by exact dotted field paths; omitted fields stay ``None`` and
 resolve lazily through ``objectstate.config_context`` + ``resolve_with_provenance``.
 Each group's field declares the scopes Core reads it at (``ReadAt``): resolution, writes
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from contextlib import ExitStack
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, is_dataclass, make_dataclass, replace
 from functools import cache
 from pathlib import Path
 from typing import Annotated
@@ -34,6 +35,8 @@ from pydantic import JsonValue
 from python_introspect import FieldLabel
 from python_introspect.validation import validate_annotated_dataclass
 
+from agent_comms.installer.cli_model_settings import ReasoningPreference
+from agent_comms.installer.harness_install import Harness, InstalledHarness
 from agent_comms.nominal.field_codec import FieldCodec, FieldPlan, ValueDirective
 from agent_comms.registry.agent_settings_store import AgentSettingsStore
 from agent_comms.registry.agent_settings_wire import (
@@ -76,8 +79,8 @@ class ReadAt(ValueDirective[tuple[type[AgentSettingsScope], ...]]):
 
 
 @dataclass(frozen=True)
-class GlobalAgentSettings(GlobalConfigBase):
-    """Single declared root for all agent settings groups and their global defaults."""
+class DeclaredAgentSettings(GlobalConfigBase):
+    """The groups declared here; ``GlobalAgentSettings`` adds one per installed-CLI harness."""
 
     thread: Annotated[
         ThreadSettings, FieldLabel("Native thread settings"),
@@ -95,8 +98,32 @@ class GlobalAgentSettings(GlobalConfigBase):
     """An undealt session's rule gate (``PiThreadGate.stored`` through
     ``AgentSettings.apply_rule_gate_overrides``). A thread can sit in several channels, so
     no channel's value is its own."""
+    reasoning: Annotated[
+        ReasoningPreference, FieldLabel("Every CLI's reasoning level"),
+        ReadAt((GlobalSettingsScope, ProjectSettingsScope, ThreadSettingsScope)),
+    ] = field(default_factory=ReasoningPreference)
+    """The reasoning level a pick on any CLI starts on; a CLI's own group overrides it, and
+    resolution reads it for a CLI that leaves its own unset (its settings class inherits
+    ``ReasoningPreference``). Read where the model catalogue reads each CLI's group."""
 
 
+# One group per installed-CLI harness, read where the model catalogue reads it: the thread a
+# picker opens on, its project, and global. A thread sits in several channels, so no channel's
+# value is its own.
+GlobalAgentSettings = make_dataclass(
+    "GlobalAgentSettings",
+    [
+        (harness.declared_name,
+         Annotated[harness.settings, FieldLabel(f"{harness.title} models"),
+                   ReadAt((GlobalSettingsScope, ProjectSettingsScope, ThreadSettingsScope))],
+         field(default_factory=harness.settings))
+        for harness in Harness.members_with(InstalledHarness)
+    ],
+    bases=(DeclaredAgentSettings,),
+    frozen=True,
+    module=__name__,
+)
+GlobalAgentSettings.__doc__ = "Single declared root for all agent settings groups and their global defaults."
 mark_global_config_type(GlobalAgentSettings)
 
 # Register sub-config lazy types before creating AgentSettingsConfig so ObjectState
@@ -110,6 +137,12 @@ LazyThreadConfig = _lazy_config_class(ThreadConfig)
 LazyThreadSettings = _lazy_config_class(ThreadSettings)
 LazyCliInboxSettings = _lazy_config_class(CliInboxSettings)
 LazyRuleGateSettings = _lazy_config_class(RuleGateSettings)
+# Each harness's settings class and every configuration class it inherits.
+for _settings in dict.fromkeys(
+    base for harness in Harness.members_with(InstalledHarness)
+    for base in harness.settings.__mro__ if is_dataclass(base)
+):
+    _lazy_config_class(_settings)
 AgentSettingsConfig = LazyDataclassFactory.make_lazy_simple(
     GlobalAgentSettings,
     lazy_class_name="AgentSettingsConfig",
@@ -256,6 +289,10 @@ class ResolvedAgentSettings:
     resolved_fields: dict[str, ResolvedField]
     values: GlobalAgentSettings
 
+    def groups(self) -> dict[type, object]:
+        """Each resolved group by its class, for a reader that asks by settings class."""
+        return {group.concrete_type: getattr(self.values, group.name) for group in setting_groups()}
+
     def authored(self, group: SettingGroupSchema) -> dict[str, object]:
         """``group``'s fields some scope of this chain authored, by field name, at their
         resolved values; ``layers`` holds only what each scope's ``ReadAt`` reads."""
@@ -346,6 +383,11 @@ class AgentSettings:
     def thread_defaults_for(self, project: Path) -> ThreadSettings:
         """Effective thread creation defaults for ``project`` (Global -> Project)."""
         return self.resolve(ProjectSettingsScope(project.name)).values.thread
+
+    def model_settings_for(self, project: Path, thread: str) -> dict[type, object]:
+        """Each group as the model catalogue reads it for a picker on ``thread``: resolved at
+        the thread's scope, without a channel (``GlobalAgentSettings``' CLI groups)."""
+        return self.resolve(ThreadSettingsScope(project.name, thread)).groups()
 
     def apply_rule_gate_overrides[Record: RuleGateSettings](
         self,

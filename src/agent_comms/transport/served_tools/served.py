@@ -75,7 +75,7 @@ from agent_comms.registry.registry_document import (
 from agent_comms.registry.relationships import ThreadCommsSnapshot
 from agent_comms.registry.thread_identity import ToolName
 from agent_comms.registry.thread_model import UndeclaredModel
-from agent_comms.registry.thread_settings import ModelSetting
+from agent_comms.registry.setting_roles import ModelSetting
 from agent_comms.registry.thread_results import (
     ProjectChangeResult,
     RenameThreadResult,
@@ -585,9 +585,14 @@ class ServedCommsModelCatalogTool(
     """Serving CommsModelCatalogTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ModelCatalog:
+        """Each installed CLI's models, configured by its settings group as resolved for the
+        thread the picker opens on."""
+        selection = comms.threads.running_selection(self.thread)
+        settings = AgentSettings.at(comms.root).model_settings_for(
+            selection.project_path, selection.thread.name)
         option = comms.configuration_catalogs.catalog_for(ModelSetting)
-        return ModelCatalog(tuple(self.run_awaited(
-            option.choices(comms.threads.running_selection(self.thread)))))
+        return ModelCatalog(self.run_awaited(
+            option.catalogue(selection, settings, refresh=self.refresh)))
 
 
 class ServedCommsThreadConfigurationTool(

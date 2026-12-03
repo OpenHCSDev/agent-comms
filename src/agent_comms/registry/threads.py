@@ -111,13 +111,15 @@ from agent_comms.registry.thread_presentation import (
     UnavailableThreadOwnerBinding,
 )
 from agent_comms.registry.thread_reads import ThreadCheckoutSource, ThreadOwnerSource
-from agent_comms.registry.thread_settings import (
-    CliInboxSettings,
-    ContextEditPolicy,
+from agent_comms.registry.setting_roles import (
     ContextEditSetting,
     ModelSetting,
     ServiceTierSetting,
     ThinkingSetting,
+)
+from agent_comms.registry.thread_settings import (
+    CliInboxSettings,
+    ContextEditPolicy,
     ThreadConfig,
     ThreadSettings,
 )

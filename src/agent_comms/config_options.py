@@ -1,5 +1,6 @@
 """Configuration owns its model and thinking catalogs."""
 
+import asyncio
 import os
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Mapping
@@ -10,7 +11,6 @@ from pathlib import Path
 from typing import ClassVar
 
 from agent_comms.config_option import (
-    CatalogChoice,
     CatalogConfigOption,
     ConfigCatalogSource,
     ConfigOption,
@@ -20,7 +20,7 @@ from agent_comms.coordination.errors import Refused
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.thread_launch import ThreadLaunch
-from agent_comms.execution.native_arguments import ModelProvider, NativeArguments
+from agent_comms.execution.native_arguments import NativeArguments
 from agent_comms.execution.pi_commands import (
     GetAvailableModels,
     GetAvailableThinkingLevels,
@@ -29,20 +29,29 @@ from agent_comms.execution.pi_commands import (
 from agent_comms.execution.pi_vocabulary import ServiceTier
 from agent_comms.execution.private_nk_entrypoint import RootLaunch
 from agent_comms.installer.active_route import CommsRoute, resolve_comms_route
+from agent_comms.installer.harness_install import Harness
+from agent_comms.installer.model_listing import (
+    CatalogChoice,
+    CatalogModel,
+    CliModels,
+    ListedModels,
+    ModelListing,
+    NativeModels,
+)
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.thread_model import CatalogSelection, ThreadModelChoices
-from agent_comms.registry.thread_settings import (
-    ContextEditPolicy,
+from agent_comms.registry.setting_roles import (
     ContextEditSetting,
     ModelSetting,
     ServiceTierSetting,
     ThinkingSetting,
 )
+from agent_comms.registry.thread_model import CatalogSelection, CliInboxSelection
+from agent_comms.registry.thread_settings import ContextEditPolicy
 from agent_comms.registry.threads import (
     ChosenContextEdit,
     ChosenServiceTier,
@@ -93,18 +102,62 @@ class SessionConfigOption(CatalogConfigOption, declared_name=None):
 
 
 class ModelConfigOption(ModelSetting, SessionConfigOption):
-    """The one model catalog: what native Pi discovers and each provider declares, then the
-    CLI inbox picks. ACP sessions, Configure and the pickers of both frontends list it."""
+    """The one model catalog: each installed harness's models, as its CLI lists them
+    (`Harness.listed`), then plain CLI inbox. A picker reads it grouped by CLI
+    (`catalogue`); ACP sessions, Configure and validation read the same models as one list.
 
-    def cache_key(self, thread: CatalogSelection) -> tuple[Path, tuple[str, ...]]:
-        return (thread.project_path, self.owner.agent_args.argv)
+    Each listing is kept until what it follows changes (`Harness.listing_key`: an installed
+    or updated CLI, native Pi's login) or a picker asks for a fresh read."""
+
+    def __init__(self, owner: ConfigOptions) -> None:
+        super().__init__(owner)
+        self.listings: dict[tuple[type[Harness], tuple[object, ...]], asyncio.Task[ModelListing]] = {}
+
+    async def listing(self, harness: type[Harness], worktree: Path) -> ModelListing:
+        key = (harness, harness.listing_key(self.owner, worktree))
+        if key not in self.listings:
+            self.listings[key] = asyncio.create_task(harness.listed(self.owner, worktree))
+        try:
+            return await asyncio.shield(self.listings[key])
+        except Exception:
+            self.listings.pop(key, None)
+            raise
+
+    async def listed(
+        self, thread: CatalogSelection, *, refresh: bool = False,
+    ) -> tuple[tuple[type[Harness], ModelListing], ...]:
+        """What each harness installed here lists for ``thread``'s project."""
+        if refresh:
+            self.listings.clear()
+        harnesses = tuple(harness for harness in Harness.members_with(Harness) if harness.installed())
+        listings = await asyncio.gather(*(self.listing(harness, thread.project_path)
+                                          for harness in harnesses))
+        return tuple(zip(harnesses, listings))
+
+    # Plain CLI inbox: no harness's model, the thread's own inbox for any session to read.
+    cli_inbox: ClassVar[CliModels] = CliModels(
+        CliInboxSelection.choice_label, ListedModels((CatalogModel(
+            CliInboxSelection.choice_label, CliInboxSelection.wire_value,
+            CliInboxSelection.choice_description),)))
+
+    async def catalogue(
+        self, thread: CatalogSelection, settings: Mapping[type, object], *, refresh: bool = False,
+    ) -> tuple[CliModels, ...]:
+        """Every installed harness's models, configured by ``settings`` (each settings group
+        at the picker's scope, by its class), then plain CLI inbox."""
+        return (*(harness.catalogued(listing, settings)
+                  for harness, listing in await self.listed(thread, refresh=refresh)),
+                self.cli_inbox)
+
+    async def choices(self, thread: CatalogSelection) -> list[CatalogChoice]:
+        """Read on every ask: the listings it is made from are the only cache."""
+        return await self.discover(thread)
 
     async def discover(self, thread: CatalogSelection) -> list[CatalogChoice]:
-        return [
-            *(await self.owner.models.choices(self.owner, thread.project_path)),
-            *(CatalogChoice(name=label, value=model.to_wire(), description=description)
-              for label, model, description in await ThreadModelChoices.offered_cli_inbox_catalog()),
-        ]
+        """The catalogue as one list."""
+        listings = (*(listing for _harness, listing in await self.listed(thread)), self.cli_inbox.listing)
+        return [CatalogChoice(name=model.name, value=model.value, description=model.description)
+                for listing in listings for model in listing.offered()]
 
     async def apply(
         self, owner: ConfigurationChanges[ConfigOptions], thread: Thread, value: str
@@ -231,17 +284,6 @@ class DiscoveredModels(ModelCatalog):
                         description=model.catalog_description(),
                     ),
                 )
-        for provider in ModelProvider.members_with(ModelProvider):
-            for model_id, label, description in provider.catalog_models():
-                qualified = f"{provider.declared_name}/{model_id}"
-                seen.setdefault(
-                    qualified,
-                    CatalogChoice(
-                        name=label,
-                        value=qualified,
-                        description=description,
-                    ),
-                )
         return list(seen.values())
 
     async def qualified(self, owner: ConfigOptions, worktree: Path) -> tuple[str, ...]:
@@ -249,8 +291,9 @@ class DiscoveredModels(ModelCatalog):
 
 
 @dataclass(eq=False)
-class ConfigOptions(ConfigCatalogSource):
-    """Own one launch's settings and declared model and thinking catalogs."""
+class ConfigOptions(ConfigCatalogSource, NativeModels):
+    """Own one launch's settings and declared model and thinking catalogs; native Pi lists
+    its models through this launch."""
 
     launch: RetainedOwnerLaunch
     route: CommsRoute
@@ -268,6 +311,13 @@ class ConfigOptions(ConfigCatalogSource):
     def package(self) -> VerifiedNativePackage:
         """The verified artifact, acquired when a catalog or configuration first runs Pi."""
         return RootLaunch.package_for_command(self.route, self.launch.binary, LaunchRuntime.running())
+
+    async def native_choices(self, worktree: Path) -> list[CatalogChoice]:
+        return await self.models.choices(self, worktree)
+
+    def native_listing_key(self, worktree: Path) -> tuple[object, ...]:
+        """Pi's list follows its project, its launch and its logins."""
+        return (worktree, self.agent_args.argv, self.launch.configuration.auth_revision())
 
     @classmethod
     def configured(cls) -> ConfigOptions:

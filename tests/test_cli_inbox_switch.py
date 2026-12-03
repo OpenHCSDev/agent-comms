@@ -12,7 +12,6 @@ import pytest
 
 from agent_comms.cli_verbs.fork import ForkCliCommand
 from agent_comms.config_options import (
-    CatalogChoice,
     ConfigOptions,
     DiscoveredModels,
     ModelConfigOption,
@@ -23,13 +22,14 @@ from agent_comms.execution.pi_durable_backend import PiDurableBackend
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
-from agent_comms.installer.harness_install import OpenCodeHarness
+from agent_comms.installer.harness_install import InstalledHarness
+from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.pi_counts import ReportedCount
 from agent_comms.pi_native_backend import PiNativeBackend
 from agent_comms.pi_payloads import ModelsData, ReportedModel, ReportedText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import PeerIdentity
-from agent_comms.registry.thread_model import CliInboxThreadModel, ThreadModelChoices
+from agent_comms.registry.thread_model import CliInboxSelection, CliInboxThreadModel
 from agent_comms.registry.thread_status import NoBridgeThreadStatus, StoppedThreadStatus
 from agent_comms.registry.thread_text import ForkedParent
 from agent_comms.registry.threads import (
@@ -194,8 +194,8 @@ def test_subagent_refusal_and_delete_cleans_preserved_session(tmp_path: Path) ->
 
 
 def test_models_json_invalidates_catalog_and_surfaces_labels(tmp_path: Path, monkeypatch) -> None:
-    # The host's OpenCode would add its live list to the menu; this test has none.
-    monkeypatch.setattr(OpenCodeHarness, "found", classmethod(lambda cls: False))
+    # The host's CLIs would add their models to the menu; this test has none.
+    monkeypatch.setattr(InstalledHarness, "installed", classmethod(lambda cls: False))
     comms = installed_comms(tmp_path / "wire")
     native_dir = tmp_path / "pi-agent"
     native_dir.mkdir()
@@ -234,16 +234,6 @@ def test_models_json_invalidates_catalog_and_surfaces_labels(tmp_path: Path, mon
 
     first = asyncio.run(catalog.choices(thread))
     assert calls == 1
-    from agent_comms.execution.native_arguments import AntigravityProvider
-
-    expected_antigravity = [
-        CatalogChoice(
-            name=label,
-            value=f"{AntigravityProvider.declared_name}/{model_id}",
-            description=description,
-        )
-        for model_id, label, description in AntigravityProvider.catalog_models()
-    ]
     assert first == [
         CatalogChoice(
             name="Personal Model 2B (Widened SFT v2) (personal-model/pm-2b-sft-v2)",
@@ -255,9 +245,8 @@ def test_models_json_invalidates_catalog_and_surfaces_labels(tmp_path: Path, mon
             value="openai-codex/gpt-5.6-sol",
             description=None,
         ),
-        *expected_antigravity,
-        *(CatalogChoice(name=label, value=model.to_wire(), description=description)
-          for label, model, description in ThreadModelChoices.cli_inbox_catalog()),
+        CatalogChoice(name=CliInboxSelection.choice_label, value=CliInboxSelection.wire_value,
+                      description=CliInboxSelection.choice_description),
     ]
     # Cached on repeat call when neither auth.json nor models.json changed.
     assert asyncio.run(catalog.choices(thread)) == first

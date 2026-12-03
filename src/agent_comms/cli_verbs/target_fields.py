@@ -6,7 +6,8 @@ from typing import cast
 
 from pydantic import JsonValue
 
-from agent_comms.config_option import CatalogChoice, CatalogConfigOption, ConfigCatalogSource
+from agent_comms.config_option import CatalogConfigOption, ConfigCatalogSource
+from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.nominal import field_codec
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_model import CatalogSelection

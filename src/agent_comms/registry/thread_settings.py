@@ -2,7 +2,7 @@
 from abc import ABC
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Annotated, ClassVar
+from typing import Annotated
 
 from python_introspect import FieldLabel
 
@@ -10,6 +10,12 @@ from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ServiceTier,
 from agent_comms.nominal.configuration_record import ConfigurationRecord
 from agent_comms.nominal.field_codec import Catalog, Description, RegistrationPolicy
 from agent_comms.nominal.registration_inheritance import InheritApplied, InheritPrevious
+from agent_comms.registry.setting_roles import (
+    ContextEditSetting,
+    ModelSetting,
+    ServiceTierSetting,
+    ThinkingSetting,
+)
 from agent_comms.registry.thread_model import ThreadModelField, UndeclaredModel
 
 
@@ -19,22 +25,6 @@ class ConfigurationSlot(Catalog):
 
 class SettingRequest(ABC):
     """Runtime setting command implemented by Pi RPC SettingCommand."""
-
-
-class ModelSetting:
-    category: ClassVar[str] = "model"
-
-
-class ThinkingSetting:
-    category: ClassVar[str] = "thought_level"
-
-
-class ServiceTierSetting:
-    category: ClassVar[str] = "model_config"
-
-
-class ContextEditSetting:
-    category: ClassVar[str] = "context_edit_policy"
 
 
 class ContextEditPolicy(StrEnum):

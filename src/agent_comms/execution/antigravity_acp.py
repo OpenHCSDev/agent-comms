@@ -31,17 +31,19 @@ from weakref import WeakKeyDictionary
 
 from pydantic import Field, JsonValue, ValidationError
 
-from agent_comms.config_option import CatalogChoice
 from agent_comms.execution.antigravity_acp_events import (
-    AcpConfigKey,
     AcpConfigOptionKind,
-    AcpConfigOptionWire,
     AcpDescriptorBuilder,
     AcpPromptFrame,
     AcpResultFrame,
     AcpUpdateFrame,
-    AcpWireModel,
     AntigravityAcpUpdate,
+)
+from agent_comms.installer.model_listing import (
+    AcpConfigKey,
+    AcpConfigOptionWire,
+    AcpWireModel,
+    CatalogChoice,
 )
 from agent_comms.execution.process_identity import NoProcess, ProcessPlatform, ProcessIdentity, ProcessState
 from agent_comms.execution.native_session_files import SessionFiles
