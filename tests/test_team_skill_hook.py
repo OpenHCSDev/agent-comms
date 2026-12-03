@@ -726,7 +726,7 @@ def test_changing_the_team_project_preserves_the_peer_deal_and_real_child_delega
     SubagentHook.decode({"hook_event_name": "SubagentStart", "session_id": "s",
                          "transcript_path": str(transcript), "agent_id": "a9",
                          "agent_type": "Explore"}).register(team_bus, team_binding)
-    assert "in-turn fork claude-a9" in capsys.readouterr().out
+    assert "You are claude-a9 on comms, a subagent of" in capsys.readouterr().out
     child = team_session.registry.require_member("claude-a9", ForkThread)
     assert tuple(child.parent.names()) == ("claude-code",)
     assert transcript.with_suffix(".deck.json").exists()
@@ -748,7 +748,7 @@ def test_a_fork_registers_under_the_session_that_spawned_it(
                              "transcript_path": str(transcript), "agent_id": agent,
                              "agent_type": "fork"}).register(
                                  team_session, admitted_binding(team_session, actor, session))
-        assert f"in-turn fork claude-{agent}" in capsys.readouterr().out
+        assert f"You are claude-{agent} on comms, a subagent of" in capsys.readouterr().out
     snapshot = team_session.registry.snapshot()
     for agent, parent in (("a7", "claude-code"), ("a8", "claude-nra")):
         fork = snapshot.require_member(f"claude-{agent}", ForkThread)

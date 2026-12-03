@@ -2,15 +2,18 @@
 from __future__ import annotations
 
 import json
+import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
-from agent_comms.cli_bridges.shared import Binding
+from agent_comms.cli_bridges.shared import Binding, Send, Watch
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_phase import ModelWaitPhase, TurnPhase
+from agent_comms.messaging.channel_targets import PersonalChannelTarget
 from agent_comms.registry.threads import Thread
 from agent_comms.transport.tool_caller import ForkCaller, ForkRecordOwed
 from agent_comms_hooks import ClaudeSubagentHook, ClaudeTranscriptHook, SubagentId, ToolRefusedError
+from agent_comms_hooks.shell_commands import ConnectCommand
 
 
 @dataclass(frozen=True)
@@ -35,11 +38,22 @@ class SubagentHook(SubagentActivity):
     agent_type: str
 
     def register(self, comms: Comms, binding: Binding) -> None:
+        """Tell the subagent who it is on comms, how to hear its messages and how to answer."""
         fork = self.agent_id.fork
+        parent = self.actor(comms, binding).name
+        bridge = ConnectCommand.program.name
+        watch = shlex.join((bridge, Watch.command_name(), '--fork', fork))
+        send = shlex.join((bridge, Send.command_name(), '--fork', fork, '--to'))
         self.enter(comms, binding, ModelWaitPhase())
-        self.warn(f"Core registered you as in-turn fork {fork}: pass `--fork {fork}`"
-                  " on every agent-comms-team verb; the action keeps your parent authority"
-                  " and records your own incarnation. Record what you found before stopping.")
+        self.warn(
+            f"You are {fork} on comms, a subagent of {parent}: a member of"
+            f" {PersonalChannelTarget.address(parent)} and of every channel {parent} is in,"
+            " with no channel of your own. Arm your inbox now: run `" + watch + "` under your"
+            " Monitor tool with its longest timeout, and run it again whenever it ends; until"
+            " it runs, messages to you wait. Post and DM as yourself (your parent, a sibling"
+            " claude-<id>, a channel) with `" + send + ' TARGET --body "..."`.'
+            f" Pass `--fork {fork}` on every agent-comms-team verb; the action keeps your parent"
+            " authority and records your own incarnation. Record what you found before stopping.")
 
 
 @dataclass(frozen=True)

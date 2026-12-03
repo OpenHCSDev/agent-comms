@@ -65,6 +65,7 @@ from agent_comms.cli_bridges.shared import (
     MonitorPart,
     MonitorProtocolFrame,
     MonitorReadFile,
+    MonitorRoute,
     ObservedMonitor,
     TranscriptConfirmsDelivery,
     WireReference,
@@ -320,6 +321,13 @@ class ClaudeMonitorFrame(MonitorIncomingFrame):
         for line in rest:
             frames = (*frames[:-1], *frames[-1].continued(line, cls.decode_line))
         return frames
+
+
+class ClaudeMonitorRoute(MonitorRoute):
+    """A route whose reader is a Claude Code Monitor: its batch cap bounds the window."""
+
+    frame_type = ClaudeMonitorFrame
+    window_bytes = ClaudeMonitorFrame.BATCH_CHARS * 2
 
 
 class MonitorShown(DeliveredMonitorFrame, declared_name='shown'):

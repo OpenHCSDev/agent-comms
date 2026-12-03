@@ -212,7 +212,7 @@ class ConversationPreparation[T](ABC):
 
 
 class NoChannelInbox:
-    """A producer or parent-bound child has no independent channel inbox."""
+    """A platform publisher takes no channel posts: it has no model to read them."""
 
     __slots__ = ()
 
@@ -1465,10 +1465,13 @@ class SubagentThread(ExternalThread, declared_name="subagent_execution"):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ForkThread(NoChannelInbox, SubagentThread, declared_name="fork_execution"):
+class ForkThread(SubagentThread, declared_name="fork_execution"):
     """An SDK child borrows its bound parent's context and records its own fork goal.
 
-    Any independent parent can declare it; the stored execution identity stays stable.
+    Any independent parent can declare it; the stored execution identity stays stable. It is a
+    member of its parent's conversations (its parent's own channel and every channel its tags
+    reach), so their posts land in its own inbox, as any member's do; it has no channel of its
+    own, and once archived it is in none.
     """
 
     __slots__ = ()

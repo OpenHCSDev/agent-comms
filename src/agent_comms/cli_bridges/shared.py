@@ -7,7 +7,6 @@ import inspect
 import io
 import json
 import os
-import re
 import secrets
 import signal
 import socket
@@ -59,6 +58,7 @@ from agent_comms.cli_bridges.harness_delivery_states import (
 from agent_comms.cli_bridges.goal_semantics import ExternalGoalHarness, InboxGoalHarness
 from agent_comms.cli_bridges.monitor import (
     BRIDGE_FAILURES,
+    AttachForkMonitor,
     BridgeExit,
     InspectSession,
     MonitorPeer,
@@ -83,6 +83,7 @@ from agent_comms.cli_bridges.session_watch import (
     HeldClaim,
     SessionConnectionClosed,
     SessionFailure,
+    SessionRefusedError,
     SessionRequestTimeout,
     WatchClaim,
     WatchRecord,
@@ -143,7 +144,6 @@ from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice
 from agent_comms.registry.threads import ExternalThread
 from agent_comms.storage.locked_store import FilesRequest, RegistryFile, SQLiteFile
 from agent_comms.storage.maintenance_barrier import MaintenanceHeldError
-from agent_comms.storage.native_changes import FileSource
 from agent_comms.storage.private_path import (
     PrivateDirectoryRole,
     PrivateFileRole,
@@ -162,7 +162,6 @@ from agent_comms.storage.typed_table import (
     WriterOwnedStore,
 )
 from agent_comms.transcript.transcript_publication import PublishesToBus, WaitsOnBusyStore
-from agent_comms_hooks import SubagentId
 from agent_comms_hooks.watch import SessionCommandError
 
 if TYPE_CHECKING:
@@ -170,16 +169,19 @@ if TYPE_CHECKING:
 
 
 class ReaderState:
-    async def prepare_delivery(self, bridge: LineMonitorBridge) -> AttachedReader:
-        async with bridge.reader_changed:
-            await bridge.reader_changed.wait_for(lambda: bridge.reader is not self)
-        return await bridge.reader.prepare_delivery(bridge)
+    """Who reads a route's Monitor now. A route without a reader holds its messages: each
+    waits here until a reader attaches and its probe shows in the route's own transcript."""
 
-    async def deliver(self, bridge: LineMonitorBridge, message: Message) -> type[Outcome]:
-        reader = await self.prepare_delivery(bridge)
-        return await reader.deliver(bridge, message)
+    async def prepare_delivery(self, route: MonitorRoute) -> AttachedReader:
+        async with route.reader_changed:
+            await route.reader_changed.wait_for(lambda: route.reader is not self)
+        return await route.reader.prepare_delivery(route)
 
-    async def confirm_probe(self, bridge: LineMonitorBridge, probe: MonitorProbe) -> None:
+    async def deliver(self, route: MonitorRoute, message: Message) -> type[Outcome]:
+        reader = await self.prepare_delivery(route)
+        return await reader.deliver(route, message)
+
+    async def confirm_probe(self, route: MonitorRoute, probe: MonitorProbe) -> None:
         """Only an unproven attachment consumes a probe."""
 
     async def part_observed(self, message_id: MessageId, number: int) -> None:
@@ -189,16 +191,18 @@ class ReaderState:
         """Only an attached reader can be shown a reminder; one that attaches later is shown
         the next."""
 
-    async def attach(self, service: MonitorService, peer: MonitorPeer) -> SessionReply:
-        return SessionRefused(error="This session already has a Monitor reader")
+    async def attach(self, route: MonitorRoute, peer: MonitorPeer) -> SessionReply:
+        return SessionRefused(error=f"{route.transcript_thread} already has a Monitor reader")
+
+    async def detach(self) -> None:
+        """Only an attachment has a reader to end."""
 
 
 class NoReader(ReaderState):
-    async def attach(self, service: MonitorService, peer: MonitorPeer) -> SessionReply:
-        bridge = service.bridge
-        attachment = bridge.new_attachment(peer, secrets.token_hex(24))
-        async with bridge.reader_changed:
-            bridge.reader = UnreadyReader(attachment)
+    async def attach(self, route: MonitorRoute, peer: MonitorPeer) -> SessionReply:
+        attachment = route.new_attachment(peer, secrets.token_hex(24))
+        async with route.reader_changed:
+            route.reader = UnreadyReader(attachment)
         try:
             await SessionReady().publish(peer)
             await peer.write(attachment.probe.model_dump_json())
@@ -206,18 +210,18 @@ class NoReader(ReaderState):
             # Only a reader leaving a bridge that keeps serving is declared. A stopping bridge
             # skips this registry write: its install pause is acknowledged only once teardown
             # ends, and a successor declares its own reader state when it starts serving.
-            async with bridge.reader_changed:
-                bridge.reader = NoReader()
-                await bridge.declare_reader(PausedBridgeThreadStatus())
+            async with route.reader_changed:
+                route.reader = NoReader()
+                await route.declare_reader(PausedBridgeThreadStatus())
             return PeerGone()
         finally:
-            async with bridge.reader_changed:
-                bridge.reader = NoReader()
-                bridge.reader_changed.notify_all()
+            async with route.reader_changed:
+                route.reader = NoReader()
+                route.reader_changed.notify_all()
             async with attachment.window_changed:
                 attachment.window_changed.notify_all()
-            bridge.log(f"Monitor detached; exception={sys.exception()!r} "
-                       "(None means reader EOF); delivery paused.")
+            route.log(f"Monitor of {route.transcript_thread} detached; "
+                      f"exception={sys.exception()!r} (None means reader EOF); delivery paused.")
 
 
 @dataclass
@@ -248,23 +252,27 @@ class MonitorAttachment:
 class UnreadyReader(ReaderState):
     attachment: MonitorAttachment
 
-    async def confirm_probe(self, bridge: LineMonitorBridge, probe: MonitorProbe) -> None:
+    async def confirm_probe(self, route: MonitorRoute, probe: MonitorProbe) -> None:
         if probe == self.attachment.probe:
-            async with bridge.reader_changed:
-                if bridge.reader is not self:
+            async with route.reader_changed:
+                if route.reader is not self:
                     return
-                await bridge.declare_reader(ConnectedThreadStatus())
-                bridge.reader = AttachedReader(self.attachment)
-                bridge.reader_changed.notify_all()
-            bridge.log("Fresh Monitor probe observed; delivery enabled.")
+                await route.declare_reader(ConnectedThreadStatus())
+                route.reader = AttachedReader(self.attachment)
+                route.reader_changed.notify_all()
+            route.log(f"Fresh Monitor probe of {route.transcript_thread} observed; delivery enabled.")
+
+    async def detach(self) -> None:
+        """Closing the socket ends the reader's stream; its attach retires it as for any EOF."""
+        self.attachment.peer.writer.close()
 
 
 @dataclass
 class AttachedReader(UnreadyReader):
-    async def prepare_delivery(self, bridge: LineMonitorBridge) -> AttachedReader:
+    async def prepare_delivery(self, route: MonitorRoute) -> AttachedReader:
         return self
 
-    async def confirm_probe(self, bridge: LineMonitorBridge, probe: MonitorProbe) -> None:
+    async def confirm_probe(self, route: MonitorRoute, probe: MonitorProbe) -> None:
         """Overlapping observations cannot prove a different attachment."""
 
     async def part_observed(self, message_id: MessageId, number: int) -> None:
@@ -273,8 +281,8 @@ class AttachedReader(UnreadyReader):
     async def remind(self, line: str) -> None:
         await self.attachment.peer.write(line)
 
-    async def deliver(self, bridge: LineMonitorBridge, message: Message) -> type[Outcome]:
-        return await bridge.deliver_to(self.attachment, message)
+    async def deliver(self, route: MonitorRoute, message: Message) -> type[Outcome]:
+        return await route.deliver_to(self.attachment, message)
 
 
 @dataclass
@@ -688,10 +696,51 @@ class Operation[OperationBridge: CliBridge](DeclaredOptions, ABC):
 
 
 
+class SessionMember(SubclassUnion, TextChoice, affix="SessionMember"):
+    """Who in the bound session a command acts as: the session's own thread, or a subagent
+    working in its turns, which watches and sends as itself through the session's bridge."""
+
+    @abstractmethod
+    def sender(self, bridge: CliBridge) -> str:
+        """The thread a send from this member comes from."""
+
+    @abstractmethod
+    async def watch(self, bridge: CliBridge, operation: Watch) -> None:
+        """This member's watch: its own messages, put in front of its own model."""
+
+
+@dataclass(frozen=True, slots=True)
+class SubagentMember(GivenText, SessionMember):
+    """A subagent working in the session's turns, by its fork's name."""
+
+    text: str
+
+    def sender(self, bridge: CliBridge) -> str:
+        return bridge.require_fork(self.text)
+
+    async def watch(self, bridge: CliBridge, operation: Watch) -> None:
+        await bridge.watch_fork(bridge.require_fork(self.text))
+
+
+@dataclass(frozen=True, slots=True)
+class SessionOwner(AbsentText, SessionMember):
+    """The session's own thread."""
+
+    def sender(self, bridge: CliBridge) -> str:
+        return bridge.binding.bus
+
+    async def watch(self, bridge: CliBridge, operation: Watch) -> None:
+        await bridge.watch_operation(operation)
+
+
 @dataclass(frozen=True, kw_only=True)
 class Send[SendBridge: CliBridge](SendRequest, Operation[SendBridge]):
+    member: Annotated[
+        SessionMember, field_codec.Argument(flags=("--fork",))
+    ] = SessionOwner()
+
     async def execute(self, bridge: SendBridge) -> None:
-        request = replace(self, sender=bridge.binding.bus)
+        request = replace(self, sender=self.member.sender(bridge))
         await bridge.show_sent(await bridge.comms.bus.when_open(
             partial(request.sent, bridge.comms)))
 
@@ -763,9 +812,12 @@ class Watch[WatchBridge: TranscriptBridge](Delivery[WatchBridge]):
     channels_from: Annotated[
         BindingChannels, field_codec.Argument(flags=("--channels-from",))
     ] = NoChannelSource()
+    member: Annotated[
+        SessionMember, field_codec.Argument(flags=("--fork",))
+    ] = SessionOwner()
 
     async def execute(self, bridge: WatchBridge) -> None:
-        await bridge.watch_operation(self)
+        await self.member.watch(bridge, self)
 
     async def register(self, bridge: CliBridge) -> None:
         if not bridge.comms.registry.snapshot().taken(bridge.address.bus):
@@ -1188,12 +1240,6 @@ class IncomingFrame(ABC):
         """This frame for a bridge whose session answers through `reply_route`."""
         return type(cls.__name__, (cls,), {'reply_route': reply_route})
 
-    @classmethod
-    def passed_on(cls) -> type[Self]:
-        """This frame for a message the session receives for one of its subagents: it says
-        how to pass the message on, and the subagent, not the session, answers it."""
-        return type(cls.__name__, (PassedOnFrame, cls), {'reply_route': ''})
-
     @property
     def route(self) -> str:
         """The reply line, under a message whose sender hears each reply (a person)."""
@@ -1233,31 +1279,6 @@ class IncomingFrame(ABC):
         return self.header + self.message.body + self.tail
 
 
-class PassedOnFrame(IncomingFrame):
-    """A message for a subagent working in the session's turn: Claude Code alone can put it in
-    front of the subagent, through SendMessage, and the forwarded copy names this message so
-    Core records it once."""
-
-    FORWARDED = 'Forwarded '
-    """How a forwarded copy's first line starts, before the message's reference."""
-
-    @property
-    def tail(self) -> str:
-        agent = SubagentId.of_fork(self.message.target)
-        return (super().tail + f'\nThis is for your subagent {agent}: pass it on with'
-                f' SendMessage, to: {agent}, starting with the line'
-                f' "{self.FORWARDED}{self.message.reference.name}".')
-
-    MARKER: ClassVar[re.Pattern[str]] = re.compile(rf'^"?{re.escape(FORWARDED)}(\d+-[0-9a-f]+)"?$')
-    """A whole marker line, as the session copies it."""
-
-    @classmethod
-    def forwarded(cls, text: str) -> tuple[MessageReference, ...]:
-        """The messages a forwarded copy names on its marker lines."""
-        return tuple(MessageReference.named(found.group(1)) for line in text.splitlines()
-                     if (found := cls.MARKER.match(line.strip())))
-
-
 class BridgeLog(io.TextIOBase):
     """The bridge process's stderr, including tracebacks and partial print writes."""
 
@@ -1291,17 +1312,8 @@ class HarnessDeliveryRecords(WaitsOnBusyStore, ABC):
 
     @property
     @abstractmethod
-    def recipient_lookup(self) -> ThreadLookup: ...
-
-    def delivered_as(self, message: Message) -> ThreadLookup:
-        """The recipient this route delivers ``message`` as: its own thread, unless the message
-        reached it through the lane of a thread it delivers for (one of its subagents)."""
-        return self.recipient_lookup
-
-    def delivered_lookups(self) -> frozenset[ThreadLookup]:
-        """Every recipient this route delivers as: its own thread, and each thread whose lane
-        it carries."""
-        return frozenset({self.recipient_lookup})
+    def recipient_lookup(self) -> ThreadLookup:
+        """The one thread this route delivers to."""
 
     def incoming_frame(self, message: Message, files: tuple[MessageFile, ...]) -> IncomingFrame:
         """How this route shows ``message``, rebuilt identically whenever its showing is judged."""
@@ -1318,7 +1330,7 @@ class HarnessDeliveryRecords(WaitsOnBusyStore, ABC):
 
     def attempt(self, message: Message, outcome: type[Outcome]) -> HarnessDelivery:
         reference = message.reference
-        return HarnessDelivery(self.delivery_kind, self.delivered_as(message), reference.message_id,
+        return HarnessDelivery(self.delivery_kind, self.recipient_lookup, reference.message_id,
                                reference.seq, outcome)
 
     async def coordinator_write[Result](
@@ -1350,12 +1362,10 @@ class HarnessDeliveryRecords(WaitsOnBusyStore, ABC):
         return await self.comms.bus.when_open(read)
 
     async def attempts(self, message_id: MessageId) -> tuple[HarnessDelivery, ...]:
-        """This route's attempts at the message, for its own thread and every lane it carries."""
-        lookups = await asyncio.to_thread(self.delivered_lookups)
-        return await self.coordinator_read(lambda db: tuple(
-            attempt for attempt in HarnessDelivery.select(
-                db, bridge=self.delivery_kind, message_id=message_id)
-            if attempt.recipient_lookup in lookups))
+        """This route's attempts at the message, for its own thread."""
+        return await self.coordinator_read(lambda db: tuple(HarnessDelivery.select(
+            db, bridge=self.delivery_kind, recipient_lookup=self.recipient_lookup,
+            message_id=message_id)))
 
     async def messages(self, references: tuple[MessageReference, ...]) -> tuple[Message, ...]:
         """The messages the bus still holds at these references; a gone one is simply absent."""
@@ -1382,11 +1392,46 @@ class HarnessDeliveryRecords(WaitsOnBusyStore, ABC):
         self.log(f'{stored.outcome.declared_name}: {delivery.message_id}')
 
 
+class DeliveryRoute(HarnessDeliveryRecords, DeliversInput[Message]):
+    """One thread's bus messages, each begun as an attempt, put in front of its model and
+    settled: a session's bridge and each subagent working in its turns are routes alike."""
+
+    async def resumed_from(self, start: InboxStart, recipient: ThreadLookup) -> InboxStart:
+        """Where delivery to ``recipient`` resumes: after its newest attempt, or at ``start``."""
+        latest = await self.coordinator_read(
+            lambda db: HarnessDelivery.latest(db, self.delivery_kind, recipient))
+        return max((start, *(BridgeStart(reference) for reference in latest)),
+                   key=lambda point: point.cursor())
+
+    async def prepare_delivery(self) -> None:
+        """A transport may prepare its harness after the operation bound its reader."""
+
+    async def report_failure(self, text: str) -> None:
+        self.log(text)
+
+    async def accept(self, message: Message) -> None:
+        """Before its durable begin the message is held, never skipped: a store busy while the
+        begin is still being acquired waits and reacquires for the same message. After the
+        begin, the attempt is exactly as stored; contention leaves it uncertain, never re-sent."""
+        conversation = message.type.is_conversation_message()
+        outcome = UnconfirmedOutcome if conversation else FilteredOutcome
+
+        async def begin() -> bool:
+            # A detached reader creates no attempt for a message it has not reached.
+            await self.prepare_delivery()
+            return await self.coordinator_write(self.attempt(message, outcome).begin)
+
+        if not await self.once_available(f'Message {message.message_id}', begin):
+            return
+        with self.uncertain_on_contention(message.message_id):
+            result = await message.task.delivered_by(self, message) if conversation else outcome
+            await self.finish(self.attempt(message, result), partial(replace, outcome=result))
+
+
 @dataclass(eq=False, repr=False)
 class CliBridge(
-    HarnessDeliveryRecords,
+    DeliveryRoute,
     ExternalRuntime,
-    DeliversInput[Message],
     HarnessSession,
     Generic[BridgeOptions],
     declared_name=None,
@@ -1446,12 +1491,21 @@ class CliBridge(
     async def watch_operation(self, operation: Watch) -> None:
         await self.registered_watch(operation)
 
+    def require_fork(self, fork: str) -> str:
+        """``fork``, a subagent working in this session's turns: only it watches or sends as
+        itself through this session."""
+        if fork not in self.comms.registry.snapshot().working_forks().get(self.binding.bus, ()):
+            raise SessionRefusedError(
+                f'{fork} is not a subagent working in {self.binding.bus}\'s turns now.')
+        return fork
+
+    async def watch_fork(self, fork: str) -> None:
+        """A subagent's own watch; only a session bridge with a Monitor serves one."""
+        raise SessionRefusedError(f'{self.binding.bus}\'s bridge serves no subagent watch.')
+
     @abstractmethod
     async def show_sent(self, result: SendResult) -> None:
         """Display a completed send without publishing it again."""
-
-    async def report_failure(self, text: str) -> None:
-        self.log(text)
 
     def sent_text(self, result: SendResult) -> str:
         message = result.message
@@ -1469,34 +1523,6 @@ class CliBridge(
     async def resume_after(self) -> InboxStart:
         """The binding and the attempts own progress, including uncertain emissions."""
         return await self.resumed_from(self.binding.start, self.recipient_lookup)
-
-    async def resumed_from(self, start: InboxStart, recipient: ThreadLookup) -> InboxStart:
-        """Where delivery to ``recipient`` resumes: after its newest attempt, or at ``start``."""
-        latest = await self.coordinator_read(
-            lambda db: HarnessDelivery.latest(db, self.delivery_kind, recipient))
-        return max((start, *(BridgeStart(reference) for reference in latest)),
-                   key=lambda point: point.cursor())
-
-    async def prepare_delivery(self) -> None:
-        """A transport may prepare its harness after the operation bound its reader."""
-
-    async def accept(self, message: Message) -> None:
-        """Before its durable begin the message is held, never skipped: a store busy while the
-        begin is still being acquired waits and reacquires for the same message. After the
-        begin, the attempt is exactly as stored; contention leaves it uncertain, never re-sent."""
-        conversation = message.type.is_conversation_message()
-        outcome = UnconfirmedOutcome if conversation else FilteredOutcome
-
-        async def begin() -> bool:
-            # A detached reader creates no attempt for a message it has not reached.
-            await self.prepare_delivery()
-            return await self.coordinator_write(self.attempt(message, outcome).begin)
-
-        if not await self.once_available(f'Message {message.message_id}', begin):
-            return
-        with self.uncertain_on_contention(message.message_id):
-            result = await message.task.delivered_by(self, message) if conversation else outcome
-            await self.finish(self.attempt(message, result), partial(replace, outcome=result))
 
     async def watch(self) -> None:
         await self.prepare_delivery()
@@ -1518,7 +1544,6 @@ class CliBridge(
         try:
             async with asyncio.TaskGroup() as tasks:
                 tasks.create_task(self.read_messages(lines))
-                tasks.create_task(self.read_lanes(lines))
                 tasks.create_task(self.read_requests(lines))
                 tasks.create_task(self.deliver_lines(lines))
         except* MaintenanceHeldError as held:  # the bus owns waiting and its next attempt
@@ -1538,9 +1563,6 @@ class CliBridge(
             await self.once_available('Watch read', subscription)
             # Nothing else would say so: delivery alone would keep the session deaf and silent.
             raise CoreWatchEnded('The bus read ended on its own')
-
-    async def read_lanes(self, lines: asyncio.Queue[Callable[[], Awaitable[None]]]) -> None:
-        """A route that carries other threads' lanes reads each here; most carry none."""
 
     async def read_requests(self, lines: asyncio.Queue[Callable[[], Awaitable[None]]]) -> None:
         async def subscription() -> None:
@@ -1702,6 +1724,12 @@ WireReference = InstanceOf[
 
 class MonitorFrame(TaggedWire, affix=""):
     """Our line protocol inside the harness's task-notification envelope."""
+
+    @classmethod
+    def undeclared_tag(cls, tag: str) -> str:
+        """A bridge from a newer runtime may write a kind this one does not declare, into a
+        transcript this one reads: it reads as nothing of ours instead of stopping the reader."""
+        return UnreadMonitorFrame.tag()
     async def confirm(
         self, bridge: TranscriptConfirmsDelivery, record: ObservedMonitor,
     ) -> tuple[MessageReference, ...]:
@@ -1833,6 +1861,17 @@ class MonitorBridgeStopped(MonitorProtocolFrame, declared_name='bridge-stopped')
         stopped.emit()
 
 
+class MonitorForkWatchEnded(MonitorProtocolFrame, declared_name='fork-watch-ended'):
+    """A subagent's notice that its own watch ended, so nothing reaches it until it arms again."""
+    notice: str
+
+    @classmethod
+    def announce(cls, fork: str) -> None:
+        cls(notice=(
+            f'The comms watch of {fork} ended: its subagent finished or the session bridge'
+            ' restarted. If you are still working, run this watch again.')).emit()
+
+
 class MonitorBridgeSwapping(MonitorProtocolFrame, declared_name='bridge-swapping'):
     notice: str
 
@@ -1878,6 +1917,14 @@ class MonitorPart(MonitorFrame, declared_name='part'):
         for delivery in await bridge.attempts(self.id):
             references.extend(await delivery.monitor.confirm(bridge, delivery, self, record))
         return tuple(references)
+
+
+class UnreadMonitorFrame(MonitorProtocolFrame, declared_name='__undeclared__'):
+    """A protocol line whose kind this runtime does not declare. It shows no message and
+    confirms nothing, so the frames around it still confirm."""
+
+    def observed_frames(self) -> tuple[MonitorFrame, ...]:
+        return ()
 
 
 class ForeignMonitorFrame(MonitorFrame, declared_name='foreign'):
@@ -2032,88 +2079,56 @@ class MonitorIncomingFrame(IncomingFrame):
         """The parts a visible Read of this message's export showed."""
 
 
-class LineMonitorBridge(TranscriptConfirmsDelivery, TranscriptBridge[Options]):
-    """Session-owned subscription and delivery journal, with replaceable readers."""
+class MonitorRoute(TranscriptConfirmsDelivery, DeliveryRoute):
+    """One thread's messages put on a Monitor reader that can come and go, each confirmed only
+    when that thread's own transcript shows it. A session's bridge is one; each subagent
+    working in its turns is another, whose own Monitor attaches to the session's bridge."""
 
-    output_type: ClassVar[type[ThreadOutput]] = ReplyingThreadOutput
     window_bytes: ClassVar[int]
 
-    def __init__(self, options: Options, address: SessionBinding, db: sqlite3.Connection) -> None:
-        super().__init__(options, address, db)
-        self.frame_type = type(self).frame_type.routed(self.reply_route())
-        self.owed: set[asyncio.Task[None]] = set()
-        self.reader: ReaderState = NoReader()
-        self.reader_changed = asyncio.Condition()
-        self.retirement: BridgeExit = BridgeExit()
+    @cached_property
+    def reader(self) -> ReaderState:
+        """Nobody reads at first; delivery waits for a reader whose probe shows."""
+        return NoReader()
 
-    def lanes(self) -> dict[str, ThreadLookup]:
-        """Every subagent fork of its thread, by name: a fork's attempts stay this bridge's to
-        judge after the fork is archived."""
-        snapshot = self.comms.registry.snapshot()
-        return {fork.name: fork.incarnation.require_recorded().lookup
-                for child in snapshot.children(self.binding.bus) for fork in child.forks()}
+    @cached_property
+    def reader_changed(self) -> asyncio.Condition:
+        return asyncio.Condition()
 
-    def delivered_lookups(self) -> frozenset[ThreadLookup]:
-        return frozenset({self.recipient_lookup, *self.lanes().values()})
+    @cached_property
+    def owed(self) -> set[asyncio.Task[None]]:
+        """The reminders still running for messages this route showed."""
+        return set()
 
-    def delivered_as(self, message: Message) -> ThreadLookup:
-        """A message addressed to one of its forks is delivered in that fork's lane."""
-        return self.lanes().get(message.target, self.recipient_lookup)
+    @cached_property
+    def routed_frame(self) -> type[MonitorIncomingFrame]:
+        """How this route shows a message: with the line that answers its sender at once."""
+        return self.frame_type.routed(self.reply_route())
 
     def incoming_frame(self, message: Message, files: tuple[MessageFile, ...]) -> MonitorIncomingFrame:
-        """A message for one of the session's subagents is shown as one to pass on."""
-        own = self.delivered_as(message) == self.recipient_lookup
-        return (self.frame_type if own else self.frame_type.passed_on())(message, files)
+        return self.routed_frame(message, files)
 
-    async def read_lanes(self, lines: asyncio.Queue[Callable[[], Awaitable[None]]]) -> None:
-        """Each subagent fork working in this session's turns has its messages delivered here,
-        in a lane keyed to the fork, from when the registry shows it working until it is
-        archived."""
-        lanes: dict[str, asyncio.Task[None]] = {}
-        async with (asyncio.TaskGroup() as tasks,
-                    aclosing(Bus.watch_sources(FileSource(self.comms.registry.store.path))) as changes):
-            async for _ in changes:
-                snapshot = await asyncio.to_thread(self.comms.registry.snapshot)
-                working = frozenset(snapshot.working_forks().get(self.binding.bus, ()))
-                for fork in working - lanes.keys():
-                    lanes[fork] = tasks.create_task(self.read_lane(fork, lines))
-                for fork in lanes.keys() - working:
-                    lanes.pop(fork).cancel()
-
-    async def read_lane(self, fork: str, lines: asyncio.Queue[Callable[[], Awaitable[None]]]) -> None:
-        """One fork's messages, from its first one or after its newest attempt."""
-        thread = await asyncio.to_thread(self.comms.registry.require, fork)
-        start = await self.resumed_from(BridgeBeginning(), thread.incarnation.require_recorded().lookup)
-        async with aclosing(self.comms.watch(fork, after=start)) as messages:
-            async for message in messages:
-                lines.put_nowait(partial(self.accept, message))
-                await lines.join()
-
-    async def declare_reader(self, status: ThreadStatus) -> None:
-        await self.comms.bus.when_open(lambda: self.comms.registry.register(
-            self.comms.registry.require(self.binding.bus), status))
+    @abstractmethod
+    def send_command(self) -> tuple[str, ...]:
+        """The command this route's thread sends with, before its target."""
 
     def reply_route(self) -> str:
-        """This bridge's own send, as the line a person's message carries: it reaches them
+        """This thread's own send, as the line a person's message carries: it reaches them
         at once, where what the session writes reaches them only as its turn's last words
         or when its harness keeps the words it wrote."""
-        send = shlex.join((str(Path(sys.argv[0]).absolute()), Send.command_name(),
-                           '--state', str(self.options.state.absolute()), '--to'))
+        send = shlex.join((*self.send_command(), '--to'))
         return (f'To answer {{target}} before this turn ends, run: '
                 f'{send} {{target}} --body "..." '
                 '(your turn\'s last message is sent to them by itself; '
                 'text written before a tool call may never be).')
 
-    def watch_record(self, binding: SessionBinding) -> WatchRecord:
-        command = (str(Path(sys.argv[0]).absolute()), Watch.command_name(),
-                   '--state', str(self.options.state.absolute()))
-        return WatchRecord(binding.bus, binding.root, command, self.options.base_state)
+    @property
+    @abstractmethod
+    def exports(self) -> Path:
+        """Where this route's messages too large for one event are read whole."""
 
-    async def watch_operation(self, operation: Watch) -> None:
-        await read_monitor(
-            WatchClaim(self.binding.thread), MonitorBridgeStopped.announce,
-            MonitorBridgeSwapping.announce, Serve.relaunch,
-        )
+    async def declare_reader(self, status: ThreadStatus) -> None:
+        """A route's reader is not its thread's presence; a session's bridge declares it."""
 
     async def accept(self, message: Message) -> None:
         try:
@@ -2133,18 +2148,8 @@ class LineMonitorBridge(TranscriptConfirmsDelivery, TranscriptBridge[Options]):
     async def part_observed(self, message_id: MessageId, number: int) -> None:
         await self.reader.part_observed(message_id, number)
 
-    @staticmethod
-    def encode(text: str) -> str:
-        # One reversible JSON string per line; no truncation or lost line breaks.
-        return json.dumps(text, ensure_ascii=False)
-
-    @property
-    def exports(self) -> Path:
-        """Where this session's messages too large for one event are read whole."""
-        return self.options.state.absolute() / 'messages'
-
     def exported(self, path: str) -> tuple[MonitorReadFile, ...]:
-        """Only this session's own export directory holds a file this bridge wrote."""
+        """Only this route's own export directory holds a file it wrote."""
         return MonitorReadFile.exported_at(self.exports, path)
 
     async def retire_read(self, exact: HarnessDelivery, read: ReadResultObserved,
@@ -2156,7 +2161,7 @@ class LineMonitorBridge(TranscriptConfirmsDelivery, TranscriptBridge[Options]):
                 stored.monitor.finished_with(unread)
 
     def new_attachment(self, peer: MonitorPeer, token: str) -> MonitorAttachment:
-        return MonitorAttachment(peer, MonitorProbe(session=self.binding.thread, token=token))
+        return MonitorAttachment(peer, MonitorProbe(session=self.transcript_thread, token=token))
 
     async def deliver(self, message: Message) -> type[Outcome]:
         return await self.reader.deliver(self, message)
@@ -2174,15 +2179,15 @@ class LineMonitorBridge(TranscriptConfirmsDelivery, TranscriptBridge[Options]):
         return EmittedOutcome
 
     OWED_AFTER: ClassVar[tuple[float, ...]] = (120.0, 600.0)
-    """Seconds after a person's message was shown at which this bridge looks for an answer
-    to it on the bus, and reminds the session when there is none."""
+    """Seconds after a person's message was shown at which this route looks for an answer
+    to it on the bus, and reminds its reader when there is none."""
 
     def answered(self, message: Message) -> bool:
         """Whether this thread has sent the message's reply target anything since it."""
         bus, after = self.comms.bus.bus, message.reference.seq
         while page := bus.since(after, 200):
-            if any(record.sender == self.binding.bus and record.target == message.exact_reply_target
-                   for record in page):
+            if any(record.sender == self.transcript_thread
+                   and record.target == message.exact_reply_target for record in page):
                 return True
             after = page[-1].reference.seq
         return False
@@ -2190,7 +2195,7 @@ class LineMonitorBridge(TranscriptConfirmsDelivery, TranscriptBridge[Options]):
     async def remind_owed(self, frame: IncomingFrame) -> None:
         """A person who wrote into a working session is owed an answer while it works. The
         message said how to give one (`IncomingFrame.route`); a session that still gave none
-        is told so by the bridge, which reads the bus, and not left to its own memory: its
+        is told so by the route, which reads the bus, and not left to its own memory: its
         harness may have dropped what it wrote, and neither it nor the person can tell."""
         waited = 0.0
         for after in self.OWED_AFTER:
@@ -2199,6 +2204,61 @@ class LineMonitorBridge(TranscriptConfirmsDelivery, TranscriptBridge[Options]):
             if await asyncio.to_thread(self.answered, frame.message):
                 return
             await self.reader.remind(frame.owed(waited))
+
+
+class LineMonitorBridge(MonitorRoute, TranscriptBridge[Options]):
+    """Session-owned subscription and delivery journal, with replaceable readers."""
+
+    output_type: ClassVar[type[ThreadOutput]] = ReplyingThreadOutput
+
+    def __init__(self, options: Options, address: SessionBinding, db: sqlite3.Connection) -> None:
+        super().__init__(options, address, db)
+        self.retirement: BridgeExit = BridgeExit()
+
+    def send_command(self) -> tuple[str, ...]:
+        return (str(Path(sys.argv[0]).absolute()), Send.command_name(),
+                '--state', str(self.options.state.absolute()))
+
+    async def declare_reader(self, status: ThreadStatus) -> None:
+        """The session is bridged while its Monitor reads, and paused while none does."""
+        await self.comms.bus.when_open(lambda: self.comms.registry.register(
+            self.comms.registry.require(self.binding.bus), status))
+
+    def fork_route(self, fork: str) -> MonitorRoute:
+        """The route of a subagent working in this session's turns. A session whose harness
+        runs no subagents has none."""
+        raise SessionRefusedError(
+            f'{fork} is not a subagent working in {self.transcript_thread}\'s turns.')
+
+    async def watch_fork(self, fork: str) -> None:
+        """A subagent's own watch: its messages, from this session's bridge, until the bridge
+        retires its route or stops. Either way the subagent arms it again to hear more."""
+        stream = AttachForkMonitor(fork=fork).lines(WatchClaim(self.binding.thread).socket_path)
+        async for line in stream:
+            sys.stdout.write(line.decode())
+            sys.stdout.flush()
+        MonitorForkWatchEnded.announce(fork)
+
+    def watch_record(self, binding: SessionBinding) -> WatchRecord:
+        command = (str(Path(sys.argv[0]).absolute()), Watch.command_name(),
+                   '--state', str(self.options.state.absolute()))
+        return WatchRecord(binding.bus, binding.root, command, self.options.base_state)
+
+    async def watch_operation(self, operation: Watch) -> None:
+        await read_monitor(
+            WatchClaim(self.binding.thread), MonitorBridgeStopped.announce,
+            MonitorBridgeSwapping.announce, Serve.relaunch,
+        )
+
+    @staticmethod
+    def encode(text: str) -> str:
+        # One reversible JSON string per line; no truncation or lost line breaks.
+        return json.dumps(text, ensure_ascii=False)
+
+    @property
+    def exports(self) -> Path:
+        """Where this session's messages too large for one event are read whole."""
+        return self.options.state.absolute() / 'messages'
 
     async def show_sent(self, result: SendResult) -> None:
         print(self.encode(self.sent_text(result)), flush=True)

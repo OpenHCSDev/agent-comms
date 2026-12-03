@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -15,6 +16,7 @@ from contextlib import nullcontext
 from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
+from html import escape
 from pathlib import Path
 
 import pytest
@@ -25,7 +27,8 @@ from team_heartbeat_fixture import ObservedHeartbeat, capture_frame
 
 from agent_comms.cli_bridges.claude import ClaudeBridge
 from agent_comms.cli_bridges.claude_subagents import FollowedSubagent, SubagentDirectory
-from agent_comms.cli_bridges.shared import Serve
+from agent_comms.cli_bridges.monitor import AttachForkMonitor, MonitorPeer
+from agent_comms.cli_bridges.shared import MONITOR_FRAME, MonitorService, Send, Serve, SubagentMember
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
@@ -57,6 +60,7 @@ from agent_comms.execution.turn_item import (
 )
 from agent_comms.installer.backup import StoreBackup
 from agent_comms.messaging.channel_targets import TeammatesTag
+from agent_comms.messaging.notification_evidence import AllOutcomes
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, OrderId, ToolCallId
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.order_goal_actions import (
@@ -1075,7 +1079,7 @@ def test_a_subagent_start_registers_its_fork_and_a_resume_reuses_the_archived_th
         subagent_hook, tmp_path):
     comms, run = subagent_hook
     told = json.loads(run(SubagentStartRequest))["hookSpecificOutput"]
-    assert "--fork claude-a1" in told["additionalContext"]
+    assert "Arm your inbox now: run `agent-comms-claude-bridge watch --fork claude-a1`" in told["additionalContext"]
     fork = comms.registry.require("claude-a1")
     assert fork.parent.named("colleague") and comms.registry.status("claude-a1").is_receiving()
     assert comms.agents.activity.current(fork.name).state is ActivityState.THINKING
@@ -1357,7 +1361,7 @@ def test_a_fork_whose_subagent_finished_unfollowed_is_archived_when_the_bridge_s
 
     async def scenario() -> None:
         follow = asyncio.create_task(
-            SubagentDirectory.of_session(comms, "colleague", session).follow())
+            SubagentDirectory.of_session(subagent_bridge, session).follow())
         try:
             await until(lambda: isinstance(comms.registry.status("claude-b5"), ArchivedThreadStatus))
         finally:
@@ -1388,7 +1392,7 @@ def test_a_subagent_the_session_or_its_own_transcript_reports_stopped_never_beco
 
     async def scenario() -> None:
         follow = asyncio.create_task(
-            SubagentDirectory.of_session(comms, "colleague", session).follow())
+            SubagentDirectory.of_session(subagent_bridge, session).follow())
         try:
             await until(lambda: "claude-b9" in comms.registry)
             with session.open("a") as written:
@@ -1432,9 +1436,8 @@ def conversation(comms: Comms, *names: str) -> list[tuple[str, str, str]]:
 
 def test_what_a_session_and_its_subagent_passed_each_other_is_recorded_once(subagent_bridge, tmp_path):
     """Claude Code passes a subagent its task and later messages and hands its answer back;
-    Core records each once, where the fork and its session talk, with no inbox holding it. A
-    message forwarded as a lane message asked is that message, never a second record, and a
-    follower reading the same transcript again records nothing new."""
+    Core records each once, where the fork and its session talk, with no inbox holding it, and
+    a follower reading the same transcript again records nothing new."""
     comms = subagent_bridge.comms
     session = tmp_path / "colleague-session.jsonl"
     session.write_text("")
@@ -1448,16 +1451,12 @@ def test_what_a_session_and_its_subagent_passed_each_other_is_recorded_once(suba
     async def scenario() -> None:
         for restarted in range(2):
             followed = asyncio.create_task(
-                SubagentDirectory.of_session(comms, "colleague", session).follow())
+                SubagentDirectory.of_session(subagent_bridge, session).follow())
             try:
                 await until(lambda: task in conversation(comms, "colleague", "claude-b2"))
                 if restarted:
-                    lane = comms.messaging.send("worker", "claude-b2", "Check the hook path too.").message
                     with transcript.open("a") as written:
                         written.write(session_message("b2", "2026-12-02T01:00:05Z", "Also read registry.py."))
-                        written.write(session_message(
-                            "b2", "2026-12-02T01:00:06Z",
-                            f"Forwarded {lane.reference.name}\nCheck the hook path too."))
                         written.write(subagent_answer("b2", "2026-12-02T01:00:09Z", "ForkCaller owns it."))
                     (subagents / "agent-b2.meta.json").write_text(subagent_meta(finished=True))
                     await until(lambda: isinstance(comms.registry.status("claude-b2"), ArchivedThreadStatus))
@@ -1467,9 +1466,8 @@ def test_what_a_session_and_its_subagent_passed_each_other_is_recorded_once(suba
                     await followed
 
     asyncio.run(scenario())
-    assert conversation(comms, "colleague", "claude-b2", "worker") == [
+    assert conversation(comms, "colleague", "claude-b2") == [
         task,
-        ("worker", "claude-b2", "Check the hook path too."),
         ("colleague", "claude-b2", "Also read registry.py."),
         ("claude-b2", "colleague", "ForkCaller owns it."),
     ]
@@ -1495,7 +1493,7 @@ def test_a_subagent_waiting_on_its_own_background_work_works_until_a_notice_says
 
     async def scenario() -> None:
         follow = asyncio.create_task(
-            SubagentDirectory.of_session(comms, "colleague", session).follow())
+            SubagentDirectory.of_session(subagent_bridge, session).follow())
         try:
             await until(lambda: "claude-c2" in comms.registry
                         and comms.registry.status("claude-c2").is_receiving())
@@ -1525,7 +1523,7 @@ def test_a_subagent_stopped_at_start_and_then_resumed_becomes_its_fork_again(sub
 
     async def scenario() -> None:
         follow = asyncio.create_task(
-            SubagentDirectory.of_session(comms, "colleague", session).follow())
+            SubagentDirectory.of_session(subagent_bridge, session).follow())
         try:
             await asyncio.sleep(1)
             assert "claude-c3" not in comms.registry
@@ -1577,7 +1575,7 @@ def test_a_waiting_subagent_whose_presence_lapses_leaves_its_parent_ready_and_is
 
         async def scenario() -> None:
             follow = asyncio.create_task(
-                SubagentDirectory.of_session(comms, "colleague", session).follow())
+                SubagentDirectory.of_session(subagent_bridge, session).follow())
             try:
                 await until(lambda: isinstance(comms.registry.status("claude-c4"), ArchivedThreadStatus))
             finally:
@@ -1620,7 +1618,7 @@ def test_a_waiting_subagent_works_while_its_background_task_runs_and_retires_aft
 
     async def scenario() -> None:
         follow = asyncio.create_task(
-            SubagentDirectory.of_session(comms, "colleague", session).follow())
+            SubagentDirectory.of_session(subagent_bridge, session).follow())
         try:
             await until(working)
             await asyncio.sleep(2.5)
@@ -1659,7 +1657,7 @@ def test_a_subagent_whose_meta_is_written_before_its_transcript_is_followed_unti
 
     async def scenario() -> None:
         follow = asyncio.create_task(
-            SubagentDirectory.of_session(comms, "colleague", session).follow())
+            SubagentDirectory.of_session(subagent_bridge, session).follow())
         try:
             (subagents / "agent-c6.meta.json").write_text(subagent_meta(finished=False))
             await until(working)
@@ -1701,6 +1699,103 @@ def test_a_subagent_fork_is_terminal_in_its_parents_channel(fork_bus):
     with pytest.raises(RelationViolationError, match="starts no subagents"):
         ForkCaller("claude-b4").join(comms, "claude-b3")
     assert "claude-b4" not in comms.registry
+
+
+def test_a_post_in_its_parents_channel_naming_a_subagent_reaches_the_subagents_own_inbox(fork_bus):
+    """A subagent is in its parent's conversations: a post in its parent's own channel that
+    names it is accepted and lands in its own inbox, and its receipt waits for the subagent."""
+    comms = fork_bus[0]
+    ForkCaller("claude-b5").started(comms, "colleague", ModelWaitPhase())
+    sent = comms.messaging.send("worker", "##colleague", "@claude-b5 check line 4 too.").message
+    assert sent.reference in {message.reference for message in comms.bus.inbox("claude-b5").page.messages}
+    assert receipts(comms, sent) == {"claude-b5": "Sent"}
+
+
+def receipts(comms: Comms, message) -> dict[str, str]:
+    """Each recipient's receipt on ``message``, as its sender sees it."""
+    window = MessageNotification.references(
+        comms.root, comms.registry, comms.bus.bus, (message.reference,), viewer=AllOutcomes())
+    return {notification.recipient: notification.label
+            for notification in window.outcomes.get((message.seq, message.message_id), ())}
+
+
+def monitor_event(agent: str, stamp: str, line: str) -> str:
+    """One Monitor event in a subagent's own transcript, queued into its turn."""
+    text = (f"<task-notification>\n<task-id>bwatch{agent}</task-id>\n"
+            f"<summary>Monitor event: \"comms\"</summary>\n<event>{escape(line)}</event>\n"
+            "</task-notification>")
+    return subagent_line(agent, stamp, type="attachment", attachment={
+        "type": "queued_command", "prompt": text, "commandMode": "task-notification",
+        "origin": {"kind": "task-notification", "producer": "session-task"}})
+
+
+async def monitor_lines(watch: asyncio.StreamReader) -> str:
+    """The lines of one Monitor event: what arrives before the stream falls quiet."""
+    lines = [(await watch.readline()).decode().rstrip("\n")]
+    with contextlib.suppress(TimeoutError):
+        while True:
+            async with asyncio.timeout(.3):
+                lines.append((await watch.readline()).decode().rstrip("\n"))
+    return "\n".join(lines)
+
+
+def test_a_subagents_own_watch_receives_its_channel_mention_and_it_answers_as_itself(
+        subagent_bridge, tmp_path):
+    """A subagent's own Monitor attaches to its session's bridge: a post in its parent's channel
+    that names it waits until that watch's probe shows in the subagent's transcript, arrives
+    there as an event, and reads as received only once the subagent's transcript shows it. It
+    answers through the same bridge as itself, and its watch ends when it finishes."""
+    comms = subagent_bridge.comms
+    session = tmp_path / "colleague-session.jsonl"
+    session.write_text("")
+    subagents = session.with_suffix("") / "subagents"
+    subagents.mkdir(parents=True)
+    transcript = subagents / "agent-b6.jsonl"
+    transcript.write_text(subagent_task("b6", "Find the fork owner.") + subagent_calling("b6"))
+    (subagents / "agent-b6.meta.json").write_text(subagent_meta(finished=False))
+    subagent_bridge.options = replace(subagent_bridge.options, operation=Serve(
+        owner=ProcessIdentity.current(), transcript=session))
+
+    def shown(line: str) -> None:
+        with transcript.open("a") as written:
+            written.write(monitor_event("b6", recently(), line))
+
+    async def scenario() -> None:
+        following = asyncio.create_task(subagent_bridge.subagents.follow())
+        bridge_end, watch_end = socket.socketpair()
+        peer = MonitorPeer(*await asyncio.open_connection(sock=bridge_end))
+        watch, _ = await asyncio.open_connection(sock=watch_end)
+        service = MonitorService(subagent_bridge, ProcessIdentity.current(), lambda: None)
+        try:
+            await until(lambda: "claude-b6" in comms.registry.snapshot().working_forks().get("colleague", ()))
+            attached = asyncio.create_task(AttachForkMonitor(fork="claude-b6").handle(service, peer))
+            async with asyncio.timeout(20):
+                assert json.loads(await watch.readline()) == {"type": "ready"}
+                probe = (await watch.readline()).decode().rstrip("\n")
+                assert MONITOR_FRAME.validate_json(probe).session == "claude-b6"
+                shown(probe)
+                sent = comms.messaging.send("worker", "##colleague", "@claude-b6 check line 4 too.").message
+                event = await monitor_lines(watch)
+            assert event.split("\n")[1:] == ["@claude-b6 check line 4 too."]
+            assert receipts(comms, sent)["claude-b6"] == "Sent"
+            shown(event)
+            await until(lambda: receipts(comms, sent)["claude-b6"].startswith("Read "))
+            await Send(target="##colleague", body="Line 4 is fine.",
+                       member=SubagentMember("claude-b6")).execute(subagent_bridge)
+            with transcript.open("a") as written:
+                written.write(subagent_answer("b6", recently(), "Done."))
+            (subagents / "agent-b6.meta.json").write_text(subagent_meta(finished=True))
+            async with asyncio.timeout(20):
+                assert await watch.read() == b""
+                await attached
+        finally:
+            following.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await following
+            await peer.close()
+    asyncio.run(scenario())
+    said, = [record for record in comms.bus.bus.since(0, 500) if record.body == "Line 4 is fine."]
+    assert (said.sender, said.target) == ("claude-b6", "##colleague")
 
 
 def test_a_message_to_a_finished_subagent_fork_is_refused_naming_its_parent(fork_bus):

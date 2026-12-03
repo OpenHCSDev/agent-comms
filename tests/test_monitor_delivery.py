@@ -1,7 +1,6 @@
 """Session-owned parts, not stdout writes, confirm monitor delivery."""
 import asyncio
 import json
-import os
 import shutil
 import socket
 import sqlite3
@@ -56,7 +55,6 @@ from agent_comms.cli_bridges.shared import (
     MonitorObservation,
     MonitorPart,
     MonitorReadFile,
-    MonitorService,
     Options,
     StoredBinding,
     Watch,
@@ -71,7 +69,6 @@ from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.diagnostics import record_terminal_failure
 from agent_comms.execution.launch_runtime import (
     InstalledSource,
@@ -79,7 +76,6 @@ from agent_comms.execution.launch_runtime import (
     RuntimeReplacedError,
 )
 from agent_comms.execution.turn_failure import BackendFailed
-from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.execution.turn_item import (
     NativeItemId,
     NativeTurnId,
@@ -101,7 +97,6 @@ from agent_comms.storage.maintenance_barrier import (
     MaintenanceOperator,
 )
 from agent_comms.transcript.external_transcript_rows import ExternalTurnInput
-from agent_comms.transport.tool_caller import ForkCaller
 from agent_comms.transcript.transcript_events import AssistantTranscript
 from bus_record_fixture import prepare_native_comms
 from conftest import accept_initial, declare_test_bus, publish_initial
@@ -216,9 +211,8 @@ async def test_busy_confirmation_keeps_monitor_serving_without_replaying(bridge)
     left, right = socket.socketpair()
     peer = MonitorPeer(*await asyncio.open_connection(sock=left))
     reader, writer = await asyncio.open_connection(sock=right)
-    service = MonitorService(bridge, ProcessIdentity.capture(os.getpid()), lambda: None)
     async with asyncio.TaskGroup() as tasks:
-        attachment = tasks.create_task(bridge.reader.attach(service, peer))
+        attachment = tasks.create_task(bridge.reader.attach(bridge, peer))
         try:
             async with asyncio.timeout(20):
                 await reader.readline()  # The real attachment's ready response.
@@ -453,12 +447,11 @@ async def test_renamed_reader_handoff_and_confirmation_share_the_prepared_owner(
 
 @asynccontextmanager
 async def attached_monitor(bridge, timeout=15):
-    """A real monitor socket answers the bridge's preparation probe."""
+    """A real monitor socket answers the route's preparation probe."""
     bridge_socket, monitor_socket = socket.socketpair()
     peer = MonitorPeer(*await asyncio.open_connection(sock=bridge_socket))
     reader, writer = await asyncio.open_connection(sock=monitor_socket)
-    service = MonitorService(bridge, ProcessIdentity.capture(os.getpid()), lambda: None)
-    attachment = asyncio.create_task(bridge.reader.attach(service, peer))
+    attachment = asyncio.create_task(bridge.reader.attach(bridge, peer))
     try:
         async with asyncio.timeout(timeout):
             await reader.readline()
@@ -670,35 +663,6 @@ async def test_a_persons_message_arrives_with_the_command_that_answers_them(brid
     assert frame.export_lines[-1] == route.replace(person.sender, long.sender)
     parts = frame.read_parts(tuple(enumerate(frame.export_lines, 1)))
     assert ''.join(part.body for part in parts) == long.body
-
-
-@pytest.mark.asyncio
-async def test_a_message_for_a_working_subagent_fork_reaches_its_session_to_pass_on(bridge):
-    """A Claude Code subagent takes input only through its session's SendMessage. A message to
-    its fork reaches the session in the fork's own lane: shown as one to pass on, naming the
-    agent and the line that marks the forwarded copy, keyed to the fork, and confirmed when the
-    session's transcript shows it."""
-    comms = bridge.comms
-    ForkCaller("claude-a9").started(comms, "viewer", ModelWaitPhase())
-    message = comms.messaging.send("peer", "claude-a9", "Check line 4 too.").message
-    async with attached_monitor(bridge) as reader:
-        watching = asyncio.create_task(bridge.watch_bus())
-        try:
-            async with asyncio.timeout(15):
-                line = await only_event(reader)
-            header, body, passing_on = line.split("\n")
-            assert body == "Check line 4 too."
-            assert passing_on == (
-                "This is for your subagent a9: pass it on with SendMessage, to: a9, starting with"
-                f' the line "Forwarded {message.reference.name}".')
-            await observe(bridge, notification(line).updates(ClaudeSession()))
-        finally:
-            watching.cancel()
-            with suppress(asyncio.CancelledError):
-                await watching
-    attempt, = await bridge.attempts(message.message_id)
-    assert attempt.recipient_lookup == comms.registry.require("claude-a9").incarnation.require_recorded().lookup
-    assert attempt.outcome is DeliveredOutcome
 
 
 @pytest.mark.asyncio
@@ -1004,6 +968,8 @@ def test_foreign_task_notifications_are_named_and_one_without_an_event_is_foreig
     assert isinstance(unended.message.content[0].text,ForeignTaskNotification)
     assert isinstance(ClaudeMonitorFrame.decode_line('ordinary unrelated monitor event'),ForeignMonitorFrame)
     assert isinstance(ClaudeMonitorFrame.decode_line('"Comms in · old format...(truncated)'),ForeignMonitorFrame)
+    newer = ClaudeMonitorFrame.decode_line('{"protocol":"agent-comms-monitor","type":"newer-kind","notice":"x"}')
+    assert newer.observed_frames() == ()
 
 
 def test_a_monitor_frame_of_a_kind_this_runtime_does_not_declare_is_foreign_not_fatal():
