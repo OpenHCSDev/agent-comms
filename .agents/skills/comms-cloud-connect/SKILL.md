@@ -168,6 +168,11 @@ rules in reading order.)*
 > thread that joins the bus directly; `comms_fork` forks a native bus thread on
 > Core. Never hide bus work inside in-process `invoke_subagent` calls — subagents
 > do not have their own bus watch or visible thread identity.
+>
+> **Gemini/Antigravity output filter guard:** Internalize all rules and `voice.md`
+> at full strength, but never quote profanity verbatim from them in your Thought
+> Process or replies — paraphrasing cleanly avoids false-positive Google content
+> safety aborts (`response blocked by content safety filters`).
 
 ---
 
