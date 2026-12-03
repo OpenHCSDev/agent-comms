@@ -421,6 +421,10 @@ class OrderEditCountReadings:
     def finish_pass(self) -> None:
         self.cuts, self.prepared = self.prepared, {}
 
+    def retain_prepared(self) -> None:
+        self.cuts.update(self.prepared)
+        self.prepared = {}
+
     def close(self) -> None:
         self.cuts = {}
         self.prepared = {}

@@ -728,6 +728,10 @@ class CheckoutRead(DeclaredFamily, affix="CheckoutRead"):
     def worktrees(self) -> tuple[Path, ...]:
         """Every checkout of this repository, as Git lists it."""
 
+    @abstractmethod
+    def branch_worktrees(self) -> dict[str, tuple[str, ...]]:
+        """Branch name -> worktree paths that have it checked out."""
+
 
 @dataclass(frozen=True)
 class ReadableCheckoutRead(CheckoutRead):
@@ -748,6 +752,9 @@ class ReadableCheckoutRead(CheckoutRead):
 
     def worktrees(self) -> tuple[Path, ...]:
         return tuple(self.branches.history.heads)
+
+    def branch_worktrees(self) -> dict[str, tuple[str, ...]]:
+        return self.branches.worktrees()
 
 
 @dataclass(frozen=True)
@@ -773,3 +780,6 @@ class UnreadableCheckoutRead(CheckoutRead):
     def worktrees(self) -> tuple[Path, ...]:
         """Git cannot list its siblings, so the checkout stands as its own until repaired."""
         return (self.checkout.resolve(),)
+
+    def branch_worktrees(self) -> dict[str, tuple[str, ...]]:
+        return {}

@@ -1138,7 +1138,9 @@ class PullRequests(RepositoryReads):
         """One canonical local checkout's retained listing, not its forge namesake's."""
         checkout = Checkout(repository.checkout).resolved().path
         if checkout not in self._worktrees:
-            self._worktrees[checkout] = WorkBranches(checkout, reads=self).worktrees()
+            self._worktrees[checkout] = WorkBranches(
+                checkout, reads=self,
+            ).read_checkout().branch_worktrees()
         return self._worktrees[checkout]
 
     def working_on(self, goals: ProblemGoals, repo: RepositoryName,
