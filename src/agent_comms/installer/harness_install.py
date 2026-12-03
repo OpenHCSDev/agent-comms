@@ -29,6 +29,7 @@ import agent_comms.cli_bridges
 import agent_comms_hooks
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_process import Platform, ResidentManager
+from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import (
     AntigravityProvider,
     ModelProvider,
@@ -172,7 +173,7 @@ class Harness(DeclaredFamily, ModelListingMechanism, affix="Harness"):
     @staticmethod
     def commands(home: Path) -> Path:
         """Where publication links every command of the installation."""
-        return home / ".local/bin"
+        return LaunchRuntime.commands_directory(home)
 
     def links(self) -> dict[Path, Path]:
         """Every packaged skill, linked where this harness looks for skills."""
@@ -414,8 +415,7 @@ class TmuxStartedHarness(InstalledHarness):
         are on its PATH whatever the picker's is: a service's own PATH lacks them, and then the
         harness's bridge, which its plugin starts by name, never starts."""
         picked = {name: os.environ[name] for name in cls.session_variables if name in os.environ}
-        path = (str(cls.commands(Path.home())), picked.get("PATH", os.defpath))
-        return {**picked, "PATH": os.pathsep.join(path)}
+        return {**picked, "PATH": LaunchRuntime.service_path()}
 
     @classmethod
     def environment_file(cls) -> Path:
