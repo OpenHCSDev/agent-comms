@@ -313,12 +313,7 @@ class RepositoryAllocation(CheckoutAllocation):
 
     def owns_present(self, rule: StorageRule, owner: Thread, path: Path,
                      reads: RepositoryReads) -> bool:
-        try:
-            repository = reads.repository(path).github
-        except GitCommandError as error:
-            raise StorageDenied(
-                f'Cannot read repository {self.suffix} of checkout {path}: {error}') from error
-        return self.owns_declared(rule, owner, path, repository, reads)
+        return self.owns_declared(rule, owner, path, reads.repository(path).github, reads)
 
 
 @dataclass(frozen=True)
@@ -647,11 +642,14 @@ class StorageRule(
         """Current or historical ownership permits retirement/relocation, never source edits."""
         if source.is_symlink() or source != source.resolve() or source.parent != self.checkout_base:
             self.deny(f'{source} is not a physical checkout in {self.checkout_base}')
-        if not (self.owns_present_checkout(owner, source, reads) or owner.ran_in(Checkout(source))):
-            self.deny(f'{source} is not a current or historical checkout of {owner.name}')
-        owners = tuple(thread for thread in threads
-                       if thread.incarnation != owner.incarnation
-                       and self.owns_present_checkout(thread, source, reads))
+        try:
+            if not (self.owns_present_checkout(owner, source, reads) or owner.ran_in(Checkout(source))):
+                self.deny(f'{source} is not a current or historical checkout of {owner.name}')
+            owners = tuple(thread for thread in threads
+                           if thread.incarnation != owner.incarnation
+                           and self.owns_present_checkout(thread, source, reads))
+        except GitCommandError as error:
+            self.deny(f'Cannot read repository of checkout {source}: {error}')
         if owners:
             self.deny(f'{source} has foreign or ambiguous checkout owners: '
                       + ', '.join(thread.name for thread in owners))

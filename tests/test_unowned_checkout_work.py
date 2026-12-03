@@ -29,6 +29,7 @@ from agent_comms.planning.order_runs import MechanicalOrderRun
 from agent_comms.planning.order_words import StrikeReason
 from agent_comms.planning.orders import (
     Assignment,
+    ObservedBoundaryRead,
     PendingProblemOrder,
     ProgressRead,
     ReleaseTodo,
@@ -41,6 +42,7 @@ from agent_comms.planning.problem_findings import ExpectedProblem
 from agent_comms.projects.change_report import FileLine
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_history import RepositoryReads
+from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.projects.work_branches import UnreadableCheckoutRead, WorkBranches
@@ -50,6 +52,7 @@ from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.task_attachments.team_pings import RulePing, TeamUpdate
 from agent_comms.team.standing import UnownedWheelSpin
 from agent_comms.team.standing_rules import (
+    HuntDue,
     RepeatedTodoChange,
     ServicePassFailing,
     StaleTodoDecision,
@@ -59,6 +62,7 @@ from agent_comms.team.team_heartbeat import (
     TeamHeartbeat,
     TeamObservation,
 )
+from agent_comms.transport.tool_denial import StorageDenied
 from agent_comms.transcript.transcript_events import AssistantTranscript
 from agent_comms.ui_model.teammate_state import TeammateState, Unreadable
 from order_scope_fixture import FIX_SCOPE
@@ -362,3 +366,58 @@ def test_fire_refuses_while_the_holders_checkout_retains_work(checkout_bus: Comm
     git(checkout, 'push', '-q', 'origin', 'worker-work')
     released = c.goals.fire('worker', reason, holder)
     assert {todo.id for todo in released} == {'P1', 'P3'}
+
+
+def test_dangling_companion_gitfile_does_not_fail_observed_boundaries_or_unreadable_repo_worktrees(
+        checkout_bus: Comms, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    c = checkout_bus
+    rule = c.registry.storage_rule
+    worker = c.registry.require('worker')
+    todo = c.goals.todos.get('P1')
+    # A dangling companion worktree (--toad) must not fail ObservedBoundaryRead with StorageDenied.
+    companion = rule.repository_checkout(
+        rule.roots_of(worker), 'P999', RepositoryName('OpenHCSDev', 'toad'))
+    companion.mkdir(parents=True, exist_ok=True)
+    (companion / '.git').write_text('gitdir: /nonexistent/deleted-parent/.git/worktrees/old\n')
+    order_without_checkout = replace(todo, id='P998')
+    boundaries = ObservedBoundaryRead(RepositoryReads()).boundaries(
+        rule, worker, order_without_checkout, todo.held().generation)
+    assert boundaries == frozenset()
+    with pytest.raises(StorageDenied):
+        rule.require_isolated_checkout(worker, companion, (worker,), RepositoryReads())
+    # ProgressRead.worktrees() must return {} on a missing repo checkout rather than failing the pass.
+    missing_repo = Repo(
+        checkout=tmp_path / 'deleted-registered-checkout',
+        github=RepositoryName('OpenHCSDev', 'toad'),
+        source='src',
+    )
+    assert ProgressRead().worktrees(missing_repo) == {}
+    # HuntDue.next_hunt() must skip missing check directories and fall back cleanly.
+    stale_todo = replace(
+        todo,
+        repo=RepositoryName('OpenHCSDev', 'toad'),
+        order=replace(
+            todo.order,
+            check=replace(todo.order.checked().check, directory=tmp_path / 'deleted-check-dir'),
+        ),
+    )
+    assert HuntDue.next_hunt(c, (stale_todo,), registered=(missing_repo,)) == ()
+    # TeamHeartbeat.observe() must still finish_pass/retain_prepared and trim heap when a pass raises.
+    heartbeat = TeamHeartbeat()
+    trimmed: list[bool] = []
+    finished: list[bool] = []
+    retained: list[bool] = []
+    monkeypatch.setattr('agent_comms.team.team_heartbeat.trim_allocator_heap',
+                        lambda: trimmed.append(True))
+    monkeypatch.setattr(heartbeat, 'finish_pass', lambda: finished.append(True))
+    monkeypatch.setattr(heartbeat.edit_count_readings, 'retain_prepared',
+                        lambda: retained.append(True))
+    monkeypatch.setattr(TeamObservation, 'read',
+                        classmethod(lambda cls, *a, **kw: (_ for _ in ()).throw(RuntimeError('boom'))))
+    prepared = heartbeat.acquire_board(c)
+    with pytest.raises(RuntimeError, match='boom'):
+        heartbeat.observe(c, prepared)
+    assert trimmed == [True]
+    assert finished == [True]
+    assert retained == [True]
+

@@ -211,26 +211,35 @@ class TeamBoardAcquisition(
         )
         cuts: list[OwedAnswerCut] = []
         observed: list[TeamObservation] = []
-        for inputs in prepared:
-            previous = next(
-                (cut for cut in self._answer_cuts if cut.serves(owners, inputs)),
-                None,
-            )
-            cut = OwedAnswerCut.capture(
-                comms, inputs, owners, revision, previous,
-            )
-            cuts.append(cut)
-            observed.append(TeamObservation.read(
-                comms,
-                inputs,
-                plans=self,
-                answers=cut.answers,
-                snapshot=snapshot,
-            ))
-        self._answer_cuts = tuple(cuts)
-        self.finish_pass()
-        self.edit_count_readings.finish_pass()
-        trim_allocator_heap()
+        try:
+            for inputs in prepared:
+                previous = next(
+                    (cut for cut in self._answer_cuts if cut.serves(owners, inputs)),
+                    None,
+                )
+                cut = OwedAnswerCut.capture(
+                    comms, inputs, owners, revision, previous,
+                )
+                cuts.append(cut)
+                observed.append(TeamObservation.read(
+                    comms,
+                    inputs,
+                    plans=self,
+                    answers=cut.answers,
+                    snapshot=snapshot,
+                ))
+        except Exception:
+            if cuts:
+                self._answer_cuts = tuple(cuts)
+            self.finish_pass()
+            self.edit_count_readings.retain_prepared()
+            raise
+        else:
+            self._answer_cuts = tuple(cuts)
+            self.finish_pass()
+            self.edit_count_readings.finish_pass()
+        finally:
+            trim_allocator_heap()
         return tuple(observed)
 
 
@@ -493,3 +502,6 @@ class TeamHeartbeat(
                         ),
                     )
                 )
+        self.finish_pass()
+        self.edit_count_readings.retain_prepared()
+        trim_allocator_heap()

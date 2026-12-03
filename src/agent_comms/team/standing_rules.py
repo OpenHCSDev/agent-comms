@@ -76,7 +76,7 @@ from agent_comms.planning.owner_requests import OwnerRequestId, RequestDirective
 from agent_comms.planning.plan_phase_base import PlanPhase
 from agent_comms.planning.plan_reading import PlanReading, PlanReadings
 from agent_comms.planning.pull_requests import MergeBlock
-from agent_comms.projects.git_errors import GitCommandError
+from agent_comms.projects.git_errors import FailedGitCommand, GitCommandError
 from agent_comms.projects.head_review import HeadReviewOrder, PullRequestHead
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
@@ -1637,22 +1637,39 @@ class HuntDue(ReasonedStandingRule, SinceDatedStandingRule, FamilyScan):
         todos = tuple(todo for todo in frame.todos
                       if todo.held().owner_identity in readable)
         return next((LocatedHuntDue(why=why, since=since, where=path)
-                     for path in cls.next_hunt(comms, todos)),
+                     for path in cls.next_hunt(
+                         comms, todos,
+                         registered=frame.snapshot.team_project.unique_repositories())),
                     cls(why=why, since=since))
 
     @classmethod
-    def next_hunt(cls, comms: BusContext, todos: Iterable[Todo]) -> tuple[str, ...]:
+    def next_hunt(cls, comms: BusContext, todos: Iterable[Todo], *,
+                  registered: Iterable[Repo] = ()) -> tuple[str, ...]:
         """Least recently hunted hot file in the held orders' declared check repositories."""
         hunted: dict[str, float] = {}
         for hunt in comms.goals.todos.hunts():
             hunted[hunt.where.file] = max(hunted.get(hunt.where.file, 0),
                                           hunt.at.recorded_at("A hunt"))
-        repos = {todo.repository
-                 for todo in todos}
+        known = {
+            repo.github: repo
+            for repo in (registered or comms.registry.snapshot().team_project.unique_repositories())
+        }
+        repos: set[Repo] = set()
+        for todo in todos:
+            if todo.repo in known:
+                repos.add(known[todo.repo])
+                continue
+            try:
+                repos.add(todo.repository)
+            except FailedGitCommand:
+                continue
         candidates: list[str] = []
         for repo in repos:
-            log = repo.git(repo.checkout, 'log', f'{repo.remote}/main', '--since=7.days',
-                           '--name-only', '--format=', '--', repo.source)
+            try:
+                log = repo.git(repo.checkout, 'log', f'{repo.remote}/main', '--since=7.days',
+                               '--name-only', '--format=', '--', repo.source)
+            except FailedGitCommand:
+                continue
             churn = Counter(str((repo.checkout / name).resolve())
                             for name in log.splitlines()
                             if name.endswith('.py') and (repo.checkout / name).is_file())
