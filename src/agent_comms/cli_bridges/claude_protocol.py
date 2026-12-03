@@ -52,6 +52,7 @@ from agent_comms.cli_bridges.runtime_updates import (
     TurnEnded,
     TurnStarted,
 )
+from agent_comms.cli_bridges.harness_delivery_states import MonitorEvidence, TakingLedger
 from agent_comms.cli_bridges.session_ledger import SessionLedger
 from agent_comms.cli_bridges.shared import (
     MONITOR_FRAME,
@@ -204,6 +205,13 @@ class ClaudeMonitorFrame(MonitorIncomingFrame):
         """The event as a transcript records it: Monitor trims each line's end."""
         return tuple(line.rstrip() for line in self.shown_lines)
 
+    def shown_evidence(self, ledger: TakingLedger) -> MonitorEvidence:
+        """An inline event waits for its one part and records what it was shown as; a message
+        sent as a file waits for each slice a Read of it shows."""
+        if self.fits_one_event:
+            return ledger.shown(self.observed)
+        return super().shown_evidence(ledger)
+
     def shown_inline(self) -> str:
         return '\n'.join(self.shown_lines)
 
@@ -353,19 +361,17 @@ class MonitorShown(DeliveredMonitorFrame, declared_name='shown'):
         not exactly the original's rendering confirms nothing and says so. Only
         ClaudeMonitorFrame decodes a shown message, so it renders the original too."""
         identity = self.reference.message_id
+        observed = tuple(line.rstrip() for line in self.lines)
+        references: list[MessageReference] = []
         with bridge.uncertain_on_contention(identity):
             for delivery in await bridge.attempts(identity):
                 message = await bridge.message(delivery.reference)
                 if message is None:
                     continue
-                observed = tuple(line.rstrip() for line in self.lines)
-                frame = bridge.incoming_frame(message, await bridge.files_of(message))
-                if frame.observed != observed:
-                    await bridge.record_mismatch(
-                        delivery, 'Shown lines do not equal the original message')
-                    continue
-                return await frame.whole_part.confirmed(bridge, record)
-        return ()
+                whole = bridge.incoming_frame(message, await bridge.files_of(message)).whole_part
+                references.extend(await delivery.monitor.confirm_shown(
+                    bridge, delivery, observed, whole, record))
+        return tuple(references)
 
 
 class ClaudeReaderPhase(ReadingPhase):

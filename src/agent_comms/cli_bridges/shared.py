@@ -2006,7 +2006,7 @@ class TranscriptConfirmsDelivery(PublishesToBus, HarnessDeliveryRecords):
     async def record_mismatch(self, delivery: HarnessDelivery, reason: str) -> None:
         await self.coordinator_write(
             partial(delivery.apply, partial(replace, monitor=MismatchedMonitor(reason))))
-        self.log(f'Monitor parts mismatch; message remains pending: {delivery.message_id}')
+        self.log(f'{reason}; not confirmable, never judged again: {delivery.message_id}')
 
     async def part_observed(self, message_id: MessageId, number: int) -> None:
         """Only a route that holds a window frees part of it."""
