@@ -82,6 +82,7 @@ from agent_comms.execution.turn_item import (
 )
 from agent_comms.execution.turn_phase import ModelWaitPhase, ToolRunningPhase, TurnPhase
 from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.nominal.declared_family import UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     MalformedRecord,
     ToolCallId,
@@ -284,14 +285,20 @@ class ClaudeMonitorFrame(MonitorIncomingFrame):
     @classmethod
     def decode_line(cls, line: str) -> MonitorFrame:
         """One line read alone: a header starts a shown message; old or unrelated monitor text,
-        including truncated text, is a named foreign frame."""
+        including truncated text, is a named foreign frame, and so is a frame of a kind this
+        runtime does not declare (a newer writer's, such as a branch's monitor in a subagent's
+        transcript the bridge follows): it is shown, never fatal to the bridge reading it."""
         if line.startswith(cls.HEADER_PREFIX):
             return cls.decode_header(line)
         if not line.startswith(MonitorProtocolFrame.wire_prefix):
             return ForeignMonitorFrame(text=line)
         try:
-            json.loads(line)
+            value = json.loads(line)
         except json.JSONDecodeError:
+            return ForeignMonitorFrame(text=line)
+        try:
+            MonitorFrame.member_named(MonitorFrame.tag_of(value))
+        except UnknownFamilyMember:
             return ForeignMonitorFrame(text=line)
         return MONITOR_FRAME.validate_json(line)
 
