@@ -59,7 +59,7 @@ from agent_comms.execution.turn_item import (
     NativeTurnId,
 )
 from agent_comms.installer.backup import StoreBackup
-from agent_comms.messaging.channel_targets import TeammatesTag
+from agent_comms.messaging.channel_targets import PersonalChannelTarget, TeammatesTag
 from agent_comms.messaging.notification_evidence import AllOutcomes
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, OrderId, ToolCallId
 from agent_comms.planning.goal_actions import SetGoalAction
@@ -1796,6 +1796,61 @@ def test_a_subagents_own_watch_receives_its_channel_mention_and_it_answers_as_it
     asyncio.run(scenario())
     said, = [record for record in comms.bus.bus.since(0, 500) if record.body == "Line 4 is fine."]
     assert (said.sender, said.target) == ("claude-b6", "##colleague")
+
+
+def test_only_a_post_spoken_to_a_subagent_asks_it_to_answer_the_person(subagent_bridge, tmp_path):
+    """A person's post in the parent's channel reaches the subagent as context: no line that
+    answers them and no reminder they are owed one, since the parent answers the channel. A post
+    that @mentions the subagent carries both."""
+    comms = subagent_bridge.comms
+    session = tmp_path / "colleague-session.jsonl"
+    session.write_text("")
+    subagents = session.with_suffix("") / "subagents"
+    subagents.mkdir(parents=True)
+    transcript = subagents / "agent-b7.jsonl"
+    transcript.write_text(subagent_task("b7", "Find the fork owner.") + subagent_calling("b7"))
+    (subagents / "agent-b7.meta.json").write_text(subagent_meta(finished=False))
+    subagent_bridge.options = replace(subagent_bridge.options, operation=Serve(
+        owner=ProcessIdentity.current(), transcript=session))
+    channel = PersonalChannelTarget("##colleague")
+
+    async def scenario() -> None:
+        following = asyncio.create_task(subagent_bridge.subagents.follow())
+        bridge_end, watch_end = socket.socketpair()
+        peer = MonitorPeer(*await asyncio.open_connection(sock=bridge_end))
+        watch, _ = await asyncio.open_connection(sock=watch_end)
+        service = MonitorService(subagent_bridge, ProcessIdentity.current(), lambda: None)
+        try:
+            await until(lambda: "claude-b7" in subagent_bridge.subagents.following)
+            route = subagent_bridge.fork_route("claude-b7")
+            route.OWED_AFTER = (.3,)
+            attached = asyncio.create_task(AttachForkMonitor(fork="claude-b7").handle(service, peer))
+            async with asyncio.timeout(20):
+                await watch.readline()
+                probe = (await watch.readline()).decode().rstrip("\n")
+                with transcript.open("a") as written:
+                    written.write(monitor_event("b7", recently(), probe))
+                lunch = comms.messaging.send_user_message(
+                    channel, "Everyone: lunch.", worktree=Checkout(comms.root))
+                context = await monitor_lines(watch)
+                question = comms.messaging.send_user_message(
+                    channel, "@claude-b7 what did you find?", worktree=Checkout(comms.root))
+                asked = await monitor_lines(watch)
+                owed = await monitor_lines(watch)
+            assert context.split("\n")[1:] == ["Everyone: lunch."]
+            reply_line = asked.split("\n")[-1]
+            assert reply_line.startswith("To answer ##colleague before this turn ends, run: ")
+            assert "--fork claude-b7" in reply_line
+            assert owed.split("\n") == [owed.split("\n")[0]]
+            assert owed.startswith(f"Comms owed · user has had no answer to {question.reference.name} ")
+            assert lunch.reference.name not in asked + owed
+            attached.cancel()
+        finally:
+            following.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await following
+            await peer.close()
+    asyncio.run(scenario())
 
 
 def test_a_message_to_a_finished_subagent_fork_is_refused_naming_its_parent(fork_bus):
