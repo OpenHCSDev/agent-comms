@@ -210,7 +210,10 @@ class PiHarness(Harness, declared_name="pi"):
 
     @classmethod
     def listing_key(cls, models: NativeModels, worktree: Path) -> tuple[object, ...]:
-        return models.native_listing_key(worktree)
+        listed_elsewhere = frozenset(
+            member.native_provider for member in NativeProviderHarness.installed_members()
+        )
+        return (*models.native_listing_key(worktree), listed_elsewhere)
 
     @classmethod
     def login_command(cls) -> tuple[str, ...]:

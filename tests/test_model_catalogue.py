@@ -149,10 +149,13 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
         {"codex.preferred_models": ["terra-1"], "codex.service_tier": "priority"},
     )
 
+    from agent_comms.comms import Comms
+
     def read() -> dict[str, CliModels]:
+        # Each connector HTTP read opens a fresh Comms wire; the listings cache must outlive it.
         catalogue = ServedRequest.serving(
             CommsModelCatalogTool(thread="architect")
-        ).apply_without_thread(comms, HumanCaller())
+        ).apply_without_thread(Comms(comms.route), HumanCaller())
         return {cli.name: cli for cli in catalogue.instances}
 
     # A read never waits on a CLI: each one still answering reads as listing.
