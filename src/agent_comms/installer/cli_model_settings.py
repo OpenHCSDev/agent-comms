@@ -1,21 +1,20 @@
 """Each installed CLI's model defaults on the agent-settings scope chain.
 
-A CLI's settings class is what its picks are configured by: every CLI has a preferred model,
-a CLI whose picks carry a reasoning level or a service tier also inherits that preference.
-A settings class that is several of these inherits each, and the MRO resolves the diamond at
-`ConfigurationRecord`. Resolution walks that MRO too (``objectstate``), so a field one CLI
-leaves unset is read from `ReasoningPreference`'s own group, which holds every CLI's value.
-Every field defaults to unset (None); an unset preference leaves the CLI's own default.
+A CLI's settings class is what its picks are configured by: every CLI has preferred models,
+and a CLI whose picks carry a reasoning level or a service tier also inherits that
+preference. A settings class that is several of these inherits each, and the MRO resolves
+the diamond at `ConfigurationRecord`. A preference left at its default leaves a pick where
+the CLI itself starts it.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Annotated
 
 from python_introspect import FieldLabel
 
-from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingLevel
+from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ServiceTier, ThinkingLevelField
 from agent_comms.installer.model_listing import CliModelId
 from agent_comms.nominal.configuration_record import ConfigurationRecord
 from agent_comms.nominal.field_codec import Catalog, Description
@@ -26,15 +25,11 @@ from agent_comms.registry.setting_roles import ServiceTierSetting, ThinkingSetti
 class CliModelSettings(ConfigurationRecord):
     """What every installed CLI's picks are configured by."""
 
-    preferred_model: Annotated[
-        CliModelId | None,
-        FieldLabel("Preferred model"),
-        Description("The model this CLI's picker lists first, by the CLI's own model id"),
-    ] = None
-
-    def preferred_models(self) -> tuple[CliModelId, ...]:
-        """The preferred model, when one is configured here or on a scope above."""
-        return tuple(model for model in (self.preferred_model,) if model is not None)
+    preferred_models: Annotated[
+        tuple[CliModelId, ...],
+        FieldLabel("Preferred models"),
+        Description("The models this CLI's picker lists first, in this order, by its own ids"),
+    ] = ()
 
 
 @dataclass(frozen=True)
@@ -42,11 +37,11 @@ class ReasoningPreference(ConfigurationRecord):
     """The reasoning level a pick starts on, for a CLI whose picks carry one."""
 
     reasoning: Annotated[
-        type[ThinkingLevel] | None,
+        ThinkingLevelField,
         Catalog(ThinkingSetting),
         FieldLabel("Reasoning level"),
         Description("The reasoning level a pick on this CLI starts on, when its model takes it"),
-    ] = None
+    ] = NoThinkingOverride
 
 
 @dataclass(frozen=True)
@@ -54,11 +49,11 @@ class ServiceTierPreference(ConfigurationRecord):
     """The provider service a pick starts on, for a CLI whose picks carry one."""
 
     service_tier: Annotated[
-        ServiceTier | None,
+        ServiceTier,
         Catalog(ServiceTierSetting),
         FieldLabel("Service tier"),
         Description("The provider service a pick on this CLI starts on, when its model offers it"),
-    ] = None
+    ] = field(default_factory=ServiceTier.default)
 
 
 @dataclass(frozen=True)

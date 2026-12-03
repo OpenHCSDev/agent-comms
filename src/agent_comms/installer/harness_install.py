@@ -253,8 +253,8 @@ class InstalledHarness(Harness):
         """Each option starts on the value this harness's settings group prefers, and the
         group's preferred model is listed first."""
         group = settings[cls.settings]
-        first = frozenset(cls.catalog_model(model, model, "", ()).value
-                          for model in group.preferred_models())
+        first = tuple(cls.catalog_model(model, model, "", ()).value
+                      for model in group.preferred_models)
         return CliModels(cls.title, listing.preferred_by(group, first))
 
     @staticmethod

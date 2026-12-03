@@ -173,9 +173,9 @@ class ModelListing(TaggedUnion, affix="Models"):
         """Why the CLI listed nothing; nothing when it listed its models."""
 
     @abstractmethod
-    def preferred_by(self, settings: object, first: frozenset[str]) -> ModelListing:
+    def preferred_by(self, settings: object, first: tuple[str, ...]) -> ModelListing:
         """Each option starting where ``settings`` prefer, and the picks in ``first`` listed
-        before the others."""
+        before the others, in that order."""
 
 
 @dataclass(frozen=True)
@@ -188,9 +188,10 @@ class ListedModels(TaggedRecordMember, ModelListing):
     def unlisted_reasons(self) -> tuple[str, ...]:
         return ()
 
-    def preferred_by(self, settings: object, first: frozenset[str]) -> ListedModels:
+    def preferred_by(self, settings: object, first: tuple[str, ...]) -> ListedModels:
         configured = (model.preferred_by(settings) for model in self.models)
-        return ListedModels(tuple(sorted(configured, key=lambda model: model.value not in first)))
+        rank = {value: index for index, value in enumerate(first)}
+        return ListedModels(tuple(sorted(configured, key=lambda model: rank.get(model.value, len(rank)))))
 
 
 @dataclass(frozen=True)
@@ -205,14 +206,14 @@ class UnlistedModels(TaggedRecordMember, ModelListing):
     def unlisted_reasons(self) -> tuple[str, ...]:
         return (self.reason,)
 
-    def preferred_by(self, settings: object, first: frozenset[str]) -> UnlistedModels:
+    def preferred_by(self, settings: object, first: tuple[str, ...]) -> UnlistedModels:
         return self
 
 
 @dataclass(frozen=True)
 class CliModels:
     """One installed CLI in the catalogue: its name and what it listed, its configuration's
-    preferred model first."""
+    preferred models first."""
 
     name: str
     listing: ModelListing

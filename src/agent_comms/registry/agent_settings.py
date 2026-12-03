@@ -35,7 +35,6 @@ from pydantic import JsonValue
 from python_introspect import FieldLabel
 from python_introspect.validation import validate_annotated_dataclass
 
-from agent_comms.installer.cli_model_settings import ReasoningPreference
 from agent_comms.installer.harness_install import InstalledHarness
 from agent_comms.nominal.field_codec import FieldCodec, FieldPlan, ValueDirective
 from agent_comms.registry.agent_settings_store import AgentSettingsStore
@@ -98,13 +97,6 @@ class DeclaredAgentSettings(GlobalConfigBase):
     """An undealt session's rule gate (``PiThreadGate.stored`` through
     ``AgentSettings.apply_rule_gate_overrides``). A thread can sit in several channels, so
     no channel's value is its own."""
-    reasoning: Annotated[
-        ReasoningPreference, FieldLabel("Every CLI's reasoning level"),
-        ReadAt((GlobalSettingsScope, ProjectSettingsScope, ThreadSettingsScope)),
-    ] = field(default_factory=ReasoningPreference)
-    """The reasoning level a pick on any CLI starts on; a CLI's own group overrides it, and
-    resolution reads it for a CLI that leaves its own unset (its settings class inherits
-    ``ReasoningPreference``). Read where the model catalogue reads each CLI's group."""
 
 
 # One group per installed-CLI harness, read where the model catalogue reads it: the thread a

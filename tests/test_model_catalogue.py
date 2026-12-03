@@ -141,10 +141,10 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
         StoppedThreadStatus(),
     )
     settings = AgentSettings.at(comms.root)
-    settings.update_scope(GlobalSettingsScope(), {"reasoning.reasoning": "high"})
+    settings.update_scope(GlobalSettingsScope(), {"codex.reasoning": "high"})
     settings.update_scope(
         ProjectSettingsScope("alpha"),
-        {"codex.preferred_model": "terra-1", "codex.service_tier": "priority"},
+        {"codex.preferred_models": ["terra-1"], "codex.service_tier": "priority"},
     )
 
     catalogue = ServedRequest.serving(
@@ -152,7 +152,7 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
     ).apply_without_thread(comms, HumanCaller())
 
     reasoning_ag = ("ReasoningOption", ["low", "high"], "high")
-    # Codex's own default is low; every CLI's reasoning level (global) says high.
+    # Codex's own default is low; Codex's reasoning level (global) says high.
     reasoning_codex = ("ReasoningOption", ["low", "high"], "high")
     tier = ("ServiceTierOption", ["standard", "priority"], "priority")
     assert summary(catalogue.instances) == {
