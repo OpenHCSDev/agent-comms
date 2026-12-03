@@ -4,7 +4,9 @@ session's own: `<session>/subagents/agent-<id>.jsonl`, with `agent-<id>.meta.jso
 Claude Code raises no SubagentStart hook for a background subagent, and none of its tool events
 reach the hooks either, so the transcript directory is the one signal that names every subagent.
 Each one becomes its parent's in-turn fork for as long as it works, its transcript is published
-as that fork's, and it is archived once its meta reports it finished.
+as that fork's, and it is archived once its meta reports it finished. While it works it is a
+route on its session's bridge: its own messages wait there until its own Monitor attaches, and
+its own transcript confirms each one it was shown.
 """
 from __future__ import annotations
 
@@ -16,12 +18,13 @@ import time
 from collections.abc import AsyncIterator, Iterable, Iterator
 from contextlib import aclosing
 from dataclasses import dataclass, field
-from functools import partial
+from functools import cached_property, partial
 from pathlib import Path
 from typing import BinaryIO, ClassVar
 
 from agent_comms.cli_bridges.claude_protocol import (
     BackgroundTasks,
+    ClaudeMonitorRoute,
     ClaudeRecord,
     ClaudeSession,
     NoSubagentNotice,
@@ -34,14 +37,15 @@ from agent_comms.cli_bridges.claude_transcript import (
     SubagentMeta,
 )
 from agent_comms.cli_bridges.runtime_updates import MessagingOutput, RuntimeUpdate, ThreadOutput
-from agent_comms.cli_bridges.shared import PassedOnFrame
+from agent_comms.cli_bridges.shared import LineMonitorBridge
 from agent_comms.comms import Comms
+from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.execution.turn_phase import ModelWaitPhase
+from agent_comms.messaging.message_reference import BridgeBeginning
 from agent_comms.messaging.watched import ChangeSignal, Watched
-from agent_comms.nominal.field_codec import TimestampText
+from agent_comms.nominal.field_codec import ThreadLookup, TimestampText
 from agent_comms.registry.thread_status import HeartbeatThreadStatus
 from agent_comms.storage.native_changes import ChangeSource, FileSource, SourceChanges, WrittenFilesSource
-from agent_comms.transcript.transcript_publication import PublishesToBus
 from agent_comms.transport.tool_caller import ForkCaller
 from agent_comms_hooks import SubagentId
 
@@ -56,13 +60,8 @@ class SubagentOutput(MessagingOutput):
         return self.messaging.registry.require(self.activity_thread).teammate()
 
     def record_from_session(self, words: TimedWords) -> None:
-        """What the session said to the fork. A copy of a message the session was shown for
-        the fork, forwarded as that message asked, is that message: it is not recorded again."""
-        fork = self.activity_thread
-        if any(message.target == fork for message in self.messaging.bus.bus.messages_for_references(
-                PassedOnFrame.forwarded(words.text))):
-            return
-        self.messaging.record_delivered(self.session, fork, words.text, words.at)
+        """What the session said to the fork through Claude Code itself."""
+        self.messaging.record_delivered(self.session, self.activity_thread, words.text, words.at)
 
     def record_answer(self, words: TimedWords) -> None:
         """The fork's answer, which Claude Code already handed to its session."""
@@ -122,18 +121,27 @@ class SubagentNotices(RecentClaudeWindow):
 
 @dataclass
 class ParentSession:
-    """The bound Claude session a subagent works inside: its bus, its thread, and the stops
+    """The bound Claude session a subagent works inside: the bridge serving it, and the stops
     Claude Code reports in its transcript."""
 
-    comms: Comms
-    parent: str
+    session: LineMonitorBridge
     session_notices: SubagentNotices
+
+    @property
+    def comms(self) -> Comms:
+        return self.session.comms
+
+    @property
+    def parent(self) -> str:
+        return self.session.transcript_thread
 
 
 @dataclass
-class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
+class FollowedSubagent(ParentSession, FollowsClaudeTranscript, ClaudeMonitorRoute):
     """One subagent of a bound Claude session: its fork's start, its transcript published as
-    the fork's, and its fork archived once Claude Code reports it stopped."""
+    the fork's, its messages delivered to its own Monitor and confirmed by its own transcript,
+    and its fork archived once Claude Code reports it stopped. Its attempts are its session
+    bridge's, kept under its fork."""
 
     source: Path
     renewed: tuple[float, int] = (-math.inf, -1)
@@ -150,6 +158,21 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
     @property
     def transcript_thread(self) -> str:
         return self.agent.fork
+
+    @cached_property
+    def recipient_lookup(self) -> ThreadLookup:
+        return self.comms.registry.require(self.agent.fork).incarnation.require_recorded().lookup
+
+    @property
+    def delivery_kind(self) -> type[HarnessSession]:
+        return self.session.delivery_kind
+
+    def send_command(self) -> tuple[str, ...]:
+        return (*self.session.send_command(), '--fork', self.agent.fork)
+
+    @property
+    def exports(self) -> Path:
+        return self.session.exports / self.agent.fork
 
     @property
     def meta_path(self) -> Path:
@@ -279,16 +302,30 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
                     return () if any(step.owing() for step in progress) else record.answer()
         return ()
 
+    async def deliver_lane(self) -> None:
+        """The fork's own messages, from its first one or after its newest attempt; each waits
+        for the fork's own Monitor."""
+        start = await self.resumed_from(BridgeBeginning(), self.recipient_lookup)
+        async with aclosing(self.comms.watch(self.agent.fork, after=start)) as messages:
+            async for message in messages:
+                await self.accept(message)
+
     async def run(self) -> None:
-        """Start the fork if the subagent works, follow its transcript while it works, then
-        record its answer and archive its fork. A fork followed only to be retired (its
-        presence lapsed) is not started again."""
+        """Start the fork if the subagent works, follow its transcript and deliver its messages
+        while it works, then end its watch, record its answer and archive its fork. A fork
+        followed only to be retired (its presence lapsed) is not started again."""
         fork = ForkCaller(self.agent.fork)
         if await asyncio.to_thread(self.follows):
             await self.once_available('Subagent start', partial(
                 self.comms.bus.when_open, partial(fork.started, self.comms, self.parent, ModelWaitPhase())))
             self.renewed = (time.time(), await asyncio.to_thread(self.written_size))
-        await self.publish_transcript()
+        async with asyncio.TaskGroup() as tasks:
+            lane = tasks.create_task(self.comms.bus.when_open(self.deliver_lane))
+            try:
+                await self.publish_transcript()
+            finally:
+                lane.cancel()
+                await self.reader.detach()
         await self.once_available('Subagent answer', partial(
             self.comms.bus.when_open, partial(fork.answered, self.comms)))
 
@@ -302,15 +339,16 @@ class SubagentDirectory(ParentSession):
     costs it nothing."""
 
     directory: Path
-    following: set[Path] = field(default_factory=set)
+    following: dict[str, FollowedSubagent] = field(default_factory=dict)
+    """Each subagent followed now, by its fork's name: its route on the session's bridge."""
     metas: set[Path] = field(default_factory=set)
     """Every meta file this directory has seen written."""
 
     PATTERN = 'agent-*.meta.json'
 
     @classmethod
-    def of_session(cls, comms: Comms, parent: str, transcript: Path) -> SubagentDirectory:
-        return cls(comms, parent, SubagentNotices(transcript), transcript.with_suffix('') / 'subagents')
+    def of_session(cls, session: LineMonitorBridge, transcript: Path) -> SubagentDirectory:
+        return cls(session, SubagentNotices(transcript), transcript.with_suffix('') / 'subagents')
 
     def every_meta(self) -> Iterable[Path]:
         self.metas.update(found := tuple(self.directory.glob(self.PATTERN)))
@@ -333,16 +371,16 @@ class SubagentDirectory(ParentSession):
 
     def subagents(self, metas: Iterable[Path]) -> tuple[FollowedSubagent, ...]:
         """The subagents of these metas that nothing follows now."""
-        return tuple(
-            FollowedSubagent(self.comms, self.parent, self.session_notices,
-                             meta.with_name(meta.name.removesuffix('.meta.json') + '.jsonl'))
-            for meta in metas if meta not in self.following)
+        found = (FollowedSubagent(self.session, self.session_notices,
+                                  meta.with_name(meta.name.removesuffix('.meta.json') + '.jsonl'))
+                 for meta in metas)
+        return tuple(subagent for subagent in found if subagent.agent.fork not in self.following)
 
     async def followed(self, subagent: FollowedSubagent) -> None:
         try:
             await subagent.run()
         finally:
-            self.following.discard(subagent.meta_path)
+            del self.following[subagent.agent.fork]
 
     async def take(self, tasks: asyncio.TaskGroup, metas: Iterable[Path]) -> None:
         """Each subagent that works, or whose fork is still unarchived though the subagent
@@ -352,7 +390,7 @@ class SubagentDirectory(ParentSession):
         for subagent in self.subagents(metas):
             if subagent.follows() or await self.comms.bus.when_open(
                     partial(ForkCaller(subagent.agent.fork).unarchived, self.comms)):
-                self.following.add(subagent.meta_path)
+                self.following[subagent.agent.fork] = subagent
                 tasks.create_task(self.followed(subagent))
 
     async def follow(self) -> None:
