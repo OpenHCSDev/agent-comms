@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from objectstate import ObjectStateRegistry, ScopeKey
+from objectstate import ScopeKey
 from python_introspect.choices import declared_annotation_choices
 from python_introspect.jsonable import RegisteredClassChoices, registered_class_from_key
 
@@ -27,11 +27,7 @@ from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings import (
     AgentSettings,
-    AgentSettingsConfig,
-    GlobalAgentSettings,
-    LazyCliInboxSettings,
-    LazyThreadSettings,
-    build_scoped_object_state,
+    setting_groups,
 )
 from agent_comms.registry.agent_settings_store import AgentSettingsStore
 from agent_comms.registry.agent_settings_wire import (
@@ -55,11 +51,11 @@ from agent_comms.registry.thread_settings import (
     CliTransportMode,
     CliWakePolicy,
     ContextEditPolicy,
-    ThreadConfig,
     ThreadSettings,
 )
 from agent_comms.registry.threads import ExternalThread, ForkThread, NativeThread, ServiceThread, SubagentThread
 from agent_comms.registry.thread_status import StoppedThreadStatus
+from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.team.pi_rule_gate import PiThreadGate
 from agent_comms.team.rule_deal import (
     CompactionDealMode,
@@ -68,6 +64,7 @@ from agent_comms.team.rule_deal import (
     OffRuleCheckPolicy,
     RequiredRuleCheckPolicy,
     RuleCheckPolicy,
+    RuleGateSettings,
 )
 from agent_comms.transport.tools.sidebar import (
     CommsAgentSettingsTool,
@@ -123,19 +120,15 @@ def test_four_tier_lazy_inheritance_provenance_cascade_and_reset(tmp_path: Path)
     settings.update_scope(channel_scope, {"rule_gate.mode": "full", "rule_gate.audit": "required"})
     settings.update_scope(
         thread_scope,
-        {
-            "thread.context_edit_policy": "required_each_turn",
-            "thread.model": "cli-inbox",
-        },
+        {"rule_gate.audit": "off", "rule_gate.owner_prompts": 3},
         channel="#comms",
     )
 
     resolved = settings.resolve(thread_scope, channel="#comms")
-    assert resolved.values.thread.model == CliInboxThreadModel()
     assert resolved.values.thread.thinking_level is LowThinkingLevel
-    assert resolved.values.thread.context_edit_policy is ContextEditPolicy.REQUIRED_EACH_TURN
     assert resolved.values.rule_gate.mode is FullDealMode
-    assert resolved.values.rule_gate.audit is RequiredRuleCheckPolicy
+    assert resolved.values.rule_gate.audit is OffRuleCheckPolicy
+    assert resolved.values.rule_gate.owner_prompts == 3
 
     projection = resolved.to_projection()
     assert projection.scope == "project::agent-comms::thread::comms-a"
@@ -153,30 +146,73 @@ def test_four_tier_lazy_inheritance_provenance_cascade_and_reset(tmp_path: Path)
             "rule_gate.audit": "required",
         },
         "project::agent-comms::thread::comms-a": {
-            "thread.context_edit_policy": "required_each_turn",
-            "thread.model": "cli-inbox",
+            "rule_gate.audit": "off",
+            "rule_gate.owner_prompts": 3,
         },
     }
-    assert projection.resolved["thread.model"].source_scope == thread_scope.scope_id
-    assert projection.resolved["thread.model"].authored is True
+    assert projection.resolved["rule_gate.owner_prompts"].source_scope == thread_scope.scope_id
+    assert projection.resolved["rule_gate.owner_prompts"].authored is True
     assert projection.resolved["thread.thinking_level"].source_scope == project_scope.scope_id
     assert projection.resolved["thread.thinking_level"].source_type == "ThreadSettings"
     assert projection.resolved["thread.thinking_level"].authored is False
     assert projection.resolved["rule_gate.mode"].source_scope == channel_scope.scope_id
     assert projection.resolved["rule_gate.mode"].source_type == "RuleGateSettings"
-    assert projection.resolved["rule_gate.owner_prompts"].source_scope == ""
+    assert projection.resolved["rule_gate.required_reads"].source_scope == ""
 
     # Updating global cascades to un-overridden descendants; resetting thread falls back to global.
-    settings.update_scope(global_scope, {"thread.model": "anthropic/claude-opus-4-6"})
-    settings.update_scope(thread_scope, {"thread.model": None}, channel="#comms")
+    settings.update_scope(global_scope, {"rule_gate.owner_prompts": 8})
+    settings.update_scope(thread_scope, {"rule_gate.owner_prompts": None}, channel="#comms")
     after_reset = settings.resolve(thread_scope, channel="#comms")
-    assert after_reset.values.thread.model == DeclaredModel("anthropic/claude-opus-4-6")
-    assert after_reset.to_projection().resolved["thread.model"].source_scope == ""
-    assert after_reset.to_projection().resolved["thread.model"].authored is False
+    assert after_reset.values.rule_gate.owner_prompts == 8
+    assert after_reset.to_projection().resolved["rule_gate.owner_prompts"].source_scope == ""
+    assert after_reset.to_projection().resolved["rule_gate.owner_prompts"].authored is False
 
     # Clearing the last authored override at a scope prunes that scope entry from disk.
     settings.update_scope(project_scope, {"thread.thinking_level": None})
     assert project_scope.scope_id not in AgentSettingsStore.at(tmp_path).read().scopes
+
+
+def test_each_group_is_read_exactly_at_the_scopes_it_declares(tmp_path: Path) -> None:
+    """A group's override at one scope reaches its Core reader, and a write there is accepted,
+    exactly when the group's ``ReadAt`` names that scope. A stored value at any other scope
+    still loads and is never read."""
+    thread_scope = ThreadSettingsScope("proj", "worker")
+    agent_scope = AgentOnlySettingsScope("worker")
+
+    def new_thread_reads(settings: AgentSettings) -> bool:
+        return settings.thread_defaults_for(Path("proj")).thinking_level is LowThinkingLevel
+
+    def rule_gate_reads(settings: AgentSettings) -> bool:
+        return any(
+            settings.apply_rule_gate_overrides(RuleGateSettings(), session, channel="#comms")
+            .owner_prompts == 3
+            for session in (thread_scope, agent_scope)
+        )
+
+    def nothing_reads(settings: AgentSettings) -> bool:
+        settings.resolve(thread_scope, channel="#comms")
+        return False
+
+    readers = {
+        ThreadSettings: ({"thread.thinking_level": "low"}, new_thread_reads),
+        RuleGateSettings: ({"rule_gate.owner_prompts": 3}, rule_gate_reads),
+        CliInboxSettings: ({"cli_inbox.transport": "zmq_tcp"}, nothing_reads),
+    }
+    for group in setting_groups():
+        values, reader = readers[group.concrete_type]
+        for scope in (*thread_scope.ancestry(channel="#comms"), agent_scope):
+            root = tmp_path / f"{group.name}-{scope.scope_id or 'global'}".replace("::", "-")
+            AgentSettingsStore.at(root).update(lambda document: DocumentChange.to(
+                document.with_scope_overrides(scope.scope_id, values)))
+            settings = AgentSettings.at(root)
+            declared = group.read_at.reads(scope)
+            assert reader(settings) is declared, (group.name, scope.label)
+            try:
+                settings.update_scope(scope, values, channel="#comms")
+            except ValueError as refused:
+                assert not declared, refused
+            else:
+                assert declared, (group.name, scope.label)
 
 
 def test_unknown_field_and_invalid_value_fail_loud(tmp_path: Path) -> None:
@@ -198,14 +234,14 @@ def test_thread_rename_and_delete_update_owned_scopes(comms, tmp_path: Path) -> 
 
     settings.update_scope(GlobalSettingsScope(), {"rule_gate.owner_prompts": 8})
     settings.update_scope(ProjectSettingsScope("proj"), {"thread.thinking_level": "low"})
-    settings.update_scope(ThreadSettingsScope("proj", "worker"), {"thread.service_tier": "priority"})
+    settings.update_scope(ThreadSettingsScope("proj", "worker"), {"rule_gate.owner_prompts": 3})
     settings.update_scope(AgentOnlySettingsScope("worker"), {"rule_gate.audit": "required"})
 
     comms.threads.rename_managed_thread(worker.incarnation, "renamed-worker", owner=owner)
     saved = AgentSettingsStore.at(comms.root).read().scopes
     assert "project::proj::thread::worker" not in saved
     assert "agent::worker" not in saved
-    assert saved["project::proj::thread::renamed-worker"] == {"thread.service_tier": "priority"}
+    assert saved["project::proj::thread::renamed-worker"] == {"rule_gate.owner_prompts": 3}
     assert saved["agent::renamed-worker"] == {"rule_gate.audit": "required"}
     assert saved[""] == {"rule_gate.owner_prompts": 8}
     assert saved["project::proj"] == {"thread.thinking_level": "low"}
@@ -334,8 +370,6 @@ def test_thread_subclasses_expose_inherited_config_dataclasses_and_objectstate_l
     tmp_path: Path,
 ) -> None:
     """NativeThread vs ExternalThread (CLI inbox) inherit ThreadConfig and bind cleanly to ObjectState."""
-    assert issubclass(ThreadSettings, ThreadConfig)
-    assert issubclass(CliInboxSettings, ThreadConfig)
     assert NativeThread.config_type is ThreadSettings
     assert ExternalThread.config_type is CliInboxSettings
     assert NativeThread.tab_kind_label == "Native"
@@ -365,70 +399,3 @@ def test_thread_subclasses_expose_inherited_config_dataclasses_and_objectstate_l
     assert cli.thread_config().model == DeclaredModel("anthropic/claude-opus-4-6")
     assert cli.thread_config().wake_policy is CliWakePolicy.IMMEDIATE
     assert cli.thread_config().transport is CliTransportMode.ZMQ_IPC
-
-    ObjectStateRegistry.clear()
-    try:
-        # Atomic ThreadModel values stay leaves in ObjectState (never descending into thread.model.text).
-        global_state = build_scoped_object_state(GlobalSettingsScope())
-        ObjectStateRegistry.register(global_state)
-        assert "thread.model" in global_state.parameters
-        assert "thread.model.text" not in global_state.parameters
-        assert "cli_inbox.wake_policy" in global_state.parameters
-        assert "cli_inbox.transport" in global_state.parameters
-        assert "rule_gate.mode" in global_state.parameters
-
-        # Recursive lazy AgentSettingsConfig holds LazyThreadSettings / LazyCliInboxSettings.
-        lazy_root = AgentSettingsConfig()
-        assert isinstance(lazy_root.thread, LazyThreadSettings)
-        assert isinstance(lazy_root.cli_inbox, LazyCliInboxSettings)
-
-        project_state = build_scoped_object_state(
-            ProjectSettingsScope("agent-comms"),
-            overrides={
-                "thread.thinking_level": "low",
-                "cli_inbox.wake_policy": "coalesced",
-                "cli_inbox.transport": "zmq_tcp",
-            },
-            parent_state=global_state,
-        )
-        ObjectStateRegistry.register(project_state)
-        native_state = build_scoped_object_state(
-            ThreadSettingsScope("agent-comms", "pi-worker"),
-            overrides={"service_tier": "priority"},
-            parent_state=project_state,
-            config_type=NativeThread.config_type,
-        )
-        ObjectStateRegistry.register(native_state)
-        cli_state = build_scoped_object_state(
-            ThreadSettingsScope("agent-comms", "claude-worker"),
-            overrides={"wake_policy": "manual"},
-            parent_state=project_state,
-            config_type=ExternalThread.config_type,
-        )
-        ObjectStateRegistry.register(cli_state)
-        assert native_state.get_current_values()["service_tier"] is ServiceTier.PRIORITY
-        assert native_state.parameters["thinking_level"] is None
-        assert native_state.get_resolved_value("thinking_level") is LowThinkingLevel
-        assert native_state.get_provenance("thinking_level") == (
-            "project::agent-comms",
-            ThreadSettings,
-        )
-        assert cli_state.get_current_values()["wake_policy"] is CliWakePolicy.MANUAL
-        assert cli_state.parameters["transport"] is None
-        assert cli_state.get_resolved_value("transport") is CliTransportMode.ZMQ_TCP
-        assert cli_state.get_provenance("transport") == (
-            "project::agent-comms",
-            CliInboxSettings,
-        )
-    finally:
-        ObjectStateRegistry.clear()
-
-    # CLI inbox settings persist and cascade through AgentSettingsStore like thread/rule_gate.
-    settings = AgentSettings.at(tmp_path)
-    settings.update_scope(
-        ProjectSettingsScope("agent-comms"),
-        {"cli_inbox.wake_policy": "coalesced", "cli_inbox.transport": "zmq_tcp"},
-    )
-    resolved = settings.resolve(ThreadSettingsScope("agent-comms", "claude-worker"))
-    assert resolved.values.cli_inbox.wake_policy is CliWakePolicy.COALESCED
-    assert resolved.values.cli_inbox.transport is CliTransportMode.ZMQ_TCP

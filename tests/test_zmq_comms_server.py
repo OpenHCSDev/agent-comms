@@ -125,7 +125,7 @@ def test_zmq_comms_server_unified_cli_core_access_and_live_events(
 
         # 4. The socket names its caller but proves nothing, so a CLI's call runs as its own
         # thread: an owner-only edit is refused, and a read sees what the owner set.
-        settings = {"cli_inbox.transport": cli_mode.value, "thread.thinking_level": "low"}
+        settings = {"rule_gate.audit": "required", "thread.thinking_level": "low"}
         with pytest.raises(RuntimeError, match="human"):
             client.call(CommsSetAgentSettingsTool(scope="project::agent-comms", values=settings))
         ServedRequest.serving(
@@ -137,7 +137,7 @@ def test_zmq_comms_server_unified_cli_core_access_and_live_events(
         )
         assert isinstance(read_back, ScopedSettingsProjection)
         assert read_back.resolved["thread.thinking_level"].value == "low"
-        assert read_back.resolved["cli_inbox.transport"].value == cli_mode.value
+        assert read_back.resolved["rule_gate.audit"].value == "required"
 
         # 5. Detach clears connected CLI and emits CliDetachedEvent.
         detached = client.detach_cli("claude-cli-1", pid=4242)
