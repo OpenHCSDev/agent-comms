@@ -24,8 +24,8 @@ d7ad93bcb341424fa79014ce2fec4226326cfab1e8d5fee27c1859138e120161  dist/core/sdk.
 e48d660f42e0fdc6c8b2d1b30c28a6cc85dea716b0a8efeb1419bf302ad2df00  dist/core/native-proof-journal.js
 aee0d85af99dc5736fae2953c30b72bf5c613e7d9560815f48424253251f4374  dist/core/native-proof-schema.js
 aae7f609bfa65d29ed16e311456921a88221622e08cf6a1f5c7aab8e58bd69e6  node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js
-cf039098a3da1c39870f919521ba8a511ed4e116568b3d7ccb39ff0362126b41  agent-comms-extensions/global-agent-comms/index.mjs
-b79e859b845b55cb810de3ef1d6c2f3068ab3281ceb5aa2191e9009fca809b9b  dist/agent-comms-imports.json
+1170996ffab66a36054fb7d7406152bd20c3742efb89fdceadc5e8249e97a7f7  agent-comms-extensions/global-agent-comms/index.mjs
+4f43ded3961d3ccb0d7db9d50f659702c80e2d21a59b174dc2fc340fcc586ae3  dist/agent-comms-imports.json
 74f980659f8bb5e015c1ee23744af6b4a360e24daaaeead635fb60da6b40ad71  node_modules/@earendil-works/pi-ai/dist/utils/agent-comms-request-observation.js
 9c35402030c74a4c5b884a7f9087c19c21b8c6981d64d7e541390d3ef450646d  node_modules/@earendil-works/pi-ai/dist/utils/agent-comms-request-observation.d.ts
 e87b99fc294377e78a6bc6019a6b21816d9ba27012f109fb2626105e0c3f1ceb  node_modules/@earendil-works/pi-ai/dist/utils/provider-retry.js
@@ -56,5 +56,5 @@ d64e8c05c7932d377034820b1db0df45612afe64885c0765f8f348a12e1bc955  dist/core/skil
 8e8276bbabcd898136d431345611928626fad6b6f03ac572f1d8506e6ece326f  dist/core/system-prompt.d.ts
 0391543cf703a93a0163b37b3ccebe53e0f12bff6f6162b86d56fb017fe49011  dist/core/system-prompt.js
 # agent-comms-native-stock-v1 @earendil-works/pi-coding-agent@0.85.1
-# agent-comms-native-tree-v1 2bc5a80a859c640a312abfc7255894db9c9125cbebc5dea0a86265290cc1b6c8
-# agent-comms-native-inputs-v1 ff12fe4a55a784e8cd7df9d03e9aac35e84fe5f77712c6aff684a6a9023aff37
+# agent-comms-native-tree-v1 130c998b682b2b35d878a05d8bf293c697af96929d07f3195b88a796a99f9021
+# agent-comms-native-inputs-v1 515702ec2f783e3e957f14de508f839437d414806a6da0eee6a63fd4ad58d29f

@@ -30,11 +30,22 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transcript.transcript_events import (
     AssistantTranscript,
     ThinkingTranscript,
+    ToolStartTranscript,
+    TranscriptEvent,
 )
 
 _DRAFT_FLUSH_INTERVAL_SECONDS = 0.25
 _JSON_DICT: TypeAdapter[dict[str, JsonValue]] = TypeAdapter(dict[str, JsonValue])
 _JSON_VALUE: TypeAdapter[JsonValue] = TypeAdapter(JsonValue)
+
+
+@dataclass(frozen=True)
+class _PendingToolCall:
+    """In-flight ACP tool call held as a live draft until its completion arrives."""
+
+    item_id: NativeItemId
+    call: ToolCall
+    start: ToolStartTranscript
 
 
 def _tool_arguments(raw_input: object) -> dict[str, JsonValue]:
@@ -128,7 +139,7 @@ class ExternalTurnTranscriptSink(TurnTranscriptSink):
     _thinking: _StreamedTextBuffer = _IDLE_BUFFER
     _reply: _StreamedTextBuffer = _IDLE_BUFFER
     _last_draft_at: float = 0.0
-    _tool_calls: dict[ToolCallId, ToolCall] = field(default_factory=dict)
+    _tool_calls: dict[ToolCallId, _PendingToolCall] = field(default_factory=dict)
 
     @classmethod
     def for_turn(
@@ -178,10 +189,10 @@ class ExternalTurnTranscriptSink(TurnTranscriptSink):
             ToolCall(id=event.id, name=event.name, arguments=arguments),
             arguments,
         )
-        self._tool_calls[event.id] = call
-        item_id = NativeItemId(f"acp-tool-start-{event.id}")
+        item_id = NativeItemId(f"acp-tool-{event.id}")
         start_event = call.started(item_id, time.time())
-        self.transcript.finish(
+        self._tool_calls[event.id] = _PendingToolCall(item_id, call, start_event)
+        self.transcript.draft(
             turn_id=self.turn_id,
             item_id=item_id,
             events=(start_event,),
@@ -190,17 +201,30 @@ class ExternalTurnTranscriptSink(TurnTranscriptSink):
     def _record_tool_end(self, event: events.ToolEnd) -> None:
         self._flush_thinking()
         self._ensure_opened()
-        call = self._tool_calls.pop(
-            event.id,
-            ToolCall(id=event.id, name=event.name, arguments={}),
-        )
-        item_id = NativeItemId(f"acp-tool-end-{event.id}")
-        end_event = call.ended(event.output or "", event.ok, item_id, time.time())
+        now = time.time()
+        if event.id in self._tool_calls:
+            pending = self._tool_calls.pop(event.id)
+            item_id = pending.item_id
+            committed: tuple[TranscriptEvent, ...] = (
+                pending.start,
+                pending.call.ended(event.output or "", event.ok, item_id, now),
+            )
+        else:
+            item_id = NativeItemId(f"acp-tool-{event.id}")
+            call = ToolCall(id=event.id, name=event.name, arguments={})
+            committed = (call.ended(event.output or "", event.ok, item_id, now),)
         self.transcript.finish(
             turn_id=self.turn_id,
             item_id=item_id,
-            events=(end_event,),
+            events=committed,
         )
+        if self._tool_calls:
+            remaining = next(iter(self._tool_calls.values()))
+            self.transcript.draft(
+                turn_id=self.turn_id,
+                item_id=remaining.item_id,
+                events=(remaining.start,),
+            )
 
     async def on_thinking(self, text: str) -> None:
         if not text:
@@ -282,6 +306,7 @@ class ExternalTurnTranscriptSink(TurnTranscriptSink):
             )
         )
         self._last_draft_at = 0.0
+        self._tool_calls.clear()
         if self._opened:
             self.transcript.finish_replies(self.turn_id)
             self.transcript.end_turn()
@@ -290,6 +315,7 @@ class ExternalTurnTranscriptSink(TurnTranscriptSink):
         self._flush_thinking()
         self._reply = _IDLE_BUFFER
         self._last_draft_at = 0.0
+        self._tool_calls.clear()
         if self._opened:
             self.transcript.finish_replies(self.turn_id)
             self.transcript.end_turn()

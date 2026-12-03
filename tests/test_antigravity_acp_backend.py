@@ -1631,3 +1631,66 @@ def test_a_quota_banner_ends_the_turn_as_a_failure_not_a_reply(text: str, ok: bo
     assert done.ok is ok
     assert isinstance(done.failure, ModelRequestFailed) is (not ok)
     assert any(isinstance(event, events.Error) for event in ending) is (not ok)
+
+
+@pytest.mark.asyncio
+async def test_external_turn_transcript_sink_commits_tool_start_and_end_as_one_item(
+    tmp_path: Path, comms
+) -> None:
+    """An ACP tool call must live in the draft while running and commit (start, end)
+    together in one ExternalTranscript item on completion so pages never split a round
+    or leave finished calls stuck as running."""
+    from agent_comms.execution.antigravity_transcript import ExternalTurnTranscriptSink
+    from agent_comms.execution.transcript_sources import ExternalTranscript
+    from agent_comms.nominal.field_codec import ToolCallId, TurnId
+    from agent_comms.transcript.transcript_drafts import NoDraft
+    from agent_comms.transcript.transcript_events import ToolEndTranscript, ToolStartTranscript
+
+    thread = comms.registry.declare(
+        NativeThread("agy-tool-lifecycle", frozenset(), Checkout(tmp_path))
+    )
+    root = comms.root
+    sink = ExternalTurnTranscriptSink.for_turn(
+        root, thread.incarnation, TurnId("turn-1"), ()
+    )
+    ext = ExternalTranscript(root, thread.incarnation)
+
+    call_a = ToolCallId("call-a")
+    call_b = ToolCallId("call-b")
+    await sink.on_tool_start(
+        events.ToolStart(id=call_a, name="run_command", title="Run echo a", args={"CommandLine": "echo a"})
+    )
+    with ext.reading() as reader:
+        assert list(reader.forward(0, reader.cut().offset)) == []
+        draft = reader.current_draft(root, thread.incarnation)
+        assert [type(ev) for ev in draft.events] == [ToolStartTranscript]
+        assert draft.events[0].tool_call_id == call_a
+
+    # Start a second parallel tool before the first finishes.
+    await sink.on_tool_start(
+        events.ToolStart(id=call_b, name="read_file", title="Read x.py", args={"Path": "/tmp/x.py"})
+    )
+    await sink.on_tool_end(events.ToolEnd(id=call_a, name="run_command", ok=True, output="a\n"))
+
+    with ext.reading() as reader:
+        records = list(reader.forward(0, reader.cut().offset))
+        assert len(records) == 1
+        assert [type(ev) for ev in records[0].events] == [ToolStartTranscript, ToolEndTranscript]
+        assert records[0].events[0].tool_call_id == call_a
+        assert records[0].events[1].tool_call_id == call_a
+        # Parallel call_b stays live in the draft while still running.
+        draft = reader.current_draft(root, thread.incarnation)
+        assert [type(ev) for ev in draft.events] == [ToolStartTranscript]
+        assert draft.events[0].tool_call_id == call_b
+
+    await sink.on_tool_end(events.ToolEnd(id=call_b, name="read_file", ok=True, output="x = 1"))
+    sink.on_finish(())
+
+    with ext.reading() as reader:
+        records = list(reader.forward(0, reader.cut().offset))
+        assert len(records) == 2
+        assert [type(ev) for ev in records[1].events] == [ToolStartTranscript, ToolEndTranscript]
+        assert records[1].events[0].tool_call_id == call_b
+        assert records[1].events[1].tool_call_id == call_b
+        assert reader.current_draft(root, thread.incarnation) == NoDraft()
+
