@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import time
 from collections.abc import AsyncIterator, Iterable, Iterator
 from contextlib import aclosing
 from dataclasses import dataclass, field
@@ -34,8 +35,9 @@ from agent_comms.cli_bridges.runtime_updates import MessagingOutput, RuntimeUpda
 from agent_comms.cli_bridges.shared import PassedOnFrame
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_phase import ModelWaitPhase
-from agent_comms.messaging.watched import Watched
+from agent_comms.messaging.watched import ChangeSignal, Watched
 from agent_comms.nominal.field_codec import TimestampText
+from agent_comms.registry.thread_status import HeartbeatThreadStatus
 from agent_comms.storage.native_changes import ChangeSource, FileSource, SourceChanges, WrittenFilesSource
 from agent_comms.transcript.transcript_publication import PublishesToBus
 from agent_comms.transport.tool_caller import ForkCaller
@@ -132,8 +134,12 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
     the fork's, and its fork archived once Claude Code reports it stopped."""
 
     source: Path
+    renewed: tuple[float, int] = (-math.inf, -1)
+    """When this follower last renewed its fork's presence, and its transcript's size then."""
 
     output_type: ClassVar[type[ThreadOutput]] = SubagentOutput
+    RENEWAL: ClassVar[float] = HeartbeatThreadStatus.max_age / 2
+    """How long the fork goes without its presence renewed: half the heartbeat's lifetime."""
 
     @property
     def agent(self) -> SubagentId:
@@ -188,7 +194,38 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
         the session keeps an unfinished meta, and a notice or its transcript stops it."""
         meta = self.meta()
         return self.session_notices.latest_since(self.agent, self.last_written()).working(
-            meta.finished, self.owes)
+            meta.finished, self.owes, self.live)
+
+    def live(self) -> bool:
+        """Whether its fork's presence is current, as Core keeps every presence: a heartbeat
+        that lapses after HeartbeatThreadStatus.max_age of silence. A fork not yet declared has
+        only its transcript's last write to be seen by."""
+        snapshot = self.comms.registry.snapshot()
+        if self.agent.fork in snapshot.threads:
+            return snapshot.status(self.agent.fork).is_running()
+        return HeartbeatThreadStatus().when_seen(self.last_written()).is_running()
+
+    async def next_change(self, changes: AsyncIterator[ChangeSignal], signal: ChangeSignal) -> None:
+        """The next write to its transcript, its meta or the session's, or, failing one within
+        RENEWAL, a wake to judge it again. A write to its transcript, or a call it still owes
+        (a long one writes nothing), renews its fork's presence; a subagent that only waits on
+        background work of its own writes nothing and owes nothing, so its presence lapses after
+        the silence that lapses any heartbeat."""
+        wake = asyncio.get_running_loop().call_later(self.RENEWAL, signal.wake)
+        try:
+            await anext(changes)
+        finally:
+            wake.cancel()
+        at, size = self.renewed
+        if time.time() - at >= self.RENEWAL and (
+                self.source.stat().st_size != size or await asyncio.to_thread(self.owes)):
+            await self.renew()
+
+    async def renew(self) -> None:
+        size = self.source.stat().st_size
+        await self.once_available('Subagent presence', partial(
+            self.comms.bus.when_open, partial(self.comms.registry.heartbeat, self.agent.fork)))
+        self.renewed = (time.time(), size)
 
     def record_updates(self, record: ClaudeRecord, state: ClaudeSession, offset: int,
                        raw: bytes) -> Iterator[RuntimeUpdate]:
@@ -214,9 +251,14 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, PublishesToBus):
         return ()
 
     async def run(self) -> None:
+        """Start the fork if the subagent works, follow its transcript while it works, then
+        record its answer and archive its fork. A fork followed only to be retired (its
+        presence lapsed) is not started again."""
         fork = ForkCaller(self.agent.fork)
-        await self.once_available('Subagent start', partial(
-            self.comms.bus.when_open, partial(fork.started, self.comms, self.parent, ModelWaitPhase())))
+        if await asyncio.to_thread(self.follows):
+            await self.once_available('Subagent start', partial(
+                self.comms.bus.when_open, partial(fork.started, self.comms, self.parent, ModelWaitPhase())))
+            self.renewed = (time.time(), self.source.stat().st_size)
         await self.publish_transcript()
         await self.once_available('Subagent answer', partial(
             self.comms.bus.when_open, partial(fork.answered, self.comms)))
@@ -274,12 +316,13 @@ class SubagentDirectory(ParentSession):
             self.following.discard(subagent.meta_path)
 
     async def take(self, tasks: asyncio.TaskGroup, metas: Iterable[Path]) -> None:
-        """Each subagent that works, or whose fork still works though the subagent stopped
-        while nothing followed it (a bridge restarted, or a hook joined it), is followed: its
-        transcript is read up to its end, its answer recorded and its fork archived."""
+        """Each subagent that works, or whose fork is still unarchived though the subagent
+        stopped while nothing followed it (a bridge restarted, a hook joined it, or its
+        presence lapsed while it waited), is followed: its transcript is read up to its end,
+        its answer recorded and its fork archived."""
         for subagent in self.subagents(metas):
             if subagent.follows() or await self.comms.bus.when_open(
-                    partial(ForkCaller(subagent.agent.fork).working, self.comms)):
+                    partial(ForkCaller(subagent.agent.fork).unarchived, self.comms)):
                 self.following.add(subagent.meta_path)
                 tasks.create_task(self.followed(subagent))
 

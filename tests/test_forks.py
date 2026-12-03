@@ -24,7 +24,7 @@ from source_revision_fixture import SourceRepository
 from team_heartbeat_fixture import ObservedHeartbeat, capture_frame
 
 from agent_comms.cli_bridges.claude import ClaudeBridge
-from agent_comms.cli_bridges.claude_subagents import SubagentDirectory
+from agent_comms.cli_bridges.claude_subagents import FollowedSubagent, SubagentDirectory
 from agent_comms.cli_bridges.shared import Serve
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.turn_phase import ModelWaitPhase
@@ -104,7 +104,7 @@ from agent_comms.registry.thread_identity import (
     RecordedThreadIncarnation,
 )
 from agent_comms.registry.thread_model import DeclaredModel
-from agent_comms.registry.thread_status import ArchivedThreadStatus, StoppedThreadStatus
+from agent_comms.registry.thread_status import ArchivedThreadStatus, HeartbeatThreadStatus, StoppedThreadStatus
 from agent_comms.registry.thread_text import ForkedParent, SubagentRole
 from agent_comms.registry.threads import ExternalThread, ForkThread, NativeThread
 from agent_comms.storage.maintenance_barrier import (
@@ -1278,6 +1278,11 @@ def session_stop_notice(agent: str, status: str, note: str = STOPPED_NOTE, *, af
          "origin": {"kind": "task-notification", "producer": "session-task"}}) + "\n"
 
 
+def recently() -> str:
+    """A record's time a moment ago, as a subagent writing now would stamp it."""
+    return datetime.fromtimestamp(time.time() - 0.5, UTC).isoformat().replace("+00:00", "Z")
+
+
 async def until(condition) -> None:
     async with asyncio.timeout(20):
         while not await asyncio.to_thread(condition):
@@ -1481,7 +1486,7 @@ def test_a_subagent_waiting_on_its_own_background_work_works_until_a_notice_says
     subagents = session.with_suffix("") / "subagents"
     subagents.mkdir(parents=True)
     (subagents / "agent-c2.jsonl").write_text(
-        subagent_task("c2", "Run the suites.") + subagent_answer("c2", "2026-12-02T01:00:03Z",
+        subagent_task("c2", "Run the suites.") + subagent_answer("c2", recently(),
                                                              "The suites run; I'll read them."))
     # As Claude Code does it: the notice, then the meta written finished just after it.
     session.write_text(session_stop_notice("c2", "completed", WAITING_NOTE, after=0))
@@ -1546,6 +1551,42 @@ def presented(comms: Comms, name: str) -> ThreadPresentation:
     view, = ThreadView.roster(comms.registry.snapshot(), comms.agents, comms.goals,
                               DEFAULT_ROSTER, names=(name,))
     return view.presentation
+
+
+def test_a_waiting_subagent_whose_presence_lapses_leaves_its_parent_ready_and_is_archived(
+        subagent_bridge, tmp_path, monkeypatch):
+    """A subagent waiting on background work of its own may never get a later notice. Its fork
+    works while its presence is current; once the presence lapses, as any heartbeat's does, the
+    parent reads ready, as its channel lists it, and the fork is archived."""
+    monkeypatch.setattr(HeartbeatThreadStatus, "max_age", 1.0)
+    monkeypatch.setattr(FollowedSubagent, "RENEWAL", 0.5)
+    comms = subagent_bridge.comms
+    session = tmp_path / "colleague-session.jsonl"
+    subagents = session.with_suffix("") / "subagents"
+    subagents.mkdir(parents=True)
+    (subagents / "agent-c4.jsonl").write_text(subagent_task("c4", "Run the suites.") + subagent_answer(
+        "c4", recently(), "The suites run; here is my report."))
+    session.write_text(session_stop_notice("c4", "completed", WAITING_NOTE, after=0))
+    (subagents / "agent-c4.meta.json").write_text(subagent_meta(finished=True))
+    with comms.registry.external_process("colleague", ProcessIdentity.current()):
+        ForkCaller("claude-c4").started(comms, "colleague", ModelWaitPhase())
+        assert presented(comms, "colleague").status.is_working()
+        time.sleep(1.2)
+        assert presented(comms, "colleague").summary == "Ready"
+        assert not comms.registry.status("claude-c4").is_archived()
+
+        async def scenario() -> None:
+            follow = asyncio.create_task(
+                SubagentDirectory.of_session(comms, "colleague", session).follow())
+            try:
+                await until(lambda: isinstance(comms.registry.status("claude-c4"), ArchivedThreadStatus))
+            finally:
+                follow.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await follow
+
+        asyncio.run(scenario())
+        assert presented(comms, "colleague").summary == "Ready"
 
 
 def test_a_parent_works_while_its_fork_works_and_is_ready_once_it_answers(fork_bus):

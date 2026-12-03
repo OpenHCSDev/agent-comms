@@ -306,6 +306,10 @@ class ForkCaller(ActsForTeam, SubagentCaller):
             self.join(comms, parent)
         comms.agents.enter_phase(self.name, phase)
 
+    def unarchived(self, comms: BusContext) -> bool:
+        """Whether the fork is declared and not yet archived, live or lapsed."""
+        return self.name in comms.registry and not comms.registry.status(self.name).is_archived()
+
     def working(self, comms: BusContext) -> bool:
         """Whether the fork is declared and not yet archived."""
         return self.name in comms.registry and not comms.registry.status(self.name).is_vacant()

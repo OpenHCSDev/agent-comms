@@ -225,10 +225,11 @@ class RegistryPresence[StatusMap: Mapping[str, ThreadStatus]](
                 if status.may_be_active())
 
     def working_forks(self) -> dict[str, tuple[str, ...]]:
-        """Each parent's forks still working inside its turns. A fork is archived when it ends,
-        so the live presences hold every working one."""
+        """Each parent's forks working inside its turns: those whose presence is live, as every
+        roster and channel listing reads it. An unarchived fork whose presence lapsed works no
+        more."""
         working: dict[str, tuple[str, ...]] = {}
-        for thread in self.active_candidates():
+        for thread in self.active_threads(self.active_candidates()):
             for fork in thread.forks():
                 working[fork.teammate()] = (*working.get(fork.teammate(), ()), fork.name)
         return working
