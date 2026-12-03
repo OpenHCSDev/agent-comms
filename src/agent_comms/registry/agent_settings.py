@@ -36,7 +36,7 @@ from python_introspect import FieldLabel
 from python_introspect.validation import validate_annotated_dataclass
 
 from agent_comms.installer.cli_model_settings import ReasoningPreference
-from agent_comms.installer.harness_install import Harness, InstalledHarness
+from agent_comms.installer.harness_install import InstalledHarness
 from agent_comms.nominal.field_codec import FieldCodec, FieldPlan, ValueDirective
 from agent_comms.registry.agent_settings_store import AgentSettingsStore
 from agent_comms.registry.agent_settings_wire import (
@@ -117,7 +117,7 @@ GlobalAgentSettings = make_dataclass(
          Annotated[harness.settings, FieldLabel(f"{harness.title} models"),
                    ReadAt((GlobalSettingsScope, ProjectSettingsScope, ThreadSettingsScope))],
          field(default_factory=harness.settings))
-        for harness in Harness.members_with(InstalledHarness)
+        for harness in InstalledHarness.members_with(InstalledHarness)
     ],
     bases=(DeclaredAgentSettings,),
     frozen=True,
@@ -140,7 +140,7 @@ LazyCliInboxSettings = _lazy_config_class(CliInboxSettings)
 LazyRuleGateSettings = _lazy_config_class(RuleGateSettings)
 # Each harness's settings class and every configuration class it inherits.
 for _settings in dict.fromkeys(
-    base for harness in Harness.members_with(InstalledHarness)
+    base for harness in InstalledHarness.members_with(InstalledHarness)
     for base in harness.settings.__mro__ if is_dataclass(base)
 ):
     _lazy_config_class(_settings)

@@ -25,7 +25,7 @@ from agent_comms.execution.pi_vocabulary import (
     ThinkingLevelField,
 )
 from agent_comms.installer.cli_model_settings import ReasoningPreference
-from agent_comms.installer.harness_install import Harness, InstalledHarness
+from agent_comms.installer.harness_install import InstalledHarness
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings import (
@@ -215,7 +215,7 @@ def test_each_group_is_read_exactly_at_the_scopes_it_declares(comms, tmp_path: P
                               catalogue_reads(ReasoningPreference, "reasoning", LowThinkingLevel)),
         **{harness.settings: ({f"{harness.declared_name}.preferred_model": "picked"},
                               catalogue_reads(harness.settings, "preferred_model", "picked"))
-           for harness in Harness.members_with(InstalledHarness)},
+           for harness in InstalledHarness.members_with(InstalledHarness)},
     }
     for group in setting_groups():
         values, reader = readers[group.concrete_type]

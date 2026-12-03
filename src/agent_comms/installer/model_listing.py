@@ -21,7 +21,7 @@ from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import ClassVar, Self
+from typing import ClassVar, Literal, Self
 
 from pydantic import ConfigDict, Field, JsonValue, ValidationError
 
@@ -373,6 +373,50 @@ class ClaudeInitializeWire(AcpWireModel):
     models: list[ClaudeModelWire] = Field(default_factory=list)
 
 
+class ClaudeInitializeRequestWire(AcpWireModel):
+    subtype: Literal["initialize"] = "initialize"
+
+
+class ClaudeControlRequestWire(AcpWireModel):
+    """The one control request a listing sends: ``initialize``, which no user message follows."""
+
+    type: Literal["control_request"] = "control_request"
+    request_id: str = "models"
+    request: ClaudeInitializeRequestWire = Field(default_factory=ClaudeInitializeRequestWire)
+
+
+class ClaudeInitializedWire(AcpWireModel):
+    """A successful answer; an error answer does not decode, and says why."""
+
+    subtype: Literal["success"]
+    response: ClaudeInitializeWire
+
+
+class ClaudeControlResponseWire(AcpWireModel):
+    response: ClaudeInitializedWire
+
+
+class JsonRpcFaultWire(AcpWireModel):
+    message: str = ""
+
+
+class JsonRpcResultWire(AcpWireModel):
+    result: dict[str, JsonValue]
+
+    def returned(self, method: str) -> dict[str, JsonValue]:
+        return self.result
+
+
+class JsonRpcErrorWire(AcpWireModel):
+    error: JsonRpcFaultWire
+
+    def returned(self, method: str) -> dict[str, JsonValue]:
+        raise ModelListingFailed(f"{method} failed: {self.error.message}")
+
+
+JSON_RPC_ANSWER = WireModel.adapter(JsonRpcErrorWire | JsonRpcResultWire)
+
+
 # ---- The child process a listing asks ----
 
 
@@ -442,12 +486,13 @@ class JsonRpcChild(ChildLines):
     async def call(self, method: str, params: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
         request = next(self.ids)
         await self.send({"jsonrpc": "2.0", "id": request, "method": method, "params": dict(params)})
-        answer = await self.answer("id", request)
-        error = answer.get("error")
-        if isinstance(error, dict):
-            raise ModelListingFailed(f"{method} failed: {error.get('message', error)}")
-        result = answer.get("result")
-        return result if isinstance(result, dict) else {}
+        try:
+            answer = JSON_RPC_ANSWER.validate_python(await self.answer("id", request))
+        except ValidationError as error:
+            raise ModelListingFailed(
+                f"answered {method} in a shape Core cannot read: {error}"
+            ) from error
+        return answer.returned(method)
 
     async def notify(self, method: str, params: Mapping[str, JsonValue]) -> None:
         await self.send({"jsonrpc": "2.0", "method": method, "params": dict(params)})
@@ -571,25 +616,14 @@ class ClaudeCodeModelListing(ModelListingMechanism):
     async def reported_models(
         cls, models: NativeModels, worktree: Path
     ) -> tuple[CatalogModel, ...]:
+        request = ClaudeControlRequestWire()
         async with ChildLines.started(
             (cls.executable, *cls.listing_arguments), worktree, cls.listing_timeout
         ) as claude:
-            await claude.send(
-                {
-                    "type": "control_request",
-                    "request_id": "models",
-                    "request": {"subtype": "initialize"},
-                }
-            )
-            while True:
-                frame = await claude.answer("type", "control_response")
-                response = frame.get("response")
-                if isinstance(response, dict) and response.get("request_id") == "models":
-                    break
-        if response.get("subtype") != "success":
-            raise ModelListingFailed(f"initialize failed: {response.get('error', response)}")
-        answer = response.get("response")
-        initialized = cls.decoded(ClaudeInitializeWire, answer if isinstance(answer, dict) else {})
+            await claude.send(request.model_dump(mode="json", by_alias=True))
+            # The only control request in flight is this one, so the first answer is its.
+            frame = await claude.answer("type", "control_response")
+        initialized = cls.decoded(ClaudeControlResponseWire, frame).response.response
         return tuple(
             cls.catalog_model(model.value, model.display_name or model.value, model.description, ())
             for model in initialized.models

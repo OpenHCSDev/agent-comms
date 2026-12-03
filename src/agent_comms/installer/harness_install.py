@@ -292,7 +292,7 @@ class NativeProviderHarness(InstalledHarness):
 
     @classmethod
     def installed_members(cls) -> tuple[type[NativeProviderHarness], ...]:
-        return tuple(member for member in Harness.members_with(cls) if member.installed())
+        return tuple(member for member in cls.members_with(cls) if member.installed())
 
     @classmethod
     def catalog_model(cls, model: CliModelId, name: str, description: str,
