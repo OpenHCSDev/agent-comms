@@ -9,7 +9,7 @@ from agent_comms.cli_bridges import (
     hook_requests,  # Register the resident event declarations before serving the socket.
 )
 from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorRoute
-from agent_comms.cli_bridges.claude_subagents import SubagentDirectory
+from agent_comms.cli_bridges.claude_subagents import FollowedSubagent, SubagentDirectory
 from agent_comms.cli_bridges.claude_transcript import FollowsClaudeTranscript, RunningClaude
 from agent_comms.cli_bridges.goal_semantics import ClaudeGoalHarness
 from agent_comms.cli_bridges.history import ClaudeHistory
@@ -54,6 +54,9 @@ class ClaudeBridge(FollowsClaudeTranscript, ClaudeHistory, LineMonitorBridge, Cl
     @cached_property
     def subagents(self) -> SubagentDirectory:
         return SubagentDirectory.of_session(self, self.transcript_source())
+
+    def resumable_idle(self, agent_type: str) -> tuple[FollowedSubagent, ...]:
+        return self.subagents.resumable_idle(agent_type)
 
     def fork_route(self, fork: str) -> MonitorRoute:
         """The route of the subagent ``fork`` while this bridge follows it."""

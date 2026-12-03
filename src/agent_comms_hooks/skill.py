@@ -355,12 +355,10 @@ class DeckStart(DealtDeck):
     def compaction(self) -> CompactionDeal:
         """The compaction, timed by the newest compact boundary in the transcript."""
         transcript = Path(self.transcript_path)
-        lines = ClaudeJsonLines()
         with transcript.open("rb") as stream:
-            for offset, raw in lines.reverse_lines(stream, transcript.stat().st_size):
-                for moment in lines.decode_line(raw, offset).compacted_at():
-                    return CompactedDeal(
-                        datetime.fromtimestamp(moment).astimezone().isoformat(timespec="seconds"))
+            for moment in ClaudeJsonLines().last_compaction(stream, transcript.stat().st_size):
+                return CompactedDeal(
+                    datetime.fromtimestamp(moment).astimezone().isoformat(timespec="seconds"))
         return UnstampedCompactionDeal()
 
     def prompts(self) -> tuple[str, ...]:

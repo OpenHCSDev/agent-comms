@@ -3,11 +3,15 @@
 import json
 import subprocess
 import sys
+from importlib.metadata import entry_points
 from pathlib import Path
 
 import pytest
 
-from agent_comms_hooks.hook_switch import HooksVerb, StartVerb, StopVerb
+from agent_comms.installer.harness_install import ClaudeCodeHarness
+from agent_comms_hooks.hook_switch import FamilyStop, HooksVerb, StartVerb, StopVerb
+from agent_comms_hooks.read_gate import ReadGateProgram
+from agent_comms_hooks.reread import ReminderProgram
 from agent_comms_hooks.shell_commands import EmergencyHookStop
 
 GATE = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "rule_gate.py"
@@ -101,3 +105,27 @@ def test_the_verbs_parse_from_the_command_the_gate_passes():
     stop = HooksVerb.parse(["stop", "--from", "a", "--why", "b"])
     assert isinstance(stop, StopVerb) and stop.sender == "a" and stop.why == "b"
     assert isinstance(HooksVerb.parse(["start"]), StartVerb)
+
+
+def installed_programs(home: Path) -> set[str]:
+    """The hook commands Claude Code would run on this host."""
+    hooks = settings(home).get("hooks", {})
+    return {hook["command"] for entries in hooks.values()
+            for entry in entries for hook in entry["hooks"]}
+
+
+def test_stopping_only_the_gate_keeps_every_other_hook_running_until_start(tmp_path, monkeypatch):
+    harness = ClaudeCodeHarness(tmp_path)
+    harness.configure()
+    every = installed_programs(tmp_path)
+    scripts = entry_points(group="console_scripts")
+    gate = {ClaudeCodeHarness.command(program, scripts)
+            for program in (ReadGateProgram, ReminderProgram)}
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
+    StopVerb(sender="a", why="the re-deal loops", scope=FamilyStop("gate")).run(tmp_path)
+    assert installed_programs(tmp_path) == every - gate
+    assert HooksVerb.setting not in settings(tmp_path)
+    harness.configure()  # an install keeps the gate off
+    assert installed_programs(tmp_path) == every - gate
+    StartVerb().run(tmp_path)
+    assert installed_programs(tmp_path) == every
