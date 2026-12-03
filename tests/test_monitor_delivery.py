@@ -968,8 +968,6 @@ def test_foreign_task_notifications_are_named_and_one_without_an_event_is_foreig
     assert isinstance(unended.message.content[0].text,ForeignTaskNotification)
     assert isinstance(ClaudeMonitorFrame.decode_line('ordinary unrelated monitor event'),ForeignMonitorFrame)
     assert isinstance(ClaudeMonitorFrame.decode_line('"Comms in · old format...(truncated)'),ForeignMonitorFrame)
-    newer = ClaudeMonitorFrame.decode_line('{"protocol":"agent-comms-monitor","type":"newer-kind","notice":"x"}')
-    assert newer.observed_frames() == ()
 
 
 def test_a_monitor_frame_of_a_kind_this_runtime_does_not_declare_is_foreign_not_fatal():

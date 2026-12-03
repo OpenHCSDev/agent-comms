@@ -1724,12 +1724,6 @@ WireReference = InstanceOf[
 
 class MonitorFrame(TaggedWire, affix=""):
     """Our line protocol inside the harness's task-notification envelope."""
-
-    @classmethod
-    def undeclared_tag(cls, tag: str) -> str:
-        """A bridge from a newer runtime may write a kind this one does not declare, into a
-        transcript this one reads: it reads as nothing of ours instead of stopping the reader."""
-        return UnreadMonitorFrame.tag()
     async def confirm(
         self, bridge: TranscriptConfirmsDelivery, record: ObservedMonitor,
     ) -> tuple[MessageReference, ...]:
@@ -1917,14 +1911,6 @@ class MonitorPart(MonitorFrame, declared_name='part'):
         for delivery in await bridge.attempts(self.id):
             references.extend(await delivery.monitor.confirm(bridge, delivery, self, record))
         return tuple(references)
-
-
-class UnreadMonitorFrame(MonitorProtocolFrame, declared_name='__undeclared__'):
-    """A protocol line whose kind this runtime does not declare. It shows no message and
-    confirms nothing, so the frames around it still confirm."""
-
-    def observed_frames(self) -> tuple[MonitorFrame, ...]:
-        return ()
 
 
 class ForeignMonitorFrame(MonitorFrame, declared_name='foreign'):
