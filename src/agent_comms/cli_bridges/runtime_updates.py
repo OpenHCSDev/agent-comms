@@ -17,7 +17,13 @@ from agent_comms.execution.provider_records import ProviderDiagnosticError
 from agent_comms.execution.runtime_observations import CliSessionObservation, RuntimeInfoObservation
 from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId, NoSourceTurn, TurnItem
-from agent_comms.execution.turn_phase import FailedPhase, IdlePhase, ModelWaitPhase, TurnPhase
+from agent_comms.execution.turn_phase import (
+    FailedPhase,
+    IdlePhase,
+    ModelWaitPhase,
+    TranscriptAbsentPhase,
+    TurnPhase,
+)
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.sending import Messaging
@@ -728,3 +734,16 @@ class AllTurnsCancelled(TurnEnded):
 
     def retire(self, output: ThreadOutput) -> None:
         output.cancel_all_turns()
+
+
+@dataclass(frozen=True)
+class TranscriptAbsentUpdate(StatusUpdate):
+    """The watch client has no transcript: the session is on the bus but its turns are not
+    observable.  Enter a presentation state that says 'Connected' instead of lying 'Ready'."""
+
+    def publish(self, output: ThreadOutput) -> None:
+        output.enter(TranscriptAbsentPhase())
+
+    def accumulate_into(self, output: ThreadOutput, pending: list[RuntimeUpdate]) -> None:
+        output.publish_pending(pending)
+        self.publish(output)

@@ -43,7 +43,11 @@ from agent_comms.cli_bridges.delivery_outcome import EmittedOutcome, Unconfirmed
 from agent_comms.cli_bridges.harness_delivery_states import TakingLedger
 from agent_comms.cli_bridges.history import RemoteWatchHistory
 from agent_comms.cli_bridges.open_viewer import OpenViewer
-from agent_comms.cli_bridges.runtime_updates import AllTurnsEnded, RuntimeUpdate
+from agent_comms.cli_bridges.runtime_updates import (
+    AllTurnsEnded,
+    RuntimeUpdate,
+    TranscriptAbsentUpdate,
+)
 from agent_comms.cli_bridges.shared import MonitorReadFile, TranscriptConfirmsDelivery
 from agent_comms.comms import Comms, client_wire
 from agent_comms.coordination.coordinator import Coordination
@@ -295,6 +299,9 @@ class PushedTranscript(ReceivesWatchReports, TranscriptConfirmsDelivery, ClaudeJ
 
     async def turn_idle(self) -> tuple[RuntimeUpdate, ...]:
         return self.active_decoder.turn_idle()
+
+    async def transcript_absent(self) -> tuple[RuntimeUpdate, ...]:
+        return (TranscriptAbsentUpdate(),)
 
     async def transcript(self) -> AsyncIterator[RuntimeUpdate]:
         offset = 0

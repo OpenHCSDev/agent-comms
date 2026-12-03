@@ -7,6 +7,7 @@ class RosterVisibility:
 
     stopped: bool = True
     archived: bool = False
+    disconnected: bool = True
 
 
 DEFAULT_ROSTER = RosterVisibility()
