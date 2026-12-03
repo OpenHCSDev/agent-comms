@@ -10,7 +10,7 @@ from typing import Annotated, ClassVar
 from pydantic import JsonValue
 
 from agent_comms.acp_extension import CoordinationChangedUpdate
-from agent_comms.config_option import CatalogChoice
+from agent_comms.installer.model_listing import CliModels
 from agent_comms.cli_bridges.codex_records import CodexRolloutProvenance
 from agent_comms.cli_verbs.cli_command import (
     PreparedTargetAction,
@@ -620,9 +620,10 @@ class CommsThreadConfigurationTool(ReadRequest[CoordinationChangedUpdate]):
 
 @dataclass(frozen=True)
 class ModelCatalog(ToolResult):
-    """The models one thread can be picked onto, in the order a picker lists them."""
+    """The models one thread can be picked onto, grouped by the installed CLI that lists them,
+    in the order a picker shows them; each model carries the options a pick on it takes."""
 
-    choices: tuple[CatalogChoice, ...]
+    instances: tuple[CliModels, ...]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -631,8 +632,12 @@ class CommsModelCatalogTool(ReadRequest[ModelCatalog]):
     and Configure do."""
 
     label = "Model catalog"
-    description = "The models one thread can be switched to, CLI inbox picks included."
+    description = (
+        "The models one thread can be switched to, grouped by installed CLI, with each "
+        "model's options; CLI inbox picks included."
+    )
     thread: Annotated[str, *tool_field("Thread name")]
+    refresh: Annotated[bool, *tool_field("Ask every CLI for its models again")] = False
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -1,9 +1,9 @@
-"""Picking an OpenCode model: the menu reads `opencode models`, and the session the pick starts
-attaches to the picked thread, while every other OpenCode session keeps its own thread."""
+"""Picking an OpenCode model: the session the pick starts attaches to the picked thread, while
+every other OpenCode session keeps its own thread. How OpenCode lists its models is the model
+catalogue's (test_model_catalogue)."""
 
 from __future__ import annotations
 
-import asyncio
 import os
 import subprocess
 import time
@@ -41,15 +41,6 @@ def fake_opencode(tmp_path: Path, monkeypatch, listed: str) -> None:
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
 
 
-def test_the_menu_offers_what_opencode_models_lists_now(tmp_path: Path, monkeypatch) -> None:
-    fake_opencode(tmp_path, monkeypatch, "openai/gpt-5.4\\nopencode/big-pickle\\n")
-    offered = {label: model for label, model, _ in
-               asyncio.run(ThreadModelChoices.offered_cli_inbox_catalog())}
-    assert offered["openai/gpt-5.4 (OpenCode)"] == HarnessThreadModel("opencode:openai/gpt-5.4")
-    assert offered["opencode/big-pickle (OpenCode)"] == HarnessThreadModel("opencode:opencode/big-pickle")
-    assert offered["Claude Opus (Claude Code)"] == HarnessThreadModel("claude_code:opus")
-
-
 def test_labelling_and_listing_outside_the_menu_never_run_opencode(tmp_path: Path, monkeypatch) -> None:
     """A form labels every row; a picked OpenCode model labels itself instead of asking."""
     fake_opencode(tmp_path, monkeypatch, "openai/gpt-5.4\\n")
@@ -59,20 +50,6 @@ def test_labelling_and_listing_outside_the_menu_never_run_opencode(tmp_path: Pat
     assert ThreadModelChoices().label(picked) == "openai/gpt-5.4 (OpenCode)"
     ThreadModelChoices.catalog()
     assert not calls.exists()
-
-
-def test_a_listing_that_hangs_leaves_the_menu_with_every_other_pick(tmp_path: Path, monkeypatch) -> None:
-    fake_opencode(tmp_path, monkeypatch, "")
-    (tmp_path / "bin" / "opencode").write_text("#!/bin/sh\nexec sleep 30\n")
-    monkeypatch.setattr(OpenCodeHarness, "listing_timeout", 0.2)
-    offered = [label for label, _, _ in asyncio.run(ThreadModelChoices.offered_cli_inbox_catalog())]
-    assert offered == ["Claude Opus (Claude Code)", "Claude Sonnet (Claude Code)",
-                       "Claude Haiku (Claude Code)", "CLI inbox"]
-
-
-def test_no_opencode_on_the_host_offers_no_opencode_models(monkeypatch) -> None:
-    monkeypatch.setattr(OpenCodeHarness, "found", classmethod(lambda cls: False))
-    assert asyncio.run(OpenCodeHarness.offered_models()) == ()
 
 
 def tmux_pids(server: str, *command: str) -> list[int]:

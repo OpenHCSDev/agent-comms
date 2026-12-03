@@ -1,12 +1,14 @@
-"""What `agent-comms install` writes for each coding harness found on this machine.
+"""The coding harnesses on this machine: what `agent-comms install` writes for each, and the
+models each one runs.
 
 Each harness declares where it reads skills and what it needs to reach the bus;
 runtime publication links and configures it, and install registers its bus threads.
+Each harness also lists its models by asking its CLI (`model_listing`), and turns each
+listed model into the pick Core applies (``catalog_model``).
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import pkgutil
@@ -15,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 from abc import abstractmethod
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from importlib import import_module
 from importlib.metadata import EntryPoints, entry_points
@@ -27,11 +29,39 @@ import agent_comms.cli_bridges
 import agent_comms_hooks
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_process import Platform, ResidentManager
+from agent_comms.execution.native_arguments import (
+    AntigravityProvider,
+    ModelProvider,
+    OpenAICodexProvider,
+    SelectedModel,
+)
 from agent_comms.host_services import SystemdUserService
 from agent_comms.host_services.codex_inbox import CodexInboxService
 from agent_comms.installer import session_environment
+from agent_comms.installer.cli_model_settings import (
+    AntigravityModelSettings,
+    ClaudeCodeModelSettings,
+    CliModelSettings,
+    CodexModelSettings,
+    OpenCodeModelSettings,
+)
+from agent_comms.installer.model_listing import (
+    AcpModelListing,
+    CatalogModel,
+    ClaudeCodeModelListing,
+    CliModelId,
+    CliModels,
+    CodexModelListing,
+    ListedModels,
+    ModelListing,
+    ModelListingFailed,
+    ModelListingMechanism,
+    ModelOption,
+    NativeModels,
+    UnlistedModels,
+)
 from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import ScratchName
+from agent_comms.nominal.field_codec import FieldCodec, ScratchName
 from agent_comms_hooks import ClaudeHookProgram
 from agent_comms_hooks.antigravity import (
     ANTIGRAVITY_HOOK_NAME,
@@ -81,11 +111,15 @@ def merge_json(path: Path, merge) -> None:
 
 
 @dataclass(frozen=True)
-class Harness(DeclaredFamily, affix="Harness"):
+class Harness(DeclaredFamily, ModelListingMechanism, affix="Harness"):
     """A coding agent whose stored sessions a thread can be imported from; install finds, links
-    and configures the ones present on this machine."""
+    and configures the ones present on this machine, and the model catalogue lists the models
+    of each one installed here."""
 
     home: Path
+
+    # How pickers name this harness.
+    title: ClassVar[str]
 
     # External threads install registers for this harness; a harness that registers itself has none.
     bus_threads: ClassVar[tuple[str, ...]] = ()
@@ -94,6 +128,36 @@ class Harness(DeclaredFamily, affix="Harness"):
     def found(cls) -> bool:
         """Whether install finds this harness on this machine."""
         return False
+
+    @classmethod
+    @abstractmethod
+    def installed(cls) -> bool:
+        """Whether this harness runs on this machine, so its models are listed."""
+
+    @classmethod
+    @abstractmethod
+    def listing_key(cls, models: NativeModels, worktree: Path) -> tuple[object, ...]:
+        """What this harness's model list follows: a listing is read again when it changes."""
+
+    @classmethod
+    async def listed(cls, models: NativeModels, worktree: Path) -> ModelListing:
+        """What this harness's CLI lists now, or why it listed nothing."""
+        try:
+            return ListedModels(await cls.reported_models(models, worktree))
+        except ModelListingFailed as failure:
+            return UnlistedModels(str(failure))
+
+    @classmethod
+    @abstractmethod
+    def login_command(cls) -> tuple[str, ...]:
+        """The program that signs in to the provider this harness's picks run on, on the bus
+        host."""
+
+    @classmethod
+    def catalogued(cls, listing: ModelListing, settings: Mapping[type, object]) -> CliModels:
+        """This harness in the catalogue, as ``settings`` (each settings group by its class)
+        configure its picks."""
+        return CliModels(cls.title, listing, cls.login_command())
 
     @classmethod
     def present(cls, home: Path) -> tuple[Self, ...]:
@@ -134,19 +198,86 @@ class Harness(DeclaredFamily, affix="Harness"):
 class PiHarness(Harness, declared_name="pi"):
     """agent-comms' own native Pi: its sessions are already the format every thread runs, so an
     import keeps one byte for byte. Install builds Pi as the native package and never finds,
-    links or configures it as a harness."""
+    links or configures it as a harness. Its models are what Pi's model registry lists, less
+    the providers an installed harness lists for itself (`NativeProviderHarness`)."""
+
+    title: ClassVar[str] = "Pi"
+
+    @classmethod
+    def installed(cls) -> bool:
+        return True
+
+    @classmethod
+    def listing_key(cls, models: NativeModels, worktree: Path) -> tuple[object, ...]:
+        return models.native_listing_key(worktree)
+
+    @classmethod
+    def login_command(cls) -> tuple[str, ...]:
+        return cls.provider_login("")
+
+    @staticmethod
+    def provider_login(provider: str) -> tuple[str, ...]:
+        """Pi's own sign-in, for ``provider``, or for the provider the user chooses when it is
+        empty (``agent-comms-acp --login``, the command ACP clients run for Pi's login)."""
+        return (str(InstalledHarness.bin("agent-comms-acp")), "--login", provider)
+
+    @classmethod
+    def catalog_model(cls, model: CliModelId, name: str, description: str,
+                      options: tuple[ModelOption, ...]) -> CatalogModel:
+        """Pi's model ids are already the `provider/model` a native pick spells."""
+        return CatalogModel(name, str(model), description, options)
+
+    @classmethod
+    async def reported_models(
+        cls, models: NativeModels, worktree: Path,
+    ) -> tuple[CatalogModel, ...]:
+        listed_elsewhere = {member.native_provider
+                            for member in NativeProviderHarness.installed_members()}
+        return tuple(
+            cls.catalog_model(FieldCodec.decode(CliModelId, choice.editor_value), choice.name,
+                              choice.description or "", ())
+            for choice in await models.native_choices(worktree)
+            if SelectedModel.decode(choice.editor_value).provider_type not in listed_elsewhere)
 
 
 @dataclass(frozen=True)
 class InstalledHarness(Harness):
     """A harness CLI install finds on PATH, links skills into and configures."""
 
-    executable: ClassVar[str]
     skills_dir: ClassVar[str]
+    # The settings its picks are configured by, one group of the agent-settings root each.
+    settings: ClassVar[type[CliModelSettings]]
+    # After the executable, the command that signs this CLI in.
+    login_arguments: ClassVar[tuple[str, ...]]
+
+    @classmethod
+    def login_command(cls) -> tuple[str, ...]:
+        return (cls.executable, *cls.login_arguments)
+
+    @classmethod
+    def installed(cls) -> bool:
+        return bool(shutil.which(cls.executable))
 
     @classmethod
     def found(cls) -> bool:
-        return bool(shutil.which(cls.executable))
+        return cls.installed()
+
+    @classmethod
+    def listing_key(cls, models: NativeModels, worktree: Path) -> tuple[object, ...]:
+        """The installed program itself: installing or updating the CLI replaces it, and its
+        model list is read again. A project can configure its CLI, so each worktree has its own."""
+        program = Path(shutil.which(cls.executable) or cls.executable).resolve()
+        state = program.stat()
+        return (program, state.st_mtime_ns, state.st_size, worktree)
+
+    @classmethod
+    def catalogued(cls, listing: ModelListing, settings: Mapping[type, object]) -> CliModels:
+        """Each option starts on the value this harness's settings group prefers, and the
+        group's preferred model is listed first."""
+        group = settings[cls.settings]
+        first = tuple(cls.catalog_model(model, model, "", ()).value
+                      for model in group.preferred_models)
+        return CliModels(cls.title, listing.preferred_by(group, first), cls.login_command())
 
     @staticmethod
     def bin(name: str) -> Path:
@@ -174,12 +305,33 @@ class ConnectorClientHarness(InstalledHarness):
     def register_connector(self, url: str, token: str) -> None: ...
 
 
+class NativeProviderHarness(InstalledHarness):
+    """A harness whose models a native provider runs: a pick on one is that provider's
+    `provider/model`, which Core applies as any native pick, forking a thread on another
+    provider, and the thread runs on the backend declared for the provider
+    (`AgentBackend.for_provider`): Pi for `openai-codex`, the `agy acp` backend for
+    `antigravity`. A further native backend is one more member here, with its provider and
+    its listing mechanism. Pi's own listing leaves the provider to this harness."""
+
+    native_provider: ClassVar[type[ModelProvider]]
+
+    @classmethod
+    def installed_members(cls) -> tuple[type[NativeProviderHarness], ...]:
+        return tuple(member for member in cls.members_with(cls) if member.installed())
+
+    @classmethod
+    def catalog_model(cls, model: CliModelId, name: str, description: str,
+                      options: tuple[ModelOption, ...]) -> CatalogModel:
+        return CatalogModel(name, cls.native_provider.qualified(str(model)), description, options)
+
+
 class TmuxStartedHarness(InstalledHarness):
     """A harness the owner's model pick starts: a detached tmux session named for its thread,
     in the thread's worktree. Only the owner's pick starts one, because a session spends the
     owner's usage; a decode, a probe or a restart never does."""
 
-    title: ClassVar[str]
+    # Between the harness's name and its model in a pick (`HarnessSelection`).
+    pick_separator: ClassVar[str] = ":"
 
     # The tmux command its sessions run under; a test points it at a private server.
     tmux: ClassVar[tuple[str, ...]] = ("tmux",)
@@ -193,19 +345,15 @@ class TmuxStartedHarness(InstalledHarness):
     )
 
     @classmethod
-    def declared_models(cls) -> tuple[tuple[str, str], ...]:
-        """The models this harness declares, as (model id, label): offered everywhere a model
-        is listed, without asking the harness anything."""
-        return ()
+    def pick_text(cls, model: str) -> str:
+        return f"{cls.declared_name}{cls.pick_separator}{model}"
 
     @classmethod
-    async def offered_models(cls) -> tuple[tuple[str, str], ...]:
-        """The models a pick can start a session on now; the menu asks when it opens."""
-        return cls.declared_models()
-
-    @classmethod
-    def model_label(cls, model: str) -> str:
-        return dict(cls.declared_models()).get(model, model)
+    def catalog_model(cls, model: CliModelId, name: str, description: str,
+                      options: tuple[ModelOption, ...]) -> CatalogModel:
+        """A pick on a started harness carries no options: the CLI picks its own reasoning
+        level and service tier (`NextTurnConfiguration.require_cli_inbox`)."""
+        return CatalogModel(name, cls.pick_text(model), description)
 
     @classmethod
     @abstractmethod
@@ -230,7 +378,7 @@ class TmuxStartedHarness(InstalledHarness):
             raise RelationViolationError(f"Starting {cls.title} from the picker needs tmux on the bus host.")
         if not shutil.which(program):
             raise RelationViolationError(f"{program} is missing; reinstall agent-comms.")
-        if not cls.found():
+        if not cls.installed():
             raise RelationViolationError(
                 f"{cls.title} (`{cls.executable}`) is not on the bus host's PATH, so a started "
                 "session would exit at once; install it or add it to the agent-comms service's PATH.")
@@ -305,7 +453,7 @@ class TmuxStartedHarness(InstalledHarness):
 
 
 @dataclass(frozen=True)
-class ClaudeCodeHarness(TmuxStartedHarness, ConnectorClientHarness):
+class ClaudeCodeHarness(ClaudeCodeModelListing, TmuxStartedHarness, ConnectorClientHarness):
     """Claude Code reads the bus through a Monitor on `agent-comms-claude-bridge watch`;
     no config holds it."""
 
@@ -313,10 +461,8 @@ class ClaudeCodeHarness(TmuxStartedHarness, ConnectorClientHarness):
     skills_dir: ClassVar[str] = ".claude/skills"
     bus_threads: ClassVar[tuple[str, ...]] = ("claude-code",)
     title: ClassVar[str] = "Claude Code"
-
-    @classmethod
-    def declared_models(cls) -> tuple[tuple[str, str], ...]:
-        return (("opus", "Claude Opus"), ("sonnet", "Claude Sonnet"), ("haiku", "Claude Haiku"))
+    settings: ClassVar[type[CliModelSettings]] = ClaudeCodeModelSettings
+    login_arguments: ClassVar[tuple[str, ...]] = ("auth", "login")
 
     @classmethod
     def launch(cls, thread: str, model: str) -> tuple[str, ...]:
@@ -382,7 +528,8 @@ class ClaudeCodeHarness(TmuxStartedHarness, ConnectorClientHarness):
 
 
 @dataclass(frozen=True)
-class AntigravityHarness(ConnectorClientHarness, declared_name="antigravity"):
+class AntigravityHarness(AcpModelListing, NativeProviderHarness, ConnectorClientHarness,
+                         declared_name="antigravity"):
     """Antigravity CLI (`agy`) connects to the local MCP connector through
     `~/.gemini/config/mcp_config.json` and writes JSONL session transcripts under
     `~/.gemini/antigravity-cli/brain/<conversation_id>/.system_generated/logs/transcript.jsonl`."""
@@ -390,6 +537,11 @@ class AntigravityHarness(ConnectorClientHarness, declared_name="antigravity"):
     executable: ClassVar[str] = "agy"
     skills_dir: ClassVar[str] = ".gemini/config/skills"
     bus_threads: ClassVar[tuple[str, ...]] = ("antigravity",)
+    title: ClassVar[str] = "Antigravity"
+    settings: ClassVar[type[CliModelSettings]] = AntigravityModelSettings
+    native_provider: ClassVar[type[ModelProvider]] = AntigravityProvider
+    acp_arguments: ClassVar[tuple[str, ...]] = ("acp", "--disable-telemetry")
+    login_arguments: ClassVar[tuple[str, ...]] = ("acp", "--login")
 
     @property
     def mcp_config(self) -> Path:
@@ -440,11 +592,21 @@ class AntigravityHarness(ConnectorClientHarness, declared_name="antigravity"):
 
 
 @dataclass(frozen=True)
-class CodexHarness(InstalledHarness):
-    """Codex is pushed to by a user service; the user starts it after binding a conversation."""
+class CodexHarness(CodexModelListing, NativeProviderHarness):
+    """Codex is pushed to by a user service; the user starts it after binding a conversation.
+    Core starts no Codex session, so a pick on a model Codex lists runs on native Pi's
+    `openai-codex` provider, the same models over the same backend."""
 
     executable: ClassVar[str] = "codex"
     skills_dir: ClassVar[str] = ".codex/skills"
+    title: ClassVar[str] = "Codex"
+    settings: ClassVar[type[CliModelSettings]] = CodexModelSettings
+    native_provider: ClassVar[type[ModelProvider]] = OpenAICodexProvider
+
+    @classmethod
+    def login_command(cls) -> tuple[str, ...]:
+        """A pick runs on Pi's `openai-codex` provider, so it needs Pi signed in to it."""
+        return PiHarness.provider_login(cls.native_provider.declared_name)
 
     def configure(self) -> tuple[Path, ...]:
         ResidentManager.current().install(CodexInboxService, home=self.home)
@@ -460,35 +622,15 @@ class CodexHarness(InstalledHarness):
 
 
 @dataclass(frozen=True)
-class OpenCodeHarness(TmuxStartedHarness, declared_name="opencode"):
+class OpenCodeHarness(AcpModelListing, TmuxStartedHarness, declared_name="opencode"):
     """OpenCode loads the TUI plugin, which attaches its session to the bus itself;
     run `opencode-comms`."""
 
     executable: ClassVar[str] = "opencode"
     skills_dir: ClassVar[str] = ".config/opencode/skills"
     title: ClassVar[str] = "OpenCode"
-
-    # How long the menu waits for `opencode models`, which goes to the network.
-    listing_timeout: ClassVar[float] = 10.0
-
-    @classmethod
-    async def offered_models(cls) -> tuple[tuple[str, str], ...]:
-        """What `opencode models` lists: the list follows the owner's logins, config and the
-        network, so it is read from OpenCode when the menu opens, never declared or cached."""
-        if not cls.found():
-            return ()
-        listing = await asyncio.create_subprocess_exec(
-            cls.executable, "models", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-        try:
-            listed, failure = await asyncio.wait_for(listing.communicate(), cls.listing_timeout)
-        except TimeoutError:
-            listing.kill()
-            await listing.wait()
-            raise RelationViolationError(
-                f"`opencode models` gave no list within {cls.listing_timeout:g}s.") from None
-        if listing.returncode:
-            raise RelationViolationError(f"`opencode models` failed: {failure.decode().strip()}")
-        return tuple((model, model) for model in listed.decode().split())
+    settings: ClassVar[type[CliModelSettings]] = OpenCodeModelSettings
+    login_arguments: ClassVar[tuple[str, ...]] = ("auth", "login")
 
     @classmethod
     def launch(cls, thread: str, model: str) -> tuple[str, ...]:

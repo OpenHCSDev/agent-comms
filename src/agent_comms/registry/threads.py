@@ -111,13 +111,15 @@ from agent_comms.registry.thread_presentation import (
     UnavailableThreadOwnerBinding,
 )
 from agent_comms.registry.thread_reads import ThreadCheckoutSource, ThreadOwnerSource
-from agent_comms.registry.thread_settings import (
-    CliInboxSettings,
-    ContextEditPolicy,
+from agent_comms.registry.setting_roles import (
     ContextEditSetting,
     ModelSetting,
     ServiceTierSetting,
     ThinkingSetting,
+)
+from agent_comms.registry.thread_settings import (
+    CliInboxSettings,
+    ContextEditPolicy,
     ThreadConfig,
     ThreadSettings,
 )
@@ -387,7 +389,11 @@ class HarnessModelChoice(HarnessSelection, CliInboxModelChoice):
     def apply_to_thread(
         self, threads: ThreadConfigurationTarget, original: Thread, configuration: NextTurnConfiguration,
     ) -> Thread:
-        moved = super().apply_to_thread(threads, original, configuration)
+        """A thread on another provider forks, as a native pick across providers does, and
+        the harness starts as the fork; a thread on this harness, or on none, moves."""
+        moving = (threads.fork_for_model_switch(original, configuration)
+                  if self.crosses_provider_from(original.model) else original)
+        moved = super().apply_to_thread(threads, moving, configuration)
         self.harness.start(moved.name, self.model_id, moved.worktree.path)
         return moved
 
