@@ -8,6 +8,7 @@ overrides = [
     { name = "formbridge", git = "https://github.com/OpenHCSDev/formbridge.git?branch=main" },
     { name = "metaclass-registry", git = "https://github.com/OpenHCSDev/metaclass-registry?branch=main" },
     { name = "nominal-refactor-advisor", git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main" },
+    { name = "objectstate", git = "https://github.com/OpenHCSDev/objectstate.git?branch=main" },
     { name = "polystore", git = "https://github.com/OpenHCSDev/polystore?branch=main" },
     { name = "pycodify", git = "https://github.com/OpenHCSDev/pycodify?branch=main" },
     { name = "python-introspect", git = "https://github.com/OpenHCSDev/python-introspect?branch=main" },
@@ -37,6 +38,7 @@ dependencies = [
     { name = "immutables" },
     { name = "metaclass-registry" },
     { name = "nominal-refactor-advisor" },
+    { name = "objectstate" },
     { name = "packaging" },
     { name = "polystore" },
     { name = "pydantic" },
@@ -66,6 +68,7 @@ requires-dist = [
     { name = "metaclass-registry", git = "https://github.com/OpenHCSDev/metaclass-registry?rev=main" },
     { name = "mypy", marker = "extra == 'dev'", specifier = "==2.3.0" },
     { name = "nominal-refactor-advisor", git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?rev=main" },
+    { name = "objectstate", git = "https://github.com/OpenHCSDev/objectstate?rev=main" },
     { name = "packaging", specifier = ">=24" },
     { name = "polystore", git = "https://github.com/OpenHCSDev/polystore?rev=main" },
     { name = "pydantic", specifier = ">=2.13" },
@@ -1292,8 +1295,8 @@ wheels = [
 
 [[package]]
 name = "objectstate"
-version = "5.0.1"
-source = { git = "https://github.com/OpenHCSDev/objectstate.git?branch=main#93c87f4e3d83454661e0620289e7c6530e7a40ea" }
+version = "5.0.3"
+source = { git = "https://github.com/OpenHCSDev/objectstate.git?branch=main#87487be1eea5755f929ddfd6feabe99bbfd07490" }
 dependencies = [
     { name = "dill" },
     { name = "pycodify" },
