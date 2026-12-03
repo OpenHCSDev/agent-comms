@@ -398,15 +398,14 @@ class ServedToolsCallMessage(McpMessage, ToolsCallFields, declared_name="tools/c
             tool, arguments = tool.reached(self.params.arguments, caller)
             answered = await connector.call(tool, arguments, caller, observer)
             return answered.result()
-        except (
+        # Either kind is answered as a failed call: escaping here answers HTTP 500, which the
+        # client sees as a lost connection.
+        except (ValueError, CommandFailure) as error:
             # Invalid input (ToolRefusedError, MalformedRecord, an unrecorded time) and any
-            # declared CommandFailure (git, Refused, coordination) are the caller's refusal;
-            # escaping here answers HTTP 500, which the client sees as a lost connection.
-            ValueError,
-            CommandFailure,
-            ConnectionError,
-            TimeoutError,
-            WireExportCancelled,
-        ) as error:
+            # declared CommandFailure (git, Refused, coordination) are the caller's refusal:
+            # Core worked, so one line says what was refused, without a traceback.
+            logging.warning("Connector tool %s refused: %s", self.params.name, error)
+            return ToolsCallResult.failed(error)
+        except (ConnectionError, TimeoutError, WireExportCancelled) as error:
             logging.exception("Connector tool %s failed", self.params.name)
             return ToolsCallResult.failed(error)
