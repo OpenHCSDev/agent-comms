@@ -7,7 +7,7 @@ import os
 import socket
 import sqlite3
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 from typing import AsyncIterator, ClassVar, Self
@@ -28,7 +28,12 @@ from agent_comms.cli_bridges.codex_protocol import (
     ResumeThread,
     ToolOutput,
 )
-from agent_comms.cli_bridges.delivery_outcome import AcceptedOutcome, Outcome
+from agent_comms.cli_bridges.delivery_outcome import (
+    AcceptedOutcome,
+    Outcome,
+    UnconfirmedOutcome,
+)
+from agent_comms.cli_bridges.harness_delivery_states import SentInputMonitor
 from agent_comms.cli_bridges.harness_questions import QuestionsOnBus
 from agent_comms.transport.asked_questions import AskedQuestions
 from agent_comms.cli_bridges.history import CodexHistory, HarnessAddress, OnlineHistory
@@ -147,9 +152,17 @@ class CodexBridge(CodexAppServer, DirectDeliveryBridge[CodexOptions]):
         await self.comms.bus.when_open(partial(EarlierPublishedPage(page.items, page.earlier, request).publish,
                                                ThreadOutput(transcript, self.comms.agents)))
 
+    async def recorded_input(self, message: Message) -> str:
+        """The input for ``message``, recorded on its attempt before it is sent: Codex echoes
+        it, and the echo is judged against what was sent, never a rendering made later."""
+        text = self.incoming_frame(message, await self.files_of(message)).text
+        sending = partial(replace, monitor=SentInputMonitor(SentInputMonitor.digest((text,))))
+        await self.coordinator_write(partial(self.attempt(message, UnconfirmedOutcome).apply, sending))
+        return text
+
     async def deliver(self, message: Message) -> type[Outcome]:
-        frame = self.incoming_frame(message, await self.files_of(message))
-        request = BusInput.for_message(self.thread, message.message_id, frame.text)
+        request = BusInput.for_message(self.thread, message.message_id,
+                                       await self.recorded_input(message))
         retries = 0
         while True:
             try:

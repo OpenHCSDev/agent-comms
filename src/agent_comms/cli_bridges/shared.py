@@ -42,7 +42,6 @@ from agent_comms.cli_bridges.cli_arguments import CliArguments
 from agent_comms.cli_bridges.cli_protocol import CoreError, TaggedWire
 from agent_comms.cli_bridges.runtime_updates import EarlierItems
 from agent_comms.cli_bridges.delivery_outcome import (
-    DeliveredOutcome,
     EmittedOutcome,
     FilteredOutcome,
     Outcome,
@@ -1385,6 +1384,12 @@ class HarnessDeliveryRecords(WaitsOnBusyStore, ABC):
         except DeferredRead as error:
             self.log(f'Message {message_id} remains uncertain; not replayed: {error}')
 
+    async def record_mismatch(self, delivery: HarnessDelivery, reason: str) -> None:
+        """Settle an attempt its harness's own record cannot confirm, once, with why."""
+        await self.coordinator_write(
+            partial(delivery.apply, partial(replace, monitor=MismatchedMonitor(reason))))
+        self.log(f'{reason}; not confirmable, never judged again: {delivery.message_id}')
+
     async def finish(self, delivery: HarnessDelivery,
                      change: Callable[[HarnessDelivery], HarnessDelivery]) -> None:
         """One write inside its caller's contention boundary, which owns what a busy store ends."""
@@ -1963,13 +1968,8 @@ class BridgeInputObserved(DeliveredInput, HiddenItem):
         references: list[MessageReference] = []
         with bridge.uncertain_on_contention(self.message_id):
             for delivery in attempts:
-                message = await bridge.message(delivery.reference)
-                if message is None:
-                    continue
-                if self.text != bridge.incoming_frame(message, await bridge.files_of(message)).text:
-                    raise RelationViolationError("Observed bus input differs from its original delivery")
-                await bridge.finish(delivery, partial(replace, outcome=DeliveredOutcome, monitor=self.record))
-                references.extend(message.opening_references(bridge.transcript_thread))
+                references.extend(await delivery.monitor.confirm_input(
+                    bridge, delivery, self.text, self.record))
         return replace(self, references=tuple(references))
 
 
@@ -2002,11 +2002,6 @@ class TranscriptConfirmsDelivery(PublishesToBus, HarnessDeliveryRecords):
         parts = await self.coordinator_write(observe)
         await self.part_observed(delivery.message_id, notification.number)
         return parts
-
-    async def record_mismatch(self, delivery: HarnessDelivery, reason: str) -> None:
-        await self.coordinator_write(
-            partial(delivery.apply, partial(replace, monitor=MismatchedMonitor(reason))))
-        self.log(f'{reason}; not confirmable, never judged again: {delivery.message_id}')
 
     async def part_observed(self, message_id: MessageId, number: int) -> None:
         """Only a route that holds a window frees part of it."""
