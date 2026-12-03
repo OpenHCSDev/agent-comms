@@ -300,7 +300,8 @@ class SessionRequest[Reply: SessionReply](SessionWire, DeclaredFamily, affix="")
 
 
 @dataclass(frozen=True)
-class AttachMonitor(CrossesRuntimes, SessionRequest[SessionReady], declared_name='attach'):
+class MonitorStream(SessionRequest[SessionReady], declared_name=None):
+    """A request whose reply opens a Monitor reader's live stream."""
 
     async def lines(self, endpoint: Path) -> AsyncIterator[bytes]:
         """Bound the acknowledgement and startup probe, not the established live stream."""
@@ -313,8 +314,24 @@ class AttachMonitor(CrossesRuntimes, SessionRequest[SessionReady], declared_name
             async for line in peer.reader:
                 yield line
 
+
+@dataclass(frozen=True)
+class AttachMonitor(CrossesRuntimes, MonitorStream, declared_name='attach'):
+
     async def handle(self, service: MonitorService, peer: MonitorPeer) -> SessionReply:
-        return await service.bridge.reader.attach(service, peer)
+        return await service.bridge.reader.attach(service.bridge, peer)
+
+
+@dataclass(frozen=True)
+class AttachForkMonitor(MonitorStream, declared_name='attach-fork'):
+    """A subagent's own Monitor on its session's bridge: its messages, confirmed by its own
+    transcript. Only a subagent the bridge follows has a route to attach to."""
+
+    fork: str
+
+    async def handle(self, service: MonitorService, peer: MonitorPeer) -> SessionReply:
+        route = service.bridge.fork_route(self.fork)
+        return await route.reader.attach(route, peer)
 
 
 @dataclass(frozen=True)

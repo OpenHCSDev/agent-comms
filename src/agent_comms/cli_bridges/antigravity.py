@@ -9,7 +9,7 @@ from agent_comms.cli_bridges.antigravity_transcript import (
     RecentAntigravityWindow,
     RunningAntigravity,
 )
-from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorFrame
+from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorRoute
 from agent_comms.cli_bridges.goal_semantics import AntigravityGoalHarness
 from agent_comms.cli_bridges.history import AntigravityHistory
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate
@@ -19,12 +19,12 @@ from agent_comms.messaging.watched import FileSource
 from agent_comms.storage.file_observation import FileRevision
 
 
-class AntigravityBridge(RecentAntigravityWindow, AntigravityHistory, LineMonitorBridge):
+class AntigravityBridge(
+    RecentAntigravityWindow, AntigravityHistory, LineMonitorBridge, ClaudeMonitorRoute,
+):
     """Follow an Antigravity conversation's `transcript.jsonl` and deliver bus messages
     through the shared `LineMonitorBridge` delivery journal."""
 
-    frame_type = ClaudeMonitorFrame
-    window_bytes = ClaudeMonitorFrame.BATCH_CHARS * 2
     state_directory = Path(".local/state/antigravity-comms-inbox")
     goal_harness = AntigravityGoalHarness
 
