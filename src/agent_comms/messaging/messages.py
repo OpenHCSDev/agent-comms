@@ -1118,6 +1118,11 @@ class Message(
             raise ValueError("Mention ranges must identify text in the message body.")
         CommandTarget.named(self.target).validate(self)
 
+    def addressed_threads(self) -> frozenset[str]:
+        """The threads this message speaks to: its direct recipient, and everyone it @mentions."""
+        return frozenset((*CommandTarget.named(self.target).direct_names,
+                          *(mention.thread for mention in self.mentions)))
+
     @property
     def view_cursor(self) -> PageCursor:
         return LiveCursor(self.seq)
@@ -1273,8 +1278,7 @@ class BusRecord(CarriesEnvelope, Message, DeclaredFamily, affix="Record"):
 
         yield from super().projections()
         yield BusActivityIndex.from_message(self, target=self.target)
-        participants = {self.sender, *CommandTarget.named(self.target).direct_names,
-                        *(mention.thread for mention in self.mentions)}
+        participants = {self.sender, *self.addressed_threads()}
         for participant in participants:
             yield BusDisplayIndex.from_message(self, participant=participant)
         yield from self.role.activity_rows(self)

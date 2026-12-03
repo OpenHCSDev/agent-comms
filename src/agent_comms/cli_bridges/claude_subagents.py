@@ -37,15 +37,22 @@ from agent_comms.cli_bridges.claude_transcript import (
     SubagentMeta,
 )
 from agent_comms.cli_bridges.runtime_updates import MessagingOutput, RuntimeUpdate, ThreadOutput
-from agent_comms.cli_bridges.shared import LineMonitorBridge
+from agent_comms.cli_bridges.shared import LineMonitorBridge, MonitorIncomingFrame
 from agent_comms.comms import Comms
 from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.execution.turn_phase import ModelWaitPhase
+from agent_comms.messaging.message_files import MessageFile
 from agent_comms.messaging.message_reference import BridgeBeginning
+from agent_comms.messaging.messages import Message
 from agent_comms.messaging.watched import ChangeSignal, Watched
 from agent_comms.nominal.field_codec import ThreadLookup, TimestampText
 from agent_comms.registry.thread_status import HeartbeatThreadStatus
-from agent_comms.storage.native_changes import ChangeSource, FileSource, SourceChanges, WrittenFilesSource
+from agent_comms.storage.native_changes import (
+    ChangeSource,
+    FileSource,
+    SourceChanges,
+    WrittenFilesSource,
+)
 from agent_comms.transport.tool_caller import ForkCaller
 from agent_comms_hooks import SubagentId
 
@@ -169,6 +176,14 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, ClaudeMonitorRout
 
     def send_command(self) -> tuple[str, ...]:
         return (*self.session.send_command(), '--fork', self.agent.fork)
+
+    def incoming_frame(self, message: Message, files: tuple[MessageFile, ...]) -> MonitorIncomingFrame:
+        """A message spoken to the fork (a DM, or an @mention of it) carries the line that answers
+        its sender, and a person left unanswered is named again. Any other post in a channel it
+        is in reaches it as context: its parent answers the channel."""
+        if self.agent.fork in message.addressed_threads():
+            return super().incoming_frame(message, files)
+        return self.frame_type(message, files)
 
     @property
     def exports(self) -> Path:
