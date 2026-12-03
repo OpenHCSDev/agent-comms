@@ -11,7 +11,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 from types import MappingProxyType
-from typing import Annotated, Generic, Self, TypeVar
+from typing import Annotated, Self
 
 from agent_comms.messaging.channel_targets import IncarnationThreadTarget, ThreadTarget
 from agent_comms.messaging.page_traversal import HistorySourceKey
@@ -53,20 +53,38 @@ class ThreadReferenceIdentity:
         return self.incarnation.name
 
 
-ReadT = TypeVar("ReadT")
-
-
-class ThreadReferenceReader(ABC, Generic[ReadT]):
-    """A question whose answer differs between a current and a retired birth. The reference
-    calls the hook for what it is, so no reader tests which member it holds."""
+class ReferenceReader[Current: DisplayReference, Retired: DisplayReference, Result](ABC):
+    """A question whose answer differs between a current and a retired reference. The
+    reference calls the hook for what it is, so no reader tests which member it holds."""
 
     @abstractmethod
-    def current(self, reference: ThreadDisplayReference) -> ReadT:
-        """The answer for a birth the cut holds, whose name is current."""
+    def current(self, reference: Current) -> Result:
+        """The answer for a reference the cut holds."""
 
     @abstractmethod
-    def retired(self, reference: RetiredThreadReference) -> ReadT:
-        """The answer for a birth the cut no longer holds; its name may belong to a successor."""
+    def retired(self, reference: Retired) -> Result:
+        """The answer for a reference the cut no longer holds."""
+
+
+class CurrentReference:
+    """A reference present in the cut: dispatches readers to ``current``."""
+
+    def read[Retired: DisplayReference, Result](
+        self, reader: ReferenceReader[Self, Retired, Result]
+    ) -> Result:
+        return reader.current(self)
+
+
+class RetiredReference:
+    """A reference absent from the cut: never current, dispatches readers to ``retired``."""
+
+    def current_in(self, references: DisplayReferences) -> bool:
+        return False
+
+    def read[Current: DisplayReference, Result](
+        self, reader: ReferenceReader[Current, Self, Result]
+    ) -> Result:
+        return reader.retired(self)
 
 
 @dataclass(frozen=True)
@@ -79,35 +97,32 @@ class ThreadReference(ThreadReferenceIdentity, DisplayReference, declared_name=N
         """Where a send to this birth goes."""
 
     @abstractmethod
-    def read(self, reader: ThreadReferenceReader[ReadT]) -> ReadT:
+    def read[Result](self, reader: ThreadReferenceReader[Result]) -> Result:
         """The reader's answer for this birth."""
 
 
 @dataclass(frozen=True)
-class ThreadDisplayReference(ThreadReference):
+class ThreadDisplayReference(CurrentReference, ThreadReference):
     """A birth the cut holds: its name is current."""
 
     def target(self) -> ThreadTarget:
         return ThreadTarget(self.name)
 
-    def read(self, reader: ThreadReferenceReader[ReadT]) -> ReadT:
-        return reader.current(self)
-
 
 @dataclass(frozen=True)
-class RetiredThreadReference(ThreadReference):
+class RetiredThreadReference(RetiredReference, ThreadReference):
     """A birth the cut no longer holds: its peer was deleted or redeclared. Its recorded
     name is only a label; a new peer may already carry it."""
-
-    def current_in(self, references: DisplayReferences) -> bool:
-        return False
 
     def target(self) -> ThreadTarget:
         # Addresses the original birth, which refuses once it is unregistered.
         return IncarnationThreadTarget(self.incarnation)
 
-    def read(self, reader: ThreadReferenceReader[ReadT]) -> ReadT:
-        return reader.retired(self)
+
+class ThreadReferenceReader[Result](
+    ReferenceReader[ThreadDisplayReference, RetiredThreadReference, Result]
+):
+    """A question whose answer differs between a current and a retired birth."""
 
 
 @dataclass(frozen=True)
@@ -120,15 +135,37 @@ class HistoricalDisplayReference(ThreadReferenceIdentity, DisplayReference):
 
 
 @dataclass(frozen=True)
-class ChannelDisplayReference(DisplayReference):
-    target: str
+class ChannelReference(DisplayReference, declared_name=None):
+    """A listed channel as one cut resolved it: current or retired."""
 
-    def historical_entry(self, recorded: DisplayReference | None) -> DisplayReference:
-        return self
+    target: str
 
     @property
     def name(self) -> str:
         return self.target
+
+    @abstractmethod
+    def read[Result](self, reader: ChannelReferenceReader[Result]) -> Result:
+        """The reader's answer for this channel."""
+
+
+@dataclass(frozen=True)
+class ChannelDisplayReference(CurrentReference, ChannelReference):
+    """A listed channel the cut holds."""
+
+    def historical_entry(self, recorded: DisplayReference | None) -> DisplayReference:
+        return self
+
+
+@dataclass(frozen=True)
+class RetiredChannelReference(RetiredReference, ChannelReference):
+    """A listed channel the cut no longer holds: deleted or from another bus."""
+
+
+class ChannelReferenceReader[Result](
+    ReferenceReader[ChannelDisplayReference, RetiredChannelReference, Result]
+):
+    """A question whose answer differs between a declared and a retired channel."""
 
 
 _NAME_START = re.compile(r"(?<![\w@/\\.#:-])@?(?=\S)")
@@ -358,11 +395,15 @@ class CurrentTargets(Mapping[str, DisplayReference]):
 
 
 class ThreadNames(ABC):
-    """What resolves a thread's exact birth to the name it currently goes by."""
+    """What resolves a thread's exact birth or a listed channel name against one cut."""
 
     @abstractmethod
     def thread(self, incarnation: ThreadIncarnation) -> ThreadReference:
         """The incarnation as this source resolves it, or this source's refusal to say."""
+
+    @abstractmethod
+    def channel(self, name: str) -> ChannelReference:
+        """The listed channel as this source resolves it, or this source's refusal to say."""
 
 
 @dataclass(frozen=True)
@@ -394,12 +435,23 @@ class CurrentDisplayReferences(SnapshotRestored, DisplayReferences, ThreadNames)
         return MappingProxyType({
             incarnation.require_recorded().wire_birth: incarnation for incarnation in self.members.values()})
 
+    @cached_property
+    def channel_names(self) -> frozenset[str]:
+        """Each listed channel declared in this cut."""
+        return frozenset(self.channels)
+
     def thread(self, incarnation: ThreadIncarnation) -> ThreadReference:
         """Resolve an exact birth to its current name; a birth this cut no longer holds is retired."""
         birth = incarnation.require_recorded().wire_birth
         if birth in self.current:
             return ThreadDisplayReference(self.root, self.current[birth])
         return RetiredThreadReference(self.root, incarnation)
+
+    def channel(self, name: str) -> ChannelReference:
+        """Resolve a listed channel name; one this cut no longer holds is retired."""
+        if name in self.channel_names:
+            return ChannelDisplayReference(self.root, name)
+        return RetiredChannelReference(self.root, name)
 
 
 @dataclass(frozen=True)

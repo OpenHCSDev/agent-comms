@@ -13,11 +13,12 @@ from dataclasses import dataclass, replace
 from typing import NoReturn
 
 from agent_comms.display_order import ChannelSort, NameChannelSort, ThreadSort
-from agent_comms.messaging.channel_targets import PersonalChannelTarget
+from agent_comms.messaging.channel_targets import ChannelTarget, PersonalChannelTarget
 from agent_comms.messaging.display_references import (
+    ChannelReference,
+    ChannelReferenceReader,
+    DisplayReference,
     PendingReferences,
-    RetiredThreadReference,
-    ThreadDisplayReference,
     ThreadNames,
     ThreadReference,
     ThreadReferenceIdentity,
@@ -147,22 +148,27 @@ class ChannelRowModel:
 
 
 @dataclass(frozen=True)
-class ThreadUnread(ThreadReferenceReader[UnreadPresentation]):
-    """The unread count a tab keyed by a thread's birth shows, as one sidebar observation
-    answers it: under the thread's current name, so a tab follows a rename, and nothing for a
-    retired birth, whose tab can paint once before retirement closes it."""
+class ReferenceUnread(ABC):
+    """The unread count a tab shows from one sidebar observation: under the reference's
+    current name, and nothing for a retired reference whose tab can paint once before
+    retirement closes it."""
 
     observation: SidebarObservation
 
     @abstractmethod
     def under(self, name: str) -> UnreadPresentation:
-        """The count this kind of tab reads for a thread's current name."""
+        """The count this kind of tab reads for a current name."""
 
-    def current(self, reference: ThreadDisplayReference) -> UnreadPresentation:
+    def current(self, reference: DisplayReference) -> UnreadPresentation:
         return self.under(reference.name)
 
-    def retired(self, reference: RetiredThreadReference) -> UnreadPresentation:
+    def retired(self, reference: DisplayReference) -> UnreadPresentation:
         return UnobservedUnread()
+
+
+@dataclass(frozen=True)
+class ThreadUnread(ReferenceUnread, ThreadReferenceReader[UnreadPresentation]):
+    """A tab keyed by a thread's birth, following renames and retiring quietly."""
 
 
 @dataclass(frozen=True)
@@ -179,6 +185,14 @@ class PersonalChannelUnread(ThreadUnread):
 
     def under(self, name: str) -> UnreadPresentation:
         return self.observation.channel_unread(PersonalChannelTarget.address(name))
+
+
+@dataclass(frozen=True)
+class ListedChannelUnread(ReferenceUnread, ChannelReferenceReader[UnreadPresentation]):
+    """A listed #channel tab: its count while declared, nothing once retired."""
+
+    def under(self, name: str) -> UnreadPresentation:
+        return self.observation.channel_unread(name)
 
 
 class SidebarObservation(ABC):
@@ -212,6 +226,10 @@ class SidebarObservation(ABC):
         no count to show."""
         return UnobservedUnread()
 
+    def listed_channel_unread(self, channel: ChannelTarget) -> UnreadPresentation:
+        """A listed #channel tab's unread: before a read there is no count to show."""
+        return UnobservedUnread()
+
     def unavailable(self) -> NoReturn:
         raise RuntimeError("Sidebar source has not been observed")
 
@@ -225,11 +243,14 @@ class SidebarObservation(ABC):
 
 @dataclass(frozen=True)
 class UnobservedThreadNames(ThreadNames):
-    """Before the sidebar is read, a thread's current name is this observation's refusal."""
+    """Before the sidebar is read, a thread's or channel's name is this observation's refusal."""
 
     observation: SidebarObservation
 
     def thread(self, incarnation: ThreadIncarnation) -> ThreadReference:
+        self.observation.unavailable()
+
+    def channel(self, name: str) -> ChannelReference:
         self.observation.unavailable()
 
 
@@ -294,6 +315,11 @@ class ObservedSidebar(SidebarObservation):
         """The owner's current ##channel and its unread count from this one snapshot: a renamed
         owner's tab reads its new channel, and a retired owner's tab reads nothing."""
         return self.snapshot.references.thread(owner).read(PersonalChannelUnread(self))
+
+    def listed_channel_unread(self, channel: ChannelTarget) -> UnreadPresentation:
+        """A listed #channel tab's unread from this one snapshot: its count while declared, and
+        nothing for a channel this cut no longer holds while retirement closes the tab."""
+        return self.snapshot.references.channel(channel.name).read(ListedChannelUnread(self))
 
     def references_for(self, root):
         return self.snapshot.references.at(root)

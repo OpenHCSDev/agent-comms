@@ -258,6 +258,34 @@ def test_a_dm_peer_unread_is_read_by_birth_from_the_sidebars_own_cut(comms, decl
     assert model.observation.peer_unread(peer) == model.observation.bus_unread("renamed-peer")
 
 
+def test_listed_channel_unread_retires_quietly_while_raw_lookup_stays_strict(comms):
+    """A #channel tab can paint once against a cut whose channel was deleted or belongs to
+    another bus before ViewsRetired closes it; listed_channel_unread answers UnobservedUnread
+    through ChannelReference while channel_unread still raises KeyError for missing channels."""
+    from agent_comms.messaging.channel_targets import ChannelTarget
+    from agent_comms.messaging.display_references import RetiredChannelReference
+
+    comms.channels.create_tag("thesis")
+    target = ChannelTarget("#thesis")
+    model = SidebarModel(lambda flush: None)
+    assert model.observation.listed_channel_unread(target) == UnobservedUnread()
+
+    present = comms.views.viewer_snapshot(Checkout(comms.root.parent))
+    model.apply(present, SidebarModel.derive(present))
+    assert present.references.channel("#thesis") == ChannelDisplayReference(str(comms.root), "#thesis")
+    assert model.observation.listed_channel_unread(target) == ExactUnread(0)
+
+    comms.channels.delete_tag("thesis")
+    absent = comms.views.viewer_snapshot(Checkout(comms.root.parent))
+    model.apply(absent, SidebarModel.derive(absent))
+    retired = absent.references.channel("#thesis")
+    assert retired == RetiredChannelReference(str(comms.root), "#thesis")
+    assert not retired.current_in(absent.references)
+    assert model.observation.listed_channel_unread(target) == UnobservedUnread()
+    with pytest.raises(KeyError):
+        model.observation.channel_unread("#thesis")
+
+
 def test_a_changed_sidebar_crosses_as_its_changed_rows_and_rebuilds_whole(comms, declare_reference):
     """After a whole sidebar, the next one for the same request sends only the thread rows that
     changed; the receiving process rebuilds a sidebar equal to the whole one, in order."""
