@@ -1391,3 +1391,144 @@ async def test_antigravity_run_state_idle_retires_quota_aborted_turn_and_recover
                             await watch
                 finally:
                     _FakePane.quota_retry_info = pane_cls_orig
+
+
+@pytest.mark.asyncio
+async def test_antigravity_cloud_journal_syncs_delivery_activity_and_idle(
+    tmp_path: Path, comms: Comms, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """On a cloud Antigravity VM without a native `transcript.jsonl`, `session_transcript`
+    falls back to `CloudAntigravityJournal` with a persistent `SessionLedger`. Waking via
+    `wait_for_log_growth` confirms delivery (`sent -> received`) and starts a turn; tool calls
+    show live `WORKING` activity; re-arming `wait_for_log_growth` emits `TURN_IDLE` to retire
+    the turn back to `IDLE`."""
+    from agent_comms.cli_bridges.antigravity_cloud import CloudAntigravityJournal
+    from agent_comms.cli_bridges.delivery_outcome import DeliveredOutcome
+    from agent_comms.cli_bridges.inbox_watch_client import SessionLedger
+    from agent_comms.cli_bridges.wait_log import wait_for_log_growth
+    from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
+
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    monkeypatch.delenv("ANTIGRAVITY_TRANSCRIPT", raising=False)
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+
+    conv_id = "5ac203c0-a2df-47cd-af4e-8f4de0257622"
+    brain_sys = (
+        tmp_path
+        / ".gemini"
+        / "jetski"
+        / "brain"
+        / "v1"
+        / "default"
+        / "jetski_remote_agents_3p_devbox"
+        / conv_id
+        / ".system_generated"
+    )
+    (brain_sys / "tasks").mkdir(parents=True)
+
+    route = session_transcript(home=tmp_path)
+    assert isinstance(route, AntigravityFollowedTranscript)
+    assert route.source == brain_sys / "logs" / CloudAntigravityJournal.CLOUD_FILENAME
+    assert isinstance(route.ledger(tmp_path / "state"), SessionLedger)
+
+    journal = CloudAntigravityJournal.active(home=tmp_path)
+    assert journal is not None and journal.session_id == conv_id
+
+    comms.registry.declare(ExternalThread("cloud-agy", frozenset(), Checkout(comms.root)))
+    comms.registry.declare(NativeThread("sender", frozenset(), Checkout(comms.root)))
+    store = ConnectorStore.at(tmp_path / "auth")
+    connector_port = unused_port()
+    connector = Connector(store, f"http://127.0.0.1:{connector_port}", comms.root)
+    watch_log = tmp_path / "watch.log"
+    watch_log.write_text("", encoding="utf-8")
+
+    async with TestServer(connector.application(), port=connector_port) as server:
+        async with TestClient(server) as client:
+            with store.granted("test") as token:
+                resp = await client.post(
+                    "/mcp",
+                    headers={"Authorization": f"Bearer {token}"},
+                    json={
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "tools/call",
+                        "params": {
+                            "name": "comms_watch",
+                            "arguments": {"fork": {"name": "cloud-agy"}},
+                        },
+                    },
+                )
+                reply = await resp.json()
+                watch_url = str(
+                    client.make_url(URL(reply["result"]["structuredContent"]["url"]).path)
+                )
+                watch = asyncio.create_task(
+                    InboxSocket(watch_url, tmp_path / "exports", route).carried()
+                )
+                try:
+                    waiter = asyncio.create_task(
+                        wait_for_log_growth(watch_log, journal=journal)
+                    )
+                    await asyncio.sleep(0.1)
+
+                    sent = comms.messaging.send("sender", "cloud-agy", "cloud ping").message
+                    async with asyncio.timeout(10):
+                        while True:
+                            captured = capsys.readouterr().out
+                            if "cloud ping" in captured:
+                                with watch_log.open("a", encoding="utf-8") as fh:
+                                    fh.write(captured)
+                                break
+                            await asyncio.sleep(0.05)
+
+                    woke = await asyncio.wait_for(waiter, timeout=10)
+                    assert "cloud ping" in woke
+
+                    # 1. Delivery confirmed via SYSTEM_MESSAGE from wait_for_log_growth.
+                    lookup = (
+                        comms.registry.require("cloud-agy").incarnation.require_recorded().lookup
+                    )
+                    reader = comms.registry.store.coordinator_reader
+                    async with asyncio.timeout(10):
+                        while True:
+                            with reader.reader_snapshot() as db:
+                                rows = tuple(
+                                    HarnessDelivery.select(
+                                        db,
+                                        bridge=RemoteWatchHistory,
+                                        recipient_lookup=lookup,
+                                        message_id=sent.message_id,
+                                    )
+                                )
+                            if rows and rows[0].outcome is DeliveredOutcome:
+                                break
+                            await asyncio.sleep(0.05)
+
+                    # 2. Tool calls publish live WORKING activity on the bus.
+                    journal.record_tool_start("comms_send", {"to": "sender", "body": "pong"})
+                    async with asyncio.timeout(10):
+                        while True:
+                            observed = comms.agents.activity_of(
+                                "cloud-agy", snapshot=comms.registry.snapshot()
+                            )
+                            if observed.state is ActivityState.WORKING:
+                                break
+                            await asyncio.sleep(0.05)
+
+                    journal.record_tool_end(True, '{"ok": true}')
+                    journal.record_turn_idle()
+
+                    # 3. TURN_IDLE retires the open turn cleanly back to IDLE.
+                    async with asyncio.timeout(10):
+                        while True:
+                            observed = comms.agents.activity_of(
+                                "cloud-agy", snapshot=comms.registry.snapshot()
+                            )
+                            if observed.state is ActivityState.IDLE:
+                                break
+                            await asyncio.sleep(0.05)
+                finally:
+                    watch.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await watch
+

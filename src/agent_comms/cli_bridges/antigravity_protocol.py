@@ -15,6 +15,7 @@ from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorFrame, ClaudeTo
 from agent_comms.cli_bridges.cli_protocol import HistoryBoundaryRecord, HistoryRecord, TaggedWire
 from agent_comms.cli_bridges.runtime_updates import (
     ActiveItem,
+    AllTurnsEnded,
     CatchUpReadingPhase,
     FinishedItem,
     FinishedTurn,
@@ -384,6 +385,14 @@ class SystemMessageRecord(AntigravityRecord, declared_name="SYSTEM_MESSAGE"):
 
     def updates(self, session: AntigravitySession) -> tuple[RuntimeUpdate, ...]:
         return _monitor_observations(self, self.content, session, open_turn=True)
+
+
+class TurnIdleRecord(AntigravityRecord, declared_name="TURN_IDLE"):
+    """Cloud Antigravity journal marker emitted when the session returns to waiting for input."""
+
+    def updates(self, session: AntigravitySession) -> tuple[RuntimeUpdate, ...]:
+        del session
+        return (AllTurnsEnded(),)
 
 
 class UnknownAntigravityRecord(AntigravityRecord, declared_name="unknown"):

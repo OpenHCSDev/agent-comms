@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import BinaryIO, ClassVar, Self
 
+from agent_comms.cli_bridges.antigravity_cloud import CloudAntigravityJournal
 from agent_comms.cli_bridges.antigravity_protocol import (
     ANTIGRAVITY_RECORD,
     AntigravityRecord,
@@ -154,7 +155,15 @@ class RunningAntigravity(AntigravityTranscript, OnlineHistory):
             if path.is_file()
         )
         if not candidates:
-            raise ValueError("No Antigravity transcript found under ~/.gemini/")
+            cloud = CloudAntigravityJournal.active(home=home)
+            if cloud is None:
+                raise ValueError("No Antigravity transcript found under ~/.gemini/")
+            resolved = cloud.ensure_exists()
+            instance = object.__new__(cls)
+            AntigravityTranscript.__init__(
+                instance, resolved, NamedSession(cloud.session_id)
+            )
+            return instance
         newest = cls.full_source(max(candidates, key=lambda path: path.stat().st_mtime))
         instance = object.__new__(cls)
         AntigravityTranscript.__init__(

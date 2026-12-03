@@ -351,24 +351,56 @@ def cmd_call(args: argparse.Namespace) -> int:
     if args.tool == "comms_watch":
         raise SystemExit("Refusing to print comms_watch capability URL; use `run-watch` instead.")
 
-    reply = _mcp_rpc(args.state, "tools/call", {"name": args.tool, "arguments": tool_args})
+    journal = _active_cloud_journal()
+    if journal is not None:
+        journal.record_tool_start(args.tool, tool_args)
+    try:
+        reply = _mcp_rpc(args.state, "tools/call", {"name": args.tool, "arguments": tool_args})
+    except BaseException as exc:
+        if journal is not None:
+            journal.record_tool_end(False, str(exc))
+        raise
     result = reply.get("result", {})
     is_error = bool(result.get("isError"))
+    rendered: list[str] = []
     if result.get("structuredContent"):
-        print(json.dumps(result["structuredContent"], indent=2))
+        rendered.append(json.dumps(result["structuredContent"], indent=2))
         extra = [c.get("text", "") for c in result.get("content", [])[1:] if c.get("text")]
         if extra:
-            print("\n--- board notices ---")
-            for line in extra:
-                print(line)
+            rendered.append("\n--- board notices ---")
+            rendered.extend(extra)
     else:
         for item in result.get("content", []):
             text = item.get("text", "")
             try:
-                print(json.dumps(json.loads(text), indent=2))
+                rendered.append(json.dumps(json.loads(text), indent=2))
             except Exception:
-                print(text)
+                rendered.append(text)
+    output = "\n".join(rendered)
+    if journal is not None:
+        journal.record_tool_end(not is_error, output)
+    if output:
+        print(output)
     return 1 if is_error else 0
+
+
+def _active_cloud_journal() -> Any:
+    """Resolve `CloudAntigravityJournal.active()` without adding hard dependencies."""
+    try:
+        from agent_comms.cli_bridges.antigravity_cloud import CloudAntigravityJournal
+        return CloudAntigravityJournal.active()
+    except ImportError:
+        root = _find_agent_comms_root(None)
+        if root is None:
+            return None
+        src = str(root / "src")
+        if src not in sys.path:
+            sys.path.insert(0, src)
+        try:
+            from agent_comms.cli_bridges.antigravity_cloud import CloudAntigravityJournal
+            return CloudAntigravityJournal.active()
+        except ImportError:
+            return None
 
 
 def _extract_watch_url(result: dict[str, Any]) -> str | None:
