@@ -44,6 +44,7 @@ from agent_comms.registry.agent_settings_wire import (
     ProjectSettingsScope,
     ResolvedSetting,
     ScopedSettingsProjection,
+    ThreadSettingsScope,
 )
 from agent_comms.registry.native_settings import NativeThreadDefaults
 from agent_comms.registry.thread_settings import CliInboxSettings, ThreadConfig, ThreadSettings
@@ -68,6 +69,10 @@ class ReadAt(ValueDirective[tuple[type[AgentSettingsScope], ...]]):
     def reads(self, scope: AgentSettingsScope) -> bool:
         return isinstance(scope, self.value)
 
+    def scope_names(self) -> str:
+        """The declared scopes, worded for a writer: ``Global, Project, Thread``."""
+        return ", ".join(kind.__name__.removesuffix("SettingsScope") for kind in self.value) or "none"
+
 
 @dataclass(frozen=True)
 class GlobalAgentSettings(GlobalConfigBase):
@@ -83,9 +88,12 @@ class GlobalAgentSettings(GlobalConfigBase):
     ] = field(default_factory=CliInboxSettings)
     """Read nowhere yet; stored files may hold values, which still load."""
     rule_gate: Annotated[
-        RuleGateSettings, FieldLabel("Rule gate settings"), ReadAt((AgentSettingsScope,)),
+        RuleGateSettings, FieldLabel("Rule gate settings"),
+        ReadAt((GlobalSettingsScope, ProjectSettingsScope, ThreadSettingsScope)),
     ] = field(default_factory=RuleGateSettings)
-    """An undealt session's rule gate (``AgentSettings.apply_rule_gate_overrides``)."""
+    """An undealt session's rule gate (``PiThreadGate.stored`` through
+    ``AgentSettings.apply_rule_gate_overrides``). A thread can sit in several channels, so
+    no channel's value is its own."""
 
 
 mark_global_config_type(GlobalAgentSettings)
@@ -231,8 +239,8 @@ def _canonicalize_updates(
             continue
         if not group.read_at.reads(scope):
             raise ValueError(
-                f"{dotted_path} needs a scope Core reads {group.name} settings at; "
-                f"it does not read them at {scope.label}"
+                f"{dotted_path} needs a scope Core reads {group.name} settings at "
+                f"({group.read_at.scope_names()}); it does not read them at {scope.label}"
             )
         decoded = FieldCodec.decode(plan.annotation, raw_value)
         grouped_decoded.setdefault(group.name, {})[plan.name] = decoded
@@ -347,8 +355,6 @@ class AgentSettings:
         self,
         record: Record,
         scope: AgentSettingsScope,
-        *,
-        channel: str = "",
     ) -> Record:
         """Apply the rule gate fields a scope of ``scope``'s ancestry authored, where Core
         reads them (``GlobalAgentSettings.rule_gate``'s ``ReadAt``).
@@ -356,7 +362,7 @@ class AgentSettings:
         Un-overridden fields stay untouched so model-specific defaults (such as CLM's
         ``OffDealMode``) remain intact unless explicitly overridden.
         """
-        resolved = self.resolve(scope, channel=channel)
+        resolved = self.resolve(scope)
         return replace(record, **resolved.authored(setting_group(RuleGateSettings)))
 
     def update_scope(

@@ -32,6 +32,7 @@ from agent_comms.registry.agent_settings import (
 from agent_comms.registry.agent_settings_store import AgentSettingsStore
 from agent_comms.registry.agent_settings_wire import (
     AgentOnlySettingsScope,
+    AgentSettingsDocument,
     AgentSettingsScope,
     ChannelSettingsScope,
     GlobalSettingsScope,
@@ -115,9 +116,12 @@ def test_four_tier_lazy_inheritance_provenance_cascade_and_reset(tmp_path: Path)
     assert initial.values.rule_gate.mode is CompactionDealMode
     assert initial.values.rule_gate.audit is OffRuleCheckPolicy
 
-    # Author overrides at project, channel, and thread scopes.
-    settings.update_scope(project_scope, {"thread.thinking_level": "low"})
-    settings.update_scope(channel_scope, {"rule_gate.mode": "full", "rule_gate.audit": "required"})
+    # Author overrides at project and thread scopes; the channel between them holds none,
+    # since Core reads no group there.
+    settings.update_scope(
+        project_scope,
+        {"thread.thinking_level": "low", "rule_gate.mode": "full", "rule_gate.audit": "required"},
+    )
     settings.update_scope(
         thread_scope,
         {"rule_gate.audit": "off", "rule_gate.owner_prompts": 3},
@@ -140,11 +144,12 @@ def test_four_tier_lazy_inheritance_provenance_cascade_and_reset(tmp_path: Path)
     )
     assert projection.layers == {
         "": {},
-        "project::agent-comms": {"thread.thinking_level": "low"},
-        "project::agent-comms::channel::#comms": {
+        "project::agent-comms": {
+            "thread.thinking_level": "low",
             "rule_gate.mode": "full",
             "rule_gate.audit": "required",
         },
+        "project::agent-comms::channel::#comms": {},
         "project::agent-comms::thread::comms-a": {
             "rule_gate.audit": "off",
             "rule_gate.owner_prompts": 3,
@@ -155,7 +160,7 @@ def test_four_tier_lazy_inheritance_provenance_cascade_and_reset(tmp_path: Path)
     assert projection.resolved["thread.thinking_level"].source_scope == project_scope.scope_id
     assert projection.resolved["thread.thinking_level"].source_type == "ThreadSettings"
     assert projection.resolved["thread.thinking_level"].authored is False
-    assert projection.resolved["rule_gate.mode"].source_scope == channel_scope.scope_id
+    assert projection.resolved["rule_gate.mode"].source_scope == project_scope.scope_id
     assert projection.resolved["rule_gate.mode"].source_type == "RuleGateSettings"
     assert projection.resolved["rule_gate.required_reads"].source_scope == ""
 
@@ -168,51 +173,55 @@ def test_four_tier_lazy_inheritance_provenance_cascade_and_reset(tmp_path: Path)
     assert after_reset.to_projection().resolved["rule_gate.owner_prompts"].authored is False
 
     # Clearing the last authored override at a scope prunes that scope entry from disk.
-    settings.update_scope(project_scope, {"thread.thinking_level": None})
+    settings.update_scope(
+        project_scope,
+        {"thread.thinking_level": None, "rule_gate.mode": None, "rule_gate.audit": None},
+    )
     assert project_scope.scope_id not in AgentSettingsStore.at(tmp_path).read().scopes
 
 
-def test_each_group_is_read_exactly_at_the_scopes_it_declares(tmp_path: Path) -> None:
-    """A group's override at one scope reaches its Core reader, and a write there is accepted,
-    exactly when the group's ``ReadAt`` names that scope. A stored value at any other scope
-    still loads and is never read."""
+def test_each_group_is_read_exactly_at_the_scopes_it_declares(comms, tmp_path: Path) -> None:
+    """A group's override at one scope reaches its live Core reader, and a write there is
+    accepted, exactly when the group's ``ReadAt`` names that scope. A stored value at any other
+    scope still loads and is never read."""
+    project = tmp_path / "proj"
+    project.mkdir()
+    worker = comms.threads.claim_thread("worker", tags=frozenset(), worktree=Checkout(project))
     thread_scope = ThreadSettingsScope("proj", "worker")
-    agent_scope = AgentOnlySettingsScope("worker")
+    channel_scope = ChannelSettingsScope("proj", "#comms")
+    settings = AgentSettings.at(comms.root)
 
-    def new_thread_reads(settings: AgentSettings) -> bool:
-        return settings.thread_defaults_for(Path("proj")).thinking_level is LowThinkingLevel
+    def new_thread_reads() -> bool:
+        return settings.thread_defaults_for(project).thinking_level is LowThinkingLevel
 
-    def rule_gate_reads(settings: AgentSettings) -> bool:
-        return any(
-            settings.apply_rule_gate_overrides(RuleGateSettings(), session, channel="#comms")
-            .owner_prompts == 3
-            for session in (thread_scope, agent_scope)
-        )
+    def session_gate_reads() -> bool:
+        return PiThreadGate.of(comms, worker).stored().owner_prompts == 3
 
-    def nothing_reads(settings: AgentSettings) -> bool:
+    def nothing_reads() -> bool:
         settings.resolve(thread_scope, channel="#comms")
         return False
 
     readers = {
         ThreadSettings: ({"thread.thinking_level": "low"}, new_thread_reads),
-        RuleGateSettings: ({"rule_gate.owner_prompts": 3}, rule_gate_reads),
+        RuleGateSettings: ({"rule_gate.owner_prompts": 3}, session_gate_reads),
         CliInboxSettings: ({"cli_inbox.transport": "zmq_tcp"}, nothing_reads),
     }
     for group in setting_groups():
         values, reader = readers[group.concrete_type]
-        for scope in (*thread_scope.ancestry(channel="#comms"), agent_scope):
-            root = tmp_path / f"{group.name}-{scope.scope_id or 'global'}".replace("::", "-")
-            AgentSettingsStore.at(root).update(lambda document: DocumentChange.to(
-                document.with_scope_overrides(scope.scope_id, values)))
-            settings = AgentSettings.at(root)
+        for scope in (*thread_scope.ancestry(channel="#comms"), AgentOnlySettingsScope("worker")):
+            settings.store.update(lambda _stored: DocumentChange.to(
+                AgentSettingsDocument().with_scope_overrides(scope.scope_id, values)))
             declared = group.read_at.reads(scope)
-            assert reader(settings) is declared, (group.name, scope.label)
+            assert reader() is declared, (group.name, scope.label)
             try:
                 settings.update_scope(scope, values, channel="#comms")
             except ValueError as refused:
                 assert not declared, refused
             else:
                 assert declared, (group.name, scope.label)
+
+    with pytest.raises(ValueError, match=r"\(Global, Project, Thread\); it does not read them at Channel #comms"):
+        settings.update_scope(channel_scope, {"rule_gate.owner_prompts": 3}, channel="#comms")
 
 
 def test_unknown_field_and_invalid_value_fail_loud(tmp_path: Path) -> None:
@@ -235,7 +244,9 @@ def test_thread_rename_and_delete_update_owned_scopes(comms, tmp_path: Path) -> 
     settings.update_scope(GlobalSettingsScope(), {"rule_gate.owner_prompts": 8})
     settings.update_scope(ProjectSettingsScope("proj"), {"thread.thinking_level": "low"})
     settings.update_scope(ThreadSettingsScope("proj", "worker"), {"rule_gate.owner_prompts": 3})
-    settings.update_scope(AgentOnlySettingsScope("worker"), {"rule_gate.audit": "required"})
+    # Core reads no group at an agent-only scope, but a stored one still follows its thread.
+    settings.store.update(lambda stored: DocumentChange.to(stored.with_scope_overrides(
+        AgentOnlySettingsScope("worker").scope_id, {"rule_gate.audit": "required"})))
 
     comms.threads.rename_managed_thread(worker.incarnation, "renamed-worker", owner=owner)
     saved = AgentSettingsStore.at(comms.root).read().scopes
