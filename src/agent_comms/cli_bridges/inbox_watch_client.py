@@ -60,12 +60,14 @@ from agent_comms.cli_bridges.claude_transcript import (
     WatchedDelivery,
     WatchedFilePart,
 )
+from agent_comms.cli_bridges.antigravity_cloud import CloudAntigravityJournal
 from agent_comms.cli_bridges.harness_delivery_states import PrintLedgerId
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.execution.launch_runtime import RunningSource
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.watched import FileSource
+from agent_comms.storage.native_changes import WrittenFilesSource
 from agent_comms.ui_model.observation_wire import (
     WEBSOCKET_CLIENT_TIMEOUT,
     WEBSOCKET_CONNECT_TIMEOUT,
@@ -223,19 +225,40 @@ class AntigravityFollowedTranscript(LocalFileTranscriptRoute, RecentAntigravityW
     def on_lines_sent(self) -> None:
         self.supervisor.note_transcript_activity()
 
+    async def _mirror_cloud_tasks(self) -> None:
+        journal = CloudAntigravityJournal.for_journal_path(self.source)
+        if journal is None or (tasks_dir := journal.tasks_dir) is None:
+            return
+        seen: set[str] = {p.name for p in tasks_dir.glob("task-*.log")}
+        async with aclosing(Bus.watch_sources(WrittenFilesSource(tasks_dir))) as changes:
+            await anext(changes)
+            while True:
+                await anext(changes)
+                for path in sorted(tasks_dir.glob("task-*.log")):
+                    if path.name in seen:
+                        continue
+                    try:
+                        text = path.read_text(encoding="utf-8", errors="replace")
+                    except OSError:
+                        continue
+                    if not text.strip():
+                        continue
+                    seen.add(path.name)
+                    journal.record_task_output(path.stem, text)
+
     async def sent(self, socket: ClientWebSocketResponse) -> None:
-        monitor = (
-            asyncio.create_task(self.supervisor.run(socket))
-            if self.supervisor.active
-            else None
-        )
+        tasks: list[asyncio.Task[None]] = []
+        if self.supervisor.active:
+            tasks.append(asyncio.create_task(self.supervisor.run(socket)))
+        if CloudAntigravityJournal.for_journal_path(self.source) is not None:
+            tasks.append(asyncio.create_task(self._mirror_cloud_tasks()))
         try:
             await super().sent(socket)
         finally:
-            if monitor is not None:
-                monitor.cancel()
+            for task in tasks:
+                task.cancel()
                 try:
-                    await monitor
+                    await task
                 except asyncio.CancelledError:
                     pass
 

@@ -1527,6 +1527,24 @@ async def test_antigravity_cloud_journal_syncs_delivery_activity_and_idle(
                             if observed.state is ActivityState.IDLE:
                                 break
                             await asyncio.sleep(0.05)
+
+                    # 4. New cloud run_command task logs mirror live into cloud_transcript.jsonl
+                    #    while inbox-watch daemon logs are ignored.
+                    (brain_sys / "tasks" / "task-9001.log").write_text(
+                        "Watching your inbox; each message arrives as an event.\n",
+                        encoding="utf-8",
+                    )
+                    (brain_sys / "tasks" / "task-9002.log").write_text(
+                        "pytest: 5 passed in 3.1s\n",
+                        encoding="utf-8",
+                    )
+                    async with asyncio.timeout(10):
+                        while True:
+                            text = journal.path.read_text(encoding="utf-8")
+                            if "task-9002" in text and "5 passed in 3.1s" in text:
+                                assert "task-9001" not in text
+                                break
+                            await asyncio.sleep(0.05)
                 finally:
                     watch.cancel()
                     with pytest.raises(asyncio.CancelledError):
