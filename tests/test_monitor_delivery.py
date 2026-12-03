@@ -1006,6 +1006,16 @@ def test_foreign_task_notifications_are_named_and_one_without_an_event_is_foreig
     assert isinstance(ClaudeMonitorFrame.decode_line('"Comms in · old format...(truncated)'),ForeignMonitorFrame)
 
 
+def test_a_monitor_frame_of_a_kind_this_runtime_does_not_declare_is_foreign_not_fatal():
+    """A newer writer's frame kind (live 2026-12-03: a branch's 'fork-watch-ended' in a subagent
+    transcript the bridge follows) is shown as foreign; it once stopped the whole bridge."""
+    line = json.dumps({'protocol': 'agent-comms-monitor', 'type': 'fork-watch-ended', 'fork': 'claude-b1'}, separators=(',', ':'))
+    frame = ClaudeMonitorFrame.decode_line(line)
+    assert isinstance(frame, ForeignMonitorFrame) and frame.observed_frames() == ()
+    probe = json.dumps({'protocol': 'agent-comms-monitor', 'type': 'probe', 'session': 's', 'token': 't'}, separators=(',', ':'))
+    assert not isinstance(ClaudeMonitorFrame.decode_line(probe), ForeignMonitorFrame)
+
+
 def queued_prompt(kind, prompt):
     return decoded_record(dict(type='attachment', uuid=transcript_record('queued-record'),
         timestamp='2026-10-16T16:40:05.123Z', attachment=dict(type='queued_command',

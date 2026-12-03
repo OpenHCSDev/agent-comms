@@ -14,7 +14,6 @@ from uuid import uuid4
 import pytest
 from aiohttp import WSMsgType, WSServerHandshakeError, web
 from aiohttp.test_utils import TestClient, TestServer, unused_port
-from pydantic import ValidationError
 from yarl import URL
 
 from agent_comms.messaging.message_files import FileUpload
@@ -50,7 +49,7 @@ from agent_comms.cli_bridges.inbox_watch_client import (
     WatchReplaced,
     WatchStopped,
 )
-from agent_comms.cli_bridges.shared import MonitorReadFile
+from agent_comms.cli_bridges.shared import ForeignMonitorFrame, MonitorReadFile
 from agent_comms.comms import Comms
 from agent_comms.transport.connector import Connector
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
@@ -287,8 +286,8 @@ async def test_a_message_quoting_our_frames_goes_to_the_file_and_keeps_the_trans
     exports.parent.mkdir(mode=0o700)
     quoted = ('{"protocol":"agent-comms-monitor","type":"not-a-frame"}\n'
               'Comms in · someone · 0123456789ab\nnot a part')
-    with pytest.raises(ValidationError):
-        ClaudeMonitorFrame.decode_event(quoted)
+    # Read back as written, the quoted line is no message: it decodes as a foreign frame.
+    assert isinstance(ClaudeMonitorFrame.decode_event(quoted)[0], ForeignMonitorFrame)
     lines = await delivered_lines(client, token, comms, exports, capsys, quoted)
     event = next(line for line in lines if line.startswith(("Comms in", '{"protocol"')))
     assert json.loads(event)["type"] == "read-file"
