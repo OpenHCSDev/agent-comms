@@ -38,7 +38,7 @@ from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_files import MessageFile, MessageFileContent
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
-from agent_comms.messaging.watched import Watched
+from agent_comms.messaging.watched import ChangeSignal, Watched
 from agent_comms.nominal.field_codec import FieldCodec, StoredSessionId
 from agent_comms.registry.thread_text import NamedSession, NoThreadText, ThreadText
 from agent_comms.storage.file_observation import FileRevision
@@ -369,11 +369,15 @@ class FollowsClaudeTranscript(RecentClaudeWindow):
         """Whether the file may still grow."""
         return True
 
+    async def next_change(self, changes: AsyncIterator[ChangeSignal], signal: ChangeSignal) -> None:
+        """Wait for the next write to what wakes the follower; ``signal`` is the watch itself."""
+        await anext(changes)
+
     async def transcript(self) -> AsyncIterator[RuntimeUpdate]:
         session = self.start_state()
         source = self.transcript_source()
         async with aclosing(Watched.watch_sources(*self.change_sources())) as changes:
-            await anext(changes)
+            signal = await anext(changes)
             while not source.exists():
                 await anext(changes)
             with source.open('rb') as stream:
@@ -384,7 +388,7 @@ class FollowsClaudeTranscript(RecentClaudeWindow):
                 for update in session.phase.window_ended(session):
                     yield update
                 while self.follows():
-                    await anext(changes)
+                    await self.next_change(changes, signal)
                     opened = FileRevision.from_file(stream)
                     replaced = ValueError('Claude transcript was replaced or truncated')
                     current = FileRevision.capture(source).require(replaced)

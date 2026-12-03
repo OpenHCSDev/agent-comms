@@ -625,25 +625,26 @@ class SubagentNotice(ABC):
     at: float
 
     @abstractmethod
-    def working(self, finished: bool, owes: Callable[[], bool]) -> bool:
-        """Whether the agent works after this notice, given whether its meta says it finished
-        and, through ``owes``, its own transcript."""
+    def working(self, finished: bool, owes: Callable[[], bool], live: Callable[[], bool]) -> bool:
+        """Whether the agent works after this notice, given whether its meta says it finished,
+        through ``owes`` its own transcript, and through ``live`` its fork's presence."""
 
 
 class SubagentStop(SubagentNotice):
     """It stopped: completed, failed, killed or stopped, with nothing of its own running."""
 
-    def working(self, finished: bool, owes: Callable[[], bool]) -> bool:
+    def working(self, finished: bool, owes: Callable[[], bool], live: Callable[[], bool]) -> bool:
         return False
 
 
 class SubagentWaiting(SubagentNotice):
     """It ended its turn to wait on background work of its own, and resumes when that work
-    reports: it is working, though its own transcript owes nothing and Claude Code writes its
-    meta finished."""
+    reports. Its own transcript owes nothing and Claude Code writes its meta finished, and no
+    later notice may come, so it works while its fork's presence is current: the silence that
+    lapses any heartbeat ends its wait as well."""
 
-    def working(self, finished: bool, owes: Callable[[], bool]) -> bool:
-        return True
+    def working(self, finished: bool, owes: Callable[[], bool], live: Callable[[], bool]) -> bool:
+        return live()
 
 
 @dataclass(frozen=True)
@@ -653,7 +654,7 @@ class NoSubagentNotice:
 
     at: float = -math.inf
 
-    def working(self, finished: bool, owes: Callable[[], bool]) -> bool:
+    def working(self, finished: bool, owes: Callable[[], bool], live: Callable[[], bool]) -> bool:
         return not finished and owes()
 
 
