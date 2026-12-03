@@ -218,6 +218,15 @@ class IdlePhase(ActivityWord, NonFollowupTurnPhase):
         agents.finish_turn(lease)
 
 
+class TranscriptAbsentPhase(ActivityWord, NonFollowupTurnPhase):
+    busy = False
+
+    def can_cancel(self) -> bool:
+        return False
+    activity_state = ActivityState.IDLE
+    label = "Connected"
+
+
 @dataclass(frozen=True, kw_only=True)
 class FailedPhase(ClosingTurn, TurnPhase):
     """The provider failed this turn; its owner reports the error and ends the turn."""

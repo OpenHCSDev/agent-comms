@@ -162,6 +162,11 @@ class ReceivesWatchReports(ABC):
     async def turn_idle(self) -> tuple[RuntimeUpdate, ...]:
         """The client's live run-state API reported the harness idle; retire any open turn."""
 
+    @abstractmethod
+    async def transcript_absent(self) -> tuple[RuntimeUpdate, ...]:
+        """The client has no transcript to stream: the session is connected but its work
+        is not visible from the filesystem.  Enter a presentation state that says so."""
+
 
 class ReconnectUrl(WireModel):
     """The connector's one frame that is not a message: where this watch's client reconnects
@@ -320,6 +325,17 @@ class TurnIdle(WatchReport, declared_name='turn_idle'):
 
     async def received(self, pushed: ReceivesWatchReports) -> tuple[RuntimeUpdate, ...]:
         return await pushed.turn_idle()
+
+
+class TranscriptAbsent(WatchReport, declared_name='transcript_absent'):
+    """The watch client has no transcript file to stream: the session is connected to the bus
+    but its turn state cannot be observed from the filesystem (e.g. a cloud devbox VM whose
+    Antigravity integration writes no local transcript)."""
+
+    reason: str = ""
+
+    async def received(self, pushed: ReceivesWatchReports) -> tuple[RuntimeUpdate, ...]:
+        return await pushed.transcript_absent()
 
 
 WATCH_REPORT = WireModel.adapter(WatchReport.declared_union())

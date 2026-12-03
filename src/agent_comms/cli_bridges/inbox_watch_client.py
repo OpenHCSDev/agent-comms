@@ -57,6 +57,7 @@ from agent_comms.cli_bridges.claude_transcript import (
     ReconnectsAlone,
     ReconnectUrl,
     RunningClaude,
+    TranscriptAbsent as TranscriptAbsentReport,
     WatchedDelivery,
     WatchedFilePart,
 )
@@ -242,12 +243,20 @@ class AntigravityFollowedTranscript(LocalFileTranscriptRoute, RecentAntigravityW
 
 @dataclass(frozen=True)
 class UnfoundTranscript(TranscriptRoute):
-    """Push still works without the transcript, so its absence is reported, not fatal."""
+    """Push still works without the transcript, so its absence is reported, not fatal.
+    Opening frames announce the session type (e.g. Antigravity) so the connector knows
+    what kind of session this is even without a transcript to stream."""
 
     reason: str
+    opening_frames: tuple[str, ...] = ()
 
     async def sent(self, socket: ClientWebSocketResponse) -> None:
         print(f"{ClaudeMonitorFrame.WORK_UNFOUND_PREFIX}{self.reason}", flush=True)
+        for frame in self.opening_frames:
+            await socket.send_str(frame)
+        await socket.send_str(
+            TranscriptAbsentReport(printed=(), reason=self.reason).line()
+        )
 
 
 def _antigravity_route(source: Path) -> AntigravityFollowedTranscript:
@@ -258,10 +267,19 @@ def _antigravity_route(source: Path) -> AntigravityFollowedTranscript:
     )
 
 
+def _unfound_antigravity(reason: str) -> UnfoundTranscript:
+    return UnfoundTranscript(
+        reason=reason,
+        opening_frames=(AntigravityWatch(printed=()).line(),),
+    )
+
+
 def session_transcript(transcript: Path | None = None, *, home: Path | None = None) -> TranscriptRoute:
     if transcript is not None:
         if not transcript.is_file():
-            return UnfoundTranscript(f"FileNotFoundError: transcript not found: {transcript}")
+            return _unfound_antigravity(
+                f"FileNotFoundError: transcript not found: {transcript}"
+            )
         return _antigravity_route(AntigravityTranscript.full_source(transcript))
     if os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip():
         try:
@@ -271,7 +289,7 @@ def session_transcript(transcript: Path | None = None, *, home: Path | None = No
     try:
         return _antigravity_route(RunningAntigravity.active(home=home).source)
     except (ValueError, KeyError, OSError) as failure:
-        return UnfoundTranscript(f"{type(failure).__name__}: {failure}")
+        return _unfound_antigravity(f"{type(failure).__name__}: {failure}")
 
 
 class WatchEnd(ABC):
