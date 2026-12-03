@@ -32,7 +32,7 @@ from agent_comms.host_services.codex_inbox import CodexInboxService
 from agent_comms.installer import session_environment
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import ScratchName
-from agent_comms_hooks import ClaudeHookProgram
+from agent_comms_hooks import ClaudeHookProgram, HookFamily
 from agent_comms_hooks.antigravity import (
     ANTIGRAVITY_HOOK_NAME,
 )
@@ -365,6 +365,8 @@ class ClaudeCodeHarness(TmuxStartedHarness, ConnectorClientHarness):
         scripts = entry_points(group="console_scripts")
         programs = self.hook_programs()
         installed_hooks = tuple(program.hook(self.command(program, scripts)) for program in programs)
+        stopped = HookFamily.stopped(self.home)
+        running = tuple(program for program in programs if program.family not in stopped)
 
         def reconcile_hooks(document: dict) -> None:
             events = document.setdefault("hooks", {})
@@ -373,7 +375,7 @@ class ClaudeCodeHarness(TmuxStartedHarness, ConnectorClientHarness):
                     entry for entry in entries
                     if not ClaudeHookProgram.owns_entry(entry, installed_hooks)
                 ]
-            for program in programs:
+            for program in running:
                 for event in program.events:
                     events.setdefault(event, []).append(program.entry(self.command(program, scripts)))
 

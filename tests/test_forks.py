@@ -36,7 +36,9 @@ from agent_comms.registry.thread_presentation import ThreadPresentation
 from agent_comms.thread_views import ThreadView
 from agent_comms.cli_bridges.hook_forks import SessionSubagents
 from agent_comms.cli_bridges.hook_requests import (
+    HookReply,
     ReadGateRequest,
+    SubagentReuseRequest,
     SubagentStartRequest,
     SubagentStopRequest,
 )
@@ -1796,6 +1798,37 @@ def test_a_subagents_own_watch_receives_its_channel_mention_and_it_answers_as_it
     asyncio.run(scenario())
     said, = [record for record in comms.bus.bus.since(0, 500) if record.body == "Line 4 is fine."]
     assert (said.sender, said.target) == ("claude-b6", "##colleague")
+
+
+def test_an_agent_call_resumes_an_idle_subagent_of_its_type_before_starting_another(
+        subagent_bridge, tmp_path):
+    """A new subagent waits while one of the same type sits idle and Claude Code can resume it:
+    the call is refused naming it, how to resume it and what it was doing. One of another type
+    does not fit the call, and once the idle one works again a new one may start."""
+    session = tmp_path / "colleague-session.jsonl"
+    session.write_text("")
+    subagents = session.with_suffix("") / "subagents"
+    subagents.mkdir(parents=True)
+    transcript = subagents / "agent-c1.jsonl"
+    transcript.write_text(subagent_records("c1", "ForkCaller owns it."))
+    (subagents / "agent-c1.meta.json").write_text(subagent_meta(finished=True))
+    subagent_bridge.options = replace(subagent_bridge.options, operation=Serve(
+        owner=ProcessIdentity.current(), transcript=session))
+
+    def spawn(**tool_input) -> HookReply:
+        return resident_hook(subagent_bridge, SubagentReuseRequest, session, tool_name="Agent",
+                             tool_input={"description": "Find more", "prompt": "Go.", **tool_input})
+
+    refused = spawn(subagent_type="Explore")
+    assert refused.status
+    assert ('claude-c1 ("Find the fork owner", last worked ' in refused.stderr
+            and "SendMessage to: c1" in refused.stderr)
+    assert spawn().status == 0  # a general-purpose agent: the idle Explore one does not fit
+    with transcript.open("a") as written:
+        written.write(subagent_calling("c1").replace("2026-12-02T01:00:01Z", recently()))
+    (subagents / "agent-c1.meta.json").write_text(subagent_meta(finished=False))
+    ForkCaller("claude-c1").started(subagent_bridge.comms, "colleague", ModelWaitPhase())
+    assert spawn(subagent_type="Explore").status == 0
 
 
 def test_a_message_to_a_finished_subagent_fork_is_refused_naming_its_parent(fork_bus):

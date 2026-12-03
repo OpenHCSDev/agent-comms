@@ -2210,6 +2210,11 @@ class LineMonitorBridge(MonitorRoute, TranscriptBridge[Options]):
         await self.comms.bus.when_open(lambda: self.comms.registry.register(
             self.comms.registry.require(self.binding.bus), status))
 
+    def resumable_idle(self, agent_type: str) -> tuple[MonitorRoute, ...]:
+        """The idle subagents an Agent call for ``agent_type`` should resume instead; a session
+        whose harness runs no subagents has none."""
+        return ()
+
     def fork_route(self, fork: str) -> MonitorRoute:
         """The route of a subagent working in this session's turns. A session whose harness
         runs no subagents has none."""
