@@ -2428,7 +2428,10 @@ class CheckedProblemOrder(CheckCorrectionSource, ProblemOrder, declared_name=Non
     def closed_by_merge(
         self, todo: Todo, pulls: ProgressRead, checkout_base: Path
     ) -> tuple[Todo, ...]:
-        repo = todo.repository
+        try:
+            repo = todo.repository
+        except FailedGitCommand:
+            return ()
         source = PullRequestSource(todo, pulls)
         return tuple(self.run.after_merge(todo, merged)
                      for merged in self.observed_merges(repo, source))
@@ -2639,6 +2642,11 @@ class MergedProblemOrder(CommittedCheckSource, AwaitingInstallationProblemOrder)
         return (todo if todo.order == self
                 else replace(todo, order=self, revision=todo.revision + 1))
 
+    def closed_by_merge(
+        self, todo: Todo, pulls: ProgressRead, checkout_base: Path
+    ) -> tuple[Todo, ...]:
+        return (self.run.after_merge(todo, self),)
+
     def observed_merges(
         self, repo: Repo, source: PullRequestSource
     ) -> tuple[MergedProblemOrder, ...]:
@@ -2699,9 +2707,12 @@ class DeliverableProblemOrder(FreshMainCheck, OpenProblemOrder, declared_name=No
         if merged:
             return merged
         repo = self.check.directory
-        main = Repo.git(
-            repo, "rev-parse", f"{FreshMainCheck.check_base(self, repo)}^{{commit}}"
-        ).strip()
+        try:
+            main = Repo.git(
+                repo, "rev-parse", f"{FreshMainCheck.check_base(self, repo)}^{{commit}}"
+            ).strip()
+        except FailedGitCommand:
+            return ()
         ran = self.check.at(main, self.check.directory, checkout_base)
         if not self.check.result.distance(ran).is_zero:
             return ()
