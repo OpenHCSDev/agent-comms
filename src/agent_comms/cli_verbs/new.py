@@ -17,7 +17,9 @@ from agent_comms.nominal.field_codec import (
     Multiline,
     Normalize,
 )
-from agent_comms.projects.checkouts import Checkout, LaunchCheckout
+from agent_comms.projects.checkout_changes import prepare_thread_checkout
+from agent_comms.projects.checkout_changes_wire import CurrentCheckoutWorktreeMode, WorktreeMode
+from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.native_settings import NativeThreadDefaults
 from agent_comms.registry.tag_choice import InheritedTags, TagChoice
@@ -48,6 +50,10 @@ class NewThreadCliCommand(
         Checkout,
         Argument(flags=("--project",)),
     ]
+    worktree_mode: Annotated[
+        type[WorktreeMode],
+        Argument(flags=("--worktree-mode",)),
+    ] = CurrentCheckoutWorktreeMode
     model: FieldCodec.field_annotation(ThreadSettings, "model") = NativeThreadDefaults.model
     thinking_level: FieldCodec.field_annotation(ThreadSettings, "thinking_level") = NativeThreadDefaults.thinking_level
 
@@ -65,12 +71,15 @@ class NewThreadCliCommand(
         return self.project.path
 
     def apply(self, ctx: CliBus) -> ThreadCreatedResult:
-        spec = self.spec_type.from_task(**{
-            **{item.name: getattr(self, item.name) for item in fields(self.spec_type)},
-            'project': LaunchCheckout.checked(self.project.path),
-        })
         options = ConfigOptions.for_route(ctx.route)
         asyncio.run(options.validate(self))
         self.apply_model_context(options.launch.configuration, self.model)
+        checkout = prepare_thread_checkout(
+            ctx, self.project.path, self.name, self.worktree_mode
+        )
+        spec = self.spec_type.from_task(**{
+            **{item.name: getattr(self, item.name) for item in fields(self.spec_type)},
+            'project': checkout,
+        })
         child = ctx.threads.create(spec)
         return ThreadCreatedResult(child.name, child.process_identity)
