@@ -115,6 +115,17 @@ for raw in sys.stdin:
                 reply({"stopReason": "end_turn"}, rid=rid)
             threading.Thread(target=finish_slow, daemon=True).start()
             continue
+        if "HOLD_UNTIL_STEER" in text:
+            gate = threading.Event()
+            sessions[sid]["steer_gate"] = gate
+            def finish_held(rid=req_id, s=sid, t=text, g=gate):
+                g.wait(timeout=8.0)
+                update(s, {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": f"held:{t}"}})
+                reply({"stopReason": "end_turn"}, rid=rid)
+            threading.Thread(target=finish_held, daemon=True).start()
+            continue
+        if (gate := sessions[sid].pop("steer_gate", None)) is not None:
+            gate.set()
         update(sid, {"sessionUpdate": "agent_thought_chunk", "content": {"type": "text", "text": f"thinking:{sid[:6]}"}})
         update(sid, {"sessionUpdate": "tool_call", "toolCallId": f"tc-{sid[:6]}", "title": "run_command", "name": "run_command", "rawInput": {"CommandLine": "echo ok"}})
         update(sid, {"sessionUpdate": "tool_call_update", "toolCallId": f"tc-{sid[:6]}", "name": "run_command", "status": "completed", "rawOutput": {"output": "ok", "exit_code": 0}, "content": [{"type": "content", "content": {"type": "text", "text": "ok"}}]})
@@ -838,6 +849,156 @@ async def test_antigravity_acp_steers_dm_during_active_persistent_goal(
                 break
         assert "1 read" in summary, (
             f"DM during active persistent goal stayed stuck instead of steering: {summary!r}"
+        )
+        diag_dir = root / "diagnostics"
+        assert not (list(diag_dir.glob("*.json")) if diag_dir.exists() else [])
+    finally:
+        await agent.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_inbox_settled_owed_weighs_bus_committed_despite_row_moved(
+    tmp_path: Path,
+) -> None:
+    """Entry-only RowMoved news during a running wake must not mask BusCommitted mail."""
+    from bus_record_fixture import prepare_native_comms
+    from agent_comms.comms import wire
+    from agent_comms.execution.input_drain import (
+        BusCommitted,
+        DrainOwed,
+        DrainedSession,
+        InboxSettled,
+        PrivateObservationState,
+        RowMoved,
+    )
+
+    class _CutNote(PrivateObservationState):
+        def __init__(self, unobserved: bool) -> None:
+            self._unobserved = unobserved
+
+        def has_unobserved_inputs(self, bus, lookup) -> bool:
+            del bus, lookup
+            return self._unobserved
+
+    comms = prepare_native_comms(wire(tmp_path / "comms-root"))
+    wt = tmp_path / "wt"
+    wt.mkdir()
+    thread = comms.registry.declare(NativeThread("worker", frozenset(), Checkout(wt)))
+    lookup = thread.incarnation.require_recorded().lookup
+    blocker = asyncio.Event()
+    wake_task = asyncio.create_task(blocker.wait())
+    try:
+        # Case 1: RowMoved + BusCommitted with mail past the cut must promote to DrainOwed.
+        session = DrainedSession(identifier=AcpSessionId("worker"))
+        session.wake_task = wake_task  # type: ignore[assignment]
+        settled_with_mail = InboxSettled(
+            held=_CutNote(True),
+            unweighed=frozenset({RowMoved(), BusCommitted()}),
+        )
+        session.inbox = settled_with_mail
+        assert await settled_with_mail.owed(session, False, comms.bus.bus, lookup) is True
+        assert isinstance(session.inbox, DrainOwed)
+
+        # Case 2: RowMoved + BusCommitted with no new mail still owes an entry tick without draining.
+        session_quiet = DrainedSession(identifier=AcpSessionId("worker"))
+        session_quiet.wake_task = wake_task  # type: ignore[assignment]
+        settled_no_mail = InboxSettled(
+            held=_CutNote(False),
+            unweighed=frozenset({RowMoved(), BusCommitted()}),
+        )
+        session_quiet.inbox = settled_no_mail
+        assert await settled_no_mail.owed(session_quiet, False, comms.bus.bus, lookup) is True
+        assert isinstance(session_quiet.inbox, InboxSettled)
+        assert BusCommitted() not in session_quiet.inbox.unweighed
+        assert RowMoved() in session_quiet.inbox.unweighed
+    finally:
+        blocker.set()
+        await wake_task
+
+
+@pytest.mark.asyncio
+async def test_antigravity_acp_steers_dm_after_goal_edit_during_active_persistent_goal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Editing an active persistent goal (triggering RowMoved on the registry) while a goal
+    turn is running must not prevent a subsequent incoming DM from steering into the live turn."""
+    import os
+    from bus_record_fixture import prepare_native_comms
+    from agent_comms.comms import wire
+    from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
+    from agent_comms.execution.input_drain import InboxSettled, RowMoved
+    from agent_comms.execution.process_identity import ProcessIdentity
+    from agent_comms.execution.native_arguments import NativeArguments
+    from agent_comms.messaging.message_notification import MessageNotification
+    from agent_comms.messaging.notification_evidence import AllOutcomes
+    from agent_comms.registry.threads import NextTurnConfiguration
+
+    fake_script = tmp_path / "fake_agy.py"
+    fake_script.write_text(_FAKE_ACP_SERVER, encoding="utf-8")
+    fake_bin = tmp_path / "fake_agy"
+    fake_bin.write_text(f"#!/bin/sh\nexec {sys.executable} {fake_script} \"$@\"\n", encoding="utf-8")
+    fake_bin.chmod(0o755)
+    monkeypatch.setenv("AGENT_COMMS_AGY_BIN", str(fake_bin))
+
+    root = tmp_path / "comms-root"
+    worktree = tmp_path / "wt"
+    worktree.mkdir()
+    comms = prepare_native_comms(wire(root))
+    comms.registry.declare(NativeThread("tristan", frozenset(), Checkout(worktree)))
+    thread = comms.registry.declare(NativeThread("agy-goal-edit-steer", frozenset(), Checkout(worktree)))
+    thread = comms.threads.set_thread_configuration(
+        thread, NextTurnConfiguration(model=ChosenModel("antigravity/gemini-4-neon")),
+    )
+    assert thread.backend is AntigravityAcpBackend
+    comms.owners.acquire_thread(thread.name)
+    owner = comms.registry.entry(thread.name).entry.owner_identity
+    proc = ProcessIdentity.capture(os.getpid())
+    env = {
+        **os.environ,
+        "AGENT_COMMS_THREAD": thread.name,
+        "PI_WORKTREE": str(worktree),
+        NativeArguments.binary_key: NativeArguments.default_binary,
+    }
+    launch = RetainedOwnerLaunch(process=proc, interpreter=sys.executable, environment=env)
+
+    agent = CommsAgent(comms, auto_wake=True)
+    sid = AcpSessionId(thread.name)
+    try:
+        await agent.sessions.start_owner(launch, owner)
+        goal = await agent.turns.goals.set_goal(sid, "HOLD_UNTIL_STEER persistent goal work")
+        for _ in range(100):
+            await asyncio.sleep(0.02)
+            state = agent.inputs.state(sid)
+            if agent.inputs.turn_live(sid) and isinstance(state.inbox, InboxSettled):
+                break
+        assert agent.inputs.turn_live(sid), "Expected active goal turn to be running"
+        assert isinstance(agent.inputs.state(sid).inbox, InboxSettled)
+
+        # Simulate the running agent updating its goal progress (moves the registry row).
+        await agent.turns.goals.edit_goal(
+            sid, goal.id, goal.revision, "HOLD_UNTIL_STEER persistent goal work — checkpoint 1"
+        )
+        for _ in range(100):
+            await asyncio.sleep(0.02)
+            debt = agent.inputs.state(sid).inbox
+            if isinstance(debt, InboxSettled) and RowMoved() in debt.unweighed:
+                break
+        debt = agent.inputs.state(sid).inbox
+        assert isinstance(debt, InboxSettled) and RowMoved() in debt.unweighed
+
+        dm_sent = comms.messaging.send("tristan", thread.name, "GOAL_DM_AFTER_ROW_MOVED_99")
+        ref = dm_sent.message.reference
+        summary = ""
+        for _ in range(40):
+            await asyncio.sleep(0.05)
+            win = comms.views.message_notifications_for_references(AllOutcomes(), (ref,))
+            summary = MessageNotification.summary(
+                win.outcomes.get((ref.seq, ref.message_id), ())
+            )
+            if "1 read" in summary:
+                break
+        assert "1 read" in summary, (
+            f"DM after goal edit stayed stuck instead of steering: {summary!r}"
         )
         diag_dir = root / "diagnostics"
         assert not (list(diag_dir.glob("*.json")) if diag_dir.exists() else [])
