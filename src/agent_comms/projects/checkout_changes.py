@@ -6,8 +6,11 @@ respects Core's repository and submodule boundaries.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
+import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,6 +22,7 @@ from agent_comms.projects.checkout_changes_wire import (
     CheckoutChanges,
     CheckoutFileChange,
     DiffScope,
+    TurnSnapshot,
     WorkingTreeDiffScope,
     WorktreeMode,
 )
@@ -29,6 +33,86 @@ from agent_comms_hooks import ToolRefusedError
 
 _MAX_DIFF_CHARS = 120_000
 _SLUG_RE = re.compile(r"[^a-zA-Z0-9._-]+")
+_SNAPSHOT_REF_PREFIX = "refs/agent-comms/checkpoints/"
+
+
+def list_checkout_snapshots(top: Path, *, limit: int = 20) -> tuple[TurnSnapshot, ...]:
+    """List saved non-invasive working-tree snapshots under ``refs/agent-comms/checkpoints/``."""
+    try:
+        output = Repo.git(
+            top,
+            "for-each-ref",
+            "--sort=-committerdate",
+            f"--count={limit}",
+            "--format=%(refname)\t%(objectname:short)\t%(committerdate:iso-strict)\t%(subject)",
+            _SNAPSHOT_REF_PREFIX,
+        )
+    except GitCommandError:
+        return ()
+    entries: list[TurnSnapshot] = []
+    for line in output.splitlines():
+        parts = line.split("\t", 3)
+        if len(parts) != 4:
+            continue
+        ref, commit, timestamp, subject = parts
+        entries.append(
+            TurnSnapshot(ref=ref, label=subject or ref, commit=commit, timestamp=timestamp)
+        )
+    return tuple(entries)
+
+
+def capture_checkout_snapshot(top: Path, label: str = "") -> TurnSnapshot:
+    """Snapshot the full working tree (staged + unstaged + untracked) into a git ref without
+    disturbing ``HEAD``, the current branch, or the real git index."""
+    clean_label = label.strip() or "Snapshot"
+    slug = _SLUG_RE.sub("-", clean_label.lower()).strip("-")[:32] or "snap"
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+    ref = f"{_SNAPSHOT_REF_PREFIX}{stamp}-{slug}"
+    if Repo.answers(top, "show-ref", "--verify", "--quiet", ref):
+        ref = f"{ref}-{int(time.time_ns() % 1_000_000)}"
+
+    with tempfile.TemporaryDirectory(prefix="agent-comms-snap-") as tmp_dir:
+        tmp_index = Path(tmp_dir) / "index"
+        env = {**os.environ, "GIT_INDEX_FILE": str(tmp_index)}
+        subprocess.run(
+            ["git", "add", "-A"],
+            cwd=top,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        embedded = embedded_repositories(top)
+        if embedded:
+            subprocess.run(
+                ["git", "rm", "--cached", "-q", "-r", "--", *embedded],
+                cwd=top,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        tree = subprocess.run(
+            ["git", "write-tree"],
+            cwd=top,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    parent_args: list[str] = []
+    if Repo.answers(top, "rev-parse", "--verify", "--quiet", "HEAD"):
+        parent_args = ["-p", Repo.git(top, "rev-parse", "HEAD").strip()]
+    commit_sha = subprocess.run(
+        ["git", "commit-tree", tree, *parent_args, "-m", clean_label],
+        cwd=top,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    Repo.git(top, "update-ref", ref, commit_sha)
+    short_sha = Repo.git(top, "rev-parse", "--short", commit_sha).strip()
+    return TurnSnapshot(ref=ref, label=clean_label, commit=short_sha, timestamp=stamp)
 
 
 def _parse_numstat(output: str) -> dict[str, tuple[int, int]]:
@@ -189,6 +273,7 @@ def read_checkout_changes(
     ahead, behind = _ahead_behind(top, upstream)
     is_worktree = (top / ".git").is_file()
     base_ref, files, diff_text = scope.read_with(_CheckoutDiffReader(top), file_path)
+    snapshots = list_checkout_snapshots(top)
     return CheckoutChanges(
         checkout=str(top),
         is_git_repo=True,
@@ -201,6 +286,7 @@ def read_checkout_changes(
         base_ref=base_ref,
         pr_url="",
         files=files,
+        snapshots=snapshots,
         diff=diff_text,
         selected_path=file_path,
         scope=scope,
@@ -284,6 +370,65 @@ class _LocalCheckoutActionExecutor:
     def checkpoint(self, thread: str) -> CheckoutActionResult:
         result = CheckpointCliCommand(name=thread).apply(self.comms)
         return CheckoutActionResult(summary=f"Checkpoint {thread}: {type(result).__name__}")
+
+    def save_snapshot(self, label: str) -> CheckoutActionResult:
+        top = self._git_top()
+        try:
+            snap = capture_checkout_snapshot(top, label)
+        except (GitCommandError, subprocess.SubprocessError) as error:
+            raise ToolRefusedError(f"Snapshot failed: {error}") from error
+        return CheckoutActionResult(
+            summary=f"Saved snapshot {snap.commit}: {snap.label}",
+            commit=snap.commit,
+        )
+
+    def restore_snapshot(self, ref: str) -> CheckoutActionResult:
+        if not ref.startswith(_SNAPSHOT_REF_PREFIX):
+            raise ToolRefusedError(f"Refusing to restore non-snapshot ref: {ref!r}")
+        top = self._git_top()
+        if not Repo.answers(top, "show-ref", "--verify", "--quiet", ref):
+            raise ToolRefusedError(f"Unknown snapshot ref: {ref!r}")
+        try:
+            backup = capture_checkout_snapshot(top, "Pre-restore backup")
+            snap_files = set(
+                Repo.git(top, "ls-tree", "-r", "--name-only", ref).splitlines()
+            )
+            current_tracked = set(Repo.git(top, "ls-files").splitlines())
+            current_untracked = set(
+                Repo.git(top, "ls-files", "--others", "--exclude-standard").splitlines()
+            )
+            for rel in (current_tracked | current_untracked) - snap_files:
+                candidate = top / rel
+                if candidate.is_file() or candidate.is_symlink():
+                    candidate.unlink(missing_ok=True)
+            Repo.git(top, "checkout", ref, "--", ".")
+            if Repo.answers(top, "rev-parse", "--verify", "--quiet", "HEAD"):
+                Repo.git(top, "reset", "-q", "HEAD")
+        except (GitCommandError, OSError, subprocess.SubprocessError) as error:
+            raise ToolRefusedError(f"Snapshot restore failed: {error}") from error
+        short_sha = Repo.git(top, "rev-parse", "--short", ref).strip()
+        return CheckoutActionResult(
+            summary=f"Restored snapshot {short_sha} (backup saved as {backup.commit})",
+            commit=short_sha,
+        )
+
+    def remove_worktree(self) -> CheckoutActionResult:
+        top = self._git_top()
+        if not (top / ".git").is_file():
+            raise ToolRefusedError(f"{top} is not a linked git worktree.")
+        if Repo.git(top, "status", "--porcelain").strip():
+            raise ToolRefusedError(
+                f"Refusing to remove dirty worktree {top}; commit, push, or discard changes first."
+            )
+        common_dir = Path(
+            Repo.git(top, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+        ).resolve()
+        main_repo = common_dir.parent
+        try:
+            Repo.git(main_repo, "worktree", "remove", str(top), timeout=60)
+        except GitCommandError as error:
+            raise ToolRefusedError(f"git worktree remove failed: {error}") from error
+        return CheckoutActionResult(summary=f"Removed worktree {top.name}")
 
 
 def execute_checkout_action(

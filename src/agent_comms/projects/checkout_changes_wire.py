@@ -114,8 +114,18 @@ class CheckoutFileChange(FrozenRecordMember):
 
 
 @dataclass(frozen=True)
+class TurnSnapshot(FrozenRecordMember):
+    """One lightweight git-tree checkpoint saved under ``refs/agent-comms/checkpoints/``."""
+
+    ref: str
+    label: str
+    commit: str
+    timestamp: str = ""
+
+
+@dataclass(frozen=True)
 class CheckoutChanges(ToolResult):
-    """Live git status, changed files, and unified diff for one checkout."""
+    """Live git status, changed files, unified diff, and snapshots for one checkout."""
 
     checkout: str
     is_git_repo: bool
@@ -128,6 +138,7 @@ class CheckoutChanges(ToolResult):
     base_ref: str = ""
     pr_url: str = ""
     files: tuple[CheckoutFileChange, ...] = ()
+    snapshots: tuple[TurnSnapshot, ...] = ()
     diff: str = ""
     selected_path: str = ""
     scope: type[DiffScope] = WorkingTreeDiffScope
@@ -143,6 +154,12 @@ class CheckoutActionExecutor(Protocol):
     def create_pr(self, title: str, body: str) -> CheckoutActionResult: ...
 
     def checkpoint(self, thread: str) -> CheckoutActionResult: ...
+
+    def save_snapshot(self, label: str) -> CheckoutActionResult: ...
+
+    def restore_snapshot(self, ref: str) -> CheckoutActionResult: ...
+
+    def remove_worktree(self) -> CheckoutActionResult: ...
 
 
 @dataclass(frozen=True)
@@ -197,6 +214,34 @@ class CheckpointCheckoutAction(CheckoutAction, declared_name="checkpoint"):
 
     def execute(self, executor: CheckoutActionExecutor) -> CheckoutActionResult:
         return executor.checkpoint(self.thread)
+
+
+@dataclass(frozen=True)
+class SaveSnapshotCheckoutAction(CheckoutAction, declared_name="save_snapshot"):
+    """Capture the checkout's full working tree into a non-invasive git snapshot ref."""
+
+    label: str = ""
+
+    def execute(self, executor: CheckoutActionExecutor) -> CheckoutActionResult:
+        return executor.save_snapshot(self.label)
+
+
+@dataclass(frozen=True)
+class RestoreSnapshotCheckoutAction(CheckoutAction, declared_name="restore_snapshot"):
+    """Restore the checkout's working tree to a previously captured snapshot ref."""
+
+    ref: str
+
+    def execute(self, executor: CheckoutActionExecutor) -> CheckoutActionResult:
+        return executor.restore_snapshot(self.ref)
+
+
+@dataclass(frozen=True)
+class RemoveWorktreeCheckoutAction(CheckoutAction, declared_name="remove_worktree"):
+    """Safely remove a clean linked git worktree."""
+
+    def execute(self, executor: CheckoutActionExecutor) -> CheckoutActionResult:
+        return executor.remove_worktree()
 
 
 @dataclass(frozen=True)
