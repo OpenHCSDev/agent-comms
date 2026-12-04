@@ -595,15 +595,16 @@ class InboxSettled(HeldInboxDebt):
         self, session: DrainedSession, needs_refresh: bool, bus: Bus, lookup: ThreadLookup,
     ) -> bool:
         """Queued turns and a stale cursor are consumed by a drain, so they owe one;
-        otherwise only news it has yet to weigh can owe a tick, asked without a store read
-        first."""
+        otherwise weigh unweighed news without letting entry-only news mask mail past
+        the note's cut."""
         if session.pending_turns or needs_refresh:
             session.inbox = self.changed()
             return True
+        owes = False
         for news in sorted(self.unweighed, key=lambda heard: heard.asks_a_store):
             if await news.owes_tick(session, self.held, bus, lookup):
-                return True
-        return False
+                owes = True
+        return owes
 
     async def drain(self, inputs: InputDrain, session_id: AcpSessionId) -> None:
         """Nothing: a settled inbox drains when news makes it owe one, and then it is no
