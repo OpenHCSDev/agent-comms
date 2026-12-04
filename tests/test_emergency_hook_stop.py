@@ -114,18 +114,22 @@ def installed_programs(home: Path) -> set[str]:
             for entry in entries for hook in entry["hooks"]}
 
 
-def test_stopping_only_the_gate_keeps_every_other_hook_running_until_start(tmp_path, monkeypatch):
+def test_stopping_only_the_gate_sets_agent_settings_mode_off_and_keeps_hooks_running(
+    tmp_path, monkeypatch
+):
+    from agent_comms.registry.agent_settings import AgentSettings
+    from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
+
     harness = ClaudeCodeHarness(tmp_path)
     harness.configure()
     every = installed_programs(tmp_path)
-    scripts = entry_points(group="console_scripts")
-    gate = {ClaudeCodeHarness.command(program, scripts)
-            for program in (ReadGateProgram, ReminderProgram)}
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
     StopVerb(sender="a", why="the re-deal loops", scope=FamilyStop("gate")).run(tmp_path)
-    assert installed_programs(tmp_path) == every - gate
-    assert HooksVerb.setting not in settings(tmp_path)
-    harness.configure()  # an install keeps the gate off
-    assert installed_programs(tmp_path) == every - gate
-    StartVerb().run(tmp_path)
     assert installed_programs(tmp_path) == every
+    assert HooksVerb.setting not in settings(tmp_path)
+    root = tmp_path / ".agent-comms"
+    assert AgentSettings.at(root).projection(GlobalSettingsScope()).resolved["rule_gate.mode"].value == "off"
+    harness.configure()
+    assert installed_programs(tmp_path) == every
+    StartVerb().run(tmp_path)
+    assert AgentSettings.at(root).projection(GlobalSettingsScope()).resolved["rule_gate.mode"].value == "compaction"

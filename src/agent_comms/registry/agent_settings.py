@@ -35,6 +35,7 @@ from pydantic import JsonValue
 from python_introspect import FieldLabel
 from python_introspect.validation import validate_annotated_dataclass
 
+from agent_comms.installer.active_route import read_active_route
 from agent_comms.installer.cli_model_settings import (
     CliModelSettings,
     ReasoningPreference,
@@ -56,7 +57,7 @@ from agent_comms.registry.agent_settings_wire import (
 from agent_comms.registry.native_settings import NativeThreadDefaults
 from agent_comms.registry.thread_settings import CliInboxSettings, ThreadConfig, ThreadSettings
 from agent_comms.storage.locked_store import DocumentChange
-from agent_comms.team.rule_deal import RuleGateSettings
+from agent_comms.team.rule_deal import DealMode, OffDealMode, RuleGateSettings
 
 assert ScopeKey.SEPARATOR == SCOPE_SEPARATOR
 
@@ -394,6 +395,18 @@ class ResolvedAgentSettings:
         )
 
 
+def default_bus_root(home: Path | None = None) -> Path:
+    """The bus root holding ``agent_settings.json`` for ``home``.
+
+    Uses the active published route for the current user's home directory, and
+    ``home / ".agent-comms"`` for an isolated home (e.g. tests or another host).
+    """
+    current_home = Path.home().resolve()
+    if home is None or home.expanduser().resolve() == current_home:
+        return read_active_route().or_default().root
+    return home.expanduser() / ".agent-comms"
+
+
 @dataclass(frozen=True, slots=True)
 class AgentSettings:
     """Resolves and persists hierarchical agent settings over ``AgentSettingsStore``."""
@@ -472,6 +485,19 @@ class AgentSettings:
         """
         resolved = self.resolve(scope)
         return replace(record, **resolved.authored(setting_group(RuleGateSettings)))
+
+    def set_global_rule_gate_mode(self, mode: type[DealMode] | None) -> ScopedSettingsProjection:
+        """Set or clear the global ``rule_gate.mode`` override in the one UI-exposed store."""
+        value: JsonValue = None if mode is None else mode.declared_name
+        return self.update_scope(GlobalSettingsScope(), {"rule_gate.mode": value})
+
+    def clear_global_rule_gate_off(self) -> bool:
+        """Clear a global ``rule_gate.mode = off`` override, leaving other modes intact."""
+        global_overrides = self.store.read().overrides_at(GlobalSettingsScope().scope_id)
+        if global_overrides.get("rule_gate.mode") != OffDealMode.declared_name:
+            return False
+        self.set_global_rule_gate_mode(None)
+        return True
 
     def update_scope(
         self,

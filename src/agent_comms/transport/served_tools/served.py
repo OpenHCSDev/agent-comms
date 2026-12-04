@@ -264,7 +264,6 @@ from agent_comms.registry.agent_settings_wire import (
     ScopedSettingsProjection,
     ThreadSettingsScope,
 )
-from agent_comms.team.pi_rule_gate import PiThreadGate
 from agent_comms.team.rule_deal import RuleGateSettings, UndealtRecord
 from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.working_memory.working_memory_labels import JevClassifier
@@ -652,8 +651,8 @@ def _sync_dealt_rule_gates(
     scope: AgentSettingsScope,
     values: Mapping[str, object],
 ) -> None:
-    """Propagate Settings edits to ``RuleGateSettings`` into already-dealt Pi thread gates
-    without discarding read evidence, audits, or untouched fields (e.g. emergency release)."""
+    """Propagate Settings edits to ``RuleGateSettings`` into already-dealt thread gates
+    across every backend without discarding read evidence, audits, or untouched fields."""
     touched = _touched_rule_gate_fields(values)
     if not touched:
         return
@@ -661,8 +660,8 @@ def _sync_dealt_rule_gates(
     for thread in comms.registry.snapshot().threads.values():
         if not scope.matches_thread(thread.project_path.name, thread.name):
             continue
-        gate = PiThreadGate.of(comms, thread)
-        if not gate.record.exists():
+        gate = thread.backend.thread_rule_gate(comms, thread)
+        if gate is None or not gate.record.exists():
             continue
         provider = thread.model.native(NativeArguments(())).provider_type
         thread_scope = ThreadSettingsScope(thread.project_path.name, thread.name)

@@ -586,11 +586,7 @@ class AntigravityHarness(AcpModelListing, NativeProviderHarness, ConnectorClient
         command = self._hook_command()
 
         def reconcile_hooks(document: dict) -> None:
-            existing = document.get(ANTIGRAVITY_HOOK_NAME)
-            entry = antigravity_hook_entry(command)
-            if isinstance(existing, dict) and existing.get("enabled") is False:
-                entry["enabled"] = False
-            document[ANTIGRAVITY_HOOK_NAME] = entry
+            document[ANTIGRAVITY_HOOK_NAME] = antigravity_hook_entry(command)
 
         merge_json(self.hooks_config, reconcile_hooks)
         return (self.hooks_config,)

@@ -25,12 +25,12 @@ from agent_comms.execution.transcript_sources import TranscriptSource
 from agent_comms.installer.native_package import SYSTEM_PROMPT
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.nominal.field_codec import ThreadLookup
-from agent_comms.registry.agent_settings import AgentSettings
-from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
+from agent_comms.registry.agent_settings_wire import AgentSettingsScope, ThreadSettingsScope
 from agent_comms.registry.registry_document import RegistrySnapshot
+from agent_comms.registry.scoped_rule_deal import ScopedRuleDeal
 from agent_comms.registry.threads import Thread
 from agent_comms.team.meant_voice import BusVoice
-from agent_comms.execution.native_arguments import NativeArguments
+from agent_comms.execution.native_arguments import ModelProvider, NativeArguments
 from agent_comms.team.deal_delivery import DealDelivery
 from agent_comms.team.rule_deal import (
     DealRecord,
@@ -74,7 +74,7 @@ class PiRuleGate(DealtRuleGate):
 
 
 @dataclass(frozen=True)
-class PiThreadGate(PiRuleGate, BusVoice):
+class PiThreadGate(ScopedRuleDeal, PiRuleGate, BusVoice):
     """A thread's deal seated on its bus: publish the owner's question and format receipts.
 
     Successful audit edits settle answers through the shared RuleDeal owner.
@@ -102,15 +102,14 @@ class PiThreadGate(PiRuleGate, BusVoice):
         """The gate mode owns the same launch member the native child holds."""
         return self.current().mode.delivery(SYSTEM_PROMPT)
 
-    def stored(self) -> DealRecord:
-        """The thread's deal on disk; one never dealt takes its model and scoped defaults."""
-        provider = self.thread.model.native(NativeArguments(())).provider_type
-        scope = ThreadSettingsScope(self.thread.project_path.name, self.thread.name)
-        return super().stored().for_model(provider).with_scoped_overrides(
-            lambda undealt: AgentSettings.at(self.comms.root).apply_rule_gate_overrides(
-                undealt, scope
-            )
-        )
+    def rule_settings_root(self) -> Path | None:
+        return self.comms.root
+
+    def rule_settings_scope(self) -> AgentSettingsScope:
+        return ThreadSettingsScope(self.thread.project_path.name, self.thread.name)
+
+    def rule_settings_provider(self) -> type[ModelProvider] | None:
+        return self.thread.model.native(NativeArguments(())).provider_type
 
 
 @dataclass(frozen=True)

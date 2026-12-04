@@ -581,6 +581,11 @@ class DealMode(DeclaredFamily, affix="DealMode"):
         return Open()
 
     @classmethod
+    def startup[Said](cls, action: Callable[[], Said], kept: Said) -> Said:
+        """Off mode never deals automatically at startup."""
+        return kept
+
+    @classmethod
     def compaction[Said](cls, action: Callable[[], Said], kept: Said) -> Said:
         """Lost-context reading is independent of periodic refreshes."""
         return kept
@@ -600,6 +605,10 @@ class OffDealMode(DealMode):
 
 class StartupDealMode(DealMode):
     """Enforce first-start and explicit deals, but never interrupt for automatic redeals."""
+
+    @classmethod
+    def startup[Said](cls, action: Callable[[], Said], kept: Said) -> Said:
+        return action()
 
     @classmethod
     def answer(cls, deal: RuleDeal, record: DealRecord, opened: OpenedReads) -> ToolGateState:
@@ -644,6 +653,9 @@ class DealTrigger(DeclaredFamily, affix="Deal"):
 @dataclass(frozen=True)
 class StartedDeal(DealTrigger):
     """A first start: nothing read before is in front of the session."""
+
+    def deliver[Said](self, mode: type[DealMode], action: Callable[[], Said], kept: Said) -> Said:
+        return mode.startup(action, kept)
 
     def reason(self) -> str:
         return "Dealt because this session just started: nothing you read before is in front of you."
@@ -739,6 +751,8 @@ class RuleGateSettings(ConfigurationRecord):
                              Description("Recent owner prompts included in each deal")] = 6
     refresh_remaining: Annotated[tuple[Annotated[float, Gt(0), Lt(1)], ...],
                                  Description("Context remaining at each periodic refresh")] = (0.66, 0.33)
+    silence_off_alarm: Annotated[bool,
+                                 Description("Silence the warning shown when the rule gate is turned off")] = False
 
 
 @dataclass(frozen=True)
@@ -825,9 +839,8 @@ class DealRecord(RuleGateSettings, DealPromptRecord):
         return self
 
     def with_scoped_overrides(self, apply: Callable[[DealRecord], DealRecord]) -> DealRecord:
-        """A dealt session keeps its stored settings; an undealt one takes scoped defaults."""
-        del apply
-        return self
+        """Authored AgentSettings overrides apply live to both dealt and undealt records."""
+        return apply(self)
 
     def while_supplied(self) -> DealRecord:
         """This deal while every file it dealt is still installed.

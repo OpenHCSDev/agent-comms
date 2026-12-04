@@ -63,6 +63,7 @@ from agent_comms.planning.work_dispatch import ReusedWorkDispatch, WorkDispatch
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.registry.registry_document import RegistrySnapshot
+from agent_comms.registry.scoped_rule_deal import rule_gate_disabled_reasons
 from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.registry.threads import Thread
@@ -942,6 +943,23 @@ class Scrutinize(IndependentStandingRule, UndatedStandingRule):
     def line(self) -> str:
         return (f"SCRUTINIZE {self.holder.owner} {self.todo.id}: {self.count} strikes"
                 " -> read the teammate's trail and diff, name the cause, and order the fix to the cause")
+
+
+@dataclass(frozen=True)
+class RuleGateDisabled(UrgentStandingRule, IndependentStandingRule, UndatedStandingRule):
+    """Rules are not being dealt on this host, and the off-alarm has not been silenced in Settings."""
+
+    cause: str
+
+    @classmethod
+    def violations(cls, comms: Comms, *,
+                   snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
+        del snapshot
+        return tuple(cls(reason) for reason in rule_gate_disabled_reasons(comms.root))
+
+    def line(self) -> str:
+        return (f"RULE GATE OFF ({self.cause}) -> re-enable rule_gate.mode in Settings "
+                "(or `agent-comms-hooks start`), or silence via rule_gate.silence_off_alarm in Settings")
 
 
 @dataclass(frozen=True)

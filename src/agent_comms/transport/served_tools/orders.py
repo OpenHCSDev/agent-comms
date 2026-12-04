@@ -29,10 +29,12 @@ from agent_comms.planning.orders import (
 )
 from agent_comms.planning.problem_number import ProblemNumber
 from agent_comms.projects.work_branches import WorkBranchError
+from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.task_attachments.team_pings import TeamUpdate
 from agent_comms.team.board_actions import BoardActionApplied
-from agent_comms.team.pi_rule_gate import PiThreadGate
+from agent_comms.team.rule_deal import OffDealMode
 from agent_comms.team.team_hud import TeamBoardPublicationStore
 from agent_comms.team.team_hud_records import Teammate, TeammateDetail, TeamOrderDetail
 from agent_comms.transcript.transcripts import TranscriptRead
@@ -202,7 +204,14 @@ class ServedCommsEmergencyReleaseTool(WorkArea, ThreadToolRequest, CommsEmergenc
 
     def apply(self, comms: Comms, caller: ThreadCaller) -> EmergencyReleased:
         actor = caller.identity(comms)
-        PiThreadGate.of(comms, comms.registry.require(actor.name)).disable()
+        caller_thread = comms.registry.require(actor.name)
+        AgentSettings.at(comms.root).update_scope(
+            ThreadSettingsScope(caller_thread.project_path.name, caller_thread.name),
+            {"rule_gate.mode": OffDealMode.declared_name},
+        )
+        gate = caller_thread.backend.thread_rule_gate(comms, caller_thread)
+        if gate is not None:
+            gate.disable()
         waived: list[WaivedEdits] = []
         unreadable: list[UnavailableOrderEdits] = []
         verdicts: list[JudgedCall] = []

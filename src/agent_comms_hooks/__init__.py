@@ -231,6 +231,11 @@ class HookFamily:
         return stopped
 
     @classmethod
+    def stop_with(cls, switch) -> None:
+        """Turn this hook family off through the caller's host switch."""
+        switch.stop_family(cls)
+
+    @classmethod
     def stops_antigravity_gate(cls, document: dict) -> None:
         """Only the gate's family has an Antigravity hook to turn off."""
 
@@ -246,6 +251,10 @@ class GateHooks(HookFamily):
     """The rule gate: the read gate on every tool call and the re-deal after each one."""
 
     name = "gate"
+
+    @classmethod
+    def stop_with(cls, switch) -> None:
+        switch.stop_gate()
 
     @classmethod
     def stops_antigravity_gate(cls, document: dict) -> None:

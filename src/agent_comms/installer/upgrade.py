@@ -62,6 +62,7 @@ from agent_comms.installer.backup import (
     saved_bus_files,
 )
 from agent_comms.installer.carry import CarryChain
+from agent_comms.registry.scoped_rule_deal import rule_gate_disabled_reasons
 from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.install_choices import InstallerChoice
 from agent_comms.installer.interpreter_operation import (
@@ -472,7 +473,13 @@ class RehearsedUpgrade(Upgrade):
 
     def lines(self) -> tuple[str, ...]:
         slowest = sorted(self.phases, key=lambda timed: timed.seconds, reverse=True)[:5]
+        alarms = tuple(
+            f"ALARM: Rule gate is OFF ({reason}) — enable in Settings (rule_gate.mode) "
+            "or silence via rule_gate.silence_off_alarm"
+            for reason in rule_gate_disabled_reasons(self.root)
+        )
         return (*super().lines(),
+                *alarms,
                 f"Phases: {len(self.phases)} in "
                 f"{sum(timed.seconds for timed in self.phases):.1f}s; slowest:",
                 *(timed.line() for timed in slowest))

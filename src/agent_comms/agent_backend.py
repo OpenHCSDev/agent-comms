@@ -474,6 +474,17 @@ class AgentBackend(DeclaredFamily, affix="Backend"):
         """Settle non-waking direct-inbox origins without starting a model turn."""
         del acknowledger, thread, origins
 
+    @classmethod
+    def start_rule_deal(cls, comms: object, thread: Thread) -> None:
+        """Deal this thread's startup rules when Core itself owns the thread's rule gate."""
+        del comms, thread
+
+    @classmethod
+    def thread_rule_gate(cls, comms: object, thread: Thread) -> object | None:
+        """Return the active ``RuleDeal`` for ``thread`` when this backend maintains one."""
+        del comms, thread
+        return None
+
     async def context_for_input(self, thread, context):
         return context
 
