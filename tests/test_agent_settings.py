@@ -24,6 +24,11 @@ from agent_comms.execution.pi_vocabulary import (
     ServiceTier,
     ThinkingLevelField,
 )
+from agent_comms.installer.cli_model_settings import (
+    CliModelSettings,
+    ReasoningPreference,
+    ServiceTierPreference,
+)
 from agent_comms.installer.harness_install import InstalledHarness
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
@@ -39,6 +44,7 @@ from agent_comms.registry.agent_settings_wire import (
     ChannelSettingsScope,
     GlobalSettingsScope,
     ProjectSettingsScope,
+    SavedViewSettingsScope,
     ScopedSettingsProjection,
     ThreadSettingsScope,
 )
@@ -81,9 +87,14 @@ def test_scope_keys_match_objectstate_scope_key_contract() -> None:
         (GlobalSettingsScope(), ScopeKey(""), "Global"),
         (ProjectSettingsScope("agent-comms"), ScopeKey.of("project", "agent-comms"), "Project agent-comms"),
         (
-            ChannelSettingsScope("agent-comms", "#comms"),
-            ScopeKey.of("project", "agent-comms", "channel", "#comms"),
+            ChannelSettingsScope("#comms"),
+            ScopeKey.of("channel", "#comms"),
             "Channel #comms",
+        ),
+        (
+            SavedViewSettingsScope("#focus"),
+            ScopeKey.of("view", "#focus"),
+            "View #focus",
         ),
         (
             ThreadSettingsScope("agent-comms", "comms-a"),
@@ -97,20 +108,22 @@ def test_scope_keys_match_objectstate_scope_key_contract() -> None:
         assert scope.label == expected_label
         assert AgentSettingsScope.parse(scope.scope_id) == scope
 
+    # Legacy project-nested channel scope IDs upgrade transparently to orthogonal channels.
+    assert AgentSettingsScope.parse("project::agent-comms::channel::#comms") == ChannelSettingsScope("#comms")
+
     for bad in ("project", "project::", "project::a::unknown::b", "unknown::x", "::a"):
         with pytest.raises(ValueError):
             AgentSettingsScope.parse(bad)
 
 
-def test_four_tier_lazy_inheritance_provenance_cascade_and_reset(tmp_path: Path) -> None:
+def test_workspace_inheritance_and_mro_diamond_lattice_cascade_and_reset(tmp_path: Path) -> None:
     settings = AgentSettings.at(tmp_path)
     global_scope = GlobalSettingsScope()
     project_scope = ProjectSettingsScope("agent-comms")
-    channel_scope = ChannelSettingsScope("agent-comms", "#comms")
     thread_scope = ThreadSettingsScope("agent-comms", "comms-a")
 
     # Baseline: everything inherits from GlobalAgentSettings defaults.
-    initial = settings.resolve(thread_scope, channel="#comms")
+    initial = settings.resolve(thread_scope)
     assert initial.values.thread.model == NativeThreadDefaults.model
     assert initial.values.thread.thinking_level is HighThinkingLevel
     assert initial.values.thread.service_tier is ServiceTier.STANDARD
@@ -118,8 +131,7 @@ def test_four_tier_lazy_inheritance_provenance_cascade_and_reset(tmp_path: Path)
     assert initial.values.rule_gate.mode is CompactionDealMode
     assert initial.values.rule_gate.audit is OffRuleCheckPolicy
 
-    # Author overrides at project and thread scopes; the channel between them holds none,
-    # since Core reads no group there.
+    # Author overrides at project and thread scopes.
     settings.update_scope(
         project_scope,
         {"thread.thinking_level": "low", "rule_gate.mode": "full", "rule_gate.audit": "required"},
@@ -127,10 +139,9 @@ def test_four_tier_lazy_inheritance_provenance_cascade_and_reset(tmp_path: Path)
     settings.update_scope(
         thread_scope,
         {"rule_gate.audit": "off", "rule_gate.owner_prompts": 3},
-        channel="#comms",
     )
 
-    resolved = settings.resolve(thread_scope, channel="#comms")
+    resolved = settings.resolve(thread_scope)
     assert resolved.values.thread.thinking_level is LowThinkingLevel
     assert resolved.values.rule_gate.mode is FullDealMode
     assert resolved.values.rule_gate.audit is OffRuleCheckPolicy
@@ -141,7 +152,6 @@ def test_four_tier_lazy_inheritance_provenance_cascade_and_reset(tmp_path: Path)
     assert projection.ancestry == (
         "",
         "project::agent-comms",
-        "project::agent-comms::channel::#comms",
         "project::agent-comms::thread::comms-a",
     )
     assert projection.layers == {
@@ -151,7 +161,6 @@ def test_four_tier_lazy_inheritance_provenance_cascade_and_reset(tmp_path: Path)
             "rule_gate.mode": "full",
             "rule_gate.audit": "required",
         },
-        "project::agent-comms::channel::#comms": {},
         "project::agent-comms::thread::comms-a": {
             "rule_gate.audit": "off",
             "rule_gate.owner_prompts": 3,
@@ -166,10 +175,35 @@ def test_four_tier_lazy_inheritance_provenance_cascade_and_reset(tmp_path: Path)
     assert projection.resolved["rule_gate.mode"].source_type == "RuleGateSettings"
     assert projection.resolved["rule_gate.required_reads"].source_scope == ""
 
+    # MRO diamond lattice: base defaults cascade into derived groups via pure Python MRO.
+    settings.update_scope(
+        global_scope,
+        {
+            "cli_models.preferred_models": ["shared-model"],
+            "reasoning.reasoning": "low",
+            "service_tier.service_tier": "priority",
+        },
+    )
+    settings.update_scope(
+        project_scope,
+        {"codex.preferred_models": ["codex-only"]},
+    )
+    lattice = settings.resolve(thread_scope)
+    assert lattice.values.claude_code.preferred_models == ("shared-model",)
+    assert lattice.values.opencode.preferred_models == ("shared-model",)
+    assert lattice.values.antigravity.preferred_models == ("shared-model",)
+    assert lattice.values.codex.preferred_models == ("codex-only",)
+    assert lattice.values.antigravity.reasoning is LowThinkingLevel
+    assert lattice.values.codex.reasoning is LowThinkingLevel
+    assert lattice.values.thread.service_tier is ServiceTier.PRIORITY
+    assert lattice.values.codex.service_tier is ServiceTier.PRIORITY
+    assert lattice.resolved_fields["codex.service_tier"].source_type is ServiceTierPreference
+    assert lattice.resolved_fields["thread.service_tier"].source_type is ServiceTierPreference
+
     # Updating global cascades to un-overridden descendants; resetting thread falls back to global.
     settings.update_scope(global_scope, {"rule_gate.owner_prompts": 8})
-    settings.update_scope(thread_scope, {"rule_gate.owner_prompts": None}, channel="#comms")
-    after_reset = settings.resolve(thread_scope, channel="#comms")
+    settings.update_scope(thread_scope, {"rule_gate.owner_prompts": None})
+    after_reset = settings.resolve(thread_scope)
     assert after_reset.values.rule_gate.owner_prompts == 8
     assert after_reset.to_projection().resolved["rule_gate.owner_prompts"].source_scope == ""
     assert after_reset.to_projection().resolved["rule_gate.owner_prompts"].authored is False
@@ -177,7 +211,12 @@ def test_four_tier_lazy_inheritance_provenance_cascade_and_reset(tmp_path: Path)
     # Clearing the last authored override at a scope prunes that scope entry from disk.
     settings.update_scope(
         project_scope,
-        {"thread.thinking_level": None, "rule_gate.mode": None, "rule_gate.audit": None},
+        {
+            "thread.thinking_level": None,
+            "rule_gate.mode": None,
+            "rule_gate.audit": None,
+            "codex.preferred_models": None,
+        },
     )
     assert project_scope.scope_id not in AgentSettingsStore.at(tmp_path).read().scopes
 
@@ -190,7 +229,7 @@ def test_each_group_is_read_exactly_at_the_scopes_it_declares(comms, tmp_path: P
     project.mkdir()
     worker = comms.threads.claim_thread("worker", tags=frozenset(), worktree=Checkout(project))
     thread_scope = ThreadSettingsScope("proj", "worker")
-    channel_scope = ChannelSettingsScope("proj", "#comms")
+    channel_scope = ChannelSettingsScope("#comms")
     settings = AgentSettings.at(comms.root)
 
     def new_thread_reads() -> bool:
@@ -207,6 +246,18 @@ def test_each_group_is_read_exactly_at_the_scopes_it_declares(comms, tmp_path: P
         return lambda: getattr(settings.model_settings_for(project, "worker")[group], field) == value
 
     readers = {
+        CliModelSettings: (
+            {"cli_models.preferred_models": ["picked"]},
+            catalogue_reads(CliModelSettings, "preferred_models", ("picked",)),
+        ),
+        ReasoningPreference: (
+            {"reasoning.reasoning": "low"},
+            catalogue_reads(ReasoningPreference, "reasoning", LowThinkingLevel),
+        ),
+        ServiceTierPreference: (
+            {"service_tier.service_tier": "priority"},
+            catalogue_reads(ServiceTierPreference, "service_tier", ServiceTier.PRIORITY),
+        ),
         ThreadSettings: ({"thread.thinking_level": "low"}, new_thread_reads),
         RuleGateSettings: ({"rule_gate.owner_prompts": 3}, session_gate_reads),
         CliInboxSettings: ({"cli_inbox.transport": "zmq_tcp"}, nothing_reads),
@@ -216,7 +267,7 @@ def test_each_group_is_read_exactly_at_the_scopes_it_declares(comms, tmp_path: P
     }
     for group in setting_groups():
         values, reader = readers[group.concrete_type]
-        for scope in (*thread_scope.ancestry(channel="#comms"), AgentOnlySettingsScope("worker")):
+        for scope in (*thread_scope.ancestry(), channel_scope, AgentOnlySettingsScope("worker")):
             settings.store.update(lambda _stored: DocumentChange.to(
                 AgentSettingsDocument().with_scope_overrides(scope.scope_id, values)))
             declared = group.read_at.reads(scope)
