@@ -25,6 +25,7 @@ from agent_comms.errors import (
 from agent_comms.messaging.bus import (
     Bus,
     BusRecord,
+    DecodedRecords,
     KeyedPrivateRecord,
     PrivateRecord,
     PublicRecord,
@@ -919,3 +920,48 @@ def test_moving_a_producer_module_to_another_package_keeps_every_producer_digest
                    check=True, capture_output=True, timeout=120)
     assert source_file(projection_source / "relocated", ConversationActivity).exists()
     assert projection_source_digest(projection_source) == pristine_projection.digest
+
+
+def test_decoded_records_cache_handles_eviction_and_concurrent_readers(bus, monkeypatch):
+    """Cached hits must not be evicted before return, even when one read or concurrent threads
+    push the bounded DecodedRecords cache past its limit."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.setattr(DecodedRecords, "limit", 4)
+    committed = [
+        bus.append(
+            lambda seq, db, idx=idx: PublicRecord.from_message(
+                Message("author", "#model", f"msg-{idx}", InfoKind, seq=seq),
+            )
+        )
+        for idx in range(12)
+    ]
+    by_seq = {record.seq: record for record in committed}
+    seqs = tuple(by_seq)
+
+    # Seed the oldest 4 entries, then request seq 1 together with enough uncached seqs to exceed limit.
+    assert bus.records(seqs[:4]) == tuple(committed[:4])
+    mixed = (seqs[0], *seqs[4:10])
+    assert bus.records(mixed) == tuple(by_seq[s] for s in mixed)
+    assert len(DecodedRecords.of(bus.path).records) <= 4
+
+    # Exercise `_at_sequences` (via `scoped_page`) with the oldest cached entry plus uncached entries.
+    with bus.observing() as db:
+        page = bus._at_sequences(db, (seqs[-1], *seqs[:6]))
+    assert page == (by_seq[seqs[-1]], *(by_seq[s] for s in seqs[:6]))
+    assert len(DecodedRecords.of(bus.path).records) <= 4
+
+    # Concurrent readers thrashing the bounded cache across both `records()` and `_at_sequences()`.
+    def reader(worker_id: int) -> None:
+        for step in range(40):
+            start = (worker_id + step) % len(seqs)
+            batch = tuple(seqs[(start + offset) % len(seqs)] for offset in range(6))
+            got = bus.records(batch)
+            assert got == tuple(by_seq[s] for s in batch)
+            since = bus.since(0, 12)
+            assert len(since) == len(committed)
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for fut in [pool.submit(reader, idx) for idx in range(6)]:
+            fut.result()
+    assert len(DecodedRecords.of(bus.path).records) <= 4

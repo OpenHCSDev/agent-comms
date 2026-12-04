@@ -1694,3 +1694,146 @@ async def test_external_turn_transcript_sink_commits_tool_start_and_end_as_one_i
         assert records[1].events[1].tool_call_id == call_b
         assert reader.current_draft(root, thread.incarnation) == NoDraft()
 
+
+@pytest.mark.asyncio
+async def test_antigravity_acp_direct_drain_ignores_acknowledged_history_and_steers_unbroken(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Direct ACP drain must position from taken inputs (not human read_ledger) so migrated
+    CLI-inbox threads never replay already-acknowledged history, and steering during active
+    reply streaming must not split a sentence mid-word into CommittedProgress."""
+    import os
+    from bus_record_fixture import prepare_native_comms
+    from agent_comms.cli_bridges.harness_delivery_states import ReadReceiptChoice
+    from agent_comms.cli_bridges.history import RemoteWatchHistory
+    from agent_comms.comms import wire
+    from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
+    from agent_comms.execution.native_arguments import NativeArguments
+    from agent_comms.execution.process_identity import ProcessIdentity
+    from agent_comms.registry.threads import ExternalThread, NextTurnConfiguration
+
+    streaming_steer_server = """
+import json, sys, threading, time, uuid
+
+steered = threading.Event()
+lock = threading.Lock()
+
+def send(payload):
+    with lock:
+        sys.stdout.write(json.dumps(payload) + "\\n")
+        sys.stdout.flush()
+
+def run_prompt(rid, sid, prompt_text):
+    if "SPLIT_CHECK" in prompt_text:
+        send({"jsonrpc": "2.0", "method": "session/update", "params": {
+            "sessionId": sid,
+            "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "same hando"}},
+        }})
+        steered.wait(timeout=3.0)
+        time.sleep(0.05)
+        send({"jsonrpc": "2.0", "method": "session/update", "params": {
+            "sessionId": sid,
+            "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "ff bug stays intact"}},
+        }})
+    elif "STEER_WHILE_STREAMING" in prompt_text:
+        steered.set()
+        send({"jsonrpc": "2.0", "id": rid, "result": {"stopReason": "end_turn"}})
+        return
+    else:
+        send({"jsonrpc": "2.0", "method": "session/update", "params": {
+            "sessionId": sid,
+            "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": f"ECHO:{prompt_text}"}},
+        }})
+    send({"jsonrpc": "2.0", "id": rid, "result": {"stopReason": "end_turn"}})
+
+for raw in sys.stdin:
+    if not raw.strip():
+        continue
+    msg = json.loads(raw)
+    method = msg.get("method")
+    rid = msg.get("id")
+    params = msg.get("params") or {}
+    if method == "initialize":
+        send({"jsonrpc": "2.0", "id": rid, "result": {"protocolVersion": 1}})
+    elif method in ("session/new", "session/resume"):
+        sid = params.get("sessionId") or str(uuid.uuid4())
+        send({"jsonrpc": "2.0", "id": rid, "result": {"sessionId": sid, "configOptions": []}})
+    elif method == "session/prompt":
+        sid = params["sessionId"]
+        text = " ".join(b.get("text", "") for b in params.get("prompt", []) if isinstance(b, dict))
+        threading.Thread(target=run_prompt, args=(rid, sid, text), daemon=True).start()
+    elif method == "session/steer":
+        steered.set()
+        if rid is not None:
+            send({"jsonrpc": "2.0", "id": rid, "result": {}})
+    elif rid is not None:
+        send({"jsonrpc": "2.0", "id": rid, "result": {}})
+"""
+    fake_script = tmp_path / "fake_agy_stream_steer.py"
+    fake_script.write_text(streaming_steer_server, encoding="utf-8")
+    fake_bin = tmp_path / "fake_agy_stream_steer"
+    fake_bin.write_text(f"#!/bin/sh\nexec {sys.executable} {fake_script} \"$@\"\n", encoding="utf-8")
+    fake_bin.chmod(0o755)
+    monkeypatch.setenv("AGENT_COMMS_AGY_BIN", str(fake_bin))
+
+    root = tmp_path / "bus"
+    worktree = tmp_path / "wt"
+    worktree.mkdir()
+    comms = prepare_native_comms(wire(root))
+
+    comms.registry.declare(NativeThread("sender", frozenset({"model"}), Checkout(worktree)))
+    ext = comms.registry.declare(ExternalThread("migrated", frozenset({"model"}), Checkout(worktree)))
+
+    # Older messages delivered while external/CLI-inbox: acknowledged via HarnessDelivery ONLY,
+    # leaving human read_ledger untouched (just like comms_cli_inbox / comms_watch).
+    old_refs = []
+    for idx in range(3):
+        old_sent = comms.messaging.send("sender", "#model", f"OLD_ACKED_{idx}")
+        old_refs.append(old_sent.message.reference)
+    comms.messaging.acknowledge_deliveries(
+        ext.name, tuple(old_refs), bridge=RemoteWatchHistory, status=ReadReceiptChoice
+    )
+    # Human read_ledger still sees those 3 as unread, proving the pre-fix NewestUnreadStart path would replay them.
+    assert len(comms.bus.inbox(ext.name).page.messages) == 3
+
+    switched = comms.threads.switch_to_native(ext.name)
+    comms.threads.set_thread_configuration(
+        switched, NextTurnConfiguration(model=ChosenModel("antigravity/gemini-4-neon")),
+    )
+    comms.owners.acquire_thread(switched.name)
+    owner = comms.registry.entry(switched.name).entry.owner_identity
+    proc = ProcessIdentity.capture(os.getpid())
+    env = {
+        **os.environ,
+        "AGENT_COMMS_THREAD": switched.name,
+        "PI_WORKTREE": str(worktree),
+        NativeArguments.binary_key: NativeArguments.default_binary,
+    }
+    launch = RetainedOwnerLaunch(process=proc, interpreter=sys.executable, environment=env)
+
+    agent = CommsAgent(comms, auto_wake=True)
+    sid = AcpSessionId(switched.name)
+    try:
+        await agent.sessions.start_owner(launch, owner)
+        # Send one new message that streams mid-word while a steer arrives.
+        trigger = comms.messaging.send("sender", switched.name, "SPLIT_CHECK")
+        for _ in range(60):
+            await asyncio.sleep(0.02)
+            if agent.inputs.turn_live(sid):
+                break
+        assert agent.inputs.turn_live(sid)
+        comms.messaging.send("sender", switched.name, "STEER_WHILE_STREAMING")
+        for _ in range(120):
+            await asyncio.sleep(0.05)
+            replies = [m for m in comms.bus.bus.since(trigger.message.seq, 50) if m.sender == switched.name]
+            if replies and not agent.inputs.turn_live(sid):
+                break
+        replies = [m for m in comms.bus.bus.since(trigger.message.seq, 50) if m.sender == switched.name]
+        # Only ONE unbroken reply ("same handoff bug stays intact"), never chopped into two posts,
+        # and NONE of OLD_ACKED_0..2 were replayed!
+        assert [m.body for m in replies] == ["same handoff bug stays intact"], (
+            f"Expected one unbroken reply with no replayed history, got {[m.body for m in replies]!r}"
+        )
+    finally:
+        await agent.shutdown()
+

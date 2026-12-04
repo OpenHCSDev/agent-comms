@@ -363,7 +363,7 @@ class RestartQueue(DurableStore):
         """The queue's reader runs current code; each target keeps its own launch runtime."""
         runtime = LaunchRuntime.running()
         return SpawnedProcess.launch(
-            (str(runtime.interpreter), "-m", __spec__.name, str(self.root.resolve())),
+            (str(runtime.interpreter), "-m", "agent_comms.execution.restart_watcher", str(self.root.resolve())),
             env=MaintenanceHolder.outside(RestartEnvironment.inherit(os.environ).encode()), runtime=runtime,
             lifetime=OutlivesLauncherLifetime,
         )
@@ -412,7 +412,7 @@ class RestartQueue(DurableStore):
 
 def main() -> None:
     if len(sys.argv) != 2:
-        raise SystemExit("usage: python -m agent_comms.execution.restart_queue ROOT")
+        raise SystemExit("usage: python -m agent_comms.execution.restart_watcher ROOT")
     comms = wire(sys.argv[1])
     queue = RestartQueue(comms.root)
     try:
@@ -420,7 +420,3 @@ def main() -> None:
     except (OSError, ValueError, CoordinationError) as exc:
         queue.block_failed(exc)
         raise
-
-
-if __name__ == "__main__":
-    main()

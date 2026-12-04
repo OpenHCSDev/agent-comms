@@ -1,8 +1,12 @@
 """Queued owner handoff wakes for registry and allocated queue entries."""
 
 import asyncio
+import os
+import subprocess
+import sys
 from contextlib import aclosing
 from dataclasses import replace
+from pathlib import Path
 
 import agent_comms.execution.restart_queue as queue
 from agent_comms.cli_verbs.cli_command import TargetBatchResult
@@ -109,3 +113,38 @@ async def test_inotify_wakes_for_registry_and_queue_changes(private_comms, dead_
             dead_owner_restart.insert(db)
         await asyncio.wait_for(anext(observations), 1)
         assert store.history(dead_owner_restart.owner) == [dead_owner_restart]
+
+
+def test_restart_watcher_module_settles_refusal_without_duplicate_registration(
+    private_comms, dead_owner_restart,
+):
+    """Launching the watcher via ``python -m`` must never double-import ``restart_queue``
+    when a refusal calls ``refusal.queue_state()``."""
+    from agent_comms.execution.process_identity import ProcessIdentity
+
+    comms = private_comms
+    store = queue.RestartQueue(comms.root)
+    live_selection = replace(
+        dead_owner_restart.selection,
+        process=ProcessIdentity.capture(os.getpid()),
+    )
+    pending = replace(dead_owner_restart, selection=live_selection)
+    with store.writing() as db:
+        pending.insert(db)
+
+    src_dir = str(Path(__file__).resolve().parents[1] / "src")
+    env = {**os.environ, "PYTHONPATH": src_dir}
+    result = subprocess.run(
+        (sys.executable, "-m", "agent_comms.execution.restart_watcher", str(comms.root)),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, f"watcher failed:\nstdout={result.stdout}\nstderr={result.stderr}"
+    assert store.history(pending.owner) == [
+        replace(
+            pending,
+            state=queue.StaleRestart(reason="Owner selection changed before restart."),
+        )
+    ]
