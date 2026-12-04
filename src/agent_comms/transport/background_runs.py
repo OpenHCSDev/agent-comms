@@ -301,6 +301,10 @@ class BackgroundRun(PresentMember, StoredBackgroundRun, declared_name=None):
         return (f"Background run {self.run_id} {self.state.summary}.\n{self.work}\n"
                 f"last {TAIL_BYTES} bytes of output:\n{self.tail()}")
 
+    def deliver_notice(self, comms: BusContext, target_name: str) -> None:
+        """Publish this run's completion notice on the bus (no-op for harness-notified runs)."""
+        BackgroundRunNotice().publish(comms.messaging, ThreadTarget(target_name), self.notice())
+
     def files(self) -> tuple[Path, ...]:
         return (self.log,)
 
@@ -438,6 +442,35 @@ class ToolCallRun(BackgroundRun):
         return GoneOutcome(time.time())
 
 
+@dataclass(frozen=True, kw_only=True)
+class HarnessTaskRun(BackgroundRun):
+    """A background task launched and notified by an agent harness (such as Antigravity's
+    backgrounded `run_command`, `schedule`, or `run_workflow`). Core tracks its lifetime so
+    it appears in `ThreadBranch.background_runs` and `background_status`, without deleting
+    the harness's log file or duplicating the harness's own completion notification."""
+
+    task_id: str
+    description: str
+
+    @property
+    def work(self) -> str:
+        return self.description or self.task_id
+
+    def deliver_notice(self, comms: BusContext, target_name: str) -> None:
+        """The owning harness delivers its own completion notification to the thread."""
+        del comms, target_name
+
+    def files(self) -> tuple[Path, ...]:
+        return ()
+
+    def wait(self) -> RunOutcome:
+        Platform.current().wait_any_exited((self.process,), math.inf)
+        return self.left_behind()
+
+    def left_behind(self) -> RunOutcome:
+        return GoneOutcome(time.time())
+
+
 @dataclass(frozen=True)
 class BackgroundRunStarted(ToolResult):
     """What the caller gets back at once: the run keeps going without the turn."""
@@ -534,6 +567,17 @@ class BackgroundRunStore:
         self.watch(run)
         return BackgroundRunStarted(run_id=run.run_id, log=run.log)
 
+    def observe_running(self, run: HarnessTaskRun) -> None:
+        """Record a harness-owned background task as running and watch its host process."""
+        self.record(run.run_id).replace(run)
+        self.watch(run)
+
+    def finish_observed(self, run_id: str, outcome: RunOutcome) -> None:
+        """Settle a harness-owned background task through the normal lifecycle without
+        emitting a duplicate bus notice."""
+        self.settle(run_id, EndedState(outcome))
+        self.tell()
+
     def recover(self) -> None:
         """What every tool touch does first. A run no watcher here holds takes the state a
         touch finds it in now (ended if its process is gone, owed again if its teller died)
@@ -591,9 +635,7 @@ class BackgroundRunStore:
         try:
             while telling:
                 run = telling[0]
-                BackgroundRunNotice().publish(
-                    self.comms.messaging, ThreadTarget(run.thread.resolved(snapshot).name),
-                    run.notice())
+                run.deliver_notice(self.comms, run.thread.resolved(snapshot).name)
                 self.settle(run.run_id, run.state.delivered(time.time()))
                 del telling[0]
         finally:

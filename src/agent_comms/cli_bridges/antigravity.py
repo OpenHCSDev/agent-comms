@@ -1,10 +1,12 @@
 """Antigravity sessions: their stored transcripts, and the live bridge that follows one."""
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import aclosing
 from pathlib import Path
 
+from agent_comms.cli_bridges.antigravity_subagents import AntigravityActivityObserver
 from agent_comms.cli_bridges.antigravity_transcript import (
     RecentAntigravityWindow,
     RunningAntigravity,
@@ -14,6 +16,7 @@ from agent_comms.cli_bridges.goal_semantics import AntigravityGoalHarness
 from agent_comms.cli_bridges.history import AntigravityHistory
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate
 from agent_comms.cli_bridges.shared import LineMonitorBridge, Options, run_bridge
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
 from agent_comms.storage.file_observation import FileRevision
@@ -32,6 +35,23 @@ class AntigravityBridge(
     def environment_session(cls) -> str:
         active = RunningAntigravity.active()
         return active.conversation_id_of(active.source)
+
+    async def publish_transcript(self) -> None:
+        """Follow this session's transcript alongside its background tasks and subagents."""
+        source = RunningAntigravity(self.address.thread).source
+        observer = AntigravityActivityObserver(
+            comms=self.comms,
+            parent_thread=self.transcript_thread,
+            incarnation=self.comms.registry.require(self.transcript_thread).incarnation,
+            parent_transcript=source,
+            host_process=ProcessIdentity.current(),
+        )
+        try:
+            async with asyncio.TaskGroup() as tasks:
+                tasks.create_task(super().publish_transcript())
+                tasks.create_task(observer.follow())
+        finally:
+            await observer.close()
 
     async def transcript(self) -> AsyncIterator[RuntimeUpdate]:
         session = self.start_state()

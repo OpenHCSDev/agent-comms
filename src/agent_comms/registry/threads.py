@@ -1492,10 +1492,10 @@ class ForkThread(SubagentThread, declared_name="fork_execution"):
         return ()
 
     def require_reachable(self, status: ThreadStatus) -> None:
-        """A fork is archived once its subagent finished: Claude Code can no longer pass
+        """A fork is archived once its subagent finished: its harness can no longer pass
         anything to it, and its parent session is who can act on the message."""
         status.require_visible(
-            f"{self.name} is a Claude Code subagent of {self.teammate()} and it has finished,"
+            f"{self.name} is a subagent of {self.teammate()} and it has finished,"
             f" so it takes no more input. Message {self.teammate()}.")
 
     @classmethod

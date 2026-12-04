@@ -27,7 +27,12 @@ from agent_comms.agent_backend import (
     TurnInputAcknowledger,
     TurnTranscriptSink,
 )
+from agent_comms.cli_bridges.antigravity_subagents import (
+    AntigravityActivityObserver,
+    resolve_parent_transcript,
+)
 from agent_comms.cli_bridges.history import AntigravityAcpSession
+from agent_comms.comms import Comms
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.antigravity_acp import (
     AcpRpcError,
@@ -164,11 +169,13 @@ class AntigravityAcpBackend(
     ) -> TurnTranscriptSink:
         return ExternalTurnTranscriptSink.for_turn(root, incarnation, turn_id, opening)
 
-    def __init__(self, process: AntigravityAcpProcess) -> None:
+    def __init__(self, process: AntigravityAcpProcess, *, comms: Comms | None = None) -> None:
         self._process = process
+        self._comms = comms
         self._acp_session: AcpSessionSelection = NoAcpSessionId()
         self._applied_model: str = ""
         self._applied_thinking: str = ""
+        self._activity_observer: AntigravityActivityObserver | None = None
         self._lock = asyncio.Lock()
 
     def _bound_sessions(self) -> tuple[AcpSessionId, ...]:
@@ -178,7 +185,8 @@ class AntigravityAcpBackend(
     @classmethod
     def for_worker(cls, runner: object, session_id: AcpSessionId) -> Self:
         del session_id
-        return cls(AntigravityAcpPool.for_runner(runner))
+        comms = runner.comms if hasattr(runner, "comms") else None
+        return cls(AntigravityAcpPool.for_runner(runner), comms=comms)
 
     @classmethod
     def new_location(cls, root: Path, worktree: Path) -> AntigravitySession:
@@ -250,6 +258,29 @@ class AntigravityAcpBackend(
             )
             self._applied_thinking = wanted_thinking
 
+    def _ensure_activity_observer(
+        self, thread, session_id: AcpSessionId
+    ) -> AntigravityActivityObserver | None:
+        if self._comms is None:
+            return None
+        current = self._activity_observer
+        if current is not None and not current._closed and current.parent_thread == thread.name:
+            current.ensure_running()
+            return current
+        parent_transcript = resolve_parent_transcript(str(session_id))
+        if parent_transcript is None:
+            return None
+        observer = AntigravityActivityObserver(
+            comms=self._comms,
+            parent_thread=thread.name,
+            incarnation=thread.incarnation,
+            parent_transcript=parent_transcript,
+            host_process=self._process._state.require_identity(),
+        )
+        observer.ensure_running()
+        self._activity_observer = observer
+        return observer
+
     async def run_turn(
         self,
         thread,
@@ -285,6 +316,8 @@ class AntigravityAcpBackend(
                         session_file=ReportedNativeSessionPath(str(db_path)),
                     )
                 await self._sync_configuration(session_id, thread)
+                observer = self._ensure_activity_observer(thread, session_id)
+                tool_titles: dict[str, str] = {}
                 state = AcpTurnStreamState(
                     current_model=self._applied_model,
                     thought_level=self._applied_thinking,
@@ -344,6 +377,16 @@ class AntigravityAcpBackend(
                                 break
                             for frame in batch:
                                 for event in frame.apply(state, self._remember_applied):
+                                    if isinstance(event, events.ToolStart):
+                                        tool_titles[str(event.id)] = event.title or event.name
+                                    elif observer is not None and isinstance(
+                                        event, (events.ToolProgress, events.ToolEnd)
+                                    ):
+                                        observer.observe_tool_output(
+                                            event.name,
+                                            tool_titles.get(str(event.id), event.name),
+                                            event.output,
+                                        )
                                     yield event
                                 if state.phase != last_phase:
                                     last_phase = state.phase
@@ -379,6 +422,10 @@ class AntigravityAcpBackend(
 
     async def close_idle(self) -> None:
         async with self._lock:
+            observer = self._activity_observer
+            self._activity_observer = None
+            if observer is not None:
+                await observer.close()
             bound_sessions = self._bound_sessions()
             self._acp_session = NoAcpSessionId()
             self._applied_model = ""
