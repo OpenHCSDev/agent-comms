@@ -91,22 +91,23 @@ class AcpTurnStreamState:
             self.background_tasks.add(match.group(1).rstrip(".,;:)"))
 
     @property
+    def _active_background_tasks(self) -> tuple[str, ...]:
+        return tuple(sorted(self.background_tasks or self.open_tools))
+
+    @property
     def has_quiet_transition(self) -> bool:
         return (
-            not self.open_tools
-            and self.phase.quiet_phase(background_tasks=tuple(sorted(self.background_tasks)))
+            self.phase.quiet_phase(background_tasks=self._active_background_tasks)
             != self.phase
         )
 
-    def observe_quiet_silence(self) -> TurnPhase | None:
-        """Move a silent post-reply turn into BackgroundTaskWaitPhase once chunks stop."""
-        if self.open_tools:
-            return None
-        next_phase = self.phase.quiet_phase(background_tasks=tuple(sorted(self.background_tasks)))
+    def observe_quiet_silence(self) -> Iterator[AgentEvent]:
+        """Move a silent post-reply turn into BackgroundTaskWaitPhase and flush pending reply."""
+        next_phase = self.phase.quiet_phase(background_tasks=self._active_background_tasks)
         if next_phase == self.phase:
-            return None
+            return
         self.phase = next_phase
-        return next_phase
+        yield from self.commit_progress()
 
     def commit_progress(self) -> Iterator[AgentEvent]:
         if not self.pending_progress_chunks:
@@ -207,7 +208,7 @@ class AcpToolStatus(DeclaredFamily, affix="ToolStatus"):
         name: str,
         output: str,
     ) -> Iterator[AgentEvent]:
-        del state
+        state.record_tool_output(output)
         yield events.ToolProgress(id=call_id, name=name, output=output)
 
 
@@ -404,7 +405,7 @@ class UsageUpdateAcpUpdate(AntigravityAcpUpdate, declared_name="usage_update"):
     size: int = 0
 
     def convert(self, state: AcpTurnStreamState) -> Iterator[AgentEvent]:
-        if state.open_tools:
+        if state.open_tools or state.background_tasks:
             yield from state.commit_progress()
         if self.size > 0:
             yield ContextInfo(

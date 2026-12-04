@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, ClassVar, Self
 
@@ -30,27 +29,11 @@ class StallExempt:
         return self
 
 
-class SilenceEndings[Ending](ABC):
-    """The endings a backend gives a stream silent past its phase's budget."""
-
-    @classmethod
-    @abstractmethod
-    def stalled(cls, message: str) -> Ending: ...
-
-    @classmethod
-    @abstractmethod
-    def held(cls) -> Ending: ...
-
-
 class NoModelWait:
     """Native-owned excursions have no Core model-progress deadline."""
 
     def model_wait[Wait](self, backstop: Wait, unbounded: Wait) -> Wait:
         return unbounded
-
-    def silence_budget(self, *, model_wait: float, post_reply_wait: float) -> float | None:
-        del model_wait, post_reply_wait
-        return None
 
 
 class AcceptsPrompt:
@@ -139,14 +122,9 @@ class TurnPhase(DeclaredFamily, affix="Phase"):
         return backstop
 
     def quiet_phase(self, *, background_tasks: tuple[str, ...]) -> TurnPhase:
-        """Phase to enter when output goes silent with no open foreground tools."""
+        """Phase to enter when output goes silent after streaming a reply."""
         del background_tasks
         return self
-
-    def silence_budget(self, *, model_wait: float, post_reply_wait: float) -> float | None:
-        """Maximum silent duration before an ACP stream is treated as stalled, or None if unbounded."""
-        del post_reply_wait
-        return model_wait
 
     def input_started(self) -> TurnPhase:
         return ModelWaitPhase()
@@ -174,10 +152,6 @@ class TurnPhase(DeclaredFamily, affix="Phase"):
 
     def stall_message(self, budget: float) -> str:
         return f"Model produced no RPC progress for {budget:g} seconds."
-
-    def silence_ending[Ending](self, budget: float, endings: type[SilenceEndings[Ending]]) -> Ending:
-        """How a stream silent past this phase's budget ends: a stall cancels the turn."""
-        return endings.stalled(self.stalled().stall_message(budget))
 
     def phase_effects(self, agents: AgentActivity, lease: TurnLeaseFence) -> None:
         agents.publish_phase()
@@ -279,12 +253,11 @@ class ReplyingPhase(ModelWaitPhase):
 
 
 @dataclass(frozen=True)
-class BackgroundTaskWaitPhase(StallExempt, Excursion):
-    """Reply text stopped streaming, but a background task still holds the ACP turn open.
+class BackgroundTaskWaitPhase(StallExempt, NoModelWait, Excursion):
+    """Reply text stopped streaming while a background task, timer, or subagent holds the ACP turn open.
 
     agy holds ``session/prompt`` open while the task runs and wakes the model when it
-    ends, so silence here is the model waiting, never a stall: past the budget the turn
-    ends with its reply and the next turn continues the held prompt."""
+    ends; silence here is waiting, never a stall, and incoming messages steer concurrently."""
 
     tasks: tuple[str, ...] = ()
     activity_state = ActivityState.WORKING
@@ -297,14 +270,6 @@ class BackgroundTaskWaitPhase(StallExempt, Excursion):
         if self.tasks:
             return f"{self.label} ({len(self.tasks)})"
         return self.label
-
-    def silence_budget(self, *, model_wait: float, post_reply_wait: float) -> float | None:
-        del model_wait
-        return post_reply_wait
-
-    def silence_ending[Ending](self, budget: float, endings: type[SilenceEndings[Ending]]) -> Ending:
-        del budget
-        return endings.held()
 
 
 class SettlingStatsPhase(NonFollowupTurnPhase):
