@@ -1,5 +1,6 @@
 """Checked deliveries and existing PR links survive later source observations."""
 
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -197,3 +198,25 @@ def test_holder_records_existing_merged_pr_without_reopening_work(
     assert isinstance(retained, DeliveredProblemOrder)
     assert retained.sha == merge
     assert (retained.works, retained.artifact) == (WORKS, str(artifact))
+
+
+def test_closed_by_merge_tolerates_deleted_check_directory(
+    held_team: Team, tmp_path: Path,
+) -> None:
+    ctx = held_team
+    todo = ctx.comms.goals.todos.get("P1")
+    missing = tmp_path / "deleted-worktree"
+    missing_check = replace(todo.order.checked().check, directory=missing)
+    checkout_base = ctx.comms.registry.storage_rule.checkout_base
+
+    pending_todo = replace(todo, order=replace(todo.order.checked(), check=missing_check))
+    assert pending_todo.order.closed_by_merge(
+        pending_todo, ProgressRead(), checkout_base,
+    ) == ()
+
+    merged_order = pending_todo.order.merged("a" * 40)
+    merged_todo = replace(pending_todo, order=merged_order)
+    assert merged_todo.order.closed_by_merge(
+        merged_todo, ProgressRead(), checkout_base,
+    ) == (merged_todo,)
+
