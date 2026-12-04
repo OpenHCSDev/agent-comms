@@ -11,10 +11,8 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from abc import abstractmethod
 from collections.abc import AsyncIterator
 from contextlib import suppress
-from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Self
 
@@ -32,15 +30,12 @@ from agent_comms.agent_backend import (
 from agent_comms.cli_bridges.history import AntigravityAcpSession
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.antigravity_acp import (
-    AcpLivePrompt,
     AcpRpcError,
-    AcpTurnPrompt,
     AntigravityAcpPool,
     AntigravityAcpProcess,
     AntigravityConversationId,
     AntigravitySessionFiles,
     AntigravitySessionStorage,
-    NoLivePrompt,
 )
 from agent_comms.execution.antigravity_acp_events import (
     ANTIGRAVITY_ACP_EVENT_KINDS,
@@ -62,12 +57,11 @@ from agent_comms.execution.runtime_observations import (
     ReportedNativeSessionPath,
 )
 from agent_comms.execution.turn_delivery import DirectTurnDelivery
-from agent_comms.execution.turn_failure import BackendFailed, ModelStalled
+from agent_comms.execution.turn_failure import BackendFailed
 from agent_comms.execution.turn_inbox import TurnInboxItem
 from agent_comms.execution.turn_phase import (
     NativePhaseChanged,
     SettlingStatsPhase,
-    SilenceEndings,
     TurnPhase,
 )
 from agent_comms.installer.model_listing import AcpConfigKey
@@ -125,61 +119,6 @@ def _selected_model_name(*, provider: object = "", model_id: object = "") -> str
     return str(model_id)
 
 
-class AcpTurnEnding(SilenceEndings["AcpTurnEnding"]):
-    """How one ACP turn leaves its live prompt and which terminal events it reports."""
-
-    @classmethod
-    def stalled(cls, message: str) -> AcpTurnEnding:
-        return StalledAcpTurn(message)
-
-    @classmethod
-    def held(cls) -> AcpTurnEnding:
-        return HeldAcpTurn()
-
-    async def release(self, backend: AntigravityAcpBackend, live: AcpLivePrompt) -> None:
-        live.close()
-
-    @abstractmethod
-    def events(
-        self, state: AcpTurnStreamState, identity: ProcessIdentity
-    ) -> tuple[AgentEvent, ...]: ...
-
-
-class SettledAcpTurn(AcpTurnEnding):
-    def events(
-        self, state: AcpTurnStreamState, identity: ProcessIdentity
-    ) -> tuple[AgentEvent, ...]:
-        return (
-            NativePhaseChanged(SettlingStatsPhase(), identity),
-            events.StreamSettled(),
-            *AcpReply.read(state.full_text).done(),
-        )
-
-
-class HeldAcpTurn(SettledAcpTurn):
-    """The reply is complete while agy holds the prompt open for a background task:
-    the turn settles and the backend's next turn continues the prompt."""
-
-    async def release(self, backend: AntigravityAcpBackend, live: AcpLivePrompt) -> None:
-        backend._held = live
-
-
-@dataclass(frozen=True)
-class StalledAcpTurn(AcpTurnEnding):
-    message: str
-
-    async def release(self, backend: AntigravityAcpBackend, live: AcpLivePrompt) -> None:
-        await live.cancel_and_close()
-
-    def events(
-        self, state: AcpTurnStreamState, identity: ProcessIdentity
-    ) -> tuple[AgentEvent, ...]:
-        return (
-            events.Error(text=self.message),
-            events.Done(text=self.message, ok=False, failure=ModelStalled(self.message)),
-        )
-
-
 class AntigravityAcpBackend(
     ServedAgentBackend, AntigravityAcpBackendDeclaration
 ):
@@ -188,8 +127,6 @@ class AntigravityAcpBackend(
     location_type: ClassVar[type[RuntimeLocation]] = AntigravitySession
     event_kinds: ClassVar[frozenset[str]] = ANTIGRAVITY_ACP_EVENT_KINDS
     REPLY_QUIET_SECONDS: ClassVar[float] = 15.0
-    POST_REPLY_HOLD_SECONDS: ClassVar[float] = 180.0
-    MODEL_STALL_SECONDS: ClassVar[float] = 360.0
 
     @classmethod
     def acknowledge_turn_inputs(
@@ -230,7 +167,6 @@ class AntigravityAcpBackend(
     def __init__(self, process: AntigravityAcpProcess) -> None:
         self._process = process
         self._acp_session: AcpSessionSelection = NoAcpSessionId()
-        self._held: AcpTurnPrompt = NoLivePrompt()
         self._applied_model: str = ""
         self._applied_thinking: str = ""
         self._lock = asyncio.Lock()
@@ -284,8 +220,6 @@ class AntigravityAcpBackend(
         bound_sessions = self._bound_sessions()
         if bound_sessions and self._process.alive:
             return bound_sessions[0], False, storage.db_path
-        # A prompt held on a session this process no longer serves cannot continue.
-        self._held = NoLivePrompt()
         if storage.exists:
             descriptor = await self._process.resume_session(
                 AcpSessionId(str(storage.conversation_id)), worktree
@@ -357,11 +291,9 @@ class AntigravityAcpBackend(
                 )
                 last_phase: TurnPhase = state.phase
                 yield NativePhaseChanged(last_phase, self._process._state.require_identity())
-                live = await self._held.continue_with(
-                    self._process, session_id, content.acp_prompt_blocks()
+                live = await self._process.open_prompt(
+                    session_id, content.acp_prompt_blocks()
                 )
-                self._held = NoLivePrompt()
-                ending: AcpTurnEnding = SettledAcpTurn()
                 inbox_task: asyncio.Task[TurnInboxItem] = asyncio.create_task(delivery.inbox.get())
                 frames_task: asyncio.Task[tuple[AcpPromptFrame, ...]] = asyncio.create_task(
                     live.next_frames()
@@ -370,38 +302,24 @@ class AntigravityAcpBackend(
                 last_activity = loop.time()
                 try:
                     while True:
-                        idle = loop.time() - last_activity
-                        deadlines: list[float] = []
-                        if state.has_quiet_transition:
-                            deadlines.append(max(0.0, self.REPLY_QUIET_SECONDS - idle))
-                        stall_budget = state.phase.silence_budget(
-                            model_wait=self.MODEL_STALL_SECONDS,
-                            post_reply_wait=self.POST_REPLY_HOLD_SECONDS,
+                        wait_timeout = (
+                            max(0.0, self.REPLY_QUIET_SECONDS - (loop.time() - last_activity))
+                            if state.has_quiet_transition
+                            else None
                         )
-                        if stall_budget is not None:
-                            deadlines.append(max(0.0, stall_budget - idle))
-                        wait_timeout = min(deadlines) if deadlines else None
                         done, _ = await asyncio.wait(
                             {frames_task, inbox_task},
                             timeout=wait_timeout,
                             return_when=asyncio.FIRST_COMPLETED,
                         )
                         if not done:
-                            idle = loop.time() - last_activity
-                            if idle >= self.REPLY_QUIET_SECONDS:
-                                quiet = state.observe_quiet_silence()
-                                if quiet is not None:
-                                    last_phase = quiet
-                                    yield NativePhaseChanged(
-                                        last_phase, self._process._state.require_identity()
-                                    )
-                            stall_budget = state.phase.silence_budget(
-                                model_wait=self.MODEL_STALL_SECONDS,
-                                post_reply_wait=self.POST_REPLY_HOLD_SECONDS,
-                            )
-                            if stall_budget is not None and idle >= stall_budget:
-                                ending = state.phase.silence_ending(stall_budget, AcpTurnEnding)
-                                break
+                            for event in state.observe_quiet_silence():
+                                yield event
+                            if state.phase != last_phase:
+                                last_phase = state.phase
+                                yield NativePhaseChanged(
+                                    last_phase, self._process._state.require_identity()
+                                )
                             continue
                         if inbox_task in done:
                             last_activity = loop.time()
@@ -442,8 +360,11 @@ class AntigravityAcpBackend(
                             pending_task.cancel()
                             with suppress(asyncio.CancelledError):
                                 await pending_task
-                    await ending.release(self, live)
-                for event in ending.events(state, self._process._state.require_identity()):
+                    live.close()
+                identity = self._process._state.require_identity()
+                yield NativePhaseChanged(SettlingStatsPhase(), identity)
+                yield events.StreamSettled()
+                for event in AcpReply.read(state.full_text).done():
                     yield event
             except (AcpRpcError, ConnectionError, TimeoutError) as error:
                 message = str(error)
@@ -460,8 +381,6 @@ class AntigravityAcpBackend(
         async with self._lock:
             bound_sessions = self._bound_sessions()
             self._acp_session = NoAcpSessionId()
-            self._held.close()
-            self._held = NoLivePrompt()
             self._applied_model = ""
             self._applied_thinking = ""
             for active in bound_sessions:

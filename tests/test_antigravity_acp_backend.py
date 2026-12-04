@@ -1617,12 +1617,12 @@ for raw in sys.stdin:
 
 
 @pytest.mark.asyncio
-async def test_antigravity_acp_holds_a_background_task_prompt_into_the_next_turn(
+async def test_antigravity_acp_waits_for_open_background_task_without_stalling(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """agy holds session/prompt open after the reply while a background task runs. Past the
-    hold budget the turn settles with its reply, nothing is cancelled (cancelling kills the
-    task), and the next turn continues the held prompt on the same session."""
+    """agy leaves background tools open while holding session/prompt silent until the task
+    completes. Past REPLY_QUIET_SECONDS the turn enters BackgroundTaskWaitPhase and flushes
+    its reply via CommittedProgress without cancelling, stalling, or abandoning the live prompt."""
     from agent_comms.execution.turn_phase import (
         BackgroundTaskWaitPhase,
         NativePhaseChanged,
@@ -1630,20 +1630,31 @@ async def test_antigravity_acp_holds_a_background_task_prompt_into_the_next_turn
     )
 
     cancel_marker = tmp_path / "cancelled.txt"
-    prompts_log = tmp_path / "prompts.txt"
-    held_bg_server = f"""
-import json, sys, uuid
+    release_task = tmp_path / "release_bg.txt"
+    bg_wait_server = f"""
+import json, os, sys, threading, time, uuid
 
 cancel_path = {str(cancel_marker)!r}
-prompts_path = {str(prompts_log)!r}
-open_prompts = []
+release_path = {str(release_task)!r}
+lock = threading.Lock()
 
 def send(payload):
-    sys.stdout.write(json.dumps(payload) + "\\n")
-    sys.stdout.flush()
+    with lock:
+        sys.stdout.write(json.dumps(payload) + "\\n")
+        sys.stdout.flush()
 
 def update(sid, body):
     send({{"jsonrpc": "2.0", "method": "session/update", "params": {{"sessionId": sid, "update": body}}}})
+
+def run_bg_prompt(rid, sid):
+    update(sid, {{"sessionUpdate": "tool_call", "toolCallId": "bg-1", "name": "run_command", "title": "run_command", "rawInput": {{"CommandLine": "gh pr checks --watch"}}}})
+    update(sid, {{"sessionUpdate": "tool_call_update", "toolCallId": "bg-1", "name": "run_command", "status": "in_progress", "rawOutput": "Tool is running as a background task with task id: conv/task-999"}})
+    update(sid, {{"sessionUpdate": "agent_message_chunk", "content": {{"type": "text", "text": "Reply already written"}}}})
+    while not os.path.exists(release_path):
+        time.sleep(0.02)
+    update(sid, {{"sessionUpdate": "tool_call_update", "toolCallId": "bg-1", "name": "run_command", "status": "completed", "rawOutput": "CI green"}})
+    update(sid, {{"sessionUpdate": "agent_message_chunk", "content": {{"type": "text", "text": "CI finished"}}}})
+    send({{"jsonrpc": "2.0", "id": rid, "result": {{"stopReason": "end_turn"}}}})
 
 for raw in sys.stdin:
     if not raw.strip():
@@ -1661,34 +1672,20 @@ for raw in sys.stdin:
         with open(cancel_path, "w", encoding="utf-8") as fh:
             fh.write("cancelled")
     elif method == "session/prompt":
-        sid = params["sessionId"]
-        open_prompts.append(rid)
-        with open(prompts_path, "a", encoding="utf-8") as fh:
-            fh.write(sid + "\\n")
-        if len(open_prompts) == 1:
-            update(sid, {{"sessionUpdate": "tool_call", "toolCallId": "bg-1", "name": "run_command", "title": "run_command", "rawInput": {{"CommandLine": "sleep 999"}}}})
-            update(sid, {{"sessionUpdate": "tool_call_update", "toolCallId": "bg-1", "name": "run_command", "status": "completed", "rawOutput": "Tool is running as a background task with task id: conv/task-999"}})
-            update(sid, {{"sessionUpdate": "agent_message_chunk", "content": {{"type": "text", "text": "Reply already written"}}}})
-            # Hold the prompt open while the background task runs.
-        else:
-            update(sid, {{"sessionUpdate": "agent_message_chunk", "content": {{"type": "text", "text": "Second reply"}}}})
-            for held in open_prompts:
-                send({{"jsonrpc": "2.0", "id": held, "result": {{"stopReason": "end_turn"}}}})
-            open_prompts.clear()
+        threading.Thread(target=run_bg_prompt, args=(rid, params["sessionId"]), daemon=True).start()
     elif rid is not None:
         send({{"jsonrpc": "2.0", "id": rid, "result": {{}}}})
 """
     monkeypatch.setattr(AntigravityAcpBackend, "REPLY_QUIET_SECONDS", 0.08)
-    monkeypatch.setattr(AntigravityAcpBackend, "POST_REPLY_HOLD_SECONDS", 0.25)
 
     class _FakeRunner:
         pass
 
     runner = _FakeRunner()
     process = AntigravityAcpPool.for_runner(
-        runner, command=(sys.executable, "-u", "-c", held_bg_server),
+        runner, command=(sys.executable, "-u", "-c", bg_wait_server),
     )
-    backend = AntigravityAcpBackend.for_worker(runner, AcpSessionId("held-bg"))
+    backend = AntigravityAcpBackend.for_worker(runner, AcpSessionId("bg-wait"))
 
     class _StartListener:
         started_events = (events.OriginalInputStarted(),)
@@ -1707,37 +1704,50 @@ for raw in sys.stdin:
 
     loc = AntigravitySession.fresh_in(tmp_path)
     thread = NativeThread(
-        "agy-held", frozenset(), Checkout(tmp_path),
+        "agy-bg-wait", frozenset(), Checkout(tmp_path),
         backend=AntigravityAcpBackend,
         model=DeclaredModel("antigravity/gemini-4-neon"),
         thinking_level=HighThinkingLevel,
         session_file=RegistrySessionLocation.from_path(loc.path, tmp_path),
     )
+    collected: list[events.AgentEvent] = []
+    entered_bg = asyncio.Event()
+
+    async def drive() -> None:
+        async for ev in backend.run_turn(thread, InputContent(text="run bg task"), delivery()):
+            collected.append(ev)
+            if isinstance(ev, NativePhaseChanged) and isinstance(ev.phase, BackgroundTaskWaitPhase):
+                entered_bg.set()
+
+    task = asyncio.create_task(drive())
     try:
-        first = await asyncio.wait_for(
-            _collect_backend_events(backend, thread, "run bg task", delivery()), timeout=5.0,
+        await asyncio.wait_for(entered_bg.wait(), timeout=3.0)
+        # Stay silent well past REPLY_QUIET_SECONDS: turn must stay alive, never stall or cancel.
+        await asyncio.sleep(0.25)
+        assert not task.done()
+        assert not cancel_marker.exists()
+        assert any(
+            isinstance(ev, events.CommittedProgress) and ev.text == "Reply already written"
+            for ev in collected
         )
-        second = await asyncio.wait_for(
-            _collect_backend_events(backend, thread, "next goal turn", delivery()), timeout=5.0,
-        )
+        release_task.write_text("done", encoding="utf-8")
+        await asyncio.wait_for(task, timeout=3.0)
     finally:
+        release_task.write_text("done", encoding="utf-8")
+        if not task.done():
+            task.cancel()
         await process.shutdown()
 
-    phases = [ev.phase for ev in first if isinstance(ev, NativePhaseChanged)]
+    phases = [ev.phase for ev in collected if isinstance(ev, NativePhaseChanged)]
     assert any(isinstance(phase, ReplyingPhase) for phase in phases)
     bg_phases = [phase for phase in phases if isinstance(phase, BackgroundTaskWaitPhase)]
     assert bg_phases, f"Expected transition to BackgroundTaskWaitPhase, saw: {phases!r}"
     assert bg_phases[0].tasks == ("conv/task-999",)
     assert bg_phases[0].summary == "Waiting on background task (1)"
-    assert [(ev.ok, ev.text) for ev in first if isinstance(ev, events.Done)] == [
-        (True, "Reply already written")
-    ]
-    assert [(ev.ok, ev.text) for ev in second if isinstance(ev, events.Done)] == [
-        (True, "Second reply")
-    ]
+    done_events = [ev for ev in collected if isinstance(ev, events.Done)]
+    assert len(done_events) == 1 and done_events[0].ok
+    assert "CI finished" in done_events[0].text
     assert not cancel_marker.exists()
-    sessions = prompts_log.read_text(encoding="utf-8").split()
-    assert len(sessions) == 2 and sessions[0] == sessions[1]
 
 
 async def _collect_backend_events(backend, thread, text, delivery):
@@ -1779,15 +1789,11 @@ def test_a_quota_banner_ends_the_turn_as_a_failure_not_a_reply(text: str, ok: bo
     """Antigravity writes its provider's quota banner as agent text. In #model on 2026-11-30
     three agents posted it as their answer to Tristan's message (seq 12843-12845). Only a
     text that is the banner fails; a reply that mentions the quota is posted."""
-    import os
     from agent_comms import agent_events as events
-    from agent_comms.execution.antigravity_backend import SettledAcpTurn
-    from agent_comms.execution.process_identity import ProcessIdentity
+    from agent_comms.execution.antigravity_acp_events import AcpReply
     from agent_comms.execution.turn_failure import ModelRequestFailed
 
-    state = AcpTurnStreamState()
-    state.append_text(text)
-    ending = SettledAcpTurn().events(state, ProcessIdentity.capture(os.getpid()))
+    ending = AcpReply.read(text).done()
     done, = [event for event in ending if isinstance(event, events.Done)]
     assert done.ok is ok
     assert isinstance(done.failure, ModelRequestFailed) is (not ok)

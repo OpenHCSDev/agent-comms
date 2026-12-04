@@ -553,37 +553,7 @@ def resolve_agy_binary() -> str:
     return "agy"
 
 
-class AcpTurnPrompt(ABC):
-    """The ``session/prompt`` a backend's next turn continues: a held live prompt or none."""
-
-    @abstractmethod
-    async def continue_with(
-        self,
-        process: AntigravityAcpProcess,
-        session_id: AcpSessionId,
-        blocks: Sequence[Mapping[str, object]],
-    ) -> AcpLivePrompt: ...
-
-    @abstractmethod
-    def close(self) -> None: ...
-
-
-class NoLivePrompt(AcpTurnPrompt):
-    """No prompt outlived the previous turn; the next turn opens its own."""
-
-    async def continue_with(
-        self,
-        process: AntigravityAcpProcess,
-        session_id: AcpSessionId,
-        blocks: Sequence[Mapping[str, object]],
-    ) -> AcpLivePrompt:
-        return await process.open_prompt(session_id, blocks)
-
-    def close(self) -> None:
-        pass
-
-
-class AcpLivePrompt(AcpTurnPrompt):
+class AcpLivePrompt:
     """One live ``session/prompt`` turn on ``agy acp`` supporting concurrent mid-turn steers."""
 
     def __init__(
@@ -616,17 +586,6 @@ class AcpLivePrompt(AcpTurnPrompt):
             name=f"antigravity-steer-{str(self._session_id)[:8]}",
         )
         self._in_flight.add(task)
-
-    async def continue_with(
-        self,
-        process: AntigravityAcpProcess,
-        session_id: AcpSessionId,
-        blocks: Sequence[Mapping[str, object]],
-    ) -> AcpLivePrompt:
-        """A prompt held open by agy past its reply takes the next turn's input as a steer."""
-        del process, session_id
-        self.steer(blocks)
-        return self
 
     def _drain_queued_nowait(self) -> list[AcpPromptFrame]:
         frames: list[AcpPromptFrame] = []
