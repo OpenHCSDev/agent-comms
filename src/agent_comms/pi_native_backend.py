@@ -70,7 +70,7 @@ from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.pi_payloads import PiResponseData, StateData
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.registry.threads import Thread
-from agent_comms.team.pi_rule_gate import PiRuleGate
+from agent_comms.team.pi_rule_gate import PiRedeal, PiRuleGate, PiThreadGate
 
 # The event kinds Pi 0.85.1 writes to RPC stdout, as built for Core. Sources,
 # all in @earendil-works/pi-coding-agent 0.85.1 as patched by stack/:
@@ -159,6 +159,14 @@ class PiNativeBackend(
             runner.inputs.state(session_id).owned().configuration, runner.comms,
             partial(runner.observe_selected_preparation, session_id),
         )
+
+    @classmethod
+    def start_rule_deal(cls, comms: Comms, thread: Thread) -> None:
+        PiRedeal.of(comms, thread).start()
+
+    @classmethod
+    def thread_rule_gate(cls, comms: Comms, thread: Thread) -> PiThreadGate:
+        return PiThreadGate.of(comms, thread)
 
     @classmethod
     def new_location(cls, root, worktree) -> PiSessionFile:

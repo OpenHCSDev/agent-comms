@@ -24,6 +24,12 @@ from agent_comms.comms import Comms
 from agent_comms.execution.turn_phase import ToolRunningPhase
 from agent_comms.messaging.compaction_notices import CompactionNotice
 from agent_comms.nominal.declared_family import DeclaredFamily
+from agent_comms.registry.agent_settings_wire import (
+    AgentSettingsScope,
+    GlobalSettingsScope,
+    ThreadSettingsScope,
+)
+from agent_comms.registry.scoped_rule_deal import ScopedRuleDeal, default_settings_root_if_present
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.team.meant_voice import BusVoice
 from agent_comms.team.deal_delivery import ReadSpan
@@ -140,8 +146,11 @@ class EditTool(WriteTool, declared_name="Edit"):
     """Answering one rule edits the audit in place; an edit is judged like a write."""
 
 
-class TranscriptWords(ClaudeTranscriptHook, RuleDeal):
+class TranscriptWords(ClaudeTranscriptHook, ScopedRuleDeal):
     """A rule deal read beside a Claude session's own transcript."""
+
+    def rule_settings_root(self) -> Path | None:
+        return default_settings_root_if_present()
 
 
 @dataclass(frozen=True)
@@ -191,6 +200,15 @@ class GatedCall(ClaudeToolHook, TranscriptWords, DealtRuleGate, BusVoice):
 
     def speaker(self) -> str:
         return self.binding.owner.require_recorded().name
+
+    def rule_settings_root(self) -> Path | None:
+        return self.comms.root
+
+    def rule_settings_scope(self) -> AgentSettingsScope:
+        thread = self.comms.registry.snapshot().threads.get(self.speaker())
+        if thread is not None:
+            return ThreadSettingsScope(thread.project_path.name, thread.name)
+        return GlobalSettingsScope()
 
 
 @dataclass(frozen=True)

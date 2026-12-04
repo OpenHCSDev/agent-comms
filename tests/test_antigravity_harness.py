@@ -734,7 +734,15 @@ def test_every_dealt_file_fits_antigravity_default_read_span() -> None:
         assert span.covers(path), f"{path} exceeds Antigravity single-read cap (800 lines / 46080 bytes)"
 
 
-def test_antigravity_harness_installs_hooks_and_switch_toggles_them(tmp_path: Path) -> None:
+def test_antigravity_harness_installs_hooks_and_gate_stop_uses_agent_settings(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import subprocess
+    from agent_comms.registry.agent_settings import AgentSettings
+    from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
+    from agent_comms.registry.scoped_rule_deal import rule_gate_disabled_reasons
+    from agent_comms_hooks.hook_switch import FamilyStop
+
     harness = AntigravityHarness(tmp_path)
     hooks_path = harness.hooks_config
     hooks_path.parent.mkdir(parents=True)
@@ -747,16 +755,16 @@ def test_antigravity_harness_installs_hooks_and_switch_toggles_them(tmp_path: Pa
     gate_entry = saved[ANTIGRAVITY_HOOK_NAME]
     assert set(gate_entry) == {"SessionStart", "PreInvocation", "PreToolUse", "PostToolUse"}
 
-    StopVerb(sender="comms-a", why="test").switched_antigravity(saved)
-    assert saved[ANTIGRAVITY_HOOK_NAME]["enabled"] is False
-    hooks_path.write_text(json.dumps(saved), encoding="utf-8")
-    # Re-running configure preserves disabled state until explicitly started again.
-    harness.configure()
-    reloaded = json.loads(hooks_path.read_text(encoding="utf-8"))
-    assert reloaded[ANTIGRAVITY_HOOK_NAME]["enabled"] is False
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
+    StopVerb(sender="comms-a", why="test", scope=FamilyStop("gate")).run(tmp_path)
+    root = tmp_path / ".agent-comms"
+    assert AgentSettings.at(root).projection(GlobalSettingsScope()).resolved["rule_gate.mode"].value == "off"
+    assert rule_gate_disabled_reasons(root, tmp_path)
+    assert "enabled" not in json.loads(hooks_path.read_text(encoding="utf-8"))[ANTIGRAVITY_HOOK_NAME]
 
-    StartVerb().switched_antigravity(reloaded)
-    assert "enabled" not in reloaded[ANTIGRAVITY_HOOK_NAME]
+    StartVerb().run(tmp_path)
+    assert AgentSettings.at(root).projection(GlobalSettingsScope()).resolved["rule_gate.mode"].value == "compaction"
+    assert rule_gate_disabled_reasons(root, tmp_path) == ()
 
 
 def test_antigravity_rule_gate_injects_on_start_and_recovers_checkpoint_compaction(

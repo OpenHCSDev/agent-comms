@@ -17,10 +17,27 @@ from typing import Annotated, ClassVar
 from agent_comms.cli_verbs.declared_verb import DeclaredVerb
 from agent_comms.installer.harness_install import ClaudeCodeHarness, merge_json
 from agent_comms.nominal.field_codec import Argument, SubclassUnion
+from agent_comms.registry.agent_settings import AgentSettings, default_bus_root
 from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice
-from agent_comms_hooks import GateHooks, HookFamily
+from agent_comms.team.rule_deal import OffDealMode
+from agent_comms_hooks import HookFamily
 from agent_comms_hooks.antigravity import ANTIGRAVITY_HOOK_NAME
 from agent_comms_hooks.shell_commands import EmergencyHookStop
+
+
+@dataclass(frozen=True, slots=True)
+class HostHookSwitch:
+    """Host-level hook control: stopping ``gate`` writes the same ``AgentSettings`` value
+    exposed in the Settings UI; stopping another family removes its Claude hook entries."""
+
+    home: Path
+
+    def stop_gate(self) -> None:
+        AgentSettings.at(default_bus_root(self.home)).set_global_rule_gate_mode(OffDealMode)
+
+    def stop_family(self, family: type[HookFamily]) -> None:
+        family.stop(self.home)
+        ClaudeCodeHarness(self.home).configure()
 
 
 class StopScope(SubclassUnion, TextChoice, affix="StopScope"):
@@ -37,15 +54,12 @@ class StopScope(SubclassUnion, TextChoice, affix="StopScope"):
 
 @dataclass(frozen=True, slots=True)
 class FamilyStop(GivenText, StopScope):
-    """One family's hooks, by its name: install writes no entry for them until `start`."""
+    """One family's hooks, by its name."""
 
     text: str
 
     def stop(self, home: Path) -> None:
-        family = HookFamily.named(self.text)
-        family.stop(home)
-        ClaudeCodeHarness(home).configure()
-        merge_antigravity(home, family.stops_antigravity_gate)
+        HookFamily.named(self.text).stop_with(HostHookSwitch(home))
 
     def stopped(self) -> str:
         return f"the {self.text} hooks on this host are off, and every other hook stays on"
@@ -53,11 +67,12 @@ class FamilyStop(GivenText, StopScope):
 
 @dataclass(frozen=True, slots=True)
 class EveryHookStop(AbsentText, StopScope):
-    """Claude Code's own switch for every hook, and the Antigravity gate's."""
+    """Claude Code's own switch for every hook, plus Global ``rule_gate.mode = off`` in
+    ``AgentSettings`` so the UI Settings panel reflects the stopped gate directly."""
 
     def stop(self, home: Path) -> None:
         merge_json(home / ".claude/settings.json", self.switched)
-        merge_antigravity(home, GateHooks.stops_antigravity_gate)
+        HostHookSwitch(home).stop_gate()
 
     @staticmethod
     def switched(document: dict) -> None:
@@ -122,6 +137,7 @@ class StartVerb(HooksVerb, declared_name="start"):
     def run(self, home: Path) -> str:
         merge_json(home / ".claude/settings.json", self.switched)
         merge_antigravity(home, self.switched_antigravity)
+        AgentSettings.at(default_bus_root(home)).clear_global_rule_gate_off()
         if HookFamily.start_every(home):
             # Only a family stop removed entries; install writes them back.
             ClaudeCodeHarness(home).configure()

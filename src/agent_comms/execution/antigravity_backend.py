@@ -27,6 +27,7 @@ from agent_comms.agent_backend import (
     TurnInputAcknowledger,
     TurnTranscriptSink,
 )
+from agent_comms.cli_bridges.antigravity_rule_gate import AntigravityRuleGate
 from agent_comms.cli_bridges.antigravity_subagents import (
     AntigravityActivityObserver,
     resolve_parent_transcript,
@@ -80,6 +81,7 @@ from agent_comms.nominal.field_codec import (
     TurnId,
 )
 from agent_comms.pi_counts import UnreportedCount
+from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_model import DeclaredModel, ThreadModel, UndeclaredModel
 
@@ -168,6 +170,21 @@ class AntigravityAcpBackend(
         opening: tuple[MessageReference, ...],
     ) -> TurnTranscriptSink:
         return ExternalTurnTranscriptSink.for_turn(root, incarnation, turn_id, opening)
+
+    @classmethod
+    def thread_rule_gate(cls, comms: Comms, thread) -> AntigravityRuleGate | None:
+        storage = AntigravitySessionStorage.from_db_path(Path(thread.runtime.path))
+        transcript = storage.logs_dir / "transcript_full.jsonl"
+        if not transcript.is_file():
+            return None
+        return AntigravityRuleGate(
+            transcript_path=transcript,
+            artifact_dir=storage.brain_dir,
+            cwd=thread.worktree.path,
+            workspace_paths=(thread.worktree.path,),
+            settings_root=comms.root,
+            settings_scope=ThreadSettingsScope(thread.project_path.name, thread.name),
+        )
 
     def __init__(self, process: AntigravityAcpProcess, *, comms: Comms | None = None) -> None:
         self._process = process

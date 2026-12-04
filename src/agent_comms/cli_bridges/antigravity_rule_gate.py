@@ -30,6 +30,13 @@ from agent_comms.messaging.sending import Messaging
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.repo import Repo
+from agent_comms.registry.agent_settings_wire import (
+    AgentSettingsScope,
+    GlobalSettingsScope,
+    ProjectSettingsScope,
+    ThreadSettingsScope,
+)
+from agent_comms.registry.scoped_rule_deal import ScopedRuleDeal, default_settings_root_if_present
 from agent_comms.storage.store_files import AtomicFile
 from agent_comms.team.deal_delivery import (
     DealDelivery,
@@ -282,18 +289,42 @@ class BoundThreadRecord:
 
 
 @dataclass
-class AntigravityRuleGate(DealtRuleGate):
+class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate):
     """One Antigravity conversation's rule deal, stored beside its `transcript.jsonl`."""
 
     transcript_path: Path
     artifact_dir: Path
     cwd: Path
     workspace_paths: tuple[Path, ...]
+    settings_root: Path | None = None
+    settings_scope: AgentSettingsScope | None = None
     denied_reason: str = field(default="", init=False)
     active_delivery: DealDelivery = field(default_factory=EmptyDealDelivery, init=False)
 
     def delivery(self) -> DealDelivery:
         return self.active_delivery
+
+    def rule_settings_root(self) -> Path | None:
+        if self.settings_root is not None:
+            return self.settings_root
+        return default_settings_root_if_present()
+
+    def rule_settings_scope(self) -> AgentSettingsScope:
+        if self.settings_scope is not None:
+            return self.settings_scope
+        thread_name = self.bound_thread_name()
+        if thread_name:
+            try:
+                with client_wire() as comms:
+                    snapshot = comms.registry.snapshot()
+                    thread = snapshot.threads.get(thread_name)
+                    if thread is not None:
+                        return ThreadSettingsScope(thread.project_path.name, thread.name)
+            except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
+                pass
+        if self.cwd.name:
+            return ProjectSettingsScope(self.cwd.name)
+        return GlobalSettingsScope()
 
     @property
     def stem(self) -> Path:

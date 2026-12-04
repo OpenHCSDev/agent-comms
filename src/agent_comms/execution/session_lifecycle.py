@@ -71,7 +71,6 @@ from agent_comms.registry.thread_presentation import (
 from agent_comms.registry.thread_status import ActiveThreadPresence
 from agent_comms.registry.thread_text import NoThreadText, ThreadText
 from agent_comms.registry.threads import NativeThread, Thread
-from agent_comms.team.pi_rule_gate import PiRedeal
 from agent_comms.transcript.transcript_updates import TranscriptReplay
 from agent_comms.transport.owner_requests import RetainedOwnerLaunch
 from agent_comms.transport.runtime_requests import (
@@ -249,7 +248,7 @@ class SessionLifecycle(SessionConfigurationSource[RuntimeProxy | IncompatibleOwn
     ) -> OwnedSessionLifetime:
         async with self._attachment_lock:
             await self.retire_proxy(session_id)
-        await CoordinationWork.run_worker(PiRedeal.of(self.comms, thread).start)
+        await CoordinationWork.run_worker(partial(thread.backend.start_rule_deal, self.comms, thread))
         # Acquisition starts the authentication producer. Publish its session
         # in the same loop turn, before any await can let that producer read it.
         state = self.effects.inputs.acquire_owner(session_id, configuration, owner)
