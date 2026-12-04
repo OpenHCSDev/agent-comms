@@ -202,6 +202,8 @@ from agent_comms.transport.tools.sidebar import (
     CommsMessageFileTool,
     CommsMoveThreadProjectTool,
     CommsOwnerRequestTool,
+    CommsCheckoutActionTool,
+    CommsCheckoutChangesTool,
     CommsPrepareTargetActionTool,
     CommsQueueActionTool,
     CommsReferenceNamesTool,
@@ -243,6 +245,14 @@ from agent_comms.transport.tools.sidebar import (
     ThreadViewMarked,
 )
 from agent_comms.execution.native_arguments import NativeArguments
+from agent_comms.projects.checkout_changes import (
+    execute_checkout_action,
+    read_checkout_changes,
+)
+from agent_comms.projects.checkout_changes_wire import (
+    CheckoutActionResult,
+    CheckoutChanges,
+)
 from agent_comms.registry.agent_settings import AgentSettings, setting_group
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
@@ -670,6 +680,27 @@ class ServedCommsSetAgentSettingsTool(
         )
         _sync_dealt_rule_gates(comms, scope, self.values)
         return projection
+
+
+class ServedCommsCheckoutChangesTool(
+    ScreensArea, CoreRead[CheckoutChanges], CommsCheckoutChangesTool
+):
+    """Serving CommsCheckoutChangesTool."""
+
+    def apply(self, comms: Comms, caller: ToolCaller) -> CheckoutChanges:
+        del comms, caller
+        return read_checkout_changes(
+            Path(self.checkout), scope=self.scope, file_path=self.file_path
+        )
+
+
+class ServedCommsCheckoutActionTool(
+    ScreensArea, HumanToolRequest[CheckoutActionResult], CommsCheckoutActionTool
+):
+    """Serving CommsCheckoutActionTool."""
+
+    def answered(self, comms: Comms) -> CheckoutActionResult:
+        return execute_checkout_action(comms, Path(self.checkout), self.action)
 
 
 class ServedCommsSessionThreadTool(
