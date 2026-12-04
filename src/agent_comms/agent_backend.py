@@ -129,6 +129,12 @@ class TurnInputAcknowledger[Origin, Bridge](ABC):
 class TurnTranscriptSink:
     """Per-turn transcript publisher for backends whose history lives in ``ExternalTranscript``."""
 
+    async def on_user_input(self, text: str, native_id: InputId) -> None:
+        del text, native_id
+
+    async def on_delivered(self, references: tuple[MessageReference, ...]) -> None:
+        del references
+
     async def on_thinking(self, text: str) -> None:
         del text
 

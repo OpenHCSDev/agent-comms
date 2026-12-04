@@ -780,6 +780,105 @@ for line in sys.stdin:
 
 
 @pytest.mark.asyncio
+async def test_antigravity_acp_publishes_host_acp_user_prompts_to_external_transcript(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Host-machine ACP prompts and follow-ups on an Antigravity ACP thread must be published
+    as UserTranscript items in ExternalTranscript so remote clients and reopens see them,
+    while bus DMs and autonomous goal prompts do not emit duplicate/spurious UserTranscripts."""
+    from acp.schema import TextContentBlock
+    from agent_comms.planning.goal_actions import ClearGoalAction
+    from agent_comms.transcript.transcript_events import UserTranscript
+
+    fake_script = tmp_path / "fake_agy.py"
+    fake_script.write_text(_FAKE_ACP_SERVER, encoding="utf-8")
+    fake_bin = tmp_path / "fake_agy"
+    fake_bin.write_text(f"#!/bin/sh\nexec {sys.executable} {fake_script} \"$@\"\n", encoding="utf-8")
+    fake_bin.chmod(0o755)
+    monkeypatch.setenv("AGENT_COMMS_AGY_BIN", str(fake_bin))
+
+    root = tmp_path / "bus"
+    worktree = tmp_path / "wt"
+    worktree.mkdir()
+    comms = prepare_native_comms(wire(root))
+    comms.registry.declare(NativeThread("tristan", frozenset(), Checkout(worktree)))
+    declared = comms.registry.declare(NativeThread("agy-host-msg", frozenset(), Checkout(worktree)))
+    comms.threads.set_thread_configuration(
+        declared, NextTurnConfiguration(model=ChosenModel("antigravity/gemini-4-neon")),
+    )
+    comms.owners.acquire_thread("agy-host-msg")
+    owner = comms.registry.entry("agy-host-msg").entry.owner_identity
+    proc = ProcessIdentity.capture(os.getpid())
+    env = {
+        **os.environ,
+        "AGENT_COMMS_THREAD": "agy-host-msg",
+        "PI_WORKTREE": str(worktree),
+        NativeArguments.binary_key: NativeArguments.default_binary,
+    }
+    launch = RetainedOwnerLaunch(process=proc, interpreter=sys.executable, environment=env)
+    agent = CommsAgent(comms, auto_wake=True)
+    sid = AcpSessionId("agy-host-msg")
+    try:
+        await agent.sessions.start_owner(launch, owner)
+
+        # 1. Direct host ACP prompt while idle.
+        await agent.prompt(
+            str(sid),
+            [TextContentBlock(type="text", text="hello from host machine")],
+        )
+
+        # 2. Direct host ACP prompt that stays open, followed by a host follow-up steer.
+        hold_task = asyncio.create_task(
+            agent.prompt(
+                str(sid),
+                [TextContentBlock(type="text", text="HOLD_UNTIL_STEER host turn")],
+            )
+        )
+        for _ in range(100):
+            await asyncio.sleep(0.02)
+            if agent.inputs.state(sid).turn.is_open():
+                break
+        assert agent.inputs.state(sid).turn.is_open()
+        await agent.prompt(
+            str(sid),
+            [TextContentBlock(type="text", text="followup steer from host")],
+        )
+        await hold_task
+
+        # 3. Autonomous goal turn: must not emit a bogus UserTranscript.
+        goal = await agent.turns.goals.set_goal(sid, "background goal work")
+        for _ in range(100):
+            await asyncio.sleep(0.05)
+            if agent.inputs.turn_live(sid):
+                break
+        await agent.turns.goals.update_goal(sid, ClearGoalAction, goal.id, goal.revision)
+        for _ in range(100):
+            await asyncio.sleep(0.05)
+            if not agent.inputs.turn_live(sid):
+                break
+
+        # 4. Remote-style bus DM: must not create a duplicate UserTranscript.
+        comms.messaging.send("tristan", "agy-host-msg", "hello from remote bus")
+        for _ in range(100):
+            await asyncio.sleep(0.05)
+            replies = [m.body for m in comms.bus.inbox("tristan").page.messages]
+            if replies and not agent.inputs.turn_live(sid):
+                break
+        assert comms.bus.inbox("tristan").page.messages
+
+        page = comms.transcripts.capture_page_read("agy-host-msg").read()
+        user_events = [ev for ev in page.events if isinstance(ev, UserTranscript)]
+        assert [ev.text for ev in user_events] == [
+            "hello from host machine",
+            "HOLD_UNTIL_STEER host turn",
+            "followup steer from host",
+        ]
+        assert all(ev.native_inputs for ev in user_events)
+    finally:
+        await agent.shutdown()
+
+
+@pytest.mark.asyncio
 async def test_antigravity_acp_steers_dm_during_active_persistent_goal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

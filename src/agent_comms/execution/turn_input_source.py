@@ -275,6 +275,9 @@ class TurnInputSource(StartedInput, ABC):
     @abstractmethod
     def display(self, dispositions: InputDispositions, text: str) -> DisplayText | NoDisplayText: ...
 
+    @abstractmethod
+    def display_for(self, row: input_attempt.StartedInput) -> DisplayText | NoDisplayText: ...
+
     def consume_wait(self, comms: Comms, canonical: str, wait: GoalWait) -> bool:
         return True
 
@@ -348,6 +351,10 @@ class OriginalTurnInput(TurnInputSource):
         return replace(self, batch=batch)
 
     def display(self, dispositions: InputDispositions, text: str) -> DisplayText | NoDisplayText:
+        return self.original_display
+
+    def display_for(self, row: input_attempt.StartedInput) -> DisplayText | NoDisplayText:
+        del row
         return self.original_display
 
     def consume_wait(self, comms: Comms, canonical: str, wait: GoalWait) -> bool:
@@ -439,6 +446,9 @@ class FollowingTurnInput(TurnInputSource):
     def display(self, dispositions: InputDispositions, text: str) -> DisplayText:
         row = next((dispositions.lookup(key) for key in self.keys), MissingInput())
         return DisplayText(row.source_text_or(text))
+
+    def display_for(self, row: input_attempt.StartedInput) -> DisplayText:
+        return DisplayText(row.source_text)
 
     def defers_send(self, sender: OwnedSend, current: Thread) -> bool:
         """Keep unwritten input for a fresh turn in the selected project and goal."""
