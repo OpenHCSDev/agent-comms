@@ -669,3 +669,16 @@ def test_merged_delivered_order_checks_current_installed_build_not_stale_deliver
         comms,
     )
     assert comms.goals.todos.get(todo_app.id).state is DoneTodoState
+
+
+def test_unreadable_checkout_commit_installation_reports_without_crashing_hud(
+    proof_build_checkouts, tmp_path,
+):
+    graph = proof_build_checkouts[0]
+    installed = RecordedBuildIdentity.installed()
+    missing = tmp_path / "deleted-check-directory"
+    result = installed.containing((graph.installed,), missing)
+    assert result.merged_state == "checkout unreadable"
+    with pytest.raises(DeliveredCommitNotInstalledError, match="Cannot verify delivered commits"):
+        result.require()
+

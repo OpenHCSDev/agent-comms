@@ -14,6 +14,7 @@ from agent_comms.installer.runtime_record import RecordedResolution, RuntimePack
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import GitCommitText, WireOmitDefault
 from agent_comms.planning.order_runs import OrderRun
+from agent_comms.projects.git_errors import FailedGitCommand
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 
@@ -96,6 +97,19 @@ class NoRuntimeCommitInstallation(UninstalledCommitState):
 
     def require(self) -> None:
         raise DeliveredCommitNotInstalledError("No agent-comms runtime is installed on this home.")
+
+
+@dataclass(frozen=True)
+class UnreadableCheckoutCommitInstallation(UninstalledCommitState):
+    """The order's check directory cannot be read by Git to verify installed ancestry."""
+    directory: Path
+    error: str
+    merged_state = "checkout unreadable"
+
+    def require(self) -> None:
+        raise DeliveredCommitNotInstalledError(
+            f"Cannot verify delivered commits in {self.directory}: {self.error}"
+        )
 
 
 class InstalledBuild(ABC):
@@ -211,14 +225,17 @@ class RecordedBuildIdentity(BuildIdentity, InstalledBuild):
 
     def containing(self, commits: tuple[str, ...], directory: Path) -> CommitInstallation:
         """The first commit this build lacks, read against the checkout's installed revision."""
-        repository = Repo.of(directory).github
-        return next(
-            (next((MissingCommitInstallation(commit, self) for commit in commits
-                   if not Repo.descends(directory, commit, record.commit)),
-                  InstalledCommitInstallation())
-             for record in self.commits if record.repository == repository),
-            UninstalledRepositoryCommitInstallation(repository),
-        )
+        try:
+            repository = Repo.of(directory).github
+            return next(
+                (next((MissingCommitInstallation(commit, self) for commit in commits
+                       if not Repo.descends(directory, commit, record.commit)),
+                      InstalledCommitInstallation())
+                 for record in self.commits if record.repository == repository),
+                UninstalledRepositoryCommitInstallation(repository),
+            )
+        except FailedGitCommand as error:
+            return UnreadableCheckoutCommitInstallation(directory, str(error))
 
     def contains(self, commit: str, directory: Path) -> bool:
         """Prove ancestry against this checkout's installed repository, not its current head."""
