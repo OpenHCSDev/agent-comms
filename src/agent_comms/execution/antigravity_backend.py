@@ -174,7 +174,7 @@ class AntigravityAcpBackend(
     @classmethod
     def thread_rule_gate(cls, comms: Comms, thread) -> AntigravityRuleGate | None:
         storage = AntigravitySessionStorage.from_db_path(Path(thread.runtime.path))
-        transcript = storage.logs_dir / "transcript_full.jsonl"
+        transcript = storage.transcript_path
         if not transcript.is_file():
             return None
         return AntigravityRuleGate(
