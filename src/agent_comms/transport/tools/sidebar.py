@@ -63,6 +63,7 @@ from agent_comms.messaging.message_files import (
 )
 from agent_comms.registry.agent_settings_wire import ScopedSettingsProjection
 from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.message_search_wire import MessageSearchResult
 from agent_comms.messaging.message_page import NEWEST_PAGE, MessagePage, PageBounds
 from agent_comms.messaging.page_traversal import LatestSequence
 from agent_comms.messaging.published_message import MessagePublished
@@ -829,3 +830,20 @@ class CommsCheckoutActionTool(ToolRequest[CheckoutActionResult]):
     )
     checkout: Annotated[str, *tool_field("Path to the checkout or worktree")]
     action: Annotated[CheckoutAction, *tool_field("Nominal checkout action to execute")]
+
+
+@dataclass(frozen=True, kw_only=True)
+class CommsSearchMessagesTool(ReadRequest[MessageSearchResult]):
+    """Full-text search across bus messages, optionally scoped to one channel or DM target."""
+
+    label = "Search messages"
+    description = (
+        "Case-insensitive full-text search across newest-first bus history for a target "
+        "('#any' for all conversations, '#channel', or '@thread')."
+    )
+    query: Annotated[str, *tool_field("Text to search for in message body, sender, or target")]
+    target: Annotated[
+        str,
+        *tool_field("Scope: '#any' for all visible conversations, '#channel', or '@peer'"),
+    ] = "#any"
+    limit: Annotated[int, *tool_field("Maximum matching messages to return")] = 40

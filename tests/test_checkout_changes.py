@@ -20,6 +20,9 @@ from agent_comms.projects.checkout_changes_wire import (
     CommitCheckoutAction,
     CurrentCheckoutWorktreeMode,
     IsolatedWorktreeMode,
+    RemoveWorktreeCheckoutAction,
+    RestoreSnapshotCheckoutAction,
+    SaveSnapshotCheckoutAction,
     WorkingTreeDiffScope,
 )
 from agent_comms.transport.served_tools.served import (
@@ -114,3 +117,60 @@ def test_checkout_commit_action_and_branch_diff_and_isolated_worktree(comms, tmp
     assert (isolated.path / ".git").is_file()
     wt_info = read_checkout_changes(isolated.path)
     assert wt_info.is_worktree is True and wt_info.branch == "wt/worker-a"
+
+    # Non-invasive working-tree snapshots: save, mutate, restore cleanly (with automatic backup)
+    (isolated.path / "README.md").write_text("v1 state\n", encoding="utf-8")
+    saved_snap = execute_checkout_action(
+        comms, isolated.path, SaveSnapshotCheckoutAction("Before refactor")
+    )
+    assert "Before refactor" in saved_snap.summary
+    listed = read_checkout_changes(isolated.path).snapshots
+    assert listed and listed[0].label == "Before refactor"
+    snap_ref = listed[0].ref
+
+    (isolated.path / "README.md").write_text("broken state\n", encoding="utf-8")
+    (isolated.path / "stray.py").write_text("junk = 1\n", encoding="utf-8")
+    restored = execute_checkout_action(
+        comms, isolated.path, RestoreSnapshotCheckoutAction(snap_ref)
+    )
+    assert "Restored snapshot" in restored.summary
+    assert (isolated.path / "README.md").read_text(encoding="utf-8") == "v1 state\n"
+    assert not (isolated.path / "stray.py").exists()
+    # Pre-restore backup was saved automatically
+    assert any("Pre-restore backup" in s.label for s in read_checkout_changes(isolated.path).snapshots)
+
+    # Worktree removal refuses while dirty, succeeds once clean
+    with pytest.raises(ToolRefusedError, match="dirty"):
+        execute_checkout_action(comms, isolated.path, RemoveWorktreeCheckoutAction())
+    subprocess.run(["git", "checkout", "--", "README.md"], cwd=isolated.path, check=True)
+    removed = execute_checkout_action(comms, isolated.path, RemoveWorktreeCheckoutAction())
+    assert "Removed worktree" in removed.summary
+    assert not isolated.path.exists()
+
+
+def test_search_messages_tool_finds_channel_and_bus_wide_matches(comms, tmp_path: Path) -> None:
+    import os
+    from agent_comms.execution.process_identity import ProcessIdentity
+    from agent_comms.projects.checkouts import Checkout
+    from agent_comms.transport.served_tools.served import ServedCommsSearchMessagesTool
+
+    project = tmp_path / "proj"
+    project.mkdir()
+    comms.threads.claim_thread(
+        "sender", tags=frozenset(), worktree=Checkout(project), process=ProcessIdentity.capture(os.getpid())
+    )
+    comms.channels.create_tag("alpha")
+    comms.messaging.send("sender", "#alpha", "Deploying the shiny widget to production")
+    comms.messaging.send("sender", "#all", "Unrelated chatter about lunch")
+
+    hit_all = ServedCommsSearchMessagesTool(query="shiny widget", target="#any").apply(
+        comms, HumanCaller()
+    )
+    assert len(hit_all.hits) == 1
+    assert hit_all.hits[0].target == "#alpha"
+    assert "shiny widget" in hit_all.hits[0].snippet
+
+    hit_miss = ServedCommsSearchMessagesTool(query="shiny widget", target="#all").apply(
+        comms, HumanCaller()
+    )
+    assert hit_miss.hits == ()

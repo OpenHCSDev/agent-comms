@@ -213,6 +213,7 @@ from agent_comms.transport.tools.sidebar import (
     CommsRetiredViewsTool,
     CommsSavedSegmentTool,
     CommsSavedSourceTool,
+    CommsSearchMessagesTool,
     CommsServedRootTool,
     CommsSessionThreadTool,
     CommsSetAgentSettingsTool,
@@ -245,6 +246,10 @@ from agent_comms.transport.tools.sidebar import (
     ThreadViewMarked,
 )
 from agent_comms.execution.native_arguments import NativeArguments
+from agent_comms.messaging.historical_views import HistoryView
+from agent_comms.messaging.message_page import PageBounds
+from agent_comms.messaging.message_search_wire import MessageSearchHit, MessageSearchResult
+from agent_comms.messaging.page_traversal import NewestCursor
 from agent_comms.projects.checkout_changes import (
     execute_checkout_action,
     read_checkout_changes,
@@ -701,6 +706,60 @@ class ServedCommsCheckoutActionTool(
 
     def answered(self, comms: Comms) -> CheckoutActionResult:
         return execute_checkout_action(comms, Path(self.checkout), self.action)
+
+
+def _message_snippet(body: str, needle: str, radius: int = 70) -> str:
+    flat = " ".join(body.split())
+    if not flat:
+        return ""
+    pos = flat.lower().find(needle)
+    if pos < 0:
+        return flat[: radius * 2]
+    start = max(0, pos - radius)
+    end = min(len(flat), pos + len(needle) + radius)
+    prefix = "…" if start > 0 else ""
+    suffix = "…" if end < len(flat) else ""
+    return f"{prefix}{flat[start:end]}{suffix}"
+
+
+class ServedCommsSearchMessagesTool(
+    MessagesArea, CoreRead[MessageSearchResult], CommsSearchMessagesTool
+):
+    """Serving CommsSearchMessagesTool."""
+
+    def apply(self, comms: Comms, caller: ToolCaller) -> MessageSearchResult:
+        cleaned = self.query.strip()
+        if not cleaned:
+            return MessageSearchResult(query=self.query, target=self.target, hits=(), scanned=0)
+        needle = cleaned.lower()
+        target = CommandTarget.named(self.target)
+        viewer = caller.history_viewer("")
+        bounds = PageBounds(NewestCursor().older(), 600)
+        page = HistoryView.read_page(target, comms.views.presentation, bounds, viewer=viewer)
+        max_hits = max(1, min(self.limit, 200))
+        hits: list[MessageSearchHit] = []
+        for msg in page.messages:
+            haystack = f"{msg.sender} {msg.target} {msg.body}".lower()
+            if needle not in haystack:
+                continue
+            hits.append(
+                MessageSearchHit(
+                    seq=msg.seq,
+                    message_id=str(msg.message_id),
+                    sender=msg.sender,
+                    target=msg.target,
+                    timestamp=str(msg.timestamp),
+                    snippet=_message_snippet(msg.body, needle),
+                )
+            )
+            if len(hits) >= max_hits:
+                break
+        return MessageSearchResult(
+            query=self.query,
+            target=self.target,
+            hits=tuple(hits),
+            scanned=len(page.messages),
+        )
 
 
 class ServedCommsSessionThreadTool(
