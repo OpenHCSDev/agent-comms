@@ -62,6 +62,11 @@ class AgentSettingsScope(ABC):
     def renamed_thread(self, old_name: str, new_name: str) -> AgentSettingsScope:
         return self
 
+    def matches_thread(self, project: str, thread: str) -> bool:
+        """Whether this scope sits in the ancestry of ``(project, thread)``."""
+        del project, thread
+        return False
+
     def build_layer[Layer](
         self,
         *,
@@ -112,6 +117,10 @@ class GlobalSettingsScope(AgentSettingsScope):
         del channel
         return (self,)
 
+    def matches_thread(self, project: str, thread: str) -> bool:
+        del project, thread
+        return True
+
     def build_layer[Layer](
         self,
         *,
@@ -137,6 +146,10 @@ class ProjectSettingsScope(AgentSettingsScope):
     @property
     def label(self) -> str:
         return f"Project {self.project}"
+
+    def matches_thread(self, project: str, thread: str) -> bool:
+        del thread
+        return project == self.project
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,6 +241,9 @@ class ThreadSettingsScope(ThreadOwnedScope):
 
     def renamed_thread(self, old_name: str, new_name: str) -> AgentSettingsScope:
         return ThreadSettingsScope(self.project, new_name) if self.thread == old_name else self
+
+    def matches_thread(self, project: str, thread: str) -> bool:
+        return project == self.project and thread == self.thread
 
 
 @dataclass(frozen=True, slots=True)

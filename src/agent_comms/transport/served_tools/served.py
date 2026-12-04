@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Mapping
-from dataclasses import dataclass, fields as dataclass_fields, replace
-from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 
@@ -244,11 +243,9 @@ from agent_comms.transport.tools.sidebar import (
     ThreadViewMarked,
 )
 from agent_comms.execution.native_arguments import NativeArguments
-from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.agent_settings import AgentSettings, setting_group
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
-    GlobalSettingsScope,
-    ProjectSettingsScope,
     ScopedSettingsProjection,
     ThreadSettingsScope,
 )
@@ -621,17 +618,16 @@ class ServedCommsAgentSettingsTool(
         return AgentSettings.at(comms.root).projection(scope, channel=self.channel)
 
 
-_RULE_GATE_FIELD_NAMES = frozenset(f.name for f in dataclass_fields(RuleGateSettings))
-
-
 def _touched_rule_gate_fields(values: Mapping[str, object]) -> frozenset[str]:
+    group = setting_group(RuleGateSettings)
+    prefix = f"{group.name}."
     touched: set[str] = set()
     for key, value in values.items():
-        if key == "rule_gate" and isinstance(value, Mapping):
-            touched.update(name for name in value if name in _RULE_GATE_FIELD_NAMES)
-        elif key.startswith("rule_gate."):
-            name = key.removeprefix("rule_gate.")
-            if name in _RULE_GATE_FIELD_NAMES:
+        if key == group.name and isinstance(value, Mapping):
+            touched.update(name for name in value if name in group.plans)
+        elif key.startswith(prefix):
+            name = key.removeprefix(prefix)
+            if name in group.plans:
                 touched.add(name)
     return frozenset(touched)
 
@@ -641,26 +637,15 @@ def _sync_dealt_rule_gates(
     scope: AgentSettingsScope,
     values: Mapping[str, object],
 ) -> None:
-    """Propagate Settings edits to ``rule_gate.*`` into already-dealt Pi thread gates
+    """Propagate Settings edits to ``RuleGateSettings`` into already-dealt Pi thread gates
     without discarding read evidence, audits, or untouched fields (e.g. emergency release)."""
     touched = _touched_rule_gate_fields(values)
     if not touched:
         return
-    snapshot = comms.registry.snapshot()
-    if isinstance(scope, ThreadSettingsScope):
-        found = snapshot.threads.get(scope.thread)
-        targets = (found,) if found is not None else ()
-    elif isinstance(scope, ProjectSettingsScope):
-        targets = tuple(
-            thread for thread in snapshot.threads.values()
-            if thread.project_path.name == scope.project
-        )
-    elif isinstance(scope, GlobalSettingsScope):
-        targets = tuple(snapshot.threads.values())
-    else:
-        return
     agent_settings = AgentSettings.at(comms.root)
-    for thread in targets:
+    for thread in comms.registry.snapshot().threads.values():
+        if not scope.matches_thread(thread.project_path.name, thread.name):
+            continue
         gate = PiThreadGate.of(comms, thread)
         if not gate.record.exists():
             continue
