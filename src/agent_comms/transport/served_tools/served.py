@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 
@@ -242,8 +242,15 @@ from agent_comms.transport.tools.sidebar import (
     ThreadBranch,
     ThreadViewMarked,
 )
-from agent_comms.registry.agent_settings import AgentSettings
-from agent_comms.registry.agent_settings_wire import AgentSettingsScope, ScopedSettingsProjection
+from agent_comms.execution.native_arguments import NativeArguments
+from agent_comms.registry.agent_settings import AgentSettings, setting_group
+from agent_comms.registry.agent_settings_wire import (
+    AgentSettingsScope,
+    ScopedSettingsProjection,
+    ThreadSettingsScope,
+)
+from agent_comms.team.pi_rule_gate import PiThreadGate
+from agent_comms.team.rule_deal import RuleGateSettings, UndealtRecord
 from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.working_memory.working_memory_labels import JevClassifier
 from agent_comms_hooks import ToolRefusedError
@@ -611,6 +618,46 @@ class ServedCommsAgentSettingsTool(
         return AgentSettings.at(comms.root).projection(scope, channel=self.channel)
 
 
+def _touched_rule_gate_fields(values: Mapping[str, object]) -> frozenset[str]:
+    group = setting_group(RuleGateSettings)
+    prefix = f"{group.name}."
+    touched: set[str] = set()
+    for key, value in values.items():
+        if key == group.name and isinstance(value, Mapping):
+            touched.update(name for name in value if name in group.plans)
+        elif key.startswith(prefix):
+            name = key.removeprefix(prefix)
+            if name in group.plans:
+                touched.add(name)
+    return frozenset(touched)
+
+
+def _sync_dealt_rule_gates(
+    comms: Comms,
+    scope: AgentSettingsScope,
+    values: Mapping[str, object],
+) -> None:
+    """Propagate Settings edits to ``RuleGateSettings`` into already-dealt Pi thread gates
+    without discarding read evidence, audits, or untouched fields (e.g. emergency release)."""
+    touched = _touched_rule_gate_fields(values)
+    if not touched:
+        return
+    agent_settings = AgentSettings.at(comms.root)
+    for thread in comms.registry.snapshot().threads.values():
+        if not scope.matches_thread(thread.project_path.name, thread.name):
+            continue
+        gate = PiThreadGate.of(comms, thread)
+        if not gate.record.exists():
+            continue
+        provider = thread.model.native(NativeArguments(())).provider_type
+        thread_scope = ThreadSettingsScope(thread.project_path.name, thread.name)
+        effective = agent_settings.apply_rule_gate_overrides(
+            UndealtRecord().for_model(provider), thread_scope
+        )
+        updates = {name: getattr(effective, name) for name in touched}
+        gate.configure(replace(RuleGateSettings.capture(gate.current()), **updates))
+
+
 class ServedCommsSetAgentSettingsTool(
     ScreensArea, HumanToolRequest[ScopedSettingsProjection], CommsSetAgentSettingsTool
 ):
@@ -618,9 +665,11 @@ class ServedCommsSetAgentSettingsTool(
 
     def answered(self, comms: Comms) -> ScopedSettingsProjection:
         scope = AgentSettingsScope.parse(self.scope)
-        return AgentSettings.at(comms.root).update_scope(
+        projection = AgentSettings.at(comms.root).update_scope(
             scope, self.values, channel=self.channel
         )
+        _sync_dealt_rule_gates(comms, scope, self.values)
+        return projection
 
 
 class ServedCommsSessionThreadTool(

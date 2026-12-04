@@ -469,3 +469,58 @@ def test_thread_subclasses_expose_inherited_config_dataclasses_and_objectstate_l
     assert cli.thread_config().model == DeclaredModel("anthropic/claude-opus-4-6")
     assert cli.thread_config().wake_policy is CliWakePolicy.IMMEDIATE
     assert cli.thread_config().transport is CliTransportMode.ZMQ_IPC
+
+
+def test_rule_gate_lives_in_settings_and_syncs_live_dealt_thread(team_bus, monkeypatch) -> None:
+    """Rule gate is not a separate sidebar ConfigurationCommand tab; editing rule_gate.*
+    in Settings immediately updates already-dealt Pi thread gates while preserving
+    untouched fields (such as emergency-released mode)."""
+    from agent_comms.cli_verbs.cli_command import ConfigurationCommand, TargetAction
+    from agent_comms.cli_verbs.configure_rule_gate import ThreadRuleGateCliCommand
+    from agent_comms.team.deal_delivery import EmptyDealDelivery
+    from agent_comms.team.pi_rule_gate import PiRedeal
+    from agent_comms.team.rule_deal import OffDealMode, OffRuleCheckPolicy, RequiredRuleCheckPolicy
+    from agent_comms.transport.served_tools.served import ServedCommsSetAgentSettingsTool
+
+    assert not issubclass(ThreadRuleGateCliCommand, ConfigurationCommand)
+    cmd = ThreadRuleGateCliCommand(name="unit-x")
+    assert ThreadRuleGateCliCommand.configuration_actions(
+        TargetAction((cmd,), ("unit-x",), ThreadRuleGateCliCommand)
+    ) == ()
+
+    monkeypatch.setattr(PiRedeal, "delivery", lambda self: EmptyDealDelivery())
+    thread = team_bus.registry.require("unit-x")
+    gate = PiRedeal.of(team_bus, thread)
+    gate.start()
+    sources = gate.current().dealt
+    thread_scope = ThreadSettingsScope(thread.project_path.name, thread.name)
+
+    # Editing rule_gate.* at Thread scope updates the live dealt gate immediately.
+    ServedCommsSetAgentSettingsTool(
+        scope=thread_scope.scope_id,
+        values={"rule_gate.owner_prompts": 7, "rule_gate.audit": "required"},
+    ).answered(team_bus)
+    assert gate.current().owner_prompts == 7
+    assert gate.current().audit is RequiredRuleCheckPolicy
+    assert gate.current().dealt == sources
+
+    # Emergency release sets mode=OffDealMode on the deal record; changing a different
+    # field at Global scope must NOT clobber the emergency-released mode.
+    gate.disable()
+    assert gate.current().mode is OffDealMode
+    ServedCommsSetAgentSettingsTool(
+        scope=GlobalSettingsScope().scope_id,
+        values={"rule_gate.audit": "off"},
+    ).answered(team_bus)
+    # Thread-level audit override still wins over Global, and mode stays OffDealMode.
+    assert gate.current().audit is RequiredRuleCheckPolicy
+    assert gate.current().mode is OffDealMode
+
+    # Resetting thread-level overrides (None) falls back to Global/default immediately.
+    ServedCommsSetAgentSettingsTool(
+        scope=thread_scope.scope_id,
+        values={"rule_gate.owner_prompts": None, "rule_gate.audit": None},
+    ).answered(team_bus)
+    assert gate.current().audit is OffRuleCheckPolicy
+    assert gate.current().owner_prompts == RuleGateSettings().owner_prompts
+    assert gate.current().mode is OffDealMode
