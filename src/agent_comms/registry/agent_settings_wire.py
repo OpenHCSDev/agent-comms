@@ -27,7 +27,12 @@ def _require_segment(name: str, value: str) -> str:
 
 
 class AgentSettingsScope(ABC):
-    """One scope in the ``Global -> Project -> [Channel] -> Thread`` inheritance hierarchy.
+    """One scope in the settings lattice:
+
+    - Workspace/execution tree: ``Global -> Project -> Thread`` (or ``Global -> Agent``)
+    - Conversation/tag axis (orthogonal to Project):
+      * ``Global -> Channel`` (a ``TagChannel``, 1-to-1 with a single exact tag)
+      * ``Global -> View`` (a ``SavedViewChannel``, read-only predicate over a tag combination)
 
     ``scope_id`` uses ``objectstate.ScopeKey``'s ``"::"`` segment convention directly so
     both Core and Toad share ``parent`` / ``ancestors()`` with zero translation glue.
@@ -77,8 +82,13 @@ class AgentSettingsScope(ABC):
         match parts:
             case ("project", project):
                 return ProjectSettingsScope(project)
-            case ("project", project, "channel", channel):
-                return ChannelSettingsScope(project, channel)
+            case ("channel", channel):
+                return ChannelSettingsScope(channel)
+            case ("project", _project, "channel", channel):
+                # Legacy project-nested channel scope IDs upgrade cleanly to orthogonal channels.
+                return ChannelSettingsScope(channel)
+            case ("view", view):
+                return SavedViewSettingsScope(view)
             case ("project", project, "thread", thread):
                 return ThreadSettingsScope(project, thread)
             case ("agent", thread):
@@ -131,18 +141,20 @@ class ProjectSettingsScope(AgentSettingsScope):
 
 @dataclass(frozen=True, slots=True)
 class ChannelSettingsScope(AgentSettingsScope):
-    """Overrides for one channel within a project."""
+    """Overrides for one exact-tag channel (``#tag``), orthogonal to projects.
 
-    project: str
+    A tag channel spans threads across any number of repositories, so its parent is
+    ``Global``, never a project.
+    """
+
     channel: str
 
     def __post_init__(self) -> None:
-        _require_segment("project", self.project)
         _require_segment("channel", self.channel)
 
     @property
     def scope_id(self) -> str:
-        return self.separator.join(("project", self.project, "channel", self.channel))
+        return self.separator.join(("channel", self.channel))
 
     @property
     def label(self) -> str:
@@ -150,7 +162,29 @@ class ChannelSettingsScope(AgentSettingsScope):
 
     def ancestry(self, *, channel: str = "") -> tuple[AgentSettingsScope, ...]:
         del channel
-        return (GlobalSettingsScope(), ProjectSettingsScope(self.project), self)
+        return (GlobalSettingsScope(), self)
+
+
+@dataclass(frozen=True, slots=True)
+class SavedViewSettingsScope(AgentSettingsScope):
+    """Overrides for one saved tag-predicate view (combination of tags), orthogonal to projects."""
+
+    view: str
+
+    def __post_init__(self) -> None:
+        _require_segment("view", self.view)
+
+    @property
+    def scope_id(self) -> str:
+        return self.separator.join(("view", self.view))
+
+    @property
+    def label(self) -> str:
+        return f"View {self.view}"
+
+    def ancestry(self, *, channel: str = "") -> tuple[AgentSettingsScope, ...]:
+        del channel
+        return (GlobalSettingsScope(), self)
 
 
 class ThreadOwnedScope(AgentSettingsScope):
@@ -183,14 +217,14 @@ class ThreadSettingsScope(ThreadOwnedScope):
         return f"Thread {self.thread}"
 
     def ancestry(self, *, channel: str = "") -> tuple[AgentSettingsScope, ...]:
-        layers: list[AgentSettingsScope] = [
+        # A thread belongs to one project and 0..N orthogonal tag channels; channels never sit
+        # between Project and Thread in the workspace scope tree.
+        del channel
+        return (
             GlobalSettingsScope(),
             ProjectSettingsScope(self.project),
-        ]
-        if channel:
-            layers.append(ChannelSettingsScope(self.project, channel))
-        layers.append(self)
-        return tuple(layers)
+            self,
+        )
 
     def renamed_thread(self, old_name: str, new_name: str) -> AgentSettingsScope:
         return ThreadSettingsScope(self.project, new_name) if self.thread == old_name else self

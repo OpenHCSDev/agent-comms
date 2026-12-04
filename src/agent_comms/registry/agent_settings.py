@@ -35,6 +35,11 @@ from pydantic import JsonValue
 from python_introspect import FieldLabel
 from python_introspect.validation import validate_annotated_dataclass
 
+from agent_comms.installer.cli_model_settings import (
+    CliModelSettings,
+    ReasoningPreference,
+    ServiceTierPreference,
+)
 from agent_comms.installer.harness_install import InstalledHarness
 from agent_comms.nominal.field_codec import FieldCodec, FieldPlan, ValueDirective
 from agent_comms.registry.agent_settings_store import AgentSettingsStore
@@ -56,11 +61,40 @@ from agent_comms.team.rule_deal import RuleGateSettings
 assert ScopeKey.SEPARATOR == SCOPE_SEPARATOR
 
 
+def _lazy_config_class(config_type: type) -> type:
+    bind_lazy_resolution_to_class(config_type)
+    return LazyDataclassFactory.make_lazy_simple(config_type)
+
+
+LazyCliModelSettings = _lazy_config_class(CliModelSettings)
+LazyReasoningPreference = _lazy_config_class(ReasoningPreference)
+LazyServiceTierPreference = _lazy_config_class(ServiceTierPreference)
+LazyThreadConfig = _lazy_config_class(ThreadConfig)
+LazyThreadSettings = _lazy_config_class(ThreadSettings)
+LazyCliInboxSettings = _lazy_config_class(CliInboxSettings)
+LazyRuleGateSettings = _lazy_config_class(RuleGateSettings)
+# Each harness's settings class and every configuration class it inherits.
+for _settings in dict.fromkeys(
+    base for harness in InstalledHarness.members_with(InstalledHarness)
+    for base in harness.settings.__mro__ if is_dataclass(base)
+):
+    _lazy_config_class(_settings)
+
+
 def _default_thread_settings() -> ThreadSettings:
-    return ThreadSettings(
+    """Thread defaults with lattice-inherited ``service_tier`` left ``None`` so
+    ``ServiceTierPreference`` cascades through MRO (OpenHCS ``inherit_as_none=True``)."""
+    return LazyThreadSettings(
         model=NativeThreadDefaults.model,
         thinking_level=NativeThreadDefaults.thinking_level,
+        context_edit_policy=ThreadSettings.context_edit_policy,
     )
+
+
+def _lazy_harness_default(settings_type: type):
+    """Derived harness settings leave fields inherited from ``CliModelSettings``,
+    ``ReasoningPreference``, and ``ServiceTierPreference`` as ``None`` so MRO walks up."""
+    return LazyDataclassFactory.make_lazy_simple(settings_type)
 
 
 class ReadAt(ValueDirective[tuple[type[AgentSettingsScope], ...]]):
@@ -79,8 +113,28 @@ class ReadAt(ValueDirective[tuple[type[AgentSettingsScope], ...]]):
 
 @dataclass(frozen=True)
 class DeclaredAgentSettings(GlobalConfigBase):
-    """The groups declared here; ``GlobalAgentSettings`` adds one per installed-CLI harness."""
+    """The groups declared here; ``GlobalAgentSettings`` adds one per installed-CLI harness.
 
+    Base lattice nodes (``cli_models``, ``reasoning``, ``service_tier``) hold shared defaults
+    that derived groups (``thread``, per-harness ``*ModelSettings``) inherit via pure Python
+    MRO through ``objectstate`` dual-axis resolution — matching OpenHCS's configuration lattice.
+    """
+
+    cli_models: Annotated[
+        CliModelSettings, FieldLabel("CLI model defaults"),
+        ReadAt((GlobalSettingsScope, ProjectSettingsScope, ThreadSettingsScope)),
+    ] = field(default_factory=CliModelSettings)
+    """Shared CLI preferred-model defaults inherited by every installed harness via MRO."""
+    reasoning: Annotated[
+        ReasoningPreference, FieldLabel("Reasoning defaults"),
+        ReadAt((GlobalSettingsScope, ProjectSettingsScope, ThreadSettingsScope)),
+    ] = field(default_factory=ReasoningPreference)
+    """Shared reasoning-level default inherited by every reasoning-capable harness via MRO."""
+    service_tier: Annotated[
+        ServiceTierPreference, FieldLabel("Service tier defaults"),
+        ReadAt((GlobalSettingsScope, ProjectSettingsScope, ThreadSettingsScope)),
+    ] = field(default_factory=ServiceTierPreference)
+    """Shared service-tier default inherited by native threads and tier-capable harnesses via MRO."""
     thread: Annotated[
         ThreadSettings, FieldLabel("Native thread settings"),
         ReadAt((GlobalSettingsScope, ProjectSettingsScope)),
@@ -108,7 +162,7 @@ GlobalAgentSettings = make_dataclass(
         (harness.declared_name,
          Annotated[harness.settings, FieldLabel(f"{harness.title} models"),
                    ReadAt((GlobalSettingsScope, ProjectSettingsScope, ThreadSettingsScope))],
-         field(default_factory=harness.settings))
+         field(default_factory=_lazy_harness_default(harness.settings)))
         for harness in InstalledHarness.members_with(InstalledHarness)
     ],
     bases=(DeclaredAgentSettings,),
@@ -119,23 +173,6 @@ GlobalAgentSettings.__doc__ = (
     "Single declared root for all agent settings groups and their global defaults.")
 mark_global_config_type(GlobalAgentSettings)
 
-# Register sub-config lazy types before creating AgentSettingsConfig so ObjectState
-# and pyqt_reactive.ConfigWindow see properly typed recursive lazy fields (OpenHCS blueprint).
-def _lazy_config_class(config_type: type) -> type:
-    bind_lazy_resolution_to_class(config_type)
-    return LazyDataclassFactory.make_lazy_simple(config_type)
-
-
-LazyThreadConfig = _lazy_config_class(ThreadConfig)
-LazyThreadSettings = _lazy_config_class(ThreadSettings)
-LazyCliInboxSettings = _lazy_config_class(CliInboxSettings)
-LazyRuleGateSettings = _lazy_config_class(RuleGateSettings)
-# Each harness's settings class and every configuration class it inherits.
-for _settings in dict.fromkeys(
-    base for harness in InstalledHarness.members_with(InstalledHarness)
-    for base in harness.settings.__mro__ if is_dataclass(base)
-):
-    _lazy_config_class(_settings)
 AgentSettingsConfig = LazyDataclassFactory.make_lazy_simple(
     GlobalAgentSettings,
     lazy_class_name="AgentSettingsConfig",
@@ -156,10 +193,11 @@ class SettingGroupSchema:
 @cache
 def setting_groups() -> tuple[SettingGroupSchema, ...]:
     """Every group declared on ``GlobalAgentSettings``, in declaration order."""
-    defaults = GlobalAgentSettings()
     schemas: list[SettingGroupSchema] = []
     for item in FieldCodec.field_plans(GlobalAgentSettings):
-        concrete_type = type(getattr(defaults, item.name))
+        concrete_type = item.annotation
+        while hasattr(concrete_type, "__origin__"):
+            concrete_type = concrete_type.__origin__
         lazy_type = LazyDataclassFactory.make_lazy_simple(concrete_type)
         plans = {plan.name: plan for plan in FieldCodec.field_plans(concrete_type)}
         read_at, = ReadAt.single(item.annotation)
@@ -209,11 +247,63 @@ def _ensure_base_config_registered() -> None:
         set_base_config_type(GlobalAgentSettings)
 
 
+@cache
+def _lattice_group_types() -> frozenset[type]:
+    return frozenset(group.concrete_type for group in setting_groups())
+
+
+def _is_lattice_inherited(group: SettingGroupSchema, field_name: str) -> bool:
+    """Whether ``field_name`` on ``group`` is inherited from another group in the MRO lattice.
+
+    Inherited fields stay ``None`` on derived classes in the built-in defaults floor
+    (OpenHCS's ``inherit_as_none=True`` contract) so ``objectstate``'s class-first MRO
+    resolver walks up to the base lattice node unless a derived class authored an override.
+    """
+    lattice_types = _lattice_group_types()
+    return any(
+        base in lattice_types and field_name in getattr(base, "__dataclass_fields__", ())
+        for base in group.concrete_type.__mro__[1:]
+    )
+
+
+def builtin_default_values() -> dict[str, object]:
+    """Built-in defaults per dotted path, with lattice-inherited fields left ``None``."""
+    defaults = GlobalAgentSettings()
+    values: dict[str, object] = {}
+    for group in setting_groups():
+        group_value = getattr(defaults, group.name)
+        for field_name in group.plans:
+            values[f"{group.name}.{field_name}"] = (
+                None
+                if _is_lattice_inherited(group, field_name)
+                else getattr(group_value, field_name)
+            )
+    return values
+
+
+def _builtin_defaults_objects() -> tuple[object, ...]:
+    defaults = GlobalAgentSettings()
+    return tuple(
+        group.lazy_type(
+            **{
+                field_name: (
+                    None
+                    if _is_lattice_inherited(group, field_name)
+                    else getattr(getattr(defaults, group.name), field_name)
+                )
+                for field_name in group.plans
+            }
+        )
+        for group in setting_groups()
+    )
+
+
 def _decode_layer(
     scope: AgentSettingsScope,
     overrides: Mapping[str, JsonValue],
 ) -> tuple[object, ...]:
-    """Decode one scope's authored overrides into ``objectstate`` context layer objects."""
+    """Decode one scope's authored overrides into ``objectstate`` lazy context layer objects."""
+    del scope
     grouped: dict[str, dict[str, object]] = {group.name: {} for group in setting_groups()}
     for dotted_path, raw_value in overrides.items():
         group, plan = setting_at(dotted_path)
@@ -221,26 +311,10 @@ def _decode_layer(
             continue
         grouped[group.name][plan.name] = FieldCodec.decode(plan.annotation, raw_value)
 
-    def build_global() -> tuple[object, ...]:
-        base = GlobalAgentSettings()
-        return (
-            replace(
-                base,
-                **{
-                    group.name: replace(getattr(base, group.name), **grouped[group.name])
-                    for group in setting_groups()
-                    if grouped[group.name]
-                },
-            ),
-        )
-
-    def build_scoped() -> tuple[object, ...]:
-        return tuple(
-            group.lazy_type(**grouped[group.name])
-            for group in setting_groups()
-        )
-
-    return scope.build_layer(for_global=build_global, for_scoped=build_scoped)
+    return tuple(
+        group.lazy_type(**grouped[group.name])
+        for group in setting_groups()
+    )
 
 
 def _canonicalize_updates(
@@ -268,7 +342,8 @@ def _canonicalize_updates(
         grouped_decoded.setdefault(group.name, {})[plan.name] = decoded
         merged[dotted_path] = FieldCodec.encode(decoded, plan.annotation)
     for group_name, values in grouped_decoded.items():
-        validate_annotated_dataclass(replace(getattr(base, group_name), **values))
+        group = next(item for item in setting_groups() if item.name == group_name)
+        validate_annotated_dataclass(replace(group.concrete_type(), **values))
     return merged
 
 
@@ -351,6 +426,8 @@ class AgentSettings:
         resolved_fields: dict[str, ResolvedField] = {}
         resolved_groups: dict[str, object] = {}
         with ExitStack() as stack:
+            for default_object in _builtin_defaults_objects():
+                stack.enter_context(config_context(default_object, scope_id=""))
             for scope_key, layer_objects in decoded_layers:
                 for layer_object in layer_objects:
                     stack.enter_context(config_context(layer_object, scope_id=str(scope_key)))

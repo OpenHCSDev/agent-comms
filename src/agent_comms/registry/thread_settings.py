@@ -7,6 +7,7 @@ from typing import Annotated
 from python_introspect import FieldLabel
 
 from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ServiceTier, ThinkingLevelField
+from agent_comms.installer.cli_model_settings import ServiceTierPreference
 from agent_comms.nominal.configuration_record import ConfigurationRecord
 from agent_comms.nominal.field_codec import Catalog, Description, RegistrationPolicy
 from agent_comms.nominal.registration_inheritance import InheritApplied, InheritPrevious
@@ -76,8 +77,9 @@ class ThreadConfig(ConfigurationRecord):
 
 
 @dataclass(frozen=True)
-class ThreadSettings(ThreadConfig):
-    """Native Pi / managed-runtime thread configuration inheriting ``ThreadConfig``."""
+class ThreadSettings(ThreadConfig, ServiceTierPreference):
+    """Native Pi / managed-runtime thread configuration inheriting ``ThreadConfig`` and
+    ``ServiceTierPreference`` so service-tier defaults cascade via MRO."""
 
     thinking_level: Annotated[
         ThinkingLevelField, ConfigurationSlot(ThinkingSetting), FieldLabel("Thinking level"),
