@@ -229,6 +229,37 @@ class DecodedRecords(OpenSQLiteReadConnection):
     def __init__(self, path: Path, revision: FileRevision) -> None:
         super().__init__(Bus(path), revision, DEFAULT_STORE_CONTENTION)
         self.records: OrderedDict[int, BusRecord] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def fetch(
+        self,
+        sequences: tuple[int, ...],
+        load: Callable[[tuple[int, ...]], Iterable[tuple[int, BusRecord]]],
+    ) -> dict[int, BusRecord]:
+        """Return requested records without racing concurrent readers or evicting hits before return."""
+        found: dict[int, BusRecord] = {}
+        missing: list[int] = []
+        seen_missing: set[int] = set()
+        with self._lock:
+            for seq in sequences:
+                record = self.records.get(seq)
+                if record is not None:
+                    self.records.move_to_end(seq)
+                    found[seq] = record
+                elif seq not in seen_missing:
+                    seen_missing.add(seq)
+                    missing.append(seq)
+        if not missing:
+            return found
+        loaded = tuple(load(tuple(missing)))
+        with self._lock:
+            for seq, record in loaded:
+                self.records[seq] = record
+                self.records.move_to_end(seq)
+                found[seq] = record
+            while len(self.records) > self.limit:
+                self.records.popitem(last=False)
+        return found
 
     @classmethod
     def of(cls, path: Path) -> DecodedRecords:
@@ -315,14 +346,11 @@ class BusReader(
         """Read immutable committed records through this process's per-file decoded cache."""
         if not sequences:
             return ()
-        decoded = DecodedRecords.of(self.path).records
-        missing = tuple(dict.fromkeys(seq for seq in sequences if seq not in decoded))
-        if missing:
-            for seq, record in zip(missing, BusCapability.at_sequences(db, missing), strict=True):
-                decoded[seq] = record
-            while len(decoded) > DecodedRecords.limit:
-                decoded.popitem(last=False)
-        return tuple(decoded[seq] for seq in sequences)
+        found = DecodedRecords.of(self.path).fetch(
+            sequences,
+            lambda missing: zip(missing, BusCapability.at_sequences(db, missing), strict=True),
+        )
+        return tuple(found[seq] for seq in sequences)
 
     def records(self, sequences: Iterable[int]) -> tuple[BusRecord, ...]:
         """These records in order from one joined read, never one query per table per row.
@@ -331,17 +359,20 @@ class BusReader(
         never changes; each process decodes it once per bus file. A channel message reaches
         every native session in the worker, and each decoded the same records again."""
         wanted = tuple(sequences)
+        if not wanted:
+            return ()
         with self.observing() as db:
-            decoded = DecodedRecords.of(self.path).records
-            missing = tuple(seq for seq in wanted if seq not in decoded)
-            if missing:
-                header = BusRow.qualified("seq")
-                for row, record in BusCapability.stored_records(
-                        db, f"{header} IN ({','.join('?' for _ in missing)})", missing):
-                    decoded[row.seq] = record
-                while len(decoded) > DecodedRecords.limit:
-                    decoded.popitem(last=False)
-            return tuple(decoded[seq] for seq in wanted if seq in decoded)
+            header = BusRow.qualified("seq")
+            found = DecodedRecords.of(self.path).fetch(
+                wanted,
+                lambda missing: (
+                    (row.seq, record)
+                    for row, record in BusCapability.stored_records(
+                        db, f"{header} IN ({','.join('?' for _ in missing)})", missing,
+                    )
+                ),
+            )
+            return tuple(found[seq] for seq in wanted if seq in found)
 
     def lookup(self, seq: int) -> BusRecord:
         for record in self.records((seq,)):

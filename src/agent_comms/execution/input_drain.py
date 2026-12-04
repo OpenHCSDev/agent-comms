@@ -89,8 +89,8 @@ from agent_comms.input_attempt import (
     OwnerQueueInputDeliveryScope,
 )
 from agent_comms.input_disposition import InputDispositions, InputDocument
+from agent_comms.messaging.agent_inbox import TakenInputStart
 from agent_comms.messaging.bus import Bus
-from agent_comms.messaging.message_reference import NewestUnreadStart
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.read_basis import DisplayBasis
 from agent_comms.messaging.routing import ScheduledTurn
@@ -1618,7 +1618,7 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
             if snapshot.status(owner.name).is_stopped():
                 return ()
             inbox = self.comms.bus.untaken_at(
-                owner.name, snapshot, after=NewestUnreadStart())
+                owner.name, snapshot, after=TakenInputStart())
             messages = tuple(sorted(inbox.page.messages, key=lambda item: item.seq))
             if not messages:
                 return ()
@@ -1653,7 +1653,7 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
             if snapshot.status(owner.name).is_stopped():
                 return ()
             inbox = self.comms.bus.untaken_at(
-                owner.name, snapshot, after=NewestUnreadStart())
+                owner.name, snapshot, after=TakenInputStart())
             messages = tuple(sorted(inbox.page.messages, key=lambda item: item.seq))
             if not messages:
                 return ()
