@@ -22,16 +22,18 @@ from agent_comms import agent_events as events
 from agent_comms.agent_backend import TurnTranscriptSink
 from agent_comms.cli_bridges.tool_calls import CliToolArguments, ToolCall
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.pi_wire import ReportedInputId
 from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import ToolCallId, TurnId
+from agent_comms.nominal.field_codec import InputId, ToolCallId, TurnId
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transcript.transcript_events import (
     AssistantTranscript,
     ThinkingTranscript,
     ToolStartTranscript,
     TranscriptEvent,
+    UserTranscript,
 )
 
 _DRAFT_FLUSH_INTERVAL_SECONDS = 0.25
@@ -225,6 +227,33 @@ class ExternalTurnTranscriptSink(TurnTranscriptSink):
                 item_id=remaining.item_id,
                 events=(remaining.start,),
             )
+
+    def _record_user_input(self, text: str, native_id: InputId) -> None:
+        self._flush_thinking()
+        self._ensure_opened()
+        item_id = NativeItemId(f"acp-user-{native_id}")
+        event = UserTranscript(
+            text, position=item_id, timestamp=time.time(),
+        ).with_native_input(ReportedInputId(native_id))
+        self.transcript.finish(
+            turn_id=self.turn_id,
+            item_id=item_id,
+            events=(event,),
+        )
+
+    def _record_delivered(self, references: tuple[MessageReference, ...]) -> None:
+        self._opened = True
+        self.transcript.delivered(self.turn_id, references)
+
+    async def on_user_input(self, text: str, native_id: InputId) -> None:
+        if not text.strip():
+            return
+        await CoordinationWork.run_worker(partial(self._record_user_input, text, native_id))
+
+    async def on_delivered(self, references: tuple[MessageReference, ...]) -> None:
+        if not references:
+            return
+        await CoordinationWork.run_worker(partial(self._record_delivered, references))
 
     async def on_thinking(self, text: str) -> None:
         if not text:

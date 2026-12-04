@@ -30,7 +30,9 @@ class StartedInput:
     def failed_input_text(self, document) -> str | None:
         return None
 
-    async def started(self: TurnInputSource, inputs: InputDrain, session_id: str, scope: QueueScope) -> None:
+    async def started(
+        self: TurnInputSource, inputs: InputDrain, session_id: str, scope: QueueScope,
+    ) -> StartedRow:
         document = await CoordinationWork.run_worker(partial(
             inputs.dispositions.read, self.keys,
         ))
@@ -46,3 +48,4 @@ class StartedInput:
         )
         self.acceptance.release(inputs, session)
         await inputs.emit_queue_state(session_id)
+        return row

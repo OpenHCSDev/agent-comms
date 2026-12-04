@@ -274,16 +274,24 @@ class TurnProgress(AgentEventConsumer[Comms]):
     @handles(events.InputStarted)
     async def input_started(self, event: events.InputStarted) -> None:
         captured = event.captured(self.inputs, self.session_id)
-        await captured.started(
+        row = await captured.started(
             self.inputs, self.session_id,
             LiveQueueScope(session_id=self.session_id, claimed_identity=ClaimedIdentity(
                 self.turn_lease.identity.incarnation,
                 self.turn_lease.claimed_generation,
             ), owner=self.thread.require_process()),
         )
+        refs = tuple(origin.reference for origin in captured.origins if origin.seq > 0)
         for origin in captured.origins:
             if origin.seq > 0:
                 self.delivered_origins[origin.seq] = origin
+        if refs:
+            await self.transcript_sink.on_delivered(refs)
+        else:
+            for display in captured.display_for(row).present():
+                await self.transcript_sink.on_user_input(
+                    display.spelled_by.encode(display), row.native_id,
+                )
         await CoordinationWork.run_worker(partial(
             self.thread.backend.acknowledge_turn_inputs, self.comms, self.thread, captured.origins,
         ))
