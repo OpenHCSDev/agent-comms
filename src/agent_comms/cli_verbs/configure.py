@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 
 from agent_comms.cli_support.named import NamedCliCommand
 from agent_comms.cli_support.thread_bound import DirectThreadCliCommand
-from agent_comms.cli_verbs.cli_command import ConfigurationCommand, TargetActionCommand
+from agent_comms.cli_verbs.cli_command import TargetActionCommand
 from agent_comms.cli_verbs.cli_commands import ThreadConfiguredResult
 from agent_comms.cli_verbs.model_context import ModelContextArguments
 from agent_comms.comms import Comms
@@ -26,7 +26,6 @@ class ConfigureCliCommand(
     NextTurnConfiguration,
     ConfigurableThreadCommand,
     DirectThreadCliCommand,
-    ConfigurationCommand,
     TargetActionCommand[ThreadConfiguredResult],
     declared_name="configure",
 ):
