@@ -657,9 +657,11 @@ class AntigravityAcpProcess:
         command: Sequence[str] = (),
         *,
         environment: Mapping[str, str] = {},
+        rpc_timeout: float = RPC_TIMEOUT_SECONDS,
     ) -> None:
         self._command = tuple(command) if command else self.default_command()
         self._environment = dict(environment)
+        self._rpc_timeout = rpc_timeout
         self._state: AcpSubprocessState = StoppedAcpSubprocess()
         self._start_lock = Lock()
         self._write_lock = Lock()
@@ -676,6 +678,10 @@ class AntigravityAcpProcess:
     @property
     def process_identity(self) -> ProcessState:
         return self._state.identity
+
+    def set_rpc_timeout(self, timeout: float) -> None:
+        """Update the default JSON-RPC control timeout from scoped ExecutionSettings."""
+        self._rpc_timeout = timeout
 
     async def ensure_started(self) -> None:
         async with self._start_lock:
@@ -708,7 +714,7 @@ class AntigravityAcpProcess:
             await self._call_locked_unchecked(
                 "initialize",
                 {"protocolVersion": 1, "clientCapabilities": {}},
-                timeout=self.RPC_TIMEOUT_SECONDS,
+                timeout=self._rpc_timeout,
             )
             self._initialized = True
 
@@ -792,10 +798,11 @@ class AntigravityAcpProcess:
         method: str,
         params: Mapping[str, object],
         *,
-        timeout: float = RPC_TIMEOUT_SECONDS,
+        timeout: float | None = None,
     ) -> dict[str, JsonValue]:
         await self.ensure_started()
-        return await self._call_locked_unchecked(method, params, timeout=timeout)
+        resolved_timeout = self._rpc_timeout if timeout is None else timeout
+        return await self._call_locked_unchecked(method, params, timeout=resolved_timeout)
 
     async def notify(self, method: str, params: Mapping[str, object]) -> None:
         await self.ensure_started()

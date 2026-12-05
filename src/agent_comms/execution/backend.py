@@ -95,6 +95,7 @@ from agent_comms.execution.turn_phase import NativePhaseChanged, SettlingStatsPh
 from agent_comms.execution.turn_stats import StatsRequest
 from agent_comms.execution.turn_watchdog import (
     DEFAULT_MODEL_WAIT,
+    ModelWait,
     ProgressWatchdog,
     TurnWait,
     TurnWaitExpired,
@@ -111,11 +112,11 @@ from agent_comms.transport.native_tool_transport import (
 )
 from agent_comms.transport.tool_denial import SelectedToolDenied
 
-# Pi 0.85.1 owns provider-idle detection and defaults it to 300 seconds. This
-# transport backstop must remain strictly longer so Pi can emit its authoritative
-# timeout, auto-retry, and transport evidence before agent-comms intervenes.
+# Pi 0.85.1 owns provider-idle detection and defaults it to 300 seconds. When an
+# explicit bounded ModelWait uses its default budget, it remains strictly longer so Pi
+# can emit its authoritative timeout, auto-retry, and transport evidence first.
 _PI_0_85_1_PROVIDER_IDLE_TIMEOUT_SECONDS = 300.0
-assert DEFAULT_MODEL_WAIT.budget > _PI_0_85_1_PROVIDER_IDLE_TIMEOUT_SECONDS
+assert ModelWait().budget > _PI_0_85_1_PROVIDER_IDLE_TIMEOUT_SECONDS
 
 
 RPC_ABORT_GRACE_SECONDS = 2.0
@@ -149,6 +150,7 @@ async def stream_agent_events(
     finish_event: asyncio.Event | None = None,
     images: Sequence[ImageInput] = (),
     model_wait: TurnWait = DEFAULT_MODEL_WAIT,
+    prompt_start_timeout: float = PROMPT_START_TIMEOUT_SECONDS,
     rpc_abort_grace: float = RPC_ABORT_GRACE_SECONDS,
     send_boundary: SendBoundary = NO_SEND_BOUNDARY,
     *,
@@ -209,6 +211,7 @@ async def stream_agent_events(
                     steering_queue=steering_queue,
                     finish_signal=FinishSignal.from_event(finish_event),
                     model_wait=model_wait,
+                    prompt_start_timeout=prompt_start_timeout,
                     rpc_abort_grace=rpc_abort_grace,
                     send_boundary=send_boundary,
                     input_start=input_start,
@@ -240,6 +243,7 @@ class NativeSession(MroDispatch, WatchdogSessionRead[ProgressWatchdog, StatsRequ
         steering_queue: TurnInbox | None = None,
         finish_signal: FinishSignal = NO_FINISH_SIGNAL,
         model_wait: TurnWait = DEFAULT_MODEL_WAIT,
+        prompt_start_timeout: float = PROMPT_START_TIMEOUT_SECONDS,
         rpc_abort_grace: float = RPC_ABORT_GRACE_SECONDS,
         send_boundary: SendBoundary = NO_SEND_BOUNDARY,
         input_start: InputStartListener = NO_INPUT_START_LISTENER,
@@ -252,7 +256,7 @@ class NativeSession(MroDispatch, WatchdogSessionRead[ProgressWatchdog, StatsRequ
         self.finish_signal = finish_signal
         self.request_observer = request_observer
         self.watchdog = ProgressWatchdog(
-            model_wait, PROMPT_START_TIMEOUT_SECONDS, CAPABILITY_PREFLIGHT_TIMEOUT_SECONDS,
+            model_wait, prompt_start_timeout, CAPABILITY_PREFLIGHT_TIMEOUT_SECONDS,
             NATIVE_STARTUP_POLICY,
         )
         self.rpc_abort_grace = rpc_abort_grace

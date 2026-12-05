@@ -9,8 +9,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
+from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
 from agent_comms.transport.background_runs import (
-    DEFAULT_SECONDS,
     TAIL_BYTES,
     BackgroundRun,
     BackgroundRunStarted,
@@ -53,17 +54,25 @@ class CommsRunBackgroundTool(HostArea, ThreadToolRequest, declared_name="run_bac
     )
     thread: Annotated[str, *tool_field("Thread name")]
     command: Annotated[str, *tool_field("Shell command to run detached")]
-    seconds: Annotated[int, *tool_field("Kill the command after this many seconds")] = (
-        DEFAULT_SECONDS
-    )
+    seconds: Annotated[
+        int,
+        *tool_field("Kill the command after this many seconds (0 uses ExecutionSettings default)"),
+    ] = 0
 
     def apply(self, comms, caller) -> BackgroundRunStarted:
         if not self.command.strip():
             raise ToolRefusedError("A background command cannot be empty.")
+        incarnation = caller.own_incarnation(comms)
+        timeout = self.seconds
+        if timeout <= 0:
+            thread = comms.registry.require(incarnation.name)
+            timeout = AgentSettings.at(comms.root).execution_for(
+                ThreadSettingsScope(thread.project_path.name, thread.name)
+            ).resolved_background_run_timeout()
         store = BackgroundRunStore.of(comms)
         store.recover()
         return store.start(ShellRun.launched(
-            store.log_directory, caller.own_incarnation(comms), self.command, self.seconds))
+            store.log_directory, incarnation, self.command, timeout))
 
 
 @dataclass(frozen=True, kw_only=True)

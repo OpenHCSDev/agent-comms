@@ -81,6 +81,7 @@ from agent_comms.nominal.field_codec import (
     TurnId,
 )
 from agent_comms.pi_counts import UnreportedCount
+from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_model import DeclaredModel, ThreadModel, UndeclaredModel
@@ -322,6 +323,11 @@ class AntigravityAcpBackend(
                 yield started_event
 
             try:
+                execution = AgentSettings.at(self.comms.root).execution_for(
+                    ThreadSettingsScope(thread.project_path.name, thread.name)
+                )
+                self._process.set_rpc_timeout(execution.resolved_antigravity_rpc_timeout())
+                reply_quiet_seconds = execution.resolved_antigravity_reply_quiet()
                 session_id, created, db_path = await self._ensure_acp_session(
                     thread,
                     worktree=Path(delivery.worktree),
@@ -353,7 +359,7 @@ class AntigravityAcpBackend(
                 try:
                     while True:
                         wait_timeout = (
-                            max(0.0, self.REPLY_QUIET_SECONDS - (loop.time() - last_activity))
+                            max(0.0, reply_quiet_seconds - (loop.time() - last_activity))
                             if state.has_quiet_transition
                             else None
                         )

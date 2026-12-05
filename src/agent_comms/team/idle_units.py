@@ -14,6 +14,7 @@ from agent_comms.comms import Comms
 from agent_comms.execution.turn_bound import TurnsSince
 from agent_comms.execution.turn_digests import TurnDigestRead
 from agent_comms.planning.held_orders import HeldOrders
+from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.threads import Thread
 
@@ -39,7 +40,8 @@ class IdleExecutors:
         """Available independent executors, regardless of who issued the request."""
         snapshot = snapshot if snapshot is not None else comms.registry.snapshot()
         held = {todo.holder for todo in scan.todos}
-        bound = TurnsSince(time.time() - cls.recent)
+        recent_seconds = AgentSettings.at(comms.root).team_board_for().resolved_idle_window_seconds()
+        bound = TurnsSince(time.time() - recent_seconds)
         return sorted(
             (
                 candidate

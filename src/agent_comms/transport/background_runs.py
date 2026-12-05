@@ -38,6 +38,7 @@ from agent_comms.nominal.field_codec import FieldCodec, NullMember, PresentMembe
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Terminal
 from agent_comms.registry.activity import WakesThreadActivity
+from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.locked_store import (
@@ -127,7 +128,7 @@ class RunState(DeclaredFamily, LifecycleState, affix="State"):
         return self
 
     @abstractmethod
-    def forgotten(self, now: float, *, has_reader: bool) -> bool:
+    def forgotten(self, now: float, *, has_reader: bool, retention: float = RETENTION) -> bool:
         """Whether the store drops a run in this state."""
 
 
@@ -150,7 +151,7 @@ class RunningState(RunState):
     def watched(self, store: BackgroundRunStore, run: BackgroundRun) -> None:
         store.watch(run)
 
-    def forgotten(self, now: float, *, has_reader: bool) -> bool:
+    def forgotten(self, now: float, *, has_reader: bool, retention: float = RETENTION) -> bool:
         """A running run is kept, so its deadline still ends it."""
         return False
 
@@ -165,7 +166,7 @@ class OutcomeState(RunState, declared_name=None):
     def summary(self) -> str:
         return self.outcome.summary
 
-    def forgotten(self, now: float, *, has_reader: bool) -> bool:
+    def forgotten(self, now: float, *, has_reader: bool, retention: float = RETENTION) -> bool:
         """An ended run waits for its thread, unless that thread no longer exists."""
         return not has_reader
 
@@ -214,8 +215,8 @@ class ToldState(Terminal, OutcomeState):
 
     told_at: float
 
-    def forgotten(self, now: float, *, has_reader: bool) -> bool:
-        return not has_reader or now - self.told_at > RETENTION
+    def forgotten(self, now: float, *, has_reader: bool, retention: float = RETENTION) -> bool:
+        return not has_reader or now - self.told_at > retention
 
 
 class StoredBackgroundRun(DeclaredFamily, affix="Run"):
@@ -238,11 +239,13 @@ class StoredBackgroundRun(DeclaredFamily, affix="Run"):
     ) -> DocumentChange[StoredBackgroundRun, tuple[BackgroundRun, ...]]:
         return DocumentChange(self, ())
 
-    def forgotten(self, now: float, snapshot: RegistryProvenance) -> bool:
+    def forgotten(
+        self, now: float, snapshot: RegistryProvenance, *, retention: float = RETENTION,
+    ) -> bool:
         return False
 
     def retired(
-        self, now: float, snapshot: RegistryProvenance,
+        self, now: float, snapshot: RegistryProvenance, *, retention: float = RETENTION,
     ) -> DocumentChange[StoredBackgroundRun, tuple[Path, ...]]:
         return DocumentChange(self, ())
 
@@ -323,13 +326,17 @@ class BackgroundRun(PresentMember, StoredBackgroundRun, declared_name=None):
         claimed = replace(self, state=state)
         return DocumentChange(claimed, (claimed,))
 
-    def forgotten(self, now: float, snapshot: RegistryProvenance) -> bool:
-        return self.state.forgotten(now, has_reader=self.thread.current(snapshot))
+    def forgotten(
+        self, now: float, snapshot: RegistryProvenance, *, retention: float = RETENTION,
+    ) -> bool:
+        return self.state.forgotten(
+            now, has_reader=self.thread.current(snapshot), retention=retention
+        )
 
     def retired(
-        self, now: float, snapshot: RegistryProvenance,
+        self, now: float, snapshot: RegistryProvenance, *, retention: float = RETENTION,
     ) -> DocumentChange[StoredBackgroundRun, tuple[Path, ...]]:
-        if not self.forgotten(now, snapshot):
+        if not self.forgotten(now, snapshot, retention=retention):
             return DocumentChange(self, ())
         return DocumentRetirement(AbsentRun(), self.files())
 
@@ -514,10 +521,12 @@ class BackgroundRunRecord(
             return ()
         return self.update(lambda stored: stored.claimed(teller))
 
-    def forget(self, now: float, snapshot: RegistryProvenance) -> bool:
-        if not self.read().forgotten(now, snapshot):
+    def forget(
+        self, now: float, snapshot: RegistryProvenance, *, retention: float = RETENTION,
+    ) -> bool:
+        if not self.read().forgotten(now, snapshot, retention=retention):
             return False
-        files = self.update(lambda latest: latest.retired(now, snapshot))
+        files = self.update(lambda latest: latest.retired(now, snapshot, retention=retention))
         for path in files:
             path.unlink(missing_ok=True)
         return bool(files)
@@ -625,10 +634,11 @@ class BackgroundRunStore:
         whoever touched the store."""
         now = time.time()
         snapshot = self.comms.registry.snapshot()
+        retention = AgentSettings.at(self.root).execution_for().resolved_background_run_retention_seconds()
         teller = ProcessIdentity.current()
         telling: list[BackgroundRun] = []
         for record in self.records():
-            if record.forget(now, snapshot):
+            if record.forget(now, snapshot, retention=retention):
                 continue
             telling.extend(record.claim(teller))
         telling.sort(key=lambda run: (run.started_at, run.run_id))

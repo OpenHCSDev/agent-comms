@@ -56,7 +56,11 @@ from agent_comms.registry.agent_settings_wire import (
 )
 from agent_comms.registry.native_settings import NativeThreadDefaults
 from agent_comms.registry.thread_settings import CliInboxSettings, ThreadConfig, ThreadSettings
-from agent_comms.registry.workspace_settings import TeamBoardSettings, WorkspaceSettings
+from agent_comms.registry.workspace_settings import (
+    ExecutionSettings,
+    TeamBoardSettings,
+    WorkspaceSettings,
+)
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.team.dealt_sources import DealtSourceSelection
 from agent_comms.team.rule_deal import DealMode, OffDealMode, RuleGateSettings
@@ -78,6 +82,7 @@ LazyCliInboxSettings = _lazy_config_class(CliInboxSettings)
 LazyDealtSourceSelection = _lazy_config_class(DealtSourceSelection)
 LazyRuleGateSettings = _lazy_config_class(RuleGateSettings)
 LazyWorkspaceSettings = _lazy_config_class(WorkspaceSettings)
+LazyExecutionSettings = _lazy_config_class(ExecutionSettings)
 LazyTeamBoardSettings = _lazy_config_class(TeamBoardSettings)
 # Each harness's settings class and every configuration class it inherits.
 for _settings in dict.fromkeys(
@@ -162,6 +167,11 @@ class DeclaredAgentSettings(GlobalConfigBase):
         ReadAt((GlobalSettingsScope, ProjectSettingsScope)),
     ] = field(default_factory=WorkspaceSettings)
     """Owner display name and managed worktree/scratch roots for this workspace."""
+    execution: Annotated[
+        ExecutionSettings, FieldLabel("Execution & timeout settings"),
+        ReadAt((GlobalSettingsScope, ProjectSettingsScope, ThreadSettingsScope)),
+    ] = field(default_factory=ExecutionSettings)
+    """Turn watchdog, background-run, and harness RPC timeout settings."""
     team_board: Annotated[
         TeamBoardSettings, FieldLabel("Team board settings"),
         ReadAt((GlobalSettingsScope, ProjectSettingsScope)),
@@ -487,6 +497,12 @@ class AgentSettings:
     ) -> WorkspaceSettings:
         """Effective workspace settings at ``scope`` (Global -> Project)."""
         return self.resolve(scope).values.workspace
+
+    def execution_for(
+        self, scope: AgentSettingsScope = GlobalSettingsScope()
+    ) -> ExecutionSettings:
+        """Effective execution and timeout settings at ``scope`` (Global -> Project -> Thread)."""
+        return self.resolve(scope).values.execution
 
     def team_board_for(
         self, scope: AgentSettingsScope = GlobalSettingsScope()

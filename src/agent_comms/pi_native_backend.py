@@ -63,6 +63,9 @@ from agent_comms.execution.pi_wire import PiOmitted
 from agent_comms.execution.private_nk_entrypoint import RootLaunch
 from agent_comms.execution.selected.session import SavedSelectedSession
 from agent_comms.execution.session_revision import SessionObservation, SessionRevision
+from agent_comms.execution.turn_watchdog import TurnWait
+from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
 from agent_comms.execution.turn_inbox import InputContent
 from agent_comms.execution.turn_runner import TurnRunner
 from agent_comms.installer.active_route import resolve_comms_route
@@ -239,7 +242,9 @@ class PiNativeBackend(
             yield event
 
     def _turn_events(self, thread, content, delivery, images, package):
-
+        execution = AgentSettings.at(self.comms.root).execution_for(
+            ThreadSettingsScope(thread.project_path.name, thread.name)
+        )
         return backend.stream_agent_events(
             self.configuration.launch.binary,
             self.comms.threads.native_launch_arguments(
@@ -248,6 +253,8 @@ class PiNativeBackend(
             delivery.worktree,
             delivery.environment,
             **images,
+            model_wait=TurnWait.for_model_timeout(execution.resolved_model_progress_timeout()),
+            prompt_start_timeout=execution.resolved_prompt_start_timeout(),
             context_contributions=content.contributions,
             **thread.writable_runtime.arguments(),
             steering_queue=delivery.inbox,
