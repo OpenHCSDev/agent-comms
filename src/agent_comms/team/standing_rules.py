@@ -1426,7 +1426,7 @@ class OrderlessUnreviewedHead(UnreviewedHead):
     def scan_pulls(cls, goals: Goals, pulls: ProgressRead, *,
                    open_orders: Sequence[Todo] | None = None,
                    snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
-        if not AgentSettings.at(goals.registry.root).team_board_for().flag_unordered_prs:
+        if not AgentSettings.at(goals.root).team_board_for().flag_unordered_prs:
             return ()
         return super().scan_pulls(goals, pulls, open_orders=open_orders, snapshot=snapshot)
 
@@ -1571,7 +1571,7 @@ class OrderlessPullRequest(IdlePullRequest):
     def scan_orderless(cls, goals: Goals, pulls: ProgressRead, *,
                        open_orders: Sequence[Todo] | None = None,
                        snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
-        if not AgentSettings.at(goals.registry.root).team_board_for().flag_unordered_prs:
+        if not AgentSettings.at(goals.root).team_board_for().flag_unordered_prs:
             return ()
         now = time.time()
         orders = goals.todos.board() if open_orders is None else open_orders
