@@ -331,7 +331,7 @@ class AuditDue:
     def reminder(self) -> str:
         """His last words, shown once with the template; the audit carries them after."""
         return "\n\n".join(
-            f"Tristan told you, verbatim:\n{words}\nYou did not." for words in self.owner_words[-1:]
+            f"The owner told you, verbatim:\n{words}\nYou did not." for words in self.owner_words[-1:]
         )
 
     def skeleton(self) -> SessionAudit:
@@ -979,7 +979,7 @@ class Unmeant(Owed):
     written: tuple[str, ...]
     """What the audit already answers under this question's id."""
 
-    before: ClassVar[str] = "answering Tristan"
+    before: ClassVar[str] = "answering the owner"
 
     @classmethod
     def policy(cls, record: DealRecord) -> type[RuleCheckPolicy]:
@@ -1004,12 +1004,12 @@ class Unmeant(Owed):
     def reason(self) -> str:
         """The original question id is available even when the first template predated it."""
         entry = MeantAnswer(self.question.message_id)
-        return (f"Tristan asks:\n\n{self.question.line}\n\n"
+        return (f"The owner asks:\n\n{self.question.line}\n\n"
                 "The gate: write the answer into this entry of the audit's meant list, keeping"
                 f" the other entries, and save {self.audit}:\n"
                 f"{json.dumps(FieldCodec.encode(entry), ensure_ascii=False)}\n"
                 f"The gate accepts an answer that opens with yes or no and runs at least"
-                f" {MeantRecord.answer_words} words. Lines Tristan says after this question carry"
+                f" {MeantRecord.answer_words} words. Lines the owner says after this question carry"
                 " their own message ids; none replaces it, so answer this id."
                 + "".join(f"\nYour answer {json.dumps(answer, ensure_ascii=False)} under this id"
                           f" does not count: it has {len(answer.split())} words, fewer than"

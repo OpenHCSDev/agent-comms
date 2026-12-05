@@ -256,7 +256,7 @@ class ThreadStatus(
         self, title: str, activity: ObservedActivity,
         idle: Callable[[ThreadPresentation], ThreadPresentation],
     ) -> ThreadPresentation:
-        return ThreadPresentation(title, "○", self.declared_name.title(),
+        return ThreadPresentation(title, "○", self.display_label(),
                                   status=InactiveThreadPresentationStatus())
 
     def active_checkout_matches(self, thread):

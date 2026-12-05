@@ -210,7 +210,7 @@ class WorkingThreadPresentationStatus(ThreadPresentationStatus):
         pass
 
     def activity_presentation(self, title: str, activity: str, detail: str) -> ThreadPresentation:
-        summary = activity.title()
+        summary = activity.replace("_", " ").replace("-", " ").title()
         if detail := " ".join(detail.split()):
             summary += f" · {detail}"
         return ThreadPresentation(title, "", summary, status=self)

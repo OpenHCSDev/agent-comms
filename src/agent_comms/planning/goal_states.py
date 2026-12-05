@@ -55,7 +55,7 @@ class ChokeholdPause(PauseSource):
 
     def instruction(self) -> str:
         return (
-            "You ignored Tristan's vibe check, so Tristan paused this goal until you comply."
+            "You ignored the owner's vibe check, so the owner paused this goal until you comply."
             " Do not resume or continue it; Core resumes it when your answer quotes the"
             " pattern catalog."
         )
