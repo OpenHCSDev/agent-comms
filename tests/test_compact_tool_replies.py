@@ -114,7 +114,7 @@ def test_comms_board_renders_live_board_when_no_heartbeat_frame_exists(comms: Co
     assert "Installed:" in b_text
     assert "Active teammates" in b_text
     assert "Open problems: none" in b_text
-    assert "Tristan last completed" not in b_text
+    assert "last completed" not in b_text
     assert b_reply["lines"] == list(b_text.splitlines())
 
     num_req = ServedRequest.member_named("comms_problem_number").decoded(comms, {})
@@ -129,7 +129,7 @@ def test_comms_board_renders_live_board_when_no_heartbeat_frame_exists(comms: Co
     h_reply, _, h_text = hud_req.answered_parts(comms, caller)
     assert "Live bus snapshot:" in h_text
     assert "Nothing is refreshing these rows" not in h_text
-    assert "Tristan last completed" not in h_text
+    assert "last completed" not in h_text
     assert "Codex usage unreadable" not in h_text
     assert "Heartbeat: live" in h_text
     assert "Load: 0" in h_text
@@ -141,7 +141,7 @@ def test_comms_board_renders_live_board_when_no_heartbeat_frame_exists(comms: Co
     load_reply, _, load_text = load_req.answered_parts(comms, caller)
     assert "Live bus snapshot:" in load_text
     assert "Nothing is refreshing these rows" not in load_text
-    assert "Tristan last completed" not in load_text
+    assert "last completed" not in load_text
     assert "load 0" in load_text
     assert load_reply["load"]["owed"] == 0
     assert FieldCodec.decode(TeamLoad, FieldCodec.encode(TeamLoad.live(comms))).load.owed == 0

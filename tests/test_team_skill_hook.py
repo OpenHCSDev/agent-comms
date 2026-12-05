@@ -927,7 +927,7 @@ def test_refusal_counts_names_tool_and_prefills_the_owned_audit(
         assert reason.startswith(Owed.nudges[attempt - 1])
         assert f"{tool} waits on reading." in reason
         reasons.append(reason)
-    assert f"Tristan told you, verbatim:\n{words[0]}\nYou did not." in reasons[0]
+    assert f"The owner told you, verbatim:\n{words[0]}\nYou did not." in reasons[0]
     assert StartedDeal().reason() in reasons[0] and StartedDeal().reason() not in reasons[1]
     assert "{\n" not in reasons[1]  # the template and his words print once per deal
     template = FieldCodec.decode(SessionAudit, json.JSONDecoder().raw_decode(reasons[0][reasons[0].index("{\n"):])[0])

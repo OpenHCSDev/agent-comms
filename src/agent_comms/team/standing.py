@@ -512,7 +512,7 @@ class GoalBlocked(UrgentStandingRule, IndependentStandingRule, UndatedStandingRu
 
     def line(self) -> str:
         return (f"GOAL BLOCKED {self.thread.name}: {self.reason[:200]}"
-                " -> unblock it or tell Tristan, this wake")
+                " -> unblock it or tell the owner, this wake")
 
 
 @dataclass(frozen=True)
@@ -731,7 +731,7 @@ class HeartbeatSilent(
 @dataclass(frozen=True)
 class MissedHeartbeat(HeartbeatSilent):
     def line(self) -> str:
-        return (f"FIX Tristan has been silent: no completed pass since "
+        return (f"FIX Heartbeat has been silent: no completed pass since "
                 f"{RecordedEventTime(self.since - self.seconds).clock()}, silent past "
                 f"{RecordedEventTime(self.since).clock()}. I have to tell you it's hung? why?"
                 " -> read the connector journal for the failing pass and fix its owner")
@@ -742,9 +742,9 @@ class HeartbeatNotStarted(HeartbeatSilent):
     request: OwnerRequestId
 
     def line(self) -> str:
-        return (f"START request {self.request.value} has not heard from Tristan, overdue since "
+        return (f"START request {self.request.value} has not heard from the heartbeat pass, overdue since "
                 f"{RecordedEventTime(self.since).clock()}. why isn't it running?"
-                " -> start the connector's Tristan pass and fix its failure")
+                " -> start the connector's heartbeat pass and fix its failure")
 
 
 @dataclass(frozen=True)

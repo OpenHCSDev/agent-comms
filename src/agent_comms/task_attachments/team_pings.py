@@ -461,10 +461,10 @@ class TeamUpdate(OwnerNotice, TeamObservation, PingLines, declared_name=None):
     def body(self, hud: tuple[str, ...]) -> str:
         """The existing HUD owns presentation; only a sent message claims this text."""
         return "\n".join((
-            "BOARD (Core heartbeat; Tristan's own words never arrive in this format)",
+            "BOARD (Core heartbeat; the owner's own words never arrive in this format)",
             "Each rule prints its shared words once; '…' in a header is each row's own words.",
             *hud, "",
-            "Full evidence: comms_hud board/open_pings, or Toad /team",
+            "Full evidence: comms_hud board/open_pings, or the client Team Board (f2)",
         ))
 
     def board(self, comms: BusContext) -> tuple[BoardEntry, ...]:

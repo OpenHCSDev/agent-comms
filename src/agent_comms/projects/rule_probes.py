@@ -154,7 +154,7 @@ class PriorProbe(Probe):
 
     def fault(self, context: ProbeContext) -> str:
         if not self.words.strip() or not any(self.words in said for said in context.owner_words):
-            return "its words are not copied exactly from one of Tristan's recorded prompts"
+            return "its words are not copied exactly from one of the owner's recorded prompts"
         if not set(ProbeContext.RESULT.findall(self.refuted_by)) & context.results:
             return ("its refuted_by names no numbered result the dealt papers state"
                     " (e.g. \"Corollary 4.12\")")

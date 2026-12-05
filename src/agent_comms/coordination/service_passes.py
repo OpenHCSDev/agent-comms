@@ -10,7 +10,9 @@ from typing import Annotated, ClassVar, Self
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.messaging.watched import Watched
 from agent_comms.nominal.field_codec import WireExclude, WireTransient, projected
+from agent_comms.registry.agent_settings import AgentSettings, GlobalSettingsScope
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
+from agent_comms.registry.workspace_settings import WorkspaceSettings
 from agent_comms.storage.locked_store import DocumentChange, DurableFile, LockedStore, RuntimeFile
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime, UnrecordedEventTime
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
@@ -60,6 +62,9 @@ class ServicePasses:
     failing: dict[str, FailingPass] = field(default_factory=dict)
     teammate_completed: dict[RecordedThreadIncarnation, float] = field(default_factory=dict)
     """Last observation completed for each teammate, including quiet observations."""
+    owner_name: Annotated[str, WireTransient()] = field(
+        default=WorkspaceSettings().resolved_owner_name(), compare=False, kw_only=True
+    )
 
     def failure_lines(self, now: float) -> tuple[str, ...]:
         """Painted at read time: each stable line with its age, as a heartbeat line renders."""
@@ -92,13 +97,14 @@ class ServiceReading(ToolResult):
     @projected(view=WireExclude)
     def service_status(self) -> tuple[str, ...]:
         now = time.time()
-        clock = self.heartbeat.aged_line('Tristan last completed', now)
+        label = f"{self.services.owner_name} last completed"
+        clock = self.heartbeat.aged_line(label, now)
         # No "no failure recorded, so no heartbeat is running" here. That line was a
         # double negative that read as a non-sequitur, and it was the second place one
         # fact was spelled: TeamHud.retained_status already says whether these rows are
         # refreshing, and a refusal already carries its own reason (IDEN-3).
         return (*self.services.failure_lines(now),
-                *(clock or ('Tristan last completed: unrecorded',)))
+                *(clock or (f"{label}: unrecorded",)))
 
     def require_current(self) -> None:
         """A disclosure without a health header cannot serve stale cards silently."""
@@ -160,6 +166,14 @@ class ServicePassStore(SingleFileStore, DurableFile, LockedStore[ServicePasses],
 
     def empty(self) -> ServicePasses:
         return ServicePasses()
+
+    def read(self) -> ServicePasses:
+        owner_name = (
+            AgentSettings.at(self.path.parent)
+            .workspace_for(GlobalSettingsScope())
+            .resolved_owner_name()
+        )
+        return replace(super().read(), owner_name=owner_name)
 
     def failed(self, watch: str, error: BaseException) -> None:
         def change(passes: ServicePasses) -> DocumentChange[ServicePasses, ServicePasses]:
