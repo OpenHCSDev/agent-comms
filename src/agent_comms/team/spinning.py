@@ -5,6 +5,7 @@ from typing import ClassVar, Self
 
 from agent_comms.execution.turn_bound import TurnsSince
 from agent_comms.execution.turn_digests import OrderToolCallCountRead
+from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.team.standing_rules import HeldBranch, HeldBranchRule, HeldOrderBranchRule
 
@@ -25,13 +26,16 @@ class SpinningTeammate(HeldBranchRule, declared_name="spinning_unit"):
         found = []
         for held in branches:
             source = held.source
+            board = AgentSettings.at(source.comms.root).team_board_for()
+            if not board.warn_spinning_units:
+                continue
             if not source.presence.may_be_active() or held.difference.changes_source:
                 continue
             count = OrderToolCallCountRead(
                 source.comms.root, source.thread,
                 TurnsSince(held.todo.order.checked().at.recorded_at("A held order")), held.todo,
             ).read()
-            if count >= cls.calls:
+            if count >= board.resolved_spinning_limit():
                 found.append(cls(holder=held.holder, problem=held.problem, call_count=count))
         return tuple(found)
 
@@ -51,14 +55,23 @@ class StaleUncommittedEdits(HeldOrderBranchRule):
 
     @classmethod
     def derive(cls, branches: tuple[HeldBranch, ...]) -> tuple[Self, ...]:
-        return tuple(
-            cls(holder=held.holder, problem=held.problem, order=held.todo.order.checked().id,
-                edited_at=edited, now=held.source.now)
-            for held in branches
+        found = []
+        for held in branches:
+            stale_seconds = AgentSettings.at(held.source.comms.root).team_board_for().resolved_stale_uncommitted_seconds()
+            if stale_seconds <= 0.0:
+                continue
             for progress in held.source.frame.pulls.progress(
-                (held.todo,), held.source.comms.registry).values()
-            for edited in progress.uncommitted_before(held.source.now - cls.hours * 3600)
-        )
+                (held.todo,), held.source.comms.registry
+            ).values():
+                for edited in progress.uncommitted_before(held.source.now - stale_seconds):
+                    found.append(cls(
+                        holder=held.holder,
+                        problem=held.problem,
+                        order=held.todo.order.checked().id,
+                        edited_at=edited,
+                        now=held.source.now,
+                    ))
+        return tuple(found)
 
     def line(self) -> str:
         edited = RecordedEventTime(self.edited_at)

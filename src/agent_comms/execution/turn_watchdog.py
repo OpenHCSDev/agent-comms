@@ -45,6 +45,13 @@ class TurnWait(DeclaredFamily, affix="Wait"):
         self.budget = budget
         self.elapsed = 0.0
 
+    @classmethod
+    def for_model_timeout(cls, seconds: float) -> TurnWait:
+        """Construct the declared wait for a configured model progress timeout (0 = unbounded)."""
+        if not math.isfinite(seconds) or seconds < 0.0:
+            raise ValueError(f"A model progress timeout must be finite and >= 0, got {seconds!r}")
+        return UnboundedWait() if seconds == 0.0 else ModelWait(seconds)
+
     def fresh(self) -> TurnWait:
         """Each turn charges its own clock, even when given the same wait policy."""
         return type(self)(self.budget)
@@ -144,9 +151,6 @@ class ModelWait(TurnWait):
             yield event
 
 
-DEFAULT_MODEL_WAIT = ModelWait()
-
-
 class UnchargedWait:
     """Polling and unbounded operations do not consume a progress budget."""
 
@@ -174,6 +178,9 @@ class UnboundedWait(UnchargedWait, TurnWait):
 
     def timeout(self) -> None:
         return None
+
+
+DEFAULT_MODEL_WAIT: TurnWait = UnboundedWait()
 
 
 class ProgressWatchdog(
