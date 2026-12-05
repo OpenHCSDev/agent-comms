@@ -115,6 +115,10 @@ class ToolCaller(ReadAuthority, OwnerAuthority):
         """Only a caller acting for the owner may publish human input; a sender name never can."""
         raise ToolRefusedError("Only a human UI caller can publish user messages.")
 
+    def require_goal_owner(self) -> None:
+        """A shared connector grant cannot own a persistent goal; override on ForkingCaller."""
+        return None
+
     def background_owner(self, comms: BusContext, tool_name: str) -> ThreadIncarnation:
         """Only a thread caller can receive a detached background run's completion notice."""
         raise ToolRefusedError(f"{tool_name}: background runs need a thread caller to notify.")

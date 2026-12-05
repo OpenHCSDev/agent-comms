@@ -105,6 +105,7 @@ class OwnGoal(NullMember):
     actor: ClassVar[type[GoalActor]] = RuntimeInvocable
 
     def thread_name(self, caller: ThreadCaller) -> str:
+        caller.require_goal_owner()
         return caller.name
 
     def published(self, own: ToolResult, goal: GoalDeclaration) -> ToolResult:
@@ -197,6 +198,7 @@ class CommsGoalTool(GoalsArea, ThreadToolRequest):
     ] = ()
 
     def apply(self, comms: BusContext, caller: ThreadCaller) -> GoalProgress:
+        caller.require_goal_owner()
         name = caller.name
         self.status.require_claims(self.claims)
         ProgressClaim.require_all(self.claims, comms, caller.authority(comms))

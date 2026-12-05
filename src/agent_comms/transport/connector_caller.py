@@ -195,6 +195,13 @@ class ForkingCaller(ThreadConnectorCaller):
     def input_schema(self, tool: type[ToolRequest]) -> dict[str, JsonValue]:
         return FieldCodec.record_schema(tool, ActingFork)
 
+    def require_goal_owner(self) -> None:
+        raise ToolRefusedError(
+            f"Shared grant '{self.name}' has no worker of its own. "
+            'Pass fork={"name": "YOUR_THREAD"} (or thread="YOUR_THREAD") '
+            "so the goal attaches to your live thread."
+        )
+
     def prepare_call(self, comms: BusContext, acting: ToolCaller) -> None:
         self.ensure_registered(comms)
         self.identity(comms)
