@@ -323,11 +323,13 @@ class AntigravityAcpBackend(
                 yield started_event
 
             try:
-                execution = AgentSettings.at(self.comms.root).execution_for(
-                    ThreadSettingsScope(thread.project_path.name, thread.name)
-                )
-                self._process.set_rpc_timeout(execution.resolved_antigravity_rpc_timeout())
-                reply_quiet_seconds = execution.resolved_antigravity_reply_quiet()
+                reply_quiet_seconds = self.REPLY_QUIET_SECONDS
+                if self._comms is not None:
+                    execution = AgentSettings.at(self._comms.root).execution_for(
+                        ThreadSettingsScope(thread.project_path.name, thread.name)
+                    )
+                    self._process.set_rpc_timeout(execution.resolved_antigravity_rpc_timeout())
+                    reply_quiet_seconds = execution.resolved_antigravity_reply_quiet()
                 session_id, created, db_path = await self._ensure_acp_session(
                     thread,
                     worktree=Path(delivery.worktree),
