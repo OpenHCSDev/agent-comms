@@ -19,6 +19,9 @@ class SessionTaskOwner(SessionIdentity):
     @abstractmethod
     def retire_producers(self) -> None: ...
 
+    def producers_retired(self) -> None:
+        """Reset wake signals once every retired producer task has joined."""
+
     @abstractmethod
     def retire_turn_task(self) -> TurnTask: ...
 

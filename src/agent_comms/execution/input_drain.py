@@ -928,6 +928,26 @@ class InputObservation(BusSessionsRuntime, ABC):
             for state in tuple(self.drained.values()):
                 state.observer.cancel()
 
+    def _observer_active(self, state: DrainedSession) -> bool:
+        """Whether the current task still owns live observation for ``state``."""
+        task = asyncio.current_task()
+        return (
+            not self.closing
+            and task is not None
+            and not task.cancelling()
+            and state.observer.owns(task)
+        )
+
+    async def _wait_observation(self, state: DrainedSession) -> bool:
+        """Wait for the next observation signal unless this observer is retiring or cancelling."""
+        if not self._observer_active(state):
+            return False
+        await state.observation_ready.wait()
+        if not self._observer_active(state):
+            return False
+        state.observation_ready.clear()
+        return True
+
     async def observe(self, session_id: AcpSessionId) -> None:
         """Keep this session's input loop alive; observe_root reaches only a live one.
 
@@ -935,12 +955,12 @@ class InputObservation(BusSessionsRuntime, ABC):
         task, and `_retire_observer` records it as a stopped drain.
         """
         state = self.state(session_id)
-        while True:
+        while self._observer_active(state):
             try:
                 await self._observe_inbox(session_id, state)
             except DEFERRED_DRAIN_ERRORS:
-                await state.observation_ready.wait()
-                state.observation_ready.clear()
+                if not await self._wait_observation(state):
+                    return
 
     async def _observe_inbox(self, session_id: AcpSessionId, state: DrainedSession) -> None:
         initial = await self._own_entry(session_id)
@@ -948,9 +968,7 @@ class InputObservation(BusSessionsRuntime, ABC):
         bus = self.comms.bus.bus
         lookup = entry.thread.incarnation.require_recorded().lookup
         state.inbox = DrainOwed()
-        while True:
-            await state.observation_ready.wait()
-            state.observation_ready.clear()
+        while await self._wait_observation(state):
             read = self.observed_registry
             if not await state.inbox.owed(
                 state, self.effects.cursors.delivery(session_id).needs_refresh, bus, lookup,
@@ -960,6 +978,8 @@ class InputObservation(BusSessionsRuntime, ABC):
                 document = await asyncio.shield(read)
                 entry = document.entry(self.sessions.require(session_id))
             except UNAVAILABLE_DRAIN_ERRORS as error:
+                if not self._observer_active(state):
+                    return
                 thread = self.sessions.require(session_id)
                 snapshot = await Coordination.run_worker(self.comms.registry.snapshot)
                 await record_drain_failure(
@@ -967,6 +987,8 @@ class InputObservation(BusSessionsRuntime, ABC):
                     FailedWakeDiagnostic, error,
                 )
             else:
+                if not self._observer_active(state):
+                    return
                 # This observation reads the entry the root observer just read.
                 state.inbox = state.inbox.dismissing(RowMoved())
                 await self._observe_entry(session_id, entry)
@@ -1259,8 +1281,13 @@ class DrainedSession(SessionTaskOwner, InputEventState):
     def retire_producers(self) -> None:
         self.observer = BackgroundTask()
         self.wake_task = self.observation_watcher = None
-        self.observation_ready.clear()
+        # Wake any retiring observer instead of clearing its event before it joins;
+        # producers_retired clears observation_ready after producer tasks have exited.
+        self.observation_ready.set()
         self.inbox = DrainOwed()
+
+    def producers_retired(self) -> None:
+        self.observation_ready.clear()
 
     def turn_open(self) -> bool:
         return self.turn.is_open()
@@ -1749,7 +1776,11 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
             state.retire_producers()
         for task in tasks:
             task.cancel()
-        await join_retirement(asyncio.gather(*tasks, return_exceptions=True))
+        try:
+            await join_retirement(asyncio.gather(*tasks, return_exceptions=True))
+        finally:
+            for state in states:
+                state.producers_retired()
 
     async def input_refused(self, session_id: AcpSessionId, input_id: InputId) -> None:
         state = self.state(session_id)
