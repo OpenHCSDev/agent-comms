@@ -137,7 +137,7 @@ class Sign:
         return self.signal.mark(self.key)
 
 
-class Degradation(DeclaredFamily, affix="Degradation"):
+class Degradation(DeclaredFamily, affix="Degradation", discovery_package="agent_comms.team"):
     """One signal that the fleet is getting away from its teammate."""
 
     @classmethod

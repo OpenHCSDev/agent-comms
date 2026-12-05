@@ -149,7 +149,9 @@ def refuse(text, *families):
         sys.exit('REFUSED, nothing recorded: ' + ' '.join(refused))
 
 
-class OrderActionIdentity(DeclaredFamily, affix="OrderActionIdentity"):
+class OrderActionIdentity(
+    DeclaredFamily, affix="OrderActionIdentity", discovery_package="agent_comms.team"
+):
     """One typed identity an order action affected or attempted."""
 
     @abstractmethod
@@ -1142,7 +1144,7 @@ class Team(TeamContext):
 
 
 @dataclass(frozen=True, kw_only=True)
-class TeamVerb(ClearingVerb, affix="Verb"):
+class TeamVerb(ClearingVerb, affix="Verb", discovery_package="agent_comms.team"):
     """One teammate verb: its options are its fields, its parser comes from them, and run() does the work."""
 
     fork: Annotated[
