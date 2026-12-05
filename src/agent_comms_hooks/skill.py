@@ -29,7 +29,7 @@ from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.planning.held_orders import HeldOrders
 from agent_comms.projects.slop import Slop
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.team.dealt_sources import DealtSources
+from agent_comms.team.dealt_sources import DealtSources, DealtSourceSelection
 from agent_comms.team.package import TeamPackage
 from agent_comms.team.pattern_sources import PostmortemFailure
 from agent_comms.team.deal_delivery import (
@@ -131,16 +131,27 @@ class DeckReader(DealtSources):
     @classmethod
     def sources(cls) -> tuple[Path, ...]:
         """One source order for every collaborator and every backend."""
-        return (
-            *cls.proofs(),
-            *(rule.path for rule in cls.rules()),
-            TeamPackage.voice(),
-            Path(inspect.getfile(PostmortemFailure)),
-            TeamPackage.skill(),
-            Slop.catalog() / "README.md",
-            *cls.catalog_rungs(),
-            *cls.patterns(),
-        )
+        return cls.sources_for(DealtSourceSelection())
+
+    @classmethod
+    def sources_for(cls, selection: DealtSourceSelection) -> tuple[Path, ...]:
+        """Compose only the enabled bundled decks plus any user-configured local sources."""
+        items: list[Path] = []
+        if selection.include_papers:
+            items.extend(cls.proofs())
+        if selection.include_rules:
+            items.extend(rule.path for rule in cls.rules())
+        if selection.include_voice:
+            items.append(TeamPackage.voice())
+            items.append(Path(inspect.getfile(PostmortemFailure)))
+        if selection.include_team_skill:
+            items.append(TeamPackage.skill())
+        if selection.include_patterns:
+            items.append(Slop.catalog() / "README.md")
+            items.extend(cls.catalog_rungs())
+            items.extend(cls.patterns())
+        items.extend(selection.expand_custom_sources())
+        return tuple(dict.fromkeys(items))
 
     @classmethod
     def paragraphs(cls, text: str) -> tuple[str, ...]:

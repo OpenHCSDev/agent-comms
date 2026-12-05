@@ -32,6 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field, InstanceOf, PrivateAttr
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from agent_comms.comms import Comms, wire
+from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.coordination.errors import DeferredRead
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.launch_root import LaunchRoot, started
@@ -561,8 +562,10 @@ class OrderFile:
         problems.extend(self.assignment_refusals(
             context, unit, group, listed, target, traced))
         problems.extend(self.source_refusals(context, traced))
-        if (check_refusal := self.order.check_refusals(context.comms.registry.storage_rule.checkout_base)) is not None:
-            problems.append(check_refusal)
+        board = AgentSettings.at(context.comms.root).team_board_for()
+        if board.require_clean_main_check_diff:
+            if (check_refusal := self.order.check_refusals(context.comms.registry.storage_rule.checkout_base)) is not None:
+                problems.append(check_refusal)
         problems.extend(reassign.refusals(holders))
         if problems:
             sys.exit('Refused order:\n  ' + '\n  '.join(problems))
