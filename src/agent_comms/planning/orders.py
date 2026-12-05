@@ -24,6 +24,8 @@ from typing import Annotated, ClassVar, Self, cast, get_args, get_origin
 
 from agent_comms.coordination.session import NativeCapture
 from agent_comms.errors import MissingSourceLine, TodoError
+from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.workspace_settings import TeamBoardSettings
 from agent_comms.execution.child_process import ChildResult, OrderCheckFailedError
 from agent_comms.installer.build_identity import (
     BuildIdentity,
@@ -3314,11 +3316,21 @@ class IncomingWork:
                      snapshot: RegistrySnapshot) -> None:
         """The one busy-unit decision, under this transaction and its registry cut.
 
-        An open order that occupies the unit refuses unrelated work a colleague hands it;
-        work the unit files for itself never asks (SelfFiledWork).
+        An open order that occupies the unit refuses unrelated work a colleague hands it
+        unless ``team_board.allow_parallel_orders`` is enabled in Settings; work the unit
+        files for itself never asks (SelfFiledWork).
         Assignment owns consent for changing the work already inside this group.
         Creator and previous assigner confer no rank. Work waiting only on install
         holds no unit, as ProblemOrder.occupies_holder answers."""
+        row = db.execute("PRAGMA database_list").fetchone()
+        db_file = Path(row[2]) if row and row[2] else None
+        board_settings = (
+            AgentSettings.at(db_file.parent).team_board_for()
+            if db_file is not None and db_file.parent.is_dir()
+            else TeamBoardSettings()
+        )
+        if board_settings.allow_parallel_orders:
+            return
         held = TransactionTodoHistory(db).attach(TodoStore.held_in(db, '1', (), unit=unit))
         if other := tuple(_item for todo in held for _item in todo.order.blocks_incoming(todo) if not self.covers(todo)):
             raise TeammateOccupied(

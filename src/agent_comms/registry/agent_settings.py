@@ -56,7 +56,9 @@ from agent_comms.registry.agent_settings_wire import (
 )
 from agent_comms.registry.native_settings import NativeThreadDefaults
 from agent_comms.registry.thread_settings import CliInboxSettings, ThreadConfig, ThreadSettings
+from agent_comms.registry.workspace_settings import TeamBoardSettings, WorkspaceSettings
 from agent_comms.storage.locked_store import DocumentChange
+from agent_comms.team.dealt_sources import DealtSourceSelection
 from agent_comms.team.rule_deal import DealMode, OffDealMode, RuleGateSettings
 
 assert ScopeKey.SEPARATOR == SCOPE_SEPARATOR
@@ -73,7 +75,10 @@ LazyServiceTierPreference = _lazy_config_class(ServiceTierPreference)
 LazyThreadConfig = _lazy_config_class(ThreadConfig)
 LazyThreadSettings = _lazy_config_class(ThreadSettings)
 LazyCliInboxSettings = _lazy_config_class(CliInboxSettings)
+LazyDealtSourceSelection = _lazy_config_class(DealtSourceSelection)
 LazyRuleGateSettings = _lazy_config_class(RuleGateSettings)
+LazyWorkspaceSettings = _lazy_config_class(WorkspaceSettings)
+LazyTeamBoardSettings = _lazy_config_class(TeamBoardSettings)
 # Each harness's settings class and every configuration class it inherits.
 for _settings in dict.fromkeys(
     base for harness in InstalledHarness.members_with(InstalledHarness)
@@ -152,6 +157,16 @@ class DeclaredAgentSettings(GlobalConfigBase):
     """An undealt session's rule gate (``PiThreadGate.stored`` through
     ``AgentSettings.apply_rule_gate_overrides``). A thread can sit in several channels, so
     no channel's value is its own."""
+    workspace: Annotated[
+        WorkspaceSettings, FieldLabel("Workspace settings"),
+        ReadAt((GlobalSettingsScope, ProjectSettingsScope)),
+    ] = field(default_factory=WorkspaceSettings)
+    """Owner display name and managed worktree/scratch roots for this workspace."""
+    team_board: Annotated[
+        TeamBoardSettings, FieldLabel("Team board settings"),
+        ReadAt((GlobalSettingsScope, ProjectSettingsScope)),
+    ] = field(default_factory=TeamBoardSettings)
+    """Anti-sandbagging and enforcement policy for the comms team board."""
 
 
 # One group per installed-CLI harness, read where the model catalogue reads it: the thread a
@@ -466,6 +481,18 @@ class AgentSettings:
     def thread_defaults_for(self, project: Path) -> ThreadSettings:
         """Effective thread creation defaults for ``project`` (Global -> Project)."""
         return self.resolve(ProjectSettingsScope(project.name)).values.thread
+
+    def workspace_for(
+        self, scope: AgentSettingsScope = GlobalSettingsScope()
+    ) -> WorkspaceSettings:
+        """Effective workspace settings at ``scope`` (Global -> Project)."""
+        return self.resolve(scope).values.workspace
+
+    def team_board_for(
+        self, scope: AgentSettingsScope = GlobalSettingsScope()
+    ) -> TeamBoardSettings:
+        """Effective team-board enforcement settings at ``scope`` (Global -> Project)."""
+        return self.resolve(scope).values.team_board
 
     def model_settings_for(self, project: Path, thread: str) -> dict[type, object]:
         """Each group as the model catalogue reads it for a picker on ``thread``: resolved at

@@ -131,7 +131,7 @@ class InjectedDelivery(DealDelivery):
             reads.append(DealtRead(source, hashlib.sha256(raw).hexdigest()))
             chunks.extend(
                 _split_inline_section(
-                    f"{source.package}/{source.relative}",
+                    source.label,
                     raw.decode("utf-8").strip(),
                     max_bytes,
                 )

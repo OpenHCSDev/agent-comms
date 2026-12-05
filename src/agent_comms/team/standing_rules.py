@@ -54,6 +54,7 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.planning.goal_management import Goals
 from agent_comms.planning.held_orders import HeldOrders
+from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.planning.orders import (
     ClosedHeadReading,
     EditWorkplaces,
@@ -1422,6 +1423,14 @@ class OrderlessUnreviewedHead(UnreviewedHead):
     """A head no held order links: a board line that refuses nobody's orders."""
 
     @classmethod
+    def scan_pulls(cls, goals: Goals, pulls: ProgressRead, *,
+                   open_orders: Sequence[Todo] | None = None,
+                   snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
+        if not AgentSettings.at(goals.registry.root).team_board_for().flag_unordered_prs:
+            return ()
+        return super().scan_pulls(goals, pulls, open_orders=open_orders, snapshot=snapshot)
+
+    @classmethod
     def for_head(cls, request: PullRequestHead, due: float, todos: Sequence[Todo]) -> tuple[Self, ...]:
         return () if HeadReviewOrder.holding(todos, request) else super().for_head(request, due, todos)
 
@@ -1562,6 +1571,8 @@ class OrderlessPullRequest(IdlePullRequest):
     def scan_orderless(cls, goals: Goals, pulls: ProgressRead, *,
                        open_orders: Sequence[Todo] | None = None,
                        snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
+        if not AgentSettings.at(goals.registry.root).team_board_for().flag_unordered_prs:
+            return ()
         now = time.time()
         orders = goals.todos.board() if open_orders is None else open_orders
         snapshot = snapshot if snapshot is not None else goals.registry.snapshot()

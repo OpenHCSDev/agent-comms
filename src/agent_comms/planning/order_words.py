@@ -10,6 +10,9 @@ from typing import (
 )
 
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, WireValue
+from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.scoped_rule_deal import default_settings_root_if_present
+from agent_comms.registry.workspace_settings import TeamBoardSettings
 from agent_comms_hooks import ToolRefusedError
 
 
@@ -55,7 +58,15 @@ class OrderWords(WireValue):
 
     @classmethod
     def wording_refusal(cls, text: str) -> str | None:
-        """The refusal this text earns, or none: what a decoded record checks, silently."""
+        """The refusal this text earns, or none: what a decoded record checks, silently.
+
+        Consults ``team_board.enforce_wording_gates`` in Settings so wording regex gates never
+        trap agents in bureaucratic refusal loops when disabled.
+        """
+        root = default_settings_root_if_present()
+        board = AgentSettings.at(root).team_board_for() if root is not None else TeamBoardSettings()
+        if not board.enforce_wording_gates:
+            return None
         found = cls.found(text)
         if len(text.split()) < cls.least_words or cls.refuses(found):
             return cls.refusal.format(cls.least_words, found)

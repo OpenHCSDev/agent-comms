@@ -1,1146 +1,1507 @@
-# Supplement to Semantic Completeness for Correct Maintenance: part 8 of 10
+# Semantic Completeness for Correct Maintenance — Supplementary Material
 
-Optional reading: the paper1 supplement converted to layout-preserving text, page by page. Figures are PNG files in `figures/`.
+Paper1 (TOSEM submission) supplement, converted to text: part 8 of 10. Read the parts in order. Figures and tables are PNG files in `figures/`.
 
-ID      Lean Handle / Source
+Ssot.ObservationLocalCapacity.successful_native_observation_policy_same_decision Paper1PL/ObservationLocalCapacity.lean
 
-        Ssot.HolderCoverConfigurations.complete_iff_all_holders_enabled
-HCC1
-        Paper1PL/HolderCoverConfigurations.lean
-        Ssot.HolderCoverConfigurations.distinct_completion_maps_card
-HCC2
-        Paper1PL/HolderCoverConfigurations.lean
-        Ssot.HolderCoverConfigurations.enabled_subsets_give_distinct_answers
-HCC3
-        Paper1PL/HolderCoverConfigurations.lean
-        Ssot.HolderCoverConfigurations.minimum_cover_has_private_answers
-HCC4
-        Paper1PL/HolderCoverConfigurations.lean
-        Ssot.HistoryViewDominance.adequateThroughout_iff_exact_resolvers
-HVD1
-        Paper1PL/HistoryViewDominance.lean
-        Ssot.HistoryViewDominance.retained_nominal_view_weakly_dominates
-HVD3
-        Paper1PL/HistoryViewDominance.lean
-        Ssot.HistoryViewDominance.retained_nominal_view_needs_no_residual_names
-HVD4
-        Paper1PL/HistoryViewDominance.lean
-        Ssot.HistoryViewDominance.collision_gives_strict_history_separation
-HVD7
-        Paper1PL/HistoryViewDominance.lean
-        Ssot.HistoryViewDominance.derived_helpers_cannot_remove_collision
-HVD8
-        Paper1PL/HistoryViewDominance.lean
-        Ssot.HistoryViewDominance.merging_history_strict_separation
-HVD11
-        Paper1PL/HistoryViewDominance.lean
-        Ssot.HistoryViewDominance.collision_forces_recourse_but_nominal_stays_unchanged
-HVD12
-        Paper1PL/HistoryViewDominance.lean
-        Ssot.IdentityDiscipline.structural_adequate_iff_profile_injective
-IDD1
-        Paper1IT/IdentityDiscipline.lean
-        Ssot.IdentityDiscipline.structural_inadequate_of_clone
-IDD2
-        Paper1IT/IdentityDiscipline.lean
-        Ssot.IdentityDiscipline.every_structural_discipline_fails_on_clone_extension
-IDD3
-        Paper1IT/IdentityDiscipline.lean
-        Ssot.IdentityDiscipline.nominal_extension_stable
-IDD4
-        Paper1IT/IdentityDiscipline.lean
-        Ssot.IdentityDiscipline.canonical_adequate
-IDD5
-        Paper1IT/IdentityDiscipline.lean
-        Ssot.IdentityDiscipline.structurallyEnforceable_iff_fiberSaturated
-IDD6
-        Paper1IT/IdentityDiscipline.lean
-        Ssot.IdentityDiscipline.not_structurallyEnforceable_of_boundary_clone
-IDD7
-        Paper1IT/IdentityDiscipline.lean
-        Ssot.IdentityMigration.clone_extension_forces_disciplineChange_eq_one
-IMR1
-        Paper1PL/IdentityMigration.lean
-        Ssot.IdentityMigration.nominal_extension_has_zero_disciplineChange
-IMR2
-        Paper1PL/IdentityMigration.lean
-        Ssot.IdentityMigration.equal_initial_cost_clone_upgrade_strict
-IMR3
-        Paper1PL/IdentityMigration.lean
-        Ssot.IdentityMigration.retained_structural_upgrade_costs_twice_direct
-IMR4
-        Paper1PL/IdentityMigration.lean
-        Ssot.IdentityMigration.replaced_structural_upgrade_costs_three_times_direct
-IMR5
-        Paper1PL/IdentityMigration.lean
-        Ssot.DeclaredIncentive.declaredLedger_strictly_prefers_decline
-INC1
-        Paper1PL/DeclaredIncentive.lean
-        Ssot.DeclaredIncentive.hiddenCompletionIndicator_laminar_eq_zero
-INC2
-        Paper1PL/DeclaredIncentive.lean
-        Ssot.DeclaredIncentive.hiddenCompletionIndicator_crossing_eq_one
-INC3
-        Paper1PL/DeclaredIncentive.lean
-        Ssot.DeclaredIncentive.no_successful_native_observation_estimator_for_completion
-INC4
-        Paper1PL/DeclaredIncentive.lean
-        Ssot.DeclaredIncentive.maintenanceLedger_eventually_prefers_acquire
-INC5
-        Paper1PL/DeclaredIncentive.lean
-        Ssot.DeclaredIncentive.declared_and_maintenance_orders_reverse_after_someHorizon
-INC6
-        Paper1PL/DeclaredIncentive.lean
-
-ID      Lean Handle / Source
-
-        Ssot.DeclaredIncentive.zeroValue_decline_cost_independent_of_repairPrice
-INC7
-        Paper1PL/DeclaredIncentive.lean
-        Ssot.DeclaredIncentive.reversalThreshold_antitone_in_repairPrice
-INC8
-        Paper1PL/DeclaredIncentive.lean
-        Ssot.DeclaredIncentive.observationHidden_completion_reverses_outputOnly_order
-INC9
-        Paper1PL/DeclaredIncentive.lean
-        Ssot.BoundaryIntent.Intent.sameAnswer_equivalence
-INT1
-        Paper1IT/BoundaryIntent.lean
-        Ssot.BoundaryIntent.Intent.Exact.adequate
-INT2
-        Paper1IT/BoundaryIntent.lean
-        Ssot.BoundaryIntent.Intent.adequate_iff_exists_reachable_resolver
-INT3
-        Paper1IT/BoundaryIntent.lean
-        Ssot.BoundaryIntent.Intent.exact_requiredRelation_iff
-INT4
-        Paper1IT/BoundaryIntent.lean
-        Ssot.BoundaryIntent.Intent.no_intent_free_defect
-INT5
-        Paper1IT/BoundaryIntent.lean
-        Ssot.EvolvingObservation.behaviorAdequateThroughout_iff_boundaryIntent
-INT6
-        Paper1IT/EvolvingObservation.lean
-        Ssot.NominalFactorization.IndexedDerivationRepresentation.realizes_boundaryIntent
-INT7
-        Paper1PL/NominalFactorization.lean
-        Ssot.BoundaryIntent.Intent.Exact.alternativeDispatch_eq_contractCall
-INT8
-        Paper1IT/BoundaryIntent.lean
-        Ssot.BoundaryIntent.Intent.no_exact_resolver_of_visible_collision
-INT9
-        Paper1IT/BoundaryIntent.lean
-        Ssot.ImmediateParentEvolution.between_preserved_path
-IPE1
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.nested_growth_below_stable_base_forces_parent_edge_removal
-IPE2
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.insertionScope_each_state_has_exact_singleParent
-IPE3
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.insertionSingleParentPolicy_removedParentEdgeCount_eq_one
-IPE4
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.insertionScope_multiParent_edges_monotone
-IPE5
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedScope_laminar
-IPE6
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedScope_cumulative_parent_edge_removal_lower_bound
-IPE7
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedScope_multiParent_edges_monotone
-IPE8
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedScope_unbounded_parent_edge_separation
-IPE9
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.ImmediateSingleParentPolicy.exists_addedParentEdge_of_new_
-IPE10   ancestor
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.insertionScope_oneParent_two_le_parentEdgeEditCount
-IPE11
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.insertionSingleParentPolicy_parentEdgeEditCount_eq_two
-IPE12
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.insertionMultiParent_exact
-IPE13
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.insertionMultiParent_edges_monotone
-IPE14
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.insertionMultiParentAddedEdgeCount_eq_one
-IPE15
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedScope_cumulative_parent_edge_edit_lower_bound
-IPE16
-        Paper1PL/ImmediateParentEvolution.lean
-
-ID      Lean Handle / Source
-
-        Ssot.ImmediateParentEvolution.stagedMultiParent_exact
-IPE17
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedMultiParentAddedEdgeCount_eq_one
-IPE18
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedMultiParent_cumulative_edge_edit_count_eq_n
-IPE19
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedMultiParent_edges_monotone
-IPE20
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedScope_step_two_edits_or_external_pair
-IPE21
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedFrozenWitness_card
-IPE22
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedScope_frozen_parent_quadratic_external_lower_bound
-IPE23
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedScope_monotone
-IPE24
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedScope_step_retraction_or_external_pair
-IPE25
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.ImmediateDelegatingSingleParentPolicy.retracted_edge_pair_
-IPE26   remains_required
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedScope_step_edgeMonotone_implies_external_endpoint
-IPE27
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.directMultiParent_edges_monotone
-IPE28
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedGapToFrozenWitness
-IPE29
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedFrozenWitnessToGap_gapToWitness
-IPE30
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedGapToFrozenWitness_injective
-IPE31
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.stagedScope_frozen_initially_exact_external_eq
-IPE32
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.ownerChain_exact
-IPE33
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.ownerChain_acyclic
-IPE34
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.ownerChain_edges_monotone
-IPE35
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.ownerChain_update_iff
-IPE36
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.ownerChainAddedEdgeCount_eq_one
-IPE37
-        Paper1PL/ImmediateParentEvolution.lean
-        Ssot.ImmediateParentEvolution.ownerChain_cumulative_edge_edit_count_eq_n
-IPE38
-        Paper1PL/ImmediateParentEvolution.lean
-        finset_matroid_basis_equicardinality
-L10
-        axis_framework.lean
-        inclusionMinimal_spanning_iff_basis
-L11
-        axis_framework.lean
-        matroidal_distinguishing_minimal_iff_basis
-L12
-        axis_framework.lean
-        exists_inclusionMinimalFamily_subset
-L13
-        axis_framework.lean
-        matroidal_distinguishing_criterion_iff
-L14
-        axis_framework.lean
-        freeAxisMatroid_basis_eq_ground
-L15
-        axis_framework.lean
-
-ID      Lean Handle / Source
-
-        closureInducedAxisMatroid
-L16
-        axis_framework.lean
-        closureInducedBasisEquicardinality
-L17
-        axis_framework.lean
-        not_spanning_of_card_lt_basis
-L18
-        axis_framework.lean
-        spanning_of_basis_card_lt_has_redundant_subset
-L19
-        axis_framework.lean
-        Ssot.LocalRepairRatchet.finiteGapCost_eq_sum_sdiff
-LRR1
-        Paper1PL/LocalRepairRatchet.lean
-        Ssot.LocalRepairRatchet.fixedCarrier_completion_growth_eq
-LRR2
-        Paper1PL/LocalRepairRatchet.lean
-        Ssot.LocalRepairRatchet.fixedCarrier_admissible_after_growth
-LRR3
-        Paper1PL/LocalRepairRatchet.lean
-        Ssot.LocalRepairRatchet.bruteForceGap_growth_le
-LRR4
-        Paper1PL/LocalRepairRatchet.lean
-        Ssot.LocalRepairRatchet.arrangementExcess_mono_fixedCarrier
-LRR5
-        Paper1PL/LocalRepairRatchet.lean
-        Ssot.LocalRepairRatchet.arrangementExcess_strict_fixedCarrier
-LRR6
-        Paper1PL/LocalRepairRatchet.lean
-        Ssot.LocalRepairRatchet.arrangementExcess_growth_eq_of_gap_eq
-LRR7
-        Paper1PL/LocalRepairRatchet.lean
-        Ssot.MonotoneMultiParentHistory.path_eq_or_step
-MGH1
-        Paper1PL/MonotoneMultiParentHistory.lean
-        Ssot.MonotoneMultiParentHistory.exact_supply
-MGH2
-        Paper1PL/MonotoneMultiParentHistory.lean
-        Ssot.MonotoneMultiParentHistory.acyclic
-MGH3
-        Paper1PL/MonotoneMultiParentHistory.lean
-        Ssot.MonotoneMultiParentHistory.repairEdges_empty
-MGH9
-        Paper1PL/MonotoneMultiParentHistory.lean
-        Ssot.MonotoneMultiParentHistory.normalizedStepRepair_zero
-MGH10
-        Paper1PL/MonotoneMultiParentHistory.lean
-        Ssot.MonotoneMultiParentHistory.arbitrary_history_joint_zero
-MGH11
-        Paper1PL/MonotoneMultiParentHistory.lean
-        Ssot.MatchingRecourse.population_le_twice_pairCapacity_add_colors
-MRC1
-        Paper1PL/MatchingRecourse.lean
-        Ssot.MatchingRecourse.population_le_colors_add_twice_recourse
-MRC2
-        Paper1PL/MatchingRecourse.lean
-        Ssot.MatchingRecourse.exact_price_lower_bound
-MRC3
-        Paper1PL/MatchingRecourse.lean
-        Ssot.MatchingRecourse.extremal_class_capacity_le_recourse
-MRC4
-        Paper1PL/MatchingRecourse.lean
-        Ssot.MatchingRecourse.exact_price_upper_parameters
-MRC5
-        Paper1PL/MatchingRecourse.lean
-        Ssot.NominalFactorization.nominal_not_determined_by_observation
-NHF1
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.structural_helper_preserves_has_collision
-NHF3
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.every_behavior_factors_through_nominal_baseline
-NHF4
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.retaining_nominal_identity_has_no_marginal_penalty
-NHF5
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.laminar_of_singleInheritanceRepresentation
-NHF6
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.singleInheritance_iff_laminar
-NHF7
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.nonlaminar_requires_multiParent
-NHF8
-        Paper1PL/NominalFactorization.lean
-
-ID      Lean Handle / Source
-
-        Ssot.NominalFactorization.nonlaminar_has_incomparable_applicable_owners
-NHF9
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.contraction_consistent_resolution_requires_linearization
-NHF10
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.identity_dependent_behavior_not_structurally_decodable
-NHF11
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.nominal_hierarchical_factorization
-NHF12
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.nonlaminar_forces_externalized_derivation
-NHF13
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.nonlaminar_multiParent_avoids_externalization
-NHF14
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.external_repair_provider_lookup_coloring
-NHF15
-        Paper1PL/NominalFactorization.lean
-        Ssot.ProductResolution.typeFirst_eq_scopeFirst_iff_coordinateMinimum_mem
-NHF16
-        Paper1PL/ProductResolution.lean
-        Ssot.ProductResolution.typeFirstResolution_eq_of_columnEq
-NHF17
-        Paper1PL/ProductResolution.lean
-        Ssot.ProductResolution.typeFirstResolution_insert_empty_provider
-NHF18
-        Paper1PL/ProductResolution.lean
-        Ssot.NominalFactorization.FiniteResolver.toLinearization_extends_reverseAncestry
-NHF19
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.DerivationRepresentation.owner_injective
-NHF20
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.ancestryOnly_singleInheritance_iff_laminar
-NHF21
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.ancestry_not_determined_by_observation_and_nominal
-NHF22
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.ExternalizedSingleInheritanceRepresentation.external_iff_applicable_
-NHF23   and_gap
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.ExternalizedSingleInheritanceRepresentation.ownerGrowthNeedsNoRepair_
-NHF24   iff
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.DelegatingSingleInheritanceRepresentation.gap_forces_forward_target
-NHF25
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.DelegatingSingleInheritanceRepresentation.ancestryGap_card_le_
-NHF26   forwardingDecision_card
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.DelegatingSingleInheritanceRepresentation.ancestryGap_card_eq_sum
-NHF27
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.minimumDelegationCost_iff_minimumLaminarGapCost
-NHF28
-        Paper1PL/NominalFactorization.lean
-        Ssot.DelegationCompression.FactObliviousDelegation.gap_of_provides_of_reaches
-NHF29
-        Paper1PL/DelegationCompression.lean
-        Ssot.DelegationCompression.FoolingFamily.card_le_activeHolder_card
-NHF30
-        Paper1PL/DelegationCompression.lean
-        Ssot.LaminarRepairFPT.local_conflict_forces_branch
-NHF31
-        Paper1PL/LaminarRepairFPT.lean
-        Ssot.LaminarRepairFPT.laminarOn_union_of_cross_disjoint
-NHF34
-        Paper1PL/LaminarRepairFPT.lean
-        Ssot.FixedHierarchyScopes.replaceRow_laminar
-NHF35
-        Paper1PL/FixedHierarchyScopes.lean
-        Ssot.FixedHierarchyScopes.gapCost_replace_equal_scope_le
-NHF36
-        Paper1PL/FixedHierarchyScopes.lean
-        Ssot.FixedHierarchyScopes.fixedHierarchy_pointwise_minimizes
-NHF37
-        Paper1PL/FixedHierarchyScopes.lean
-
-ID      Lean Handle / Source
-
-        Ssot.FixedHierarchyScopes.normalizeRows_laminar
-NHF38
-        Paper1PL/FixedHierarchyScopes.lean
-        Ssot.FixedHierarchyScopes.gapCost_normalize_equal_scope_le
-NHF39
-        Paper1PL/FixedHierarchyScopes.lean
-        Ssot.FixedHierarchyScopes.normalizeRows_eq_of_representative_eq
-NHF40
-        Paper1PL/FixedHierarchyScopes.lean
-        Ssot.FixedHierarchyScopes.fixedHierarchy_pointwise_minimizes_with_empty
-NHF41
-        Paper1PL/FixedHierarchyScopes.lean
-        Ssot.NominalFactorization.canonicalDerivation_applies_iff
-NHF44
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.every_applicability_family_has_exact_multiParent
-NHF45
-        Paper1PL/NominalFactorization.lean
-        Ssot.DelegationCompression.RectangleCover.toFactObliviousDelegation
-NHF47
-        Paper1PL/DelegationCompression.lean
-        Ssot.DelegationCompression.FactObliviousDelegation.toActiveRectangleCover
-NHF48
-        Paper1PL/DelegationCompression.lean
-        Ssot.NominalFactorization.every_indexed_applicability_family_has_owner_preserving_multiParent
-NHF50
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.indexed_singleInheritance_iff_laminar
-NHF51
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.workflowScopes_nonlaminar
-NHF52
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.DelegatingSingleInheritanceRepresentation.coverage_resolution_lower_
-NHF53   bound
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.DelegatingSingleInheritanceRepresentation.coverage_resolution_strict
-NHF54
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.DelegatingSingleInheritanceRepresentation.zero_conflict_strict
-NHF55
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.minimum_coverage_resolution_cost
-NHF56
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.minimum_coverage_resolution_cost_strict
-NHF57
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.DelegatingSingleInheritanceRepresentation.coverageResolutionLedger_
-NHF58   strict
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.every_policy_state_has_owner_preserving_multiParent
-NHF59
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.policy_singleInheritance_iff_every_state_laminar
-NHF60
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.policy_pointwise_minimumDelegationCost
-NHF61
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.policy_crossing_state_has_positive_minimumDelegationCost
-NHF62
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.minimumDelegationCost_isLeast_exactRepresentations
-NHF63
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.SelectorCarrier.conflictSite_iff_of_exact
-NHF64
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.SelectorCarrier.exact_carriers_conflictSite_iff
-NHF65
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.SelectorCarrier.exact_carriers_winner_eq
-NHF66
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.SelectorCarrier.exact_carriers_conflictSet_eq
-NHF67
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.SelectorCarrier.conflictSet_eq_contract_of_exact
-NHF68
-        Paper1PL/CoverageResolution.lean
-        nominal_centralized
-NOM1
-        AbstractClassSystem/Extended.lean
-
-ID     Lean Handle / Source
-
-       Ssot.NativeProofSystem.derives_iff_declared
-NPS1
-       Paper1PL/NativeProofSystem.lean
-       Ssot.NativeProofSystem.derivation_sound
-NPS2
-       Paper1PL/NativeProofSystem.lean
-       Ssot.NativeProofSystem.unrestrictedNative_sound
-NPS3
-       Paper1PL/NativeProofSystem.lean
-       Ssot.NativeProofSystem.unrestrictedNative_complete
-NPS4
-       Paper1PL/NativeProofSystem.lean
-       Ssot.NativeProofSystem.unrestrictedNative_has_exact_multiParent
-NPS5
-       Paper1PL/NativeProofSystem.lean
-       Ssot.NativeProofSystem.oneParent_sound_complete_implies_required_laminar
-NPS6
-       Paper1PL/NativeProofSystem.lean
-       Ssot.NativeProofSystem.crossingScope_not_laminar
-NPS7
-       Paper1PL/NativeProofSystem.lean
-       Ssot.NativeProofSystem.crossing_no_sound_complete_oneParent
-NPS8
-       Paper1PL/NativeProofSystem.lean
-       Ssot.NativeProofSystem.crossing_exists_valid_not_derivable
-NPS9
-       Paper1PL/NativeProofSystem.lean
-       Ssot.SemanticRepairHistory.ancestor_preserved_on_path
-NRH1
-       Paper1PL/SemanticRepairHistory.lean
-       Ssot.SemanticRepairHistory.between_preserved_supported_path
-NRH2
-       Paper1PL/SemanticRepairHistory.lean
-       Ssot.SemanticRepairHistory.strict_insertion_exact_forces_repairDeletion
-NRH3
-       Paper1PL/SemanticRepairHistory.lean
-       Ssot.SemanticRepairHistory.strict_insertion_forces_normalized_repair
-NRH4
-       Paper1PL/SemanticRepairHistory.lean
-       Ssot.SemanticRepairHistory.strict_insertion_normalized_cost_pos
-NRH5
-       Paper1PL/SemanticRepairHistory.lean
-       Ssot.SemanticRepairHistory.staged_normalized_cost_lower_bound
-NRH6
-       Paper1PL/SemanticRepairHistory.lean
-       Ssot.SemanticRepairHistory.withdrawn_path_requires_raw_deletion
-NRH7
-       Paper1PL/SemanticRepairHistory.lean
-       Ssot.SemanticRepairHistory.staged_normalized_repair
-NRH8
-       Paper1PL/SemanticRepairHistory.lean
-       Ssot.SemanticRepairHistory.staged_deletions_add_outside_updates_lower_bound
-NRH9
-       Paper1PL/SemanticRepairHistory.lean
-       Ssot.ObservationLocalCapacity.no_observation_classifier_of_collision
-OLC1
-       Paper1PL/ObservationLocalCapacity.lean
-       Ssot.ObservationLocalCapacity.hiddenWorkflowSuccessfulNativeObservation_eq
-OLC2
-       Paper1PL/ObservationLocalCapacity.lean
-       Ssot.ObservationLocalCapacity.no_successful_native_observation_classifier_for_treeShape
-OLC3
-       Paper1PL/ObservationLocalCapacity.lean
-       Ssot.ObservationLocalCapacity.successful_native_observation_policy_same_decision
-OLC4
-       Paper1PL/ObservationLocalCapacity.lean
-       Ssot.ObservationLocalCapacity.no_successful_native_observation_policy_fires_exactly_on_crossing
 OLC5
-       Paper1PL/ObservationLocalCapacity.lean
-       Ssot.ObservationLocalCapacity.total_successful_native_attributor_misclassifies_one
+
+Ssot.ObservationLocalCapacity.no_successful_native_observation_policy_fires_exactly_on_crossing Paper1PL/ObservationLocalCapacity.lean
+
 OLC7
-       Paper1PL/ObservationLocalCapacity.lean
-       Ssot.ObservationLocalCapacity.sound_partial_successful_native_attributor_abstains
+
+Ssot.ObservationLocalCapacity.total_successful_native_attributor_misclassifies_one Paper1PL/ObservationLocalCapacity.lean
+
 OLC8
-       Paper1PL/ObservationLocalCapacity.lean
-       Ssot.ObservationLocalCapacity.correct_supply_routes_recover_requirements
+
+Ssot.ObservationLocalCapacity.sound_partial_successful_native_attributor_abstains Paper1PL/ObservationLocalCapacity.lean
+
 OLC9
-       Paper1PL/ObservationLocalCapacity.lean
-       Ssot.OptionRegret.restriction_regret
+
+Ssot.ObservationLocalCapacity.correct_supply_routes_recover_requirements Paper1PL/ObservationLocalCapacity.lean
+
 OPT1
-       Paper1PL/OptionRegret.lean
-       Ssot.OptionRegret.stagedStepBurden_pos
+
+Ssot.OptionRegret.restriction_regret Paper1PL/OptionRegret.lean
+
 OPT3
-       Paper1PL/OptionRegret.lean
-       Ssot.OptionRegret.stagedCumulativeBurden_ge_horizon
+
+Ssot.OptionRegret.stagedStepBurden_pos Paper1PL/OptionRegret.lean
+
+ID
+
+Lean Handle / Source
+
 OPT4
-       Paper1PL/OptionRegret.lean
 
-ID      Lean Handle / Source
+Ssot.OptionRegret.stagedCumulativeBurden_ge_horizon Paper1PL/OptionRegret.lean
 
-        Ssot.OptionRegret.exists_horizon_recurringBurden_exceeds_finiteAcquisition
 OPT5
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.finitePreventionCost_lt_recurringBurden_after_someHorizon
+
+Ssot.OptionRegret.exists_horizon_recurringBurden_exceeds_finiteAcquisition Paper1PL/OptionRegret.lean
+
 OPT6
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.stagedRestriction_includes_cumulativeBurden
+
+Ssot.OptionRegret.finitePreventionCost_lt_recurringBurden_after_someHorizon Paper1PL/OptionRegret.lean
+
 OPT7
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.acquisitionExcess_lt_recurringBurden_after_someHorizon
+
+Ssot.OptionRegret.stagedRestriction_includes_cumulativeBurden Paper1PL/OptionRegret.lean
+
 OPT8
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.acquisitionExcess_lt_linearRepair_from_affineThreshold
+
+Ssot.OptionRegret.acquisitionExcess_lt_recurringBurden_after_someHorizon Paper1PL/OptionRegret.lean
+
 OPT9
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.acquisitionExcess_lt_stagedBurden_from_affineThreshold
+
+Ssot.OptionRegret.acquisitionExcess_lt_linearRepair_from_affineThreshold Paper1PL/OptionRegret.lean
+
 OPT10
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.lowerRateAcquisition_eventually_beats_permanentRestriction
+
+Ssot.OptionRegret.acquisitionExcess_lt_stagedBurden_from_affineThreshold Paper1PL/OptionRegret.lean
+
 OPT11
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.lowerRateAcquisition_refutes_permanentRestrictionBound
+
+Ssot.OptionRegret.lowerRateAcquisition_eventually_beats_permanentRestriction Paper1PL/OptionRegret.lean
+
 OPT12
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.policySet_infimum_antitone
+
+Ssot.OptionRegret.lowerRateAcquisition_refutes_permanentRestrictionBound Paper1PL/OptionRegret.lean
+
 OPT13
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.acquisitionUnion_infimum_le_staying
+
+Ssot.OptionRegret.policySet_infimum_antitone Paper1PL/OptionRegret.lean
+
 OPT14
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.cheaper_feasible_excludes_staying
+
+Ssot.OptionRegret.acquisitionUnion_infimum_le_staying Paper1PL/OptionRegret.lean
+
 OPT15
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.lowerRateAcquisition_excludes_stagedStayingPolicies
+
+Ssot.OptionRegret.cheaper_feasible_excludes_staying Paper1PL/OptionRegret.lean
+
 OPT16
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.attained_minimum_eq_iff_retained_optimum
+
+Ssot.OptionRegret.lowerRateAcquisition_excludes_stagedStayingPolicies Paper1PL/OptionRegret.lean
+
 OPT17
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.attained_minimum_strict_of_no_retained_optimum
+
+Ssot.OptionRegret.attained_minimum_eq_iff_retained_optimum Paper1PL/OptionRegret.lean
+
 OPT18
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.dominated_removal_preserves_attained_minimum
+
+Ssot.OptionRegret.attained_minimum_strict_of_no_retained_optimum Paper1PL/OptionRegret.lean
+
 OPT19
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.conservativeExtension_preserves_old_answers
+
+Ssot.OptionRegret.dominated_removal_preserves_attained_minimum Paper1PL/OptionRegret.lean
+
 OPT20
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.rungUnion_eq_top
+
+Ssot.OptionRegret.conservativeExtension_preserves_old_answers Paper1PL/OptionRegret.lean
+
 OPT21
-        Paper1PL/OptionRegret.lean
-        Ssot.OptionRegret.rungUnion_infimum_eq_top
+
+Ssot.OptionRegret.rungUnion_eq_top Paper1PL/OptionRegret.lean
+
 OPT22
-        Paper1PL/OptionRegret.lean
-        Ssot.NominalFactorization.structural_current_exact_but_nominal_extension_stable
+
+Ssot.OptionRegret.rungUnion_infimum_eq_top Paper1PL/OptionRegret.lean
+
+OPT23
+
+Ssot.OptionRegret.strictBanSaving_rejects_cheaperAvailable Paper1PL/OptionRegret.lean
+
+OPT24
+
+Ssot.OptionRegret.strictBanSaving_violates_senAlpha_or_optimal Paper1PL/OptionRegret.lean
+
+OPT25
+
+Ssot.OptionRegret.asymptoticLearner_eventually_beats_strictBan Paper1PL/OptionRegret.lean
+
+OPT26
+
+Ssot.OptionRegret.longRunBanWin_forces_persistentRegret Paper1PL/OptionRegret.lean
+
+OPT27
+
+Ssot.OptionRegret.affineBan_longRun_iff_perpetualRateGe Paper1PL/OptionRegret.lean
+
+OPT28
+
+Ssot.OptionRegret.incompleteCrossingTrace_step_dominance Paper1PL/OptionRegret.lean
+
+OPT29
+
+Ssot.OptionRegret.incompleteCrossingTrace_beats_adoption_at_threshold Paper1PL/OptionRegret.lean
+
+OPT30
+
+Ssot.OptionRegret.discountedTax_hasSum_and_tsum Paper1PL/OptionRegret.lean
+
+OPT31
+
+Ssot.OptionRegret.incompleteCrossingTrace_discounted_npv_beats_adoption Paper1PL/OptionRegret.lean
+
+OPT32
+
+Ssot.OptionRegret.crossingSubset_discounted_npv_beats_fungibility Paper1PL/OptionRegret.lean
+
+ID
+
+Lean Handle / Source
+
+OPT33
+
+Ssot.OptionRegret.fungibility_discounted_npv_necessary_bound Paper1PL/OptionRegret.lean
+
+OPT34
+
+Ssot.OptionRegret.fungibilityJustification_not_re Paper1PL/OptionRegret.lean
+
 OWM1
-        Paper1PL/NominalFactorization.lean
-        Ssot.NominalFactorization.workflow_singleParent_not_extension_stable
+
+Ssot.NominalFactorization.structural_current_exact_but_nominal_extension_stable Paper1PL/NominalFactorization.lean
+
 OWM2
-        Paper1PL/NominalFactorization.lean
-        nominal_pareto_dominates_shape
+
+Ssot.NominalFactorization.workflow_singleParent_not_extension_stable Paper1PL/NominalFactorization.lean
+
 PD1
-        discipline_migration.lean
-        Ssot.PriceInvariantSeparation.nonempty_cost_pos
+
+nominal_pareto_dominates_shape discipline_migration.lean
+
 PIS1
-        Paper1PL/PriceInvariantSeparation.lean
-        Ssot.PriceInvariantSeparation.zero_cost_iff_empty
+
+Ssot.PriceInvariantSeparation.nonempty_cost_pos Paper1PL/PriceInvariantSeparation.lean
+
 PIS2
-        Paper1PL/PriceInvariantSeparation.lean
-        Ssot.PriceInvariantSeparation.finite_universe_uniform_floor
+
+Ssot.PriceInvariantSeparation.zero_cost_iff_empty Paper1PL/PriceInvariantSeparation.lean
+
 PIS3
-        Paper1PL/PriceInvariantSeparation.lean
-        Ssot.PriceInvariantSeparation.every_price_preserves_witness
+
+Ssot.PriceInvariantSeparation.finite_universe_uniform_floor Paper1PL/PriceInvariantSeparation.lean
+
 PIS4
-        Paper1PL/PriceInvariantSeparation.lean
-        Ssot.PriceInvariantSeparation.crossing_forces_nonempty_residual
+
+Ssot.PriceInvariantSeparation.every_price_preserves_witness Paper1PL/PriceInvariantSeparation.lean
+
 PIS5
-        Paper1PL/PriceInvariantSeparation.lean
-        Ssot.PriceInvariantSeparation.crossing_cost_positive_under_every_price
+
+Ssot.PriceInvariantSeparation.crossing_forces_nonempty_residual Paper1PL/PriceInvariantSeparation.lean
+
 PIS6
-        Paper1PL/PriceInvariantSeparation.lean
-        Ssot.ProjectionDuality.exactRecovery_iff_no_fiberConflict
+
+Ssot.PriceInvariantSeparation.crossing_cost_positive_under_every_price Paper1PL/PriceInvariantSeparation.lean
+
 PJD1
-        Paper1IT/ProjectionDuality.lean
-        Ssot.ProjectionDuality.everyDecoderFails_iff_hasFiberConflict
+
+Ssot.ProjectionDuality.exactRecovery_iff_no_fiberConflict Paper1IT/ProjectionDuality.lean
+
 PJD2
-        Paper1IT/ProjectionDuality.lean
 
-ID      Lean Handle / Source
+Ssot.ProjectionDuality.everyDecoderFails_iff_hasFiberConflict Paper1IT/ProjectionDuality.lean
 
-        Ssot.ProjectionDuality.dual_certification
 PJD3
-        Paper1IT/ProjectionDuality.lean
-        Ssot.ProjectionDuality.channel_separation
+
+Ssot.ProjectionDuality.dual_certification Paper1IT/ProjectionDuality.lean
+
 PJD4
-        Paper1IT/ProjectionDuality.lean
-        AbstractClassSystem.ProtocolRuntime.protoCheck_in_shapeQuerySet
+
+Ssot.ProjectionDuality.channel_separation Paper1IT/ProjectionDuality.lean
+
 PRT2
-        AbstractClassSystem/Extended.lean
-        Ssot.PartitionStateThreshold.zeroErrorTagging_iff_colorClasses_profileIndependent
+
+AbstractClassSystem.ProtocolRuntime.protoCheck_in_shapeQuerySet AbstractClassSystem/Extended.lean
+
 PST1
-        Paper1PL/PartitionStateThreshold.lean
-        Ssot.PartitionStateThreshold.twoStateTagging_iff_commonPartitionIndependent
+
+Ssot.PartitionStateThreshold.zeroErrorTagging_iff_colorClasses_profileIndependent Paper1PL/PartitionStateThreshold.lean
+
 PST2
-        Paper1PL/PartitionStateThreshold.lean
-        Ssot.PartitionStateThreshold.commonPartitionIndependent_iff_bipartiteMatchingClass
+
+Ssot.PartitionStateThreshold.twoStateTagging_iff_commonPartitionIndependent Paper1PL/PartitionStateThreshold.lean
+
 PST3
-        Paper1PL/PartitionStateThreshold.lean
-        Ssot.PartitionStateThreshold.three_states_double_snapshot_price
+
+Ssot.PartitionStateThreshold.commonPartitionIndependent_iff_bipartiteMatchingClass Paper1PL/PartitionStateThreshold.lean
+
 PST4
-        Paper1PL/PartitionStateThreshold.lean
-        Ssot.RuleBasedFactoring.compiled_ancestry_exact
+
+Ssot.PartitionStateThreshold.three_states_double_snapshot_price Paper1PL/PartitionStateThreshold.lean
+
+PST5
+
+Ssot.PartitionStateThreshold.twoState_tagFeasible_iff_groupBound Paper1PL/TwoStateLineColoring.lean
+
+PST6
+
+Ssot.PartitionStateThreshold.twoState_adequateThroughout_iff_groupBound Paper1PL/TwoStateLineColoring.lean
+
+PST7
+
+Ssot.PartitionStateThreshold.twoState_minimum_tags Paper1PL/TwoStateLineColoring.lean
+
+PST8
+
+Ssot.PartitionStateThreshold.twoState_boundedArrival Paper1PL/TwoStateLineColoring.lean
+
+PST9
+
+Ssot.PartitionStateThreshold.twoState_online_greedy Paper1PL/TwoStateLineColoring.lean
+
 RBF1
-        Paper1PL/RuleBasedFactoring.lean
-        Ssot.RuleBasedFactoring.compileRule_preserves_revision_count
+
+Ssot.RuleBasedFactoring.compiled_ancestry_exact Paper1PL/RuleBasedFactoring.lean
+
 RBF2
-        Paper1PL/RuleBasedFactoring.lean
-        Ssot.RuleBasedFactoring.unchanged_rule_iff_input_sufficient
+
+Ssot.RuleBasedFactoring.compileRule_preserves_revision_count Paper1PL/RuleBasedFactoring.lean
+
 RBF3
-        Paper1PL/RuleBasedFactoring.lean
-        Ssot.RuleBasedFactoring.exact_rules_with_allowed_changes_iff_hits_conflicts
+
+Ssot.RuleBasedFactoring.unchanged_rule_iff_input_sufficient Paper1PL/RuleBasedFactoring.lean
+
 RBF4
-        Paper1PL/RuleBasedFactoring.lean
-        Ssot.RuleBasedFactoring.rule_revision_budget_iff_conflict_hitting_budget
+
+Ssot.RuleBasedFactoring.exact_rules_with_allowed_changes_iff_hits_conflicts Paper1PL/RuleBasedFactoring.lean
+
+ID
+
+Lean Handle / Source
+
 RBF5
-        Paper1PL/RuleBasedFactoring.lean
-        Ssot.RuleBasedFactoring.conflicting_updates_revision_lower_bound
+
+Ssot.RuleBasedFactoring.rule_revision_budget_iff_conflict_hitting_budget Paper1PL/RuleBasedFactoring.lean
+
 RBF6
-        Paper1PL/RuleBasedFactoring.lean
-        Ssot.RepresentationCanonicity.exactEncoding_refines_canonicalQuotient
+
+Ssot.RuleBasedFactoring.conflicting_updates_revision_lower_bound Paper1PL/RuleBasedFactoring.lean
+
+RBF7
+
+Ssot.RuleBasedFactoring.compiled_ancestry_finite Paper1PL/RuleBasedFactoring.lean
+
+RBF8
+
+Ssot.RuleBasedFactoring.conflicting_updates_revision_budget_iff Paper1PL/RuleBasedFactoring.lean
+
 RCN1
-        Paper1PL/RepresentationCanonicity.lean
-        Ssot.RepresentationCanonicity.minimalExact_iff_samePartition_canonicalQuotient
+
+Ssot.RepresentationCanonicity.exactEncoding_refines_canonicalQuotient Paper1PL/RepresentationCanonicity.lean
+
 RCN2
-        Paper1PL/RepresentationCanonicity.lean
-        Ssot.RepresentationCanonicity.canonicalDecisionEncoding_minimalExact
+
+Ssot.RepresentationCanonicity.minimalExact_iff_samePartition_canonicalQuotient Paper1PL/RepresentationCanonicity.lean
+
 RCN3
-        Paper1PL/RepresentationCanonicity.lean
-        Ssot.RepresentationCanonicity.minimalExact_sameRepresentationPartition
+
+Ssot.RepresentationCanonicity.canonicalDecisionEncoding_minimalExact Paper1PL/RepresentationCanonicity.lean
+
 RCN4
-        Paper1PL/RepresentationCanonicity.lean
-        Ssot.RepresentationCanonicity.answerCapacityEquivalent_iff_sameRepresentationPartition
+
+Ssot.RepresentationCanonicity.minimalExact_sameRepresentationPartition Paper1PL/RepresentationCanonicity.lean
+
 RCN5
-        Paper1PL/RepresentationCanonicity.lean
-        Ssot.RepresentationCanonicity.minimalExact_answerCapacityEquivalent
+
+Ssot.RepresentationCanonicity.answerCapacityEquivalent_iff_sameRepresentationPartition Paper1PL/RepresentationCanonicity.lean
+
 RCN6
-        Paper1PL/RepresentationCanonicity.lean
-        Ssot.RepresentationCanonicity.minimalExact_exists_presentationEquivalence
+
+Ssot.RepresentationCanonicity.minimalExact_answerCapacityEquivalent Paper1PL/RepresentationCanonicity.lean
+
 RCN7
-        Paper1PL/RepresentationCanonicity.lean
-        Ssot.RepresentationCanonicity.IndexedDerivationRepresentation.toExactDecisionEncoding
+
+Ssot.RepresentationCanonicity.minimalExact_exists_presentationEquivalence Paper1PL/RepresentationCanonicity.lean
+
 RCN8
-        Paper1PL/RepresentationCanonicity.lean
-        Ssot.RepresentationCanonicity.DelegatingSingleInheritanceRepresentation.
-RCN9    toNominalDecisionEncoding
-        Paper1PL/RepresentationCanonicity.lean
-        Ssot.RepresentationCanonicity.optimizerQuotientMap_eq_iff
+
+Ssot.RepresentationCanonicity.IndexedDerivationRepresentation.toExactDecisionEncoding Paper1PL/RepresentationCanonicity.lean
+
+RCN9
+
+Ssot.RepresentationCanonicity.DelegatingSingleInheritanceRepresentation. toNominalDecisionEncoding Paper1PL/RepresentationCanonicity.lean
+
 RCN10
-        Paper1PL/RepresentationCanonicity.lean
-        Ssot.RepresentationCanonicity.exactValidActionEncoding_refines_optimizerQuotient
+
+Ssot.RepresentationCanonicity.optimizerQuotientMap_eq_iff Paper1PL/RepresentationCanonicity.lean
+
 RCN11
-        Paper1PL/RepresentationCanonicity.lean
-        Ssot.RelationCarrier.independentRelation_carrier_card_lower_bound
+
+Ssot.RepresentationCanonicity.exactValidActionEncoding_refines_optimizerQuotient Paper1PL/RepresentationCanonicity.lean
+
 RLC3
-        Paper1IT/RelationCarrier.lean
-        Ssot.RelationCarrier.independentRelation_requiredBits_lower_bound
+
+Ssot.RelationCarrier.independentRelation_carrier_card_lower_bound Paper1IT/RelationCarrier.lean
+
 RLC4
-        Paper1IT/RelationCarrier.lean
-        Ssot.RelationCarrier.zeroError_iff_of_same_realizedRelations
+
+Ssot.RelationCarrier.independentRelation_requiredBits_lower_bound Paper1IT/RelationCarrier.lean
+
 RLC6
-        Paper1IT/RelationCarrier.lean
-        Ssot.RelationCarrier.reachableRelation_input_injective
+
+Ssot.RelationCarrier.zeroError_iff_of_same_realizedRelations Paper1IT/RelationCarrier.lean
+
 RLC7
-        Paper1IT/RelationCarrier.lean
 
-ID      Lean Handle / Source
+Ssot.RelationCarrier.reachableRelation_input_injective Paper1IT/RelationCarrier.lean
 
-        Ssot.RelationCarrier.reachableRelation_input_card_lower_bound
 RLC8
-        Paper1IT/RelationCarrier.lean
-        Ssot.RelationCarrier.reachableRelation_input_bits_lower_bound
+
+Ssot.RelationCarrier.reachableRelation_input_card_lower_bound Paper1IT/RelationCarrier.lean
+
 RLC9
-        Paper1IT/RelationCarrier.lean
-        Ssot.RelationCarrier.independentRelation_fixed_generator_bits_lower_bound
+
+Ssot.RelationCarrier.reachableRelation_input_bits_lower_bound Paper1IT/RelationCarrier.lean
+
 RLC10
-        Paper1IT/RelationCarrier.lean
-        Ssot.SemanticChangeCost.faithful_endpoints_differ
+
+Ssot.RelationCarrier.independentRelation_fixed_generator_bits_lower_bound Paper1IT/RelationCarrier.lean
+
 SCC1
-        Paper1PL/SemanticChangeCost.lean
-        Ssot.SemanticChangeCost.faithful_reencoding_preserves_change
+
+Ssot.SemanticChangeCost.faithful_endpoints_differ Paper1PL/SemanticChangeCost.lean
+
 SCC2
-        Paper1PL/SemanticChangeCost.lean
-        Ssot.SemanticChangeCost.semantic_change_requires_operation
+
+Ssot.SemanticChangeCost.faithful_reencoding_preserves_change Paper1PL/SemanticChangeCost.lean
+
 SCC3
-        Paper1PL/SemanticChangeCost.lean
-        Ssot.SemanticChangeCost.semantic_change_has_changing_step
+
+Ssot.SemanticChangeCost.semantic_change_requires_operation Paper1PL/SemanticChangeCost.lean
+
 SCC4
-        Paper1PL/SemanticChangeCost.lean
-        Ssot.SemanticChangeCost.preserving_operations_preserve_meaning
+
+Ssot.SemanticChangeCost.semantic_change_has_changing_step Paper1PL/SemanticChangeCost.lean
+
 SCC5
-        Paper1PL/SemanticChangeCost.lean
-        Ssot.SemanticChangeCost.nonempty_trace_cost_pos
+
+Ssot.SemanticChangeCost.preserving_operations_preserve_meaning Paper1PL/SemanticChangeCost.lean
+
 SCC6
-        Paper1PL/SemanticChangeCost.lean
-        Ssot.SemanticChangeCost.faithful_semantic_change_cost_pos
+
+Ssot.SemanticChangeCost.nonempty_trace_cost_pos Paper1PL/SemanticChangeCost.lean
+
+ID
+
+Lean Handle / Source
+
 SCC7
-        Paper1PL/SemanticChangeCost.lean
-        Ssot.SemanticChangeCost.operation_floor_bounds_trace
+
+Ssot.SemanticChangeCost.faithful_semantic_change_cost_pos Paper1PL/SemanticChangeCost.lean
+
 SCC8
-        Paper1PL/SemanticChangeCost.lean
-        Ssot.SemanticChangeCost.finite_positive_trace_has_floor
+
+Ssot.SemanticChangeCost.operation_floor_bounds_trace Paper1PL/SemanticChangeCost.lean
+
 SCC9
-        Paper1PL/SemanticChangeCost.lean
-        Ssot.NominalFactorization.CoordinationCarrier.correct_answers_invariant
+
+Ssot.SemanticChangeCost.finite_positive_trace_has_floor Paper1PL/SemanticChangeCost.lean
+
 SCI1
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.CoordinationCarrier.correct_answers_all
+
+Ssot.NominalFactorization.CoordinationCarrier.correct_answers_invariant Paper1PL/CoverageResolution.lean
+
 SCI2
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.CoordinationCarrier.correct_answer_count
+
+Ssot.NominalFactorization.CoordinationCarrier.correct_answers_all Paper1PL/CoverageResolution.lean
+
 SCI3
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.cooperativeTrace_eq
+
+Ssot.NominalFactorization.CoordinationCarrier.correct_answer_count Paper1PL/CoverageResolution.lean
+
 SCI4
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.initializationRank_lt_iff
+
+Ssot.NominalFactorization.cooperativeTrace_eq Paper1PL/CoverageResolution.lean
+
 SCI5
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.distinct_sharing_requires_outside_access
+
+Ssot.NominalFactorization.initializationRank_lt_iff Paper1PL/CoverageResolution.lean
+
 SCI6
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.distinct_sharing_count_lower_bound
+
+Ssot.NominalFactorization.distinct_sharing_requires_outside_access Paper1PL/CoverageResolution.lean
+
 SCI7
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.no_native_sharing_count
+
+Ssot.NominalFactorization.distinct_sharing_count_lower_bound Paper1PL/CoverageResolution.lean
+
 SCI8
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.coupling_witness_lower_bound
+
+Ssot.NominalFactorization.no_native_sharing_count Paper1PL/CoverageResolution.lean
+
 SCI9
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.coupling_witness_attained
+
+Ssot.NominalFactorization.coupling_witness_lower_bound Paper1PL/CoverageResolution.lean
+
 SCI10
-        Paper1PL/CoverageResolution.lean
-        Ssot.NominalFactorization.CoordinationCarrier.lookup_and_state_answer_count
+
+Ssot.NominalFactorization.coupling_witness_attained Paper1PL/CoverageResolution.lean
+
 SCI11
-        Paper1PL/CoverageResolution.lean
-        Ssot.HistoryViewDominance.structural_membership_exact_iff
+
+Ssot.NominalFactorization.CoordinationCarrier.lookup_and_state_answer_count Paper1PL/CoverageResolution.lean
+
 SCM1
-        Paper1PL/HistoryViewDominance.lean
-        Ssot.HistoryViewDominance.unwanted_match_refutes_exact_membership
+
+Ssot.HistoryViewDominance.structural_membership_exact_iff Paper1PL/HistoryViewDominance.lean
+
 SCM2
-        Paper1PL/HistoryViewDominance.lean
-        Ssot.HistoryViewDominance.nominal_admission_exact
+
+Ssot.HistoryViewDominance.unwanted_match_refutes_exact_membership Paper1PL/HistoryViewDominance.lean
+
 SCM3
-        Paper1PL/HistoryViewDominance.lean
-        Ssot.HistoryViewDominance.nominal_exact_structural_inexact
+
+Ssot.HistoryViewDominance.nominal_admission_exact Paper1PL/HistoryViewDominance.lean
+
 SCM4
-        Paper1PL/HistoryViewDominance.lean
-        Ssot.SemanticCompletionTax.semanticConsequence_iff_semanticallyValid
+
+Ssot.HistoryViewDominance.nominal_exact_structural_inexact Paper1PL/HistoryViewDominance.lean
+
 SCT1
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.zeroErrorFor_iff_soundFor_and_completeFor
+
+Ssot.SemanticCompletionTax.semanticConsequence_iff_semanticallyValid Paper1PL/SemanticCompletionTax.lean
+
 SCT2
-        Paper1PL/SemanticCompletionTax.lean
 
-ID      Lean Handle / Source
+Ssot.SemanticCompletionTax.zeroErrorFor_iff_soundFor_and_completeFor Paper1PL/SemanticCompletionTax.lean
 
-        Ssot.SemanticCompletionTax.AuxiliaryCompletion.deficitToDecision_injective
 SCT3
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.exists_auxiliaryCompletion_iff_soundFor
+
+Ssot.SemanticCompletionTax.AuxiliaryCompletion.deficitToDecision_injective Paper1PL/SemanticCompletionTax.lean
+
 SCT4
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.nativeDeficitEquivGap
+
+Ssot.SemanticCompletionTax.exists_auxiliaryCompletion_iff_soundFor Paper1PL/SemanticCompletionTax.lean
+
 SCT5
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.gap_card_le_auxiliaryDecision_card
+
+Ssot.SemanticCompletionTax.nativeDeficitEquivGap Paper1PL/SemanticCompletionTax.lean
+
 SCT6
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.minimumSemanticCompletionTax_iff_minimumLaminarGapCost
+
+Ssot.SemanticCompletionTax.gap_card_le_auxiliaryDecision_card Paper1PL/SemanticCompletionTax.lean
+
 SCT7
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.minimumSemanticCompletionTax_pos_of_not_laminar
+
+Ssot.SemanticCompletionTax.minimumSemanticCompletionTax_iff_minimumLaminarGapCost Paper1PL/SemanticCompletionTax.lean
+
 SCT8
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.multiParent_realizes_zeroError_with_zero_completionTax
+
+Ssot.SemanticCompletionTax.minimumSemanticCompletionTax_pos_of_not_laminar Paper1PL/SemanticCompletionTax.lean
+
 SCT9
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.nativeDeficitEquivPositiveGapAt
+
+Ssot.SemanticCompletionTax.multiParent_realizes_zeroError_with_zero_completionTax Paper1PL/SemanticCompletionTax.lean
+
 SCT10
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.nativeExcessEquivEffectiveBlockAt
+
+Ssot.SemanticCompletionTax.nativeDeficitEquivPositiveGapAt Paper1PL/SemanticCompletionTax.lean
+
 SCT11
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.stagedScope_step_retraction_or_semanticCompletionBurden
+
+Ssot.SemanticCompletionTax.nativeExcessEquivEffectiveBlockAt Paper1PL/SemanticCompletionTax.lean
+
+ID
+
+Lean Handle / Source
+
 SCT12
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.stagedScope_recurrent_parent_quadratic_semanticCompletion_lower_
-SCT13   bound
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.minimumSemanticCompletionTax_iff_minimumDelegationCost
+
+Ssot.SemanticCompletionTax.stagedScope_step_retraction_or_semanticCompletionBurden Paper1PL/SemanticCompletionTax.lean
+
+SCT13
+
+Ssot.SemanticCompletionTax.stagedScope_recurrent_parent_quadratic_semanticCompletion_lower_ bound Paper1PL/SemanticCompletionTax.lean
+
 SCT14
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.contractOnly_canonicalCompletion_card_eq_requiredRelation
+
+Ssot.SemanticCompletionTax.minimumSemanticCompletionTax_iff_minimumDelegationCost Paper1PL/SemanticCompletionTax.lean
+
 SCT15
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.minimumSemanticCompletionTax_le_contractOnly
+
+Ssot.SemanticCompletionTax.contractOnly_canonicalCompletion_card_eq_requiredRelation Paper1PL/SemanticCompletionTax.lean
+
 SCT16
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.contractOnly_positive_of_requiredIncidence
+
+Ssot.SemanticCompletionTax.minimumSemanticCompletionTax_le_contractOnly Paper1PL/SemanticCompletionTax.lean
+
 SCT17
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.family_optimizerQuotient_eq_iff_same_required_owners
+
+Ssot.SemanticCompletionTax.contractOnly_positive_of_requiredIncidence Paper1PL/SemanticCompletionTax.lean
+
 SCT18
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.minimumSemanticCompletionTax_lt_contractOnly_of_requiredIncidence
+
+Ssot.SemanticCompletionTax.family_optimizerQuotient_eq_iff_same_required_owners Paper1PL/SemanticCompletionTax.lean
+
 SCT19
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.indexedNativeDeficitEquivGap
+
+Ssot.SemanticCompletionTax.minimumSemanticCompletionTax_lt_contractOnly_of_requiredIncidence Paper1PL/SemanticCompletionTax.lean
+
 SCT20
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.minimumIndexedSemanticCompletionTax_iff_minimumIndexedLaminarGapCost
+
+Ssot.SemanticCompletionTax.indexedNativeDeficitEquivGap Paper1PL/SemanticCompletionTax.lean
+
 SCT21
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.indexedContractOnly_canonicalCompletion_card_eq_requiredRelation
+
+Ssot.SemanticCompletionTax.minimumIndexedSemanticCompletionTax_iff_minimumIndexedLaminarGapCost Paper1PL/SemanticCompletionTax.lean
+
 SCT22
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.minimumIndexedSemanticCompletionTax_lt_contractOnly_of_
-SCT23   requiredIncidence
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.minimumIndexedDelegationCost_iff_minimumIndexedLaminarGapCost
+
+Ssot.SemanticCompletionTax.indexedContractOnly_canonicalCompletion_card_eq_requiredRelation Paper1PL/SemanticCompletionTax.lean
+
+SCT23
+
+Ssot.SemanticCompletionTax.minimumIndexedSemanticCompletionTax_lt_contractOnly_of_ requiredIncidence Paper1PL/SemanticCompletionTax.lean
+
 SCT24
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.minimumIndexedSemanticCompletionTax_iff_minimumIndexedDelegationCost
+
+Ssot.SemanticCompletionTax.minimumIndexedDelegationCost_iff_minimumIndexedLaminarGapCost Paper1PL/SemanticCompletionTax.lean
+
 SCT25
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.indexedMultiParent_realizes_zeroError_with_zero_completionTax
+
+Ssot.SemanticCompletionTax.minimumIndexedSemanticCompletionTax_iff_minimumIndexedDelegationCost Paper1PL/SemanticCompletionTax.lean
+
 SCT26
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.IndexedDelegatingSingleInheritanceRepresentation.gap_forces_forward_
-SCT27   target
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.IndexedDelegatingSingleInheritanceRepresentation.
-SCT28   gapToForwardingDecision_injective
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.IndexedDelegatingSingleInheritanceRepresentation.gap_card_le_
-SCT29   forwardingDecision_card
-        Paper1PL/SemanticCompletionTax.lean
 
-ID      Lean Handle / Source
+Ssot.SemanticCompletionTax.indexedMultiParent_realizes_zeroError_with_zero_completionTax Paper1PL/SemanticCompletionTax.lean
 
-        Ssot.SemanticCompletionTax.minimumIndexedSemanticCompletionTax_pos_of_not_laminar
+SCT27
+
+Ssot.SemanticCompletionTax.IndexedDelegatingSingleInheritanceRepresentation.gap_forces_forward_ target Paper1PL/SemanticCompletionTax.lean
+
+SCT28
+
+Ssot.SemanticCompletionTax.IndexedDelegatingSingleInheritanceRepresentation. gapToForwardingDecision_injective Paper1PL/SemanticCompletionTax.lean
+
+SCT29
+
+Ssot.SemanticCompletionTax.IndexedDelegatingSingleInheritanceRepresentation.gap_card_le_ forwardingDecision_card Paper1PL/SemanticCompletionTax.lean
+
 SCT30
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.minimumIndexedSemanticCompletionTax_eq_zero_iff_laminar
+
+Ssot.SemanticCompletionTax.minimumIndexedSemanticCompletionTax_pos_of_not_laminar Paper1PL/SemanticCompletionTax.lean
+
 SCT31
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.indexedZeroErrorMaintenanceCostLadder
+
+Ssot.SemanticCompletionTax.minimumIndexedSemanticCompletionTax_eq_zero_iff_laminar Paper1PL/SemanticCompletionTax.lean
+
 SCT32
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.indexedExactCarrierTrichotomy
+
+Ssot.SemanticCompletionTax.indexedZeroErrorMaintenanceCostLadder Paper1PL/SemanticCompletionTax.lean
+
 SCT33
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.indexedExactOneParentDichotomy
+
+Ssot.SemanticCompletionTax.indexedExactCarrierTrichotomy Paper1PL/SemanticCompletionTax.lean
+
 SCT34
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.exactStructuralDebtBalance_and_cases
+
+Ssot.SemanticCompletionTax.indexedExactOneParentDichotomy Paper1PL/SemanticCompletionTax.lean
+
 SCT35
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.languageOwnedCompleteness_eliminates_programSpecificRepair
+
+Ssot.SemanticCompletionTax.exactStructuralDebtBalance_and_cases Paper1PL/SemanticCompletionTax.lean
+
 SCT36
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.zeroDeficit_sound_nativeProvenance_eq_required_and_has_multiParent
+
+Ssot.SemanticCompletionTax.languageOwnedCompleteness_eliminates_programSpecificRepair Paper1PL/SemanticCompletionTax.lean
+
 SCT37
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.stableExactViewErrorEquivSemanticChange
+
+Ssot.SemanticCompletionTax.zeroDeficit_sound_nativeProvenance_eq_required_and_has_multiParent Paper1PL/SemanticCompletionTax.lean
+
 SCT38
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.stableExactView_errorCount_eq_semanticChangeCount
+
+Ssot.SemanticCompletionTax.stableExactViewErrorEquivSemanticChange Paper1PL/SemanticCompletionTax.lean
+
+ID
+
+Lean Handle / Source
+
 SCT39
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.stableExactViewCoverageEquivRequiredBefore
+
+Ssot.SemanticCompletionTax.stableExactView_errorCount_eq_semanticChangeCount Paper1PL/SemanticCompletionTax.lean
+
 SCT40
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.stableExactView_coverageCount_eq_initialRequiredCount
+
+Ssot.SemanticCompletionTax.stableExactViewCoverageEquivRequiredBefore Paper1PL/SemanticCompletionTax.lean
+
 SCT41
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.stableExactView_coverageFraction_eq
+
+Ssot.SemanticCompletionTax.stableExactView_coverageCount_eq_initialRequiredCount Paper1PL/SemanticCompletionTax.lean
+
 SCT42
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.stableExactView_coverageFraction_strictly_decreases
+
+Ssot.SemanticCompletionTax.stableExactView_coverageFraction_eq Paper1PL/SemanticCompletionTax.lean
+
 SCT43
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.boundedView_coverageFraction_le
+
+Ssot.SemanticCompletionTax.stableExactView_coverageFraction_strictly_decreases Paper1PL/SemanticCompletionTax.lean
+
 SCT44
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.boundedView_coverageCeiling_strictly_decreases
+
+Ssot.SemanticCompletionTax.boundedView_coverageFraction_le Paper1PL/SemanticCompletionTax.lean
+
 SCT45
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.zeroErrorFor_iff_exactCoupling
+
+Ssot.SemanticCompletionTax.boundedView_coverageCeiling_strictly_decreases Paper1PL/SemanticCompletionTax.lean
+
 SCT46
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.zeroErrorFor_iff_correctMaintenanceDebt_empty
+
+Ssot.SemanticCompletionTax.zeroErrorFor_iff_exactCoupling Paper1PL/SemanticCompletionTax.lean
+
 SCT47
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.correctMaintenanceDebt_card_eq_deficit_add_excess
+
+Ssot.SemanticCompletionTax.zeroErrorFor_iff_correctMaintenanceDebt_empty Paper1PL/SemanticCompletionTax.lean
+
 SCT48
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.correctMaintenanceDebt_card_pos_iff_not_zeroErrorFor
+
+Ssot.SemanticCompletionTax.correctMaintenanceDebt_card_eq_deficit_add_excess Paper1PL/SemanticCompletionTax.lean
+
 SCT49
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.not_zeroErrorFor_iff_underCoupled_or_overCoupled
+
+Ssot.SemanticCompletionTax.correctMaintenanceDebt_card_pos_iff_not_zeroErrorFor Paper1PL/SemanticCompletionTax.lean
+
 SCT50
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.exists_auxiliaryCompletion_iff_nativeExcess_empty
+
+Ssot.SemanticCompletionTax.not_zeroErrorFor_iff_underCoupled_or_overCoupled Paper1PL/SemanticCompletionTax.lean
+
 SCT51
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.indexedOneParentDebtEquivGap
+
+Ssot.SemanticCompletionTax.exists_auxiliaryCompletion_iff_nativeExcess_empty Paper1PL/SemanticCompletionTax.lean
+
 SCT52
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.indexedOneParentDebt_card_eq_gap
+
+Ssot.SemanticCompletionTax.indexedOneParentDebtEquivGap Paper1PL/SemanticCompletionTax.lean
+
 SCT53
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.oneParentDebt_eq_forcedFloor_add_avoidable
+
+Ssot.SemanticCompletionTax.indexedOneParentDebt_card_eq_gap Paper1PL/SemanticCompletionTax.lean
+
 SCT54
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.oneParentAvoidableDebt_eq_zero_iff_optimal
+
+Ssot.SemanticCompletionTax.oneParentDebt_eq_forcedFloor_add_avoidable Paper1PL/SemanticCompletionTax.lean
+
 SCT55
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.AuxiliaryCompletion.outsideDecision_iff_nativeDeficit
+
+Ssot.SemanticCompletionTax.oneParentAvoidableDebt_eq_zero_iff_optimal Paper1PL/SemanticCompletionTax.lean
+
 SCT56
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.AuxiliaryCompletion.nativeDeficitEquivOutsideDecision
+
+Ssot.SemanticCompletionTax.AuxiliaryCompletion.outsideDecision_iff_nativeDeficit Paper1PL/SemanticCompletionTax.lean
+
 SCT57
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticCompletionTax.indexedReplicaCompletion_outsideDecision_card_eq_gap
+
+Ssot.SemanticCompletionTax.AuxiliaryCompletion.nativeDeficitEquivOutsideDecision Paper1PL/SemanticCompletionTax.lean
+
 SCT58
-        Paper1PL/SemanticCompletionTax.lean
 
-ID      Lean Handle / Source
+Ssot.SemanticCompletionTax.indexedReplicaCompletion_outsideDecision_card_eq_gap Paper1PL/SemanticCompletionTax.lean
 
-        Ssot.SemanticCompletionTax.minimumIndexedLaminarGapCost_le_replicaCompletion_outsideDecision_
-SCT59   card
-        Paper1PL/SemanticCompletionTax.lean
-        Ssot.SemanticDenotation.Specification.exact_iff_complete_and_sound
+SCT59
+
+Ssot.SemanticCompletionTax.minimumIndexedLaminarGapCost_le_replicaCompletion_outsideDecision_ card Paper1PL/SemanticCompletionTax.lean
+
 SDN1
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.Specification.exact_of_equivalent
+
+Ssot.SemanticDenotation.Specification.exact_iff_complete_and_sound Paper1PL/SemanticDenotation.lean
+
 SDN2
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.Specification.equivalent_erase_of_denotation_covered
+
+Ssot.SemanticDenotation.Specification.exact_of_equivalent Paper1PL/SemanticDenotation.lean
+
 SDN3
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.Specification.exact_erase_of_denotation_covered
+
+Ssot.SemanticDenotation.Specification.equivalent_erase_of_denotation_covered Paper1PL/SemanticDenotation.lean
+
 SDN4
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.AtomicAuthoritySystem.toRoleSystem_role_eq_iff
+
+Ssot.SemanticDenotation.Specification.exact_erase_of_denotation_covered Paper1PL/SemanticDenotation.lean
+
 SDN5
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.AtomicAuthoritySystem.basis_denotations_eq_required
+
+Ssot.SemanticDenotation.AtomicAuthoritySystem.toRoleSystem_role_eq_iff Paper1PL/SemanticDenotation.lean
+
 SDN6
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.AtomicAuthoritySystem.basis_card_eq_required_card
+
+Ssot.SemanticDenotation.AtomicAuthoritySystem.basis_denotations_eq_required Paper1PL/SemanticDenotation.lean
+
 SDN7
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.AtomicAuthoritySystem.role_invariant_quantity_eq
+
+Ssot.SemanticDenotation.AtomicAuthoritySystem.basis_card_eq_required_card Paper1PL/SemanticDenotation.lean
+
+ID
+
+Lean Handle / Source
+
 SDN8
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.DenotationalRoleSystem.existsUnique_realizes
+
+Ssot.SemanticDenotation.AtomicAuthoritySystem.role_invariant_quantity_eq Paper1PL/SemanticDenotation.lean
+
 SDN9
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.DenotationalRoleSystem.realizes_iff_roleOf_eq
+
+Ssot.SemanticDenotation.DenotationalRoleSystem.existsUnique_realizes Paper1PL/SemanticDenotation.lean
+
 SDN10
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.DenotationalRoleSystem.roleOf_surjective
+
+Ssot.SemanticDenotation.DenotationalRoleSystem.realizes_iff_roleOf_eq Paper1PL/SemanticDenotation.lean
+
 SDN11
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.DenotationalRoleSystem.toRoleSystem
+
+Ssot.SemanticDenotation.DenotationalRoleSystem.roleOf_surjective Paper1PL/SemanticDenotation.lean
+
 SDN12
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.DenotationalRoleSystem.exact_iff_complete
+
+Ssot.SemanticDenotation.DenotationalRoleSystem.toRoleSystem Paper1PL/SemanticDenotation.lean
+
 SDN13
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.DenotationalRoleSystem.irredundantExact_iff_isBasis
+
+Ssot.SemanticDenotation.DenotationalRoleSystem.exact_iff_complete Paper1PL/SemanticDenotation.lean
+
 SDN14
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.DenotationalRoleSystem.encodedScopes_eq_intendedScopes_of_exact
+
+Ssot.SemanticDenotation.DenotationalRoleSystem.irredundantExact_iff_isBasis Paper1PL/SemanticDenotation.lean
+
 SDN15
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.DenotationalRoleSystem.encodedScopes_eq_intendedScopes_of_basis
+
+Ssot.SemanticDenotation.DenotationalRoleSystem.encodedScopes_eq_intendedScopes_of_exact Paper1PL/SemanticDenotation.lean
+
 SDN16
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.DenotationalRoleSystem.scopeQuantity_basis_invariant
+
+Ssot.SemanticDenotation.DenotationalRoleSystem.encodedScopes_eq_intendedScopes_of_basis Paper1PL/SemanticDenotation.lean
+
 SDN17
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.DenotationalRoleSystem.scopeQuantity_same_or_changedAnswer
+
+Ssot.SemanticDenotation.DenotationalRoleSystem.scopeQuantity_basis_invariant Paper1PL/SemanticDenotation.lean
+
 SDN18
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.DenotationalRoleSystem.roleOf_eq_iff_declDenote_eq
+
+Ssot.SemanticDenotation.DenotationalRoleSystem.scopeQuantity_same_or_changedAnswer Paper1PL/SemanticDenotation.lean
+
 SDN19
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.DenotationalRoleSystem.coarseRoles_agree_or_semanticRefinementWitness
+
+Ssot.SemanticDenotation.DenotationalRoleSystem.roleOf_eq_iff_declDenote_eq Paper1PL/SemanticDenotation.lean
+
 SDN20
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticDenotation.DenotationalRoleSystem.scopeQuantity_eq_across_bases
+
+Ssot.SemanticDenotation.DenotationalRoleSystem.coarseRoles_agree_or_semanticRefinementWitness Paper1PL/SemanticDenotation.lean
+
 SDN21
-        Paper1PL/SemanticDenotation.lean
-        Ssot.SemanticFactoring.sameDecisionColumn_historyDecision_iff
+
+Ssot.SemanticDenotation.DenotationalRoleSystem.scopeQuantity_eq_across_bases Paper1PL/SemanticDenotation.lean
+
 SEF1
-        Paper1PL/SemanticFactoring.lean
-        Ssot.SemanticFactoring.exactHistoryEncoding_code_eq_implies_sameMaintenanceAnswers
+
+Ssot.SemanticFactoring.sameDecisionColumn_historyDecision_iff Paper1PL/SemanticFactoring.lean
+
 SEF2
-        Paper1PL/SemanticFactoring.lean
-        Ssot.SemanticFactoring.canonicalHistoryCode_eq_iff
+
+Ssot.SemanticFactoring.exactHistoryEncoding_code_eq_implies_sameMaintenanceAnswers Paper1PL/SemanticFactoring.lean
+
 SEF3
-        Paper1PL/SemanticFactoring.lean
-        Ssot.SemanticFactoring.minimalExactHistoryEncoding_code_eq_iff
+
+Ssot.SemanticFactoring.canonicalHistoryCode_eq_iff Paper1PL/SemanticFactoring.lean
+
 SEF4
-        Paper1PL/SemanticFactoring.lean
-        Ssot.SemanticFactoring.sameCompleteDecisionColumn_iff
+
+Ssot.SemanticFactoring.minimalExactHistoryEncoding_code_eq_iff Paper1PL/SemanticFactoring.lean
+
 SEF5
-        Paper1PL/SemanticFactoring.lean
-        Ssot.SemanticFactoring.merge_share_or_separate
+
+Ssot.SemanticFactoring.sameCompleteDecisionColumn_iff Paper1PL/SemanticFactoring.lean
+
 SEF6
-        Paper1PL/SemanticFactoring.lean
+
+Ssot.SemanticFactoring.merge_share_or_separate Paper1PL/SemanticFactoring.lean
+
+SEF7
+
+Ssot.SemanticFactoring.sameImplementation_distinctMeaning_shareFactor_notIdentity Paper1PL/SemanticFactoring.lean
+
+SEF8
+
+Ssot.SemanticFactoring.differentImplementation_requires_separateCodes Paper1PL/SemanticFactoring.lean
+
+SEF9
+
+Ssot.SemanticFactoring.sameImplementationPattern_merge_and_separate_witness Paper1PL/SemanticFactoring.lean
+
+SEF10
+
+Ssot.SemanticFactoring.noImplementationOnlyRule_decidesSemanticIdentity Paper1PL/SemanticFactoring.lean
+
+SEF11
+
+Ssot.SemanticFactoring.semanticEditDistance_le_sharedAnswerError Paper1PL/SemanticFactoring.lean
+
+SEF12
+
+Ssot.SemanticFactoring.semanticEditDistance_is_exact_sharedAnswerFloor Paper1PL/SemanticFactoring.lean
+
+SEF13
+
+Ssot.SemanticFactoring.sharedAnswerError_pos_of_distinct Paper1PL/SemanticFactoring.lean
+
+SEF14
+
+Ssot.SemanticFactoring.oneAsymmetricAnswer_forces_positive_sharedAnswerError Paper1PL/SemanticFactoring.lean
+
+SEF15
+
+Ssot.SemanticFactoring.mergedRepresentation_to_exactDistinct_requires_recode Paper1PL/SemanticFactoring.lean
+
+ID
+
+Lean Handle / Source
+
+SEF16
+
+Ssot.SemanticFactoring.expandSharedParentFactor_eq_commonParentRequirements Paper1PL/SemanticFactoring.lean
+
+SEF17
+
+Ssot.SemanticFactoring.repeatedCommonParentEditCount Paper1PL/SemanticFactoring.lean
+
+SEF18
+
+Ssot.SemanticFactoring.sharedParentFactor_exactSavings Paper1PL/SemanticFactoring.lean
+
+SEF19
+
+Ssot.SemanticFactoring.sharedParentFactor_strict_iff Paper1PL/SemanticFactoring.lean
+
+SEF20
+
+Ssot.SemanticFactoring.oneCommonParent_editCounts Paper1PL/SemanticFactoring.lean
+
+SEF21
+
+Ssot.SemanticFactoring.oneCommonParent_factoring_strictly_reduces_edits Paper1PL/SemanticFactoring.lean
+
+SEF22
+
+Ssot.SemanticFactoring.commonParentFactor_exact_edit_law Paper1PL/SemanticFactoring.lean
+
+SEF23
+
+Ssot.SemanticFactoring.sharedParentFactor_finiteMigrationCrossover Paper1PL/SemanticFactoring.lean
+
+SEF24
+
+Ssot.SemanticFactoring.sameCurrentParents_do_not_decide_sharedFuture Paper1PL/SemanticFactoring.lean
+
+SEF25
+
+Ssot.SemanticFactoring.noExactDecoderThroughEqualStructuralProfile Paper1PL/SemanticFactoring.lean
+
+SIN1
+
+Ssot.ImmediateParentEvolution.strict_scope_containment_forces_owner_ancestor Paper1PL/SignedImmediateParentEvolution.lean
+
+SIN2
+
+Ssot.ImmediateParentEvolution.strict_insertion_signedFree_forces_parent_edge_removal Paper1PL/SignedImmediateParentEvolution.lean
+
+SIN3
+
+Ssot.ImmediateParentEvolution.strict_insertion_forces_repair Paper1PL/SignedImmediateParentEvolution.lean
+
+SIN4
+
+Ssot.ImmediateParentEvolution.strict_insertion_signedFree_forces_parent_edge_removal_of_ nonempty Paper1PL/SignedImmediateParentEvolution.lean
+
+SIN5
+
+Ssot.ImmediateParentEvolution.strict_insertion_forces_repair_of_nonempty Paper1PL/SignedImmediateParentEvolution.lean
+
+SIP1
+
+Ssot.ImmediateParentEvolution.ImmediateSignedSingleParentPolicy.positiveGap_is_forwarded Paper1PL/SignedImmediateParentEvolution.lean
+
+SIP2
+
+Ssot.ImmediateParentEvolution.ImmediateSignedSingleParentPolicy.effectiveBlock_is_blocked Paper1PL/SignedImmediateParentEvolution.lean
+
+SIP3
+
+Ssot.ImmediateParentEvolution.ImmediateSignedSingleParentPolicy.one_le_signedExternalCount Paper1PL/SignedImmediateParentEvolution.lean
+
+SIP4
+
+Ssot.ImmediateParentEvolution.nested_growth_signedFree_endpoints_force_parent_edge_removal Paper1PL/SignedImmediateParentEvolution.lean
+
+SIP5
+
+Ssot.ImmediateParentEvolution.stagedScope_step_retraction_or_signed_external Paper1PL/SignedImmediateParentEvolution.lean
+
+SIP6
+
+Ssot.ImmediateParentEvolution.stagedFrozenWitnessToSignedExternal_injective Paper1PL/SignedImmediateParentEvolution.lean
+
+SIP7
+
+Ssot.ImmediateParentEvolution.stagedScope_recurrent_parent_quadratic_signed_external_lower_ bound Paper1PL/SignedImmediateParentEvolution.lean
+
+SLF1
+
+Ssot.SelfCalls.Completion.requiredExternal_card_le_materialized Paper1PL/SelfCalls.lean
+
+SLF2
+
+Ssot.SelfCalls.canonicalCompletion_materializedSites Paper1PL/SelfCalls.lean
+
+SLF3
+
+Ssot.SelfCalls.subclass_dominates_wrapper_iff Paper1PL/SelfCalls.lean
+
+SLF4
+
+Ssot.SelfCalls.wrapper_not_dominates_subclass Paper1PL/SelfCalls.lean
+
+SLF5
+
+Ssot.SelfCalls.incomparable_of_base_sites_gt_derived_sites Paper1PL/SelfCalls.lean
+
+SLF6
+
+Ssot.SelfCalls.derivedWinner_subclass_strict_witness Paper1PL/SelfCalls.lean
+
+ID
+
+Lean Handle / Source
+
+SLF7
+
+Ssot.SelfCalls.baseWinner_incomparable_witness Paper1PL/SelfCalls.lean
+
+SPN1
+
+INT4 HandleAliases.lean
+
+SPN2
+
+RCN1 HandleAliases.lean
+
+SPN3
+
+SCT5 HandleAliases.lean
+
+SPN4
+
+SCT14 HandleAliases.lean
+
+SPN5
+
+SCT32 HandleAliases.lean
+
+SPN6
+
+NHF63 HandleAliases.lean
+
+SPN7
+
+BLK8 HandleAliases.lean
+
+SPN8
+
+NHF68 HandleAliases.lean
+
+SPN9
+
+BWR48 HandleAliases.lean
+
+SPN10
+
+BWR49 HandleAliases.lean
+
+SPN11
+
+IPE28 HandleAliases.lean
+
+SPN12
+
+SIP7 HandleAliases.lean
+
+SPN13
+
+UND37 HandleAliases.lean
+
+SPN14
+
+NPS9 HandleAliases.lean
+
+SPN15
+
+PJD3 HandleAliases.lean
+
+SPN16
+
+OPT6 HandleAliases.lean
+
+SPN17
+
+SCT35 HandleAliases.lean
+
+SPN18
+
+BWR38 HandleAliases.lean
+
+SPN19
+
+BWR10 HandleAliases.lean
+
+SPN20
+
+NHF45 HandleAliases.lean
+
+SRA1
+
+Ssot.LaminarRepairFPT.laminarAfter_restrictFacts Paper1PL/LaminarRepairFPT.lean
+
+SRA2
+
+Ssot.LaminarRepairFPT.restrictedMinimum_le_filteredRepair Paper1PL/LaminarRepairFPT.lean
+
+TOL1
+
+Ssot.DeclaredTolerance.gap_attained Paper1PL/DeclaredTolerance.lean
+
+TOL2
+
+Ssot.DeclaredTolerance.gap_le_candidate Paper1PL/DeclaredTolerance.lean
+
+TOL3
+
+Ssot.DeclaredTolerance.omitted_card_le_charged_add_tolerated Paper1PL/DeclaredTolerance.lean
+
+TOL4
+
+Ssot.DeclaredTolerance.omission_tolerance_bounds Paper1PL/DeclaredTolerance.lean
+
+TOL5
+
+Ssot.DeclaredTolerance.declared_overreach_within_budget Paper1PL/DeclaredTolerance.lean
+
+TOL6
+
+Ssot.DeclaredTolerance.budget_lower_bound_applies_to_every_declaration Paper1PL/DeclaredTolerance.lean
+
+ID
+
+Lean Handle / Source
+
+TOL7
+
+Ssot.DeclaredTolerance.saving_requires_tolerated_pairs Paper1PL/DeclaredTolerance.lean
+
+TST1
+
+Ssot.FiniteTesting.catchesEveryViolation_iff_missedViolations_empty Paper1PL/FiniteTesting.lean
+
+TST2
+
+Ssot.FiniteTesting.testDeficit_eq_zero_iff_subset Paper1PL/FiniteTesting.lean
+
+TST3
+
+Ssot.FiniteTesting.zeroError_iff_passes_and_catches Paper1PL/FiniteTesting.lean
+
+TST4
+
+Ssot.FiniteTesting.finite_suite_omits Paper1PL/FiniteTesting.lean
+
+TST5
+
+Ssot.FiniteTesting.finite_suite_has_positive_testDeficit Paper1PL/FiniteTesting.lean
+
+TST6
+
+Ssot.FiniteTesting.finite_suite_admits_undetected_violation Paper1PL/FiniteTesting.lean
+
+TST7
+
+Ssot.FiniteTesting.shiftedRequirementClockTrace_all_laminar_iff_nonhalting Paper1PL/FiniteTesting.lean
+
+TST8
+
+Ssot.FiniteTesting.singletonRequirementSuite_complete_iff_nonhalting Paper1PL/FiniteTesting.lean
+
+TST9
+
+Ssot.FiniteTesting.singletonRequirementSuite_completeness_not_re Paper1PL/FiniteTesting.lean
+
+TST10
+
+Ssot.FiniteTesting.singletonRequirementSuite_incompleteness_re Paper1PL/FiniteTesting.lean
+
+UMS1
+
+Ssot.SupplyMaintenanceCharacterization.one_crossing_impossible Paper1PL/SupplyMaintenanceCharacterization.lean
+
+UMS2
+
+Ssot.SupplyMaintenanceCharacterization.no_parent_nonempty_impossible Paper1PL/SupplyMaintenanceCharacterization.lean
+
+UMS3
+
+Ssot.SupplyMaintenanceCharacterization.universal_attainment_iff_multiple Paper1PL/SupplyMaintenanceCharacterization.lean
+
+UMS4
+
+Ssot.SupplyMaintenanceCharacterization.both_supply_rungs_iff Paper1PL/SupplyMaintenanceCharacterization.lean
+
+UMS5
+
+Ssot.SupplyMaintenanceCharacterization.directHistory Paper1PL/SupplyMaintenanceCharacterization.lean
+
+UMS6
+
+Ssot.SupplyMaintenanceCharacterization.separate_supply_histories_jointly_zero Paper1PL/SupplyMaintenanceCharacterization.lean
+
+UND5
+
+AbstractClassSystem.OpenWorld.finiteBarrierWitness_primrec AbstractClassSystem/BarrierComplexity.lean
+
+UND6
+
+AbstractClassSystem.OpenWorld.hasBarrier_re AbstractClassSystem/BarrierComplexity.lean
+
+UND7
+
+AbstractClassSystem.OpenWorld.halting_manyOneReducible_hasBarrier AbstractClassSystem/BarrierComplexity.lean
+
+UND8
+
+AbstractClassSystem.OpenWorld.nonhalting_manyOneReducible_barrierFree AbstractClassSystem/BarrierComplexity.lean
+
+UND9
+
+AbstractClassSystem.OpenWorld.barrierFree_not_re AbstractClassSystem/BarrierComplexity.lean
+
+UND10
+
+AbstractClassSystem.OpenWorld.barrier_effective_classification AbstractClassSystem/BarrierComplexity.lean
+
+UND11
+
+AbstractClassSystem.OpenWorld.HasMultiplicityBarrier AbstractClassSystem/BarrierComplexity.lean
+
+UND12
+
+AbstractClassSystem.OpenWorld.hasMultiplicityBarrier_one_iff AbstractClassSystem/BarrierComplexity.lean
+
+UND13
+
+AbstractClassSystem.OpenWorld.totalBarrierClock_hasMultiplicity_of_halting AbstractClassSystem/BarrierComplexity.lean
+
+UND14
+
+AbstractClassSystem.OpenWorld.haltToTotalBarrier_is_total AbstractClassSystem/BarrierComplexity.lean
+
+UND15
+
+AbstractClassSystem.OpenWorld.halting_iff_transformed_total_hasBarrier AbstractClassSystem/BarrierComplexity.lean
+
+UND16
+
+AbstractClassSystem.OpenWorld.hasBarrier_of_hasMultiplicity AbstractClassSystem/BarrierComplexity.lean
+
+ID
+
+Lean Handle / Source
+
+UND17
+
+AbstractClassSystem.OpenWorld.halting_iff_transformed_total_hasMultiplicity AbstractClassSystem/BarrierComplexity.lean
+
+UND18
+
+AbstractClassSystem.OpenWorld.halting_manyOneReducible_total_hasMultiplicity AbstractClassSystem/BarrierComplexity.lean
+
+UND19
+
+AbstractClassSystem.OpenWorld.MultiplicityBound AbstractClassSystem/BarrierComplexity.lean
+
+UND20
+
+AbstractClassSystem.OpenWorld.nonhalting_manyOneReducible_total_multiplicityBound AbstractClassSystem/BarrierComplexity.lean
+
+UND21
+
+AbstractClassSystem.OpenWorld.multiplicityBound_not_re AbstractClassSystem/BarrierComplexity.lean
+
+UND22
+
+AbstractClassSystem.OpenWorld.totalObserverMultiplicityBound_not_re AbstractClassSystem/BarrierComplexity.lean
+
+UND23
+
+AbstractClassSystem.OpenWorld.finiteClockTrace_eq_id_of_nonhalting AbstractClassSystem/FiniteTraceUndecidability.lean
+
+UND24
+
+AbstractClassSystem.OpenWorld.finiteClockTrace_constant_of_evaln AbstractClassSystem/FiniteTraceUndecidability.lean
+
+UND25
+
+AbstractClassSystem.OpenWorld.halting_iff_finiteClockTrace_hasMultiplicity AbstractClassSystem/FiniteTraceUndecidability.lean
+
+UND26
+
+AbstractClassSystem.OpenWorld.finiteClockTrace_safe_iff_nonhalting AbstractClassSystem/FiniteTraceUndecidability.lean
+
+UND27
+
+AbstractClassSystem.OpenWorld.finiteClockTrace_safety_not_re AbstractClassSystem/FiniteTraceUndecidability.lean
+
+UND28
+
+AbstractClassSystem.OpenWorld.finiteTableMultiplicityBound_decidable AbstractClassSystem/FiniteTraceUndecidability.lean
+
+UND29
+
+AbstractClassSystem.OpenWorld.finiteClockTrace_eq_id_or_constant AbstractClassSystem/FiniteTraceUndecidability.lean
+
+UND30
+
+AbstractClassSystem.OpenWorld.finiteBinaryTrace_safety_not_re AbstractClassSystem/FiniteTraceUndecidability.lean
+
+UND31
+
+Ssot.OpenWorldLaminarity.laminarRequirementTable_laminar Paper1PL/OpenWorldLaminarity.lean
+
+UND32
+
+Ssot.OpenWorldLaminarity.crossingRequirementTable_not_laminar Paper1PL/OpenWorldLaminarity.lean
+
+UND33
+
+Ssot.OpenWorldLaminarity.finiteRequirementTable_laminar_decidable Paper1PL/OpenWorldLaminarity.lean
+
+UND34
+
+Ssot.OpenWorldLaminarity.finiteRequirementClockTrace_eq_laminar_or_crossing Paper1PL/OpenWorldLaminarity.lean
+
+UND35
+
+Ssot.OpenWorldLaminarity.halting_iff_finiteRequirementClockTrace_hasNonlaminar Paper1PL/OpenWorldLaminarity.lean
+
+UND36
+
+Ssot.OpenWorldLaminarity.finiteRequirementClockTrace_all_laminar_iff_nonhalting Paper1PL/OpenWorldLaminarity.lean
+
+UND37
+
+Ssot.OpenWorldLaminarity.finiteRequirementClockTrace_all_laminar_not_re Paper1PL/OpenWorldLaminarity.lean
+
+UND38
+
+Ssot.OpenWorldLaminarity.finiteRequirementClockTrace_snapshot_has_multiParent Paper1PL/OpenWorldLaminarity.lean
+
+UND39
+
+Ssot.OpenWorldLaminarity.sound_restriction_omits_safe_generator Paper1PL/OpenWorldLaminarity.lean
+
+UND40
+
+AbstractClassSystem.OpenWorld.finiteClockTrace_hasMultiplicityBarrier_re AbstractClassSystem/FiniteTraceUndecidability.lean
+
+UND41
+
+Ssot.OpenWorldLaminarity.finiteRequirementClockTrace_hasNonlaminar_re Paper1PL/OpenWorldLaminarity.lean
+
+UND42
+
+AbstractClassSystem.OpenWorld.no_re_certificate_agrees_on_totalObservers Paper1PL/TotalObserverPromise.lean
+
+UND43
+
+AbstractClassSystem.OpenWorld.sound_certifier_omits_safe_totalObserver Paper1PL/TotalObserverPromise.lean
+
+UND44
+
+AbstractClassSystem.OpenWorld.no_re_certificate_agrees_on_transformed_codes Paper1PL/TotalObserverPromise.lean
+
+UND45
+
+AbstractClassSystem.OpenWorld.transformedCode_multiplicityBound_not_re Paper1PL/TotalObserverPromise.lean
+
+ID
+
+Lean Handle / Source
+
+WAL1
+
+Ssot.AssignmentExpressions.assignmentFree_preserves_outer Paper1PL/AssignmentExpressions.lean
+
+WAL2
+
+Ssot.AssignmentExpressions.no_termination_preserving_local_replacement Paper1PL/AssignmentExpressions.lean
+
+WAL3
+
+Ssot.AssignmentExpressions.lambda_binding_reuses_argument Paper1PL/AssignmentExpressions.lean
+
+WAL4
+
+Ssot.AssignmentExpressions.comprehension_binding_reuses_argument Paper1PL/AssignmentExpressions.lean
+
+WAL5
+
+Ssot.AssignmentExpressions.minimum_monotone Paper1PL/AssignmentExpressions.lean
+
+WAL6
+
+Ssot.AssignmentExpressions.no_local_replacement Paper1PL/AssignmentExpressions.lean
+
+WAL7
+
+Ssot.AssignmentExpressions.escaping_binding_observed Paper1PL/AssignmentExpressions.lean
+
+Claim-to-Lean Handle Mapping
+
+This section maps each paper claim to its corresponding Lean formalization. The generated table is checked against the final manuscript labels and cited handle set. The two-state reduction to bipartite edge coloring139 and equality with maximum degree (Kőnig’s theorem)140 are formalized in that form. The proof index contains two alias labels used by other cross-references. The table covers the labeled formal claims, including unnumbered prose claims. Prose rows quote the local annotated passage; reference numbers come from the compiled source documents. Handles support the tagged mathematical claim, not surrounding external observations or recorded executions. Table 30: Claim-to-Lean handle mapping. Manuscript claim
+
+Lean handle
+
+Lemma 2.1: A ban only helps if you can’t learn
+
+OPT13, OPT17-19, OPT23-27
+
+Proposition 3.1: Looks like a duck, but it honks
+
+EVO23-30, EVO41, IDD1-5, IMR1-5, INT3, NHF3-5, NHF11, OWM1, PD1, PJD1
+
+Theorem 3.2: Collisions set the key count
+
+EVO17-18, EVO42-43
+
+Proposition 3.3: If it quacks, it’s in
+
+SCM1-4
+
+Proposition 4.1: Splitting is free
+
+NHF35-41
+
+Proposition 4.2: One parent works only for trees
+
+NHF7, NHF20, NHF44-45, NHF50-51 BWR29, BWR37-39, BWR52, BWR57, SCT46-51
+
+Missing and unwanted supply
+
+BWR42, SCT1-4, SCT20-26, SCT30-34, SCT52-55
+
+Theorem 4.3: Slop you can refactor, slop you can’t Theorem 4.4: Interfaces pay the same tax
+
+CAP2-7, CPL1-4
+
+Theorem 4.5: The gap of two mixins is their smallest region Theorem 4.6: Helpers don’t help
+
+SCT24, SCT27-34
+
+Theorem 4.7: Copy-paste is still slop
+
+BWR58-62, SCT56-59, SDN17-21
+
+Theorem 4.8: Merge, share, or separate
+
+SEF1-25 BWR45-49, RBF3, RLC7-10, SCT3-7, SCT20-26
+
+Proposition 4.9: Somebody has to tell the generator
+
+BWR42, OLC1-5, OLC9, SCT24, SCT34, SCT59
+
+Corollary 4.10: Green tests can’t see the gap Theorem 4.11: Inherit-then-delete is free only if deleting is
+
+PST1-3
+
+AVG1-7
+
+BLK1-10
+
+PST5-7
+
+Manuscript claim
+
+Lean handle
+
+Corollary 4.12: Multiple parents win outright
+
+BWR9-11, MGH9-11, NHF13-14, UMS1-6
+
+Theorem 4.13: 2b − 1 ways to be wrong, one way to be right
+
+BWR19-21, BWR24, BWR29-30, BWR37-38, BWR45-49, SCT23, SCT30-34
+
+Theorem 4.14: Zero gap today, repair tomorrow
+
+BWR50-56, DRP3-4, IPE1-28, IPE33-38, NRH1-6, NRH8-9, OPT3-4, SIN1-5, SIP1-7
+
+Corollary 4.15: A frozen hierarchy falls behind
+
+IPE29-32, LRR1-7, SCT38-39
+
+Proposition 4.16: Batching splits the bill
+
+BWR22-23, BWR28, BWR43-44, BWR50-56, GRI1-4, SCC1-9
+
+Theorem 4.17: You can’t refactor away a name clash
+
+BLK1-10, NHF53-58, NHF64-68
+
+Proposition 4.18: Subclass or wrapper: count the exceptions
+
+SLF1-7
+
+Corollary 4.19: Changing the problem is not beating the bound
+
+NHF35-41, SDN18
+
+Theorem 4.20: YAGNI is undecidable
+
+UND31-38, UND41 RCN4, RCN7, SDN15-17, SDN19-21, SEF2, SEF4
+
+Proposition 4.21: The spec picks the table Proposition 5.1: Deleting requirements can make it worse
+
+DEC7
+
+Theorem 6.1: Liskov substitution cannot see the gap
+
+BAP1-25, INT8-9
+
+Is-a and has-a are not opposites
+
+CND1-7 BWR37-39, BWR45-49, BWR63, IPE23-27, NRH6, OPT3-16, OPT27-34
+
+Corollary 6.2: The workaround is a subscription
+
+CSD1-8, IPE21-28, OPT13, OPT20, SIN1-5
+
+Corollary 6.3: More options never hurt if the old ones stay
+
+Tagged prose (main text, p. 3): The ancestry gap d↓ is the fewest required implementation–class pairs that a sound one-parent hierarchy (inheriting only required code) must leave outside inheritance while keeping independently changing providers distinct. Because one parent forces every class’s providers onto a single ancestor chain, d↓ is zero if and only if required class sets fit a tree, and strictly positive at every IPE21-28, NHF63, OLC1-5, PJD1-4, crossing (§4). Three consequences follow. First, workarounds can pass every test and RCN1-11, SIP1-7 still fail correct maintenance: passing outputs and the inheritance graph alone cannot tell a zero-gap program from a positive-gap one. Second, staying tree-shaped forever cannot be checked automatically. Third, even when every version fits a tree, strict insertions still force one-parent repairs at every update. Tagged prose (main text, p. 3): Lines of code measure syntax length; the ancestry gap counts required facts, which depend on requirements rather than syntax. Price outside work however you like: per fact, per batch, or with bulk discounts. Multiple parents stay strictly cheaper at every crossing if and only if doing any outside work costs more than doing none (Supplement Theorem 4.2; Proposition 4.16). Even with batching, every covered fact still carries a positive share (Corollary 6.2).
+
+ACF1-4
+
+Tagged prose (main text, p. 4): Code or generators must still carry every fact the language refuses to derive. Packing four values into Figure 4’s three function parameters still leaves a fourth binding: either the compiler derives it automatically, or the function body unpacks it by hand. A single-parent cap is the exact same bottleneck for inheritance: pairs that do not fit one ancestor chain are still required. With the hierarchy and generator fixed, telling apart M possible sets of missing required facts takes at least ⌈log2 M ⌉ input bits, regardless of source length (Proposition 4.9).
+
+ARI1
+
+Manuscript claim
+
+Lean handle
+
+Tagged prose (main text, p. 4): The same conservation law governs type identity and interface contracts. Deleting a field from a record can make two separately declared types look identical even though the program must still handle them differently. Two types can safely share a purely structural encoding only if they need identical handling after every supported change; no helper computed from identical fields alone can recover a lost distinction (Section 3). Contracts state guarantees a class must honor without supplying code. Witsenhausen’s zero-error coloring bound sets the identity-key minimum , and tree-shaped class sets govern both interface membership and implementation inheritance (Sections 3–4). Moving left to right in Figure 1 derives more required facts; moving right to left is a language or policy ban.
+
+BWR43, BWR54, CAA7, ENC1, FDC2, NOM1, PD1, RBF1-2, SCT1-4, SCT20-26, SCT30-36
+
+Tagged prose (main text, p. 5): Such a decoder exists if and only if cases that look identical under the encoding always need the same answer (refinement). Grouping cases into the right buckets is not enough. Separating required implementation pairs from forbidden ones still fails if the representation forgets which bucket is supplied and which is excluded (swapping the two labels preserves the partition while inverting the program), so the encoding must preserve each case’s specific answer.
+
+INT1-7
+
+Tagged prose (main text, p. 5): Maintainability is one instance of this encoder–decoder rule. The cases are version–requirement pairs, and the evidence is retained identity keys, ancestry, and routes outside inheritance.
+
+BPI1

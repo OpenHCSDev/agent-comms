@@ -22,6 +22,10 @@ from pathlib import Path
 
 from agent_comms.installer.native_package import OWNER_INSTRUCTIONS, SYSTEM_PROMPT
 from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
+from agent_comms.registry.scoped_rule_deal import default_settings_root_if_present
+from agent_comms.team.dealt_sources import DealtSourceSelection
 from agent_comms.team.prompt_reads import DealtRead, DealtSource, PreparedPrompt, PromptReads
 from agent_comms_hooks.skill import DeckReader
 
@@ -44,24 +48,30 @@ class DealPrompt:
     )
 
     @classmethod
-    def render(cls) -> DealPrompt:
+    def render(cls, selection: DealtSourceSelection | None = None) -> DealPrompt:
         """One read of each dealt file supplies both its section and its digest."""
         sections = [OWNER_INSTRUCTIONS.read_text(encoding="utf-8").strip(), cls.preamble]
         reads = []
-        for path in DeckReader.sources():
+        paths = DeckReader.sources() if selection is None else DeckReader.sources_for(selection)
+        for path in paths:
             raw = path.read_bytes()
             source = DealtSource.of(path)
             reads.append(DealtRead(source, hashlib.sha256(raw).hexdigest()))
-            sections.append(f"## {source.package}/{source.relative}\n\n{raw.decode('utf-8').strip()}")
+            sections.append(f"## {source.label}\n\n{raw.decode('utf-8').strip()}")
         return cls("\n\n".join(sections) + "\n", PromptReads(tuple(reads)))
 
     @classmethod
-    def prepare(cls, path: Path = SYSTEM_PROMPT) -> Path:
+    def prepare(cls, path: Path = SYSTEM_PROMPT,
+                selection: DealtSourceSelection | None = None) -> Path:
         """Publish this deal under its own content name, its manifest beside it, then point
         `path` at it. A launcher resolves `path`, so every session keeps the deal it launched
         with: a later install publishes a new name instead of rewriting the old one, and a file
         that changed since stops matching that session's manifest and is dealt to it again."""
-        prompt = cls.render()
+        if selection is None:
+            root = default_settings_root_if_present()
+            if root is not None:
+                selection = AgentSettings.at(root).resolve(GlobalSettingsScope()).values.rule_gate
+        prompt = cls.render(selection)
         digest = hashlib.sha256(prompt.text.encode("utf-8")).hexdigest()[:16]
         launched = path.with_name(f"{path.stem}-{digest}{path.suffix}")
         cls.publish(PreparedPrompt(launched).manifest, json.dumps(FieldCodec.encode(prompt.reads)))

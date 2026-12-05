@@ -38,6 +38,7 @@ from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.repository_storage import RepositoryStorage
 from agent_comms.projects.storage_floor import StorageFloor
 from agent_comms.projects.work_branches import WorkBranches
+from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_reads import ThreadCheckoutSource
 from agent_comms.registry.thread_storage import CheckoutReuse, StoragePath, StorageRoots
@@ -433,7 +434,14 @@ class StorageRule(
     @classmethod
     def load(cls, root: Path) -> Self:
         path = cls.path_in(root)
-        return FieldCodec.decode(cls, json.loads(path.read_text()) if path.exists() else {})
+        rule = FieldCodec.decode(cls, json.loads(path.read_text()) if path.exists() else {})
+        if root.is_dir():
+            workspace = AgentSettings.at(root).workspace_for()
+            checkout = workspace.resolved_checkout_base(rule.checkout_base)
+            scratch = workspace.resolved_scratch_base(rule.scratch_base)
+            if checkout != rule.checkout_base or scratch != rule.scratch_base:
+                rule = replace(rule, checkout_base=checkout, scratch_base=scratch)
+        return rule
 
     def within(self, root: Path) -> Self:
         """Keep allocation and disposable output inside a verification root, retaining limits."""

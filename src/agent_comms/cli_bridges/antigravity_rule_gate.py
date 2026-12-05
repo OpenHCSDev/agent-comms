@@ -30,6 +30,7 @@ from agent_comms.messaging.sending import Messaging
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.repo import Repo
+from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
     GlobalSettingsScope,
@@ -51,6 +52,7 @@ from agent_comms.team.rule_deal import (
     DealTrigger,
     DealtRuleGate,
     Owed,
+    RuleGateSettings,
     StartedDeal,
     UnstampedCompactionDeal,
 )
@@ -433,13 +435,20 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate):
         except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
             return ""
 
+    def owner_display_name(self) -> str:
+        root = self.rule_settings_root()
+        if root is None:
+            return "owner"
+        return AgentSettings.at(root).workspace_for(self.rule_settings_scope()).resolved_owner_name()
+
     def _owner_prompt_sections(self, prompts: tuple[str, ...]) -> tuple[str, ...]:
         sections: list[str] = []
         if prompts:
+            owner_heading = self.owner_display_name().upper()
             sections.append(
                 "\n\n".join(
                     (
-                        "WHAT TRISTAN ACTUALLY SAID LAST, verbatim, oldest first. Not your summary"
+                        f"WHAT {owner_heading} ACTUALLY SAID LAST, verbatim, oldest first. Not your summary"
                         " of it. Your audit answers each one, and your next action serves them,"
                         " not the summary's next step:",
                         *(f"> {words}" for words in prompts),
@@ -466,8 +475,9 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate):
 
     def _deal_injected(self, trigger: DealTrigger, repos: tuple[Repo, ...]) -> tuple[str, ...]:
         def deliver() -> tuple[str, ...]:
+            settings = RuleGateSettings.capture(self.current())
             chunks, delivery = InjectedDelivery.render(
-                DeckReader.sources(), max_bytes=_MAX_INJECT_BYTES
+                DeckReader.sources_for(settings), max_bytes=_MAX_INJECT_BYTES
             )
             self.active_delivery = delivery
             prompts = self.owner_words()

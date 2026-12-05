@@ -55,7 +55,7 @@ from agent_comms.team.deal_delivery import (
     ReadSpan,
     SystemPromptDelivery,
 )
-from agent_comms.team.dealt_sources import DealtSources
+from agent_comms.team.dealt_sources import DealtSources, DealtSourceSelection
 from agent_comms.team.instruction_deck import DealtCalls
 from agent_comms.team.prompt_reads import DealtRead, DealtSource
 from agent_comms.team.rule_file import RuleFile
@@ -735,7 +735,7 @@ class RefreshDeal(DealTrigger):
 
 
 @dataclass(frozen=True, kw_only=True)
-class RuleGateSettings(ConfigurationRecord):
+class RuleGateSettings(DealtSourceSelection):
     """One session's editable rule policy; read and audit evidence is not configuration."""
 
     mode: Annotated[type[DealMode], RegisteredClassChoices(DealMode),
@@ -812,8 +812,9 @@ class DealRecord(RuleGateSettings, DealPromptRecord):
                     full: Callable[[], Said], kept: Said) -> Said:
         """A session whose role now follows more sources is dealt only those: what it read and
         wrote stays, since its context was never lost."""
+        settings = RuleGateSettings.capture(self)
         deal.publish(replace(self, dealt=tuple(dict.fromkeys(
-            (*self.paths, *(source.resolve() for source in dealt.sources()))
+            (*self.paths, *(source.resolve() for source in dealt.sources_for(settings)))
         ))))
         return kept
 
@@ -1150,10 +1151,14 @@ class RuleDeal(State, DealtCalls):
     def reads(self) -> tuple[DealtRead, ...]:
         if not self.dealt_read.exists():
             return ()
-        return tuple(
-            FieldCodec.decode(DealtRead, FieldCodec.parse(line.encode()))
-            for line in self.dealt_read.read_text(encoding="utf-8").splitlines()
-        )
+        try:
+            return tuple(
+                FieldCodec.decode(DealtRead, FieldCodec.parse(line.encode()))
+                for line in self.dealt_read.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            )
+        except MalformedRecord:
+            return ()
 
     @property
     def audit(self) -> Path:
@@ -1228,8 +1233,14 @@ class RuleDeal(State, DealtCalls):
         """Keep a deal while its sources exist; a retired source requires a fresh deal."""
         return self.stored().while_supplied()
 
+    def opened(self) -> OpenedReads:
+        try:
+            return self.dealt_opened.read()
+        except MalformedRecord:
+            return OpenedReads()
+
     def state(self) -> ToolGateState:
-        return self.current().answer(self, self.dealt_opened.read())
+        return self.current().answer(self, self.opened())
 
     def configure(self, settings: RuleGateSettings) -> None:
         """Change policy without discarding read evidence, the audit, or the current deal."""
@@ -1256,7 +1267,7 @@ class RuleDeal(State, DealtCalls):
         a fresh instance owes a fresh confession, never one carried over from the context it
         lost (plans/GATE-ENGAGEMENT-PLAN.md). A resume deals nothing and keeps both."""
         settings = RuleGateSettings.capture(self.current())
-        paths = tuple(source.resolve() for source in dealt.sources())
+        paths = tuple(source.resolve() for source in dealt.sources_for(settings))
         held = frozenset(DealtSource.of(path) for path in paths)
         self.stem.parent.mkdir(parents=True, exist_ok=True)
         self.calls.unlink(missing_ok=True)
