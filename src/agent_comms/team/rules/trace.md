@@ -22,7 +22,7 @@ type: hard-rule
 > or run `nra query mro TargetActionCommand .` / walk `TargetActionCommand.__subclasses__()` in Python and print the whole table in 1 second
 > mfw I spent half an hour reading strings in files when the compiler and runtime already held the whole graph
 
-**Why:** text search sees characters, not inheritance, MRO precedence, `__init_subclass__` registrations, decorators, cross-module callers, transitive third-party imports, runtime bindings or live state; it floods your context with comments, copies and dead paths while hiding the one parent class that actually owns the method. Tristan, 2026-11-24: "you guys should use the python interpreter to trace code and understand first, fuck searching text, you can make it a new rule with a sharp funny ass greentext too and you can improve the rule over time and sharpen it."
+**Why:** text search sees characters, not inheritance, MRO precedence, `__init_subclass__` registrations, decorators, cross-module callers, transitive third-party imports, runtime bindings or live state; it floods your context with comments, copies and dead paths while hiding the one parent class that actually owns the method. Tristan, 2026-11-24: "use the Python interpreter to trace code and understand first — ditch searching text — make it a new rule with a sharp, hilarious greentext and sharpen it over time."
 
 - **Run `nra query` first for static Python structure (`0.20s` warm, zero runtime import tax).** Before slicing files with `read` or running `git grep` chains on a 600-module repo (especially repos with heavy `torch`/Qt imports), ask NRA's cached static compiler:
   - `nra query mro <Class> [ROOT]` — C3 MRO, every method override owner, MRO dataclass fields, and all subclasses.
