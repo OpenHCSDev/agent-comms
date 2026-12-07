@@ -311,6 +311,13 @@ class TurnProgress(AgentEventConsumer[Comms]):
         await self.transcript_sink.on_tool_end(event)
         await self.sessions.sync_identity(self.session_id)
         await CoordinationWork.run_worker(partial(self.goals.tool_ended, event))
+        if event.ok is True:
+            await CoordinationWork.run_worker(self._sync_published_goal_permission)
+
+    def _sync_published_goal_permission(self) -> None:
+        owner = self.comms.registry.snapshot().threads.get(self.thread_name)
+        if owner is not None and owner.goal.reports_turn(self.turn_lease.reported_turn):
+            self.original.goal_permission.published(owner.goal)
 
     async def transition(self, phase) -> None:
         states = await CoordinationWork.run_worker(partial(

@@ -392,7 +392,7 @@ class OwnedTurn(ProgressTurn):
         if self.original_owner_input:
             permission = OwnerGoalPermission(goal.authority)
         else:
-            permission = goal.active().following_permission()
+            permission = goal.following_permission()
         if self.original_owner_input:
             source_type = OwnerOriginalInput
         elif not self.origins:

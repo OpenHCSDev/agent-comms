@@ -20,7 +20,7 @@ from agent_comms.execution.reported_turn import NoReportedTurn, ReportedTurnStat
 from agent_comms.execution.turn_goal_permission import (
     ContinuationGoalPermission,
     GoalPermission,
-    InactiveGoalPermission,
+    OwnerGoalPermission,
 )
 from agent_comms.nominal.compact_text import CompactText
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -581,7 +581,7 @@ class NoGoal(CompactText, OrphansHolds, NullMember, GoalDeclaration):
     shows_progress: ClassVar[bool] = False
 
     def following_permission(self) -> GoalPermission:
-        return InactiveGoalPermission()
+        return OwnerGoalPermission(self.authority)
 
     @property
     def authority(self) -> NoGoalAuthority:
@@ -678,7 +678,10 @@ class Goal(CompactText, RecordMember, GoalDeclaration):
         return bool(self.progress)
 
     def following_permission(self) -> GoalPermission:
-        return ContinuationGoalPermission(self.id)
+        return self.state.choose_following_permission(
+            active=lambda: ContinuationGoalPermission(self.id),
+            inactive=lambda: OwnerGoalPermission(self.authority),
+        )
 
     @property
     def authority(self) -> GoalAuthority:

@@ -90,6 +90,9 @@ class FollowingInputStarted(InputStarted):
     def captured(self, inputs: InputEventSource, session_id: AcpSessionId) -> StartedInput:
         return inputs.state(session_id).following[self.id]
 
+    def phase_after_acp_inbox(self, phase):
+        return phase.input_started()
+
 
 class InputRefused(AgentEvent):
     @abstractmethod

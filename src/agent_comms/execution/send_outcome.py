@@ -11,8 +11,10 @@ from typing import TYPE_CHECKING
 from agent_comms.nominal.field_codec import InputId
 
 if TYPE_CHECKING:
+    from agent_comms.agent_backend import InputStartListener
+    from agent_comms.execution.agent_event import AgentEvent
     from agent_comms.execution.backend import NativeSession
-    from agent_comms.execution.turn_inbox import TurnInbox, TurnInboxItem
+    from agent_comms.execution.turn_inbox import InputRequest, TurnInbox, TurnInboxItem
     from agent_comms.execution.turn_inputs import InputForwarding
 
 
@@ -28,6 +30,18 @@ class SendOutcome(ABC):
     ) -> Result:
         del on_granted
         return on_denied(self.denial_reason)
+
+    def apply_to_acp(
+        self,
+        request: InputRequest,
+        *,
+        inbox: TurnInbox,
+        steer: Callable[[list[dict[str, object]]], None],
+        input_start: InputStartListener,
+        native_id: InputId,
+    ) -> Iterator[AgentEvent]:
+        del inbox, steer, input_start, native_id
+        return request.acp_refused()
 
     def resume(self, inbox: TurnInbox) -> None:
         pass
@@ -54,6 +68,18 @@ class GrantedSend(SendOutcome):
         del on_denied
         return on_granted()
 
+    def apply_to_acp(
+        self,
+        request: InputRequest,
+        *,
+        inbox: TurnInbox,
+        steer: Callable[[list[dict[str, object]]], None],
+        input_start: InputStartListener,
+        native_id: InputId,
+    ) -> Iterator[AgentEvent]:
+        del inbox
+        return request.acp_granted(steer=steer, input_start=input_start, native_id=native_id)
+
     def resume(self, inbox: TurnInbox) -> None:
         inbox.ready.set()
 
@@ -68,6 +94,18 @@ class GrantedSend(SendOutcome):
 
 
 class HeldSend(SendOutcome):
+    def apply_to_acp(
+        self,
+        request: InputRequest,
+        *,
+        inbox: TurnInbox,
+        steer: Callable[[list[dict[str, object]]], None],
+        input_start: InputStartListener,
+        native_id: InputId,
+    ) -> Iterator[AgentEvent]:
+        del steer, input_start, native_id
+        return request.acp_held(inbox=inbox)
+
     def apply(self, inputs: InputForwarding, session: NativeSession,
               item: TurnInboxItem, write: Callable[[], None]) -> Awaitable[bool]:
         inputs.queue.hold(item)
@@ -76,6 +114,18 @@ class HeldSend(SendOutcome):
 
 class DeferredSend(SendOutcome):
     """Leave an unwritten input with its live acceptance, outside this native turn."""
+
+    def apply_to_acp(
+        self,
+        request: InputRequest,
+        *,
+        inbox: TurnInbox,
+        steer: Callable[[list[dict[str, object]]], None],
+        input_start: InputStartListener,
+        native_id: InputId,
+    ) -> Iterator[AgentEvent]:
+        del inbox, steer, input_start, native_id
+        return request.acp_deferred()
 
     def apply(self, inputs: InputForwarding, session: NativeSession,
               item: TurnInboxItem, write: Callable[[], None]) -> Awaitable[bool]:

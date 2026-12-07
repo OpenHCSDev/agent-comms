@@ -87,12 +87,13 @@ class TurnInboxItem(ABC):
     def apply_to_acp_turn(
         self,
         *,
+        inbox: TurnInbox,
         steer: Callable[[list[dict[str, object]]], None],
         send_boundary: SendBoundary,
         input_start: InputStartListener,
     ) -> Iterator[AgentEvent]:
         """Inject this inbox item into a live ACP turn if it carries a user input."""
-        del steer, send_boundary, input_start
+        del inbox, steer, send_boundary, input_start
         return iter(())
 
 
@@ -152,9 +153,31 @@ class InputRequest(TurnInboxItem):
     def carried_inputs(self) -> tuple[InputId, ...]:
         return (self.input_id,)
 
+    def acp_granted(
+        self,
+        *,
+        steer: Callable[[list[dict[str, object]]], None],
+        input_start: InputStartListener,
+        native_id: InputId,
+    ) -> Iterator[AgentEvent]:
+        input_start.following(self.input_id, native_id, self.content.text)
+        steer(self.content.acp_prompt_blocks())
+        yield events.FollowingInputStarted(id=self.input_id)
+
+    def acp_held(self, *, inbox: TurnInbox) -> Iterator[AgentEvent]:
+        inbox.hold(self)
+        return iter(())
+
+    def acp_deferred(self) -> Iterator[AgentEvent]:
+        return iter(())
+
+    def acp_refused(self) -> Iterator[AgentEvent]:
+        yield events.FollowingInputRefused(id=self.input_id)
+
     def apply_to_acp_turn(
         self,
         *,
+        inbox: TurnInbox,
         steer: Callable[[list[dict[str, object]]], None],
         send_boundary: SendBoundary,
         input_start: InputStartListener,
@@ -163,18 +186,16 @@ class InputRequest(TurnInboxItem):
         with send_boundary.send_following(
             self.input_id, native_id, self.content.text
         ) as outcome:
-            refusal = outcome.run_direct(
-                on_granted=lambda: (
-                    input_start.following(self.input_id, native_id, self.content.text),
-                    "",
-                )[1],
-                on_denied=lambda reason: reason,
+            emitted = tuple(
+                outcome.apply_to_acp(
+                    self,
+                    inbox=inbox,
+                    steer=steer,
+                    input_start=input_start,
+                    native_id=native_id,
+                )
             )
-        if refusal:
-            yield events.FollowingInputRefused(id=self.input_id)
-            return
-        steer(self.content.acp_prompt_blocks())
-        yield events.FollowingInputStarted(id=self.input_id)
+        yield from emitted
 
 
 @dataclass(frozen=True)
