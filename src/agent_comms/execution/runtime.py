@@ -37,6 +37,9 @@ from agent_comms.transport.owner_connection import (
     OwnerConnection,
     OwnerIdentityChangedError,
 )
+from agent_comms.transport.acp_runtime_requests import (
+    PromptRuntimeRequest as _PromptRuntimeRequest,  # noqa: F401 -- register prompt on RuntimeRequest
+)
 from agent_comms.transport.runtime_request import RuntimeRequest
 from agent_comms.transport.runtime_requests import SubscribeRuntimeRequest
 from agent_comms.transport.runtime_server import ClientAnswer
