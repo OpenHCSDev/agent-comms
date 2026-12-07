@@ -6,6 +6,7 @@ from agent_comms.bus_context import BusContext
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.messaging.owner_scoped_read import OwnerScopedRead
 from agent_comms.registry.thread_identity import ThreadIncarnation
+from agent_comms.transport import served_tools
 from agent_comms.transport.request import ToolRequest
 from agent_comms.transport.tool_caller import HumanCaller
 from agent_comms.transport.tool_request import ReadTool
@@ -15,6 +16,10 @@ from agent_comms.ui_model.observation import ObservationServing
 
 class CoreObservationServing(ObservationServing):
     """Core's serving implementation for shared Core reads and owner-scoped reads."""
+
+    @classmethod
+    def warm(cls) -> None:
+        ReadTool.discover_package(served_tools)
 
     @classmethod
     def read_core(cls, operation: ToolRequest, comms: BusContext) -> object:
