@@ -6,7 +6,7 @@ Paper1 §6.5 cites Graham's Blub paradox: unfamiliar capacity mistaken for compl
 
 ## Reflex check, before any new line of code, test, rule or message
 
-1. Which node does the requirement already contain here: a shared provider, a contract, a nominal key, a family, one owner of a value? Grep for its declaration. If it exists, use it and delete your copy.
+1. Which node does the requirement already contain here: a shared provider, a contract, a nominal key, a family, one owner of a value? Ask `nra query` (`mro`, `symbol`, `field`) for its declaration (grep only non-Python files). If it exists, use it and delete your copy.
 2. If it doesn't exist, declare it once, on the class that owns it: a parent, a mixin, an ABC, a nominal type, a family base.
 3. If you are still about to write the line, find it below: the left column is how an unnamed node shows up at a consumer.
 
@@ -24,7 +24,7 @@ Paper1 §6.5 cites Graham's Blub paradox: unfamiliar capacity mistaken for compl
 | the old system kept beside its replacement (the one system) | TIME-1, AGENT-1 | delete-copy |
 | a test hand-writing internal state (the owner the test should call) | AGENT-3, BOUND-2 | declaration |
 
-The pattern IDs are NRA catalog IDs, the same IDs the formal statement in `judge back` uses.
+The pattern IDs are NRA catalog IDs, the same IDs `nra --diff-base origin/main` flags before merge and `judge back` uses in formal statements.
 
 ## 1. Kind dispatch (IMPL-1)
 
