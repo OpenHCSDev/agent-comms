@@ -36,7 +36,7 @@ from agent_comms.messaging.routing import (
     Routing,
     TurnRouting,
 )
-from agent_comms.nominal.compact_text import COMPACT_RENDERER, CompactText
+from agent_comms.nominal.compact_text import CompactText
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     ActivityExclude,
@@ -77,6 +77,13 @@ class TranscriptEvent(CompactText, EventMerge, Dated, DeclaredFamily, affix="Tra
     def sent_reports(self) -> tuple[SentTranscript, ...]:
         """The publication reports this event asks its source to qualify."""
         return ()
+
+    @staticmethod
+    def _compact_excerpt(text: str, limit: int) -> str:
+        clean = " ".join(text.split())
+        if len(clean) <= limit:
+            return clean
+        return f"{clean[:limit].rstrip()}… ({len(clean)}c)"
 
     def started_calls(self) -> tuple[ToolCallId, ...]:
         """The tool rounds this event opens in reading order; most open none."""
@@ -202,6 +209,14 @@ class TextTranscript(TextSizedTranscriptEvent):
     def as_context(self) -> ContextTranscript:
         return ContextTranscript(self.text, timestamp=self.timestamp, position=self.position)
 
+    def _compact_tag(self) -> str:
+        return f"[{self.declared_name}]"
+
+    def compact_text(self) -> str:
+        body = self._compact_excerpt(self.text, TurnDigest.activity_excerpt_characters)
+        tag = self._compact_tag()
+        return f"{tag} {body}" if body else tag
+
     starts_activity = True
 
 
@@ -282,6 +297,9 @@ class IncomingTranscript(TextTranscript):
     @classmethod
     def of(cls, message: Message, *, reader: str) -> IncomingTranscript:
         return cls(message=message.envelope, reader=reader)
+
+    def _compact_tag(self) -> str:
+        return f"[incoming {self.message.sender} -> {self.message.target} #{self.message.seq}]"
 
     @property
     def category(self) -> type[MessageCategory]:
@@ -484,29 +502,6 @@ class ToolTranscript(ModelOutput, SilentTranscript, RecordedTranscript):
     def kind(self) -> type[tool_declaration.ToolAction]:
         return tool_declaration.ToolDeclaration.for_name(self.tool_name).declared_action()
 
-    @staticmethod
-    def _bounded_excerpt(text: str, label: str) -> str:
-        limit = TurnDigest.activity_excerpt_characters
-        if len(text) <= limit:
-            return text
-        return (
-            f"{text[:limit]}… ({len(text)} chars; "
-            f"use comms_turns detail=original for full {label})"
-        )
-
-    def _compact_fields(self) -> dict[str, object]:
-        return {}
-
-    def compact_text(self) -> str:
-        return COMPACT_RENDERER.render({
-            **self.record_tag(),
-            "position": self.position,
-            "timestamp": self.timestamp,
-            "tool_call_id": self.tool_call_id,
-            "tool_name": self.tool_name,
-            **self._compact_fields(),
-        })
-
 
 @dataclass(frozen=True, kw_only=True)
 class ToolStartTranscript(ToolTranscript):
@@ -537,9 +532,9 @@ class ToolStartTranscript(ToolTranscript):
             calls[self.tool_call_id] = OrderCall(
                 self.tool_call_id, self.tool_name, digest, RunningCallState)
 
-    def _compact_fields(self) -> dict[str, object]:
+    def compact_text(self) -> str:
         digest = self.tool.call_digest(self.tool_name, self.raw_input)
-        return {"call": self._bounded_excerpt(digest, "input")}
+        return f"[tool_start] {self._compact_excerpt(digest, TurnDigest.activity_call_characters)}"
 
     def import_to(self, accept: Callable[[ImportedMessage], None]) -> None:
         ImportedInput(f"[Historical tool call: {self.tool_name}]\n"
@@ -576,8 +571,11 @@ class ToolEndTranscript(TextSizedTranscriptEvent, ToolTranscript):
             calls[self.tool_call_id] = replace(
                 calls[self.tool_call_id], state=SucceededCallState if self.ok else FailedCallState)
 
-    def _compact_fields(self) -> dict[str, object]:
-        return {"ok": self.ok, "text": self._bounded_excerpt(self.text, "output")}
+    def compact_text(self) -> str:
+        status = "ok" if self.ok else "FAILED"
+        body = self._compact_excerpt(self.text, TurnDigest.activity_excerpt_characters)
+        head = f"[tool_end {status}] {self.tool_name}"
+        return f"{head}: {body}" if body else head
 
     def import_to(self, accept: Callable[[ImportedMessage], None]) -> None:
         outcome = "" if self.ok else ", failed"
@@ -624,7 +622,7 @@ class FailedCallState(CallState):
 
 
 @dataclass(frozen=True)
-class OrderCall:
+class OrderCall(CompactText):
     tool_call_id: ToolCallId
     tool_name: str
     digest: str
@@ -634,6 +632,15 @@ class OrderCall:
         """This call failed the same way the previous one did."""
         return self.state.repeats_failure(self, previous)
 
+    def compact_text(self) -> str:
+        summary = " ".join(self.digest.split())
+        if not summary.startswith(self.tool_name):
+            summary = f"{self.tool_name} {summary}".strip()
+        limit = TurnDigest.activity_call_characters
+        if len(summary) > limit:
+            summary = f"{summary[:limit].rstrip()}…"
+        return f"[{self.state.declared_name}] {summary}"
+
 
 @dataclass(frozen=True)
 class TurnDigest:
@@ -642,9 +649,20 @@ class TurnDigest:
     turn_id: NativeTurnId
     events: Annotated[tuple[TranscriptEvent, ...], ActivityExclude()]
 
-    activity_excerpt_characters: ClassVar[int] = 600
-    activity_text_limit: ClassVar[int] = 6
-    activity_call_limit: ClassVar[int] = 6
+    activity_excerpt_characters: ClassVar[int] = 200
+    activity_call_characters: ClassVar[int] = 100
+    activity_text_limit: ClassVar[int] = 4
+    activity_call_limit: ClassVar[int] = 5
+
+    def compact_activity(self) -> str:
+        lines = [f"turn {self.turn_id} ({len(self.events)} events):"]
+        for item in self.activity_events:
+            lines.append(f"  {item.compact_text()}")
+        if calls := self.activity_calls:
+            lines.append("  calls:")
+            for call in calls:
+                lines.append(f"  - {call.compact_text()}")
+        return "\n".join(lines)
 
     @projected(view=ActivityExclude, name="events")
     def activity_events(self) -> tuple[TranscriptEvent, ...]:
