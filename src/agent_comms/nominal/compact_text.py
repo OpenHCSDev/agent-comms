@@ -16,7 +16,8 @@ from typing import ClassVar
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms.nominal.field_codec import FieldCodec, NullMember, WireExclude
+from agent_comms.nominal.declared_family import DeclaredFamily
+from agent_comms.nominal.field_codec import FieldCodec, NullMember, WireExclude, WireTransient
 
 _NOISE_KEYS: frozenset[str] = frozenset({"agentCommsKind", "agent_comms_kind"})
 _TRIVIAL_KINDS: frozenset[str] = frozenset({
@@ -80,11 +81,18 @@ class CompactRenderer(MroDispatch):
             return str(record)
         plans = {plan.name: plan for plan in FieldCodec.field_plans(type(record))}
         lines: list[str] = []
+        if isinstance(record, DeclaredFamily):
+            for tag_key, tag_value in record.record_tag().items():
+                if tag_key in _NOISE_KEYS or not tag_value:
+                    continue
+                lines.append(f"{tag_key}: {tag_value}")
         for field in dataclasses.fields(record):
             if field.name in _NOISE_KEYS:
                 continue
             plan = plans.get(field.name)
-            if plan is not None and plan.setting(WireExclude, False):
+            if plan is not None and (
+                plan.setting(WireExclude, False) or plan.setting(WireTransient, False)
+            ):
                 continue
             value = getattr(record, field.name)
             if _is_empty(value):
@@ -133,8 +141,7 @@ class CompactRenderer(MroDispatch):
     def _type(self, value: type) -> str:
         return str(getattr(value, "declared_name", None) or value.__name__)
 
-    @handles(dict)
-    @handles(Mapping)
+    @handles(dict, Mapping)
     def _mapping(self, value: Mapping[object, object]) -> str:
         if _is_trivial_wire_dict(value):
             return ""
@@ -154,9 +161,7 @@ class CompactRenderer(MroDispatch):
                 lines.append(f"{key}: {rendered}")
         return "\n".join(lines)
 
-    @handles(tuple)
-    @handles(list)
-    @handles(Sequence)
+    @handles(tuple, list, Sequence)
     def _sequence(self, value: Sequence[object]) -> str:
         items = [rendered for item in value if not _is_empty(item) and (rendered := self.render(item))]
         if not items:
@@ -169,8 +174,7 @@ class CompactRenderer(MroDispatch):
             return "\n\n".join(items)
         return "\n".join(f"- {item}" for item in items)
 
-    @handles(frozenset)
-    @handles(set)
+    @handles(frozenset, set)
     def _set(self, value: set[object] | frozenset[object]) -> str:
         items = sorted(
             rendered for item in value if not _is_empty(item) and (rendered := self.render(item))

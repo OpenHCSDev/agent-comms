@@ -651,14 +651,23 @@ class CommsProblemCloseTool(WorkArea, CommsTodoTool):
 @dataclass(frozen=True, kw_only=True)
 class CommsTurnsTool(ThreadsArea, ThreadReadTool):
     label = "Read turns"
-    description = ("Read bounded conversation excerpts and tool-call outcomes. "
-                   "Use detail=original for complete recorded events, including raw evidence. "
-                   "Send the returned older window to read the next older page.")
+    description = (
+        "Read a thread's turns newest-first, including any live in-flight turn, with "
+        "labeled events (kind: thinking, assistant, user, incoming, tool_start, tool_end), "
+        "model thought traces, and tool call outcomes (calls_started). "
+        "Default detail=activity returns compact excerpts and recent tool call outcomes "
+        "(events are oldest-first within each turn); use detail=original for full unexcerpted "
+        "events and raw tool outputs. Send the returned older window to read the next older page."
+    )
     window: Annotated[
-        TurnBound, *tool_field("Turn window; send back older for the next page")
+        TurnBound, *tool_field("Turn window (newest-first); send back older for the next page")
     ] = field(default_factory=LastTurns)
     detail: Annotated[
-        type[TurnView], *tool_field("Activity excerpts by default; original returns complete evidence")
+        type[TurnView],
+        *tool_field(
+            "activity (default) returns compact thought/reply excerpts and tool outcomes; "
+            "original returns complete unexcerpted events and raw tool outputs"
+        ),
     ] = ActivityTurnView
 
     def apply(self, comms: BusContext, caller: ToolCaller) -> ThreadTurns:

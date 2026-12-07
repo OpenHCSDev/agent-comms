@@ -34,9 +34,12 @@ class TranscriptPageRead(
 
     label = "Transcript page"
     description = (
-        "Read one bounded page of a thread's transcript with its current draft. "
-        "Send a returned cursor as an earlier_than or later_than position for the "
-        "next page; page_source selects live history or an archive."
+        "Read one bounded chronological (oldest-first) page of a thread's transcript with "
+        "its live in-flight draft, labeled events (kind: thinking, assistant, user, incoming, "
+        "tool_start, tool_end), model thought traces, and tool calls/outcomes. "
+        "Use comms_turns with detail=original for untruncated raw tool outputs. "
+        "Send a returned cursor as earlier_than or later_than for the next page; "
+        "page_source selects live history or an archive."
     )
     position: Annotated[
         PagePosition, *tool_field("latest_page, or earlier_than/later_than a returned cursor")

@@ -22,6 +22,7 @@ from agent_comms.execution.transcript_record_base import RecordsCut
 from agent_comms.execution.turn_bound import TurnBound, TurnsSince
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.nominal.compact_text import COMPACT_RENDERER
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     ActivityExclude,
@@ -85,6 +86,10 @@ class ThreadTurns(ToolResult):
 
     def to_wire(self) -> JsonValue:
         return self.detail.project(self)
+
+    def compact_text(self) -> str:
+        """Render the selected TurnView projection (bounded activity by default, full on original)."""
+        return COMPACT_RENDERER.render(self.to_wire())
 
     def without_tool_results(self, tool_name: str) -> ThreadTurns:
         return replace(
