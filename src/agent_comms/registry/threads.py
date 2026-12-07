@@ -34,6 +34,7 @@ from agent_comms.execution.turn_lease import (
     TurnRecord,
     TurnState,
 )
+from agent_comms.execution.turn_phase import CancellingPhase, TurnPhase
 from agent_comms.messaging.channel_sources import ChannelMemberSource
 from agent_comms.messaging.channel_targets import DeclaredTag, PersonalChannelTarget, Tag
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -1051,9 +1052,13 @@ class Thread(
         was taken in."""
         return replace(self, turn_record=NoTurnRecord(), turn_generation=0)
 
-    def without_turn(self) -> Thread:
+    def without_turn(self, *, phase: TurnPhase = CancellingPhase()) -> Thread:
         """Drop the reference; the registry transaction owns revoking the record."""
-        return replace(self, turn_record=self.turn_record.released())
+        return replace(
+            self,
+            turn_record=self.turn_record.released(),
+            install_resume_due=self.install_resume_due or self.turn_record.interrupted_by(phase),
+        )
 
     def without_process(self) -> Thread:
         """This record in another root: its turn and process stay with the root it came from."""

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from agent_comms.messaging.history_source import HistorySource
+from agent_comms.messaging.message_page import MessagePage
 from agent_comms.messaging.page_traversal import LiveCursor
 from agent_comms.messaging.read_basis import DisplayIdentity
 from agent_comms.messaging.revision_views import BusSourceView
@@ -88,6 +89,15 @@ class ConversationRevision(RecordMember, ConversationObservation, ToolResult):
     def display_changed_before(self, later: ConversationRevision) -> bool:
         return (self.selection != later.selection
                 or later.stores.changed_since(BusSourceView(), self.stores))
+
+
+@dataclass(frozen=True)
+class ConversationSnapshot(ToolResult):
+    """Initial conversation open in one Core read: the captured revision together with its
+    newest bounded display page, avoiding a serial revision->page round trip on open."""
+
+    revision: ConversationRevision
+    page: MessagePage
 
 
 class HistoricalSenders(SubclassUnion, affix="HistoricalSender"):

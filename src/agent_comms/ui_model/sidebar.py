@@ -111,6 +111,9 @@ class ChannelRowModel:
     order: type[ThreadSort]
     listed: bool
     """Shown in the channel lists; a thread's own channel is shown only under its owner."""
+    read_only: bool = False
+    """Whether the channel refuses human messages; carried here so opening a listed channel
+    needs no separate CommsChannelTool round trip."""
 
     @property
     def active(self) -> bool:
@@ -149,6 +152,7 @@ class ChannelRowModel:
             frozenset(view.pinned_members),
             channel.order,
             channel.listed,
+            channel.read_only,
         )
 
 

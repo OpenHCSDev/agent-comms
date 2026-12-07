@@ -100,6 +100,9 @@ class TurnDeclaration(LifecycleCapability, SubclassUnion, affix=""):
     def settled_by(self, state: TurnState) -> bool:
         """Whether an idle publication settles this held turn."""
 
+    def interrupted_by(self, phase: TurnPhase) -> bool:
+        return False
+
 
 @dataclass(frozen=True)
 class NoTurn(NullMember, TurnDeclaration):
@@ -281,6 +284,9 @@ class ActiveTurn(Executing, RecordMember, TurnDeclaration):
 
     def settled_by(self, state: TurnState) -> bool:
         return state.active.matches(self.id) or state.finished.names(self.id)
+
+    def interrupted_by(self, phase: TurnPhase) -> bool:
+        return phase.records_install_resume() and self.phase.keeps_project_resume()
 
     def without_claim(self) -> ActiveTurn:
         return replace(self, claimed_generation=UnrecordedGeneration())
@@ -486,6 +492,9 @@ class TurnRecord(LifecycleCapability, SubclassUnion, affix=""):
     def released(self) -> TurnRecord:
         """What stays once the live reference is dropped."""
         return self
+
+    def interrupted_by(self, phase: TurnPhase) -> bool:
+        return False
 
     def require_generation(self, generation: int) -> None:
         pass
@@ -703,6 +712,9 @@ class StoredTurnRecord(Executing, StoredTurnReference, declared_name=None):
         The registry lock keeps a named turn from being retired while its row is read.
         """
         return self.registry.read_turn(self)
+
+    def interrupted_by(self, phase: TurnPhase) -> bool:
+        return phase.records_install_resume() and self.read().interrupted_by(phase)
 
     def read_held(
         self, original: StoredTurnRecord, rows: Mapping[TurnIdentity, JsonValue],
