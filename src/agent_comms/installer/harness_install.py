@@ -288,10 +288,15 @@ class InstalledHarness(Harness):
         return Path(sys.executable).parent / name
 
     def links(self) -> dict[Path, Path]:
-        skills = Path(str(files(agent_comms) / "skills"))
+        skill_roots = (
+            Path(str(files(agent_comms) / "skills")),
+            Path(str(files("nominal_refactor_advisor") / "skills")),
+        )
         return {
             self.home / self.skills_dir / skill.name: skill
-            for skill in skills.iterdir()
+            for root in skill_roots
+            if root.is_dir()
+            for skill in root.iterdir()
             if skill.is_dir()
         }
 
