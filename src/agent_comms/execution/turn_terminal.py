@@ -13,7 +13,11 @@ from typing import TYPE_CHECKING
 
 from agent_comms.execution.turn_failure import BackendFailed, NoTurnFailure, TurnFailure
 from agent_comms.execution.turn_phase import CancellingPhase, ShutdownPhase, TurnPhase
-from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
+from agent_comms.storage.maintenance_barrier import (
+    MaintenanceBarrier,
+    MaintenanceHolder,
+    NoMaintenanceHolder,
+)
 
 if TYPE_CHECKING:
     from agent_comms.agent_events import Done
@@ -34,6 +38,9 @@ class TurnTerminal(TurnInterruption):
 
     def cancellation_phase(self) -> TurnPhase:
         return CancellingPhase()
+
+    def retirement_holder(self) -> MaintenanceHolder:
+        return MaintenanceHolder.current()
 
     def reported(self, event: Done) -> Done:
         return event
@@ -122,11 +129,17 @@ class OperatorStopped(TurnTerminal):
             permit.stop(store)
 
 
+@dataclass(frozen=True)
 class InstallStopped(OperatorStopped):
     """An install's maintenance stop interrupted a running turn; resume after restart."""
 
+    holder: MaintenanceHolder = NoMaintenanceHolder()
+
     def cancellation_phase(self) -> TurnPhase:
         return ShutdownPhase()
+
+    def retirement_holder(self) -> MaintenanceHolder:
+        return self.holder
 
 
 class OwnerStop(asyncio.Future[TurnTerminal], TurnInterruption):
@@ -146,7 +159,9 @@ class OwnerStop(asyncio.Future[TurnTerminal], TurnInterruption):
     def request(self) -> None:
         if not self.done():
             self.set_result(self.maintenance.read().selected(
-                held=InstallStopped(), granted=OperatorStopped()))
+                held=InstallStopped(MaintenanceHolder.current()),
+                granted=OperatorStopped(),
+            ))
 
     @property
     def terminal(self) -> TurnTerminal:

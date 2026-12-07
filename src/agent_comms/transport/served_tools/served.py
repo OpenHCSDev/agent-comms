@@ -49,15 +49,19 @@ from agent_comms.messaging.channels import Channel, SavedView, ViewPredicate
 from agent_comms.messaging.display_references import ReferenceNames
 from agent_comms.messaging.exporting import WireExportProvenance
 from agent_comms.messaging.historical_views import ChannelHistory, DMHistory
-from agent_comms.messaging.historical_wire import ConversationRevision
+from agent_comms.messaging.historical_wire import (
+    ConversationRevision,
+    ConversationSnapshot,
+    UnobservedConversation,
+)
 from agent_comms.messaging.history_result import HistoryPageResult
 from agent_comms.messaging.message_files import MessageFileContent, MessageFilesRead
-from agent_comms.messaging.message_page import MessagePage
+from agent_comms.messaging.message_page import MessagePage, PageBounds
+from agent_comms.messaging.page_traversal import LatestSequence, LiveCursor, OlderTraversal
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import NoticeRole
 from agent_comms.messaging.notification_evidence import AfterRecipient
 from agent_comms.messaging.notification_reads import LiveNotificationRead
-from agent_comms.messaging.page_traversal import LatestSequence, LiveCursor
 from agent_comms.messaging.published_message import MessagePublished
 from agent_comms.messaging.send_result import (
     CorrectionComplete,
@@ -202,6 +206,7 @@ from agent_comms.transport.tools.sidebar import (
     CommsContextInspectionTool,
     CommsConversationPageTool,
     CommsConversationRevisionTool,
+    CommsConversationSnapshotTool,
     CommsExportWireTool,
     CommsHistoricalThreadsTool,
     CommsImportedSourceTool,
@@ -842,6 +847,13 @@ class ServedCommsThreadTagsTool(ThreadsArea, NativeToolRequest, CommsThreadTagsT
         return ThreadTags(thread.name, tuple(sorted(thread.tags)))
 
 
+def _read_conversation_page(comms: Comms, history, bounds: PageBounds) -> MessagePage:
+    page = history.page(comms.views.presentation, bounds)
+    references = tuple(ref for message in page.messages for ref in message.live_references())
+    files = comms.messaging.files.of(references) if references else ()
+    return replace(page, files=files) if files else page
+
+
 class ServedCommsConversationPageTool(
     ScreensArea, CoreRead[MessagePage], CommsConversationPageTool
 ):
@@ -849,10 +861,22 @@ class ServedCommsConversationPageTool(
 
     def apply(self, comms: Comms, caller: ToolCaller) -> MessagePage:
         history = self.conversation.display_history(comms.views, self.project)
-        page = history.page(comms.views.presentation, self.bounds)
-        references = tuple(ref for message in page.messages for ref in message.live_references())
-        files = comms.messaging.files.of(references) if references else ()
-        return replace(page, files=files) if files else page
+        return _read_conversation_page(comms, history, self.bounds)
+
+
+class ServedCommsConversationSnapshotTool(
+    ScreensArea, CoreRead[ConversationSnapshot], CommsConversationSnapshotTool
+):
+    """Serving CommsConversationSnapshotTool: initial revision and newest page in one read."""
+
+    def apply(self, comms: Comms, caller: ToolCaller) -> ConversationSnapshot:
+        history = self.conversation.display_history(comms.views, self.project)
+        revision = history.revision(
+            comms.views, self.conversation, UnobservedConversation(), worktree=self.project,
+        )
+        bounds = PageBounds(OlderTraversal(LiveCursor(revision.latest_sequence.sequence + 1)), self.limit)
+        page = _read_conversation_page(comms, history, bounds)
+        return ConversationSnapshot(revision, page)
 
 
 class ServedCommsConversationRevisionTool(

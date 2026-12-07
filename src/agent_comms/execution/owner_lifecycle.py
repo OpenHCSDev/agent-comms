@@ -51,6 +51,7 @@ from agent_comms.execution.restart_scope import AllOwners, RestartScope
 from agent_comms.execution.root_host_store import RootHostStore
 from agent_comms.execution.systemd_unit import AgentsSlice
 from agent_comms.execution.thread_launch import ThreadLaunch
+from agent_comms.execution.turn_terminal import InstallStopped, OperatorStopped
 from agent_comms.input_disposition import InputDispositions
 from agent_comms.installer.active_route import resolve_comms_route
 from agent_comms.messaging.channel_targets import ThreadTarget
@@ -422,9 +423,12 @@ class OwnerLifecycle:
                         edit.document.unregister(thread.name)
                 else:
                     owners.append((thread, snapshot.claim_generation(thread.name)))
+            stop_phase = self.maintenance.read().selected(
+                held=InstallStopped(), granted=OperatorStopped(),
+            ).cancellation_phase()
             for thread, generation in owners:
                 snapshot.require_stopping_owner(thread, generation)
-                edit.document.fence_owner(thread.name)
+                edit.document.fence_owner(thread.name, phase=stop_phase)
             edit.commit()
             fenced = edit.original.snapshot
             return tuple((thread, fenced.claim_generation(thread.name)) for thread, _ in owners)

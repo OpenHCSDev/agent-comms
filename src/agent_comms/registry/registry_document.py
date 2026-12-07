@@ -47,6 +47,7 @@ from agent_comms.execution.turn_lease import (
     TurnLeaseFence,
     TurnRecord,
 )
+from agent_comms.execution.turn_phase import CancellingPhase, TurnPhase
 from agent_comms.messaging.channel_targets import ResolvedTarget, SurroundingChannel, TeammatesTag
 from agent_comms.messaging.channels import Channel, ChannelMemberIndex
 from agent_comms.messaging.delivery_recipients import DeliveryRecipients
@@ -1116,18 +1117,20 @@ class RegistryDocument(RegistryPresence[MutableMapping[str, ThreadStatus]]):
         thread = self._withdraw(name, StoppedThreadStatus())
         self.threads[thread.name] = thread.withdrawn()
 
-    def fence_owner(self, name: str) -> None:
+    def fence_owner(self, name: str, *, phase: TurnPhase = CancellingPhase()) -> None:
         """Refuse new work while the host completes the session; the binding stays."""
-        self._withdraw(name, StoppingThreadStatus())
+        self._withdraw(name, StoppingThreadStatus(), phase=phase)
 
-    def _withdraw(self, name: str, status: ThreadStatus) -> Thread:
+    def _withdraw(
+        self, name: str, status: ThreadStatus, *, phase: TurnPhase = CancellingPhase(),
+    ) -> Thread:
         name = self.require(name).name
         self.status(name).require_mutable(name)
         self.status(name).withdraw_owner(self.owners, name)
         thread = self.threads[name]
         self.set_status(name, thread.registered_status(status))
         self.advance_claim(name)
-        self.threads[name] = thread.without_turn()
+        self.threads[name] = thread.without_turn(phase=phase)
         return self.threads[name]
 
     def archive(self, name: str) -> None:
@@ -1319,7 +1322,7 @@ class RegistrySnapshot(
         """The slice a caller reading ``names`` needs: the rows each one's presentation reads,
         beside every shared field. A remote UI opening one thread
         reads this, not the whole document, almost all of which is other threads' rows."""
-        kept = frozenset().union(*(self.read_by(name) for name in names))
+        kept = frozenset().union(*(self.read_by(name) for name in (*names, *self._human.existing())))
         # The snapshot's own fields, sliced; the slice adds only what it was asked for. Plans of
         # type(self) would already hold a slice's ``asked`` when a slice is sliced again.
         fields = [ThreadSlice.of(plan).only(plan.current(self), kept)

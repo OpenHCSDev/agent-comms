@@ -51,6 +51,7 @@ from agent_comms.messaging.historical_wire import (
     AllHistoricalSenders,
     ConversationObservation,
     ConversationRevision,
+    ConversationSnapshot,
     HistoricalSenders,
     HistoricalThread,
     UnobservedConversation,
@@ -274,6 +275,20 @@ class CommsConversationPageTool(ReadRequest[MessagePage]):
     bounds: Annotated[PageBounds, *tool_field("Which page: direction, size; default newest")] = (
         NEWEST_PAGE
     )
+
+
+@dataclass(frozen=True, kw_only=True)
+class CommsConversationSnapshotTool(ReadRequest[ConversationSnapshot]):
+    """Initial conversation read: revision + newest bounded page in a single round trip."""
+
+    label = "Conversation snapshot"
+    description = (
+        "Read a channel or DM's initial revision together with its newest bounded display page "
+        "in one request."
+    )
+    conversation: Annotated[NamedTarget, *tool_field("The channel or the DM's thread")]
+    project: Annotated[Checkout, *tool_field("The project whose human user reads the page")]
+    limit: Annotated[int, *tool_field("Maximum messages in the initial tail page")] = 20
 
 
 @dataclass(frozen=True, kw_only=True)

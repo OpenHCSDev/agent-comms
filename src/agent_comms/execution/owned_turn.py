@@ -531,10 +531,16 @@ class OwnedTurn(ProgressTurn):
         return True
 
     async def run(self) -> None:
-        async with AsyncExitStack() as resources, AsyncExitStack() as permit_cleanup:
-            if not await self.acquire(resources, permit_cleanup):
-                return
-            await self.run_native()
+        with ExitStack() as retirement:
+            async with AsyncExitStack() as resources, AsyncExitStack() as permit_cleanup:
+                try:
+                    if not await self.acquire(resources, permit_cleanup):
+                        return
+                    await self.run_native(retirement)
+                except asyncio.CancelledError:
+                    stop = self.runner.inputs.state(self.session_id).owned().stop.terminal
+                    retirement.enter_context(stop.retirement_holder().selected())
+                    raise
 
     def settle_unbound(self):
         """Read the result of the input owner's exact retirement transaction."""
@@ -547,13 +553,14 @@ class OwnedTurn(ProgressTurn):
         outcome = await self.progress.report_failure(failure, kind)
         outcome.raise_fault(cause)
 
-    async def run_native(self) -> None:
+    async def run_native(self, retirement: ExitStack) -> None:
         try:
             await self.prepare_native()
             await self.stream()
         except asyncio.CancelledError:
-            phase = self.runner.inputs.state(self.session_id).owned().stop.terminal.cancellation_phase()
-            await self.runner.transition_turn(self.session_id, self.turn_lease, phase)
+            stop = self.runner.inputs.state(self.session_id).owned().stop.terminal
+            retirement.enter_context(stop.retirement_holder().selected())
+            await self.runner.transition_turn(self.session_id, self.turn_lease, stop.cancellation_phase())
             await self.backend.abort(self.owner_task)
             await CoordinationWork.run_worker(self.progress.transcript_sink.on_abort)
             state = await CoordinationWork.run_worker(self.settle_unbound)
