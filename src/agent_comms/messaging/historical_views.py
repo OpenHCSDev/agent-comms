@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import cache, partial
 from pathlib import Path
+from typing import Annotated
 
 from agent_comms.coordination.errors import HistoricalSourceChanged
 from agent_comms.errors import UnregisteredThreadError
@@ -30,7 +31,7 @@ from agent_comms.messaging.message_page import (
     MessagePageRequest,
     PageBounds,
 )
-from agent_comms.messaging.page_traversal import OlderTraversal
+from agent_comms.messaging.page_traversal import LiveCursor, OlderTraversal
 from agent_comms.messaging.read_basis import (
     AnonymousViewer,
     ChannelDisplayIdentity,
@@ -53,6 +54,7 @@ from agent_comms.nominal.field_codec import (
     ScratchName,
     SingleFieldValue,
     SubclassUnion,
+    WireOmitDefault,
 )
 from agent_comms.presentation import BusPresentation, WireRevision
 from agent_comms.projects.checkouts import Checkout
@@ -122,7 +124,8 @@ class ConversationObservation(SubclassUnion, affix=""):
 
     @abstractmethod
     def capture(self, stores: WireRevision,
-                read: Callable[[], ConversationRevision]) -> ConversationRevision: ...
+                read: Callable[[], ConversationRevision],
+                latest_sequence: Callable[[], LiveCursor]) -> ConversationRevision: ...
 
     @abstractmethod
     def display_changed_before(self, later: ConversationRevision) -> bool: ...
@@ -136,7 +139,8 @@ class UnobservedConversation(NullMember, ConversationObservation):
         return False
 
     def capture(self, stores: WireRevision,
-                read: Callable[[], ConversationRevision]) -> ConversationRevision:
+                read: Callable[[], ConversationRevision],
+                latest_sequence: Callable[[], LiveCursor]) -> ConversationRevision:
         return read()
 
     def display_changed_before(self, later: ConversationRevision) -> bool:
@@ -150,14 +154,19 @@ class ConversationRevision(RecordMember, ConversationObservation, ToolResult):
 
     stores: WireRevision
     selection: DisplayIdentity
+    latest_sequence: Annotated[LiveCursor | None, WireOmitDefault()] = None
 
     def matches_stores(self, stores: WireRevision) -> bool:
         return self.stores == stores
 
     def capture(self, stores: WireRevision,
-                read: Callable[[], ConversationRevision]) -> ConversationRevision:
-        return (type(self)(stores, self.selection) if stores.selection_reusable_from(self.stores)
-                else read())
+                read: Callable[[], ConversationRevision],
+                latest_sequence: Callable[[], LiveCursor]) -> ConversationRevision:
+        if stores == self.stores and self.latest_sequence is not None:
+            return self
+        if stores.selection_reusable_from(self.stores):
+            return type(self)(stores, self.selection, latest_sequence=latest_sequence())
+        return read()
 
     def display_changed_since(self, earlier: ConversationObservation) -> bool:
         return earlier.display_changed_before(self)
@@ -175,7 +184,10 @@ class ConversationHistoryView(HistoryView):
                  earlier: ConversationObservation,
                  *, worktree: Checkout) -> ConversationRevision:
         return earlier.capture(
-            views.revision(), partial(cls._read_revision, views, target, worktree))
+            views.revision(),
+            partial(cls._read_revision, views, target, worktree),
+            lambda: LiveCursor(views.latest_sequence()),
+        )
 
     @classmethod
     def _read_revision(cls, views: HistoryReadSource, target: NamedTarget,
@@ -190,6 +202,7 @@ class ConversationHistoryView(HistoryView):
                 snapshot.require(viewer.name), target, worktree,
                 FileRevision.capture(views.bus.history.path),
             ),
+            latest_sequence=LiveCursor(views.latest_sequence()),
         )
 
     @classmethod

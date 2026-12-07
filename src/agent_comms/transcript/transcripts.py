@@ -63,6 +63,7 @@ from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.history_source import HistorySource
 from agent_comms.messaging.message_bus import MessageBus
+from agent_comms.messaging.message_files import MessageFile, MessageFiles
 from agent_comms.messaging.message_notification import (
     MessageNotification,
     NotificationWindow,
@@ -81,6 +82,7 @@ from agent_comms.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
     WireName,
+    WireOmitDefault,
     projected,
 )
 from agent_comms.notification_assignment import NotificationAssignmentRead, NotificationSelection
@@ -143,6 +145,7 @@ class TranscriptPage(CapturedSentReports):
     has_newer: bool
     # The read owns this witness; no page exists without its source snapshot.
     snapshot: TranscriptReadIdentity
+    files: Annotated[tuple[MessageFile, ...], WireOmitDefault()] = field(default=(), kw_only=True)
 
     def metadata(self) -> dict[str, object]:
         return {
@@ -550,6 +553,7 @@ class Transcripts(TurnPublicationRecorder):
         self.registry = registry
         self.bus = bus
         self.routes = TranscriptRoutes(root)
+        self.files = MessageFiles(root)
         self.page_reads = 0
 
     def answered_inputs(
@@ -744,14 +748,21 @@ class Transcripts(TurnPublicationRecorder):
         events = page.view.framed(
             events, partial(self._fork_start_events, thread),
             ends_at_fork=position.shows_fork_start(frontier), reaches_start=not has_older)
+        sent_resolutions = source.capture_sent_reports(
+            report for event in events for report in event.sent_reports())
+        file_refs = (
+            *(ref for event in events for ref in event.live_references()),
+            *(ref for resolution in sent_resolutions for ref in resolution.answer.live_references()),
+        )
+        files = self.files.of(file_refs) if file_refs else ()
         return (
             TranscriptPage(
                 events, start, end,
                 has_older,
                 end != frontier,
                 identity,
-                sent_resolutions=source.capture_sent_reports(
-                    report for event in events for report in event.sent_reports()),
+                sent_resolutions=sent_resolutions,
+                files=files,
             ),
             draft,
         )

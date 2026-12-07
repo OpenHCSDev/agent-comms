@@ -110,3 +110,6 @@ class PublishedSentMessage:
     @property
     def reference(self) -> OutgoingMessageReference:
         return OutgoingMessageReference(self.scope, self.message.source)
+
+    def live_references(self) -> tuple[MessageReference, ...]:
+        return self.original.live_references()

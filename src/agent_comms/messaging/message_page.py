@@ -14,6 +14,7 @@ from typing import Annotated, ClassVar
 
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.history_source import HistoricalMessage, HistorySource
+from agent_comms.messaging.message_files import MessageFile
 from agent_comms.messaging.messages import Message, MessageKind
 from agent_comms.messaging.page_traversal import OlderTraversal, PageCursor, PageTraversal
 from agent_comms.messaging.read_basis import (
@@ -45,6 +46,7 @@ class MessagePage(ToolResult):
     selection: SelectedDisplay
     source_pages: tuple[MessagePage, ...] = ()
     history_sources: Annotated[tuple[HistorySource, ...], WireOmitDefault()] = ()
+    files: Annotated[tuple[MessageFile, ...], WireOmitDefault()] = ()
 
     def same_display(self, earlier: MessagePage) -> bool:
         """Read-scope safety compares the original pages, never a client identity copy."""
@@ -61,6 +63,7 @@ class MessagePage(ToolResult):
             latest, messages=tuple(message for page in pages for message in page.messages),
             has_older=pages[0].has_older, has_newer=pages[-1].has_newer,
             source_pages=pages,
+            files=tuple(item for page in pages for item in page.files),
         )
 
     def message_evidence(self) -> tuple[tuple[Message, MessagePage | None], ...]:

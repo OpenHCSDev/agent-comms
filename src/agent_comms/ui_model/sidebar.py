@@ -17,6 +17,7 @@ from agent_comms.messaging.channel_targets import ChannelTarget, PersonalChannel
 from agent_comms.messaging.display_references import (
     ChannelReference,
     ChannelReferenceReader,
+    CurrentDisplayReferences,
     DisplayReference,
     PendingReferences,
     ThreadNames,
@@ -30,7 +31,11 @@ from agent_comms.presentation import CoordinationSnapshot
 from agent_comms.thread_views import ThreadView
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_model import ThreadModel
-from agent_comms.registry.thread_presentation import SessionDisconnected, ThreadPresentationStatus
+from agent_comms.registry.thread_presentation import (
+    SessionDisconnected,
+    ThreadOwnerBinding,
+    ThreadPresentationStatus,
+)
 from agent_comms.registry.thread_status import ActiveThreadPresence
 from agent_comms.registry.threads import ConversationPreparation
 from agent_comms.ui_model.changes import KeyedModel
@@ -240,6 +245,16 @@ class SidebarObservation(ABC):
     @abstractmethod
     def references_for(self, root): ...
 
+    def current_references(
+        self, read: Callable[[], CurrentDisplayReferences]
+    ) -> CurrentDisplayReferences:
+        """Observed display references when already held in memory, else read from Core."""
+        return read()
+
+    def thread_owner_binding(self, name: str) -> ThreadOwnerBinding | None:
+        """Who answers owner reads for `name` when this observation already holds its thread."""
+        return None
+
 
 @dataclass(frozen=True)
 class UnobservedThreadNames(ThreadNames):
@@ -323,6 +338,15 @@ class ObservedSidebar(SidebarObservation):
 
     def references_for(self, root):
         return self.snapshot.references.at(root)
+
+    def current_references(
+        self, read: Callable[[], CurrentDisplayReferences]
+    ) -> CurrentDisplayReferences:
+        return self.snapshot.references
+
+    def thread_owner_binding(self, name: str) -> ThreadOwnerBinding | None:
+        view = self.snapshot.threads.get(name)
+        return None if view is None else view.thread.answering_binding(view.binding)
 
 
 class SidebarModel:
