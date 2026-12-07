@@ -239,6 +239,12 @@ class ReadRequest[Result: ToolResult = ToolResult](ToolRequest[Result], declared
         raise RemoteReadUnavailable(str(error)) from error
 
 
+class ExternalReadRequest[Result: ToolResult = ToolResult](ReadRequest[Result], declared_name=None):
+    """A read-only request performing slow external I/O (such as Tailscale/SSH probing) outside
+    the local bus stores. Preserves full `ReadRequest` semantics while bypassing the single-threaded
+    local `ObservationProcess` and bounded remote read slots so bus views never queue behind it."""
+
+
 class RemoteReadUnavailable(CoordinationReadUnavailable, ConnectionError):
     """A remote read acquired no answer; its transport failure remains its cause."""
 

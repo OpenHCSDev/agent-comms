@@ -16,11 +16,15 @@ from typing import cast
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms.comms import Comms
-from agent_comms.transport.request import CoreAccess, ReadRequest, ToolRequest
+from agent_comms.transport.request import CoreAccess, ExternalReadRequest, ReadRequest, ToolRequest
 from agent_comms.transport.tool_caller import HumanCaller
 from agent_comms.transport.tool_request import ServedRequest
 from agent_comms.transport.tool_result import ToolResult
-from agent_comms.ui_model.observation import CoreReadOperation, ObservationProcess
+from agent_comms.ui_model.observation import (
+    CoreReadOperation,
+    ExternalCoreReadOperation,
+    ObservationProcess,
+)
 
 
 @dataclass(frozen=True)
@@ -29,7 +33,8 @@ class LocalCoreAccess(CoreAccess, MroDispatch):
     caller a remote UI grant composes on the server.
 
     Which requests leave this interpreter is the request's own declaration, as it is for a
-    remote UI: a read goes to the observation child, everything else is applied here.
+    remote UI: store reads and concurrent external reads go to the observation child, and
+    everything else is applied here.
     """
 
     comms: Comms
@@ -37,6 +42,13 @@ class LocalCoreAccess(CoreAccess, MroDispatch):
 
     def call[R: ToolResult](self, request: ToolRequest[R]) -> R:
         return cast(R, type(self).handler_for(type(request))(self, request))
+
+    @handles(ExternalReadRequest)
+    def apply_external_read[R: ToolResult](self, request: ExternalReadRequest[R]) -> R:
+        """External network reads run concurrently inside the observation child so multi-second
+        SSH probes never stall serial SQLite reads and never import server tools into the UI."""
+        return cast(R, self.reads.read_from_thread(
+            ExternalCoreReadOperation(str(self.comms.root), request)))
 
     @handles(ReadRequest)
     def read_in_child[R: ToolResult](self, request: ReadRequest[R]) -> R:

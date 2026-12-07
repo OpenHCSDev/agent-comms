@@ -15,7 +15,7 @@ from agent_comms.execution.child_process import Platform, WorkerStart
 from agent_comms.execution.process_identity import ProcessName
 from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.transport.remote_core import RemoteCoreAccess
-from agent_comms.transport.request import ReadRequest, ToolRequest
+from agent_comms.transport.request import ExternalReadRequest, ReadRequest, ToolRequest
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.observation_wire import EncodedConnection
 
@@ -116,6 +116,12 @@ class ProcessRemoteCoreAccess(RemoteCoreAccess, MroDispatch):
 
     def call[R: ToolResult](self, request: ToolRequest[R]) -> R:
         return cast(R, type(self).handler_for(type(request))(self, request))
+
+    @handles(ExternalReadRequest)
+    def call_external_read[R: ToolResult](self, request: ExternalReadRequest[R]) -> R:
+        """External network reads run on the caller's thread so multi-second tailnet SSH sweeps
+        never occupy the bounded `RemoteReadProcess` read slots needed by conversation views."""
+        return RemoteCoreAccess.call(self, request)
 
     @handles(ReadRequest)
     def read_in_process[R: ToolResult](self, request: ReadRequest[R]) -> R:

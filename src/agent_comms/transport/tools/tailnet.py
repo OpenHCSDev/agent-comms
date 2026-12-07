@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from agent_comms.transport.connector_profile import UiGrantId
-from agent_comms.transport.request import ReadRequest, ToolRequest, tool_field
+from agent_comms.transport.request import ExternalReadRequest, ToolRequest, tool_field
 from agent_comms.transport.tailnet_buses import PeerBus
 from agent_comms.transport.tailnet_profiles import AskedPeer
 from agent_comms.transport.tool_result import ToolResult
@@ -16,7 +16,7 @@ class TailnetBusesRead(ToolResult):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsTailnetBusesTool(ReadRequest[TailnetBusesRead]):
+class CommsTailnetBusesTool(ExternalReadRequest[TailnetBusesRead]):
     label = "Discover buses"
     description = "Discover buses from Tailscale on Core's host, not on the terminal."
 

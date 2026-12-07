@@ -116,6 +116,10 @@ class ObservationServing(
 
     @classmethod
     @abstractmethod
+    def warm(cls) -> None: ...
+
+    @classmethod
+    @abstractmethod
     def read_core(cls, operation: ToolRequest, comms: BusContext) -> object: ...
 
     @classmethod
@@ -376,8 +380,23 @@ class ReadOperation(ReadRequest):
         return UiRead.serving(self.operation).read(comms)
 
 
+class CoreReadEncoding:
+    """Shared wire reply encoding for Core reads answered inside the observation child."""
+
+    request_id: int
+    operation: ToolRequest
+
+    def answered_value(self, value: object) -> ReadOutcome:
+        try:
+            return CoreReadAnswered(self.request_id, FieldCodec.encode(value))
+        except TypeError as error:
+            raise UnencodableReply(
+                f"{type(self.operation).__name__} answered a {type(value).__name__} that does "
+                f"not fit its declared types: {error}") from error
+
+
 @dataclass(frozen=True)
-class CoreReadOperation(ReadRequest):
+class CoreReadOperation(CoreReadEncoding, ReadRequest):
     """A read the UI asks of Core with the caller it already asks as, answered in the child.
 
     ReadOperation beside this one serves the native reads, whose implementations declare
@@ -390,17 +409,42 @@ class CoreReadOperation(ReadRequest):
     def read(self, comms: BusContext) -> object:
         return ObservationServing.active().read_core(self.operation, comms)
 
+
+@dataclass(frozen=True)
+class ConcurrentRead(AwaitedRead, declared_name=None):
+    """A read served concurrently beside serial store reads in the observation child.
+
+    Owner-scoped RPCs and external network reads (such as tailnet SSH probes) run in their
+    own task so slow I/O never stalls fast local SQLite reads or imports server modules into
+    the UI process.
+    """
+
     def answered_value(self, value: object) -> ReadOutcome:
+        return ReadAnswered.of(self.request_id, value)
+
+    async def answer(self, comms: BusContext) -> ReadOutcome:
         try:
-            return CoreReadAnswered(self.request_id, FieldCodec.encode(value))
-        except TypeError as error:
-            raise UnencodableReply(
-                f"{type(self.operation).__name__} answered a {type(value).__name__} that does "
-                f"not fit its declared types: {error}") from error
+            self.require_root(comms)
+            return self.answered_value(await self.ask(comms))
+        except self.refusal_errors as error:
+            return self.refused(error)
+
+    @abstractmethod
+    async def ask(self, comms: BusContext) -> object: ...
 
 
 @dataclass(frozen=True)
-class OwnerRead(AwaitedRead, declared_name=None):
+class ExternalCoreReadOperation(CoreReadEncoding, ConcurrentRead):
+    """An external network read answered off the UI process and beside serial store reads."""
+
+    operation: ToolRequest
+
+    async def ask(self, comms: BusContext) -> object:
+        return await asyncio.to_thread(ObservationServing.active().read_core, self.operation, comms)
+
+
+@dataclass(frozen=True)
+class OwnerRead(ConcurrentRead, declared_name=None):
     """A read scoped to the captured thread incarnation ``owner``.
 
     Served as it arrives, beside store reads; the shared operation owns its
@@ -409,16 +453,6 @@ class OwnerRead(AwaitedRead, declared_name=None):
     """
 
     owner: ThreadIncarnation
-
-    async def answer(self, comms: BusContext) -> ReadOutcome:
-        try:
-            self.require_root(comms)
-            return ReadAnswered.of(self.request_id, await self.ask(comms))
-        except self.refusal_errors as error:
-            return self.refused(error)
-
-    @abstractmethod
-    async def ask(self, comms: BusContext) -> object: ...
 
 
 @dataclass(frozen=True)

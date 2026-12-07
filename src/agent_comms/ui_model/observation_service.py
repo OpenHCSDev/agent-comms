@@ -69,6 +69,7 @@ from agent_comms.team.team_board_selection import TeamBoardSelection
 from agent_comms.team.team_hud import TeamBoardPublicationStore
 from agent_comms.ui_model.observation import (
     CancelRead,
+    ConcurrentRead,
     InterestRequest,
     NoSidebarResult,
     NotificationAnswer,
@@ -79,6 +80,7 @@ from agent_comms.ui_model.observation import (
     ObservationHost,
     ObservationProcess,
     ObservationRequest,
+    ObservationServing,
     ObservationStep,
     Observed,
     ObserveNotifications,
@@ -86,7 +88,6 @@ from agent_comms.ui_model.observation import (
     ObserveTeamHud,
     ObserveThreads,
     ObserveViews,
-    OwnerRead,
     PublishState,
     ReadBusy,
     ReadNotifications,
@@ -875,8 +876,8 @@ class ObservationService(ObservationHost, MroDispatch):
         self.adoption: asyncio.TimerHandle | None = None
         # Store reads the UI awaits, in arrival order, until served or cancelled.
         self.pending: dict[int, ReadRequest] = {}
-        # Owner reads being asked, until answered or cancelled.
-        self.owner_reads: dict[int, asyncio.Future] = {}
+        # Concurrent reads (owner RPCs and external network probes) in flight until answered or cancelled.
+        self.concurrent_reads: dict[int, asyncio.Future] = {}
         self.tasks = asyncio.TaskGroup()
         self.closed = False
 
@@ -926,23 +927,23 @@ class ObservationService(ObservationHost, MroDispatch):
         self.pending[request.request_id] = request
         self.changed.set()
 
-    @handles(OwnerRead)
-    def handle_owner_read(self, request: OwnerRead) -> None:
-        self.owner_reads[request.request_id] = self.tasks.create_task(
-            self.serve_owner_read(request),
+    @handles(ConcurrentRead)
+    def handle_concurrent_read(self, request: ConcurrentRead) -> None:
+        self.concurrent_reads[request.request_id] = self.tasks.create_task(
+            self.serve_concurrent_read(request),
         )
 
     @handles(CancelRead)
     def handle_cancel_read(self, request: CancelRead) -> None:
         self.pending.pop(request.request_id, None)
-        if (asking := self.owner_reads.pop(request.request_id, None)) is not None:
+        if (asking := self.concurrent_reads.pop(request.request_id, None)) is not None:
             asking.cancel()
 
-    async def serve_owner_read(self, request: OwnerRead) -> None:
+    async def serve_concurrent_read(self, request: ConcurrentRead) -> None:
         try:
             answer = await request.answer(self.comms)
         finally:
-            self.owner_reads.pop(request.request_id, None)
+            self.concurrent_reads.pop(request.request_id, None)
         self.send(answer)
 
     def retire(self) -> None:
@@ -951,7 +952,7 @@ class ObservationService(ObservationHost, MroDispatch):
             return
         self.closed = True
         self.interest = self.interest.stop()
-        for asking in tuple(self.owner_reads.values()):
+        for asking in tuple(self.concurrent_reads.values()):
             asking.cancel()
         self.changed.set()
 
@@ -1071,10 +1072,14 @@ class ObservationService(ObservationHost, MroDispatch):
             watching = self.tasks.create_task(self.watch())
             expiring = self.tasks.create_task(self.expire())
             retrying = self.tasks.create_task(self.retry_busy())
+            warmed = False
             try:
                 while not self.closed:
                     await self.changed.wait()
                     await self.pass_once()
+                    if not warmed and not self.closed:
+                        warmed = True
+                        self.tasks.create_task(asyncio.to_thread(_warm_observation_serving))
             finally:
                 self.retire()
                 loop.remove_reader(self.connection.fileno())
@@ -1096,11 +1101,16 @@ OBSERVATION_SERVICE_PROCESS = ProcessName("ac-observation")
 OBSERVATION_PRELOAD_MODULE = f"{__package__}.observation_preload"
 
 
+def _warm_observation_serving() -> None:
+    ObservationServing.active().warm()
+
+
 def warm_observation_forkserver() -> None:
     """Load store declarations, build declared table schemas once, and freeze the heap."""
     LockedStore.load_declarations()
     for table in TypedTable.members_with(TypedTable):
         _ = table.schema_names
+    _warm_observation_serving()
     started()
 
 
