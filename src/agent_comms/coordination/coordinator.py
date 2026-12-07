@@ -144,7 +144,7 @@ class Coordination(
                 await cls.run_worker(partial(watch.failed, opened_wire, outcome))
             else:
                 await cls.run_worker(partial(passes.passed, name))
-            await asyncio.sleep(cls.watch_period)
+            await watch.wait_next(cls.watch_period)
 
     @classmethod
     async def run_async(

@@ -161,6 +161,7 @@ from agent_comms.transport.tools.commands import (
     CommsSetProjectTool,
     CommsSetThreadTitleTool,
     CommsSetViewTool,
+    CommsShadowTool,
     CommsStartTool,
     CommsStopTool,
     CommsSubtaskTool,
@@ -173,6 +174,7 @@ from agent_comms.transport.tools.commands import (
     ModelChanged,
     ProjectSet,
     SendRefusalsRead,
+    ShadowToggled,
     TagList,
     TaskPublished,
     ThreadTags,
@@ -265,6 +267,7 @@ from agent_comms.registry.agent_settings_wire import (
     ThreadSettingsScope,
 )
 from agent_comms.team.rule_deal import RuleGateSettings, UndealtRecord
+from agent_comms.team.shadow_watch import ShadowWatch
 from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.working_memory.working_memory_labels import JevClassifier
 from agent_comms_hooks import ToolRefusedError
@@ -1037,6 +1040,31 @@ class ServedCommsCollaborationsTool(ThreadsArea, ThreadReadTool, CommsCollaborat
             else ()
         )
         return CollaborationList(contacts.explicit, visible, contacts.diagnostics)
+
+
+class ServedCommsShadowTool(ThreadsArea, NativeToolRequest, CommsShadowTool):
+    """Serving CommsShadowTool for both agent threads and human UI callers."""
+
+    def apply(self, comms: Comms, caller: ToolCaller) -> ShadowToggled:
+        watcher = caller.subject(self.watcher)
+        relation = comms.relationships.set_shadow(
+            watcher,
+            self.target,
+            self.enabled,
+            tool_call_threshold=self.tool_call_threshold,
+            redeal_every_seconds=self.redeal_every_seconds,
+        )
+        if relation is not None:
+            ShadowWatch().baseline_pair(comms, relation)
+        active = comms.relationships.shadows(watcher=watcher)
+        resolved_target = relation.target if relation is not None else comms.registry.canonical_name(self.target)
+        return ShadowToggled(
+            watcher=watcher,
+            target=resolved_target,
+            enabled=self.enabled,
+            shadow=relation,
+            active_shadows=active,
+        )
 
 
 class ServedCommsRenameSelfTool(ThreadsArea, ThreadToolRequest, CommsRenameSelfTool):

@@ -42,6 +42,11 @@ class TaskAttachment(
 
     permits_agent_revision = False
     observes_subtask = False
+    allows_automatic_reply = True
+
+    def wake_guidance(self, default: str) -> str:
+        """Delivery guidance shown when this attachment wakes a session."""
+        return default
 
     def require_subtask(self) -> Subtask:
         raise RelationViolationError("Original wire message has no subtask observation")

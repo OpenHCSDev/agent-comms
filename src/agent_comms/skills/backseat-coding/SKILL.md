@@ -9,9 +9,12 @@ The unit drives; you read the road it can't see. Don't edit its worktree or writ
 
 The rules you judge against (slop definition, catalog IDs, voice, live probes over unit tests, no RLHF hedging) live in the `comms-team` skill and its `rules/` files. This skill covers the ride-along.
 
-## 1. Read the trail, not the report
+## 1. Arm the shadow watch, then read the trail (not the report)
 
-Pull the live trail through Core MCP and read-only git (never trust the summary alone):
+Toggle Core's event-driven shadow watch on instead of setting a blind polling timer (it persists in Core's relationship store, shows up in the Comms panel, wakes you on turn end / replies / high-leverage tool calls / N tool calls, re-deals this skill on a recurring cadence, and suppresses auto-replies to Tristan's DM so quiet ticks stay silent):
+- `comms_shadow(target=TARGET, enabled=True)` to start shadowing (and `enabled=False` when done).
+
+On each wake, pull the live trail through Core MCP and read-only git (never trust the summary alone):
 - `comms_turns(thread=TARGET, detail="original", window={"kind": "last_turns", "count": 2})` — raw `[thinking]`, `[assistant]`, tool calls and outputs.
 - `comms_transcript_page(thread=TARGET)` — current in-flight turn, live worktree path, and active persistent goal text.
 - `comms_history(participant=TARGET, peer="user")` — what Tristan actually said vs what the unit reported back.

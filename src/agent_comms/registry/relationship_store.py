@@ -284,6 +284,48 @@ class SortableRelationshipGroup(RelationshipGroup):
 
 
 @dataclass(frozen=True, slots=True)
+class ShadowRelation:
+    """Directed event-driven backseat watch: ``watcher`` shadows ``target``."""
+
+    watcher: str
+    target: str
+    watcher_created: float
+    target_created: float
+    created_at: float
+    tool_call_threshold: int = 8
+    redeal_every_seconds: int = 300
+
+    def __post_init__(self) -> None:
+        if self.tool_call_threshold < 1:
+            raise ValueError("Shadow tool_call_threshold must be at least 1")
+        if self.redeal_every_seconds < 30:
+            raise ValueError("Shadow redeal_every_seconds must be at least 30 seconds")
+
+    @property
+    def watcher_incarnation(self) -> ThreadIncarnation:
+        return RecordedThreadIncarnation(self.watcher, self.watcher_created)
+
+    @property
+    def target_incarnation(self) -> ThreadIncarnation:
+        return RecordedThreadIncarnation(self.target, self.target_created)
+
+    @property
+    def pair_identity(self) -> tuple[ThreadIncarnation, ThreadIncarnation]:
+        return (self.watcher_incarnation, self.target_incarnation)
+
+    def detail(self) -> str:
+        redeal_min = max(1, round(self.redeal_every_seconds / 60))
+        return f"Event-driven backseat watch (tools ≥{self.tool_call_threshold}, skill redeal every {redeal_min}m)"
+
+    def resolved(self, registry: RegistrySnapshot) -> ShadowRelation:
+        return replace(
+            self,
+            watcher=self.watcher_incarnation.resolved(registry).name,
+            target=self.target_incarnation.resolved(registry).name,
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class RelationshipContext:
     registry: RegistrySnapshot
     thread: Thread
@@ -294,6 +336,7 @@ class RelationshipContext:
     goal_contacts: tuple[GoalDerivedContact, ...]
     orders: dict[type[SortableRelationshipGroup], type[ThreadSort]]
     sent: dict[str, float]
+    shadows: tuple[ShadowRelation, ...] = ()
 
     def entry(self, name: str, *, message: Message | None = None,
               detail: str = "") -> RelationshipEntry:
@@ -331,6 +374,7 @@ class RelationshipDocument:
     )
     orders: Annotated[tuple[RelationshipOrder, ...], field_codec.WireRequired()] = ()
     version: Annotated[Literal[2], field_codec.WireRequired()] = 2
+    shadows: Annotated[tuple[ShadowRelation, ...], field_codec.WireOmitDefault()] = ()
 
     def __post_init__(self):
         pairs = [edge.pair_identity for edge in self.collaborations]
@@ -339,6 +383,9 @@ class RelationshipDocument:
         order_keys = [row.identity for row in self.orders]
         if len(order_keys) != len(set(order_keys)):
             raise ValueError("Duplicate relationship sort preferences")
+        shadow_keys = [row.pair_identity for row in self.shadows]
+        if len(shadow_keys) != len(set(shadow_keys)):
+            raise ValueError("Duplicate shadow watch pairs")
 
     def resolved(self, registry: RegistrySnapshot) -> RelationshipDocument:
         # Rename aliases are current domain data; deleted/rebound names stay historical.
@@ -347,6 +394,7 @@ class RelationshipDocument:
             self,
             collaborations=tuple(edge.resolved(registry) for edge in self.collaborations),
             orders=tuple(row.resolved(registry) for row in self.orders),
+            shadows=tuple(row.resolved(registry) for row in self.shadows),
         )
 
 
@@ -376,8 +424,16 @@ class RelationshipStore(
                 if not {edge.owner_incarnation, edge.peer_incarnation} & deleted
             )
             orders = tuple(order for order in document.orders if order.incarnation not in deleted)
-            if (collaborations, orders) == (document.collaborations, document.orders):
+            shadows = tuple(
+                shadow for shadow in document.shadows
+                if not {shadow.watcher_incarnation, shadow.target_incarnation} & deleted
+            )
+            if (collaborations, orders, shadows) == (
+                document.collaborations, document.orders, document.shadows
+            ):
                 return DocumentChange.to(document)
-            return DocumentChange.to(replace(document, collaborations=collaborations, orders=orders))
+            return DocumentChange.to(
+                replace(document, collaborations=collaborations, orders=orders, shadows=shadows)
+            )
 
         self.update(remove)

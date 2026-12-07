@@ -1242,7 +1242,7 @@ class IncomingFrame(ABC):
     @property
     def route(self) -> str:
         """The reply line, under a message whose sender hears each reply (a person)."""
-        if not self.reply_route:
+        if not self.reply_route or not self.message.task.allows_automatic_reply:
             return ''
         return self.message.sender_role.format_reply_route(self)
 

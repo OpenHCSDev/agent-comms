@@ -32,6 +32,7 @@ from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.typed_table import TypedTable
+from agent_comms.ui_model.message_category import MessageCategory, OtherCategory
 
 if TYPE_CHECKING:
     from agent_comms.comms import Comms
@@ -98,6 +99,35 @@ class BackgroundRunNotice(OwnerNotice, declared_name="background_run"):
     """Core tells a thread how a run it started in the background ended. Core watched the run,
     so the thread is not made its own sender: a thread cannot message itself, and the result
     starts or steers a turn like any line of his."""
+
+
+@dataclass(frozen=True)
+class ShadowWakeNotice(OwnerNotice, declared_name="shadow_wake"):
+    """Event-driven wake to a backseat watcher when its shadowed target hits a turn end,
+    reply, or high-leverage tool transition.
+
+    Plain turn text is never auto-sent back to Tristan's DM (`allows_automatic_reply = False`):
+    if the watcher inspects the target and sees nothing to act on, the tick stays completely
+    silent; to steer or escalate, the watcher calls ``comms_send`` explicitly."""
+
+    target: str
+    turn_id: str = ""
+    trigger: str = ""
+    skill_redealt: bool = False
+
+    allows_automatic_reply: ClassVar[bool] = False
+
+    def category(self, spoken: type[MessageCategory]) -> type[MessageCategory]:
+        del spoken
+        return OtherCategory
+
+    def wake_guidance(self, default: str) -> str:
+        del default
+        return (
+            f"shadow watch wake for {self.target}; plain turn text is NOT auto-sent to user — "
+            f"stay silent if nothing needs action, steer via comms_send(to={self.target!r}), "
+            "or escalate via comms_send(to='user') only when needed"
+        )
 
 
 @dataclass(frozen=True)
