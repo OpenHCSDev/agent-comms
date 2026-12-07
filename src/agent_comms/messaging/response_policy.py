@@ -116,11 +116,17 @@ class DirectPolicy(NoChannelRecipients, ResponsePolicy):
         self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES
     ) -> bool:
         del name, aliases
-        return self.starts_turn and message.sender_role.allows_automatic_reply()
+        return (
+            self.starts_turn
+            and message.allows_automatic_reply_task()
+            and message.sender_role.allows_automatic_reply()
+        )
 
     def steered_guidance(
         self, message: ResponseMessageSource, *, aliases: Mapping[str, str] = NO_ALIASES
     ) -> str:
+        if not message.allows_automatic_reply_task():
+            return self.guidance(message, aliases=aliases)
         return message.sender_role.steered_guidance(
             self.guidance(message, aliases=aliases),
             (
@@ -130,7 +136,7 @@ class DirectPolicy(NoChannelRecipients, ResponsePolicy):
         )
 
     def guidance(self, message: ResponseMessageSource, *, aliases: Mapping[str, str] = NO_ALIASES) -> str:
-        return "direct; reply to the sender"
+        return message.task_wake_guidance("direct; reply to the sender")
 
     def context_peer(self, owner: str, sender: str, target: str) -> str | None:
         return target if sender == owner else sender if target == owner else None
@@ -180,8 +186,10 @@ class MentionedPolicy(CollectivePolicy):
     def claims_live_reply_target_for(
         self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES
     ) -> bool:
-        return message.sender_role.allows_automatic_reply() and self.direct_wake_for(
-            message, name, aliases
+        return (
+            message.allows_automatic_reply_task()
+            and message.sender_role.allows_automatic_reply()
+            and self.direct_wake_for(message, name, aliases)
         )
 
     def steered_guidance(

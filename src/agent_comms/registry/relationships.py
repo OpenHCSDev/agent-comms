@@ -41,6 +41,7 @@ from agent_comms.registry.relationship_store import (
     RelationshipEntry,
     RelationshipGroup,
     RelationshipStore,
+    ShadowRelation,
     SortableRelationshipGroup,
 )
 from agent_comms.registry.roster_visibility import RosterVisibility
@@ -141,6 +142,58 @@ class CollaboratingRelationshipGroup(SortableRelationshipGroup):
             available = person is not None and person.thread.incarnation == identity
             entries[identity] = relation.entry(identity, person, available, entries.get(identity))
         return tuple(entries.values())
+
+
+class ShadowingRelationshipGroup(SortableRelationshipGroup):
+    title = "Shadowing"
+    empty_text = "Not shadowing anyone"
+    default_order = LastActivityThreadSort
+
+    @classmethod
+    def supply(cls, context: RelationshipContext) -> tuple[RelationshipEntry, ...]:
+        entries: list[RelationshipEntry] = []
+        for shadow in context.shadows:
+            if shadow.watcher_incarnation != context.thread.incarnation:
+                continue
+            identity = shadow.target_incarnation
+            person = context.people.get(identity.name)
+            available = person is not None and person.thread.incarnation == identity
+            entries.append(RelationshipEntry(
+                identity.name,
+                "thread",
+                person if available else None,
+                timestamp=shadow.created_at,
+                detail=shadow.detail(),
+                available=available,
+                sources=("shadow",),
+            ))
+        return tuple(entries)
+
+
+class ShadowedByRelationshipGroup(SortableRelationshipGroup):
+    title = "Shadowed by"
+    empty_text = "No backseat watchers"
+    default_order = LastActivityThreadSort
+
+    @classmethod
+    def supply(cls, context: RelationshipContext) -> tuple[RelationshipEntry, ...]:
+        entries: list[RelationshipEntry] = []
+        for shadow in context.shadows:
+            if shadow.target_incarnation != context.thread.incarnation:
+                continue
+            identity = shadow.watcher_incarnation
+            person = context.people.get(identity.name)
+            available = person is not None and person.thread.incarnation == identity
+            entries.append(RelationshipEntry(
+                identity.name,
+                "thread",
+                person if available else None,
+                timestamp=shadow.created_at,
+                detail=shadow.detail(),
+                available=available,
+                sources=("shadow",),
+            ))
+        return tuple(entries)
 
 
 @dataclass(frozen=True, slots=True)
@@ -551,6 +604,96 @@ class ThreadRelationships:
         )
         return order
 
+    def shadows(
+        self,
+        *,
+        watcher: str | None = None,
+        target: str | None = None,
+    ) -> tuple[ShadowRelation, ...]:
+        registry = self.views.registry.snapshot()
+        rows = self.store.read().resolved(registry).shadows
+        if watcher is not None:
+            watcher_thread = registry.require(watcher)
+            rows = tuple(row for row in rows if row.watcher_incarnation == watcher_thread.incarnation)
+        if target is not None:
+            target_thread = registry.require(target)
+            rows = tuple(row for row in rows if row.target_incarnation == target_thread.incarnation)
+        return rows
+
+    def set_shadow(
+        self,
+        watcher: str,
+        target: str,
+        enabled: bool,
+        *,
+        tool_call_threshold: int = 8,
+        redeal_every_seconds: int = 300,
+    ) -> ShadowRelation | None:
+        registry = self.views.registry.snapshot()
+        watcher_thread = registry.require(watcher)
+        watcher_thread.role.require_executable(
+            RelationViolationError(f"Thread {watcher!r} is human; shadow watches relate agent threads")
+        )
+        target_name = registry.canonical_name(target)
+        target_thread = registry.require(target_name) if enabled else registry.threads.get(target_name)
+        if enabled:
+            assert target_thread is not None
+            target_thread.role.require_executable(
+                RelationViolationError(f"Thread {target!r} is human; shadow watches relate agent threads")
+            )
+            if watcher_thread.incarnation == target_thread.incarnation:
+                raise ValueError("A thread cannot shadow itself")
+
+        def change(
+            document: RelationshipDocument,
+        ) -> DocumentChange[RelationshipDocument, ShadowRelation | None]:
+            resolved = document.resolved(registry)
+            if not enabled:
+                kept = tuple(
+                    row for row in resolved.shadows
+                    if not (
+                        row.watcher_incarnation == watcher_thread.incarnation
+                        and (
+                            row.target_incarnation == target_thread.incarnation
+                            if target_thread is not None
+                            else row.target == target_name
+                        )
+                    )
+                )
+                return DocumentChange(
+                    document if kept == resolved.shadows else replace(resolved, shadows=kept),
+                    None,
+                )
+            assert target_thread is not None
+            now = time.time()
+            existing = next(
+                (
+                    row for row in resolved.shadows
+                    if row.watcher_incarnation == watcher_thread.incarnation
+                    and row.target_incarnation == target_thread.incarnation
+                ),
+                None,
+            )
+            relation = ShadowRelation(
+                watcher=watcher_thread.name,
+                target=target_thread.name,
+                watcher_created=watcher_thread.incarnation.wire_birth,
+                target_created=target_thread.incarnation.wire_birth,
+                created_at=existing.created_at if existing is not None else now,
+                tool_call_threshold=tool_call_threshold,
+                redeal_every_seconds=redeal_every_seconds,
+            )
+            kept = tuple(
+                row for row in resolved.shadows
+                if row.pair_identity != relation.pair_identity
+            ) + (relation,)
+            return DocumentChange(
+                document if kept == resolved.shadows else replace(resolved, shadows=kept),
+                relation,
+            )
+
+        return self.store.update(change)
+
     def _recent_messages(self) -> tuple[tuple[Message, ...], bool]:
         """Each conversation's newest message in the recent window, on one committed snapshot.
 
@@ -583,6 +726,7 @@ class ThreadRelationships:
             registry, thread, people, messages, delivery, edges, goal_contacts,
             {row.group: row.order for row in state.orders if row.incarnation == thread.incarnation},
             {},
+            state.shadows,
         )
         for order in {
             group.selected_order(context)

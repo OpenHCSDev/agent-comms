@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from abc import abstractmethod
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -25,6 +26,10 @@ class Watch(AsyncWork, WatchPhase, DeclaredFamily):
     def failed(self, opened_wire: Callable[[], AbstractContextManager[Comms]],
                error: Exception) -> None:
         """A service may report its failed pass; ordinary watches need no extra action."""
+
+    async def wait_next(self, default_period: float) -> None:
+        """How long to pause before the next pass; subclasses may wake faster while active."""
+        await asyncio.sleep(default_period)
 
 
 class ConnectorWatch:

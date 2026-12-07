@@ -1213,9 +1213,15 @@ class Message(
         """The exact response destination owned by this opening message."""
         return CommandTarget.named(self.target).reply_target(self.sender)
 
+    def allows_automatic_reply_task(self) -> bool:
+        return self.task.allows_automatic_reply
+
+    def task_wake_guidance(self, default: str) -> str:
+        return self.task.wake_guidance(default)
+
     def automatic_reply_targets(self) -> tuple[str, ...]:
         """An owed answer uses the destination's existing automatic-reply route."""
-        if not self.type.allows_automatic_reply(self):
+        if not self.task.allows_automatic_reply or not self.type.allows_automatic_reply(self):
             return ()
         return CommandTarget.named(self.target).automatic_reply_targets(self.sender)
 

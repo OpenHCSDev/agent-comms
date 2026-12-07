@@ -33,3 +33,9 @@ class ResponseMessageSource(ABC):
     seq: int
     mentions: tuple[ThreadMention, ...]
     sender_role: type[SenderReplyRole]
+
+    def allows_automatic_reply_task(self) -> bool:
+        return True
+
+    def task_wake_guidance(self, default: str) -> str:
+        return default

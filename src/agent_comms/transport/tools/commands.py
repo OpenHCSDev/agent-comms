@@ -45,7 +45,7 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.planning.task_scope import CurrentTaskScopeSelection, TaskScopeSelection
 from agent_comms.presentation import ChannelView
 from agent_comms.projects.work_branches import WorkBranch
-from agent_comms.registry.relationship_store import Collaboration, GoalDerivedContact
+from agent_comms.registry.relationship_store import Collaboration, GoalDerivedContact, ShadowRelation
 from agent_comms.registry.relationships import GoalMentionDiagnostic, RelationshipEdit
 from agent_comms.registry.tag_choice import InheritedTags, TagChoice
 from agent_comms.registry.thread_identity import ThreadIncarnation, ToolName
@@ -103,6 +103,15 @@ class WorkBranchList(ToolResult):
 @dataclass(frozen=True)
 class CollaborationEdited(ToolResult):
     collaboration: Collaboration | None
+
+
+@dataclass(frozen=True)
+class ShadowToggled(ToolResult):
+    watcher: str
+    target: str
+    enabled: bool
+    shadow: ShadowRelation | None = None
+    active_shadows: tuple[ShadowRelation, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -450,6 +459,33 @@ class CommsCollaborationsTool(ThreadReadRequest[CollaborationList]):
     description = (
         "Read contacts and goal-linked collaborators without changing delivery or owners."
     )
+
+
+@dataclass(frozen=True, kw_only=True)
+class CommsShadowTool(ToolRequest[ShadowToggled]):
+    label = "Toggle thread shadow watch"
+    description = (
+        "Enable or disable event-driven backseat shadowing of another agent thread. "
+        "Stored in Core's relationship store and exposed in the Comms panel. While enabled, "
+        "Core wakes the watcher with the target's turn_id and cursor delta on turn end, "
+        "replies, high-leverage transitions (git commit/push/PR, install, compute launch), "
+        "or tool-call thresholds, re-deals backseat-coding/SKILL.md on a recurring cadence, "
+        "and suppresses automatic DM replies so quiet ticks stay silent."
+    )
+    target: Annotated[str, *tool_field("Agent thread name or alias to shadow")]
+    enabled: Annotated[bool, *tool_field("True to enable shadow watch, False to disable")]
+    watcher: Annotated[
+        str | None,
+        *tool_field("Watcher thread name; defaults to the calling thread (required for UI callers)"),
+    ] = None
+    tool_call_threshold: Annotated[
+        int,
+        *tool_field("Wake after this many new tool calls in a single turn (default 8)"),
+    ] = 8
+    redeal_every_seconds: Annotated[
+        int,
+        *tool_field("Re-deal backseat-coding/SKILL.md into shadow wakes every N seconds (default 300)"),
+    ] = 300
 
 
 @dataclass(frozen=True, kw_only=True)

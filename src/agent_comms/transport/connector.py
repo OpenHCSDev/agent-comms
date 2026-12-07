@@ -96,6 +96,7 @@ from agent_comms.projects.closed_pull_requests import ClosedPullRequestWatch
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.service_sender import ServiceSender
 from agent_comms.storage.locked_store import DocumentChange
+from agent_comms.team.shadow_watch import ShadowWatch
 from agent_comms.team.standing import UnownedOrderWatch
 from agent_comms.transport.connector_caller import (
     CALLER,
