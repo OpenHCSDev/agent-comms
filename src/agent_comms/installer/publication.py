@@ -37,8 +37,10 @@ class RuntimePublication:
         if not Path(agent_comms.__file__).resolve().is_relative_to(binary.parent):
             raise ValueError("Editable Core cannot publish a runtime; build the selected source")
         RecordedResolution.at(binary.parent)
-        packages = tuple(
-            member.distribution for member in RuntimePackage.members_with(ConsoleScriptPackage))
+        packages = (
+            *(member.distribution for member in RuntimePackage.members_with(ConsoleScriptPackage)),
+            "nominal-refactor-advisor",
+        )
         links = {
             Harness.commands(Path.home()) / entry.name: binary / entry.name
             for package in packages
