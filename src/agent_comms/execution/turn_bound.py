@@ -53,7 +53,7 @@ class TurnBound(DeclaredFamily):
 
 @dataclass(frozen=True)
 class LastTurns(TurnBound):
-    count: int = 5
+    count: int = 2
 
     def __post_init__(self) -> None:
         if self.count < 1:

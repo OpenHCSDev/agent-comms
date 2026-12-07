@@ -60,9 +60,13 @@ class TurnView(DeclaredFamily, affix="TurnView"):
     @abstractmethod
     def project(cls, answer: ThreadTurns) -> JsonValue: ...
 
+    @classmethod
+    @abstractmethod
+    def render_compact(cls, answer: ThreadTurns) -> str: ...
+
 
 class ActivityTurnView(TurnView):
-    turn_limit: ClassVar[int] = 5
+    turn_limit: ClassVar[int] = 3
 
     @classmethod
     def project(cls, answer: ThreadTurns) -> JsonValue:
@@ -70,11 +74,28 @@ class ActivityTurnView(TurnView):
         page = replace(answer, turns=selected, older=answer.older.older(selected))
         return FieldCodec.project(page, ActivityExclude)
 
+    @classmethod
+    def render_compact(cls, answer: ThreadTurns) -> str:
+        selected = answer.turns[:cls.turn_limit]
+        older = answer.older.older(selected)
+        parts = [
+            f"thread: {answer.thread.name} (detail=activity, {len(selected)} turns; "
+            f"pass detail=original for full text/tool output)"
+        ]
+        parts.extend(turn.compact_activity() for turn in selected)
+        if older_text := COMPACT_RENDERER.render(older):
+            parts.append("older:\n" + "\n".join(f"  {line}" for line in older_text.splitlines()))
+        return "\n\n".join(parts)
+
 
 class OriginalTurnView(TurnView):
     @classmethod
     def project(cls, answer: ThreadTurns) -> JsonValue:
         return FieldCodec.encode(answer)
+
+    @classmethod
+    def render_compact(cls, answer: ThreadTurns) -> str:
+        return COMPACT_RENDERER.render(cls.project(answer))
 
 
 @dataclass(frozen=True)
@@ -89,7 +110,7 @@ class ThreadTurns(ToolResult):
 
     def compact_text(self) -> str:
         """Render the selected TurnView projection (bounded activity by default, full on original)."""
-        return COMPACT_RENDERER.render(self.to_wire())
+        return self.detail.render_compact(self)
 
     def without_tool_results(self, tool_name: str) -> ThreadTurns:
         return replace(
