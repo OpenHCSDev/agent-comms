@@ -19,6 +19,7 @@ from agent_comms.execution.publication_measurements import PublicationMeasuremen
 from agent_comms.execution.request_diagnostics import record_request_progress
 from agent_comms.execution.runtime_observations import AgentEventConsumer, NativeMetadataObservation
 from agent_comms.execution.selected.triage import SelectedTriage
+from agent_comms.execution.reported_turn import ReportedTurn
 from agent_comms.execution.turn_failure import ModelRequestFailed, NoTurnFailure, TurnFailure
 from agent_comms.execution.turn_lease import TurnState
 from agent_comms.execution.turn_phase import NativePhaseChanged, PublishingPhase
@@ -316,7 +317,7 @@ class TurnProgress(AgentEventConsumer[Comms]):
 
     def _sync_published_goal_permission(self) -> None:
         owner = self.comms.registry.snapshot().threads.get(self.thread_name)
-        if owner is not None and owner.goal.reports_turn(self.turn_lease.reported_turn):
+        if owner is not None and owner.goal.reports_turn(ReportedTurn(self.turn_lease.turn_id)):
             self.original.goal_permission.published(owner.goal)
 
     async def transition(self, phase) -> None:

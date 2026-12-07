@@ -532,6 +532,10 @@ class GoalDeclaration(
     def active(self) -> GoalDeclaration:
         return self
 
+    def reports_turn(self, turn: ReportedTurnState) -> bool:
+        del turn
+        return False
+
     def accepts_observation(self, goal_id: GoalId, minimum_revision: int) -> bool:
         return False
 
