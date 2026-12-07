@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import ClassVar
 
@@ -105,6 +106,15 @@ class GoalState(DeclaredFamily, LifecycleState, affix="Goal"):
         """A running turn keeps its authority only while the state it was granted stands."""
         return self == captured
 
+    def choose_following_permission[Permission](
+        self,
+        *,
+        active: Callable[[], Permission],
+        inactive: Callable[[], Permission],
+    ) -> Permission:
+        del active
+        return inactive()
+
     def held_stop(self, text: str) -> tuple[str, ...]:
         """Why the owner's session may not end its turn yet: only an active goal holds it."""
         return ()
@@ -161,6 +171,15 @@ class ActiveGoal(Active, OpenGoal, FromOpenGoal):
 
     def continues_unassigned_turn(self) -> bool:
         return True
+
+    def choose_following_permission[Permission](
+        self,
+        *,
+        active: Callable[[], Permission],
+        inactive: Callable[[], Permission],
+    ) -> Permission:
+        del inactive
+        return active()
 
     def held_stop(self, text: str) -> tuple[str, ...]:
         return (f"Your goal is still active: {text}\n"

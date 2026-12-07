@@ -383,12 +383,13 @@ class AntigravityAcpBackend(
                             last_activity = loop.time()
                             item = inbox_task.result()
                             for event in item.apply_to_acp_turn(
+                                inbox=delivery.inbox,
                                 steer=live.steer,
                                 send_boundary=delivery.send_boundary,
                                 input_start=delivery.input_start,
                             ):
+                                state.phase = event.phase_after_acp_inbox(state.phase)
                                 yield event
-                            state.phase = state.phase.input_started()
                             if state.phase != last_phase:
                                 last_phase = state.phase
                                 yield NativePhaseChanged(

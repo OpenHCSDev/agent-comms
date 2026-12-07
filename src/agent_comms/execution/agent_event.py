@@ -9,3 +9,6 @@ class AgentEvent:
 
     def retain_terminal(self, turn) -> None:
         pass
+
+    def phase_after_acp_inbox[Phase](self, phase: Phase) -> Phase:
+        return phase

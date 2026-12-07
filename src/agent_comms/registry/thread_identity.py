@@ -16,6 +16,7 @@ from agent_comms.messaging.response_policy import (
     CollectivePolicy,
     InformationalPolicy,
     ResponsePolicy,
+    TriagePolicy,
 )
 from agent_comms.nominal.class_fact import ClassFact
 from agent_comms.nominal.compact_text import CompactText
@@ -801,6 +802,10 @@ class AutomatedThreadRole(ThreadRole):
 
 class AgentThreadRole(AutomatedThreadRole):
     origin_label = "external agent"
+
+    @classmethod
+    def channel_policy(cls) -> ResponsePolicy:
+        return TriagePolicy.instance()
 
     @classmethod
     def require_executable(cls, refusal: Exception) -> None:

@@ -150,6 +150,21 @@ class CollectivePolicy(ResponsePolicy):
         )
 
 
+class TriagePolicy(CollectivePolicy):
+    """An unmentioned colleague post in a channel: wakes members to triage without owing an answer."""
+
+    def required_responders(
+        self, message: ResponseMessageSource, audience: Sequence[str], *, aliases: Mapping[str, str] = NO_ALIASES
+    ) -> tuple[str, ...]:
+        del message, audience, aliases
+        return ()
+
+    def direct_wake_for(
+        self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES
+    ) -> bool:
+        return self.starts_turn_for(message, name, aliases)
+
+
 class MentionedPolicy(CollectivePolicy):
     def claims_live_reply_target_for(
         self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES

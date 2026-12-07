@@ -533,6 +533,7 @@ def required_block_reason(reason: str | None) -> str:
 @dataclass(frozen=True, kw_only=True)
 class RetryGoalAction(
     ActivatingGoalAction,
+    GoalReportAction,
     ModelInvocable,
     OwnerInvocable,
     RuntimeInvocable,
