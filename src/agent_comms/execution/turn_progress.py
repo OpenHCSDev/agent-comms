@@ -111,19 +111,36 @@ class TurnProgress(AgentEventConsumer[Comms]):
         return self.original.origins
 
     @property
-    def active_reply_targets(self) -> tuple[str, ...]:
-        """Initial turn reply targets plus directly addressed messages steered into this turn."""
-        return tuple(dict.fromkeys((
-            *self.turn.reply_targets,
+    def _live_reply_origins(self) -> tuple[Message, ...]:
+        """Initial turn origins plus steered origins whose policy claims a live reply route."""
+        return (
+            *self.origins,
             *(
-                origin.exact_reply_target
+                origin
                 for origin in self.delivered_origins.values()
                 if origin.sender != self.thread_name
                 and origin.role.response_policy(origin).claims_live_reply_target_for(
                     origin, self.thread_name
                 )
             ),
+        )
+
+    @property
+    def active_reply_targets(self) -> tuple[str, ...]:
+        """Initial turn reply targets plus directly addressed human messages steered into this turn."""
+        return tuple(dict.fromkeys((
+            *self.turn.reply_targets,
+            *(origin.exact_reply_target for origin in self._live_reply_origins),
         )))
+
+    @property
+    def progress_reply_targets(self) -> tuple[str, ...]:
+        """Reply targets whose sender role hears intermediate progress (humans, never agent peers)."""
+        return tuple(dict.fromkeys(
+            origin.exact_reply_target
+            for origin in self._live_reply_origins
+            if origin.sender_role.hears_each_reply()
+        ))
 
     @handles(ContextObserved)
     async def observe_context(self, event):
@@ -178,8 +195,8 @@ class TurnProgress(AgentEventConsumer[Comms]):
             for text in result.notices:
                 await self.consume(events.Notice(text=text))
 
-    def _publishable_reply_targets(self, text: str) -> tuple[str, ...]:
-        targets = self.active_reply_targets
+    @staticmethod
+    def _filter_publishable_targets(targets: tuple[str, ...], text: str) -> tuple[str, ...]:
         if SelectedTriage.suppresses_channel_reply(text):
             return tuple(
                 kept
@@ -187,6 +204,12 @@ class TurnProgress(AgentEventConsumer[Comms]):
                 for kept in CommandTarget.named(target).keep_on_ignore(target)
             )
         return targets
+
+    def _publishable_reply_targets(self, text: str) -> tuple[str, ...]:
+        return self._filter_publishable_targets(self.active_reply_targets, text)
+
+    def _publishable_progress_targets(self, text: str) -> tuple[str, ...]:
+        return self._filter_publishable_targets(self.progress_reply_targets, text)
 
     def _is_suppressed_channel_ignore(self, text: str) -> bool:
         """True when text is a channel triage IGNORE suppressed from every active reply target."""
@@ -206,9 +229,9 @@ class TurnProgress(AgentEventConsumer[Comms]):
             return ()
         if self.active_reply_targets:
             if progress and "".join(self.reply_parts) == progress:
-                # Committed assistant text before tool work or steer handling. Channel
-                # targets keep ConversationRole so @mentions wake peers and receipts resolve;
-                # DMs keep NoticeRole so intermediate lines never wake a peer mid-turn.
+                # Committed assistant text before tool work or steer handling. Only sender
+                # roles that hear each reply (humans) receive intermediate progress; agent
+                # peers receive only the turn's final answer.
                 results = tuple(self.comms.messaging.send(
                     self.thread_name,
                     target,
@@ -216,7 +239,7 @@ class TurnProgress(AgentEventConsumer[Comms]):
                     role=CommandTarget.named(target).progress_reply_role(
                         conversation=ConversationRole(), notice=NoticeRole(),
                     ),
-                ) for target in self._publishable_reply_targets(progress))
+                ) for target in self._publishable_progress_targets(progress))
                 self.reply_parts.clear()
         if progress:
             self.transcript_sink.on_committed_progress(
