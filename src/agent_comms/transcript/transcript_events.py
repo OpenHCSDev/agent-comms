@@ -36,6 +36,7 @@ from agent_comms.messaging.routing import (
     Routing,
     TurnRouting,
 )
+from agent_comms.nominal.compact_text import COMPACT_RENDERER, CompactText
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     ActivityExclude,
@@ -63,7 +64,7 @@ from agent_comms.ui_model.message_category import (
 
 
 @dataclass(frozen=True, kw_only=True)
-class TranscriptEvent(EventMerge, Dated, DeclaredFamily, affix="Transcript"):
+class TranscriptEvent(CompactText, EventMerge, Dated, DeclaredFamily, affix="Transcript"):
     category: ClassVar[type[MessageCategory]]
     position: int | NativeItemId
     timestamp: float
@@ -458,6 +459,9 @@ class ThinkingTranscript(ModelOutput, SilentTranscript, LiveTextTranscript):
     def starts_activity(self) -> bool:
         return bool(self.text.strip())
 
+    def activity_items(self) -> tuple[TranscriptEvent, ...]:
+        return (self,) if self.starts_activity else ()
+
 
 class ContextTranscript(SilentTranscript, NativeTextTranscript):
     category = InboundCategory
@@ -479,6 +483,29 @@ class ToolTranscript(ModelOutput, SilentTranscript, RecordedTranscript):
     @property
     def kind(self) -> type[tool_declaration.ToolAction]:
         return tool_declaration.ToolDeclaration.for_name(self.tool_name).declared_action()
+
+    @staticmethod
+    def _bounded_excerpt(text: str, label: str) -> str:
+        limit = TurnDigest.activity_excerpt_characters
+        if len(text) <= limit:
+            return text
+        return (
+            f"{text[:limit]}… ({len(text)} chars; "
+            f"use comms_turns detail=original for full {label})"
+        )
+
+    def _compact_fields(self) -> dict[str, object]:
+        return {}
+
+    def compact_text(self) -> str:
+        return COMPACT_RENDERER.render({
+            **self.record_tag(),
+            "position": self.position,
+            "timestamp": self.timestamp,
+            "tool_call_id": self.tool_call_id,
+            "tool_name": self.tool_name,
+            **self._compact_fields(),
+        })
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -509,6 +536,10 @@ class ToolStartTranscript(ToolTranscript):
             digest = self.tool.call_digest(self.tool_name, self.raw_input)
             calls[self.tool_call_id] = OrderCall(
                 self.tool_call_id, self.tool_name, digest, RunningCallState)
+
+    def _compact_fields(self) -> dict[str, object]:
+        digest = self.tool.call_digest(self.tool_name, self.raw_input)
+        return {"call": self._bounded_excerpt(digest, "input")}
 
     def import_to(self, accept: Callable[[ImportedMessage], None]) -> None:
         ImportedInput(f"[Historical tool call: {self.tool_name}]\n"
@@ -544,6 +575,9 @@ class ToolEndTranscript(TextSizedTranscriptEvent, ToolTranscript):
         if self.tool_call_id in calls:
             calls[self.tool_call_id] = replace(
                 calls[self.tool_call_id], state=SucceededCallState if self.ok else FailedCallState)
+
+    def _compact_fields(self) -> dict[str, object]:
+        return {"ok": self.ok, "text": self._bounded_excerpt(self.text, "output")}
 
     def import_to(self, accept: Callable[[ImportedMessage], None]) -> None:
         outcome = "" if self.ok else ", failed"
@@ -609,7 +643,7 @@ class TurnDigest:
     events: Annotated[tuple[TranscriptEvent, ...], ActivityExclude()]
 
     activity_excerpt_characters: ClassVar[int] = 600
-    activity_text_limit: ClassVar[int] = 4
+    activity_text_limit: ClassVar[int] = 6
     activity_call_limit: ClassVar[int] = 6
 
     @projected(view=ActivityExclude, name="events")
