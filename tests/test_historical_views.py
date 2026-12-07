@@ -20,11 +20,8 @@ from agent_comms.execution.turn_item import FreshNativeId
 from agent_comms.installer.backup import bus_files
 from agent_comms.messaging.bus import Bus, PublicRecord
 from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
-from agent_comms.messaging.historical_views import (
-    AllHistoricalSenders,
-    HistoryArchive,
-    NamedHistoricalSender,
-)
+from agent_comms.messaging.historical_views import HistoryArchive
+from agent_comms.messaging.historical_wire import AllHistoricalSenders, NamedHistoricalSender
 from agent_comms.messaging.history_source import (
     HistoricalMessage,
     HistoricalSelection,
@@ -54,7 +51,7 @@ from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.threads import NativeThread, ThreadProvenance
 from agent_comms.storage.locked_store import LiveFilesRequest, RegistryFile
 from agent_comms.storage.store_files import StoreOwner
-from agent_comms.transcript.transcripts import (
+from agent_comms.transcript.transcript_wire import (
     NotifiedThreadPresentation,
     RecordedPageSource,
     RecordedTranscriptReadIdentity,

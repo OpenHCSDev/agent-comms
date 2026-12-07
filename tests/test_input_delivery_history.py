@@ -26,7 +26,7 @@ from agent_comms.input_attempt import (
     UnresolvedInputReference,
 )
 from agent_comms.input_disposition import InputDispositions
-from agent_comms.messaging.bus_read import (
+from agent_comms.messaging.owner_scoped_read import (
     OwnerScopedRead,
 )
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, InputId, TurnId

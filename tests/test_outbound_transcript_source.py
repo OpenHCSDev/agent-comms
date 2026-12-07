@@ -44,11 +44,8 @@ from agent_comms.registry.activity import StoppedDrainDiagnostic
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transcript.transcript_events import SentTranscript, ToolEndTranscript
-from agent_comms.transcript.transcripts import (
-    TranscriptPage,
-    TranscriptRead,
-    TranscriptSourceWindow,
-)
+from agent_comms.transcript.transcripts import TranscriptRead, TranscriptSourceWindow
+from agent_comms.transcript.transcript_wire import TranscriptPage
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.served_tools.served import invoke_tool
 from conftest import accept_initial, publish_initial

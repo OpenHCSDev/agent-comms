@@ -29,37 +29,12 @@ from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import ForkThread, OwnerAuthority, SubagentThread, Thread
 from agent_comms.transport.tool_result import ToolResult
+from agent_comms.transport.tools.sidebar import ThreadListing
 from agent_comms_hooks import ToolRefusedError
 from agent_comms_hooks.watch import SessionEndpoint
 
 if TYPE_CHECKING:
     from agent_comms.transport.tool_request import ServedRequest
-
-
-@dataclass(frozen=True)
-class ThreadListing(ToolResult):
-    threads: tuple[Annotated[ThreadRecord, WireForm], ...]
-    sent_messages: tuple[SentMessageSummary, ...]
-
-    def compact_text(self) -> str:
-        live: list[str] = []
-        stopped_unread: list[str] = []
-        stopped_idle: list[str] = []
-        for record in self.threads:
-            if not record.status.is_stopped():
-                live.append(record.compact_text())
-            elif record.pending.unread_count() > 0:
-                stopped_unread.append(record.compact_text())
-            else:
-                stopped_idle.append(record.thread.name)
-        sections: list[str] = []
-        if live:
-            sections.append(f"Active ({len(live)}):\n" + "\n".join(live))
-        if stopped_unread:
-            sections.append(f"Stopped with unread ({len(stopped_unread)}):\n" + "\n".join(stopped_unread))
-        if stopped_idle:
-            sections.append(f"Stopped idle ({len(stopped_idle)}): {', '.join(stopped_idle)}")
-        return "\n\n".join(sections) if sections else "No threads"
 
 
 class ToolCaller(ReadAuthority, OwnerAuthority):

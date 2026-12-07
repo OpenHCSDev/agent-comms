@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_bridges.codex_records import CodexRolloutProvenance
+from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
 from agent_comms.cli_support.context_option import ContextOptionCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.execution.imported_session_metadata import ImportedSessionMetadata

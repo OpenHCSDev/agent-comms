@@ -20,7 +20,7 @@ from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.owner_protocol import OwnerLine
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, SingleFieldValue, SubclassUnion
-from agent_comms.registry.registration import RegistryBus
+from agent_comms.bus_contracts import RegistryBus
 from agent_comms.registry.registry_document import RegistryEntry
 from agent_comms.registry.thread_identity import OwnerIdentity, ThreadIncarnation
 from agent_comms.registry.threads import NativeThread, Thread

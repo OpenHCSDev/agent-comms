@@ -14,7 +14,7 @@ from agent_comms.registry.agent_settings_wire import ScopedSettingsProjection
 from agent_comms.registry.thread_settings import CliTransportMode
 from agent_comms.transport.served_tools.served import ServedRequest
 from agent_comms.transport.tool_caller import HumanCaller
-from agent_comms.transport.tools.sidebar import (
+from agent_comms.transport.tools.settings_tools import (
     CommsAgentSettingsTool,
     CommsSetAgentSettingsTool,
 )

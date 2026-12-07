@@ -24,8 +24,7 @@ from agent_comms.cli_bridges.cli_protocol import Declared, HistoryBoundaryRecord
 from agent_comms.cli_bridges.cli_protocol import OpenWire
 from agent_comms.cli_bridges.cli_protocol import TimestampedWire
 from agent_comms.cli_bridges.cli_protocol import WireHeader
-from agent_comms.execution.context_provenance import HistoricalInstructionProvenance
-from agent_comms.execution.turn_context import DigestedSpan
+from agent_comms.cli_bridges.codex_provenance import RolloutInstructionReader
 from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.cli_bridges.runtime_updates import HiddenItem
 from agent_comms.cli_bridges.runtime_updates import HistoryNotice
@@ -38,36 +37,6 @@ from agent_comms.transcript.transcript_events import ToolEndTranscript
 from agent_comms.transcript.transcript_events import ToolStartTranscript
 from agent_comms.transcript.transcript_events import UserTranscript
 from agent_comms.cli_bridges.wire_models import WireModel
-
-
-@dataclass(frozen=True)
-class CodexRolloutProvenance(DigestedSpan, HistoricalInstructionProvenance):
-    """Authenticate historical role-record bytes; never current instructions."""
-
-    path: str
-    instruction: int
-
-    def instruction_position(self) -> tuple[int, int]:
-        return self.offset, self.instruction
-
-    def public_description(self) -> str:
-        return (f"Historical Codex instruction · {self.path} · record bytes "
-                f"{self.offset}:{self.offset + self.length} · item {self.instruction} "
-                "· not current instructions")
-
-    def public_text(self, comms) -> str:
-        if min(self.offset, self.length, self.instruction) < 0:
-            raise ValueError("Historical Codex source coordinates must be nonnegative")
-        with Path(self.path).open("rb") as source:
-            source.seek(self.offset)
-            raw = source.read(self.length)
-        if len(raw) != self.length or hashlib.sha256(raw).hexdigest() != self.sha256:
-            raise ValueError("Historical Codex source record changed or is unavailable")
-        try:
-            instruction = ROLLOUT_RECORD.validate_json(raw).instructions()[self.instruction]
-        except IndexError as error:
-            raise ValueError("Historical instruction is outside its original record") from error
-        return instruction.text
 
 
 @dataclass
@@ -276,3 +245,9 @@ class ResponseItemRecord(RolloutRecord, declared_name='response_item'):
 
 
 ROLLOUT_RECORD = WireModel.adapter(RolloutRecord.declared_union())
+
+
+class CodexRolloutInstructionReader(RolloutInstructionReader):
+    @classmethod
+    def instruction_text(cls, raw: bytes, index: int) -> str:
+        return ROLLOUT_RECORD.validate_json(raw).instructions()[index].text

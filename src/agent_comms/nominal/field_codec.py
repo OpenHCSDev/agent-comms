@@ -2025,6 +2025,17 @@ class TaggedUnion(SubclassUnion):
     def decodes_tagged_records(cls) -> bool:
         return True
 
+    @classmethod
+    def _from_tagged_wire(cls, data: Mapping[str, object]) -> Self:
+        return cast(Self, super().from_wire(data))
+
+    @classmethod
+    def from_wire(cls, data: object) -> Self:
+        if isinstance(data, Mapping) and cls.family_discriminator in data:
+            member = _declared_member(cls, data[cls.family_discriminator])
+            return cast(Self, member._from_tagged_wire(data))
+        return super().from_wire(data)
+
 
 
 class PresentMember:
@@ -2178,6 +2189,10 @@ class TaggedRecordMember(RecordMember):
     @classmethod
     def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
         return structural
+
+    @classmethod
+    def _from_tagged_wire(cls, data: Mapping[str, object]) -> Self:
+        return cls.from_wire(data)
 
     @classmethod
     def from_wire(cls, data: object) -> Self:

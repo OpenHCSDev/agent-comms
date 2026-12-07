@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import aclosing
 from pathlib import Path
 
+from agent_comms.bus_contracts import BusMessages
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.historical_views import HistoricalBusReader, SenderFilteredHistory
@@ -21,7 +22,7 @@ from agent_comms.registry.threads import Thread
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier, MaintenanceHeldError
 
 
-class MessageBus[Writes: Publisher](PublishedBus[Writes], HistoricalBusReader):
+class MessageBus[Writes: Publisher](BusMessages, PublishedBus[Writes], HistoricalBusReader):
     def __init__(
         self, root: Path, registry: Registration, publisher: type[Writes],
     ):

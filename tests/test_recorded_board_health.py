@@ -26,7 +26,7 @@ from agent_comms.transport.tools.orders import (
     CommsTeamLoadTool,
     CommsUnjudgedTool,
 )
-from agent_comms.transport.tools.reads import TeammateRead
+from agent_comms.transport.tools.team_reads import TeammateRead
 from agent_comms.ui_model.observation import ReadOperation
 from agent_comms.ui_model.teammate_state import TeammateState
 from agent_comms_hooks import ToolRefusedError

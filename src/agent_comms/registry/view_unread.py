@@ -19,10 +19,10 @@ from agent_comms.agent_backend import RuntimeLocation
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.native_record_file import (
-    SessionCut,
     record_end,
     reverse_records,
 )
+from agent_comms.execution.session_cut import SessionCut
 from agent_comms.execution.transcript_cursor_reads import MarksSourceRead
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger

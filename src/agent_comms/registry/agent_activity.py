@@ -17,6 +17,7 @@ from pathlib import Path
 
 from agent_comms.agent_backend import AgentBackend
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.bus_contracts import BusAgents
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.diagnostics import record_drain_failure
 from agent_comms.execution.native_input_owner import RegistryOwner
@@ -40,7 +41,7 @@ from agent_comms.messaging.notification_progress import (
 )
 from agent_comms.messaging.routing import NoTurnRouting, Routing
 from agent_comms.nominal.field_codec import ThreadLookup, TurnId
-from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.registry.thread_reads import CheckoutSelectionRule
 from agent_comms.registry.activity import (
     Activity,
     ActivityCapture,
@@ -115,8 +116,12 @@ class CapturedActivity(ActivityAnswers):
         return self.observed[snapshot.require(thread).name]
 
 
-class AgentActivity(ActivityAnswers, RuntimeInfoWrites[RuntimeInfoProjection[AgentRuntimeInfo]]):
-    def __init__(self, root: Path, registry: ActivityRegistration[Thread, NativeThread, ActivityRegistryRead, StorageRule, Routing, TurnLeaseFence, TurnCompletion]):
+class AgentActivity(
+    BusAgents,
+    ActivityAnswers,
+    RuntimeInfoWrites[RuntimeInfoProjection[AgentRuntimeInfo]],
+):
+    def __init__(self, root: Path, registry: ActivityRegistration[Thread, NativeThread, ActivityRegistryRead, CheckoutSelectionRule, Routing, TurnLeaseFence, TurnCompletion]):
         self.registry = registry
         self.activity = ActivityStore(root)
         self.runtime_info = RuntimeInfoStore.at(root)

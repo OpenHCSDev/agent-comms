@@ -40,7 +40,11 @@ from agent_comms.projects.storage_floor import StorageFloor
 from agent_comms.projects.work_branches import WorkBranches
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.thread_identity import ThreadIncarnation
-from agent_comms.registry.thread_reads import ThreadCheckoutSource
+from agent_comms.registry.thread_reads import (
+    CheckoutSelectionRule,
+    StorageRuleLoader,
+    ThreadCheckoutSource,
+)
 from agent_comms.registry.thread_storage import CheckoutReuse, StoragePath, StorageRoots
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import DurableFile
@@ -399,6 +403,7 @@ class StorageRule(
     StorageFloor,
     RoomAllocation,
     DurableFile,
+    CheckoutSelectionRule,
     ThreadCheckoutSource[Thread],
     RepositoryStorage[Thread],
 ):
@@ -522,8 +527,10 @@ class StorageRule(
             RuleCheckoutReuse(self, owner, repository, fresh, reads))
 
     def require_selectable_checkout(self, owner: Thread, path: Path,
-                                    repository: RepositoryName, reads: RepositoryReads) -> Path:
+                                    repository: RepositoryName,
+                                    reads: RepositoryReads | None = None) -> Path:
         """The one check a repository choice passes when it is made and every time it is reused."""
+        reads = RepositoryReads() if reads is None else reads
         self.require_physical_allocation(path)
         self.require_destination(owner, path)
         if not self.owns_editable_checkout(owner, path, repository, reads):
@@ -611,19 +618,24 @@ class StorageRule(
         return tuple(found)
 
     def owns_checkout(self, owner: Thread, path: Path,
-                      repository: RepositoryName, reads: RepositoryReads) -> bool:
+                      repository: RepositoryName,
+                      reads: RepositoryReads | None = None) -> bool:
         """Ownership follows the declared repository allocation, before its checkout exists."""
+        reads = RepositoryReads() if reads is None else reads
         return any(allocation.owns_declared(self, owner, path, repository, reads)
                    for allocation in CheckoutAllocation.for_path(self, owner, path))
 
     def require_owned_checkout(self, owner: Thread, path: Path,
-                               repository: RepositoryName, reads: RepositoryReads) -> None:
+                               repository: RepositoryName,
+                               reads: RepositoryReads | None = None) -> None:
         """Check a mutating checkout operation through the same allocation rule."""
         if not self.owns_checkout(owner, path, repository, reads):
             raise StorageDenied(f"Source checkout {path} is not owned by {owner.name}")
 
-    def owns_present_checkout(self, owner: Thread, path: Path, reads: RepositoryReads) -> bool:
+    def owns_present_checkout(self, owner: Thread, path: Path,
+                              reads: RepositoryReads | None = None) -> bool:
         """Only a repository-suffixed allocation needs this pass's captured origin."""
+        reads = RepositoryReads() if reads is None else reads
         return any(allocation.owns_present(self, owner, path, reads)
                    for allocation in CheckoutAllocation.for_path(self, owner, path))
 
@@ -673,9 +685,10 @@ class StorageRule(
                      if Checkout.git_roots(path) and not path.is_symlink()
                      and self.owns_present_checkout(owner, path, reads))
 
-    def checkouts_of(self, thread: Thread, reads: RepositoryReads) -> tuple[Path, ...]:
+    def checkouts_of(self, thread: Thread, reads: RepositoryReads | None = None) -> tuple[Path, ...]:
         """Read each repository through the caller's cut; directories and names do not register
         ownership."""
+        reads = RepositoryReads() if reads is None else reads
         home = thread.project_path
         candidates = (home, *self.checkout_paths(thread, reads))
         checkouts = {home}
@@ -885,3 +898,9 @@ class UnitStorage:
     def removing(self, checkout: Checkout) -> UnitStorage:
         return replace(self, extra_checkouts=tuple(
             current for current in self.extra_checkouts if current != checkout))
+
+
+class CoreStorageRuleLoader(StorageRuleLoader):
+    @classmethod
+    def load(cls, root: Path) -> StorageRule:
+        return StorageRule.load(root)

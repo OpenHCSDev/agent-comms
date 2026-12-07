@@ -51,7 +51,7 @@ from agent_comms.registry.threads import (
 )
 from agent_comms.transport.served_tools.served import invoke_tool
 from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller
-from agent_comms.transport.tools.commands import CommsModelTool, ModelChanged, NamedSubject
+from agent_comms.transport.tools.model_tools import CommsModelTool, ModelChanged, NamedSubject
 from agent_comms.transport.zmq_comms_server import (
     CommsZMQClient,
     CommsZMQConfig,

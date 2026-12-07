@@ -7,6 +7,7 @@ from functools import partial
 from pathlib import Path
 import time
 
+from agent_comms.bus_contracts import BusMessaging
 from agent_comms.cli_bridges.delivery_outcome import UnconfirmedOutcome
 from agent_comms.cli_bridges.harness_delivery_states import (
     DeliveryReceiptChoice,
@@ -105,7 +106,7 @@ class TeamReceipts(AnswerAuthority):
         return self.actor.answerable(self.teammates)
 
 
-class Messaging(InputUserIdentity[Thread], PresenceMessageSender):
+class Messaging(BusMessaging, InputUserIdentity[Thread], PresenceMessageSender):
     def __init__(self, root: Path, registry: Registration, bus: MessageBus, goals: Goals):
         self.root = root
         self.registry = registry

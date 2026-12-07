@@ -10,8 +10,7 @@ from typing import Annotated, ClassVar
 from pydantic import JsonValue
 
 from agent_comms.acp_extension import CoordinationChangedUpdate
-from agent_comms.installer.model_listing import CliModels
-from agent_comms.cli_bridges.codex_records import CodexRolloutProvenance
+from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
 from agent_comms.cli_verbs.cli_command import (
     PreparedTargetAction,
     TargetAction,
@@ -48,7 +47,7 @@ from agent_comms.messaging.exporting import (
     WireExportProvenance,
     WireExportScope,
 )
-from agent_comms.messaging.historical_views import (
+from agent_comms.messaging.historical_wire import (
     AllHistoricalSenders,
     ConversationObservation,
     ConversationRevision,
@@ -61,7 +60,6 @@ from agent_comms.messaging.message_files import (
     MessageFilesRead,
     SendsFiles,
 )
-from agent_comms.registry.agent_settings_wire import ScopedSettingsProjection
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.message_search_wire import MessageSearchResult
 from agent_comms.messaging.message_page import NEWEST_PAGE, MessagePage, PageBounds
@@ -69,15 +67,8 @@ from agent_comms.messaging.page_traversal import LatestSequence
 from agent_comms.messaging.published_message import MessagePublished
 from agent_comms.messaging.served_bus import ServedBus, UnidentifiedBus
 from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import AbsolutePathText, ThreadLookup, WireName
-from agent_comms.presentation import WireRevision
-from agent_comms.projects.checkout_changes_wire import (
-    CheckoutAction,
-    CheckoutActionResult,
-    CheckoutChanges,
-    DiffScope,
-    WorkingTreeDiffScope,
-)
+from agent_comms.nominal.field_codec import AbsolutePathText, ThreadLookup, WireForm, WireName
+from agent_comms.presentation import SentMessageSummary, WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import (
     ProjectThreadSelection,
@@ -85,7 +76,7 @@ from agent_comms.registry.registry_document import (
     RegistrySlice,
     RegistrySnapshot,
 )
-from agent_comms.registry.relationship_store import SortableRelationshipGroup
+from agent_comms.registry.relationship_store import ShadowRelation, SortableRelationshipGroup
 from agent_comms.registry.relationships import ThreadCommsSnapshot
 from agent_comms.registry.thread_identity import ClaimedIdentity, ThreadIncarnation
 from agent_comms.registry.thread_results import (
@@ -94,10 +85,10 @@ from agent_comms.registry.thread_results import (
     RenameThreadResult,
     ThreadImported,
 )
-from agent_comms.transcript.transcripts import NotifiedThreadPresentation
+from agent_comms.transcript.transcript_wire import NotifiedThreadPresentation
 from agent_comms.registry.thread_text import ExpectedSession
 from agent_comms.registry.threads import Thread
-from agent_comms.team.board_actions import BoardActionApplied, BoardActionOffer
+from agent_comms.thread_views import ThreadRecord
 from agent_comms.transport.request import (
     ObservedRequest,
     OptionalRead,
@@ -419,15 +410,6 @@ class CommsOwnerRequestTool(ToolRequest[OwnerAnswered]):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsBoardActionTool(ToolRequest[BoardActionApplied]):
-    """Apply one declaration-bound action from the selected recipient's Team board."""
-
-    label = "Apply board action"
-    description = "Apply one declaration-bound action from the selected recipient's Team board."
-    offer: Annotated[BoardActionOffer, *tool_field("The exact action offered by the board row")]
-
-
-@dataclass(frozen=True, kw_only=True)
 class CommsPrepareTargetActionTool(ReadRequest[PreparedTargetAction]):
     """Opening a menu action, or changing its values, asks Core which choices it offers."""
 
@@ -575,6 +557,79 @@ class CommsSetRelationshipOrderTool(ToolRequest[RelationshipOrdered]):
     order: Annotated[type[ThreadSort], *tool_field("Thread order")]
 
 
+@dataclass(frozen=True)
+class ThreadListing(ToolResult):
+    threads: tuple[Annotated[ThreadRecord, WireForm], ...]
+    sent_messages: tuple[SentMessageSummary, ...]
+
+    def compact_text(self) -> str:
+        live: list[str] = []
+        stopped_unread: list[str] = []
+        stopped_idle: list[str] = []
+        for record in self.threads:
+            if not record.status.is_stopped():
+                live.append(record.compact_text())
+            elif record.pending.unread_count() > 0:
+                stopped_unread.append(record.compact_text())
+            else:
+                stopped_idle.append(record.thread.name)
+        sections: list[str] = []
+        if live:
+            sections.append(f"Active ({len(live)}):\n" + "\n".join(live))
+        if stopped_unread:
+            sections.append(f"Stopped with unread ({len(stopped_unread)}):\n" + "\n".join(stopped_unread))
+        if stopped_idle:
+            sections.append(f"Stopped idle ({len(stopped_idle)}): {', '.join(stopped_idle)}")
+        return "\n\n".join(sections) if sections else "No threads"
+
+
+@dataclass(frozen=True)
+class ShadowToggled(ToolResult):
+    watcher: str
+    target: str
+    enabled: bool
+    shadow: ShadowRelation | None = None
+    active_shadows: tuple[ShadowRelation, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class CommsThreadsTool(ReadRequest[ThreadListing]):
+    label = "Comms Threads"
+    description = (
+        "List agent threads with status and pending counts, plus one delivery summary "
+        "for each of this caller's recent sent messages; comms_message_outcomes reads one "
+        "message's recipients."
+    )
+    active_only: Annotated[bool, *tool_field("Exclude stopped threads")] = False
+
+
+@dataclass(frozen=True, kw_only=True)
+class CommsShadowTool(ToolRequest[ShadowToggled]):
+    label = "Toggle thread shadow watch"
+    description = (
+        "Enable or disable event-driven backseat shadowing of another agent thread. "
+        "Stored in Core's relationship store and exposed in the Comms panel. While enabled, "
+        "Core wakes the watcher with the target's turn_id and cursor delta on turn end, "
+        "replies, high-leverage transitions (git commit/push/PR, install, compute launch), "
+        "or tool-call thresholds, re-deals backseat-coding/SKILL.md on a recurring cadence, "
+        "and suppresses automatic DM replies so quiet ticks stay silent."
+    )
+    target: Annotated[str, *tool_field("Agent thread name or alias to shadow")]
+    enabled: Annotated[bool, *tool_field("True to enable shadow watch, False to disable")]
+    watcher: Annotated[
+        str | None,
+        *tool_field("Watcher thread name; defaults to the calling thread (required for UI callers)"),
+    ] = None
+    tool_call_threshold: Annotated[
+        int,
+        *tool_field("Wake after this many new tool calls in a single turn (default 8)"),
+    ] = 8
+    redeal_every_seconds: Annotated[
+        int,
+        *tool_field("Re-deal backseat-coding/SKILL.md into shadow wakes every N seconds (default 300)"),
+    ] = 300
+
+
 @dataclass(frozen=True, kw_only=True)
 class CommsSortChannelTool(ToolRequest[Channel]):
     label = "Sort channel members"
@@ -624,28 +679,6 @@ class CommsThreadConfigurationTool(ReadRequest[CoordinationChangedUpdate]):
     label = "Thread configuration"
     description = "One thread's configuration: its model, thinking level, title and worktree."
     thread: Annotated[str, *tool_field("Thread name")]
-
-
-@dataclass(frozen=True)
-class ModelCatalog(ToolResult):
-    """The models one thread can be picked onto, grouped by the installed CLI that lists them,
-    in the order a picker shows them; each model carries the options a pick on it takes."""
-
-    instances: tuple[CliModels, ...]
-
-
-@dataclass(frozen=True, kw_only=True)
-class CommsModelCatalogTool(ReadRequest[ModelCatalog]):
-    """A UI's model picker lists Core's one model catalog for a thread, as its ACP session
-    and Configure do."""
-
-    label = "Model catalog"
-    description = (
-        "The models one thread can be switched to, grouped by installed CLI, with each "
-        "model's options; CLI inbox picks included."
-    )
-    thread: Annotated[str, *tool_field("Thread name")]
-    refresh: Annotated[bool, *tool_field("Ask every CLI for its models again")] = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -754,82 +787,6 @@ class CommsWireRevisionTool(ReadRequest[WireRevision]):
 
     label = "Bus revision"
     description = "The bus revision that thread, relationship, and conversation views derive from."
-
-
-@dataclass(frozen=True, kw_only=True)
-class CommsAgentSettingsTool(ReadRequest[ScopedSettingsProjection]):
-    """Read hierarchical agent settings, authored ancestor layers, and resolved provenance."""
-
-    label = "Agent settings"
-    description = (
-        "Read one scope's authored overrides across its Global -> Project -> [Channel] -> Thread "
-        "ancestry together with Core's resolved values and provenance."
-    )
-    scope: Annotated[
-        str,
-        *tool_field(
-            "ScopeKey string: '' (global), 'project::<id>', 'project::<id>::channel::<ch>', "
-            "'project::<id>::thread::<name>', or 'agent::<name>'"
-        ),
-    ] = ""
-    channel: Annotated[
-        str,
-        *tool_field("Optional surrounding channel when resolving a thread scope"),
-    ] = ""
-
-
-@dataclass(frozen=True, kw_only=True)
-class CommsSetAgentSettingsTool(ToolRequest[ScopedSettingsProjection]):
-    """Update or clear authored agent-settings overrides at one scope; requires a human UI caller."""
-
-    label = "Set agent settings"
-    description = (
-        "Set or clear authored overrides at one ScopeKey; null values clear a field back to "
-        "inheritance from its parent scope. Requires a human UI caller."
-    )
-    scope: Annotated[str, *tool_field("Target ScopeKey string")] = ""
-    values: Annotated[
-        dict[str, JsonValue],
-        *tool_field(
-            "GlobalAgentSettings dotted field paths to wire values; null resets a field to inherit"
-        ),
-    ]
-    channel: Annotated[
-        str,
-        *tool_field("Optional surrounding channel for the returned resolved projection"),
-    ] = ""
-
-
-@dataclass(frozen=True, kw_only=True)
-class CommsCheckoutChangesTool(ReadRequest[CheckoutChanges]):
-    """Read live git branch status, changed files, and unified diff for a checkout."""
-
-    label = "Checkout git changes"
-    description = (
-        "Read the branch, ahead/behind status, changed files, and unified diff for one "
-        "checkout (either working tree vs HEAD or branch vs main)."
-    )
-    checkout: Annotated[str, *tool_field("Path to the checkout or worktree")]
-    scope: Annotated[
-        type[DiffScope],
-        *tool_field("Diff scope: working_tree or branch"),
-    ] = WorkingTreeDiffScope
-    file_path: Annotated[
-        str,
-        *tool_field("Optional repository-relative file path to scope the unified diff"),
-    ] = ""
-
-
-@dataclass(frozen=True, kw_only=True)
-class CommsCheckoutActionTool(ToolRequest[CheckoutActionResult]):
-    """Run one human-initiated git action (commit, push, create PR, checkpoint) on a checkout."""
-
-    label = "Checkout git action"
-    description = (
-        "Commit, push, open a pull request, or checkpoint a checkout; requires a human UI caller."
-    )
-    checkout: Annotated[str, *tool_field("Path to the checkout or worktree")]
-    action: Annotated[CheckoutAction, *tool_field("Nominal checkout action to execute")]
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -6,9 +6,11 @@ from abc import ABC
 from collections.abc import Callable, Container, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
+from functools import cached_property
 from pathlib import Path
 from typing import Concatenate
 
+from agent_comms.bus_contracts import BusRegistry
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.input_ingress import InputRegistration
@@ -22,10 +24,8 @@ from agent_comms.planning.goal_history import GoalHistoryEntry, GoalHistoryStore
 from agent_comms.planning.goal_mutation import GoalFork
 from agent_comms.planning.goal_scope import AllGoals, GoalScope
 from agent_comms.projects.checkouts import Checkout, CheckoutTransfer
-from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.registration_change import RegistrationChange
 from agent_comms.registry.registration_reads import ActivityRegistration
@@ -41,6 +41,8 @@ from agent_comms.registry.thread_identity import (
     ThreadIncarnation,
     UserThreadRole,
 )
+from agent_comms.registry.thread_presentation import ThreadOwnerBinding
+from agent_comms.registry.thread_reads import CheckoutSelectionRule, StorageRuleLoader
 from agent_comms.registry.thread_status import (
     ConnectedThreadStatus,
     NoBridgeThreadStatus,
@@ -54,15 +56,19 @@ _DEFAULT_PRESENCE = ProcessThreadStatus()
 
 
 class Registration(
+    BusRegistry,
     Container[str],
     InputRegistration[Thread],
-    ActivityRegistration[Thread, NativeThread, RegistrySnapshot, StorageRule, Routing, TurnLeaseFence, TurnCompletion],
+    ActivityRegistration[Thread, NativeThread, RegistrySnapshot, CheckoutSelectionRule, Routing, TurnLeaseFence, TurnCompletion],
 ):
     """Own registration transactions; never borrow a Comms or facade's state."""
 
     def __init__(self, store_path: Path):
         self.store = RegistryStore(store_path)
-        self.storage_rule = StorageRule.load(store_path.parent)
+
+    @cached_property
+    def storage_rule(self) -> CheckoutSelectionRule:
+        return StorageRuleLoader.active().load(self.store.path.parent)
 
     def register(
         self,
@@ -115,12 +121,12 @@ class Registration(
             require_target()
             if repository not in edit.document.team_project.require().repos:
                 raise RelationViolationError("Registered repository changed before adoption")
-            rule, reads = self.storage_rule, RepositoryReads()
+            rule = self.storage_rule
             rule.require_physical_allocation(source)
             if source == repository.checkout.resolve() or not (source / '.git').is_file():
                 raise RelationViolationError("Only an isolated linked checkout can be adopted")
             owners = tuple(thread for thread in edit.document.threads.values()
-                           if rule.owns_present_checkout(thread, source, reads))
+                           if rule.owns_present_checkout(thread, source))
             if len(owners) != 1:
                 raise RelationViolationError("Checkout needs exactly one current allocation owner")
             previous, = owners
@@ -153,7 +159,7 @@ class Registration(
             if repository not in edit.document.team_project.require().repos:
                 raise RelationViolationError('Registered repository changed before checkout transfer')
             rule = self.storage_rule
-            if not rule.owns_checkout(current, destination, repository.github, RepositoryReads()):
+            if not rule.owns_checkout(current, destination, repository.github):
                 raise RelationViolationError('Target is not the caller\'s declared checkout')
             if not source.path.exists() and destination.exists():
                 # No move to replay. Only recognize the caller's current physical allocation,
@@ -563,14 +569,6 @@ class Registration(
 
     def __contains__(self, name: str) -> bool:
         return name in self.store.read()
-
-
-class RegistryBus(ABC):
-    """A bus attachment exposing its root path and thread registry."""
-
-    __slots__ = ()
-    root: Path
-    registry: Registration
 
 
 from agent_comms import agent_backend

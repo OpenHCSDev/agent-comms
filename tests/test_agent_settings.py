@@ -75,7 +75,7 @@ from agent_comms.team.rule_deal import (
     RuleCheckPolicy,
     RuleGateSettings,
 )
-from agent_comms.transport.tools.sidebar import (
+from agent_comms.transport.tools.settings_tools import (
     CommsAgentSettingsTool,
     CommsSetAgentSettingsTool,
 )

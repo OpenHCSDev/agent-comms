@@ -10,7 +10,7 @@ from agent_comms.comms import wire
 from agent_comms.nominal.field_codec import AcpSessionId, MalformedRecord
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
-from agent_comms.transcript.transcripts import NotifiedThreadPresentation
+from agent_comms.transcript.transcript_wire import NotifiedThreadPresentation
 from agent_comms.transport.tools.sidebar import (
     CommsChannelTool,
     CommsRegistrySliceTool,

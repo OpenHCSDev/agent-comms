@@ -27,7 +27,7 @@ from agent_comms.transcript.transcript_events import (
     AssistantTranscript,
     NoticeTranscript,
 )
-from agent_comms.transcript.transcripts import TranscriptReadIdentity
+from agent_comms.transcript.transcript_wire import TranscriptReadIdentity
 
 
 @pytest.fixture(autouse=True)

@@ -15,7 +15,7 @@ from agent_comms.messaging.read_basis import (
 from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.thread_presentation import WorkingThreadPresentationStatus
-from agent_comms.transcript.transcripts import NotifiedThreadPresentation
+from agent_comms.transcript.transcript_wire import NotifiedThreadPresentation
 from agent_comms.ui_model.status import ThreadStatusModel
 
 

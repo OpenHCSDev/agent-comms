@@ -102,7 +102,6 @@ from agent_comms.ui_model.observation import (
     StopObserving,
     StopSidebar,
     StopTeamHud,
-    TeamHudObserved,
     TeamHudUnreadable,
     ThreadBusy,
     ThreadPresented,
@@ -113,6 +112,7 @@ from agent_comms.ui_model.observation import (
     ViewerEnd,
     ViewsRetired,
 )
+from agent_comms.ui_model.team_board_observation import TeamHudObserved
 from agent_comms.ui_model.observation_wire import (
     EncodedConnection,
     ObservationPeer,

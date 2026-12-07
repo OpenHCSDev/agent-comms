@@ -31,6 +31,7 @@ from agent_comms.transport.progress import WireExportObserver
 from agent_comms.transport.request import (
     ObservedRequest,
     ReadRequest,
+    ServedToolDiscovery,
     ThreadReadRequest,
     ToolRequest,
     declared_result,
@@ -113,22 +114,6 @@ class ScreensArea(ToolArea):
     and would not want to, so no menu offers the area."""
 
     __slots__ = ()
-
-
-class ServedToolDiscovery:
-    """Acquires served tool modules when a serving capability family resolves a request.
-
-    Kept off `_member_declarations` so client-side `FieldCodec` encode/decode on
-    `BusRead`, `UiRead`, `NotificationRead`, or `ReadTool` never imports server-side
-    `served_tools` (and its `installer`/`packaging` graph) into client/Android runtimes.
-    """
-
-    __slots__ = ()
-
-    @classmethod
-    def serving(cls, request: DeclaredFamily) -> Self:
-        cls.discover_package(served_tools)
-        return super().serving(request)
 
 
 class ServedRequest[Caller: ToolCaller = ToolCaller, Result: ToolResult = ToolResult](

@@ -147,7 +147,8 @@ from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.ui_grant import CommsRenewUiGrantTool
 from agent_comms.transport.tool_caller import HumanCaller, NoThreadCaller, ThreadCaller
 from agent_comms.transport.tool_request import ReadTool, ScreensArea
-from agent_comms.transport.tools.channels import ChannelListing, CommsChannelsTool
+from agent_comms.transport.tools.channels import CommsChannelsTool
+from agent_comms.transport.tools.commands import ChannelListing
 from agent_comms.transport.tools.inbox import CommsInboxTool
 from agent_comms.transport.tools.reads import TranscriptPageRead
 from agent_comms.transport.tools.send import CommsSendTool

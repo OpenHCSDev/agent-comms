@@ -6,7 +6,7 @@ from agent_comms.display_order import ThreadSort
 from agent_comms.execution.context_prior import ContextStoreIdentity
 from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.messaging.channels import Channel
-from agent_comms.messaging.historical_views import (
+from agent_comms.messaging.historical_wire import (
     AllHistoricalSenders,
     HistoricalSenders,
     NamedHistoricalSender,

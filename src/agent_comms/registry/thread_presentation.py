@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from agent_comms.execution.session_lifecycle import AttachedSessionLifecycle
     from agent_comms.presentation import MessageNotification
     from agent_comms.registry.threads import Thread
-    from agent_comms.transcript.transcripts import (
+    from agent_comms.transcript.transcript_wire import (
         AcquiredThreadPresentation,
         TranscriptReadIdentity,
     )

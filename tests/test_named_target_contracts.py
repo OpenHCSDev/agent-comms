@@ -9,7 +9,8 @@ from agent_comms.messaging.channel_targets import (
     IncarnationThreadTarget,
     NamedTarget,
 )
-from agent_comms.messaging.historical_views import DMDisplayHistory, UnobservedConversation
+from agent_comms.messaging.historical_views import DMDisplayHistory
+from agent_comms.messaging.historical_wire import UnobservedConversation
 from agent_comms.messaging.read_basis import NamedViewer
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import ExternalThread, NativeThread

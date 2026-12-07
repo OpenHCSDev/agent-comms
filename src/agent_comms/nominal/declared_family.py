@@ -26,11 +26,13 @@ from metaclass_registry.mro_dispatch import (
 from agent_comms.nominal.class_fact import ClassFact, Declarations
 
 
+_WORDS_ACRONYM = re.compile(r"([A-Z]+)([A-Z][a-z])")
+_WORDS_BOUNDARY = re.compile(r"([a-z0-9])([A-Z])")
+
+
 def declared_words(stem: str) -> str:
     """A class-name stem as its declared name: ``StallWatcher`` -> ``stall_watcher``."""
-    return re.sub(
-        r"([a-z0-9])([A-Z])", r"\1_\2", re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", stem)
-    ).lower()
+    return _WORDS_BOUNDARY.sub(r"\1_\2", _WORDS_ACRONYM.sub(r"\1_\2", stem)).lower()
 
 
 class FamilyMeta(AutoRegisterMeta, ABCMeta):

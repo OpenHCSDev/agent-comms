@@ -45,7 +45,7 @@ from agent_comms.nominal.field_codec import AcpSessionId, TurnId
 from agent_comms.planning.goal_events import GoalChanged
 from agent_comms.text_route_update import TextRouteUpdate
 from agent_comms.transcript.transcript_updates import TranscriptUpdate
-from agent_comms.transcript.transcripts import NativeCommittedPrefix
+from agent_comms.transcript.transcript_wire import NativeCommittedPrefix
 
 
 @dataclass(eq=False, repr=False)

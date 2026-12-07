@@ -4,11 +4,8 @@ import pytest
 
 from agent_comms.comms import wire
 from agent_comms.messaging.channel_targets import CommandTarget
-from agent_comms.messaging.historical_views import (
-    ChannelDisplayHistory,
-    DMDisplayHistory,
-    UnobservedConversation,
-)
+from agent_comms.messaging.historical_views import ChannelDisplayHistory, DMDisplayHistory
+from agent_comms.messaging.historical_wire import UnobservedConversation
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread

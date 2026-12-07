@@ -28,11 +28,11 @@ from agent_comms.cli_bridges.codex_protocol import (
 )
 from agent_comms.cli_bridges.codex_records import (
     ROLLOUT_RECORD,
-    CodexRolloutProvenance,
     ForeignItem,
     ForeignRecord,
     ResponseItemRecord,
 )
+from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
 from agent_comms.cli_bridges.history import (
     DefaultAddress,
     OfflineHistory,

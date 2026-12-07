@@ -15,12 +15,12 @@ def test_observation_serving_families_acquire_served_tools_in_fresh_process() ->
     program = f"""
 import json, sys
 sys.path.insert(0, {str(source)!r})
-from agent_comms.ui_model.observation import (
+from agent_comms.messaging.bus_read import (
     CapturesTranscriptPage,
-    OwnerScopedRead,
-    ReadTool,
     UiRead,
 )
+from agent_comms.messaging.owner_scoped_read import OwnerScopedRead
+from agent_comms.transport.tool_request import ReadTool
 from agent_comms.transport.tools.sidebar import CommsRegistrySliceTool
 
 before_loaded = "agent_comms.transport.served_tools.served" in sys.modules

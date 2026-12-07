@@ -10,9 +10,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import BinaryIO
 
+from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
 from agent_comms.cli_bridges.codex_records import (
     ROLLOUT_RECORD,
-    CodexRolloutProvenance,
     RolloutRecord,
     RolloutState,
 )

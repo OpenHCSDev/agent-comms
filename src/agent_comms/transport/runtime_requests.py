@@ -7,8 +7,6 @@ from typing import (
     ClassVar,
 )
 
-from acp.schema import PromptRequest
-
 from agent_comms.context_store import ContextManifestReference
 from agent_comms.execution.context_provenance import PreviewProvenance, Provenance
 from agent_comms.execution.turn_context import DispatchRequest, RecordedContextTurn, SegmentManifest
@@ -38,23 +36,6 @@ class SubscribeRuntimeRequest(AttachedRuntimeRequest):
 
 class FreshSubscribeRuntimeRequest(SubscribeRuntimeRequest):
     pass
-
-
-@dataclass(frozen=True, kw_only=True)
-class PromptRuntimeRequest(AttachedResultRuntimeRequest):
-    request: PromptRequest
-    controller_token: Annotated[str | NoControllerToken, WireName("controllerToken")] = (
-        NoControllerToken()
-    )
-
-    @classmethod
-    def proxy_payload(
-        cls, owner: ThreadIncarnation, controller_token: str | NoControllerToken,
-        parameters: dict[str, object],
-    ) -> dict[str, object]:
-        return super().proxy_payload(
-            owner, controller_token, {"controllerToken": controller_token, **parameters}
-        )
 
 
 @dataclass(frozen=True, kw_only=True)
