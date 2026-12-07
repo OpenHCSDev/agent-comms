@@ -290,6 +290,7 @@ class SelectedDisplay(TaggedUnion, affix="Selection"):
         return replace(page,
             messages=tuple(message for message in page.messages if message.seq in selected),
             source_pages=tuple(source.select(selected) for source in page.source_pages),
+            files=tuple(item for item in page.files if item.message.seq in selected),
             selection=self.select_evidence(selected))
 
     @abstractmethod

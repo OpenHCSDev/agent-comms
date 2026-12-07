@@ -78,6 +78,10 @@ class TranscriptEvent(CompactText, EventMerge, Dated, DeclaredFamily, affix="Tra
         """The publication reports this event asks its source to qualify."""
         return ()
 
+    def live_references(self) -> tuple[MessageReference, ...]:
+        """Live bus message references this event displays, for batched file metadata reads."""
+        return ()
+
     @staticmethod
     def _compact_excerpt(text: str, limit: int) -> str:
         clean = " ".join(text.split())
@@ -328,6 +332,9 @@ class IncomingTranscript(TextTranscript):
     @projected(view=ActivityExclude)
     def source(self):
         return self.message.reference
+
+    def live_references(self) -> tuple[MessageReference, ...]:
+        return self.message.live_references()
 
     routed = True
 

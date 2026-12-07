@@ -207,7 +207,7 @@ class PeerOffline(ProbedPeer, PeerBus):
 class TailnetBuses(ProbedCommand):
     """The probe: one ssh call per online peer, asking its own CLI for its registry."""
 
-    timeout_seconds: ClassVar[float] = 12
+    timeout_seconds: ClassVar[float] = 4
     """Longer than the default: each call crosses the tailnet to another machine."""
     remote_cli: ClassVar[str] = "~/.local/bin/agent-comms"
 

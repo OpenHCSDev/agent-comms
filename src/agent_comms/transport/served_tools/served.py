@@ -838,7 +838,10 @@ class ServedCommsConversationPageTool(
 
     def apply(self, comms: Comms, caller: ToolCaller) -> MessagePage:
         history = self.conversation.display_history(comms.views, self.project)
-        return history.page(comms.views.presentation, self.bounds)
+        page = history.page(comms.views.presentation, self.bounds)
+        references = tuple(ref for message in page.messages for ref in message.live_references())
+        files = comms.messaging.files.of(references) if references else ()
+        return replace(page, files=files) if files else page
 
 
 class ServedCommsConversationRevisionTool(
