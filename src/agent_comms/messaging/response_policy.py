@@ -115,8 +115,19 @@ class DirectPolicy(NoChannelRecipients, ResponsePolicy):
     def claims_live_reply_target_for(
         self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES
     ) -> bool:
-        del message, name, aliases
-        return self.starts_turn
+        del name, aliases
+        return self.starts_turn and message.sender_role.allows_automatic_reply()
+
+    def steered_guidance(
+        self, message: ResponseMessageSource, *, aliases: Mapping[str, str] = NO_ALIASES
+    ) -> str:
+        return message.sender_role.steered_guidance(
+            self.guidance(message, aliases=aliases),
+            (
+                "direct (steered into your active turn — plain turn text is NOT auto-sent to "
+                "this sender; use comms_send with answers=[...] if you are answering)"
+            ),
+        )
 
     def guidance(self, message: ResponseMessageSource, *, aliases: Mapping[str, str] = NO_ALIASES) -> str:
         return "direct; reply to the sender"
@@ -169,12 +180,17 @@ class MentionedPolicy(CollectivePolicy):
     def claims_live_reply_target_for(
         self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES
     ) -> bool:
-        return self.direct_wake_for(message, name, aliases)
+        return message.sender_role.allows_automatic_reply() and self.direct_wake_for(
+            message, name, aliases
+        )
 
     def steered_guidance(
         self, message: ResponseMessageSource, *, aliases: Mapping[str, str] = NO_ALIASES
     ) -> str:
-        return self.guidance(message, aliases=aliases)
+        return message.sender_role.steered_guidance(
+            self.guidance(message, aliases=aliases),
+            super().steered_guidance(message, aliases=aliases),
+        )
 
     def required_responders(
         self, message: ResponseMessageSource, audience: Sequence[str], *, aliases: Mapping[str, str] = NO_ALIASES

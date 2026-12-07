@@ -12,6 +12,7 @@ from agent_comms.errors import RelationViolationError, RetiredThreadError
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.messaging.message_clock_source import SenderClockSource
 from agent_comms.messaging.projection_source import ProducedRow, ProjectionSource
+from agent_comms.messaging.response_message_source import SenderReplyRole
 from agent_comms.messaging.response_policy import (
     CollectivePolicy,
     InformationalPolicy,
@@ -626,6 +627,7 @@ class ThreadRole(
     DeclaredFamily,
     ProjectionSource,
     SenderClockSource,
+    SenderReplyRole,
     affix='ThreadRole',
 ):
     """Whether a thread executes turns is the member's type; its wire name is its spelling."""
@@ -654,17 +656,6 @@ class ThreadRole(
         """Derive work actors from this role's executors and their declared independence."""
         return tuple(peer for executor in cls.executor(thread)
                      for peer in executor.independent_threads())
-
-    @classmethod
-    def allows_automatic_reply(cls) -> bool:
-        return False
-
-    @classmethod
-    def hears_each_reply(cls) -> bool:
-        """Whether this sender is sent everything a session says in the turn their message
-        is in, as it is said. An agent is sent the turn's last words only: each message wakes
-        it, and what a session says between its calls is not an answer to act on."""
-        return False
 
     @classmethod
     def require_automated_publication(cls, refusal: Exception) -> None:
@@ -854,6 +845,10 @@ class UserThreadRole(NonExecutingThreadRole, ThreadRole):
         read them if its words reach them only when the turn ends (2026-11-21: an hour of
         answers stayed in the session while their sender wrote "you're dodging me")."""
         return True
+
+    @classmethod
+    def steered_guidance(cls, auto_guidance: str, explicit_guidance: str) -> str:
+        return auto_guidance
 
     @classmethod
     def initial_delivery(cls, message: Message, target: str) -> tuple[Message, list[str]]:
