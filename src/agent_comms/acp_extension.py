@@ -52,12 +52,12 @@ from agent_comms.registry.thread_connection import ThreadConnection
 from agent_comms.registry.thread_model import ThreadModel
 from agent_comms.registry.thread_identity import ClaimedIdentity, ThreadIncarnation
 from agent_comms.transcript.transcript_drafts import NoDraft
-from agent_comms.transcript.transcripts import (
+from agent_comms.transcript.transcript_wire import (
+    CapturedTranscriptRead,
     LivePageSource,
     NativeCommittedPrefix,
     PageSource,
     TranscriptPage,
-    TranscriptRead,
     TranscriptReadIdentity,
 )
 from agent_comms.transport.attachment_scope import AttachmentScope, CursorScope, LiveAttachmentScope
@@ -508,7 +508,7 @@ class TranscriptSnapshotUpdate(AgentCommsUpdate, ToolResult):
     draft: DraftFold | NoDraft = NoDraft()
 
     @classmethod
-    def from_read(cls, read: TranscriptRead) -> Self:
+    def from_read(cls, read: CapturedTranscriptRead) -> Self:
         page, draft = read.read_snapshot()
         return cls(page, read.identity, draft)
 

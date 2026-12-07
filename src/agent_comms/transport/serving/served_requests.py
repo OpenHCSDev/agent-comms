@@ -37,7 +37,7 @@ from agent_comms.execution.owner_protocol import (
     OwnerReady,
 )
 from agent_comms.execution.turn_context import ContextManifest, ContextSourceText
-from agent_comms.messaging.bus_read import OwnerReadRuntimeRequest, OwnerScopedRead
+from agent_comms.messaging.owner_scoped_read import OwnerReadRuntimeRequest, OwnerScopedRead
 from agent_comms.nominal.field_codec import FieldCodec, WireValue
 from agent_comms.pi_payloads import NativeContextData
 from agent_comms.planning.goal_actions import (
@@ -55,6 +55,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.task_attachments.owner_notices import GoalWakeNotice
+from agent_comms.transport.acp_runtime_requests import PromptRuntimeRequest
 from agent_comms.transport.owner_connection import NoControllerToken, OwnerConnection
 from agent_comms.transport.project_request import ProjectRuntimeRequest
 from agent_comms.transport.runtime_requests import (
@@ -76,7 +77,6 @@ from agent_comms.transport.runtime_requests import (
     GoalRevisionRuntimeRequest,
     GoalSnapshotResultRuntimeRequest,
     GoalTextRuntimeRequest,
-    PromptRuntimeRequest,
     RecordedContextRuntimeRequest,
     RetryGoalRuntimeRequest,
     SendNowRuntimeRequest,

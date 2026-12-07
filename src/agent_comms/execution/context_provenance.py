@@ -19,7 +19,7 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 @dataclass(frozen=True)
 class Provenance(
     DeclaredFirstMembers, DeclaredFamily, affix="Provenance",
-    discovery_package="agent_comms.cli_bridges.codex_records",
+    discovery_package="agent_comms.cli_bridges.codex_provenance",
 ):
     """A source coordinate, not permission to execute or replay it."""
 

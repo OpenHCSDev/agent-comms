@@ -46,7 +46,7 @@ from agent_comms.notification_assignment import (
     NotificationReadMark,
     NotificationSelection,
 )
-from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.registry.thread_reads import CheckoutSelectionRule
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.namespace_reads import NamespaceRead
 from agent_comms.registry.recipient_activity import RecordedRecipientActivity
@@ -259,7 +259,7 @@ class MessageNotification(AssignmentNotice[DeliveryProgress]):
     def references(
         cls,
         root: Path,
-        registry: ActivityRegistration[Thread, NativeThread, RegistrySnapshot, StorageRule, Routing, TurnLeaseFence, TurnCompletion],
+        registry: ActivityRegistration[Thread, NativeThread, RegistrySnapshot, CheckoutSelectionRule, Routing, TurnLeaseFence, TurnCompletion],
         log: MessageReferencesRead[Message],
         references: Sequence[MessageReference],
         *,
@@ -301,7 +301,7 @@ class MessageNotification(AssignmentNotice[DeliveryProgress]):
     def delivery_window(
         cls,
         read_cut: HumanReadCut,
-        registry: ActivityRegistration[Thread, NativeThread, RegistrySnapshot, StorageRule, Routing, TurnLeaseFence, TurnCompletion],
+        registry: ActivityRegistration[Thread, NativeThread, RegistrySnapshot, CheckoutSelectionRule, Routing, TurnLeaseFence, TurnCompletion],
         assignment_read: NotificationAssignmentRead,
         *,
         snapshot: RegistrySnapshot | None = None,
@@ -443,7 +443,7 @@ class MessageNotification(AssignmentNotice[DeliveryProgress]):
 
     @classmethod
     def sent_sources(
-        cls, root: Path, registry: ActivityRegistration[Thread, NativeThread, RegistrySnapshot, StorageRule, Routing, TurnLeaseFence, TurnCompletion], log: MessageReferencesRead[Message], name: str, *, limit: int = 5
+        cls, root: Path, registry: ActivityRegistration[Thread, NativeThread, RegistrySnapshot, CheckoutSelectionRule, Routing, TurnLeaseFence, TurnCompletion], log: MessageReferencesRead[Message], name: str, *, limit: int = 5
     ):
         """Read up to the requested number of messages sent by this thread."""
         if not 1 <= limit <= NotificationSelection.window_limit:
@@ -459,7 +459,7 @@ class MessageNotification(AssignmentNotice[DeliveryProgress]):
     def for_sources(
         cls,
         root: Path,
-        registry: ActivityRegistration[Thread, NativeThread, RegistrySnapshot, StorageRule, Routing, TurnLeaseFence, TurnCompletion],
+        registry: ActivityRegistration[Thread, NativeThread, RegistrySnapshot, CheckoutSelectionRule, Routing, TurnLeaseFence, TurnCompletion],
         assignment_read: NotificationAssignmentRead,
         *,
         snapshot: RegistrySnapshot | None = None,

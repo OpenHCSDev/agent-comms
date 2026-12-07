@@ -13,12 +13,8 @@ from agent_comms.execution.transcript_sources import (
     NativeTranscriptCursor,
 )
 from agent_comms.history_views import HistoryViews
-from agent_comms.messaging.bus_read import (
-    BusRead,
-    OwnerScopedRead,
-    UiRead,
-)
-from agent_comms.messaging.bus_read import BusRead, OwnerScopedRead, UiRead
+from agent_comms.messaging.bus_read import BusRead, UiRead
+from agent_comms.messaging.owner_scoped_read import OwnerScopedRead
 from agent_comms.messaging.message_notification import NotificationPass
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.notification_progress import (
@@ -62,15 +58,15 @@ from agent_comms.registry.thread_identity import (
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.file_observation import FileRevision, MissingFile
 from agent_comms.team.team_hud_records import TeammateDetail
-from agent_comms.transcript.transcripts import RecordedPageSource
+from agent_comms.transcript.transcript_wire import RecordedPageSource
 from agent_comms.transport.request import ToolRequest
 from agent_comms.transport.tool_declaration import NativeRequestTools
 from agent_comms.transport.tools.reads import (
     InputDeliveryRead,
     OwnerGoalRead,
-    TeammateRead,
     TranscriptPageRead,
 )
+from agent_comms.transport.tools.team_reads import TeammateRead
 from agent_comms.transport.served_tools.served import ServedCommsMessageOutcomesTool as CommsMessageOutcomesTool
 from agent_comms.ui_model.observation import (
     NotificationsObserved,

@@ -10,7 +10,7 @@ from typing import Annotated, ClassVar, Self
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.messaging.watched import Watched
 from agent_comms.nominal.field_codec import WireExclude, WireTransient, projected
-from agent_comms.registry.agent_settings import AgentSettings, GlobalSettingsScope
+from agent_comms.registry.agent_settings_wire import AgentSettingsAccess, GlobalSettingsScope
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.registry.workspace_settings import WorkspaceSettings
 from agent_comms.storage.locked_store import DocumentChange, DurableFile, LockedStore, RuntimeFile
@@ -169,7 +169,8 @@ class ServicePassStore(SingleFileStore, DurableFile, LockedStore[ServicePasses],
 
     def read(self) -> ServicePasses:
         owner_name = (
-            AgentSettings.at(self.path.parent)
+            AgentSettingsAccess.active()
+            .at(self.path.parent)
             .workspace_for(GlobalSettingsScope())
             .resolved_owner_name()
         )

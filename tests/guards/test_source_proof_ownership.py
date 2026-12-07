@@ -9,7 +9,7 @@ import pytest
 from agent_comms import history_views
 from agent_comms.execution.transcript_sources import TranscriptCursor
 from agent_comms.messaging import historical_views
-from agent_comms.messaging.historical_views import HistoricalThread
+from agent_comms.messaging.historical_wire import HistoricalThread
 from agent_comms.messaging.history_source import HistorySource
 from agent_comms.registry.threads import ThreadProvenance
 from agent_comms.transcript.transcript_events import (
@@ -21,7 +21,7 @@ from agent_comms.transcript.transcript_events import (
     WireTextTranscript,
 )
 from agent_comms.transcript.transcript_merge import StreamingMerge
-from agent_comms.transcript.transcripts import TranscriptPage
+from agent_comms.transcript.transcript_wire import TranscriptPage
 
 pytestmark = pytest.mark.refactor_guard
 

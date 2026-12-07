@@ -34,12 +34,14 @@ from agent_comms.execution.native_input_proof import (
 )
 from agent_comms.execution.native_output import NativeRecordLocation
 from agent_comms.execution.native_record_file import (
-    MissingSessionCut,
-    PresentSessionCut,
     ReadsNativeInputs,
-    SessionCut,
     record_end,
     reverse_records,
+)
+from agent_comms.execution.session_cut import (
+    MissingSessionCut,
+    PresentSessionCut,
+    SessionCut,
 )
 from agent_comms.execution.native_records import NativeRecord, NoNativeInput
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput

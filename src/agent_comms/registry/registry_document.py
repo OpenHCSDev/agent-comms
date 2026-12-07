@@ -76,10 +76,8 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.projects.change_report import CitationProject
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.repo import Repo, RepositorySelection
 from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.activity import ActivityCapture, ObservedActivity
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.catalog_document import CatalogAccess
@@ -109,7 +107,7 @@ from agent_comms.registry.thread_identity import (
     ThreadIncarnationRecord,
 )
 from agent_comms.registry.thread_presentation import ThreadOwnerBinding
-from agent_comms.registry.thread_reads import ThreadOwnerSource
+from agent_comms.registry.thread_reads import CheckoutSelectionRule, ThreadOwnerSource
 from agent_comms.registry.thread_status import (
     ActiveThreadPresence,
     ArchivedThreadStatus,
@@ -968,14 +966,14 @@ class RegistryDocument(RegistryPresence[MutableMapping[str, ThreadStatus]]):
         return updated
 
     def select_checkout(
-        self, identity: ThreadIncarnation, rule: StorageRule, repository: RepositoryName,
+        self, identity: ThreadIncarnation, rule: CheckoutSelectionRule, repository: RepositoryName,
         path: Path,
     ) -> Thread:
         """Change only this incarnation's repository choice for one selectable checkout."""
         current = self.require(identity.name)
         if current.incarnation != identity:
             raise RelationViolationError("Checkout owner changed before selection")
-        rule.require_selectable_checkout(current, path, repository, RepositoryReads())
+        rule.require_selectable_checkout(current, path, repository)
         updated = replace(current, storage_roots=rule.roots_of(current).choosing(repository, path))
         self.threads[current.name] = updated
         return updated

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from acp.schema import ToolKind
+from typing import Literal
+
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms.transport.tool_declaration import (
@@ -13,6 +14,10 @@ from agent_comms.transport.tool_declaration import (
     SearchAction,
     ToolAction,
 )
+
+type ToolKind = Literal[
+    "read", "edit", "delete", "move", "search", "execute", "think", "fetch", "switch_mode", "other"
+]
 
 
 class AcpToolAction(MroDispatch):

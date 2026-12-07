@@ -26,7 +26,7 @@ from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.served_tools.served import ServedRequest, invoke_tool
 from agent_comms.transport.tool_caller import HumanCaller
-from agent_comms.transport.tools.sidebar import CommsModelCatalogTool
+from agent_comms.transport.tools.model_tools import CommsModelCatalogTool
 from conftest import installed_comms
 
 # A minimal ACP agent: `session/new` answers its models and its session options, as `agy acp`

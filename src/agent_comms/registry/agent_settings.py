@@ -46,6 +46,7 @@ from agent_comms.nominal.field_codec import FieldCodec, FieldPlan, ValueDirectiv
 from agent_comms.registry.agent_settings_store import AgentSettingsStore
 from agent_comms.registry.agent_settings_wire import (
     SCOPE_SEPARATOR,
+    AgentSettingsAccess,
     AgentSettingsDocument,
     AgentSettingsScope,
     GlobalSettingsScope,
@@ -559,3 +560,9 @@ class AgentSettings:
 
         updated_document = self.store.update(change)
         return self.resolve(scope, channel=channel, document=updated_document).to_projection()
+
+
+class CoreAgentSettingsAccess(AgentSettingsAccess):
+    @classmethod
+    def at(cls, root: Path) -> AgentSettings:
+        return AgentSettings.at(root)

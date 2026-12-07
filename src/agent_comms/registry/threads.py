@@ -63,7 +63,6 @@ from agent_comms.planning.goal_mutation import GoalFork
 from agent_comms.planning.goals import GoalConsentRequired, GoalDeclaration, NoGoal
 from agent_comms.planning.task_scope import TaskScope
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.heartbeat_delivery import (
     HeartbeatDelivery,
@@ -714,8 +713,7 @@ class Thread(
 
     def contains_worktree(self, worktree: Checkout, rule: ThreadCheckoutSource[Thread]) -> bool:
         """A project this conversation ran in, or this unit's physical home and extra checkouts."""
-        return self.ran_in(worktree) or worktree.resolved().path in rule.checkouts_of(
-            self, RepositoryReads())
+        return self.ran_in(worktree) or worktree.resolved().path in rule.checkouts_of(self)
 
     @cached_property
     def project_path(self) -> Path:

@@ -48,7 +48,8 @@ from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget
 from agent_comms.messaging.channels import Channel, SavedView, ViewPredicate
 from agent_comms.messaging.display_references import ReferenceNames
 from agent_comms.messaging.exporting import WireExportProvenance
-from agent_comms.messaging.historical_views import ChannelHistory, ConversationRevision, DMHistory
+from agent_comms.messaging.historical_views import ChannelHistory, DMHistory
+from agent_comms.messaging.historical_wire import ConversationRevision
 from agent_comms.messaging.history_result import HistoryPageResult
 from agent_comms.messaging.message_files import MessageFileContent, MessageFilesRead
 from agent_comms.messaging.message_page import MessagePage
@@ -92,7 +93,7 @@ from agent_comms.registry.threads import (
     StartOwnerControl,
 )
 from agent_comms.team.standing import InstallDue
-from agent_comms.transcript.transcripts import NotifiedThreadPresentation
+from agent_comms.transcript.transcript_wire import NotifiedThreadPresentation
 from agent_comms.transport.host_logs import HostLogRead
 from agent_comms.transport.native_tools import CommunicationCall
 from agent_comms.transport.owner_connection import OwnerConnection
@@ -100,7 +101,7 @@ from agent_comms.transport.runtime_requests import QueueActionRuntimeRequest
 from agent_comms.transport.runtime_server import ServedRuntimeRequest
 from agent_comms.transport.serving.owner_launch import HostResources
 from agent_comms.transport.sync_answer import AwaitsWork
-from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller, ThreadListing, ToolCaller
+from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller, ToolCaller
 from agent_comms.transport.tool_declaration import NativeRequestTools
 from agent_comms.transport.tool_request import (
     ChannelsArea,
@@ -127,10 +128,10 @@ from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools import background  # registers the background run family
 from agent_comms.transport.tools import channels
 from agent_comms.transport.tools import inbox  # registers comms_inbox and comms_ack
-from agent_comms.transport.tools.channels import ChannelListing
 from agent_comms.transport.tools.commands import (
     AuthoredTaskRequest,
     AvailableTool,
+    ChannelListing,
     CollaborationEdited,
     CollaborationList,
     CommsArchiveTool,
@@ -147,7 +148,6 @@ from agent_comms.transport.tools.commands import (
     CommsHostLogTool,
     CommsInstallTool,
     CommsMessageOutcomesTool,
-    CommsModelTool,
     CommsNativeThreadTool,
     CommsPinChannelTool,
     CommsPinThreadTool,
@@ -161,20 +161,16 @@ from agent_comms.transport.tools.commands import (
     CommsSetProjectTool,
     CommsSetThreadTitleTool,
     CommsSetViewTool,
-    CommsShadowTool,
     CommsStartTool,
     CommsStopTool,
     CommsSubtaskTool,
     CommsTagsTool,
     CommsThreadTagsTool,
-    CommsThreadsTool,
     CommsWorkBranchesTool,
     InstallLaunches,
     MessageOutcomes,
-    ModelChanged,
     ProjectSet,
     SendRefusalsRead,
-    ShadowToggled,
     TagList,
     TaskPublished,
     ThreadTags,
@@ -184,6 +180,20 @@ from agent_comms.transport.tools.commands import (
 )
 from agent_comms.transport.background_runs import BackgroundRunStore
 from agent_comms.transport.asked_questions import AskedQuestions
+from agent_comms.transport.tools.checkout_tools import (
+    CommsCheckoutActionTool,
+    CommsCheckoutChangesTool,
+)
+from agent_comms.transport.tools.model_tools import (
+    CommsModelCatalogTool,
+    CommsModelTool,
+    ModelCatalog,
+    ModelChanged,
+)
+from agent_comms.transport.tools.settings_tools import (
+    CommsAgentSettingsTool,
+    CommsSetAgentSettingsTool,
+)
 from agent_comms.transport.tools.sidebar import (
     BackgroundRuns,
     ChannelOrderSet,
@@ -198,14 +208,11 @@ from agent_comms.transport.tools.sidebar import (
     CommsImportThreadTool,
     CommsLatestSequenceTool,
     CommsMarkPageReadTool,
-    CommsAgentSettingsTool,
     CommsMarkThreadViewReadTool,
     CommsMessageFilesTool,
     CommsMessageFileTool,
     CommsMoveThreadProjectTool,
     CommsOwnerRequestTool,
-    CommsCheckoutActionTool,
-    CommsCheckoutChangesTool,
     CommsPrepareTargetActionTool,
     CommsQueueActionTool,
     CommsReferenceNamesTool,
@@ -218,19 +225,18 @@ from agent_comms.transport.tools.sidebar import (
     CommsSearchMessagesTool,
     CommsServedRootTool,
     CommsSessionThreadTool,
-    CommsSetAgentSettingsTool,
     CommsSetRelationshipOrderTool,
+    CommsShadowTool,
     CommsSortChannelsTool,
     CommsSortChannelTool,
     CommsTargetActionsTool,
     CommsTargetEditTool,
-    CommsModelCatalogTool,
     CommsThreadConfigurationTool,
-    ModelCatalog,
     CommsAnswerQuestionTool,
     CommsThreadBranchTool,
     CommsThreadPresentationTool,
     CommsThreadRelationshipsTool,
+    CommsThreadsTool,
     CommsUserSendTool,
     CommsWireRevisionTool,
     ContextInspectionRead,
@@ -242,9 +248,11 @@ from agent_comms.transport.tools.sidebar import (
     RelationshipOrdered,
     SavedManifestRequest,
     ServedRoot,
+    ShadowToggled,
     TargetActionsRead,
     QuestionAnswered,
     ThreadBranch,
+    ThreadListing,
     ThreadViewMarked,
 )
 from agent_comms.execution.native_arguments import NativeArguments

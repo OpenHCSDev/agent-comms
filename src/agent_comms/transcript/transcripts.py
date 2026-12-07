@@ -12,7 +12,8 @@ from pathlib import Path
 from sqlite3 import Connection
 from typing import Annotated, ClassVar, NoReturn
 
-from agent_comms.agent_backend import RuntimeLocation
+from agent_comms.agent_backend import RuntimeLocation, TurnPublicationRecorder
+from agent_comms.bus_contracts import BusTranscripts
 from agent_comms.coordination.database import (
     CoordinationStore,
     InvalidStore,
@@ -24,13 +25,12 @@ from agent_comms.coordination.errors import (
     StaleRevision,
     TranscriptChanged,
 )
-from agent_comms.agent_backend import TurnPublicationRecorder
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.history_view import HistoryView, OwnHistory
 from agent_comms.execution.native_entries import NativeEvidenceScope
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.native_output import NativeRecordLocation
-from agent_comms.execution.native_record_file import SessionCut
+from agent_comms.execution.session_cut import SessionCut
 from agent_comms.execution.native_session_files import NativeSessionFiles
 from agent_comms.execution.native_transcript import (
     LiveAssignedTranscriptSource,
@@ -110,53 +110,27 @@ from agent_comms.transcript.transcript_events import (
     ForkTaskTranscript,
     TranscriptEvent,
 )
+from agent_comms.transcript.transcript_wire import (
+    AcquiredThreadPresentation,
+    CapturedTranscriptRead,
+    LivePageSource,
+    LiveTranscriptReadIdentity,
+    NativeCommittedPrefix,
+    NotifiedThreadPresentation,
+    PageSource,
+    RecordedPageSource,
+    RecordedTranscriptReadIdentity,
+    ResolvedTranscriptSource,
+    TranscriptPage,
+    TranscriptReadIdentity,
+    TranscriptSourceOwner,
+)
 
 _LOG = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
-class NativeCommittedPrefix:
-    """Original committed native bytes, without unrelated snapshot revisions."""
-
-    original: NativeRecordLocation
-    records_cut: SessionCut
-    source: AssignedSourceIdentity
-
-    @property
-    def page_bound(self) -> NativeTranscriptCursor:
-        return NativeTranscriptCursor(self.original.session_file, self.original.session_entry_end,
-                                      file=self.records_cut.file_identity())
-
-    def contains_native_prefix(self, current: TranscriptReadIdentity) -> bool:
-        current_source = AssignedSourceIdentity(current.root, current.thread.incarnation)
-        return (
-            (self.source, self.original.session_file) == (current_source, current.runtime.read_key)
-            and self.page_bound.within(current.page_bound)
-            and self.records_cut.holds(current.records_cut, self.original.session_entry_end)
-        )
-
-
 @dataclass(frozen=True, slots=True)
-class TranscriptPage(CapturedSentReports):
-    events: tuple[TranscriptEvent, ...]
-    before: TranscriptCursor
-    after: TranscriptCursor
-    has_older: bool
-    has_newer: bool
-    # The read owns this witness; no page exists without its source snapshot.
-    snapshot: TranscriptReadIdentity
-    files: Annotated[tuple[MessageFile, ...], WireOmitDefault()] = field(default=(), kw_only=True)
-
-    def metadata(self) -> dict[str, object]:
-        return {
-            field.name: FieldCodec.encode(getattr(self, field.name))
-            for field in fields(self)
-            if field.name != "events"
-        }
-
-
-@dataclass(frozen=True, slots=True)
-class ResolvedPageSource:
+class ResolvedPageSource(ResolvedTranscriptSource):
     """The retained stores one thread's transcript page is read from."""
 
     thread: Thread
@@ -170,192 +144,8 @@ class ResolvedPageSource:
     projection: TranscriptSource
 
 
-class PageSource(DeclaredFamily, affix="PageSource"):
-    """The chosen live or archived namespace owns its acquisition and witness member."""
-
-    @abstractmethod
-    def resolve(self, owner: Transcripts, name: str, limit: PageLimit) -> ResolvedPageSource: ...
-
-
-@dataclass(frozen=True)
-class LivePageSource(PageSource):
-    def resolve(self, owner: Transcripts, name: str, limit: PageLimit) -> ResolvedPageSource:
-        registry = owner.registry.snapshot()
-        thread, runtime, view = owner._thread_transcript_source(name, limit, registry=registry)
-        records = runtime.history_source(owner.root, thread.incarnation)
-        return ResolvedPageSource(
-            thread, runtime, view, owner.root, owner.bus.bus, owner.routes, records,
-            partial(LiveTranscriptReadIdentity, turn_state=thread.turn_state),
-            LiveAssignedTranscriptSource.for_thread(owner.root, thread, owner.bus.bus))
-
-
-@dataclass(frozen=True)
-class RecordedPageSource(PageSource):
-    source: HistorySourceKey
-
-    def resolve(self, owner: Transcripts, name: str, limit: PageLimit) -> ResolvedPageSource:
-        source = HistorySource.require(owner.bus.history.sources(), self.source)
-        thread = source.provenance.require(name)
-        runtime = thread.runtime
-        if not limit.accepts_runtime(runtime):
-            raise TranscriptChanged()
-        root = Path(source.root)
-        bus = Bus(Bus.path_in(root))
-        records = runtime.history_source(root, thread.incarnation)
-        return ResolvedPageSource(
-            thread, runtime, OwnHistory(), root, bus, TranscriptRoutes(root), records,
-            partial(RecordedTranscriptReadIdentity, source=source),
-            AssignedTranscriptSource.for_recorded(root, thread, bus, records))
-
-
-@dataclass(frozen=True)
-class TranscriptReadIdentity(DeclaredFamily, affix="TranscriptReadIdentity"):
-    """All canonical inputs to a bounded native page, including annotations."""
-
-    root: str
-    requested_name: str
-    thread: Annotated[ThreadProvenance, ContentExclude()]
-    runtime: RuntimeLocation
-    records_cut: Annotated[RecordsCut, ContentExclude()]
-    route_revision: FileObservation
-    bus_revision: Annotated[int, ContentExclude()]
-    bus_identity: RecordedBusIdentity
-    coordination_revision: Annotated[FileObservation, ContentExclude()]
-    reply_revision: PublishedReplyRevision
-    read_revision: Annotated[FileObservation, ContentExclude()]
-    wire_frontier: WireFrontier
-    position: PagePosition
-    limit: PageLimit
-
-    def __post_init__(self) -> None:
-        # A decoded witness reads its transcript under the root that published its thread.
-        bound = self.thread.session_file.bound_to(self.transcript_root)
-        if bound is not self.thread.session_file:
-            object.__setattr__(self, "thread", replace(self.thread, session_file=bound))
-
-    @property
-    def transcript_root(self) -> Path:
-        return Path(self.root)
-
-    @projected(view=ContentExclude, name="thread")
-    def content_thread(self) -> ThreadIncarnation:
-        return self.thread.incarnation
-
-    @property
-    def page_source(self) -> PageSource:
-        return LivePageSource()
-
-    @abstractmethod
-    def namespace(self, owner: Transcripts) -> RegistryProvenance:
-        """Reacquire this exact source without substituting a live namespace."""
-
-    @property
-    def observed_turn_state(self) -> TurnState:
-        """Recorded evidence holds no live turn state."""
-        return TurnState()
-
-    def publish_turn(self, publish: Callable[[str, Thread, TurnState], None]) -> None:
-        """Recorded evidence cannot settle a turn or permit new input."""
-
-    def recapture(self, owner: Transcripts) -> TranscriptReadIdentity:
-        return owner.recapture_page_identity(self)
-
-    def require_binding(self, owner: Transcripts, name: str) -> None:
-        registry = self.namespace(owner)
-        requested = registry.threads.get(registry.canonical_name(name))
-        if requested is None:
-            raise ReloadRequired("Transcript request has no current source")
-        if self.thread.incarnation.resolved(registry) != requested.incarnation:
-            raise ReloadRequired("Transcript witness belongs to another original thread")
-
-    @projected(view=ContentExclude, name="bus")
-    def content_bus(self) -> RecordedBusIdentity:
-        # Appends beyond this page's assigned messages do not change its content.
-        # Replacing the bus file does.
-        return self.bus_identity
-
-    @property
-    def page_bound(self) -> TranscriptCursor:
-        """The last native byte and assigned message included in this page."""
-        return self.limit.bound(self.thread.runtime.transcript_cursor(
-            self.wire_frontier, self.records_cut, source=self.runtime))
-
-    def contains_records_cut(self, other: TranscriptReadIdentity) -> bool:
-        """Whether ``other`` still contains the thread records this read captured."""
-        return self.records_cut.holds(other.records_cut, self.page_bound.offset)
-
-    def same_content(self, other: TranscriptReadIdentity) -> bool:
-        """Compare the captured records and values that affect this page.
-
-        Reading messages or updating activity does not change the content.
-        A committed reply can replace its provisional native output.
-        Records appended beyond this page belong to a later update.
-        """
-        return self.contains_records_cut(other) and (
-            FieldCodec.project(self, ContentExclude) == FieldCodec.project(other, ContentExclude)
-        )
-
-    def same_snapshot(self, other: TranscriptReadIdentity) -> bool:
-        """Finished history and its source projection agree, including the latest record."""
-        return self.records_cut == other.records_cut and self.same_content(other)
-
-    def require_draft_snapshot(self, current: TranscriptReadIdentity) -> None:
-        """The record source owns whether growth invalidates its current draft."""
-        if not self.records_cut.draft_current(current.records_cut) or not self.same_content(current):
-            raise StaleRevision("Transcript changed while reading its current draft")
-
-
 @dataclass(frozen=True, slots=True)
-class LiveTranscriptReadIdentity(TranscriptReadIdentity):
-    thread: Annotated[Thread, ContentExclude()]
-    turn_state: Annotated[TurnState, ContentExclude()] = field(default_factory=TurnState, kw_only=True)
-
-    @projected(view=ContentExclude, name="thread")
-    def content_thread(self) -> tuple[ThreadIncarnation, ThreadParent, ThreadText]:
-        return self.thread.incarnation, self.thread.parent, self.thread.task
-
-    def namespace(self, owner: Transcripts) -> RegistryProvenance:
-        return owner.registry.snapshot()
-
-    @property
-    def observed_turn_state(self) -> TurnState:
-        return self.turn_state
-
-    def publish_turn(self, publish: Callable[[str, Thread, TurnState], None]) -> None:
-        publish(self.root, self.thread, self.turn_state)
-
-
-@dataclass(frozen=True, slots=True)
-class RecordedTranscriptReadIdentity(TranscriptReadIdentity):
-    source: Annotated[HistorySource, ContentExclude()] = field(kw_only=True)
-
-    @property
-    def transcript_root(self) -> Path:
-        return Path(self.source.original_root)
-
-    @property
-    def page_source(self) -> PageSource:
-        return RecordedPageSource(self.source.key)
-
-    @projected(view=ContentExclude, name="source")
-    def content_source(self) -> tuple[str, str, RecordedBusIdentity, RecordedBusIdentity, int, RegistryRowRevision]:
-        return (self.source.key, self.source.original_root, self.source.bus_identity,
-                self.source.snapshot_bus_identity, self.source.snapshot_bus_revision,
-                self.source.snapshot_registry_revision)
-
-    def namespace(self, owner: Transcripts) -> RegistryProvenance:
-        current = HistorySource.require(owner.bus.history.sources(), self.source.key)
-        if current != self.source:
-            raise ReloadRequired("Transcript witness belongs to another recorded source")
-        return current.provenance
-
-    def recapture(self, owner: Transcripts) -> TranscriptReadIdentity:
-        self.namespace(owner)
-        return TranscriptReadIdentity.recapture(self, owner)
-
-
-@dataclass(frozen=True, slots=True)
-class TranscriptRead:
+class TranscriptRead(CapturedTranscriptRead):
     """Deferred canonical read retaining its resolved source and captured identity."""
 
     owner: Transcripts
@@ -479,75 +269,7 @@ class TranscriptSourceWindow:
             sent_references=tuple(source.message.reference for source in self.sent_sources))
 
 
-@dataclass(frozen=True, slots=True)
-class NotifiedThreadPresentation(ThreadPresentation):
-    """A presentation holding the notifications and read identity of its acquired page."""
-
-    notifications: tuple[MessageNotification, ...] = field(default=())
-    read_identity: TranscriptReadIdentity | None = field(default=None)
-
-    def answering_binding(self) -> ThreadOwnerBinding:
-        """The read thread's kind decides who answers over the published lease (an external
-        CLI's goal is the bus's), so the wire carries only the lease every viewer decodes."""
-        if self.read_identity is None:
-            return super().answering_binding()
-        return self.read_identity.thread.answering_binding(self.binding)
-
-    def same_observation(self, other: ThreadPresentation) -> bool:
-        """Equal view and turn evidence, not merely equal global store revisions.
-
-        Keep the exact registered thread and binding used for turn settlement.
-        The transcript owner decides whether its page changed; unrelated bus,
-        read-mark and coordinator writes do not create another page publication.
-        """
-        if type(other) is not type(self) or replace(self, read_identity=other.read_identity) != other:
-            return False
-        original, current = self.read_identity, other.read_identity
-        if original is None or current is None:
-            return original is current
-        return (
-            original.thread == current.thread
-            and original.observed_turn_state == current.observed_turn_state
-            and original.same_snapshot(current)
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class AcquiredThreadPresentation(NotifiedThreadPresentation):
-    """A presentation together with the notification evidence it was acquired from.
-
-    The evidence stays with the reader that acquired it, for its change checks and sent
-    summaries; a viewer receives only the published NotifiedThreadPresentation."""
-
-    incoming_references: tuple[MessageReference, ...] = field(kw_only=True)
-    sent_references: tuple[MessageReference, ...] = field(kw_only=True)
-    notification_window: NotificationWindow = field(kw_only=True)
-
-    def published(self) -> NotifiedThreadPresentation:
-        return NotifiedThreadPresentation(**{declared.name: getattr(self, declared.name)
-                                             for declared in fields(NotifiedThreadPresentation)})
-
-    def sent_notifications(
-        self,
-    ) -> tuple[tuple[MessageReference, tuple[MessageNotification, ...]], ...]:
-        """Each recent sent source with its outcomes from this presentation's captured window."""
-        return tuple(
-            (reference,
-             self.notification_window.outcomes.get((reference.seq, reference.message_id), ()))
-            for reference in self.sent_references
-        )
-
-    def collect_revision_input(self, name: str,
-                               readable: dict[str, AcquiredThreadPresentation]) -> None:
-        readable[name] = self
-
-    def __reduce_ex__(self, protocol: object) -> NoReturn:
-        raise TypeError(
-            "AcquiredThreadPresentation keeps private delivery evidence with its reader; "
-            "send its published() ThreadPresentation")
-
-
-class Transcripts(TurnPublicationRecorder):
+class Transcripts(TurnPublicationRecorder, TranscriptSourceOwner, BusTranscripts):
     def __init__(self, root: Path, registry: Registration, bus: MessageBus):
         self.root = root
         self.registry = registry
@@ -555,6 +277,40 @@ class Transcripts(TurnPublicationRecorder):
         self.routes = TranscriptRoutes(root)
         self.files = MessageFiles(root)
         self.page_reads = 0
+
+    def resolve_live_page_source(self, name: str, limit: PageLimit) -> ResolvedPageSource:
+        registry = self.registry.snapshot()
+        thread, runtime, view = self._thread_transcript_source(name, limit, registry=registry)
+        records = runtime.history_source(self.root, thread.incarnation)
+        return ResolvedPageSource(
+            thread, runtime, view, self.root, self.bus.bus, self.routes, records,
+            partial(LiveTranscriptReadIdentity, turn_state=thread.turn_state),
+            LiveAssignedTranscriptSource.for_thread(self.root, thread, self.bus.bus))
+
+    def resolve_recorded_page_source(
+        self, source_key: HistorySourceKey, name: str, limit: PageLimit,
+    ) -> ResolvedPageSource:
+        source = HistorySource.require(self.bus.history.sources(), source_key)
+        thread = source.provenance.require(name)
+        runtime = thread.runtime
+        if not limit.accepts_runtime(runtime):
+            raise TranscriptChanged()
+        root = Path(source.root)
+        bus = Bus(Bus.path_in(root))
+        records = runtime.history_source(root, thread.incarnation)
+        return ResolvedPageSource(
+            thread, runtime, OwnHistory(), root, bus, TranscriptRoutes(root), records,
+            partial(RecordedTranscriptReadIdentity, source=source),
+            AssignedTranscriptSource.for_recorded(root, thread, bus, records))
+
+    def live_namespace(self) -> RegistryProvenance:
+        return self.registry.snapshot()
+
+    def recorded_namespace(self, source: HistorySource) -> RegistryProvenance:
+        current = HistorySource.require(self.bus.history.sources(), source.key)
+        if current != source:
+            raise ReloadRequired("Transcript witness belongs to another recorded source")
+        return current.provenance
 
     def answered_inputs(
         self, thread: Thread, references: tuple[MessageReference, ...], privacy: RegistryPrivacy,

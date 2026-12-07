@@ -22,7 +22,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_presentation import NoThreadPresentation
 from agent_comms.registry.thread_text import GivenThreadText
 from agent_comms.registry.threads import NativeThread
-from agent_comms.transcript.transcripts import (
+from agent_comms.transcript.transcript_wire import (
     AcquiredThreadPresentation,
     NotifiedThreadPresentation,
 )

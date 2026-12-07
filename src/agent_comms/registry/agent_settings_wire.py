@@ -9,10 +9,12 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import ClassVar
 
 from pydantic import JsonValue
 
+from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import boundary_decoder
 from agent_comms.transport.tool_result import ToolResult
 
@@ -334,3 +336,20 @@ class AgentSettingsDocument:
                 changed += 1
             renamed[target.scope_id] = values
         return (AgentSettingsDocument(renamed), changed)
+
+
+class AgentSettingsAccess(
+    DeclaredFamily,
+    affix="AgentSettingsAccess",
+    discovery_package="agent_comms.registry.agent_settings",
+):
+    """Server-side settings store discovery, keeping ``objectstate`` and ``rule_deal``
+    off client startup paths."""
+
+    @classmethod
+    @abstractmethod
+    def at(cls, root: Path): ...
+
+    @classmethod
+    def active(cls) -> type[AgentSettingsAccess]:
+        return next(iter(cls.members_with(cls)))

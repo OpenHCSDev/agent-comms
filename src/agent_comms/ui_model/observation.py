@@ -40,7 +40,7 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.publication_measurements import WorkCpu
 from agent_comms.input_disposition import DeliveryOverview
-from agent_comms.messaging.bus_read import CapturesTranscriptPage, OwnerScopedRead, UiRead
+from agent_comms.messaging.bus_read import CapturesTranscriptPage, UiRead
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_notification import (
     MessageNotification,
@@ -52,6 +52,7 @@ from agent_comms.messaging.notification_reads import NotificationRead
 from agent_comms.messaging.read_basis import DisplayCut, NoDisplaySelection
 from agent_comms.messaging.revision_views import BusSourceView
 from agent_comms.nominal.class_fact import ClassFact
+from agent_comms.nominal.declared_family import DeclaredFamily, DeclaredFirstMembers
 from agent_comms.nominal.field_codec import (
     DeclaredError,
     FieldCodec,
@@ -69,16 +70,12 @@ from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_presentation import ThreadPresentation
 from agent_comms.team.team_board_selection import AllTeamBoards, TeamBoardSelection
-from agent_comms.team.team_hud import TeamBoardCut
-from agent_comms.team.team_hud_records import TeammateDetail
-from agent_comms.transcript.transcripts import (
+from agent_comms.transcript.transcript_wire import (
     AcquiredThreadPresentation,
-    TranscriptRead,
+    CapturedTranscriptRead,
     TranscriptReadIdentity,
 )
 from agent_comms.transport.request import ToolRequest
-from agent_comms.transport.tool_caller import HumanCaller
-from agent_comms.transport.tool_request import ReadTool
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.reads import TranscriptPageRead
 from agent_comms.ui_model.observation_wire import (
@@ -103,6 +100,29 @@ from agent_comms.ui_model.sidebar import (
     WaitingSidebar,
 )
 from agent_comms.ui_model.status import OpenThreadStatus, ThreadStatusModel
+
+
+class ObservationServing(
+    DeclaredFamily,
+    affix="ObservationServing",
+    discovery_package="agent_comms.ui_model.observation_serving",
+):
+    """Server-side execution of observation reads, discovered only when Core serves them."""
+
+    @classmethod
+    def active(cls) -> type[ObservationServing]:
+        serving, = cls.members_with(cls)
+        return serving
+
+    @classmethod
+    @abstractmethod
+    def read_core(cls, operation: ToolRequest, comms: BusContext) -> object: ...
+
+    @classmethod
+    @abstractmethod
+    async def read_owner(
+        cls, operation: ToolRequest, comms: BusContext, owner: ThreadIncarnation,
+    ) -> ToolResult: ...
 
 
 class ObservationHost(ABC):
@@ -368,11 +388,7 @@ class CoreReadOperation(ReadRequest):
     operation: ToolRequest
 
     def read(self, comms: BusContext) -> object:
-        # ReadTool is the served form of every ReadRequest, the very family LocalCoreAccess
-        # routes here: Core reads and thread reads alike (comms_transcript_page is a thread
-        # read). Serving only CoreRead made the child die on every thread read the UI sent.
-        # A mutating request is not a ReadTool, so it never decodes or runs here.
-        return ReadTool.serving(self.operation).apply_without_thread(comms, HumanCaller())
+        return ObservationServing.active().read_core(self.operation, comms)
 
     def answered_value(self, value: object) -> ReadOutcome:
         try:
@@ -427,12 +443,12 @@ class TranscriptRequest[ResultT](ReadRequest):
         # settled answer is this request's result.
         return cast(ResultT, await super().answered(comms))
 
-    def page_read(self, comms: BusContext) -> TranscriptRead:
+    def page_read(self, comms: BusContext) -> CapturedTranscriptRead:
         page = CapturesTranscriptPage.serving(self.operation)
         return page.capture_as(comms, NoDisplaySelection())
 
     @abstractmethod
-    def result(self, read: TranscriptRead) -> ResultT: ...
+    def result(self, read: CapturedTranscriptRead) -> ResultT: ...
 
 
 class SnapshotFromRead:
@@ -440,7 +456,7 @@ class SnapshotFromRead:
 
     __slots__ = ()
 
-    def result(self, read: TranscriptRead) -> TranscriptSnapshotUpdate:
+    def result(self, read: CapturedTranscriptRead) -> TranscriptSnapshotUpdate:
         return TranscriptSnapshotUpdate.from_read(read)
 
 
@@ -462,7 +478,7 @@ class TranscriptPublicationState(TaggedUnion, affix=""):
     read, so each record carries its kind."""
 
     @abstractmethod
-    def result(self, read: TranscriptRead) -> TranscriptSnapshotUpdate | TranscriptDraftUpdate: ...
+    def result(self, read: CapturedTranscriptRead) -> TranscriptSnapshotUpdate | TranscriptDraftUpdate: ...
 
 
 @dataclass(frozen=True)
@@ -474,7 +490,7 @@ class NotPublished(SnapshotFromRead, TaggedRecordMember, TranscriptPublicationSt
 class Published(TaggedRecordMember, TranscriptPublicationState):
     identity: TranscriptReadIdentity
 
-    def result(self, read: TranscriptRead) -> TranscriptSnapshotUpdate | TranscriptDraftUpdate:
+    def result(self, read: CapturedTranscriptRead) -> TranscriptSnapshotUpdate | TranscriptDraftUpdate:
         if self.identity.same_snapshot(read.identity):
             return TranscriptDraftUpdate(read.identity, read.current_draft())
         return TranscriptSnapshotUpdate.from_read(read)
@@ -486,7 +502,7 @@ class ReadTranscriptUpdate(TranscriptRequest[TranscriptSnapshotUpdate | Transcri
 
     previous: TranscriptPublicationState = field(default_factory=NotPublished)
 
-    def result(self, read: TranscriptRead) -> TranscriptSnapshotUpdate | TranscriptDraftUpdate:
+    def result(self, read: CapturedTranscriptRead) -> TranscriptSnapshotUpdate | TranscriptDraftUpdate:
         return self.previous.result(read)
 
 
@@ -547,8 +563,7 @@ class ReadOwnerOperation(OwnerRead):
     operation: ToolRequest
 
     async def ask(self, comms: BusContext) -> ToolResult:
-        cut = await CoordinationWork.run_worker(comms.registry.store.snapshot_with_authority)
-        return await OwnerScopedRead.serving(self.operation).answer(comms, self.owner, cut)
+        return await ObservationServing.active().read_owner(self.operation, comms, self.owner)
 
 
 class _SidebarReadOutcome(MroDispatch):
@@ -641,7 +656,12 @@ class ObserveNotifications(InterestRequest):
     reads: frozenset[ReadNotifications]
 
 
-class ServiceResult(TaggedUnion, affix=""):
+class ServiceResult(
+    DeclaredFirstMembers,
+    TaggedUnion,
+    affix="",
+    discovery_package="agent_comms.ui_model.team_board_observation",
+):
     """What the service sends; each declares how the UI side receives it. A remote UI
     receives it over the connector, so each record carries its kind."""
 
@@ -756,11 +776,6 @@ class DraftAnswered(ReadAnswered):
 @dataclass(frozen=True)
 class NotificationsAnswered(ReadAnswered):
     value: NotificationWindow
-
-
-@dataclass(frozen=True)
-class TeammateAnswered(ReadAnswered):
-    value: TeammateDetail
 
 
 @dataclass(frozen=True)
@@ -1186,13 +1201,6 @@ class NotificationsUnreadable(Absorbs, NotificationAnswer):
     def absorbing(self, answer: NotificationAnswer) -> NotificationsUnreadable:
         """One unreadable batch makes the whole answer unreadable, for the answer's request."""
         return NotificationsUnreadable(answer.revision, answer.request, self.error)
-
-
-@dataclass(frozen=True)
-class TeamHudObserved(Observed):
-    """The selected atomic board cut and its publication-owned changes."""
-
-    cut: TeamBoardCut
 
 
 @dataclass(frozen=True)

@@ -14,6 +14,7 @@ from agent_comms.context_segments.wake_values import (
     WakeWorkContext,
     WakeWorkSource,
 )
+from agent_comms.bus_contracts import BusGoals
 from agent_comms.coordination.errors import DeferredRead, StaleFence
 from agent_comms.errors import (
     BirthChangedError,
@@ -197,6 +198,7 @@ class GoalPublicationRead:
 
 
 class Goals(
+    BusGoals,
     GoalRecords,
     GoalSnapshotReader,
     ProblemGoals,

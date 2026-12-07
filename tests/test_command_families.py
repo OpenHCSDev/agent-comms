@@ -28,7 +28,7 @@ from agent_comms.projects.repo import Repo
 from agent_comms.registry.thread_settings import ContextEditPolicy
 from agent_comms.registry.threads import ChosenContextEdit, NativeThread
 from agent_comms.transport.runtime_request import RuntimeRequest
-from agent_comms.transport.runtime_requests import PromptRuntimeRequest
+from agent_comms.transport.acp_runtime_requests import PromptRuntimeRequest
 
 
 def test_cli_decodes_tag_sets_enums_json_and_shell_words_once(monkeypatch, tmp_path):

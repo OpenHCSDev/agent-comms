@@ -38,7 +38,7 @@ from agent_comms.nominal.field_codec import FieldCodec, NullMember, PresentMembe
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Terminal
 from agent_comms.registry.activity import WakesThreadActivity
-from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.agent_settings_wire import AgentSettingsAccess
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.locked_store import (
@@ -634,7 +634,12 @@ class BackgroundRunStore:
         whoever touched the store."""
         now = time.time()
         snapshot = self.comms.registry.snapshot()
-        retention = AgentSettings.at(self.root).execution_for().resolved_background_run_retention_seconds()
+        retention = (
+            AgentSettingsAccess.active()
+            .at(self.root)
+            .execution_for()
+            .resolved_background_run_retention_seconds()
+        )
         teller = ProcessIdentity.current()
         telling: list[BackgroundRun] = []
         for record in self.records():

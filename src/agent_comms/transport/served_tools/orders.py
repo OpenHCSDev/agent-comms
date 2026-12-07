@@ -62,10 +62,9 @@ from agent_comms.transport.tools.orders import (
 from agent_comms.transport.tools.reads import (
     InputDeliveryRead,
     OwnerGoalRead,
-    TeammateRead,
     TranscriptPageRead,
 )
-from agent_comms.transport.tools.sidebar import CommsBoardActionTool
+from agent_comms.transport.tools.team_reads import CommsBoardActionTool, TeammateRead
 from agent_comms_hooks import ToolRefusedError
 
 

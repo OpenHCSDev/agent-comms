@@ -1,17 +1,25 @@
-"""Nominal bus context contracts inherited by Comms and its view/thread owners.
+"""Nominal bus context contracts inherited by Comms and its subsystem owners.
 
 Client-imported modules declare the bus capabilities they accept through these
-ABCs instead of importing the concrete Comms composition root, HistoryViews, or
-ThreadManagement.
+ABCs instead of importing the concrete Comms composition root or its server-side
+stores, readers, and managers.
 """
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Sequence
-from pathlib import Path
 
-from agent_comms.messaging.message_bus import MessageBus
+from agent_comms.bus_contracts import (
+    BusAgents,
+    BusGoals,
+    BusMessages,
+    BusMessaging,
+    BusRegistry,
+    BusRoot,
+    BusTranscripts,
+    RegistryBus,
+)
 from agent_comms.messaging.message_notification import (
     CapturedNotificationEvidence,
     NotificationWindow,
@@ -24,23 +32,11 @@ from agent_comms.messaging.notification_evidence import (
     RecipientCursor,
     RecipientLimit,
 )
-from agent_comms.messaging.sending import Messaging
-from agent_comms.planning.goal_management import Goals
 from agent_comms.presentation import ChannelView, WireRevision
-from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.activity import ObservedActivity
-from agent_comms.registry.registration import RegistryBus
 from agent_comms.registry.registry_names import DeletedThread
 from agent_comms.registry.relationship_catalog_source import RelationshipCatalogSource
 from agent_comms.registry.thread_presentation import ThreadPresentation
-from agent_comms.transcript.transcripts import Transcripts
-
-
-class BusRoot(ABC):
-    """A bus attachment exposing its root path."""
-
-    __slots__ = ()
-    root: Path
 
 
 class ThreadPresentationBatch(ABC):
@@ -95,18 +91,17 @@ class BusThreads(ABC):
 
 class BusContext(
     RegistryBus,
-    BusRoot,
     NotificationEvidenceSource[CapturedNotificationEvidence],
 ):
     """Shared bus capability contract inherited by Comms."""
 
     __slots__ = ()
 
-    agents: AgentActivity
-    bus: MessageBus
-    goals: Goals
-    messaging: Messaging
-    transcripts: Transcripts
+    agents: BusAgents
+    bus: BusMessages
+    goals: BusGoals
+    messaging: BusMessaging
+    transcripts: BusTranscripts
     views: BusViews
     threads: BusThreads
     channels: RelationshipCatalogSource

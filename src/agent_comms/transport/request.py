@@ -28,9 +28,26 @@ from agent_comms.nominal.field_codec import (
     WireTransient,
 )
 from agent_comms.storage.maintenance_barrier import FreshIngress
+from agent_comms.transport import served_tools
 from agent_comms.transport.progress import WireExportObserver
 from agent_comms.transport.tool_declaration import ToolDeclaration
 from agent_comms.transport.tool_result import ToolResult
+
+
+class ServedToolDiscovery:
+    """Acquires served tool modules when a serving capability family resolves a request.
+
+    Kept off `_member_declarations` so client-side `FieldCodec` encode/decode on
+    `BusRead`, `UiRead`, `NotificationRead`, or `ReadTool` never imports server-side
+    `served_tools` (and its `installer`/`packaging` graph) into client/Android runtimes.
+    """
+
+    __slots__ = ()
+
+    @classmethod
+    def serving(cls, request: DeclaredFamily) -> Self:
+        cls.discover_package(served_tools)
+        return super().serving(request)
 
 
 class ArgumentTool:

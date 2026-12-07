@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from typing import Annotated, ClassVar
 
 from agent_comms.coordination.tables.refusals import SendRefusal
+from agent_comms.display_order import ChannelSort
 from agent_comms.execution.process_identity import ProcessIdentity
-from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingLevelField
 from agent_comms.messaging.channels import Channel, SavedView, ViewMatch
 from agent_comms.messaging.history_result import HistoryPageResult
 from agent_comms.messaging.message_notification import MessageNotification
@@ -35,9 +35,6 @@ from agent_comms.messaging.task_sources import (
 from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     ContextSource,
-    NullMember,
-    SingleFieldValue,
-    SubclassUnion,
     WireForm,
     WireName,
     WireOmitDefault,
@@ -45,17 +42,15 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.planning.task_scope import CurrentTaskScopeSelection, TaskScopeSelection
 from agent_comms.presentation import ChannelView
 from agent_comms.projects.work_branches import WorkBranch
-from agent_comms.registry.relationship_store import Collaboration, GoalDerivedContact, ShadowRelation
+from agent_comms.registry.relationship_store import Collaboration, GoalDerivedContact
 from agent_comms.registry.relationships import GoalMentionDiagnostic, RelationshipEdit
 from agent_comms.registry.tag_choice import InheritedTags, TagChoice
 from agent_comms.registry.thread_identity import ThreadIncarnation, ToolName
-from agent_comms.registry.thread_model import ThreadModel
 from agent_comms.registry.thread_results import (
     ProjectChangeResult,
     RenameThreadResult,
     ThreadTitleResult,
 )
-from agent_comms.registry.threads import NextTurnConfiguration
 from agent_comms.transport.host_logs import HostLog, HostLogRead
 from agent_comms.transport.request import (
     ReadRequest,
@@ -64,19 +59,22 @@ from agent_comms.transport.request import (
     ToolRequest,
     tool_field,
 )
-from agent_comms.transport.tool_caller import ThreadListing, ToolCaller
 from agent_comms.transport.tool_declaration import NativeRequestTools
 from agent_comms.transport.tool_result import ToolResult
-from agent_comms.transport.tools.channels import ChannelListing
+from agent_comms.transport.tools.model_tools import CallerSubject, NamedSubject, ToolSubject
 
 
 @dataclass(frozen=True)
-class ModelChanged(ToolResult):
-    thread: str
-    model: ThreadModel
-    thinking_level: ThinkingLevelField
-    service_tier: ServiceTier
-    forked_from: Annotated[str | None, WireOmitDefault()] = None
+class ChannelListing(ToolResult):
+    channels: tuple[ChannelView, ...]
+    views: tuple[SavedView, ...]
+    order: type[ChannelSort]
+
+    def compact_text(self) -> str:
+        lines = [view.compact_text() for view in self.channels]
+        if self.views:
+            lines.append("Views: " + ", ".join(view.name for view in self.views))
+        return "\n".join(lines) if lines else "No channels"
 
 
 @dataclass(frozen=True)
@@ -103,15 +101,6 @@ class WorkBranchList(ToolResult):
 @dataclass(frozen=True)
 class CollaborationEdited(ToolResult):
     collaboration: Collaboration | None
-
-
-@dataclass(frozen=True)
-class ShadowToggled(ToolResult):
-    watcher: str
-    target: str
-    enabled: bool
-    shadow: ShadowRelation | None = None
-    active_shadows: tuple[ShadowRelation, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -255,42 +244,6 @@ class CommsPinThreadTool(ToolRequest[ChannelView]):
     pinned: Annotated[bool, *tool_field("True to pin; false to unpin")]
 
 
-class ToolSubject(SubclassUnion, affix="Subject"):
-    """The thread a tool call acts on: one it names, or the calling thread."""
-
-    @abstractmethod
-    def name(self, caller: ToolCaller) -> str: ...
-
-
-@dataclass(frozen=True, slots=True)
-class NamedSubject(SingleFieldValue, ToolSubject):
-    thread: str
-
-    def name(self, caller: ToolCaller) -> str:
-        return self.thread
-
-
-@dataclass(frozen=True, slots=True)
-class CallerSubject(NullMember, ToolSubject):
-    def name(self, caller: ToolCaller) -> str:
-        return caller.own_thread()
-
-
-@dataclass(frozen=True, kw_only=True)
-class CommsModelTool(NextTurnConfiguration, ToolRequest[ModelChanged]):
-    label = "Change Thread Model"
-    description = (
-        "Change this thread's model, or another thread's model, for its future turns, "
-        "or switch between a native Pi model and CLI inbox (`cli-inbox`). "
-        "Optionally change its thinking level and provider service tier too. Applies "
-        "from that thread's next turn."
-    )
-    thread: Annotated[
-        ToolSubject,
-        *tool_field("Thread to change (defaults to the executing thread)", ContextSource(SubjectBinding)),
-    ] = CallerSubject()
-
-
 @dataclass(frozen=True, kw_only=True)
 class CommsTagsTool(ToolRequest[TagList]):
     label = "Manage tags"
@@ -358,17 +311,6 @@ class CommsSetProjectTool(ToolRequest[ProjectSet]):
         "turn; the runtime automatically continues in the new project."
     )
     path: Annotated[str, *tool_field("New project directory")]
-
-
-@dataclass(frozen=True, kw_only=True)
-class CommsThreadsTool(ReadRequest[ThreadListing]):
-    label = "Comms Threads"
-    description = (
-        "List agent threads with status and pending counts, plus one delivery summary "
-        "for each of this caller's recent sent messages; comms_message_outcomes reads one "
-        "message's recipients."
-    )
-    active_only: Annotated[bool, *tool_field("Exclude stopped threads")] = False
 
 
 @dataclass(frozen=True)
@@ -459,33 +401,6 @@ class CommsCollaborationsTool(ThreadReadRequest[CollaborationList]):
     description = (
         "Read contacts and goal-linked collaborators without changing delivery or owners."
     )
-
-
-@dataclass(frozen=True, kw_only=True)
-class CommsShadowTool(ToolRequest[ShadowToggled]):
-    label = "Toggle thread shadow watch"
-    description = (
-        "Enable or disable event-driven backseat shadowing of another agent thread. "
-        "Stored in Core's relationship store and exposed in the Comms panel. While enabled, "
-        "Core wakes the watcher with the target's turn_id and cursor delta on turn end, "
-        "replies, high-leverage transitions (git commit/push/PR, install, compute launch), "
-        "or tool-call thresholds, re-deals backseat-coding/SKILL.md on a recurring cadence, "
-        "and suppresses automatic DM replies so quiet ticks stay silent."
-    )
-    target: Annotated[str, *tool_field("Agent thread name or alias to shadow")]
-    enabled: Annotated[bool, *tool_field("True to enable shadow watch, False to disable")]
-    watcher: Annotated[
-        str | None,
-        *tool_field("Watcher thread name; defaults to the calling thread (required for UI callers)"),
-    ] = None
-    tool_call_threshold: Annotated[
-        int,
-        *tool_field("Wake after this many new tool calls in a single turn (default 8)"),
-    ] = 8
-    redeal_every_seconds: Annotated[
-        int,
-        *tool_field("Re-deal backseat-coding/SKILL.md into shadow wakes every N seconds (default 300)"),
-    ] = 300
 
 
 @dataclass(frozen=True, kw_only=True)

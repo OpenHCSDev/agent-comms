@@ -13,6 +13,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
+from agent_comms.bus_contracts import BusMessaging
 from agent_comms.context_segments.wake import MessageDelivery
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.turn_context import ContextSegment
@@ -26,7 +27,6 @@ from agent_comms.messaging.messages import (
     NoticeRole,
 )
 from agent_comms.messaging.projection_source import ProducedRow
-from agent_comms.messaging.sending import Messaging
 from agent_comms.messaging.task_attachment import TaskAttachment
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import ThreadIncarnation
@@ -53,7 +53,7 @@ class OwnerNotice(TaskAttachment, declared_name=None):
         registry.require(sender).role.require_user(
             RelationViolationError("Only the owner's own thread carries an owner notice"))
 
-    def publish(self, messaging: Messaging, target: NamedTarget, body: str) -> Message:
+    def publish(self, messaging: BusMessaging, target: NamedTarget, body: str) -> Message:
         return messaging.send_owner_notice(target, body, self, role=self.role)
 
 
@@ -78,11 +78,11 @@ class GoalWakeNotice(OwnerNotice, declared_name="goal_wake"):
         return tuple(reason for goal in thread.goal for reason in goal.held_stop())
 
     @classmethod
-    def send(cls, messaging: Messaging, thread: Thread, reasons: tuple[str, ...]) -> None:
+    def send(cls, messaging: BusMessaging, thread: Thread, reasons: tuple[str, ...]) -> None:
         cls().publish(messaging, ThreadTarget(thread.name), "\n".join(reasons))
 
     @classmethod
-    def wake(cls, messaging: Messaging, thread: Thread) -> None:
+    def wake(cls, messaging: BusMessaging, thread: Thread) -> None:
         """Kick `thread` while its goal holds the turn open."""
         if reasons := cls.reasons(thread):
             cls.send(messaging, thread, reasons)
@@ -146,7 +146,7 @@ class TeamNotice(OwnerNotice, declared_name="fleet_notice"):
 
     role = NoticeRole()
 
-    def announce(self, messaging: Messaging, body: str) -> Message:
+    def announce(self, messaging: BusMessaging, body: str) -> Message:
         return self.publish(messaging, CommandTarget.named(CommsTag.channel()), body)
 
 

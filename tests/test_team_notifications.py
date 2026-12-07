@@ -89,7 +89,7 @@ from agent_comms.team.team_hud_records import Teammate, TeamPhase
 from agent_comms.team.vibe_check import OverloadDegradation
 from agent_comms.transcript.transcript_events import IncomingTranscript
 from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.tools.reads import TeammateRead
+from agent_comms.transport.tools.team_reads import TeammateRead
 from agent_comms.transport.served_tools.served import invoke_tool
 from agent_comms.ui_model import observation
 from agent_comms.ui_model.hud_groups import IdleGroup, PhasesDoneByPlanGroup
@@ -98,8 +98,8 @@ from agent_comms.ui_model.observation import (
     ObserveTeamHud,
     ReadOperation,
     ReadRefused,
-    TeamHudObserved,
 )
+from agent_comms.ui_model.team_board_observation import TeamHudObserved
 from agent_comms.ui_model.observation_service import (
     ObservationService,
     RetryObservationStep,
