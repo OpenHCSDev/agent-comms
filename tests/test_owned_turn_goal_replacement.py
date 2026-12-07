@@ -193,7 +193,7 @@ async def test_goal_published_during_preparation_is_current_at_reservation(tmp_p
     ))
     actor = comms.registry.require('colleague').incarnation
     old = OwnedTurn(agent.turns, WORKER_SESSION, 'worker', 'first input',
-                    original_owner_input=True, original_goal_id=initial.id,
+                    original_owner_input=True,
                     acceptance=NoTurnAcceptance())
     async with AsyncExitStack() as resources, AsyncExitStack() as permits:
         assert await old.acquire(resources, permits)
@@ -208,7 +208,7 @@ async def test_goal_published_during_preparation_is_current_at_reservation(tmp_p
     # Exercise the real lease-to-reservation boundary without replacing any methods.
     # A second teammate publication during preparation makes the leased snapshot stale.
     current = OwnedTurn(agent.turns, WORKER_SESSION, 'worker', 'next input',
-                        original_owner_input=True, original_goal_id=replaced.id,
+                        original_owner_input=True,
                         acceptance=NoTurnAcceptance())
     assert current.authorize()
     async with AsyncExitStack() as resources:
@@ -245,14 +245,14 @@ async def test_order_reactivating_a_blocked_goal_keeps_the_running_turn(tmp_path
         assigner=comms.registry.require('colleague').incarnation,
         repo=RepositoryName.from_wire('org/repo'), text='Repair the blocked teammate',
     ))
-    blocked = comms.goals.update_goal(
+    comms.goals.update_goal(
         'worker', BlockedGoalAction(block_reason='Backend turn ended without a result.')
     )
     actor = comms.registry.require('colleague').incarnation
     # QueuedInputContext.active_goal_id of a blocked goal, as queued_input.py passes it.
     turn = OwnedTurn(agent.turns, WORKER_SESSION, 'worker', 'retry order message',
                      original_owner_input=True,
-                     original_goal_id=blocked.active().reported_id(), acceptance=NoTurnAcceptance())
+                     acceptance=NoTurnAcceptance())
     async with AsyncExitStack() as resources, AsyncExitStack() as permits:
         assert await turn.acquire(resources, permits)
         todo = comms.goals.todos.get('P1')

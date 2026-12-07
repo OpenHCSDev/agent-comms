@@ -451,11 +451,8 @@ class FollowingTurnInput(TurnInputSource):
         return DisplayText(row.source_text)
 
     def defers_send(self, sender: OwnedSend, current: Thread) -> bool:
-        """Keep unwritten input for a fresh turn in the selected project and goal."""
-        return (
-            sender.thread.worktree != current.worktree
-            or not sender.goal_permission.allows(current.goal)
-        )
+        """Keep unwritten input for a fresh turn when the thread switched projects."""
+        return sender.thread.worktree != current.worktree
 
 
 class AcceptedFollowingInput(FollowingTurnInput, DirectInput):

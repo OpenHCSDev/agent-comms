@@ -62,7 +62,7 @@ from agent_comms.messaging.channels import AllChannel
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.routing import NoTurnRouting, Routing, ScheduledTurn
 from agent_comms.messaging.send_result import SendResult
-from agent_comms.nominal.field_codec import AcpSessionId, GoalId, InputId, TurnId
+from agent_comms.nominal.field_codec import AcpSessionId, InputId, TurnId
 from agent_comms.pi_payloads import NativeContextData, StateData
 from agent_comms.planning.goal_actions import GoalPrecondition, OwnerInvocable, PausedGoalAction
 from agent_comms.planning.goal_scope import OneGoal
@@ -535,7 +535,6 @@ class TurnRunner(OwnedTurnRunner):
         initial_display_text: str | None = None,
         autonomous_goal: bool = False,
         original_owner_input: bool = False,
-        original_goal_id: GoalId | None = None,
         acceptance: TurnAcceptance,
         dependency: InputDependency = NoInputDependency(),
     ) -> None:
@@ -550,7 +549,6 @@ class TurnRunner(OwnedTurnRunner):
             initial_display_text=initial_display_text,
             autonomous_goal=autonomous_goal,
             original_owner_input=original_owner_input,
-            original_goal_id=original_goal_id,
             acceptance=acceptance,
             dependency=dependency,
         ).run()

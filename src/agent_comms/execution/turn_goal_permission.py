@@ -74,14 +74,14 @@ class InactiveGoalPermission(GoalPermission):
 
 @dataclass(frozen=True)
 class AcceptedGoalPermission(GoalPermission):
-    goal_id: GoalId | None
+    """An accepted direct or steered input is never revoked by goal changes."""
 
     def allows(self, current: GoalDeclaration) -> bool:
-        active = current.active()
-        return self.goal_id == active.reported_id()
+        del current
+        return True
 
     def describe(self) -> str:
-        return f"an accepted owner input for goal {self.goal_id}"
+        return "an accepted direct input"
 
 
 @dataclass

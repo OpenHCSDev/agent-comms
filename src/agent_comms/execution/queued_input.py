@@ -10,9 +10,9 @@ import os
 from abc import ABC
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, ExitStack, asynccontextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from functools import partial
-from typing import TYPE_CHECKING, Generic, Self, TypeVar
+from typing import TYPE_CHECKING, ClassVar, Generic, Self, TypeVar
 
 from agent_comms.acp_extension import InputStartedUpdate, QueueItem, QueueScope
 from agent_comms.comms import Comms
@@ -47,8 +47,7 @@ from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.routing import ScheduledTurn
-from agent_comms.nominal.field_codec import AcpSessionId, GoalId, InputId, RootId
-from agent_comms.planning.goals import GoalDeclaration, NoGoal
+from agent_comms.nominal.field_codec import AcpSessionId, InputId, RootId
 from agent_comms.registry.registry_document import RegistryEntry, RegistrySnapshot
 from agent_comms.registry.thread_identity import ClaimedIdentity, ClaimScoped, OwnerIdentity
 from agent_comms.registry.threads import Thread
@@ -71,7 +70,7 @@ class AcceptedInputCheck(RuleCheck):
 
 class AcceptedInputAuthorityRule(ReservationRule):
     check_type = AcceptedInputCheck
-    explanation = "The live input's accepted owner or goal authority changed."
+    explanation = "The live input's accepted owner identity changed."
 
     def violated(self, check: AcceptedInputCheck) -> bool:
         return not check.acknowledgement.current(check.current, check.claim_generation)
@@ -141,11 +140,10 @@ class InputHandoffRefused(RelationViolationError):
 
 @dataclass(frozen=True, slots=True)
 class QueuedInputContext(ClaimScoped):
-    goal: GoalDeclaration = field(default_factory=NoGoal)
-
     @classmethod
     def capture(cls, owner: Thread, claim_scope: ClaimedIdentity):
-        return cls(claim_scope, owner.goal)
+        del owner
+        return cls(claim_scope)
 
     def named(self, name: str) -> QueuedInputContext:
         """Use the caller's canonical registry name without changing authority."""
@@ -159,10 +157,6 @@ class QueuedInputContext(ClaimScoped):
 
     def owns(self, claim_scope: ClaimedIdentity) -> bool:
         return self.named(claim_scope.incarnation.name).claimed_identity == claim_scope
-
-    @property
-    def active_goal_id(self) -> GoalId | None:
-        return self.goal.active().reported_id()
 
 
 class ExpectedInputOwner(ABC):
@@ -209,11 +203,17 @@ class QueuedInput:
         """Show the item only when its recorded input generation matches the queue."""
         return (QueueItem.from_input(self.input_id, self.text),) if self.context.owns(scope.claimed_identity) else ()
 
+    dispatch_owner_input: ClassVar[bool] = True
+
+    @property
+    def dispatch_origins(self) -> tuple[Message, ...]:
+        return ()
+
     def source(self) -> AcceptedFollowingInput:
         return AcceptedFollowingInput(
             keys=(self.key,),
             acceptance=AcceptedTurn(self.input_id),
-            goal_permission=TurnGoalPermission(AcceptedGoalPermission(self.context.active_goal_id)),
+            goal_permission=TurnGoalPermission(AcceptedGoalPermission()),
         )
 
     @staticmethod
@@ -351,11 +351,11 @@ class QueuedInput:
             session_id,
             canonical,
             self.prompt,
+            origins=self.dispatch_origins,
             images=self.images,
             original_keys=(self.key,),
             initial_display_text=self.text if self.echo else None,
-            original_owner_input=True,
-            original_goal_id=self.context.active_goal_id,
+            original_owner_input=self.dispatch_owner_input,
             acceptance=AcceptedTurn(self.input_id),
         )
 
@@ -387,7 +387,7 @@ class QueuedInput:
             raise RelationViolationError("Queued input acceptance context changed")
         if not row.queued_for(owner.incarnation, claim_scope, self.text):
             raise RelationViolationError("Queued input reservation changed")
-        if row.key != AcpInputKey(input_id):
+        if row.key != self.key:
             raise RelationViolationError("Queued input ID changed")
 
     def after_clear(self) -> QueuedInput | None:
@@ -434,11 +434,17 @@ class BusDeliveredInput(QueuedInput):
     def queue_items(self, scope: QueueScope) -> tuple[QueueItem, ...]:
         return ()  # The user's queue lists only what the user typed.
 
+    dispatch_owner_input: ClassVar[bool] = False
+
+    @property
+    def dispatch_origins(self) -> tuple[Message, ...]:
+        return (self.message,)
+
     def source(self) -> DeliveredFollowingInput:
         return DeliveredFollowingInput(
             keys=(self.key,),
             acceptance=AcceptedTurn(self.input_id),
-            goal_permission=TurnGoalPermission(AcceptedGoalPermission(self.context.active_goal_id)),
+            goal_permission=TurnGoalPermission(AcceptedGoalPermission()),
             origins=(self.message,),
         )
 
@@ -455,9 +461,6 @@ class BusDeliveredInput(QueuedInput):
         )
         for item in unplaced:
             await item.not_started(inputs)
-
-    async def dispatch(self, turns: TurnRunner, session_id: AcpSessionId, name: str) -> None:
-        raise InputHandoffRefused("A bus message its turn never took wakes its owner instead")
 
     def after_clear(self) -> Self:
         return self  # Clearing the user's queue cannot withdraw a bus message.
@@ -731,6 +734,9 @@ class DeliveredInput(BusDeliveredInput):
     async def started(self, inputs: InputDrain) -> None:
         # Its transcript row is the bus message, not typed user text.
         await self.settle(inputs, DeliveredAssignment)
+
+    async def dispatch(self, turns: TurnRunner, session_id: AcpSessionId, name: str) -> None:
+        raise InputHandoffRefused("A bus message its turn never took wakes its owner instead")
 
     async def not_started(self, inputs: InputDrain) -> None:
         document = await Coordination.run_worker(

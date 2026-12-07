@@ -56,7 +56,7 @@ async def acquired_turn(
     owner = comms.registry.require("worker")
     turn = OwnedTurn(
         agent.turns, session, owner.name, "Continue original work",
-        original_owner_input=original_owner_input, original_goal_id=owner.goal.require().id,
+        original_owner_input=original_owner_input,
         acceptance=NoTurnAcceptance(),
     )
     async with AsyncExitStack() as resources, AsyncExitStack() as permits:

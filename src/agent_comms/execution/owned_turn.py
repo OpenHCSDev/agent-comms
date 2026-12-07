@@ -239,7 +239,6 @@ class OwnedTurn(ProgressTurn):
         initial_display_text: str | None = None,
         autonomous_goal: bool = False,
         original_owner_input: bool = False,
-        original_goal_id: GoalId | None = None,
         acceptance: TurnAcceptance,
         dependency: InputDependency = NoInputDependency(),
     ) -> None:
@@ -253,7 +252,6 @@ class OwnedTurn(ProgressTurn):
         self.initial_display_text = initial_display_text
         self.autonomous_goal = autonomous_goal
         self.original_owner_input = original_owner_input
-        self.original_goal_id = original_goal_id
         self.acceptance = acceptance
         self.dependency = dependency
         self.terminal: TurnTerminal = EndedWithoutResult()
@@ -267,13 +265,8 @@ class OwnedTurn(ProgressTurn):
         )
         self.thread_name = self.thread.name
         wait = self.runner.comms.goals.goal_wait(self.thread_name)
-        active_goal = self.thread.goal.active()
         if not self.dependency.authorizes(wait, self.original_owner_input):
             return
-        if self.original_owner_input and self.original_goal_id != (
-            active_goal.reported_id()
-        ):
-            raise Refused.invalid_params({"reason": "input_authority_changed"})
         self.goal_permit: GoalTurnPermit = NoLaunchPermit()
         return True
 
@@ -334,7 +327,7 @@ class OwnedTurn(ProgressTurn):
                     )
                     for origin in self.bus_origins
                 )
-                self.original_keys = (*self.original_keys, *(row.key for row in originals))
+                self.original_keys = tuple(dict.fromkeys((*self.original_keys, *(row.key for row in originals))))
                 self.runner.inputs.dispositions.record_originals(*originals)
         document = self.runner.inputs.dispositions.read(self.original_keys)
         batch = InputBatch.capture(
