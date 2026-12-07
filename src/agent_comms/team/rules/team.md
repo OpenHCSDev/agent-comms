@@ -21,7 +21,7 @@ type: hard-rule
 > I strike a teammate for a shape I ordered an hour ago
 > I open a fresh PR for each tiny nibble. five micro-PRs, 1% moved
 > I clean disk. "off the board" means disposable. it held the only copy of 101 receipts
-> Tristan: "why the fuck is nothing moving"
+> Tristan: "why on earth is nothing moving"
 > run it back
 > 18:30: open plans/, take a phase. the checkpoint code stays untouched, it's going
 > found it, traced it, fixing it, posted in #comms. a peer reviews the diff, not my rank
