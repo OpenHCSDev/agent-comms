@@ -26,9 +26,9 @@ from agent_comms.execution.following_input_contracts import (
     FollowingPromptBoundary,
     FollowingTurnSource,
 )
-from agent_comms.following_inputs import OwnerFollowingInputs
+from agent_comms.execution.following_inputs import OwnerFollowingInputs
 from agent_comms.execution.native_execution import NativeExecution
-from agent_comms.private_send_claim import PrivateSendClaim
+from agent_comms.execution.private_send_claim import PrivateSendClaim
 from agent_comms.execution.tracked_turn import TrackedTurnSession
 from agent_comms.execution.queue_publication import QueuePublication
 from agent_comms.planning.goal_waits import GoalWait

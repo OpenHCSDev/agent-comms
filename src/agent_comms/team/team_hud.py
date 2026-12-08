@@ -15,7 +15,6 @@ from typing import Annotated, Self
 from pydantic import JsonValue
 
 from agent_comms.cli_bridges.usage_reading import RateLimitReading
-from agent_comms.bus_context import BusContext
 from agent_comms.coordination.service_passes import (
     BoardUnavailable,
     ServiceFailures,
@@ -64,6 +63,7 @@ from agent_comms.team.team_hud_records import (
 )
 from agent_comms.team.team_service import TeamService
 from agent_comms.team.vibe_check import OverloadDegradation
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.ui_model.teammate_state import Idle, Moving, NoPendingClock, TeammateState
 from agent_comms_hooks.board import BoardEntry
 

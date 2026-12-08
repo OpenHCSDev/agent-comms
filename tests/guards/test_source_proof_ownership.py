@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms import history_views
+from agent_comms.messaging import history_views
 from agent_comms.execution.transcript_sources import TranscriptCursor
 from agent_comms.messaging import historical_views
 from agent_comms.messaging.historical_wire import HistoricalThread

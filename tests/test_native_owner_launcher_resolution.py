@@ -10,8 +10,8 @@ from agent_comms.execution.fresh_private_session import create_fresh_private_ses
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_session_files import ForkedSession
+from agent_comms.execution.pi_native_backend import PiNativeBackend
 from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.pi_native_backend import PiNativeBackend
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 

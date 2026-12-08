@@ -27,7 +27,7 @@ from pydantic import ValidationError
 from yarl import URL
 
 from agent_comms.cli_bridges.antigravity_transcript import AntigravityJsonLines
-from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorFrame
+from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
 from agent_comms.cli_bridges.claude_transcript import (
     WATCH_DEFERRED,
     WATCH_REPORT,

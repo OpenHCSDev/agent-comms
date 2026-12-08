@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.coordinated_runtime import SelectedExecution
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import IdentityConflict
+from agent_comms.execution.coordinated_runtime import SelectedExecution
 from agent_comms.execution.cursor_owner import CursorOwner
 from agent_comms.execution.historical_native_inputs import read_historical_native_inputs
 from agent_comms.execution.native_input_record import FullNativeExecution, TriageNativeExecution

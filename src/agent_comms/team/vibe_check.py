@@ -14,7 +14,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import ClassVar, Self
 
-from agent_comms.bus_context import BusContext
 from agent_comms.errors import BirthChangedError
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.messages import Message
@@ -46,6 +45,7 @@ from agent_comms.team.standing_rules import (
     UndatedStandingRule,
 )
 from agent_comms.team.team_service import TeamService
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.teammate_state import TeammateState
 

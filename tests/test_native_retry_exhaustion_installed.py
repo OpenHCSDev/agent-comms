@@ -13,8 +13,8 @@ from agent_comms.execution.acp_failure import (
     RequestFailedUpdate,
 )
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
+from agent_comms.execution.pi_native_backend import PiNativeBackend
 from agent_comms.execution.turn_input_source import NoTurnAcceptance
-from agent_comms.pi_native_backend import PiNativeBackend
 from agent_comms.pi_payloads import NativeMessageFailureSource
 from agent_comms.transport.acp_update_sink import AcpUpdateSink
 from delivery_owner_fixture import canonical_agent

@@ -15,7 +15,6 @@ from agent_comms.execution.child_process import ReadWork
 from agent_comms.execution.turn_digests import OrderEditCountReadings
 from agent_comms.execution.watch_passes import PreparedWatchPass
 from agent_comms.execution.worker import trim_allocator_heap
-from agent_comms.heartbeat_subjects import TeamHistory
 from agent_comms.messaging.revision_views import OwedAnswerView
 from agent_comms.planning.held_orders import HeldOrders
 from agent_comms.planning.nominal_census import NominalPlanReadings
@@ -35,6 +34,7 @@ from agent_comms.task_attachments.team_pings import (
     TeamPings,
     TeamUpdate,
 )
+from agent_comms.team.heartbeat_subjects import TeamHistory
 from agent_comms.team.standing_rules import (
     HeartbeatFrame,
     OwedAnswer,

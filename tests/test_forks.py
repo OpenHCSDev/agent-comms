@@ -20,6 +20,7 @@ from html import escape
 from pathlib import Path
 
 import pytest
+from agent_comms.registry.thread_views import ThreadView
 from agent_comms.transport.tools.order_commands import CommsTodoListTool
 from cli_command import team
 from hook_session_fixture import resident_hook, resident_session, resident_stdout
@@ -34,7 +35,6 @@ from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
 from agent_comms.registry.thread_presentation import ThreadPresentation
-from agent_comms.thread_views import ThreadView
 from agent_comms.cli_bridges.hook_forks import SessionSubagents
 from agent_comms.cli_bridges.hook_requests import (
     HookReply,

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
-from agent_comms.agent_backend import (
+from agent_comms.execution.agent_backend import (
     Compacts,
     DeclaredAgentBackend,
     DeclaredForkingBackend,
@@ -75,7 +75,7 @@ class PiNativeBackendDeclaration(
     """Wire declaration for the native Pi RPC backend."""
 
     location_type: ClassVar[type[RuntimeLocation]] = PiSessionFileDeclaration
-    runtime_module: ClassVar[str] = "agent_comms.pi_native_backend"
+    runtime_module: ClassVar[str] = "agent_comms.execution.pi_native_backend"
 
     @classmethod
     def start_rule_deal(cls, comms: object, thread) -> None:

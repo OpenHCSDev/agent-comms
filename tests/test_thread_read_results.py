@@ -11,11 +11,11 @@ from agent_comms.coordination.assignment_states import DeferredAssignment
 from agent_comms.coordination.cohort import sealed_cohort_assignments
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.messaging.message_notification import NotificationPass
+from agent_comms.messaging.notification_read import NotificationsRead
 from agent_comms.messaging.notification_reads import LiveNotificationRead
 from agent_comms.messaging.read_ledger import ReadLedger
 from agent_comms.notification_assignment import AssignmentSource, NotificationAssignmentBatch
 from agent_comms.input_disposition import ScopedInputDispositions
-from agent_comms.notification_read import NotificationsRead
 from agent_comms.planning.goal_actions import PausedGoalAction, SetGoalAction
 from agent_comms.presentation import WireRevision
 from agent_comms.projects.checkouts import Checkout

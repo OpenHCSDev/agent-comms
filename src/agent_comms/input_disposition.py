@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Annotated, ClassVar
 
 import agent_comms.messaging.bus as bus
-from agent_comms.channel_input_batch import SingleInputBatch
 from agent_comms.coordination.database import CoordinationStore, ReadableStore
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.channel_input_batch import SingleInputBatch
 from agent_comms.execution.input_key import InputKey, InputKeyText, TurnInputKey
 from agent_comms.execution.input_lookup import InputLookup
 from agent_comms.execution.input_origin import (

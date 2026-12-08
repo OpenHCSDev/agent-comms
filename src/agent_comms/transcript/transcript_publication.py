@@ -15,10 +15,10 @@ from collections.abc import Awaitable, Callable
 from functools import partial
 from typing import ClassVar
 
-from agent_comms.agent_runtime import PublishesTranscript
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, ThreadOutput
 from agent_comms.comms import Comms
 from agent_comms.coordination.errors import CoordinationReadUnavailable
+from agent_comms.execution.agent_runtime import PublishesTranscript
 from agent_comms.execution.host_platform import HostPlatform
 
 

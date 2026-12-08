@@ -1,8 +1,8 @@
 """Notification callbacks use the original evidence/revision providers."""
 from __future__ import annotations
 from abc import ABC, abstractmethod
-from agent_comms.bus_contracts import BusRoot
 from agent_comms.messaging.revision_views import RevisionView
+from agent_comms.transport.bus_contracts import BusRoot
 
 
 class NotificationEvidenceSource[Evidence](BusRoot):

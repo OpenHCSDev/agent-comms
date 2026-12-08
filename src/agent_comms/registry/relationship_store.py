@@ -12,17 +12,21 @@ from agent_comms.messaging.routing import DeliveryScope
 from agent_comms.nominal import field_codec
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import GoalId
-from agent_comms.peer_relevance import CollaboratorRelevance, GoalContactRelevance, PeerRelevance
 from agent_comms.registry.peer_relation import RelationRecord, RelationRevision
+from agent_comms.registry.peer_relevance import (
+    CollaboratorRelevance,
+    GoalContactRelevance,
+    PeerRelevance,
+)
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.relationship_file import RelationshipFile
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.registry.thread_owned_state import ThreadOwnedState
+from agent_comms.registry.thread_views import ThreadView
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import CarriedDocument
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
-from agent_comms.thread_views import ThreadView
 
 
 class MutualThreadRelation(ABC):

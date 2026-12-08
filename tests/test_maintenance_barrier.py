@@ -1,12 +1,12 @@
 import sys
 
-from agent_comms.cli_runtime import CliInvocation
 from agent_comms.cli_bridges.runtime_updates import (
     AppendDraftItem,
     StartedItem,
     TextDraft,
     ThreadOutput,
 )
+from agent_comms.cli_support.cli_runtime import CliInvocation
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.coordination.participant_store import ParticipantStore
 from agent_comms.coordination.session import CoordinationSession

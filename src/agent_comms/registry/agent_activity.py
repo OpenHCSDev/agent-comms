@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from agent_comms.execution.agent_backend import AgentBackend
 from agent_comms.execution.runtime_info_projection import RuntimeInfoProjection
 from agent_comms.execution.runtime_info_source import RuntimeInfoWrites
 from agent_comms.messaging.assignment_notice import AssignmentNotice
@@ -15,9 +16,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 
-from agent_comms.agent_backend import AgentBackend
 from agent_comms.coordination.work import CoordinationWork
-from agent_comms.bus_contracts import BusAgents
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.diagnostics import record_drain_failure
 from agent_comms.execution.native_input_owner import RegistryOwner
@@ -61,6 +60,7 @@ from agent_comms.registry.registration_reads import ActivityRegistration
 from agent_comms.registry.thread_identity import OwnerIdentity, ThreadIncarnation
 from agent_comms.registry.thread_status import ThreadStatus
 from agent_comms.registry.threads import NativeThread, Thread
+from agent_comms.transport.bus_contracts import BusAgents
 
 
 _LOG = logging.getLogger(__name__)

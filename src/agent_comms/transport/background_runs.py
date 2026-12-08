@@ -23,7 +23,6 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar, Self
 
-from agent_comms.bus_context import BusContext
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.execution.child_process import (
     ExitCodeSummary,
@@ -50,6 +49,7 @@ from agent_comms.storage.locked_store import (
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
 from agent_comms.task_attachments.owner_notices import BackgroundRunNotice
 from agent_comms.transport.branch_files import BackgroundRunFile, ToldBackgroundRunFile
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.tool_result import ToolResult
 
 DEFAULT_SECONDS = 3600

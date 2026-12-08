@@ -9,9 +9,9 @@ from dataclasses import dataclass
 from functools import partial
 
 from agent_comms import agent_events as events
-from agent_comms.agent_backend import InputStartListener
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.session import NativeCapture, NativeCommit
+from agent_comms.execution.agent_backend import InputStartListener
 from agent_comms.execution.channel_coding_tools import CodingToolOwner, OrdinaryContextCheck
 from agent_comms.execution.goal_turn_permit import GoalTurnPermit
 from agent_comms.execution.input_drain import InputDrain

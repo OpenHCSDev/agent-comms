@@ -11,7 +11,6 @@ from typing import Annotated, ClassVar
 
 from pydantic import JsonValue
 
-from agent_comms.bus_context import BusContext
 from agent_comms.execution.input_key import InputKeyText
 from agent_comms.nominal.field_codec import (
     FieldCodec,
@@ -45,6 +44,7 @@ from agent_comms.planning.goal_presentation import GoalSnapshot
 from agent_comms.planning.goal_scope import AllGoals, OneGoal
 from agent_comms.planning.goals import GoalDeclaration
 from agent_comms.planning.progress_claims import ProgressClaim
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.request import ListedNames, OmittedNames, tool_field
 from agent_comms.transport.tool_caller import ThreadCaller, ToolCaller
 from agent_comms.transport.tool_request import (

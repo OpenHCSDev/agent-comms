@@ -1,12 +1,12 @@
 """Claude's decoder publishes the shared native tool preview, not a UI special case."""
 import pytest
 
-from agent_comms.cli_bridges.claude_protocol import (
+from agent_comms.cli_bridges.claude_protocol import ToolResult
+from agent_comms.cli_bridges.claude_session_state import (
     ClaudeSession,
     KnownTurn,
     Live,
     TimedRecord,
-    ToolResult,
     ToolUse,
 )
 from agent_comms.cli_bridges.runtime_updates import FinishedItem

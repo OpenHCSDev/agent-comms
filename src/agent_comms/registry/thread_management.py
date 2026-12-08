@@ -10,7 +10,7 @@ from functools import partial
 from pathlib import Path
 from typing import Self
 
-from agent_comms.agent_backend import AgentBackend, NewThreadBackend, RuntimeLocation
+from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend, RuntimeLocation
 from agent_comms.registry.thread_archiver import ThreadArchiver
 from agent_comms.cli_bridges.history import History
 from agent_comms.cli_verbs.cli_commands import ThreadDeleted

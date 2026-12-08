@@ -13,8 +13,8 @@ from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Annotated, NoReturn
 
-from agent_comms.agent_backend import RuntimeLocation
 from agent_comms.coordination.errors import ReloadRequired, StaleRevision
+from agent_comms.execution.agent_backend import RuntimeLocation
 from agent_comms.execution.native_output import NativeRecordLocation
 from agent_comms.execution.session_cut import SessionCut
 from agent_comms.execution.transcript_record_base import PublishedReplyRevision, RecordsCut

@@ -43,7 +43,7 @@ from agent_comms.cli_bridges.antigravity_transcript import (
     RecentAntigravityWindow,
     RunningAntigravity,
 )
-from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorFrame
+from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
 from agent_comms.cli_bridges.claude_transcript import (
     WATCH_DEFERRED,
     WATCH_REPLACED,

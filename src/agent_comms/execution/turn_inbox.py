@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from agent_comms import agent_events as events
-from agent_comms.agent_backend import InputStartListener
+from agent_comms.execution.agent_backend import InputStartListener
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.backend_query import TurnInputContent
 from agent_comms.execution.image_input import ImageInput

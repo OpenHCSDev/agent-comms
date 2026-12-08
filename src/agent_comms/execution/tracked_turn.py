@@ -24,6 +24,7 @@ from agent_comms.execution.following_input_contracts import (
     FollowingPromptBoundary,
     FollowingTurnSource,
 )
+from agent_comms.execution.following_inputs import FollowingInputs
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_attestation import AttestationError, ObservedAttestation
 from agent_comms.execution.native_entries import NativeEvidenceScope
@@ -48,7 +49,6 @@ from agent_comms.execution.turn_context import InputContributionCoordinates
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_inbox import TurnInbox
 from agent_comms.execution.turn_watchdog import DEFAULT_MODEL_WAIT, TurnWait, TurnWaitExpired
-from agent_comms.following_inputs import FollowingInputs
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.nominal.field_codec import InputId, MalformedRecord
 from agent_comms.pi_payloads import UserMessage

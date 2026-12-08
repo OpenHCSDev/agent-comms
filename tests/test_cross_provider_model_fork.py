@@ -12,11 +12,16 @@ from pathlib import Path
 import pytest
 from zmqruntime import TransportMode
 
+from agent_comms.cli_bridges.claude_session_state import (
+    AssistantMessage,
+    ClaudeSession,
+    ClaudeUsage,
+)
 from agent_comms.cli_verbs.cli_command import TargetEdit
 from agent_comms.cli_verbs.configure import ConfigureCliCommand
-from agent_comms.cli_bridges.claude_protocol import AssistantMessage, ClaudeSession, ClaudeUsage
 from agent_comms.config_options import DiscoveredModels, ModelConfigOption
 from agent_comms.execution.acp import CommsAgent
+from agent_comms.execution.pi_native_backend import PiNativeBackend
 from agent_comms.execution.runtime_observations import CliSessionObservation
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.antigravity_backend import AntigravityAcpBackend
@@ -29,7 +34,6 @@ from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.installer.harness_install import ClaudeCodeHarness
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.pi_native_backend import PiNativeBackend
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import (
     CliInboxSelection,

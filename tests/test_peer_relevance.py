@@ -14,16 +14,6 @@ from agent_comms.execution.turn_context import (
     NextContextTurn,
     TurnContext,
 )
-from agent_comms.peer_relevance import (
-    AlwaysListed,
-    ChannelmateRelevance,
-    CollaboratorRelevance,
-    GoalContactRelevance,
-    PeerRelevance,
-    RelevanceCapability,
-    StrangerRelevance,
-    Visible,
-)
 from agent_comms.planning.goal_actions import (
     CompletedGoalAction,
     GoalPrecondition,
@@ -35,6 +25,16 @@ from agent_comms.planning.goal_states import (
     CompletedGoal,
 )
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.peer_relevance import (
+    AlwaysListed,
+    ChannelmateRelevance,
+    CollaboratorRelevance,
+    GoalContactRelevance,
+    PeerRelevance,
+    RelevanceCapability,
+    StrangerRelevance,
+    Visible,
+)
 from agent_comms.registry.relationships import RelationshipEdit
 from agent_comms.registry.thread_text import ForkedParent
 from agent_comms.registry.threads import NativeThread

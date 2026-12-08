@@ -29,7 +29,6 @@ from agent_comms.comms import Comms
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.session import CoordinationSession
 from agent_comms.coordination.tables.board_delivery import ReaderBoardDelivery
-from agent_comms.heartbeat_subjects import TeamHistory, TeammateSubject
 from agent_comms.messaging.channel_targets import TeammatesTag
 from agent_comms.nominal.field_codec import FieldCodec, OrderId
 from agent_comms.nominal.text_digest import TextDigest
@@ -63,6 +62,7 @@ from agent_comms.task_attachments.team_pings import (
     TeamPings,
     TeamUpdate,
 )
+from agent_comms.team.heartbeat_subjects import TeamHistory, TeammateSubject
 from agent_comms.team.package import TeamPackage
 from agent_comms.team.pattern_sources import PostmortemFailure
 from agent_comms.team.team_hud import (

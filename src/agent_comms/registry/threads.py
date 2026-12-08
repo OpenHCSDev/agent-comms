@@ -11,8 +11,8 @@ from functools import cached_property
 from pathlib import Path
 from typing import Annotated, ClassVar, Protocol
 
-from agent_comms.agent_backend import AgentBackend, NewThreadBackend, RuntimeLocation
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend, RuntimeLocation
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity, ProcessState
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend
 from agent_comms.execution.thread_launch import ThreadLaunch, ThreadLaunchSource

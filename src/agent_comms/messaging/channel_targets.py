@@ -36,7 +36,6 @@ from agent_comms.waking.wake_policy import BoundedTriageWake, FullWake, MessageA
 if TYPE_CHECKING:
     from agent_comms.cli_verbs.cli_command import CliCommand
     from agent_comms.comms import Comms
-    from agent_comms.history_views import HistoryViews
     from agent_comms.messaging.audience_manifest import AudiencedMessage
     from agent_comms.messaging.channels import Channel
     from agent_comms.messaging.historical_views import (
@@ -46,6 +45,7 @@ if TYPE_CHECKING:
         HistoryView,
     )
     from agent_comms.messaging.history_result import HistoryPageResult
+    from agent_comms.messaging.history_views import HistoryViews
     from agent_comms.messaging.messages import Message, MessageInput
     from agent_comms.messaging.read_basis import (
         ChannelConversation,

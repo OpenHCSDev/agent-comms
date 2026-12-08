@@ -12,12 +12,12 @@ from typing import Annotated
 
 from pydantic import JsonValue
 
-from agent_comms.agent_backend import (
+from agent_comms.agent_events import Error
+from agent_comms.execution.agent_backend import (
     CompactionOutcome,
     ServedAgentBackend,
     ServedRuntimeLocation,
 )
-from agent_comms.agent_events import Error
 from agent_comms.execution.backend_declarations import (
     DurableDatabaseDeclaration,
     PiDurableBackendDeclaration,

@@ -12,8 +12,6 @@ from typing import ClassVar, NoReturn, Self, cast
 
 from pydantic import JsonValue
 
-from agent_comms.bus_context import BusContext
-from agent_comms.bus_contracts import TeamBusContext
 from agent_comms.coordination.tables.board_delivery import NoObservedBoard, ObservedBoard
 from agent_comms.execution.async_retirement import AsyncWork
 from agent_comms.execution.child_process import ReadWork
@@ -26,6 +24,8 @@ from agent_comms.transport.background_runs import (
     BackgroundRunStore,
     ToolCallRun,
 )
+from agent_comms.transport.bus_context import BusContext
+from agent_comms.transport.bus_contracts import TeamBusContext
 from agent_comms.transport.native_tools import CoordinationCall, NativeToolDeclaration
 from agent_comms.transport.progress import WireExportObserver
 from agent_comms.transport.request import (

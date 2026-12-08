@@ -12,13 +12,13 @@ from pathlib import Path
 from threading import Lock
 from typing import ClassVar
 
-from agent_comms.config_option import (
+from agent_comms.coordination.errors import Refused
+from agent_comms.execution.config_option import (
     CatalogConfigOption,
     ConfigCatalogSource,
     ConfigOption,
     InvalidConfigChoice,
 )
-from agent_comms.coordination.errors import Refused
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.thread_launch import ThreadLaunch

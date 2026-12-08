@@ -7,7 +7,6 @@ from pickle import dumps, loads
 
 from agent_comms.cli_bridges.delivery_outcome import DeliveredOutcome
 from agent_comms.execution.delivers_input import DeliversInput
-from agent_comms.heartbeat_subjects import TeamHistory, TeammateSubject
 from agent_comms.installer.build_identity import (
     InstalledCommitInstallation,
     MissingCommitInstallation,
@@ -27,6 +26,7 @@ from agent_comms.task_attachments.team_pings import (
     TeammatePing,
     TeamUpdateNotice,
 )
+from agent_comms.team.heartbeat_subjects import TeamHistory, TeammateSubject
 from agent_comms.team.standing_rules import OrderlessUnreviewedHead
 from agent_comms.ui_model.teammate_state import (
     AwaitingApplicationRun,

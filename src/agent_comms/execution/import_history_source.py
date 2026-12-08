@@ -1,6 +1,6 @@
 """The existing stream and harness capabilities consumed by portable import."""
 
-from agent_comms.agent_runtime import ReadsHistory
+from agent_comms.execution.agent_runtime import ReadsHistory
 from agent_comms.execution.harness_session import HarnessSession
 
 

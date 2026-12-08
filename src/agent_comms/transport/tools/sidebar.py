@@ -86,10 +86,10 @@ from agent_comms.registry.thread_results import (
     RenameThreadResult,
     ThreadImported,
 )
+from agent_comms.registry.thread_views import ThreadRecord
 from agent_comms.transcript.transcript_wire import NotifiedThreadPresentation
 from agent_comms.registry.thread_text import ExpectedSession
 from agent_comms.registry.threads import Thread
-from agent_comms.thread_views import ThreadRecord
 from agent_comms.transport.request import (
     ObservedRequest,
     OptionalRead,

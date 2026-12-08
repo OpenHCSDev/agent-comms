@@ -15,7 +15,6 @@ from agent_comms.context_segments.wake_values import (
     WakeWorkContext,
     WakeWorkSource,
 )
-from agent_comms.bus_contracts import BusGoals
 from agent_comms.coordination.errors import DeferredRead, StaleFence
 from agent_comms.errors import (
     BirthChangedError,
@@ -86,6 +85,7 @@ from agent_comms.planning.progress_claims import ProblemOrderSource
 from agent_comms.registry.registry_document import RegistryDocument, RegistrySnapshot
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import NativeThread, Thread
+from agent_comms.transport.bus_contracts import BusGoals
 
 _LOG = logging.getLogger(__name__)
 

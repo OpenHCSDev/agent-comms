@@ -37,7 +37,7 @@ from agent_comms.cli_bridges.antigravity_transcript import (
     RecentAntigravityWindow,
     RunningAntigravity,
 )
-from agent_comms.cli_bridges.claude_protocol import TimedWords
+from agent_comms.cli_bridges.claude_session_state import TimedWords
 from agent_comms.cli_bridges.claude_subagents import SubagentOutput
 from agent_comms.comms import Comms
 from agent_comms.execution.process_identity import ProcessIdentity

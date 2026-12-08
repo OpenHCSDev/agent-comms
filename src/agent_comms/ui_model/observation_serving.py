@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from agent_comms.bus_context import BusContext
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.messaging.owner_scoped_read import OwnerScopedRead
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport import served_tools
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.request import ToolRequest
 from agent_comms.transport.tool_caller import HumanCaller
 from agent_comms.transport.tool_request import ReadTool

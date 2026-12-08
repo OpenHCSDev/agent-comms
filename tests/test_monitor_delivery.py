@@ -16,14 +16,16 @@ from pathlib import Path
 import pytest
 
 from agent_comms.cli_bridges.claude import ClaudeBridge
+from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
 from agent_comms.cli_bridges.claude_protocol import (
-    ClaudeMonitorFrame,
-    ClaudeSession,
     ForeignAttachment,
     ForeignTaskNotification,
-    KnownTurn,
     TaskNoticeRecord,
     TaskUserRecord,
+)
+from agent_comms.cli_bridges.claude_session_state import (
+    ClaudeSession,
+    KnownTurn,
 )
 from agent_comms.cli_bridges.claude_transcript import ClaudeJsonLines
 from agent_comms.cli_bridges.delivery_outcome import (

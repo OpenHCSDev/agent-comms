@@ -23,12 +23,14 @@ from functools import cached_property, partial
 from pathlib import Path
 from typing import BinaryIO, ClassVar
 
+from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorRoute
 from agent_comms.cli_bridges.claude_protocol import (
-    BackgroundTasks,
-    ClaudeMonitorRoute,
     ClaudeRecord,
-    ClaudeSession,
     NoSubagentNotice,
+)
+from agent_comms.cli_bridges.claude_session_state import (
+    BackgroundTasks,
+    ClaudeSession,
     SubagentNotice,
     TimedWords,
 )

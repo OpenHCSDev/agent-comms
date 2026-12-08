@@ -17,7 +17,14 @@ from pathlib import Path
 from typing import ClassVar, Self
 
 from agent_comms import agent_events as events
-from agent_comms.agent_backend import (
+from agent_comms.cli_bridges.antigravity_rule_gate import AntigravityRuleGate
+from agent_comms.cli_bridges.antigravity_subagents import (
+    AntigravityActivityObserver,
+    resolve_parent_transcript,
+)
+from agent_comms.cli_bridges.history import AntigravityAcpSession
+from agent_comms.comms import Comms
+from agent_comms.execution.agent_backend import (
     CompactionOutcome,
     FailedCompaction,
     PlacedCompaction,
@@ -27,13 +34,6 @@ from agent_comms.agent_backend import (
     TurnInputAcknowledger,
     TurnTranscriptSink,
 )
-from agent_comms.cli_bridges.antigravity_rule_gate import AntigravityRuleGate
-from agent_comms.cli_bridges.antigravity_subagents import (
-    AntigravityActivityObserver,
-    resolve_parent_transcript,
-)
-from agent_comms.cli_bridges.history import AntigravityAcpSession
-from agent_comms.comms import Comms
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.antigravity_acp import (
     AcpRpcError,

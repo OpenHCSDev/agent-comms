@@ -7,7 +7,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from agent_comms.bus_contracts import BusMessages
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.channel_targets import ChannelTarget
@@ -17,6 +16,7 @@ from agent_comms.messaging.read_ledger import ReadLedger
 from agent_comms.registry.catalog_document import CatalogAccess
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.registration import Registration
+from agent_comms.transport.bus_contracts import BusMessages
 
 
 class BusResources(ActivitySource):

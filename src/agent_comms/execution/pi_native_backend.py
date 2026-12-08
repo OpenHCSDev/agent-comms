@@ -18,7 +18,11 @@ from pathlib import Path
 from typing import ClassVar, Self
 
 from agent_comms import agent_events as events
-from agent_comms.agent_backend import (
+from agent_comms.comms import Comms
+from agent_comms.config_options import ConfigOptions
+from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution import backend
+from agent_comms.execution.agent_backend import (
     CompactionOutcome,
     FailedCompaction,
     NothingToCompaction,
@@ -27,10 +31,6 @@ from agent_comms.agent_backend import (
     ServedAgentBackend,
     ServedRuntimeLocation,
 )
-from agent_comms.comms import Comms
-from agent_comms.config_options import ConfigOptions
-from agent_comms.coordination.work import CoordinationWork
-from agent_comms.execution import backend
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.backend_declarations import (
     PiNativeBackendDeclaration,

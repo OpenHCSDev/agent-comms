@@ -13,7 +13,6 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-from agent_comms.bus_contracts import BusMessaging
 from agent_comms.context_segments.wake import MessageDelivery
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.turn_context import ContextSegment
@@ -33,6 +32,7 @@ from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.typed_table import TypedTable
+from agent_comms.transport.bus_contracts import BusMessaging
 from agent_comms.ui_model.message_category import MessageCategory, OtherCategory
 
 if TYPE_CHECKING:

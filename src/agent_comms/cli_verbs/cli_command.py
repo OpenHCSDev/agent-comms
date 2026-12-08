@@ -12,7 +12,7 @@ from agent_comms.cli_verbs.cli_result import CliResult, ResultShower, TargetEdit
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.target_command_bindings import TargetCommandBindings
 from agent_comms.cli_verbs.target_fields import TargetField
-from agent_comms.config_option import ConfigCatalogSource
+from agent_comms.execution.config_option import ConfigCatalogSource
 from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.installer.owner_starts import OwnerStart, RefusedOwner, StartedOwner
 from agent_comms.messaging.channel_targets import (

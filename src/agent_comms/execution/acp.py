@@ -51,10 +51,8 @@ from acp.stdio import stdio_streams
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from agent_comms import acp_extension
-from agent_comms.agent_backend import CompactionOutcome
 from agent_comms.comms import Comms, wire
 from agent_comms.config_options import ConfigOptions
-from agent_comms.coordinated_runtime import SelectedExecution
 from agent_comms.coordination.cohort import next_sealed_assignment
 from agent_comms.coordination.cohort_foreground import AcceptsDeliveries
 from agent_comms.coordination.coordinator import Coordination
@@ -65,6 +63,8 @@ from agent_comms.coordination.working_memory_worker import AnnotationWorker
 from agent_comms.execution import manual_compaction_bridge
 from agent_comms.execution.acp_failure import NativeTurnError
 from agent_comms.execution.acp_request_consumer import AcpRequestConsumer
+from agent_comms.execution.agent_backend import CompactionOutcome
+from agent_comms.execution.coordinated_runtime import SelectedExecution
 from agent_comms.execution.process_identity import ProcessName
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
 from agent_comms.execution.acp_questions import AcpQuestionAsker

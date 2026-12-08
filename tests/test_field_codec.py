@@ -1361,8 +1361,8 @@ def test_an_unknown_field_hint_walks_each_record_type_once() -> None:
 
 @pytest.mark.parametrize("record, key", [
     ("agent_comms.presentation:ChannelView", "kind"),
-    ("agent_comms.thread_views:ThreadRecord", "execution"),
-    ("agent_comms.thread_views:ThreadView", "execution"),
+    ("agent_comms.registry.thread_views:ThreadRecord", "execution"),
+    ("agent_comms.registry.thread_views:ThreadView", "execution"),
 ])
 def test_a_missing_key_an_inlined_field_contributes_is_named(record: str, key: str) -> None:
     """An inlined field contributes required keys that are not its own binding's key; the

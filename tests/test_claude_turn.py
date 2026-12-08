@@ -4,8 +4,8 @@ from contextlib import nullcontext
 
 import pytest
 
-from agent_comms.cli_bridges.claude_protocol import (
-    ApiError,
+from agent_comms.cli_bridges.claude_protocol import UserRecord
+from agent_comms.cli_bridges.claude_session_state import (
     CatchUp,
     ClaudeSession,
     ClaudeToolDraft,
@@ -14,8 +14,10 @@ from agent_comms.cli_bridges.claude_protocol import (
     RedactedThinking,
     TimedRecord,
     ToolUse,
+)
+from agent_comms.cli_bridges.claude_system_events import (
+    ApiError,
     UnmodelledSystemEvent,
-    UserRecord,
 )
 from agent_comms.cli_bridges.claude_transcript import ClaudeJsonLines
 from agent_comms.cli_bridges.runtime_updates import ActiveItem, FinishedItem, StartedItem

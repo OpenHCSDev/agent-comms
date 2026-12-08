@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Annotated, ClassVar
 from pydantic import JsonValue
 
 from agent_comms import agent_events as events
-from agent_comms.agent_backend import ConvertedEvent, UnconvertedEvent
+from agent_comms.execution.agent_backend import ConvertedEvent, UnconvertedEvent
 from agent_comms.execution.questions import (
     AllowOnceOption,
     ChoiceRequest,

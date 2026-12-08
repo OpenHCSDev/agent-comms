@@ -7,7 +7,6 @@ from functools import partial
 from pathlib import Path
 import time
 
-from agent_comms.bus_contracts import BusMessaging
 from agent_comms.cli_bridges.delivery_outcome import UnconfirmedOutcome
 from agent_comms.cli_bridges.harness_delivery_states import (
     DeliveryReceiptChoice,
@@ -79,6 +78,7 @@ from agent_comms.task_attachments.task_sources import (
     TaskAttachment,
     TaskChange,
 )
+from agent_comms.transport.bus_contracts import BusMessaging
 
 
 class AnswerAuthority(ABC):

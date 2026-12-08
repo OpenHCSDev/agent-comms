@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agent_comms.agent_backend import (
+from agent_comms.execution.agent_backend import (
     AgentBackend,
     FailedCompaction,
     RuntimeLocation,

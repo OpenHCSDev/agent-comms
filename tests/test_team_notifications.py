@@ -27,7 +27,6 @@ from agent_comms.errors import (
 )
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.launch_root import LaunchRoot
-from agent_comms.heartbeat_subjects import PhaseSubject, TeamHistory, TeammateSubject
 from agent_comms.messaging.bus_publication import AgentOrigin
 from agent_comms.messaging.bus_read import UiRead
 from agent_comms.messaging.channel_targets import TeammatesTag, ThreadTarget
@@ -75,6 +74,7 @@ from agent_comms.task_attachments.team_pings import (
     UnpublishedFacts,
     WatchingAlarms,
 )
+from agent_comms.team.heartbeat_subjects import PhaseSubject, TeamHistory, TeammateSubject
 from agent_comms.team.publication_rules import UnpushedBranch
 from agent_comms.team.standing_rules import (
     OrderlessUnreviewedHead,

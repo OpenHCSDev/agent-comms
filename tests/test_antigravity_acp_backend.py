@@ -12,10 +12,15 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from agent_comms.execution.agent_backend import (
+    AgentBackend,
+    Forks,
+    PlacedCompaction,
+    ThreadServingBackend,
+)
 from bus_record_fixture import prepare_native_comms
 
 from agent_comms import agent_events as events
-from agent_comms.agent_backend import AgentBackend, Forks, PlacedCompaction, ThreadServingBackend
 from agent_comms.comms import wire
 from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
 from agent_comms.execution.antigravity_acp import (
@@ -1384,7 +1389,7 @@ async def test_direct_delivered_input_records_wire_origin_and_antigravity_allows
     from agent_comms.execution.acp import CommsAgent
     from agent_comms.execution.input_origin import WireInputOrigin
     from agent_comms.execution.queued_input import DirectDeliveredInput
-    from agent_comms.pi_native_backend import PiNativeBackend
+    from agent_comms.execution.pi_native_backend import PiNativeBackend
     from agent_comms.registry.threads import NextTurnConfiguration
     from agent_comms_hooks import ToolRefusedError
 

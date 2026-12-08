@@ -10,10 +10,6 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Sequence
 
-from agent_comms.bus_contracts import (
-    BusTranscripts,
-    TeamBusContext,
-)
 from agent_comms.messaging.message_notification import (
     CapturedNotificationEvidence,
     NotificationWindow,
@@ -31,6 +27,10 @@ from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.registry_names import DeletedThread
 from agent_comms.registry.relationship_catalog_source import RelationshipCatalogSource
 from agent_comms.registry.thread_presentation import ThreadPresentation
+from agent_comms.transport.bus_contracts import (
+    BusTranscripts,
+    TeamBusContext,
+)
 
 
 class ThreadPresentationBatch(ABC):

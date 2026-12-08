@@ -10,7 +10,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from dataclasses import dataclass
 
-from agent_comms.agent_backend import AgentBackend
+from agent_comms.execution.agent_backend import AgentBackend
 from agent_comms.execution.process_identity import ProcessState
 from agent_comms.nominal.field_codec import RecordMember, SubclassUnion
 from agent_comms.projects.checkouts import Checkout

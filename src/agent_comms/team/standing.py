@@ -13,22 +13,22 @@ from pathlib import Path
 from typing import ClassVar, Self
 
 from agent_comms import team
-from agent_comms.team.team_comms import TeamComms
-from agent_comms.cli_bridges.bridge_pause import SessionBridge
-from agent_comms.cli_bridges.claude_protocol import OwedProgress
-from agent_comms.cli_bridges.claude_transcript import ClaudeTranscript
-from agent_comms.cli_bridges.session_watch import DeafWatch
-from agent_comms.coordination.service_passes import ServicePassStore, TeamPass
-from agent_comms.execution.turn_bound import TurnsSince
-from agent_comms.execution.turn_digests import TurnDigestRead
-from agent_comms.execution.watch_passes import ConnectorWatch, WatchPass
-from agent_comms.heartbeat_subjects import (
+from agent_comms.cli_bridges.claude_session_state import OwedProgress
+from agent_comms.team.heartbeat_subjects import (
     HeadSubject,
     HeartbeatSubject,
     PassSubject,
     PhaseSubject,
     RequestSubject,
 )
+from agent_comms.team.team_comms import TeamComms
+from agent_comms.cli_bridges.bridge_pause import SessionBridge
+from agent_comms.cli_bridges.claude_transcript import ClaudeTranscript
+from agent_comms.cli_bridges.session_watch import DeafWatch
+from agent_comms.coordination.service_passes import ServicePassStore, TeamPass
+from agent_comms.execution.turn_bound import TurnsSince
+from agent_comms.execution.turn_digests import TurnDigestRead
+from agent_comms.execution.watch_passes import ConnectorWatch, WatchPass
 from agent_comms.installer.build_identity import (
     InstalledBuild,
     RecordedBuildIdentity,
@@ -896,8 +896,11 @@ class SlowInstallPhase(IndependentStandingRule, UndatedStandingRule):
                    snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         """The newest finished run whose target is the installed Core commit: a rehearsal of
         a newer tree writes phases this runtime may not declare, so only its own run is read."""
+        units = tuple(InstallLogs(comms.root).units())
+        if not units:
+            return ()
         installed = frozenset(record.commit for record in RecordedBuildIdentity.installed().commits)
-        finished = sorted((unit for unit in InstallLogs(comms.root).units()
+        finished = sorted((unit for unit in units
                            if InstallRun.read(unit).target in installed
                            and unit.result.stat().st_size),
                           key=lambda unit: unit.result.stat().st_mtime)

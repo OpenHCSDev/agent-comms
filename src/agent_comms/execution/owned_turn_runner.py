@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from contextlib import AsyncExitStack
 
-from agent_comms.agent_backend import AgentBackend
+from agent_comms.execution.agent_backend import AgentBackend
 from agent_comms.execution.controller import Controller
 from agent_comms.execution.goal_scheduler import GoalScheduler
 from agent_comms.execution.input_drain import BusSessionsRuntime, InputDrain

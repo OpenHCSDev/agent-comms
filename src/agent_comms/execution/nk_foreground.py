@@ -24,9 +24,9 @@ from pathlib import Path
 
 from agent_comms.cli_bridges.fd_readiness import ready
 from agent_comms.comms import wire
-from agent_comms.coordinated_runtime import ExecutionRoot, SelectedExecution
 from agent_comms.coordination.errors import PublicationActivationBlocked
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.coordinated_runtime import ExecutionRoot, SelectedExecution
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.cursor_publication import CursorDelivery
 from agent_comms.execution.native_execution import RunsNativePackage

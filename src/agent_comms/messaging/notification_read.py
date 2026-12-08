@@ -6,7 +6,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from agent_comms.bus_context import BusContext
 from agent_comms.messaging.message_notification import (
     NoNotificationWindow,
     NotificationPass,
@@ -17,6 +16,8 @@ from agent_comms.notification_assignment import NotificationAssignment
 from agent_comms.presentation import WireRevision
 from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.registry_names import DeletedThread
+from agent_comms.transport.bus_context import BusContext
+
 
 @dataclass(frozen=True)
 class NotificationsRead:

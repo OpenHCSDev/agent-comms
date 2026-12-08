@@ -4,7 +4,8 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from agent_comms.cli_bridges.claude_protocol import CLAUDE_RECORD, ClaudeSession
+from agent_comms.cli_bridges.claude_protocol import CLAUDE_RECORD
+from agent_comms.cli_bridges.claude_session_state import ClaudeSession
 
 
 def test_frame_link_is_metadata_without_turn_or_delivery_effects():

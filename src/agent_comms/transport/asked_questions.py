@@ -19,7 +19,6 @@ from typing import ClassVar
 
 from pydantic import JsonValue
 
-from agent_comms.bus_context import BusContext
 from agent_comms.execution.child_process import Platform
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
@@ -37,6 +36,7 @@ from agent_comms.storage.locked_store import (
 from agent_comms.storage.native_changes import ChangedSources, FileSource
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
 from agent_comms.transport.branch_files import AskedQuestionFile
+from agent_comms.transport.bus_context import BusContext
 from agent_comms_hooks import ToolRefusedError
 
 

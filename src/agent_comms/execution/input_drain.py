@@ -20,7 +20,6 @@ from agent_comms.acp_extension import (
     QueueChangedUpdate,
     QueueScope,
 )
-from agent_comms.agent_backend import OwnedInboxDrainer
 from agent_comms.comms import Comms
 from agent_comms.config_options import ConfigOptions
 from agent_comms.coordination.cohort import next_sealed_assignment
@@ -30,6 +29,7 @@ from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.participant_store import ParticipantSnapshot
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
+from agent_comms.execution.agent_backend import OwnedInboxDrainer
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.controller import SessionUpdateSink
 from agent_comms.execution.cursor_owner import CursorOwner, CursorState

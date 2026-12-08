@@ -17,6 +17,7 @@ from pathlib import Path
 
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import IdentityConflict, RetryScheduled
+from agent_comms.execution.following_inputs import FollowingInputs
 from agent_comms.execution.request_diagnostics import (
     record_acquisition_progress,
     record_request_progress,
@@ -48,7 +49,6 @@ from agent_comms.execution.tracked_turn import (
 from agent_comms.execution.turn_context import RenderedInput
 from agent_comms.execution.turn_failure import NativePiTerminalFailure
 from agent_comms.execution.turn_input_source import SelectedOriginalInput
-from agent_comms.following_inputs import FollowingInputs
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, RootId
 from agent_comms.nominal.text_digest import TextDigest

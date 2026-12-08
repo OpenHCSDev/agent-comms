@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from agent_comms.agent_backend import TurnInputAcknowledger
-from agent_comms.bus_context import BusContext
+from agent_comms.execution.agent_backend import TurnInputAcknowledger
+from agent_comms.execution.config_option import ConfigurationCatalogs
 from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.config_option import ConfigurationCatalogs
 from agent_comms.execution.context_assembly import ContextAssembly
 from agent_comms.execution.input_ingress import InputIngressContext
 from agent_comms.execution.input_lookup import InputLookup
 from agent_comms.execution.input_text_context import InputTextContext
+from agent_comms.messaging.history_views import HistoryViews
 from agent_comms.messaging.message_notification import CapturedNotificationEvidence
 
 from collections.abc import AsyncGenerator, Callable
@@ -23,7 +23,6 @@ from agent_comms.context_store import ContextStore
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.owner_lifecycle import OwnerLifecycle
 from agent_comms.execution.transcript_sources import TranscriptSource
-from agent_comms.history_views import HistoryViews
 from agent_comms.input_attempt import InputAttempt
 from agent_comms.input_disposition import InputDispositions
 from agent_comms.installer.active_route import CommsRoute, resolve_comms_route
@@ -46,6 +45,7 @@ from agent_comms.registry.threads import Thread
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
 from agent_comms.team.team_comms import TeamComms
 from agent_comms.transcript.transcripts import Transcripts
+from agent_comms.transport.bus_context import BusContext
 
 
 class Comms(

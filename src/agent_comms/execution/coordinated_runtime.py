@@ -26,6 +26,7 @@ from agent_comms.coordination.errors import (
 )
 from agent_comms.coordination.snapshot import RecoverySnapshot
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.following_inputs import FollowingInputs
 from agent_comms.execution.native_execution import NativeExecution, PackagedNativeExecution
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_pi import NativePiRpcLaunch
@@ -47,7 +48,6 @@ from agent_comms.execution.selected.session import SelectedSession
 from agent_comms.execution.selected.triage import TriageContinuation
 from agent_comms.execution.selected.turn import SelectedAttempt, SelectedConsideration
 from agent_comms.execution.turn_failure import RetryableProviderFailure
-from agent_comms.following_inputs import FollowingInputs
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.nominal.field_codec import InputId, RootId
 from agent_comms.team.pi_rule_gate import PiRuleGate

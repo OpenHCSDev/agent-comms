@@ -25,7 +25,7 @@ from agent_comms.cli_bridges.bridge_pause import (
     UnacknowledgedPause,
     UnobservedBridge,
 )
-from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorFrame
+from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
 from agent_comms.cli_bridges.fd_readiness import ready
 from agent_comms.cli_bridges.monitor import (
     ClaimedReplacement,

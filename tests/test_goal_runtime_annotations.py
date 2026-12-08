@@ -18,20 +18,22 @@ from agent_comms.execution.acp import SdkSessionConnection
 from agent_comms.acp_extension import LiveQueueScope, PromptRequest, QueueScope
 from agent_comms.acp_tool_action import AcpToolAction
 from agent_comms.agent_event_updates import AcpEventConsumer
-from agent_comms.agent_runtime import PublishesTranscript, ReadsHistory
-from agent_comms.channel_input_batch import InputBatch
 from agent_comms.cli_bridges.history import History
 from agent_comms.comms import Comms
 from agent_comms.config_options import ConfigOption, ConfigOptions, SessionConfigOption
 from agent_comms.display_order import ChannelSort, ThreadSort
+from agent_comms.execution.agent_runtime import PublishesTranscript, ReadsHistory
+from agent_comms.execution.channel_input_batch import InputBatch
 from agent_comms.execution.context_assembly import ContextAssembly
 from agent_comms.execution.context_owner import ContextOwner
 from agent_comms.execution.context_provenance_source import ContextProvenanceSource
 from agent_comms.execution.delivers_input import DeliversInput
+from agent_comms.execution.following_inputs import FollowingInputs, OwnerFollowingInputs
 from agent_comms.execution.goal_scheduler import GoalScheduler
 from agent_comms.execution.goal_turn_permit import GoalTurnPermit
 from agent_comms.execution.input_drain import InputDrain
 from agent_comms.execution.native_entries import ImportedSessionWriter
+from agent_comms.execution.private_send_claim import PrivateSendClaim
 from agent_comms.execution.runtime_observations import (
     AgentEventConsumer,
     NativeMetadataObservation,
@@ -50,7 +52,6 @@ from agent_comms.execution.turn_lease import TurnDeclaration
 from agent_comms.execution.turn_origin import TurnOrigin
 from agent_comms.execution.turn_progress import TurnProgress
 from agent_comms.execution.turn_runner import TurnRunner
-from agent_comms.following_inputs import FollowingInputs, OwnerFollowingInputs
 from agent_comms.cli_bridges.delivery_outcome import Outcome
 from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.importing import ImportBuffer, ImportSnapshot
@@ -84,7 +85,6 @@ from agent_comms.planning.goals import (
     GoalOrder,
     GoalUnavailable,
 )
-from agent_comms.private_send_claim import PrivateSendClaim
 from agent_comms.registry.peer_relation import PeerRelation
 from agent_comms.registry.registry_document import (
     RegistryDocument,
@@ -348,9 +348,9 @@ def test_dependency_reply_reads_its_original_sender_identity() -> None:
     "agent_comms.execution.queue_publication",
     "agent_comms.execution.input_drain",
     "agent_comms.execution.following_input_contracts",
-    "agent_comms.following_inputs",
+    "agent_comms.execution.following_inputs",
     TrackedTurnSession.__module__,
-    "agent_comms.private_send_claim",
+    "agent_comms.execution.private_send_claim",
     "agent_comms.execution.session_tasks",
     "agent_comms.execution.session_owner_reads",
     "agent_comms.execution.session_lifecycle",

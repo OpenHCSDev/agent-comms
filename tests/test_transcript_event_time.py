@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 
-from agent_comms.cli_bridges.claude_protocol import TimedRecord
+from agent_comms.cli_bridges.claude_session_state import TimedRecord
 from agent_comms.cli_bridges.codex_rollout import ROLLOUT_RECORD, RolloutState
 from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.transcript_routes import TranscriptProjection

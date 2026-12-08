@@ -33,6 +33,7 @@ from agent_comms.messaging.display_sources import (
     SortedChannel,
     StoredThreadOrder,
 )
+from agent_comms.messaging.history_views import HistoryViews
 from agent_comms.planning.goal_failure_owner import GoalFailureOwner
 from agent_comms.planning.goal_ledger import AttemptRecord, Generation, Reservation
 from agent_comms.planning.goal_work import (
@@ -50,7 +51,6 @@ from agent_comms.execution.owned_turn import OwnedTurn, TurnGoalAccount
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_inputs import InputForwarding
 from agent_comms.execution.turn_output import TurnOutput
-from agent_comms.history_views import HistoryViews
 from agent_comms.messaging.channels import Channel
 from agent_comms.messaging.published_bus import BusResources
 from agent_comms.execution.pi_events import NativeOperationError

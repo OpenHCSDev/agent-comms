@@ -16,10 +16,10 @@ from aiohttp import WSMsgType, WSServerHandshakeError, web
 from aiohttp.test_utils import TestClient, TestServer, unused_port
 from yarl import URL
 
+from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
 from agent_comms.messaging.message_files import FileUpload
 
 from agent_comms.cli_bridges.claude_protocol import (
-    ClaudeMonitorFrame,
     MonitorTaskNotification,
     TaskEnvelope,
 )
