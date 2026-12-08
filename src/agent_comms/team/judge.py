@@ -84,6 +84,7 @@ from agent_comms.projects.merge_review import PromotedHeadReview
 from agent_comms.projects.slop import Derivation, Slop
 from agent_comms.storage.recorded_time import EventTime
 from agent_comms.team import order
+from agent_comms.team.forwarder_check import forwarders_added
 from agent_comms.team.order import TeamVerb
 from agent_comms.team.publication_rules import ClosedUnmergedPullRequest
 from agent_comms.team.standing_rules import HeadReviewRule, StandingRule
@@ -587,7 +588,7 @@ class OkVerb(ReasonedVerb, QuotingVerb):
         for edit in edits:
             path = edit.path
             after = [open(path).read()] if path.endswith('.py') and os.path.exists(path) else []
-            if added := order.forwarders_added(edit.added(), after):
+            if added := forwarders_added(edit.added(), after):
                 raise RecordProblems(MalformedRecord(
                     f'edit {edit.id} adds forwarders {added[:5]}; it goes back with judge back, never ok').located(
                         edit.id, 'send this edit back with judge back'))

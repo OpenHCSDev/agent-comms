@@ -54,13 +54,19 @@ class UnreadPresentation(TaggedUnion, affix="Unread"):
         return ""
 
 
-@dataclass(frozen=True)
-class ExactUnread(TaggedRecordMember, UnreadPresentation):
-    count: int = 0
+class CountedUnread(TaggedRecordMember, UnreadPresentation, declared_name=None):
+    """An unread presentation carrying an explicit count."""
+
+    count: int
 
     @property
     def highlighted(self) -> bool:
         return bool(self.count)
+
+
+@dataclass(frozen=True)
+class ExactUnread(CountedUnread):
+    count: int = 0
 
     @property
     def detail(self) -> str:
@@ -68,12 +74,8 @@ class ExactUnread(TaggedRecordMember, UnreadPresentation):
 
 
 @dataclass(frozen=True)
-class ReplyUnread(TaggedRecordMember, UnreadPresentation):
+class ReplyUnread(CountedUnread):
     count: int
-
-    @property
-    def highlighted(self) -> bool:
-        return bool(self.count)
 
     @property
     def detail(self) -> str:

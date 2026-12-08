@@ -10,9 +10,10 @@ from agent_comms.cli_bridges.delivery_outcome import (
     DeliveredOutcome,
     UnconfirmedOutcome,
 )
+from agent_comms.cli_bridges.delivery_route import IncomingFrame
 from agent_comms.cli_bridges.harness_delivery_states import MismatchedMonitor, ObservedBridgeInput
 from agent_comms.cli_bridges.runtime_updates import FailedTurn, FinishedTurn, ThreadOutput
-from agent_comms.cli_bridges.shared import Binding, IncomingFrame, StoredBinding, Watch
+from agent_comms.cli_bridges.shared import Binding, StoredBinding, Watch
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.message_files import FileUpload

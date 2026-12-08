@@ -13,7 +13,7 @@ import os
 import signal
 import sys
 from dataclasses import dataclass
-from typing import ClassVar, Never
+from typing import ClassVar, Final, Never
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.commands import InstallCommands
@@ -25,11 +25,19 @@ from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import ScratchCheckout
 
 
+STOP_SIGNALS: Final = (signal.SIGTERM, signal.SIGINT)
+
+
 def stopped(signum: int, frame: object) -> None:
     """A stop runs the install's abort once; another signal cannot cut it short."""
-    for each in (signal.SIGTERM, signal.SIGINT):
+    for each in STOP_SIGNALS:
         signal.signal(each, signal.SIG_IGN)
     raise SystemExit(f"install: stopped by {signal.Signals(signum).name}")
+
+
+def install_stop_handlers() -> None:
+    for signum in STOP_SIGNALS:
+        signal.signal(signum, stopped)
 
 
 @dataclass(frozen=True)
@@ -63,8 +71,7 @@ class BuiltRuntime:
 
 
 def main() -> None:
-    for signum in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(signum, stopped)
+    install_stop_handlers()
     try:
         BuiltRuntime.bootstrap()
     except UpgradeRefused as error:

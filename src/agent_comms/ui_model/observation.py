@@ -99,7 +99,7 @@ from agent_comms.ui_model.sidebar import (
     ThreadRowModel,
     WaitingSidebar,
 )
-from agent_comms.ui_model.status import OpenThreadStatus, ThreadStatusModel
+from agent_comms.ui_model.status import ObservedThreadsContract, OpenThreadStatus, ThreadStatusModel
 
 
 class ObservationServing(
@@ -1146,7 +1146,7 @@ class ThreadChanges:
 
 
 @dataclass(frozen=True)
-class ThreadsObserved(Observed):
+class ThreadsObserved(Observed, ObservedThreadsContract):
     """One mutually exclusive read answer per observed thread."""
 
     results: Mapping[str, ThreadReadResult]
@@ -1306,6 +1306,9 @@ class ViewerEnd(EncodedConnection):
     receives = ServiceResult
 
 
+type _ReceiveTask = asyncio.Task[None]
+
+
 class ObservationProcess(AbstractAsyncContextManager, MroDispatch):
     """One ordered receive/decode task, loop-owned delivery, and joined retirement."""
 
@@ -1348,7 +1351,7 @@ class ObservationProcess(AbstractAsyncContextManager, MroDispatch):
         self._reader.push_async_callback(self.stop_receiving, receiving)
 
     def receive_ended(
-        self, failed: Callable[[Exception], None], receiving: asyncio.Task[None],
+        self, failed: Callable[[Exception], None], receiving: _ReceiveTask,
     ) -> None:
         if not receiving.cancelled():
             self.dispatch_sync(receiving.exception(), failed)
@@ -1366,7 +1369,7 @@ class ObservationProcess(AbstractAsyncContextManager, MroDispatch):
         ObserverReadFailed(error).settle(self)
         raise error
 
-    async def stop_receiving(self, receiving: asyncio.Task[None]) -> None:
+    async def stop_receiving(self, receiving: _ReceiveTask) -> None:
         receiving.cancel()
         await asyncio.gather(receiving, return_exceptions=True)
 
@@ -1518,7 +1521,7 @@ class ObservationProcess(AbstractAsyncContextManager, MroDispatch):
             failed(error)
 
     @cached_property
-    def closing(self) -> asyncio.Task[None]:
+    def closing(self) -> _ReceiveTask:
         return asyncio.create_task(self.retire())
 
     async def retire(self) -> None:

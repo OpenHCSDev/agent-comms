@@ -182,10 +182,13 @@ class MalformedRecord(ValueError):  # noqa: N818 - names the refused data
     def located(self, name: str, fix: str) -> dict[str, str]:
         return {name: f"{self}; fix: {fix}"}
 
-    def refused_by_its_member(self) -> bool:
-        """Whether the member the record names refused it; a union reports the first
-        refusal that did, not an alternative's that the record never named."""
-        return True
+    def preferred_over(self, earlier: MalformedRecord) -> MalformedRecord:
+        """A refusal from the member the record names replaces an earlier unnamed refusal."""
+        return self
+
+    def kept_over(self, later: MalformedRecord) -> MalformedRecord:
+        """The refusal a union keeps: the first from the named member stays."""
+        return self
 
     @classmethod
     def refusing(cls, subject: str) -> Refusing:
@@ -3835,8 +3838,11 @@ class _UndeclaredDecoder(_JsonValueRepresentation, ValueDecoder[JsonValue]):
 class OtherMemberRecord(MalformedRecord):  # noqa: N818 - names the refused data
     """A record naming no member of the family asked to decode it."""
 
-    def refused_by_its_member(self) -> bool:
-        return False
+    def preferred_over(self, earlier: MalformedRecord) -> MalformedRecord:
+        return earlier
+
+    def kept_over(self, later: MalformedRecord) -> MalformedRecord:
+        return later.preferred_over(self)
 
 
 def _declared_member[Family: DeclaredFamily](
@@ -3920,8 +3926,15 @@ class _LiteralDecoder[T](_ChoiceDecoder[T]):
         raise MalformedRecord(f"Value does not match {self.target}")
 
 
+class _SharedValueEncoder[T](ValueDecoder[T]):
+    """A decoder whose top-level encode delegates directly to its shared ValueEncoding pass."""
+
+    def encode(self, value: T) -> object:
+        return self.encode_shared(value, ValueEncoding())
+
+
 @dataclass(frozen=True, slots=True)
-class UnionDecoder[T](_ContextDecoder[T]):
+class UnionDecoder[T](_SharedValueEncoder[T], _ContextDecoder[T]):
     origins = (Union, types.UnionType)
     alternatives: tuple[ValueDecoder[T], ...]
 
@@ -3981,9 +3994,6 @@ class UnionDecoder[T](_ContextDecoder[T]):
                 return alternative
         raise TypeError(f"Value does not match {self.target}")
 
-    def encode(self, value: T) -> object:
-        return self.encode_shared(value, ValueEncoding())
-
     def encode_shared(self, value: T, encoding: ValueEncoding) -> object:
         return encoding.encode(self.selected(value), value)
 
@@ -4005,7 +4015,7 @@ class UnionDecoder[T](_ContextDecoder[T]):
                 try:
                     return alternative.decode_bound(data, context)
                 except MalformedRecord as error:
-                    first_error = self.reported(first_error, error)
+                    first_error = error if first_error is None else first_error.kept_over(error)
             if not matched:
                 raise self.shape_refusal(data)
             raise MalformedRecord(
@@ -4013,14 +4023,6 @@ class UnionDecoder[T](_ContextDecoder[T]):
             ) from first_error
         finally:
             first_error = None
-
-    @staticmethod
-    def reported(kept: MalformedRecord | None, refused: MalformedRecord) -> MalformedRecord:
-        """The refusal a union reports: the first, unless a later one came from the member
-        the record names and the kept one did not."""
-        if kept is None or (refused.refused_by_its_member() and not kept.refused_by_its_member()):
-            return refused
-        return kept
 
     def shape_refusal(self, data: object) -> MalformedRecord:
         refusals = tuple(alternative.shape_refusal(data) for alternative in self.alternatives)
@@ -4044,7 +4046,7 @@ class UnionDecoder[T](_ContextDecoder[T]):
                 try:
                     return decode(alternative)
                 except MalformedRecord as error:
-                    first_error = self.reported(first_error, error)
+                    first_error = error if first_error is None else first_error.kept_over(error)
             # Keep the original declaration-owned reason on total failure.
             raise MalformedRecord(
                 f"Value does not match {self.target}: {first_error}"
@@ -4057,7 +4059,7 @@ class UnionDecoder[T](_ContextDecoder[T]):
 
 
 @dataclass(frozen=True, slots=True)
-class _ArrayDecoder[T: Iterable[object]](ValueDecoder[T]):
+class _ArrayDecoder[T: Iterable[object]](_SharedValueEncoder[T]):
     container: ClassVar[type]
     items: tuple[ValueDecoder[object], ...]
 
@@ -4087,9 +4089,6 @@ class _ArrayDecoder[T: Iterable[object]](ValueDecoder[T]):
 
     def accepts_value(self, value: object) -> bool:
         return isinstance(value, self.container)
-
-    def encode(self, value: T) -> list[object]:
-        return self.encode_shared(value, ValueEncoding())
 
     def encode_shared(self, value: T, encoding: ValueEncoding) -> list[object]:
         return self.encode_items(value, encoding)
@@ -4122,9 +4121,6 @@ class _ArrayDecoder[T: Iterable[object]](ValueDecoder[T]):
 class _FrozenSetDecoder[E](_ArrayDecoder[frozenset[E]]):
     origins = (frozenset,)
     container = frozenset
-
-    def encode(self, value: frozenset[E]) -> list[object]:
-        return self.encode_shared(value, ValueEncoding())
 
     def encode_shared(self, value: frozenset[E], encoding: ValueEncoding) -> list[object]:
         return sorted(self.encode_items(value, encoding), key=FieldCodec.ordering)
@@ -4364,7 +4360,7 @@ class _LeafDocumentForm[Member: DeclaredFamily](_TaggedDocumentForm[Member]):
 
 
 @dataclass(frozen=True, slots=True)
-class _FamilyRecordDecoder[Member: DeclaredFamily](_ContextDecoder[Member]):
+class _FamilyRecordDecoder[Member: DeclaredFamily](_SharedValueEncoder[Member], _ContextDecoder[Member]):
     """The encoded object carries its member's name under the family tag."""
 
     target: type[Member]
@@ -4384,9 +4380,6 @@ class _FamilyRecordDecoder[Member: DeclaredFamily](_ContextDecoder[Member]):
 
     def fits_wire(self, data: object) -> bool:
         return self.tagged(data) or self._document().fits_wire(data)
-
-    def encode(self, value: Member) -> dict[str, object]:
-        return self.encode_shared(value, ValueEncoding())
 
     def encode_shared(self, value: Member, encoding: ValueEncoding) -> dict[str, object]:
         return {**value.record_tag(), **encoding.encode(_member_decoders[type(value)], value)}
@@ -4441,7 +4434,7 @@ class _FamilyRecordDecoder[Member: DeclaredFamily](_ContextDecoder[Member]):
 
 
 @dataclass(frozen=True, slots=True)
-class _RecordDecoder[T](_ContextDecoder[T]):
+class _RecordDecoder[T](_SharedValueEncoder[T], _ContextDecoder[T]):
     """A dataclass record. Its plan is looked up at decode time, so a
     record that contains itself compiles without recursion."""
 
@@ -4462,9 +4455,6 @@ class _RecordDecoder[T](_ContextDecoder[T]):
             return False
         plan = self.plan
         return plan.required_wire_keys <= data.keys() <= plan.accepted_keys
-
-    def encode(self, value: object) -> dict[str, object]:
-        return self.encode_shared(value, ValueEncoding())
 
     def encode_shared(self, value: object, encoding: ValueEncoding) -> dict[str, object]:
         if not isinstance(value, self.target):

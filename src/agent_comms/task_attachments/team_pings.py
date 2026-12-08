@@ -330,14 +330,19 @@ class PingLines:
 
 
 @dataclass(frozen=True)
-class HandledPingCut:
-    """One recipient's exact retained occurrence sequence."""
+class PingSequence:
+    """An ordered sequence of ping occurrences carrying its deduplicated occurrence identity."""
 
     pings: tuple[Ping, ...]
     identity: tuple[tuple[object, ...], ...] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "identity", tuple(ping.occurrence_identity for ping in self.pings))
+
+
+@dataclass(frozen=True)
+class HandledPingCut(PingSequence):
+    """One recipient's exact retained occurrence sequence."""
 
 
 @dataclass(frozen=True)
@@ -647,7 +652,7 @@ class AlarmGroup(ViewHeading, affix="Alarms"):
         """The recipient-neutral occurrence sets that own alarm display facts."""
         new = tuple(line for packet in packets for ping in packet.new_pings()
                     for line in ping.alarm_pings())
-        return tuple(AlarmDisplay(group, members)
+        return tuple(AlarmDisplay(members, group=group)
                      for group in cls.members_with(cls)
                      for members in (tuple(ping for ping in group.members(packets, opened, new)
                                            if group.admits(ping, stopped)),) if members)
@@ -727,15 +732,10 @@ class AlarmLine:
 
 
 @dataclass(frozen=True)
-class AlarmDisplay:
+class AlarmDisplay(PingSequence):
     """One exact, recipient-neutral alarm occurrence set and its displayed facts."""
 
     group: type[AlarmGroup]
-    pings: tuple[Ping, ...]
-    identity: tuple[tuple[object, ...], ...] = field(init=False, repr=False)
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "identity", tuple(ping.occurrence_identity for ping in self.pings))
 
     def heading(self) -> str:
         return self.group.count_heading(len(self.pings))

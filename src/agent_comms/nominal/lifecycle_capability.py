@@ -2,11 +2,6 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from agent_comms.nominal.lifecycle import LifecycleState
-
 
 class LifecycleCapability:
     @classmethod
@@ -25,7 +20,7 @@ class Settled(LifecycleCapability):
 
 class Terminal(Settled):
     @classmethod
-    def successors(cls) -> tuple[type[LifecycleState], ...]:
+    def successors(cls) -> tuple[type[LifecycleCapability], ...]:
         return ()
 
 
