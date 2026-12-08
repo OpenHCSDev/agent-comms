@@ -249,7 +249,7 @@ class ProgressWatchdog(
     def wait_for(self, session: WatchdogSessionRead[ProgressWatchdog, StatsRequest]) -> TurnWait:
         if session.awaiting_native_attestation:
             return self.preflight_wait
-        active = self.phase.model_wait(self.model_wait, self.unbounded_wait)
+        active = self.phase.active_wait(self)
         if session.prompt_state.awaiting_start:
             active = self.phase.input_start_wait(self, active)
         return session.stats.wait_for(self, active)

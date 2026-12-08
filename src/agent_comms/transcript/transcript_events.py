@@ -114,7 +114,7 @@ class TranscriptEvent(CompactText, EventMerge, Dated, DeclaredFamily, affix="Tra
     def assistant_parts(self) -> tuple[str, ...]:
         return ()
 
-    def reply_window[Window](self, window: Window, answering: Callable[[], Window]) -> Window:
+    def reply_window(self, window):
         """Input and system evidence do not start an assistant answer."""
         return window
 
@@ -380,11 +380,11 @@ class UserTranscript(NativeTextTranscript):
         return replace(self, routing=self.routing.with_requests(remaining))
 
 
-class ModelOutput:
+class ModelOutput(RecordedTranscript, declared_name=None):
     """Assistant text, thinking and tool output close the window for new automatic reply routes."""
 
-    def reply_window[Window](self, window: Window, answering: Callable[[], Window]) -> Window:
-        return answering()
+    def reply_window(self, window):
+        return window.answering()
 
 
 class NarrationTranscript(ModelOutput, AgentTextTranscript):
@@ -496,7 +496,7 @@ class ContextTranscript(SilentTranscript, NativeTextTranscript):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ToolTranscript(ModelOutput, SilentTranscript, RecordedTranscript):
+class ToolTranscript(ModelOutput, SilentTranscript):
     category = ToolCategory
     tool_call_id: ToolCallId
     tool_name: str

@@ -186,7 +186,7 @@ class UnclaimedWatch(WatchState):
         raise SessionCommandError('Enroll this session before starting its Monitor')
 
 
-class ServingWatch:
+class ServingWatch(WatchState):
     """A watch that is currently serving: neither relaunched nor announced as down."""
     __slots__ = ()
 
@@ -197,7 +197,7 @@ class ServingWatch:
         return False
 
 
-class ClaimingWatch(ServingWatch, WatchState):
+class ClaimingWatch(ServingWatch):
     """A bridge holds the claim and is publishing its first record."""
 
 

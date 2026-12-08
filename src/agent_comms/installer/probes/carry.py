@@ -17,7 +17,6 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.installer.interpreter_operation import (
     InstallClock,
     InterpreterOperation,
-    RuntimeProbe,
     SubjectPhase,
     TargetProbe,
 )
@@ -216,7 +215,7 @@ class RetireInputsOperation(CarriedOperation):
 
 
 @dataclass(frozen=True)
-class WriterOwnedOpeningProbe(TargetProbe, RuntimeProbe[tuple[Annotated[Path, PathText], ...]]):
+class WriterOwnedOpeningProbe(TargetProbe[tuple[Annotated[Path, PathText], ...]]):
     """Validate carried external rows in the target, at the selected live or copied paths."""
 
     files: FilesRequest
@@ -230,7 +229,7 @@ class WriterOwnedOpeningProbe(TargetProbe, RuntimeProbe[tuple[Annotated[Path, Pa
 
 
 @dataclass(frozen=True)
-class CarryProbe[Answer](TargetProbe, RuntimeProbe[tuple[Answer, ...]]):
+class CarryProbe[Answer](TargetProbe[tuple[Answer, ...]], declared_name=None):
     """A typed carry pass; the common worker exchange owns its measurements."""
 
     operation: CarryOperation

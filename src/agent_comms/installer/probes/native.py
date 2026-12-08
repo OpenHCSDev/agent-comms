@@ -4,18 +4,18 @@ import sys
 
 import agent_comms
 from agent_comms.installer.deal_prompt import DealPrompt
-from agent_comms.installer.interpreter_operation import RuntimeProbe, TargetProbe
+from agent_comms.installer.interpreter_operation import TargetProbe
 from agent_comms.installer.native_package import VerifiedNativePackage, pinned_native_package
 from agent_comms.package_stamp import STAMP
 
 
-class PrepareNativeProbe(TargetProbe, RuntimeProbe[None]):
+class PrepareNativeProbe(TargetProbe[None]):
     def run(self) -> None:
         VerifiedNativePackage.qualify(pinned_native_package())
         DealPrompt.prepare()
 
 
-class PrepareProducerDigestsProbe(TargetProbe, RuntimeProbe[None]):
+class PrepareProducerDigestsProbe(TargetProbe[None]):
     """Read the producer commitments built into this runtime's wheel."""
 
     def run(self) -> None:

@@ -320,14 +320,6 @@ class CarriedPass(Extendable):
 
 
 @dataclass(frozen=True)
-class StoppedOwners:
-    stopped: tuple[str, ...]
-
-    def stopped_lines(self) -> tuple[str, ...]:
-        return (f"Stopped owners: {', '.join(self.stopped) or 'none'}",)
-
-
-@dataclass(frozen=True)
 class RestartedServices:
     services: tuple[RestartedService, ...]
 
@@ -361,7 +353,7 @@ class CarriedRehearsal(CarriedPass, RehearsedFiles):
 
 
 @dataclass(frozen=True)
-class UncopiedPractice:
+class UncopiedPractice(Rehearsal, declared_name=None):
     copy: PracticeMeasurement = PracticeMeasurement(0)
 
 
@@ -376,7 +368,7 @@ class UncopiedRehearsal(RehearsedFiles, UncopiedPractice):
 
 
 @dataclass(frozen=True)
-class UnchangedRehearsal(Rehearsal, UncopiedPractice):
+class UnchangedRehearsal(UncopiedPractice):
     """Nothing to rehearse: the checkout and lock are already the target's."""
 
 
@@ -395,7 +387,15 @@ class LiveRun(ReportLines, DeclaredFamily, affix="Run"):
 
 
 @dataclass(frozen=True)
-class CarriedRun(CarriedPass, StoppedOwners, RestartedServices, LiveRun):
+class StoppedOwners(LiveRun, declared_name=None):
+    stopped: tuple[str, ...]
+
+    def stopped_lines(self) -> tuple[str, ...]:
+        return (f"Stopped owners: {', '.join(self.stopped) or 'none'}",)
+
+
+@dataclass(frozen=True)
+class CarriedRun(CarriedPass, StoppedOwners, RestartedServices):
     started: tuple[OwnerStart, ...]
     restore_space: RestoreSpace
     backup: BackupReport

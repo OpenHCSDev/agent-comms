@@ -467,7 +467,7 @@ class RuntimeProbe[Answer](
         return ProbePhase(probe=type(self))
 
 
-class TargetProbe:
+class TargetProbe[Answer](RuntimeProbe[Answer], declared_name=None):
     """A probe only a runtime built from the target tree answers; no older runtime
     decodes it."""
 

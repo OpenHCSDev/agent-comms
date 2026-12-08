@@ -35,13 +35,6 @@ class StallExempt:
         return self
 
 
-class NoModelWait(StallExempt):
-    """Native-owned excursions have no Core model-progress deadline."""
-
-    def model_wait[Wait](self, backstop: Wait, unbounded: Wait) -> Wait:
-        return unbounded
-
-
 class AcceptsPrompt:
     """A native observation proves that Pi accepted the current prompt."""
 
@@ -129,9 +122,9 @@ class TurnPhase(DeclaredFamily, affix="Phase"):
         """Display this phase while preserving the acquired drain readiness."""
         return activity.with_status(self.activity_state, self.activity_detail)
 
-    def model_wait[Wait](self, backstop: Wait, unbounded: Wait) -> Wait:
+    def active_wait(self, owner):
         """Select the actual wait capability rather than flatten it to a nullable timeout."""
-        return backstop
+        return owner.model_wait
 
     def quiet_phase(self, *, background_tasks: tuple[str, ...]) -> TurnPhase:
         """Phase to enter when output goes silent after streaming a reply."""
@@ -172,6 +165,13 @@ class TurnPhase(DeclaredFamily, affix="Phase"):
 class Excursion(TurnPhase, declared_name=None):
     def input_start_wait(self, owner, active):
         return active
+
+
+class NoModelWait(StallExempt, Excursion, declared_name=None):
+    """Native-owned excursions have no Core model-progress deadline."""
+
+    def active_wait(self, owner):
+        return owner.unbounded_wait
 
 
 class PromptAcceptancePhase(TurnPhase):
@@ -271,7 +271,7 @@ class ReplyingPhase(ModelWaitPhase):
 
 
 @dataclass(frozen=True)
-class BackgroundTaskWaitPhase(NoModelWait, Excursion):
+class BackgroundTaskWaitPhase(NoModelWait):
     """Reply text stopped streaming while a background task, timer, or subagent holds the ACP turn open.
 
     agy holds ``session/prompt`` open while the task runs and wakes the model when it
@@ -295,7 +295,7 @@ class SettlingStatsPhase(NonFollowupTurnPhase):
 
 
 @dataclass(frozen=True)
-class CompactionPhase(NoModelWait, Excursion):
+class CompactionPhase(NoModelWait):
     """Pi streams the summary without RPC events; provider idle bounds its request."""
 
     resume: TurnPhase = field(default_factory=ModelWaitPhase)
@@ -334,7 +334,7 @@ class SummarizationRetryPhase(StallExempt, Excursion):
 
 
 @dataclass(frozen=True)
-class ToolRunningPhase(NoModelWait, Excursion):
+class ToolRunningPhase(NoModelWait):
     """A running tool has no model budget; its terminal event ends the excursion."""
 
     tools: tuple[tuple[ToolCallId, str], ...] = ()

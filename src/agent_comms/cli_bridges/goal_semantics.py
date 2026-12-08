@@ -107,7 +107,19 @@ class InjectsGoalContext:
         return cursor, f"No bus goal set on `{thread.name}`. {cls.goal_sync_guidance(thread.name)}"
 
 
-class ContinuesActiveGoalOnStop(InjectsGoalContext):
+class ExternalGoalHarness(WakesViaBusGoal, DeclaredFamily, affix="GoalHarness"):
+    """Nominal goal-semantics contract for an external CLI harness on the bus."""
+
+    @classmethod
+    def supports_stop_continuation(cls) -> bool:
+        return False
+
+    @classmethod
+    def supports_context_injection(cls) -> bool:
+        return False
+
+
+class ContinuesActiveGoalOnStop(InjectsGoalContext, ExternalGoalHarness, declared_name=None):
     """An external CLI whose turn-end hook keeps an active bus goal moving."""
 
     idle_turns_asked: ClassVar[int] = 3
@@ -131,18 +143,6 @@ class ContinuesActiveGoalOnStop(InjectsGoalContext):
         return False
 
 
-class ExternalGoalHarness(WakesViaBusGoal, DeclaredFamily, affix="GoalHarness"):
-    """Nominal goal-semantics contract for an external CLI harness on the bus."""
-
-    @classmethod
-    def supports_stop_continuation(cls) -> bool:
-        return False
-
-    @classmethod
-    def supports_context_injection(cls) -> bool:
-        return False
-
-
 class InboxGoalHarness(ExternalGoalHarness):
     """Generic external CLI/MCP session driven through inbox watches and goal tools."""
 
@@ -151,17 +151,11 @@ class CodexGoalHarness(ExternalGoalHarness):
     """Codex CLI session driven by CodexBridge inbox injection and goal tools."""
 
 
-class ClaudeGoalHarness(
-    ContinuesActiveGoalOnStop,
-    ExternalGoalHarness,
-):
+class ClaudeGoalHarness(ContinuesActiveGoalOnStop):
     """Claude Code session with Stop-hook goal continuation and hook goal-context injection."""
 
 
-class AntigravityGoalHarness(
-    ContinuesActiveGoalOnStop,
-    ExternalGoalHarness,
-):
+class AntigravityGoalHarness(ContinuesActiveGoalOnStop):
     """Antigravity session bridging PreInvocation/AfterAgent hooks and `/goal` to the bus."""
 
     @classmethod

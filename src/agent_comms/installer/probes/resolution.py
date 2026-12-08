@@ -74,7 +74,7 @@ class WheelPackagesProbe(InstalledPackagesProbe):
 
 
 @dataclass(frozen=True)
-class RuntimeResolutionProbe(TargetProbe, RuntimeProbe[RuntimeResolution]):
+class RuntimeResolutionProbe(TargetProbe[RuntimeResolution]):
     core: str
     wheels: tuple[Path, ...] = ()
 

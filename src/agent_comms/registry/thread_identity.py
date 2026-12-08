@@ -728,7 +728,7 @@ class ThreadRole(
         return ''
 
 
-class NonExecutingThreadRole:
+class NonExecutingThreadRole(ThreadRole, declared_name=None):
     """Authorship without an owner turn: human readers and service publishers."""
 
     @classmethod
@@ -832,7 +832,7 @@ class AcpThreadRole(AgentThreadRole):
         return (thread,)
 
 
-class UserThreadRole(NonExecutingThreadRole, ThreadRole):
+class UserThreadRole(NonExecutingThreadRole):
     origin_label = "human"
 
     @classmethod

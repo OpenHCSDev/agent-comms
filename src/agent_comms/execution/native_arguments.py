@@ -130,7 +130,14 @@ class NoProviderChoice(ProviderChoice):
         return NoSelectedModel
 
 
-class ProviderArgument(NamedOption, ValueArgument, ProviderChoice):
+class ModelSelectionArgument(NamedOption, ValueArgument):
+    """Model-selection options are replaced rather than carried across a model change."""
+
+    def kept_on_model_change(self) -> tuple[NativeArgument, ...]:
+        return ()
+
+
+class ProviderArgument(ModelSelectionArgument, ProviderChoice):
     def apply_provider(self, current: ProviderChoice) -> ProviderChoice:
         return self
 
@@ -140,16 +147,10 @@ class ProviderArgument(NamedOption, ValueArgument, ProviderChoice):
     def provider_type(self) -> type[ModelProvider]:
         return ModelProvider.configured(self.value)
 
-    def kept_on_model_change(self) -> tuple[NativeArgument, ...]:
-        return ()
 
-
-class ModelArgument(NamedOption, ValueArgument):
+class ModelArgument(ModelSelectionArgument):
     def apply_model(self, current: ThreadModel) -> ThreadModel:
         return current.declared(self.value)
-
-    def kept_on_model_change(self) -> tuple[NativeArgument, ...]:
-        return ()
 
 
 class ExtensionArgument(NamedOption, ValueArgument):

@@ -7,13 +7,13 @@ from typing import Annotated
 
 from agent_comms.context_store import ContextManifestReference
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
-from agent_comms.installer.interpreter_operation import RuntimeProbe, TargetProbe
+from agent_comms.installer.interpreter_operation import TargetProbe
 from agent_comms.installer.practice import PracticeCopy, PracticeMeasurement
 from agent_comms.nominal.field_codec import PathText, ThreadLookup
 
 
 @dataclass(frozen=True)
-class SelectedInputsProbe(TargetProbe, RuntimeProbe[PracticeMeasurement]):
+class SelectedInputsProbe(TargetProbe[PracticeMeasurement]):
     """Explicit selected capture in the target worker's existing retargeted hold.
 
     Not the ordinary complete rehearsal, a new hold/stop operation, or native

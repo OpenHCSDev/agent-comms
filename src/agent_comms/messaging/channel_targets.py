@@ -552,7 +552,7 @@ class ThreadTarget(NamedTarget):
 
 
 @dataclass(frozen=True)
-class BirthTarget:
+class BirthTarget(NamedTarget):
     """A retained target addresses one thread's birth, never a name's successor: it refuses
     once that birth is gone, and follows the birth through a rename. A capability a DM and a
     ## tab both carry, not a kind of address: it has no sigil of its own."""

@@ -216,7 +216,7 @@ class GroupedChannel(ChannelHistorySource):
         return not self.pinned, len(BuiltinChannelView.names()), *ordering.sort_fields(view)
 
 
-class MembershipChannel:
+class MembershipChannel(Channel, declared_name=None):
     """Actual membership channels publish joins/leaves, never saved projections."""
 
     __slots__ = ()
@@ -229,7 +229,7 @@ class MembershipChannel:
         return MembershipTransition.between(self.matches(before), self.matches(after))
 
 
-class BuiltinChannelView(PredicateChannel, MembershipChannel, Channel, declared_name=None):
+class BuiltinChannelView(PredicateChannel, MembershipChannel, declared_name=None):
     @classmethod
     def address(cls) -> str:
         """The channel's address, derived from its declared name with the channel sigil."""
@@ -320,7 +320,7 @@ class AllChannel(BuiltinChannelView):
     pass
 
 
-class ReadOnlyChannel(NonRoutableChannel):
+class ReadOnlyChannel(NonRoutableChannel, GroupedChannel):
     """History projections never acquire routing or membership authority."""
 
     @property
@@ -332,7 +332,7 @@ class ReadOnlyChannel(NonRoutableChannel):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class SavedViewChannel(ReadOnlyChannel, PredicateChannel, GroupedChannel, Channel):
+class SavedViewChannel(ReadOnlyChannel, PredicateChannel, Channel):
     view: SavedView
 
     def validate_declaration(self) -> None:

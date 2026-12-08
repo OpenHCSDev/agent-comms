@@ -52,13 +52,6 @@ class AlwaysListed:
         return True
 
 
-class SelfRenaming:
-    """The current participant may rename its own inbox."""
-
-    def require_self_rename(self) -> None:
-        pass
-
-
 class PublishingPresence:
     """Publication permission is independent of appearing as an executable colleague."""
 
@@ -376,6 +369,13 @@ class LiveAnsweringThreadStatus(ThreadStatus, declared_name=None):
     @property
     def answers_later(self) -> bool:
         return True
+
+
+class SelfRenaming(Visible):
+    """The current participant may rename its own inbox."""
+
+    def require_self_rename(self) -> None:
+        pass
 
 
 class RunningThreadStatus(

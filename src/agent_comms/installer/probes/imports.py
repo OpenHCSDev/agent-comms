@@ -4,11 +4,11 @@ from importlib import import_module
 from pkgutil import walk_packages
 from typing import NoReturn
 
-from agent_comms.installer.interpreter_operation import RuntimeProbe, TargetProbe
+from agent_comms.installer.interpreter_operation import TargetProbe
 from agent_comms.installer.runtime_record import ToadPackage
 
 
-class ClientImportsProbe(TargetProbe, RuntimeProbe[None]):
+class ClientImportsProbe(TargetProbe[None]):
     """Every module of the client the runtime ships imports, not only the ones toad.app
     reaches at start: on 2026-11-06 toad.app imported on a formbridge without the `shows`
     class keyword while toad.forms.editors, opened later from Settings, could not."""
