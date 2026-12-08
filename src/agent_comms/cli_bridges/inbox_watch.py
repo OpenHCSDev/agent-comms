@@ -22,6 +22,8 @@ from pathlib import Path
 from typing import ClassVar
 
 from aiohttp import WSCloseCode, WSMsgType, web
+from metaclass_registry.mro_dispatch import MroDispatch, handles
+from pydantic import ValidationError
 from yarl import URL
 
 from agent_comms.cli_bridges.antigravity_transcript import AntigravityJsonLines
@@ -49,6 +51,7 @@ from agent_comms.cli_bridges.runtime_updates import (
     TranscriptAbsentUpdate,
 )
 from agent_comms.cli_bridges.shared import MonitorReadFile, TranscriptConfirmsDelivery
+from agent_comms.cli_bridges.wire_models import WireModel
 from agent_comms.comms import Comms, client_wire
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
@@ -315,6 +318,42 @@ class PushedTranscript(ReceivesWatchReports, TranscriptConfirmsDelivery, ClaudeJ
                 offset += len(raw) + 1
 
 
+class ValidationIssue(WireModel):
+    """One Pydantic validation error entry decoded at the boundary."""
+
+    type: str
+    loc: tuple[str | int, ...]
+    msg: str
+
+    def summary(self) -> str:
+        path = ".".join(map(str, self.loc)) or "<root>"
+        detail = self.msg.split("does not match any of the expected tags:")[0].strip()
+        return f"{self.type} at {path}: {detail}"
+
+
+class FailureCause(MroDispatch):
+    """Compact one-line summary of a transcript failure without hiding the failing tag."""
+
+    @handles(BaseException)
+    @staticmethod
+    def describe_exception(failure: BaseException) -> str:
+        return f"{type(failure).__name__}: {str(failure)[-400:]}"
+
+    @handles(ValidationError)
+    @staticmethod
+    def describe_validation(failure: ValidationError) -> str:
+        parts = tuple(
+            ValidationIssue.model_validate(err).summary() for err in failure.errors()
+        )
+        return f"ValidationError: {'; '.join(parts)}"
+
+
+    @classmethod
+    def describe(cls, failure: BaseException) -> str:
+        text: str = cls.handler_for(type(failure))(failure)
+        return text
+
+
 @dataclass(frozen=True)
 class TranscriptStopped:
     """What #comms is told when a session's transcript stops reaching the bus."""
@@ -324,9 +363,9 @@ class TranscriptStopped:
     host_commit: str
 
     def text(self) -> str:
-        # A decoder's first line lists its whole union, so what went wrong is at the end.
-        causes = "; ".join(f"{type(failure).__name__}: {str(failure)[-400:]}"
-                           for failure in self.failures.exceptions)
+        causes = "; ".join(
+            FailureCause.describe(failure) for failure in self.failures.exceptions
+        )
         # A watch run from a newer commit sends frames this host has never declared;
         # naming the host's build is what tells that apart from a broken frame.
         return (f"{self.thread}'s work stopped reaching the bus, though its push still works: "
