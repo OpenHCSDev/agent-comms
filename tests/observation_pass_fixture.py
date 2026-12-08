@@ -12,3 +12,4 @@ async def watched_pass(service: ObservationService) -> None:
     await asyncio.sleep(max(0.0, service.settled_at + service.observe_gap - loop.time()))
     service.observe_again()
     await service.pass_once()
+    await service.drain_writes()
