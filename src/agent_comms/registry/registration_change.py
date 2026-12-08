@@ -49,12 +49,15 @@ class RegistrationChange(ABC):
     def prepare_participant(self, registry: RegistryStore) -> None:
         """An update retains the participant its incarnation already declared."""
 
+    def seen_at(self, document: RegistryDocument, now: float) -> float:
+        return now
+
     def apply(self, document: RegistryDocument) -> None:
         """Caller holds registry/publication authority and records goal history."""
         thread = self.thread.restarted_tools() if self.changes_owner else self.thread
         document.install_thread(thread)
         document.set_status(thread.name, self.status)
-        document.last_seen[thread.name] = time.time()
+        document.last_seen[thread.name] = self.seen_at(document, time.time())
         if self.changes_owner:
             document.advance_claim(thread.name)
             document.owners.advance(thread.name)
@@ -85,6 +88,9 @@ class UpdatedRegistration(RegistrationChange, ProcessRestart[RegistrationChange]
     @property
     def previous_incarnation(self) -> ThreadIncarnation:
         return self.previous.incarnation
+
+    def seen_at(self, document: RegistryDocument, now: float) -> float:
+        return self.status.seen_at(self.previous_status, document.last_seen[self.thread.name], now)
 
     def kept(self) -> RegistrationChange:
         return self

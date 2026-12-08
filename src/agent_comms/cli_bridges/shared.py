@@ -739,13 +739,17 @@ class Delivery[DeliveryBridge: CliBridge](Operation[DeliveryBridge]):
     """Delivering this binding's bus messages to its harness until stopped, under its watch
     claim; `Inbox` and `Watch` differ in how they run it and on which bridges."""
 
+    initial_status: ClassVar[ThreadStatus] = ConnectedThreadStatus()
+
     async def start(self, bridge: DeliveryBridge, tasks: asyncio.TaskGroup,
                     endpoint: ExitStack) -> None:
         bridge.session_process().require_alive()
         registry = await asyncio.to_thread(
             Registration, RegistryFile.path_in(Path(bridge.binding.root)))
         await bridge.comms.bus.when_open(lambda: endpoint.enter_context(
-            registry.external_process(bridge.binding.bus, ProcessIdentity.capture(os.getpid()))))
+            registry.external_process(
+                bridge.binding.bus, ProcessIdentity.capture(os.getpid()), status=self.initial_status,
+            )))
         tasks.create_task(bridge.watch())
 
     def claimed(self, claim: WatchClaim,
@@ -822,6 +826,7 @@ class Watch[WatchBridge: TranscriptBridge](Delivery[WatchBridge]):
 @dataclass(frozen=True, kw_only=True)
 class Serve[ServeBridge: LineMonitorBridge](Watch[ServeBridge]):
     help = "The session bridge process that connect and the SessionStart hook launch; not run by hand"
+    initial_status: ClassVar[ThreadStatus] = PausedBridgeThreadStatus()
     owner: Annotated[
         ProcessIdentity,
         field_codec.Argument(flags=("--owner",), options={"type": FieldCodec.parse}),

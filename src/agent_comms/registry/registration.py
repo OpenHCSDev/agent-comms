@@ -303,7 +303,9 @@ class Registration(
         )
 
     @contextmanager
-    def external_process(self, name: str, process: ProcessIdentity):
+    def external_process(
+        self, name: str, process: ProcessIdentity, *, status: ThreadStatus = ConnectedThreadStatus(),
+    ):
         """The CLI bridge owns its registered endpoint until that same process leaves."""
         with self.store.editing() as edit:
             thread = edit.document.require_member(name, ExternalThread)
@@ -311,7 +313,7 @@ class Registration(
                 raise RelationViolationError("Another live process owns this CLI endpoint.")
             bound = replace(thread.serving_its_own_session(), process_identity=process)
             self._commit_registration(edit, edit.document.prepare_registration(
-                bound, ConnectedThreadStatus(), new_owner=True))
+                bound, status, new_owner=True))
             owner = edit.document.entry(bound.name).owner_identity
         try:
             yield owner.incarnation

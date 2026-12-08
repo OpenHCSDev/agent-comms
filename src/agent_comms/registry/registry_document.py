@@ -1208,7 +1208,7 @@ class RegistryDocument(RegistryPresence[MutableMapping[str, ThreadStatus]]):
             self.advance_claim(name)
             self.owners.advance(name)
         self.set_status(name, resumed)
-        self.last_seen[name] = time.time()
+        self.last_seen[name] = resumed.seen_at(previous, self.last_seen[name], time.time())
 
     def release_turn(self, lease: TurnLeaseFence) -> tuple[bool, TurnCompletion]:
         """Release only this exact lease; a revoked input grant cannot confirm completion."""
