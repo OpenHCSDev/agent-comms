@@ -452,7 +452,7 @@ class CommsZMQClient(ZMQClient, CoreAccess):
         cmd = [
             sys.executable,
             "-m",
-            "agent_comms.transport.zmq_comms_server",
+            __name__,
             "--root",
             str(self.bus_root),
             "--port",

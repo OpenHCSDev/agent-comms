@@ -206,8 +206,8 @@ class CodingTool(ArgumentTool, NativeExecutableTool):
     def __post_init__(self) -> None:
         object.__setattr__(self, "claim", self._parse_resource())
 
-    @abstractmethod
-    def _parse_resource(self) -> FileClaimPath | None: ...
+    def _parse_resource(self) -> FileClaimPath | None:
+        return None
 
     def replacements(self) -> tuple[ReplacementEdit, ...]:
         return ()
@@ -227,9 +227,6 @@ class ReadTool(ReadAction, PathTool, CodingTool):
     """Pi's read truncates at DEFAULT_MAX_LINES and DEFAULT_MAX_BYTES (dist/core/tools/truncate.js),
     the byte cap applying after a supplied limit too; test_pi_rule_gate checks every dealt file
     fits one default read."""
-
-    def _parse_resource(self) -> None:
-        return None
 
     @classmethod
     def default_span(cls) -> ReadSpan:
@@ -266,9 +263,6 @@ class BashTool(ExecuteAction, CodingTool):
         """A command that is exactly `cat` of one file puts that file in context as it is; any
         other command's output is its own text, never a file's."""
         return ShellOutput.of(self.command).context_files()
-
-    def _parse_resource(self) -> None:
-        return None
 
     def storage_effects(self, cwd):
         return shell_storage_effects(self.command, cwd)

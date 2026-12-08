@@ -77,6 +77,10 @@ class GoalWait(ABC):
     @abstractmethod
     def execution[Execution](self, source: GoalWaitProjection[Execution]) -> Execution: ...
 
+    def recover_if_blocked(self, name: str, recovery) -> tuple[str, ...]:
+        """Release a blocked wait if this wait state prevents routed input."""
+        return ()
+
 
 @dataclass(frozen=True, slots=True)
 class NoGoalWait(GoalWait):
@@ -194,6 +198,9 @@ class RecordedGoalWait(GoalWait):
                 sender_lookups=tuple(target.incarnation.lookup for target in self.targets),
             )
         )
+
+    def recover_if_blocked(self, name: str, recovery) -> tuple[str, ...]:
+        return recovery.recover_replied_goal_wait(name) or recovery.recover_closed_goal_wait(name)
 
 
 @dataclass(frozen=True, kw_only=True)

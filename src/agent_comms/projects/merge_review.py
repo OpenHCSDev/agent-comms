@@ -13,6 +13,7 @@ from agent_comms.projects.head_review import (
     HeadReview,
     IntegrationInput,
     MergeArm,
+    MergeContextReview,
     PullRequestHead,
     UnpromotedHeadReview,
 )
@@ -22,10 +23,8 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms_hooks import ToolRefusedError
 
 
-class MergeHeadReview(HeadReview, declared_name=None):
+class MergeHeadReview(MergeContextReview, declared_name=None):
     """An explicit permission to merge, separate from accepting source for combination."""
-
-    context = "agent-comms/merge"
 
     @classmethod
     def required_contexts(cls) -> tuple[str, ...]:

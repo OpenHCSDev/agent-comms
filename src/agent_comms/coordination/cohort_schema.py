@@ -49,6 +49,10 @@ from agent_comms.storage.typed_table import (
 )
 from agent_comms.waking.errors import ProjectionUnavailableError
 
+_CLAIM_MEMBER_COLUMNS: tuple[str, ...] = ("wire_root_id", "wire_seq", "claim_id")
+
+_RECIPIENT_WIRE_COLUMNS: tuple[str, ...] = ("wire_root_id", "wire_seq", "recipient_lookup")
+
 
 class CohortTable(PrivateCoordinatorTable):
     """Mandatory sealed N/K acknowledgement declarations."""
@@ -181,9 +185,9 @@ class ClaimBatchMembers(GuardedInserts, ImmutableRows, CohortTable, WithoutRowid
     claim_id: AssignmentId
     recipient_lookup: ThreadLookup
     unique = (
-        ("wire_root_id", "wire_seq", "claim_id"),
+        _CLAIM_MEMBER_COLUMNS,
         ("claim_id",),
-        ("wire_root_id", "wire_seq", "recipient_lookup"),
+        _RECIPIENT_WIRE_COLUMNS,
     )
 
     @classmethod
@@ -246,9 +250,9 @@ class CohortDeliveries(
     ]
     claim_id: Annotated[DeliveryClaim, Column(storage=TextStorage, nullable=True)]
     unique = (
-        ("wire_root_id", "wire_seq", "recipient_lookup"),
+        _RECIPIENT_WIRE_COLUMNS,
         ("wire_root_id", "wire_seq", "canonical_thread"),
-        ("wire_root_id", "wire_seq", "claim_id"),
+        _CLAIM_MEMBER_COLUMNS,
     )
     indexes = (Index(("recipient_lookup", "wire_seq")),)
 
@@ -390,9 +394,9 @@ class AwarenessClaimGenerations(
             ForeignKey(columns=("claim_id",), target=WakeAssignment, target_columns=("assignment_id",)),
             ForeignKey(columns=("owner_lookup",), target=Participants, target_columns=("participant_lookup",)),
             ForeignKey(
-                columns=("wire_root_id", "wire_seq", "claim_id"),
+                columns=_CLAIM_MEMBER_COLUMNS,
                 target=ClaimBatchMembers,
-                target_columns=("wire_root_id", "wire_seq", "claim_id"),
+                target_columns=_CLAIM_MEMBER_COLUMNS,
             ),
         )
 

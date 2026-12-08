@@ -147,18 +147,14 @@ class GoalState(DeclaredFamily, LifecycleState, affix="Goal"):
         return False
 
 
-class FromOpenGoal:
-    """A state eligible as the target of an active/paused decision."""
-
-
 class OpenGoal(GoalState):
     @classmethod
     def successors(cls) -> tuple[type[GoalState], ...]:
-        return GoalState.members_with(FromOpenGoal)
+        return GoalState.members_with(GoalState)
 
 
 @dataclass(frozen=True)
-class ActiveGoal(Active, OpenGoal, FromOpenGoal):
+class ActiveGoal(Active, OpenGoal):
 
     def execution[Execution](
         self, source: GoalStateProjection[Execution, PauseSource],
@@ -188,7 +184,7 @@ class ActiveGoal(Active, OpenGoal, FromOpenGoal):
 
 
 @dataclass(frozen=True)
-class PausedGoal(OpenGoal, FromOpenGoal):
+class PausedGoal(OpenGoal):
     source: PauseSource = field(default_factory=OwnerPause)
 
     def execution[Execution](
@@ -232,7 +228,7 @@ class PausedGoal(OpenGoal, FromOpenGoal):
         return super().accept_order(action, goal, ctx)
 
 
-class BlockedState(GoalState, FromOpenGoal, declared_name=None):
+class BlockedState(GoalState, declared_name=None):
     @property
     def reason(self) -> str:
         return "reason unavailable"
@@ -287,7 +283,7 @@ class UnrecordedBlockGoal(BlockedState):
 
 
 @dataclass(frozen=True)
-class CompletedGoal(Complete, Terminal, GoalState, FromOpenGoal):
+class CompletedGoal(Complete, Terminal, GoalState):
 
     def require_work(self, actor: ThreadIncarnation, owner: GoalOwner) -> None:
         """Completion frees the goal slot; held Todo and parked-thread fences still apply."""

@@ -106,7 +106,7 @@ class GoalMentionBinding(DeclaredFamily, affix="MentionBinding"):
 
 
 @dataclass(frozen=True, kw_only=True)
-class UnresolvedMention:
+class UnresolvedMention(GoalMentionBinding, declared_name=None):
     """Shared diagnostic capability; never a separately registered state."""
 
     peer_name: Literal[None] = None
@@ -124,32 +124,32 @@ class UnresolvedMention:
 
 
 @dataclass(frozen=True, kw_only=True)
-class SelfMentionBinding(UnresolvedMention, GoalMentionBinding):
+class SelfMentionBinding(UnresolvedMention):
     pass
 
 
 @dataclass(frozen=True, kw_only=True)
-class UnknownMentionBinding(UnresolvedMention, GoalMentionBinding):
+class UnknownMentionBinding(UnresolvedMention):
     pass
 
 
 @dataclass(frozen=True, kw_only=True)
-class AliasMentionBinding(UnresolvedMention, GoalMentionBinding):
+class AliasMentionBinding(UnresolvedMention):
     pass
 
 
 @dataclass(frozen=True, kw_only=True)
-class MalformedMentionBinding(UnresolvedMention, GoalMentionBinding):
+class MalformedMentionBinding(UnresolvedMention):
     pass
 
 
 @dataclass(frozen=True, kw_only=True)
-class LimitExceededMentionBinding(UnresolvedMention, GoalMentionBinding):
+class LimitExceededMentionBinding(UnresolvedMention):
     pass
 
 
 @dataclass(frozen=True, kw_only=True)
-class NonExecutableMentionBinding(UnresolvedMention, GoalMentionBinding):
+class NonExecutableMentionBinding(UnresolvedMention):
     pass
 
 

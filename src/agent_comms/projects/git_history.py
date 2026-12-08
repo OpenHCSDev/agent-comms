@@ -18,7 +18,7 @@ from functools import cached_property
 from itertools import accumulate
 from pathlib import Path
 from types import MappingProxyType
-from typing import Annotated, ClassVar, Self
+from typing import Annotated, ClassVar, Final, Self
 
 from immutables import Map, MapMutation
 
@@ -729,9 +729,12 @@ class RepositoryReads:
         return self._worktree_histories[checkout.path]
 
 
+_NEEDS_BYTESWAP: Final = sys.byteorder != "little"
+
+
 def _pack_positions(positions: Iterable[int]) -> bytes:
     packed = array("I", positions)
-    if sys.byteorder != "little":
+    if _NEEDS_BYTESWAP:
         packed.byteswap()
     return packed.tobytes()
 
@@ -739,7 +742,7 @@ def _pack_positions(positions: Iterable[int]) -> bytes:
 def _unpack_positions(raw: bytes) -> array[int]:
     packed = array("I")
     packed.frombytes(raw)
-    if sys.byteorder != "little":
+    if _NEEDS_BYTESWAP:
         packed.byteswap()
     return packed
 
@@ -1210,7 +1213,7 @@ class RestoredCommitMessages(CommitMessages):
                 continue
             if not ordered:
                 remapped = array("I", sorted(remapped))
-            if sys.byteorder != "little":
+            if _NEEDS_BYTESWAP:
                 remapped.byteswap()
             result[word] = remapped.tobytes()
         return result

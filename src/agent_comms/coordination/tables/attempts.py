@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from enum import IntFlag
 from typing import TYPE_CHECKING, Annotated, ClassVar, Final
 
 from agent_comms.coordination.attempt_states import AttemptState
@@ -23,6 +22,7 @@ from agent_comms.coordination.tables.participants import (
     OwnerRecord,
     Participants,
 )
+from agent_comms.coordination.tables.replay_fact import ReplayFact
 from agent_comms.nominal.field_codec import SnapshotExclude, ThreadLookup, projected
 from agent_comms.storage.typed_table import (
     Column,
@@ -43,20 +43,6 @@ from agent_comms.storage.typed_table import (
 
 if TYPE_CHECKING:
     from agent_comms.coordination.snapshot import RecoverySnapshot
-
-
-class ReplayFact(IntFlag):
-    NONE = 0
-    ASSISTANT_OUTPUT = 1 << 0
-    THINKING_OUTPUT = 1 << 1
-    TOOL_CALL_STARTED = 1 << 2
-    TOOL_EXECUTED = 1 << 3
-    INPUT_FORWARDED = 1 << 4
-    COMPACTION = 1 << 5
-    PROJECT_EFFECTS = 1 << 6
-    WIRE_EFFECTS = 1 << 7
-    EXTENSION_EFFECTS = 1 << 8
-    UNKNOWN_EFFECTS = 1 << 9
 
 
 APPROVED_REPLAY_FACT_MASK: Final = sum(fact.value for fact in ReplayFact)

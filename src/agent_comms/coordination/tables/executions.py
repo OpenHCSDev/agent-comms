@@ -21,9 +21,9 @@ from agent_comms.coordination.tables.notification_evidence import BumpsNotificat
 from agent_comms.coordination.tables.attempts import (
     APPROVED_REPLAY_FACT_MASK,
     AttemptRecord,
-    ReplayFact,
 )
 from agent_comms.coordination.tables.participants import Participants
+from agent_comms.coordination.tables.replay_fact import ReplayFact
 from agent_comms.execution.turn_failure_reads import ReplayPreparation
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
@@ -59,6 +59,14 @@ from agent_comms.storage.typed_table import (
     TextStorage,
 )
 from agent_comms.waking.errors import ProjectionUnavailableError
+
+_ACTIVE_ATTEMPT_COLUMNS: tuple[str, ...] = ("execution_id", "attempt_ordinal", "owner_lookup", "required_active")
+
+_EXECUTION_PHASE_COLUMNS: tuple[str, ...] = ("execution_id", "attempt_ordinal", "owner_lookup", "phase_kind")
+
+_CURRENT_EXECUTION_COLUMNS: tuple[str, ...] = ("execution_id", "current_attempt_ordinal", "owner_lookup", "status")
+
+_OWNER_EXECUTION_COLUMNS: tuple[str, ...] = ("owner_lookup", "execution_id", "attempt_ordinal")
 
 if TYPE_CHECKING:
     from agent_comms.coordination.tables.assignments import WakeAssignment
@@ -160,8 +168,8 @@ class SystemOrigin(ClaimlessOrigin):
 class OwnerPointer(ABC):
     """What an owner's pointer names, or SQL NULL while the owner is idle."""
 
-    @abstractmethod
-    def is_pointed(self) -> bool: ...
+    def is_pointed(self) -> bool:
+        return True
 
 
 class PointerExecution(OwnerPointer, SubclassUnion, TextChoice, affix="Execution"):
@@ -171,9 +179,6 @@ class PointerExecution(OwnerPointer, SubclassUnion, TextChoice, affix="Execution
 @dataclass(frozen=True, slots=True)
 class PointedExecution(GivenText, PointerExecution):
     text: str
-
-    def is_pointed(self) -> bool:
-        return True
 
     def __post_init__(self) -> None:
         validate_execution_id(self.text)
@@ -204,9 +209,6 @@ class PointerAttempt(OwnerPointer, SubclassUnion, affix="Attempt"):
 @dataclass(frozen=True, slots=True)
 class PointedAttempt(SingleFieldValue, PointerAttempt):
     ordinal: int
-
-    def is_pointed(self) -> bool:
-        return True
 
     def __post_init__(self) -> None:
         if self.ordinal <= 0:
@@ -259,22 +261,22 @@ class CurrentExecutions(
 
     checks = ("(execution_id IS NULL) = (attempt_ordinal IS NULL)",)
 
-    unique = (("owner_lookup", "execution_id", "attempt_ordinal"),)
+    unique = (_OWNER_EXECUTION_COLUMNS,)
 
     @classmethod
     def references(cls):
         return (
             ForeignKey(columns=("owner_lookup",), target=Participants, target_columns=("participant_lookup",)),
             ForeignKey(
-                columns=("execution_id", "attempt_ordinal", "owner_lookup", "required_active"),
+                columns=_ACTIVE_ATTEMPT_COLUMNS,
                 target=ExecutionRecord,
-                target_columns=("execution_id", "current_attempt_ordinal", "owner_lookup", "status"),
+                target_columns=_CURRENT_EXECUTION_COLUMNS,
                 deferred=True,
             ),
             ForeignKey(
-                columns=("execution_id", "attempt_ordinal", "owner_lookup", "required_active"),
+                columns=_ACTIVE_ATTEMPT_COLUMNS,
                 target=AttemptRecord,
-                target_columns=("execution_id", "attempt_ordinal", "owner_lookup", "phase_kind"),
+                target_columns=_EXECUTION_PHASE_COLUMNS,
                 deferred=True,
             ),
         )
@@ -483,7 +485,7 @@ class ExecutionRecord(
     unique = (
         ("execution_id", "owner_lookup"),
         ("execution_id", "claim_status_kind"),
-        ("execution_id", "current_attempt_ordinal", "owner_lookup", "status"),
+        _CURRENT_EXECUTION_COLUMNS,
     )
     indexes = (Index(("owner_lookup", "status"), unique=False, where=None),)
 
@@ -501,13 +503,13 @@ class ExecutionRecord(
                     "required_attempt_kind",
                 ),
                 target=AttemptRecord,
-                target_columns=("execution_id", "attempt_ordinal", "owner_lookup", "phase_kind"),
+                target_columns=_EXECUTION_PHASE_COLUMNS,
                 deferred=True,
             ),
             ForeignKey(
                 columns=("owner_lookup", "active_execution_id", "active_attempt_ordinal"),
                 target=CurrentExecutions,
-                target_columns=("owner_lookup", "execution_id", "attempt_ordinal"),
+                target_columns=_OWNER_EXECUTION_COLUMNS,
                 deferred=True,
             ),
             ForeignKey(
@@ -535,7 +537,7 @@ class ExecutionReference:
         )
 
 
-class RetryPartition(GuardedAfterWrites):
+class RetryPartition(ExecutionReference, GuardedAfterWrites):
     """A failed execution cannot retain authorization to retry."""
 
     after_write_condition = """EXISTS (SELECT 1 FROM retry_disposition_basis b JOIN executions e
@@ -625,7 +627,6 @@ class ReplayAssessments(
     IncrementingColumn,
     MonotoneColumns,
     AccumulatingBits,
-    ExecutionReference,
     RetryPartition,
     NoDelete,
     CoordinatorRow,

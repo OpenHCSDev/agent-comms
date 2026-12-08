@@ -38,6 +38,8 @@ from agent_comms.storage.typed_table import (
     TableSource,
 )
 
+_HARNESS_DELIVERY_KEY_COLUMNS: tuple[str, ...] = ("bridge", "recipient_lookup", "message_id")
+
 @dataclass(frozen=True, slots=True)
 class HarnessDelivery(
     BumpsNotificationEvidenceRevision,
@@ -201,9 +203,9 @@ class HarnessObservedPart(ImmutableRows, CoordinatorRow, declared_name="harness_
 
     @classmethod
     def references(cls) -> tuple[ForeignKey, ...]:
-        return (ForeignKey(columns=("bridge", "recipient_lookup", "message_id"),
+        return (ForeignKey(columns=_HARNESS_DELIVERY_KEY_COLUMNS,
                            target=HarnessDelivery,
-                           target_columns=("bridge", "recipient_lookup", "message_id")),)
+                           target_columns=_HARNESS_DELIVERY_KEY_COLUMNS),)
 
     def identity(self) -> tuple[type[HarnessSession], ThreadLookup, MessageId, int]:
         return self.bridge, self.recipient_lookup, self.message_id, self.number

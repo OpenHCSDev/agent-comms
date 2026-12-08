@@ -27,8 +27,8 @@ from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.coordination.owner_fence import OwnerFence
 from agent_comms.coordination.reason_codes import GivenReasonCode
 from agent_comms.coordination.session import NativeCapture
-from agent_comms.coordination.tables.attempts import ReplayFact
 from agent_comms.coordination.tables.executions import ReplayAssessments
+from agent_comms.coordination.tables.replay_fact import ReplayFact
 from agent_comms.execution import pi_events as pi
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_phase import (

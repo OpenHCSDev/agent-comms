@@ -1139,7 +1139,7 @@ class ServedCommsUserSendTool(
         return MessagePublished.from_send(SendResult(message, CorrectionComplete()))
 
 
-class ServedMessageFileRead(MessageFileRead):
+class ServedMessageFileRead(MessagesArea, MessageFileRead):
     """Files are read through their messages, by the rule that reads the messages: the
     conversation's display scope, captured for this caller, must include every one."""
 
@@ -1173,7 +1173,6 @@ class ServedMessageFileRead(MessageFileRead):
 
 
 class ServedCommsMessageFilesTool(
-    MessagesArea,
     ServedMessageFileRead,
     CoreRead[MessageFilesRead],
     CommsMessageFilesTool,
@@ -1187,7 +1186,6 @@ class ServedCommsMessageFilesTool(
 
 
 class ServedCommsMessageFileTool(
-    MessagesArea,
     ServedMessageFileRead,
     CoreRead[MessageFileContent],
     CommsMessageFileTool,
