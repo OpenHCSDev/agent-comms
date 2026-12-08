@@ -414,6 +414,15 @@ class SelectedOriginalInput(RoutedOriginalInput):
         )
 
 
+class ResumedOriginalInput(OriginalTurnInput, DirectInput):
+    """An already-authorized outgoing turn resumed across a host restart.
+
+    ``OwnedTurn.authorize`` and ``_prepare_goal_permit`` already exempt
+    ``resumed_routing.outgoing`` from dependency waits and autonomous goal permits, so a
+    standby wait recorded before the restart cannot revoke its resumed send.
+    """
+
+
 class ScheduledOriginalInput(OriginalTurnInput, DirectInput):
     """Captured goal permission and a launch permit authorize an internal input.
 

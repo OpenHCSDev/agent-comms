@@ -54,6 +54,7 @@ from agent_comms.execution.turn_input_source import (
     InputDependency,
     NoInputDependency,
     OwnerOriginalInput,
+    ResumedOriginalInput,
     ScheduledOriginalInput,
     TurnAcceptance,
 )
@@ -410,6 +411,8 @@ class OwnedTurn(ProgressTurn):
             permission = goal.following_permission()
         if self.original_owner_input:
             source_type = OwnerOriginalInput
+        elif self.resumed_routing.outgoing:
+            source_type = ResumedOriginalInput
         elif not self.origins:
             source_type = ScheduledOriginalInput
         else:
