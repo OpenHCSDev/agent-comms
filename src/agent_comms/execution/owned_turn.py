@@ -269,7 +269,7 @@ class OwnedTurn(ProgressTurn):
         )
         self.thread_name = self.thread.name
         wait = self.runner.comms.goals.goal_wait(self.thread_name)
-        if not self.dependency.authorizes(wait, self.original_owner_input):
+        if not self.dependency.authorizes(wait, self.original_owner_input or bool(self.origins)):
             return
         self.goal_permit: GoalTurnPermit = NoLaunchPermit()
         return True
@@ -346,7 +346,7 @@ class OwnedTurn(ProgressTurn):
         return True
 
     def _prepare_goal_permit(self, goal: Goal, permits: ExitStack) -> bool:
-        if self.original_owner_input:
+        if self.original_owner_input or self.origins:
             return True
         self.goal_permit = TurnGoalAccount.reserve(
             owner=self.thread, goal=goal, comms=self.runner.comms, autonomous=self.autonomous_goal,

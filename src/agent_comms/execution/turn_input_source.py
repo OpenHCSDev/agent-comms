@@ -265,9 +265,9 @@ class TurnInputSource(StartedInput, ABC):
     def dependency_current(self, wait: GoalWait) -> bool:
         return True
 
-    @abstractmethod
     def allows_wait(self, wait: GoalWait, comms: Comms,
-                    owner: RecordedThreadIncarnation) -> bool: ...
+                    owner: RecordedThreadIncarnation) -> bool:
+        return True
 
     @abstractmethod
     def allows_goal_input(self, goal: GoalDeclaration) -> bool: ...
@@ -365,10 +365,6 @@ class OriginalTurnInput(TurnInputSource):
 
 
 class DirectInput(TurnInputSource):
-    def allows_wait(self, wait: GoalWait, comms: Comms,
-                    owner: RecordedThreadIncarnation) -> bool:
-        return True
-
     def allows_goal_input(self, goal: GoalDeclaration) -> bool:
         return True
 
@@ -391,16 +387,15 @@ class OwnerOriginalInput(OriginalTurnInput, DirectInput):
 
 
 class RoutedInput(TurnInputSource):
-    def allows_wait(self, wait: GoalWait, comms: Comms,
-                    owner: RecordedThreadIncarnation) -> bool:
-        return wait.allows_routed_input()
-
     def allows_goal_input(self, goal: GoalDeclaration) -> bool:
         return not self.keys or self.goal_permission.allows_routed(goal)
 
 
 class RoutedOriginalInput(OriginalTurnInput, RoutedInput):
-    pass
+    def consume_wait(self, comms: Comms, canonical: str, wait: GoalWait) -> bool:
+        if not wait.allows_routed_input():
+            comms.goals.recover_replied_goal_wait(canonical)
+        return True
 
 
 class SelectedOriginalInput(RoutedOriginalInput):
