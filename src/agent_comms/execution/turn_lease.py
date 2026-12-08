@@ -15,7 +15,12 @@ from agent_comms.execution.process_identity import ProcessIdentity, ProcessState
 from agent_comms.execution.reported_turn import NoReportedTurn, ReportedTurn, ReportedTurnState
 from agent_comms.execution.turn_phase import IdlePhase, PreparingPhase, TurnPhase
 from agent_comms.execution.turn_registry import TurnRegistry
-from agent_comms.messaging.routing import NoTurnRouting, Routing
+from agent_comms.messaging.routing import (
+    InstallResume,
+    NoInstallResume,
+    NoTurnRouting,
+    Routing,
+)
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     NullMember,
@@ -100,8 +105,8 @@ class TurnDeclaration(LifecycleCapability, SubclassUnion, affix=""):
     def settled_by(self, state: TurnState) -> bool:
         """Whether an idle publication settles this held turn."""
 
-    def interrupted_by(self, phase: TurnPhase) -> bool:
-        return False
+    def interrupted_resume(self, phase: TurnPhase) -> InstallResume:
+        return NoInstallResume()
 
 
 @dataclass(frozen=True)
@@ -285,8 +290,11 @@ class ActiveTurn(Executing, RecordMember, TurnDeclaration):
     def settled_by(self, state: TurnState) -> bool:
         return state.active.matches(self.id) or state.finished.names(self.id)
 
-    def interrupted_by(self, phase: TurnPhase) -> bool:
-        return phase.records_install_resume() and self.phase.keeps_project_resume()
+    def interrupted_resume(self, phase: TurnPhase) -> InstallResume:
+        return self.phase.keep_interrupted_resume(phase.install_resume_for(self.routing))
+
+    def release_install_resume(self) -> InstallResume:
+        return self.phase.install_resume_for(self.routing)
 
     def without_claim(self) -> ActiveTurn:
         return replace(self, claimed_generation=UnrecordedGeneration())
@@ -493,8 +501,8 @@ class TurnRecord(LifecycleCapability, SubclassUnion, affix=""):
         """What stays once the live reference is dropped."""
         return self
 
-    def interrupted_by(self, phase: TurnPhase) -> bool:
-        return False
+    def interrupted_resume(self, phase: TurnPhase) -> InstallResume:
+        return NoInstallResume()
 
     def require_generation(self, generation: int) -> None:
         pass
@@ -713,8 +721,8 @@ class StoredTurnRecord(Executing, StoredTurnReference, declared_name=None):
         """
         return self.registry.read_turn(self)
 
-    def interrupted_by(self, phase: TurnPhase) -> bool:
-        return phase.records_install_resume() and self.read().interrupted_by(phase)
+    def interrupted_resume(self, phase: TurnPhase) -> InstallResume:
+        return phase.interrupted_record_resume(self)
 
     def read_held(
         self, original: StoredTurnRecord, rows: Mapping[TurnIdentity, JsonValue],

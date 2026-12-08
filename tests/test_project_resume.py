@@ -13,9 +13,16 @@ from agent_comms.coordination.tables.executions import NoPointedExecution
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.turn_phase import CancellingPhase, ShutdownPhase
 from agent_comms.execution.turn_terminal import InstallStopped, OperatorStopped, OwnerStop
+from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.messaging.routing import ScheduledTurn
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, TurnId
+from agent_comms.messaging.routing import (
+    MessageRoute,
+    NoInstallResume,
+    PendingInstallResume,
+    ScheduledTurn,
+    TurnRouting,
+)
+from agent_comms.nominal.field_codec import FieldCodec, GoalId, MessageId, TurnId
 from agent_comms.planning.goals import Goal
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
@@ -62,32 +69,46 @@ def test_cancelled_turn_withdraws_the_recorded_resume(tmp_path):
     comms.agents.transition_turn(turn.turn_lease, CancellingPhase())
     assert comms.agents.finish_turn(turn.turn_lease)
     current = comms.registry.require("owner")
-    assert not current.project_resume_due and not current.install_resume_due and current.worktree == Checkout(new)
+    assert not current.project_resume_due and current.install_resume == NoInstallResume() and current.worktree == Checkout(new)
 
 
 def test_install_shutdown_records_resume_until_next_turn_starts(tmp_path):
     comms, old, _new = declared_owner(tmp_path)
-    turn = comms.agents.begin_turn("owner", TurnId('1056fa0e005902e019b8d1d4fd75d3cb'))
+    reply_routing = TurnRouting(
+        (MessageReference(7, MessageId.mint("reply")),),
+        MessageRoute("owner", ("#comms",)),
+    )
+    turn = comms.agents.begin_turn(
+        "owner", TurnId('1056fa0e005902e019b8d1d4fd75d3cb'), routing=reply_routing,
+    )
     comms.agents.transition_turn(turn.turn_lease, ShutdownPhase())
     assert comms.agents.finish_turn(turn.turn_lease)
     current = comms.registry.require("owner")
-    assert current.install_resume_due and current.owes_install_resume
+    assert current.install_resume == PendingInstallResume(reply_routing)
+    assert current.owes_install_resume
 
-    # Re-registering the owner on restart inherits the pending install resume.
+    # Re-registering the owner on restart inherits the pending install resume and its routing.
     comms.registry.declare(NativeThread('owner', frozenset(), Checkout(old), process_identity=ProcessIdentity.capture(os.getpid())))
     restarted = comms.registry.require("owner")
-    assert restarted.install_resume_due and restarted.owes_install_resume
+    assert restarted.install_resume == PendingInstallResume(reply_routing)
+    assert restarted.owes_install_resume
 
-    # An active goal owns its own resume turn, so owes_install_resume stays False.
+    # An autonomous install resume yields to an active goal, while a reply-routed one still resumes.
     with_goal = NativeThread(
         'owner', frozenset(), Checkout(old),
         goal=Goal("continue work", GoalId.mint(), 0),
-        install_resume_due=True,
+        install_resume=PendingInstallResume(),
     )
     assert not with_goal.owes_install_resume
+    with_goal_reply = NativeThread(
+        'owner', frozenset(), Checkout(old),
+        goal=Goal("continue work", GoalId.mint(), 0),
+        install_resume=PendingInstallResume(reply_routing),
+    )
+    assert with_goal_reply.owes_install_resume
 
     following = comms.agents.begin_turn("owner", TurnId('bf5eb504b7221133c4f3cf2aa87008a3'))
-    assert not comms.registry.require("owner").install_resume_due
+    assert comms.registry.require("owner").install_resume == NoInstallResume()
     assert comms.agents.finish_turn(following.turn_lease)
 
 

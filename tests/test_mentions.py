@@ -2,7 +2,6 @@
 import pytest
 
 from agent_comms.comms import wire
-from agent_comms.errors import MentionOutsideChannelError
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.mentions import MentionCandidate, MentionQuery, ThreadMention
 from agent_comms.messaging.messages import AlertKind, InfoKind, Message, NoticeRole
@@ -61,18 +60,19 @@ def test_aliases_resolve_but_emails_paths_and_unknown_names_are_plain_text(tmp_p
     assert message.body[message.mentions[0].start : message.mentions[0].end] == "@alpha"
 
 
-def test_a_channel_post_naming_a_live_thread_outside_the_channel_is_refused(tmp_path):
-    """On 2026-11-10 two #comms send-backs @-named an untagged cloud session: it was dropped from
-    the mentions, the posts reached 22 other threads, and its PR stayed "ready" over them."""
+def test_a_channel_post_naming_a_live_thread_outside_the_channel_keeps_mention_without_delivering(tmp_path):
+    """Syntactic @mentions of non-members stay recorded in the channel post without expanding delivery."""
     comms = installed_comms(tmp_path)
     comms.registry.declare(NativeThread("member", frozenset({"team"}), Checkout(tmp_path)))
+    comms.registry.declare(NativeThread("teammate", frozenset({"team"}), Checkout(tmp_path)))
     comms.registry.declare(NativeThread("outsider", frozenset(), Checkout(tmp_path)))
-    with pytest.raises(MentionOutsideChannelError, match="#team does not deliver to @outsider"):
-        comms.messaging.send("member", "#team", "@outsider your PR is back")
-    assert not read_history(wire(tmp_path), "#team")
-    comms.channels.update_tags("outsider", add=frozenset({"team"}), remove=frozenset())
     sent = comms.messaging.send("member", "#team", "@outsider your PR is back").message
-    assert [item.message_id for item in comms.bus.inbox("outsider").page.messages] == [sent.message_id]
+    assert [item.thread for item in sent.mentions] == ["outsider"]
+    assert [item.message_id for item in comms.bus.inbox("teammate").page.messages] == [sent.message_id]
+    assert not comms.bus.inbox("outsider").page.messages
+    comms.channels.update_tags("outsider", add=frozenset({"team"}), remove=frozenset())
+    delivered = comms.messaging.send("member", "#team", "@outsider your PR is back").message
+    assert [item.message_id for item in comms.bus.inbox("outsider").page.messages] == [delivered.message_id]
 
 
 def test_mentions_inside_backticks_and_fenced_code_blocks_are_plain_text(tmp_path):
@@ -289,6 +289,9 @@ def test_committed_channel_mention_follows_recipient_renames_without_expanding_a
         in ScheduledTurn.incoming(message, aliases=aliases).prompt
     )
     assert message.mentions[0].thread == "alpha"  # Original wire record is unchanged.
-    with pytest.raises(MentionOutsideChannelError, match="#team does not deliver to @outsider"):
-        comms.messaging.send_user_message(CommandTarget.named('#team'), "@outsider review", worktree=Checkout(tmp_path))
+    outside = comms.messaging.send_user_message(CommandTarget.named('#team'), "@outsider review", worktree=Checkout(tmp_path))
+    assert [item.thread for item in outside.mentions] == ["outsider"]
     assert not comms.bus.inbox("outsider").page.messages
+    assert outside.response_eligibility(("final", "observer"), aliases=aliases).required_responders == (
+        "final", "observer",
+    )

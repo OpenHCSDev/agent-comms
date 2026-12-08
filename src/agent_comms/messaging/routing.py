@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Annotated
 
 from agent_comms.errors import RelationViolationError
@@ -88,6 +88,10 @@ class MessageRoute(PresentMember):
 class NoMessageRoute(NullMember):
     """The turn has no outgoing reply intent."""
 
+    @property
+    def targets(self) -> tuple[str, ...]:
+        return ()
+
     def require_publications(self, originals: tuple[Delivered, ...], owner_lookup: ThreadLookup) -> None:
         if originals:
             raise RelationViolationError("Publication exceeds this turn's reply intent")
@@ -98,6 +102,10 @@ class Routing(SubclassUnion, affix="Routing"):
 
     @property
     def requests(self) -> tuple[MessageReference, ...]:
+        return ()
+
+    @property
+    def reply_targets(self) -> tuple[str, ...]:
         return ()
 
     @property
@@ -133,6 +141,10 @@ class TurnRouting(RecordMember, Routing):
     ] = ()
 
     @property
+    def reply_targets(self) -> tuple[str, ...]:
+        return self.reply.targets
+
+    @property
     def incoming(self) -> bool:
         return bool(self.requests)
 
@@ -161,11 +173,57 @@ class TurnRouting(RecordMember, Routing):
         self.reply.require_publications(originals, owner_lookup)
 
 
+class InstallResume(SubclassUnion, affix="InstallResume"):
+    """Whether an install interrupted a running turn, and the route that turn still owes."""
+
+    @property
+    def routing(self) -> Routing:
+        return NoTurnRouting()
+
+    def owes_resume(self, *, executing: bool, goal_resumes: bool) -> bool:
+        return False
+
+    def or_interrupted(self, other: InstallResume) -> InstallResume:
+        return other
+
+    def over_pending(self, earlier: PendingInstallResume) -> InstallResume:
+        return earlier
+
+    def scheduled_turn(self) -> ScheduledTurn:
+        return ScheduledTurn.resuming_after_install(self.routing)
+
+
+@dataclass(frozen=True, slots=True)
+class NoInstallResume(NullMember, InstallResume):
+    """No install-interrupted turn is waiting to resume."""
+
+
+@dataclass(frozen=True, slots=True)
+class PendingInstallResume(RecordMember, InstallResume):
+    """An install interrupted a running turn; keep its reply routing across restart."""
+
+    routing: Annotated[Routing, WireOmitDefault()] = field(default_factory=NoTurnRouting)
+
+    def owes_resume(self, *, executing: bool, goal_resumes: bool) -> bool:
+        return not executing and (self.routing.outgoing or not goal_resumes)
+
+    def or_interrupted(self, other: InstallResume) -> InstallResume:
+        return self if self.routing.outgoing else other.over_pending(self)
+
+    def over_pending(self, earlier: PendingInstallResume) -> InstallResume:
+        return self
+
+
 @dataclass(frozen=True, slots=True)
 class ScheduledTurn:
     prompt: str
     origin: TurnOrigin[Message] = NO_TURN_ORIGIN
     goal_id: GoalScope = AllGoals()
+    resumed_routing: Routing = NoTurnRouting()
+
+    @property
+    def separate_turn(self) -> bool:
+        return self.origin.separate_turn or self.resumed_routing.outgoing
 
     @property
     def autonomous_goal(self) -> bool:
@@ -181,11 +239,12 @@ class ScheduledTurn:
         )
 
     @classmethod
-    def resuming_after_install(cls) -> ScheduledTurn:
+    def resuming_after_install(cls, routing: Routing = NoTurnRouting()) -> ScheduledTurn:
         return cls(
             "The host restarted for an agent-comms install while your previous turn was in "
             "progress. Continue where you left off in this conversation and finish your "
-            "interrupted work."
+            "interrupted work.",
+            resumed_routing=routing,
         )
 
     @classmethod
@@ -218,14 +277,14 @@ class ScheduledTurn:
         """Combine channel turns sharing a route, keeping each direct input separate."""
         if not pending:
             return [], []
-        if pending[0].origin.separate_turn:
+        if pending[0].separate_turn:
             return pending[:1], pending[1:]
         boundary = next(
             (
                 index
                 for index, turn in enumerate(pending)
                 if (turn.origin.batch_target != pending[0].origin.batch_target
-                    or turn.origin.separate_turn)
+                    or turn.separate_turn)
             ),
             len(pending),
         )

@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING, ClassVar
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.errors import (
     HumanSendRefusedError,
-    MentionOutsideChannelError,
     RelationViolationError,
     UnregisteredThreadError,
 )
@@ -735,12 +734,6 @@ class ChannelTarget(NamedTarget):
         names = [recipient.name for thread in snapshot.channel_audience()
                  for recipient in thread.channel_recipients()
                  if recipient.name != sender and channel.admits(recipient)]
-        outside = sorted({mention.thread for mention in snapshot.mentions(message.body)}
-                         - {sender, *names})
-        if outside:
-            raise MentionOutsideChannelError(
-                f"{self.name} does not deliver to {', '.join(f'@{name}' for name in outside)}, "
-                "so this post would never reach them. DM them.")
         return self, message, names
 
     def display_scope(

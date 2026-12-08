@@ -27,6 +27,7 @@ from agent_comms.execution.transcript_routes import TranscriptRoutes
 from agent_comms.execution.turn_lease import NoTurnRecord
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.read_basis import MemberActivityDisplayScope
+from agent_comms.messaging.routing import NoInstallResume
 from agent_comms.planning.goals import NoGoal
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.roster_visibility import RosterVisibility
@@ -131,7 +132,7 @@ class CheckRoot:
                 session_file=RegistrySessionLocation.from_path(session, copied.root),
                 earlier_projects=(),
                 project_resume_due=False,
-                install_resume_due=False,
+                install_resume=NoInstallResume(),
                 storage_roots=storage.initial_roots(slot),
                 # A fresh turn history: a finished turn refuses generation 0.
                 turn_record=NoTurnRecord(),

@@ -37,6 +37,7 @@ from agent_comms.execution.turn_lease import (
 from agent_comms.execution.turn_phase import CancellingPhase, TurnPhase
 from agent_comms.messaging.channel_sources import ChannelMemberSource
 from agent_comms.messaging.channel_targets import DeclaredTag, PersonalChannelTarget, Tag
+from agent_comms.messaging.routing import InstallResume, NoInstallResume
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     Argument,
@@ -664,10 +665,11 @@ class Thread(
         bool, RegistrationPolicy(InheritPrevious), WireOmitDefault()
     ] = False
     # An install interrupted a running turn; the next turn start clears this,
-    # and an idle owner without an active goal resumes the conversation itself.
-    install_resume_due: Annotated[
-        bool, RegistrationPolicy(InheritPrevious), WireOmitDefault()
-    ] = False
+    # and an idle owner resumes with its preserved reply routing (or yields to
+    # an active goal when the interrupted turn was autonomous).
+    install_resume: Annotated[
+        InstallResume, RegistrationPolicy(InheritPrevious), WireOmitDefault()
+    ] = field(default_factory=NoInstallResume)
     role: Annotated[type[ThreadRole], RegistrationPolicy(ThreadRole)] = (
         AgentThreadRole
     )
@@ -775,8 +777,11 @@ class Thread(
 
     @property
     def owes_install_resume(self) -> bool:
-        """Idle after an install interrupted a running turn; an active goal resumes on its own."""
-        return self.install_resume_due and not self.executing and not self.goal.accepts_following_handoff()
+        """Idle after an install interrupted a running turn; autonomous turns yield to active goals."""
+        return self.install_resume.owes_resume(
+            executing=self.executing,
+            goal_resumes=self.goal.accepts_following_handoff(),
+        )
 
     @property
     def turn_state(self) -> TurnState:
@@ -1057,7 +1062,9 @@ class Thread(
         return replace(
             self,
             turn_record=self.turn_record.released(),
-            install_resume_due=self.install_resume_due or self.turn_record.interrupted_by(phase),
+            install_resume=self.install_resume.or_interrupted(
+                self.turn_record.interrupted_resume(phase)
+            ),
         )
 
     def without_process(self) -> Thread:

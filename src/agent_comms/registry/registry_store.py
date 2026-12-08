@@ -32,7 +32,7 @@ from agent_comms.execution.turn_lease import (
     TurnRowWriter,
 )
 from agent_comms.execution.turn_registry import TurnRegistry
-from agent_comms.messaging.routing import Routing
+from agent_comms.messaging.routing import NoInstallResume, Routing
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, TurnId
 from agent_comms.registry.presence import PresenceCapture, PresenceChange, PresenceRevision
 from agent_comms.registry.registration_change import InitialRegistration, NativeSourcePublication
@@ -377,7 +377,7 @@ class RegistryEdit:
             current,
             turn_generation=identity.generation,
             project_resume_due=False,
-            install_resume_due=False,
+            install_resume=NoInstallResume(),
             turn_record=StoredTurnRecord.for_identity(self.store.path, identity, registry_type=RegistryStore),
         )
         self.begun.append((identity, TurnRowWriter.encoded(turn)))

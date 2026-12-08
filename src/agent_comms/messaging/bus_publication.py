@@ -59,6 +59,16 @@ class Delivered(
         if len(self.decisions) != len(self.recipients):
             raise ValueError("Frozen recipients and their decisions must have equal length")
 
+    def awaits_answer_from(self, recipient: ThreadTarget) -> bool:
+        """Evaluate channel answer obligations against this delivery's frozen member audience."""
+        return (
+            self.sender == recipient.name
+            or self.target == recipient.name
+            or recipient.name in self.response_eligibility(
+                tuple(item.canonical_thread for item in self.recipients)
+            ).required_responders
+        )
+
     def projections(self):
         yield from super().projections()
         yield SentSource(self.sender_lookup, self.seq)
