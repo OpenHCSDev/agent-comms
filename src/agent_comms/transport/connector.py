@@ -19,8 +19,6 @@ Usage:
 from __future__ import annotations
 
 import asyncio
-import base64
-import hashlib
 import html
 import ipaddress
 import json
@@ -31,14 +29,14 @@ import signal
 import socket
 import sys
 import time
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import AsyncIterator, Iterable, Iterator, Mapping, Sequence
-from contextlib import AbstractAsyncContextManager, contextmanager, nullcontext, suppress
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from pathlib import Path
 from types import MappingProxyType
-from typing import Annotated, ClassVar, Literal, Self
+from typing import Annotated, ClassVar, Self
 from urllib.parse import unquote
 
 from aiohttp import BasicAuth, web
@@ -68,6 +66,21 @@ from agent_comms.execution.forkserver_helper import ForkserverHelper
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.task_attachments.task_sources import OwnerRequestAttachment
 from agent_comms.transport.bus_context import BusContext
+from agent_comms.transport.connector_oauth import (
+    ClientRegistration,
+    OAuthError,
+    RegisteredClientCredential,
+    ResourceMetadata,
+    ServerMetadata,
+    TokenGrant,
+)
+from agent_comms.transport.connector_routes import (
+    BOUNDED_ROUTE,
+    LONG_LIVED_ROUTES,
+    NO_REQUEST,
+    RequestWait,
+    RunningRequest,
+)
 from agent_comms_hooks import ToolRefusedError
 from pydantic import JsonValue
 from agent_comms.execution.launch_root import started
@@ -78,12 +91,10 @@ from agent_comms.messaging.bus_identity import BusIdentityStore
 from agent_comms.messaging.channel_targets import NamedTarget
 from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
 from agent_comms.messaging.messages import QuestionKind
-from agent_comms.messaging.published_message import MessagePublished
 from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     Argument,
     FieldCodec,
-    GitCommitText,
     MalformedRecord,
     PathText,
     UiGrantId,
@@ -93,12 +104,9 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.planning.command import Command
 from agent_comms.planning.owner_requests import NewestOpenRequest, RequestSelection
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.projects.closed_pull_requests import ClosedPullRequestWatch
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.service_sender import ServiceSender
 from agent_comms.storage.locked_store import DocumentChange
-from agent_comms.team.shadow_watch import ShadowWatch
-from agent_comms.team.standing import UnownedOrderWatch
 from agent_comms.transport.connector_caller import (
     CALLER,
     ConnectorCaller,
@@ -120,11 +128,9 @@ from agent_comms.transport.connector_store import (
     ApprovalQueueFull,
     ApprovalRefused,
     AuthorizationQuery,
-    AuthorizationRequest,
     ConnectorGrants,
     ConnectorStore,
     ConfidentialOAuthClient,
-    IssuedTokens,
     OAuthClientId,
     OAuthRedirectUri,
     PublicOAuthClient,
@@ -542,20 +548,6 @@ class ConnectorHeadVerdictTool(WorkArea, HeadVerdictTool, ConnectorTool,
     """Director and native callers share the same persisted verdict and publication path."""
 
 
-@dataclass
-class OAuthError(Exception):
-    """An OAuth refusal owns its RFC 6749 response as well as its exception text."""
-
-    error: str
-    error_description: str
-
-    def __post_init__(self) -> None:
-        super().__init__(self.error_description)
-
-    def response(self) -> web.Response:
-        return web.json_response(FieldCodec.encode_record(self), status=400)
-
-
 @dataclass(frozen=True)
 class ApprovalLink:
     """The approval route's payload, decoded once at the HTTP boundary."""
@@ -609,255 +601,6 @@ class PublicAudience(ApprovalAudience):
         connector.request_approval(client, link)
         return ("<p>An approval link was sent to the owner on comms.</p>"
                 "<p>Open that link and confirm to connect and remember this browser.</p>")
-
-
-@dataclass(frozen=True)
-class ClientRegistration:
-    """An OAuth client declares its callbacks and token-endpoint authentication method."""
-
-    redirect_uris: tuple[OAuthRedirectUri, ...]
-    client_name: str = "unnamed client"
-    token_endpoint_auth_method: Literal[
-        "none", "client_secret_post", "client_secret_basic"] = "none"
-
-    def __post_init__(self) -> None:
-        if not self.redirect_uris or len(set(self.redirect_uris)) != len(self.redirect_uris):
-            raise MalformedRecord("OAuth client registration requires distinct redirect URIs.")
-
-    def issued(
-        self, client_id: OAuthClientId, issued_at: int,
-    ) -> tuple[RegisteredClient, ClientRegistrationReply]:
-        """Issue the registered client and the response member required by its method."""
-
-        common = dict(
-            client_id=client_id, client_id_issued_at=issued_at,
-            client_name=self.client_name, redirect_uris=self.redirect_uris,
-            token_endpoint_auth_method=self.token_endpoint_auth_method,
-        )
-        if self.token_endpoint_auth_method == "none":
-            return (
-                RegisteredClient(self.client_name, self.redirect_uris, PublicOAuthClient()),
-                ClientRegistrationReply(**common),
-            )
-        secret = secrets.token_urlsafe(32)
-        return (
-            RegisteredClient(
-                self.client_name, self.redirect_uris, ConfidentialOAuthClient(digest(secret)),
-            ),
-            ConfidentialClientRegistrationReply(
-                **common, client_secret=secret, client_secret_expires_at=0,
-            ),
-        )
-
-
-@dataclass(frozen=True, kw_only=True)
-class TokenGrant(DeclaredFamily, affix="Grant"):
-    family_discriminator: ClassVar[str] = "grant_type"
-    client_id: OAuthClientId
-    client_secret: str = ""
-    resource: str = ""
-
-    @classmethod
-    def received(cls, form: Mapping[str, object]) -> Self:
-        """The grant a form names, read from that grant's own fields: an OAuth peer may
-        send parameters this server does not read, as `register` and `authorize` allow."""
-        tag = cls.family_discriminator
-        try:
-            member = cls.member_named(form.get(tag))
-        except UnknownFamilyMember as error:
-            raise OAuthError("unsupported_grant_type", str(error)) from error
-        return FieldCodec.decode(cls, {tag: form[tag], **declared(member, form)})
-
-    @abstractmethod
-    def redeemed(self, grants: ConnectorGrants) -> ConnectorGrants:
-        """The grants with this credential spent; refuses a credential it does not hold."""
-
-    def exchange(self, grants: ConnectorGrants) -> DocumentChange[ConnectorGrants, IssuedTokens]:
-        try:
-            client = grants.clients[self.client_id]
-        except KeyError as error:
-            raise OAuthError("invalid_client", "The OAuth client credentials are invalid.") from error
-        if not client.accepts_secret(self.client_secret):
-            raise OAuthError("invalid_client", "The OAuth client credentials are invalid.")
-        return self.redeemed(grants).issued(self.client_id)
-
-
-@dataclass(frozen=True, kw_only=True)
-class AuthorizationCodeGrant(TokenGrant):
-    code: str
-    code_verifier: str
-    redirect_uri: OAuthRedirectUri
-
-    def redeemed(self, grants: ConnectorGrants) -> ConnectorGrants:
-        challenge = (
-            base64.urlsafe_b64encode(hashlib.sha256(self.code_verifier.encode()).digest())
-            .rstrip(b"=")
-            .decode()
-        )
-        try:
-            issued = grants.codes[digest(self.code)]
-        except KeyError as error:
-            raise OAuthError(
-                "invalid_grant", "The code is unknown, expired or not this client's."
-            ) from error
-        if not issued.redeemed_by(self.client_id, challenge, self.redirect_uri, time.time()):
-            raise OAuthError("invalid_grant", "The code is unknown, expired or not this client's.")
-        return replace(grants, codes={k: v for k, v in grants.codes.items() if v is not issued})
-
-
-@dataclass(frozen=True, kw_only=True)
-class RefreshTokenGrant(TokenGrant):
-    refresh_token: str
-
-    def redeemed(self, grants: ConnectorGrants) -> ConnectorGrants:
-        refresh = dict(grants.refresh)
-        if refresh.pop(digest(self.refresh_token), None) != self.client_id:
-            raise OAuthError(
-                "invalid_grant", "The refresh token is unknown, revoked or not this client's."
-            )
-        return replace(grants, refresh=refresh)
-
-
-@dataclass(frozen=True)
-class ResourceMetadata:
-    resource: str
-    authorization_servers: tuple[str, ...]
-    bearer_methods_supported: tuple[str, ...] = ("header",)
-
-
-@dataclass(frozen=True)
-class ServerMetadata:
-    issuer: str
-    authorization_endpoint: str
-    token_endpoint: str
-    registration_endpoint: str
-    response_types_supported: tuple[str, ...] = ("code",)
-    grant_types_supported: tuple[str, ...] = field(default_factory=TokenGrant.names)
-    code_challenge_methods_supported: tuple[str, ...] = ("S256",)
-    token_endpoint_auth_methods_supported: tuple[str, ...] = (
-        "none", "client_secret_post", "client_secret_basic")
-    authorization_response_iss_parameter_supported: bool = True
-
-
-@dataclass(frozen=True, kw_only=True)
-class ClientRegistrationReply(ClientRegistration):
-    client_id: OAuthClientId
-    client_id_issued_at: int
-    grant_types: tuple[str, ...] = field(default_factory=TokenGrant.names)
-    response_types: tuple[str, ...] = ("code",)
-
-
-@dataclass(frozen=True, kw_only=True)
-class ConfidentialClientRegistrationReply(ClientRegistrationReply):
-    client_secret: str = field(repr=False)
-    client_secret_expires_at: Literal[0] = 0
-
-
-@dataclass(frozen=True)
-class RegisteredClientCredential:
-    """The static client credential returned once; storage retains only its digest."""
-
-    client_id: OAuthClientId
-    client_secret: str = field(repr=False)
-
-
-class RouteBound(ABC):
-    """Whether a route staying open this long is a defect or its job.
-
-    Measured on 2026-11-08 from this connector's own access lines: POST /mcp answered
-    25,836 requests at p50 0.019s, p99 0.287s, p999 0.888s, and the one hang at 6883.222s.
-    GET /observe answered 140 at p50 6.823s, p99 2036.403s, up to 2830.038s, because
-    staying open is what it is for. One bound over both would call 140 healthy observes
-    overdue, so the route owns this and nothing global can.
-    """
-
-    __slots__ = ()
-
-    @abstractmethod
-    def overdue(self, waited: float) -> bool: ...
-
-    @abstractmethod
-    def answering(self, waited: float) -> AbstractAsyncContextManager[object]:
-        """Bounds the wait for an answer, never the work: a call stays in self.calls and
-        stop_calls still joins it, so a mutation finishes even when the request gives up."""
-
-
-class BoundedRoute(RouteBound):
-    """A route that answers and returns, bounded at 60s.
-
-    Not a tuned number. Over three days and 31,465 POST /mcp samples, seven ran past five
-    seconds, the longest healthy one 29.993s, and exactly one passed sixty: the 6883.222s
-    hang. So this fails nothing that has ever worked.
-    """
-
-    __slots__ = ()
-    seconds: ClassVar[float] = 60.0
-
-    def overdue(self, waited: float) -> bool:
-        return waited > self.seconds
-
-    def answering(self, waited: float) -> AbstractAsyncContextManager[object]:
-        return asyncio.timeout(max(0.0, self.seconds - waited))
-
-
-class LongLivedRoute(RouteBound):
-    """A route whose request is meant to outlive the exchange: an observation or a watch."""
-
-    __slots__ = ()
-
-    def overdue(self, waited: float) -> bool:
-        return False
-
-    def answering(self, waited: float) -> AbstractAsyncContextManager[object]:
-        return nullcontext()
-
-
-BOUNDED_ROUTE = BoundedRoute()
-LONG_LIVED_ROUTES: Mapping[str, RouteBound] = MappingProxyType(
-    {OBSERVE_PATH: LongLivedRoute(), "/watch/{ticket}": LongLivedRoute()})
-
-
-class RequestWait(ABC):
-    """How long a running task's request has been unanswered.
-
-    A task the loop reports may be a watch, a tool call or a request handler, and only the
-    last has a request behind it. The absent member answers for the others, so the report
-    asks one question instead of testing for a missing entry.
-    """
-
-    __slots__ = ()
-
-    def waited(self, now: float) -> str:
-        return ""
-
-
-class NoRequest(RequestWait):
-    """This task answers no request: a watch, a helper or a tool call."""
-
-    __slots__ = ()
-
-
-NO_REQUEST = NoRequest()
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RunningRequest(RequestWait):
-    """A request this process accepted and has not answered yet.
-
-    log_route already holds the one fact a hang needs and prints it only once the handler
-    ends: on 2026-11-08 a POST /mcp ran 6883 seconds and its access line never appeared, so
-    nothing said how long it had been stuck. Carrying it here puts the age beside the phase.
-    """
-
-    method: str
-    template: str
-    started: float
-    bound: RouteBound = BOUNDED_ROUTE
-
-    def waited(self, now: float) -> str:
-        elapsed = now - self.started
-        overdue = " OVERDUE" if self.bound.overdue(elapsed) else ""
-        return f"{overdue} {elapsed:.3f}s into {self.method} {self.template},"
 
 
 class ApprovalSender(ServiceSender):

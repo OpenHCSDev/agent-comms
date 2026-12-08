@@ -73,7 +73,6 @@ from agent_comms.storage.typed_table import (
     FrozenColumn,
     IntegerStorage,
     MonotoneColumns,
-    NoDelete,
     NonDecreasing,
     RequiredUpdateColumns,
     RetainsChildren,
@@ -102,7 +101,6 @@ class NativeRuntimeInput(
     RetainsChildren,
     WriteOnceColumns,
     RequiredUpdateColumns,
-    NoDelete,
     NativeInputRecord,
     NativeInputContext,
     NativeRuntimeTable,
@@ -475,7 +473,6 @@ class SelectedToolSlot(NativeRuntimeTable, WithoutRowid):
 class CurrentNativeCursor(
     MonotoneColumns,
     StableReferenceColumns,
-    NoDelete,
     NativeInputContext,
     NativeRuntimeTable,
     WithoutRowid,

@@ -175,10 +175,6 @@ class ChannelSettingsScope(AgentSettingsScope):
     def label(self) -> str:
         return f"Channel {self.channel}"
 
-    def ancestry(self, *, channel: str = "") -> tuple[AgentSettingsScope, ...]:
-        del channel
-        return (GlobalSettingsScope(), self)
-
 
 @dataclass(frozen=True, slots=True)
 class SavedViewSettingsScope(AgentSettingsScope):
@@ -196,10 +192,6 @@ class SavedViewSettingsScope(AgentSettingsScope):
     @property
     def label(self) -> str:
         return f"View {self.view}"
-
-    def ancestry(self, *, channel: str = "") -> tuple[AgentSettingsScope, ...]:
-        del channel
-        return (GlobalSettingsScope(), self)
 
 
 class ThreadOwnedScope(AgentSettingsScope):

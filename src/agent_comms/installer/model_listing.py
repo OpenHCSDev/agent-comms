@@ -76,7 +76,7 @@ class CliModelIdText(NominalSpelling[CliModelId]):
 
 
 @dataclass(frozen=True)
-class OptionValues:
+class OptionValues(TaggedRecordMember):
     """The values an option takes, as its CLI reports them, and the one a pick starts on."""
 
     choices: tuple[CatalogChoice, ...]
@@ -129,7 +129,7 @@ class NotARole:
 
 
 @dataclass(frozen=True)
-class ReasoningOption(OptionValues, TaggedRecordMember, ModelOption, ThinkingSetting):
+class ReasoningOption(OptionValues, ModelOption, ThinkingSetting):
     """How hard the model thinks: the request's thinking level."""
 
     @classmethod
@@ -138,7 +138,7 @@ class ReasoningOption(OptionValues, TaggedRecordMember, ModelOption, ThinkingSet
 
 
 @dataclass(frozen=True)
-class ServiceTierOption(OptionValues, TaggedRecordMember, ModelOption, ServiceTierSetting):
+class ServiceTierOption(OptionValues, ModelOption, ServiceTierSetting):
     """Which provider service the request runs on: the request's service tier."""
 
     @classmethod

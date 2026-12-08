@@ -8,7 +8,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 
 from agent_comms.comms import Comms
-from agent_comms.execution.watch_passes import ConnectorWatch, JoinedWatch
+from agent_comms.execution.watch_passes import JoinedWatch
 from agent_comms.planning.orders import (
     PullRequests,
     StoredClosedHead,
@@ -133,7 +133,7 @@ class ClosedHeadScan(ClosedPullRequestsContract):
                      if not self._all_on_main(commit.patches))
 
 
-class ClosedPullRequestWatch(JoinedWatch, ConnectorWatch):
+class ClosedPullRequestWatch(JoinedWatch):
     """Each completed repository publishes before the next external observation starts."""
 
     def watch_pass(self, opened_wire: Callable[[], AbstractContextManager[Comms]]) -> None:

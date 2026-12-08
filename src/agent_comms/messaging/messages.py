@@ -1263,7 +1263,7 @@ class CarriesEnvelope(Message):
 
 
 @dataclass_transform(frozen_default=True, kw_only_default=True)
-class BusRecord(CarriesEnvelope, Message, DeclaredFamily, affix="Record"):
+class BusRecord(CarriesEnvelope, DeclaredFamily, affix="Record"):
     """Every record declaration owns its frozen value and derived tables."""
 
     @ClassFact

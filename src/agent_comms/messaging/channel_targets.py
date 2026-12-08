@@ -770,11 +770,6 @@ class PersonalChannelTarget(ChannelTarget):
 
     sigil = "##"
 
-    @classmethod
-    def bare_name(cls, name: str) -> str:
-        """The owning thread's name."""
-        return name.removeprefix(cls.sigil)
-
     def validate(self, sender: Message | None = None):
         ThreadTarget.require_name(
             self.bare_name(self.name), f"Channel {self.name!r} names no thread's own channel.")

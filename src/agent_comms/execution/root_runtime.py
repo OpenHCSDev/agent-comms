@@ -46,9 +46,6 @@ class RootRuntimeStore(RootRuntimeReader, LockedStore[RootRuntime]):
         # This is the first file on a new root, before publisher preparation.
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
 
-    def empty(self) -> RootRuntime:
-        raise FileNotFoundError(self.path)
-
     def publish_runtime(self, runtime: LaunchRuntime) -> None:
         self.owner(runtime)
 

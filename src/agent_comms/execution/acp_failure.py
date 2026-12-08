@@ -394,29 +394,29 @@ class ErrorValue(DeclaredFamily, JsonShapeFamily, affix="ErrorValue"):
         raise ValueError("Provider diagnostics must be an array")
 
 
-class EmptyErrorValue(ErrorValue):
+class EmptyErrorValue(ErrorValue, JsonShapeMember, declared_name=None):
     @property
     def detail(self) -> str:
         return ""
 
 
 @dataclass(frozen=True)
-class NullErrorValue(EmptyErrorValue, JsonShapeMember):
+class NullErrorValue(EmptyErrorValue):
     value: None
 
 
 @dataclass(frozen=True)
-class BooleanErrorValue(EmptyErrorValue, JsonShapeMember):
+class BooleanErrorValue(EmptyErrorValue):
     value: bool
 
 
 @dataclass(frozen=True)
-class IntegerErrorValue(EmptyErrorValue, JsonShapeMember):
+class IntegerErrorValue(EmptyErrorValue):
     value: int
 
 
 @dataclass(frozen=True)
-class NumberErrorValue(EmptyErrorValue, JsonShapeMember):
+class NumberErrorValue(EmptyErrorValue):
     value: float
 
 
@@ -450,13 +450,13 @@ class TextErrorValue(ErrorValue, JsonShapeMember):
         return DeclaredInputErrorValue(body, attempt)
 
 
-class NestedErrorValue(ErrorValue):
+class NestedErrorValue(ErrorValue, JsonShapeMember, declared_name=None):
     def encoded_reason(self, original: str) -> ErrorValue:
         return EncodedErrorValue(self) if self.detail else TextErrorValue(original)
 
 
 @dataclass(frozen=True)
-class ArrayErrorValue(NestedErrorValue, JsonShapeMember):
+class ArrayErrorValue(NestedErrorValue):
     value: tuple[ErrorValue, ...]
 
     @property
@@ -471,7 +471,7 @@ class ArrayErrorValue(NestedErrorValue, JsonShapeMember):
 
 
 @dataclass(frozen=True)
-class ObjectErrorValue(NestedErrorValue, JsonShapeMember):
+class ObjectErrorValue(NestedErrorValue):
     value: dict[str, ErrorValue]
     reason_fields: ClassVar[tuple[str, ...]] = ("details", "reason", "detail", "error", "data", "message")
 

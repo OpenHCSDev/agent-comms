@@ -14,11 +14,13 @@ from agent_comms.projects.git_history import (
     CommitMessages,
     CommitsNaming,
     GitCommit,
-    GitGraphRevision,
-    GitHistoryRevision,
     RepositoryReads,
 )
 from agent_comms.projects.git_errors import FailedGitCommand
+from agent_comms.projects.git_revisions import (
+    GitGraphRevision,
+    GitHistoryRevision,
+)
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.planning.orders import ProgressRead

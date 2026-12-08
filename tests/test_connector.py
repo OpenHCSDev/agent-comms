@@ -71,18 +71,12 @@ from agent_comms.transport.connector import (
     ApprovalAudience,
     AreaTool,
     ApprovalLink,
-    AuthorizationCodeGrant,
-    BoundedRoute,
     Connector,
     ConnectorSendTool,
     ConnectorVerb,
     GrantUiVerb,
-    LongLivedRoute,
-    RefreshTokenGrant,
     RevokeVerb,
-    RunningRequest,
     ToolMenu,
-    RegisteredClientCredential,
     ServeVerb,
 )
 from agent_comms.transport.connector_caller import (
@@ -94,6 +88,11 @@ from agent_comms.transport.connector_caller import (
     ScopedUiCaller,
     UiCaller,
     UiReadCaller,
+)
+from agent_comms.transport.connector_oauth import (
+    AuthorizationCodeGrant,
+    RefreshTokenGrant,
+    RegisteredClientCredential,
 )
 from agent_comms.transport.connector_profile import (
     BearerSecret,
@@ -107,6 +106,11 @@ from agent_comms.transport.connector_profile import (
     UiCredential,
     UiGrantSummary,
     UnrecordedIssue,
+)
+from agent_comms.transport.connector_routes import (
+    BoundedRoute,
+    LongLivedRoute,
+    RunningRequest,
 )
 from agent_comms.transport.connector_store import (
     CODE_SECONDS,

@@ -113,8 +113,7 @@ class StoredQuestion(DeclaredFamily, affix="Question"):
 
 @dataclass(frozen=True)
 class AbsentQuestion(NullMember, StoredQuestion):
-    def present(self) -> tuple[AskedQuestion, ...]:
-        return ()
+    """No question is stored for this lookup."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -126,9 +125,6 @@ class AskedQuestion(PresentMember, StoredQuestion):
     asked_at: float
     question: Question
     state: QuestionState = OpenState()
-
-    def present(self) -> tuple[AskedQuestion, ...]:
-        return (self,)
 
     def settled(self, state: QuestionState) -> StoredQuestion:
         return replace(self, state=state)

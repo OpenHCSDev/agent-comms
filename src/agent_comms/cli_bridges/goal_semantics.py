@@ -131,7 +131,7 @@ class ContinuesActiveGoalOnStop(InjectsGoalContext):
         return False
 
 
-class ExternalGoalHarness(DeclaredFamily, affix="GoalHarness"):
+class ExternalGoalHarness(WakesViaBusGoal, DeclaredFamily, affix="GoalHarness"):
     """Nominal goal-semantics contract for an external CLI harness on the bus."""
 
     @classmethod
@@ -143,17 +143,16 @@ class ExternalGoalHarness(DeclaredFamily, affix="GoalHarness"):
         return False
 
 
-class InboxGoalHarness(WakesViaBusGoal, ExternalGoalHarness):
+class InboxGoalHarness(ExternalGoalHarness):
     """Generic external CLI/MCP session driven through inbox watches and goal tools."""
 
 
-class CodexGoalHarness(WakesViaBusGoal, ExternalGoalHarness):
+class CodexGoalHarness(ExternalGoalHarness):
     """Codex CLI session driven by CodexBridge inbox injection and goal tools."""
 
 
 class ClaudeGoalHarness(
     ContinuesActiveGoalOnStop,
-    WakesViaBusGoal,
     ExternalGoalHarness,
 ):
     """Claude Code session with Stop-hook goal continuation and hook goal-context injection."""
@@ -161,7 +160,6 @@ class ClaudeGoalHarness(
 
 class AntigravityGoalHarness(
     ContinuesActiveGoalOnStop,
-    WakesViaBusGoal,
     ExternalGoalHarness,
 ):
     """Antigravity session bridging PreInvocation/AfterAgent hooks and `/goal` to the bus."""

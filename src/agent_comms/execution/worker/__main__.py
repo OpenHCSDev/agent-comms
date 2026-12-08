@@ -3,7 +3,6 @@
 import argparse
 import asyncio
 import os
-import signal
 import sys
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager, suppress
@@ -16,7 +15,7 @@ from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.context_state import LlamaSlotHost
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.child_process import GitChildren, OwnedGitOpening
-from agent_comms.execution.process_identity import ProcessName
+from agent_comms.execution.process_identity import STOP_SIGNALS, ProcessName
 from agent_comms.execution.launch_root import LaunchRoot, started
 from agent_comms.execution.native_arguments import TurnHost
 from agent_comms.execution.root_runtime import RootRuntimeStore
@@ -93,7 +92,7 @@ async def run_host(comms: Comms, listener_fd: int) -> None:
             agent = CommsAgent(comms, auto_wake=True)
             stopped = asyncio.Event()
             loop = asyncio.get_running_loop()
-            for sig in (signal.SIGTERM, signal.SIGINT):
+            for sig in STOP_SIGNALS:
                 loop.add_signal_handler(sig, stopped.set)
             async with agent.host(listener_fd), team_heartbeat_host(comms):
                 await stopped.wait()

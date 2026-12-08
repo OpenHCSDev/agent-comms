@@ -34,7 +34,7 @@ class CoreSegmentText:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ContextInspectionInput:
+class ContextInspectionInput(CliResult):
     """The supplied input, core context and segments a context inspection reads."""
 
     input_supplied: bool
@@ -43,7 +43,7 @@ class ContextInspectionInput:
 
 
 @dataclass(frozen=True, kw_only=True)
-class CoreContextInspection(ContextInspectionInput, CliResult):
+class CoreContextInspection(ContextInspectionInput):
     """Current core contributors; native_error says why the native base is absent."""
     scope: str
     native_error: str
@@ -56,7 +56,7 @@ class NativeSourceSpans(Sha256Digest):
 
 
 @dataclass(frozen=True, kw_only=True)
-class NativeContextInspection(ContextInspectionInput, CliResult):
+class NativeContextInspection(ContextInspectionInput):
     """The next native base together with the current core contributors."""
     scope: str
     native_manifest: tuple[ContextSegment, ...]

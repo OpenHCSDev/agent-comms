@@ -17,6 +17,7 @@ from multiprocessing import forkserver, util
 from typing import Protocol, cast
 
 from agent_comms.execution.child_process import HelperStart
+from agent_comms.execution.process_identity import IS_POSIX
 
 
 class _ForkServerState(Protocol):
@@ -48,12 +49,12 @@ class ForkserverHelper(HelperStart):
 
     def prepare(self) -> None:
         super().prepare()
-        if os.name == "posix":
+        if IS_POSIX:
             self.context()
             forkserver.ensure_running()
 
     def retire(self) -> None:
-        if os.name != "posix":
+        if not IS_POSIX:
             return
         server = cast(_ForkServerState, forkserver._forkserver)
         with server._lock:

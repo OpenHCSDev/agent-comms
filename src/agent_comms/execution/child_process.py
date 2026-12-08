@@ -85,6 +85,7 @@ from agent_comms.execution.async_retirement import (
     join_retirement,
 )
 from agent_comms.execution.process_identity import (
+    IS_POSIX,
     STOP_GRACE_SECONDS,
     AndroidProcessOperations,
     DarwinProcessOperations,
@@ -1003,7 +1004,7 @@ class HelperStart(WorkerStart):
         which is invalid in spawn's pass-fd list. The tracker is multiprocessing-owned and
         shared with every other process pool in this interpreter.
         """
-        if os.name == "posix":
+        if IS_POSIX:
             # Android's Python has no _multiprocessing (bionic lacks named semaphores) and
             # uses ForkedStart instead of HelperStart, so keep resource_tracker off module load.
             from multiprocessing import resource_tracker

@@ -40,9 +40,6 @@ class CliInboxRuntime(UnwrittenRuntimeLocation):
 
     path: str = ""
 
-    def require_forkable(self) -> None:
-        pass
-
     async def compact(self, operation):
         return FailedCompaction("A CLI-inbox thread compacts in its own CLI session.")
 

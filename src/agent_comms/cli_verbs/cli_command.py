@@ -580,7 +580,20 @@ class TargetActionCommand[Result: TargetEditResult | Channel = TargetEditResult 
     decodes, and the menu's catalog lists exactly these members."""
 
 
-class PinMenuLabel:
+class MultipleTargets:
+    """Commands accepting a batch own its decoding and execution permission."""
+
+    @classmethod
+    def selected_targets(cls, targets: tuple[CommandTarget, ...]) -> TargetSelection:
+        """A batch command answers every selection, even of one target, with its batch result."""
+        return TargetBatch(tuple(dict.fromkeys(targets)))
+
+    @classmethod
+    def require_batch(cls) -> None:
+        pass
+
+
+class PinMenuLabel(MultipleTargets):
     """Shared short verb-first label for channel and thread pin actions: Pin or Unpin."""
 
     menu_label: ClassVar[str] = "Pin"
@@ -598,16 +611,3 @@ class PinMenuLabel:
 class CreatesThread:
     """A target action whose answer is a new thread: a UI that opens the new-thread form picks
     the offered action carrying this, without importing the command that serves it."""
-
-
-class MultipleTargets:
-    """Commands accepting a batch own its decoding and execution permission."""
-
-    @classmethod
-    def selected_targets(cls, targets: tuple[CommandTarget, ...]) -> TargetSelection:
-        """A batch command answers every selection, even of one target, with its batch result."""
-        return TargetBatch(tuple(dict.fromkeys(targets)))
-
-    @classmethod
-    def require_batch(cls) -> None:
-        pass

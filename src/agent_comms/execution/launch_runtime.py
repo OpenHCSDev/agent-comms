@@ -253,7 +253,7 @@ class RecordedRuntime(LaunchRuntime):
         return recorded.apply_runtime(environment)
 
 
-class ImportPath(DeclaredFamily, JsonShapeFamily, affix="ImportPath"):
+class ImportPath(DeclaredFamily, JsonShapeFamily, JsonShapeMember, affix="ImportPath"):
     """An inherited Python search path or its explicit removal."""
 
     @abstractmethod
@@ -262,7 +262,7 @@ class ImportPath(DeclaredFamily, JsonShapeFamily, affix="ImportPath"):
 
 
 @dataclass(frozen=True)
-class NoImportPath(ImportPath, JsonShapeMember):
+class NoImportPath(ImportPath):
     value: None = None
 
     def first(self, root: Path) -> ImportPath:
@@ -270,7 +270,7 @@ class NoImportPath(ImportPath, JsonShapeMember):
 
 
 @dataclass(frozen=True)
-class SpecifiedImportPath(ImportPath, JsonShapeMember):
+class SpecifiedImportPath(ImportPath):
     value: str
 
     def first(self, root: Path) -> ImportPath:

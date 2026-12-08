@@ -424,7 +424,7 @@ class CodexResult(CodexReply):
         return json.dumps({'id': self.request, 'result': self.result})
 
 
-class CodexAsk(DeclaredWireFamily, WireModel, AsksPerson[CodexReply], ABC, affix=""):
+class CodexAsk(DeclaredWireFamily, WireModel, AsksPerson[CodexReply], affix=""):
     """One of Codex's requests to the person, named by its JSON-RPC method. Its id comes
     from the request around these params."""
 
