@@ -67,6 +67,7 @@ from agent_comms.execution.child_process import (
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.forkserver_helper import ForkserverHelper
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
+from agent_comms.task_attachments.task_sources import OwnerRequestAttachment
 from agent_comms_hooks import ToolRefusedError
 from pydantic import JsonValue
 from agent_comms.execution.launch_root import started
@@ -78,7 +79,6 @@ from agent_comms.messaging.channel_targets import NamedTarget
 from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
 from agent_comms.messaging.messages import QuestionKind
 from agent_comms.messaging.published_message import MessagePublished
-from agent_comms.messaging.task_sources import OwnerRequestAttachment
 from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     Argument,

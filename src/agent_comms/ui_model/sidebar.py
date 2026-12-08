@@ -267,6 +267,9 @@ class UnobservedThreadNames(ThreadNames):
     def thread(self, incarnation: ThreadIncarnation) -> ThreadReference:
         self.observation.unavailable()
 
+    def known_thread_name(self, incarnation: ThreadIncarnation) -> str:
+        return incarnation.name
+
     def channel(self, name: str) -> ChannelReference:
         self.observation.unavailable()
 

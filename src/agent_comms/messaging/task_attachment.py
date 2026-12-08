@@ -1,8 +1,8 @@
 """The task-attachment contract and its absent member.
 
 TaskAttachment and NoTaskAttachment live here, below both messages.py and
-task_sources.py, so neither imports the other at module level for these two
-names.  Concrete attachments stay in task_sources.py and agent_comms.task_attachments.
+agent_comms.task_attachments, so neither imports the other at module level for these two
+names.  Concrete attachments live in agent_comms.task_attachments.
 
 References to Message, RetainedTaskFacts, InputAttempt and StoredInput are
 annotation-only (strings under ``from __future__ import annotations``).

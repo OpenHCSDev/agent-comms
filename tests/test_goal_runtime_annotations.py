@@ -114,8 +114,8 @@ from agent_comms.messaging.routing import TurnRouting
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate
 from agent_comms.cli_bridges.runtime_updates import SessionFacts
 from agent_comms.execution.session_config_options import SessionConfigOptions
-from agent_comms.messaging.task_sources import ScopedTaskDeclaration
 from agent_comms.execution.tracked_turn import TrackedTurnSession
+from agent_comms.task_attachments.task_sources import ScopedTaskDeclaration
 from agent_comms.transcript.transcript_events import TranscriptEvent
 from agent_comms.execution.transcript_routes import NoSentInputText
 from agent_comms.execution.transcript_routes import SentInputText

@@ -40,11 +40,6 @@ from agent_comms.messaging.retained_task_facts import (
     RetainedTaskFacts,
     retained_fact,
 )
-from agent_comms.messaging.task_sources import (
-    CorrectionTaskChange,
-    UserTaskDrop,
-    UserTaskSupersession,
-)
 from agent_comms.nominal.field_codec import (
     AcpSessionId,
     FieldCodec,
@@ -68,6 +63,11 @@ from agent_comms.planning.goals import (
 )
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
+from agent_comms.task_attachments.task_sources import (
+    CorrectionTaskChange,
+    UserTaskDrop,
+    UserTaskSupersession,
+)
 from agent_comms.transport.acp_update_sink import AcpUpdateSink
 from stored_inputs import stored_inputs
 from test_acp_queue_contract import _owner
