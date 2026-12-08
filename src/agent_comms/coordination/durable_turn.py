@@ -14,7 +14,6 @@ from functools import partial
 from metaclass_registry.mro_dispatch import Handler, MroDispatch, Value, handles
 
 from agent_comms.agent_events import PromptAccepted
-from agent_comms.attempt_store import AttemptStore
 from agent_comms.coordination.attempt_states import (
     AttemptFailedAttempt,
     CompactionAttempt,
@@ -22,6 +21,7 @@ from agent_comms.coordination.attempt_states import (
     SettlingAttempt,
     ToolRunningAttempt,
 )
+from agent_comms.coordination.attempt_store import AttemptStore
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.coordination.owner_fence import OwnerFence

@@ -22,14 +22,14 @@ from agent_comms.messaging.messages import Message, MessageInput, MessageRole
 from agent_comms.messaging.routing import DeliveryScope
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import GoalId
-from agent_comms.peer_relevance import (
+from agent_comms.planning.command import Command
+from agent_comms.planning.goals import Goal, GoalMentionBinding
+from agent_comms.registry.peer_relation import PeerRelation, RelationRecord
+from agent_comms.registry.peer_relevance import (
     ChannelmateRelevance,
     PeerRelevance,
     StrangerRelevance,
 )
-from agent_comms.planning.command import Command
-from agent_comms.planning.goals import Goal, GoalMentionBinding
-from agent_comms.registry.peer_relation import PeerRelation, RelationRecord
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.relationship_source import RelationshipSource
 from agent_comms.registry.relationship_store import (

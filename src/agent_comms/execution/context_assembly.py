@@ -5,7 +5,7 @@ from agent_comms.context_segments.partner_activity import PartnerActivitySegment
 from agent_comms.context_segments.relationships import RelationshipsSegment
 from agent_comms.execution.context_owner import ContextOwner
 from agent_comms.execution.turn_context import NextContextTurn, TurnContext
-from agent_comms.history_views import HistoryViews
+from agent_comms.messaging.history_views import HistoryViews
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.planning.goal_management import Goals
 from agent_comms.registry.peer_relation import PeerRelation

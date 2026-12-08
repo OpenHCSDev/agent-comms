@@ -12,14 +12,15 @@ from metaclass_registry.mro_dispatch import MroDispatch, handles
 from pydantic import JsonValue
 
 from agent_comms import agent_events as events
-from agent_comms.agent_backend import AgentBackend
 from agent_comms.agent_event_updates import AcpEventConsumer, TurnEventConsumer
 from agent_comms.comms import Comms
-from agent_comms.coordinated_runtime import SelectedExecution
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution import pi_events as pi
+from agent_comms.execution.agent_backend import AgentBackend
 from agent_comms.execution.context_reading import ContextUsage
+from agent_comms.execution.coordinated_runtime import SelectedExecution
+from agent_comms.execution.following_inputs import OwnerFollowingInputs
 from agent_comms.execution.process_identity import NoProcess, ProcessState
 from agent_comms.execution.controller import Controller
 from agent_comms.execution.goal_scheduler import GoalScheduler
@@ -56,7 +57,6 @@ from agent_comms.execution.turn_input_source import (
 )
 from agent_comms.execution.turn_lease import TurnLeaseFence, TurnState
 from agent_comms.execution.turn_phase import CancellingPhase, TurnPhase
-from agent_comms.following_inputs import OwnerFollowingInputs
 from agent_comms.messaging.channel_targets import NamedTarget
 from agent_comms.messaging.channels import AllChannel
 from agent_comms.messaging.messages import Message

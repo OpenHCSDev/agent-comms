@@ -4,7 +4,6 @@ from dataclasses import dataclass, replace
 
 import pytest
 
-from agent_comms.heartbeat_subjects import TeamHistory
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.nominal.text_digest import TextDigest
@@ -24,6 +23,7 @@ from agent_comms.task_attachments.team_pings import (
     TeamDecisions,
     TeamPings,
 )
+from agent_comms.team.heartbeat_subjects import TeamHistory
 from agent_comms.team.standing import GoalBlocked, RequestStalled
 from agent_comms.team.standing_rules import (
     DirectiveUnacted,

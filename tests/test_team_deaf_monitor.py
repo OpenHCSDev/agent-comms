@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import tempfile
 import time
 from contextlib import nullcontext, suppress
 from dataclasses import replace
@@ -38,9 +39,16 @@ pytest_plugins = ("test_holder_standing_rules",)
 async def test_unconfirmed_monitor_reports_team_deaf_once(
     held_bus, tmp_path, monkeypatch,
 ):
-    # A relative HOME keeps the real AF_UNIX endpoint below its path-length limit.
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("HOME", "home")
+    # A short absolute HOME keeps the real AF_UNIX endpoint below its 108-byte limit
+    # while satisfying StorageRoots' absolute-path invariant.
+    with tempfile.TemporaryDirectory(prefix="ac-", dir="/tmp") as short_home:
+        monkeypatch.setenv("HOME", short_home)
+        await _run_unconfirmed_monitor_reports_team_deaf_once(held_bus, tmp_path, monkeypatch)
+
+
+async def _run_unconfirmed_monitor_reports_team_deaf_once(
+    held_bus, tmp_path, monkeypatch,
+):
     owner = ProcessIdentity.capture(os.getpid())
     # The reconnect assertion reads the published board packet; publication is off by default.
     colleague = held_bus.registry.require("colleague").as_member(ExternalThread,

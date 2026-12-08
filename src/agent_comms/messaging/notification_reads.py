@@ -5,7 +5,6 @@ from __future__ import annotations
 from abc import abstractmethod
 from dataclasses import dataclass, field
 
-from agent_comms.bus_context import BusContext
 from agent_comms.messaging.bus_read import UiRead
 from agent_comms.messaging.history_source import HistorySource
 from agent_comms.messaging.message_notification import NotificationPass, NotificationWindow
@@ -15,9 +14,10 @@ from agent_comms.messaging.notification_evidence import (
     RecipientCursor,
     RecipientLimit,
 )
+from agent_comms.messaging.notification_read import NotificationsRead
 from agent_comms.messaging.page_traversal import HistorySourceKey
 from agent_comms.messaging.read_basis import ReadAuthority
-from agent_comms.notification_read import NotificationsRead
+from agent_comms.transport.bus_context import BusContext
 
 
 @dataclass(frozen=True)

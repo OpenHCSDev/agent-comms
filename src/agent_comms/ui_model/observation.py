@@ -27,7 +27,6 @@ from agent_comms.acp_extension import (
     TranscriptDraftUpdate,
     TranscriptSnapshotUpdate,
 )
-from agent_comms.bus_context import BusContext
 from agent_comms.coordination.errors import (
     CoordinationReadUnavailable,
     DeferredRead,
@@ -75,6 +74,7 @@ from agent_comms.transcript.transcript_wire import (
     CapturedTranscriptRead,
     TranscriptReadIdentity,
 )
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.request import ToolRequest
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.reads import TranscriptPageRead

@@ -9,7 +9,6 @@ from inspect import isabstract
 import pytest
 
 from agent_comms.errors import TodoError
-from agent_comms.heartbeat_subjects import TeamHistory
 from agent_comms.nominal.field_codec import FieldCodec, GoalId
 from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.planning.goal_actions import SetGoalAction
@@ -52,6 +51,7 @@ from agent_comms.task_attachments.team_pings import (
 )
 from agent_comms.team import judge, order
 from agent_comms.team.board_actions import BoardActionApplied, BoardActionOffer
+from agent_comms.team.heartbeat_subjects import TeamHistory
 from agent_comms.team.standing import DeliveryAwaitingJudgement
 from agent_comms.team.team_hud import (
     CodexUsage,

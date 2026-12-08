@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from agent_comms.nominal.field_codec import InputId
 
 if TYPE_CHECKING:
-    from agent_comms.agent_backend import InputStartListener
+    from agent_comms.execution.agent_backend import InputStartListener
     from agent_comms.execution.agent_event import AgentEvent
     from agent_comms.execution.backend import NativeSession
     from agent_comms.execution.turn_inbox import InputRequest, TurnInbox, TurnInboxItem

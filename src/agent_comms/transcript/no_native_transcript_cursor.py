@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 
-from agent_comms.agent_backend import RuntimeLocation
+from agent_comms.execution.agent_backend import RuntimeLocation
 from agent_comms.execution.transcript_sources import (
     FileTranscriptCursor,
     NoOpReadTranscriptCursor,

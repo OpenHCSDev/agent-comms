@@ -77,13 +77,13 @@ from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.relationship_file import RelationshipFile
 from agent_comms.registry.roster_visibility import DEFAULT_ROSTER, RosterVisibility
 from agent_comms.registry.thread_status import ActiveThreadPresence, ThreadStatus
+from agent_comms.registry.thread_views import ThreadView
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.file_observation import FileRevision
 from agent_comms.storage.locked_store import GoalWakeFile
 from agent_comms.storage.native_changes import ChangeSource, DirectorySource, FileSource
 from agent_comms.storage.storage_room import RoomLedger
 from agent_comms.team.team_frame_file import TeamBoardFile
-from agent_comms.thread_views import ThreadView
 from agent_comms.transport.branch_files import AskedQuestionFile, BackgroundRunFile
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.unread import (

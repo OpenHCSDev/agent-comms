@@ -5,13 +5,13 @@ import os
 
 import pytest
 
-from agent_comms.agent_backend import (
+from agent_comms.agent_events import Chunk, Error, Thinking, ToolStart
+from agent_comms.execution.agent_backend import (
     FailedCompaction,
     NothingToCompaction,
     PlacedCompaction,
     StaleCompaction,
 )
-from agent_comms.agent_events import Chunk, Error, Thinking, ToolStart
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_entries import NativeEntry, StoredEntry
 from agent_comms.execution.transcript_routes import TranscriptProjection

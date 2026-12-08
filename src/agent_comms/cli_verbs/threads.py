@@ -10,7 +10,7 @@ from agent_comms.installer.active_route import CommsRoute
 from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.nominal.field_codec import Argument, WireForm
 from agent_comms.planning.goal_snapshot_reader import GoalSnapshotReader
-from agent_comms.thread_views import ThreadRecord
+from agent_comms.registry.thread_views import ThreadRecord
 from agent_comms.registry.route_client import ActivityClient
 
 

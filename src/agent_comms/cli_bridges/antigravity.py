@@ -11,7 +11,7 @@ from agent_comms.cli_bridges.antigravity_transcript import (
     RecentAntigravityWindow,
     RunningAntigravity,
 )
-from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorRoute
+from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorRoute
 from agent_comms.cli_bridges.goal_semantics import AntigravityGoalHarness
 from agent_comms.cli_bridges.history import AntigravityHistory
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate

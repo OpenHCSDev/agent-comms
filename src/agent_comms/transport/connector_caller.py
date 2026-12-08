@@ -9,7 +9,6 @@ from typing import Annotated
 
 from pydantic import JsonValue
 
-from agent_comms.bus_context import BusContext
 from agent_comms.messaging.bus_publication import DirectorOrigin
 from agent_comms.messaging.read_basis import OperatorOutcomes
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, UiGrantId
@@ -17,6 +16,7 @@ from agent_comms.planning.order_words import DirectiveText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.threads import ExternalThread
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.connector_profile import ScopedUiGrant
 from agent_comms.transport.mcp_wire import AnsweredCall, StructuredAnsweredCall
 from agent_comms.transport.request import ToolRequest, tool_field

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from agent_comms.cli_bridges.bridge_pause import UnobservedBridge
-from agent_comms.cli_runtime import build_parser
+from agent_comms.cli_support.cli_runtime import build_parser
 from agent_comms.cli_verbs.read_back import BusReadBack
 from agent_comms.cli_verbs.reconcile_stores import StoreDifference
 from agent_comms.cli_verbs.history import HistoryCliCommand

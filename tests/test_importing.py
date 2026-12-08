@@ -14,9 +14,9 @@ from typing import IO, BinaryIO, Self
 
 import pytest
 from pydantic import JsonValue
+from agent_comms.cli_support.cli_runtime import CliInvocation
 from transcript_record_fixture import transcript_record
 
-from agent_comms.cli_runtime import CliInvocation
 from agent_comms.cli_bridges.claude_transcript import ClaudeTranscript
 from agent_comms.cli_bridges.codex import CodexAppServer
 from agent_comms.cli_bridges.codex_connection import CodexConnection

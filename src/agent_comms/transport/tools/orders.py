@@ -5,7 +5,6 @@ from dataclasses import dataclass, field, replace
 from typing import Annotated
 
 
-from agent_comms.bus_context import BusContext
 from agent_comms.coordination.service_passes import (
     BoardUnavailable,
     ServicePassStore,
@@ -54,6 +53,7 @@ from agent_comms.projects.head_review import (
 from agent_comms.projects.work_branches import WorkBranchError
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.team.team_hud import TeamBoardPublicationStore, TeamHud, TeamLoad
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.request import ToolRequest, tool_field
 from agent_comms.transport.tool_caller import ThreadCaller, ToolCaller
 from agent_comms.transport.tool_declaration import EditCall

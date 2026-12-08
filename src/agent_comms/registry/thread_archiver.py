@@ -6,11 +6,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
 
-from agent_comms.bus_contracts import BusThreads
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_store import RegistryEdit
 from agent_comms.registry.threads import Thread
+from agent_comms.transport.bus_contracts import BusThreads
 
 
 class ThreadArchiver(BusThreads):

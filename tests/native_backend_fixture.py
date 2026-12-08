@@ -11,9 +11,9 @@ from unittest.mock import patch
 import agent_comms.agent_events as events
 import agent_comms.execution.backend as backend
 from agent_comms.execution.acp import SdkSessionConnection
-from agent_comms.agent_backend import NoInputStartListener
 from agent_comms.comms import wire
 from agent_comms.coordination.coordinator import Coordination
+from agent_comms.execution.agent_backend import NoInputStartListener
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.child_process import BoundedRun
 from agent_comms.execution.controller import NO_CONTROLLER, NoController

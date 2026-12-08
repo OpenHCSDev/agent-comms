@@ -9,8 +9,6 @@ from typing import TYPE_CHECKING, Annotated
 
 from agent_comms.cli_verbs.cli_result import ToolCatalogResult
 from agent_comms.cli_verbs.thread_catalog_result import ThreadToolCatalogResult
-from agent_comms.bus_context import BusContext
-from agent_comms.bus_contracts import TeamBusContext
 from agent_comms.coordination.tables.board_delivery import (
     NoObservedBoard,
     ObservedBoard,
@@ -23,11 +21,13 @@ from agent_comms.messaging.notification_evidence import OutcomeViewer, OwnerOutc
 from agent_comms.messaging.read_basis import DisplayViewer, OperatorOutcomes, ReadAuthority
 from agent_comms.nominal.field_codec import FieldCodec, UiGrantId, WireForm
 from agent_comms.presentation import SentMessageSummary
-from agent_comms.thread_views import ThreadRecord
+from agent_comms.registry.thread_views import ThreadRecord
 from agent_comms.projects.head_review import HeadReviewOrder, PullRequestHead
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import ForkThread, OwnerAuthority, SubagentThread, Thread
+from agent_comms.transport.bus_context import BusContext
+from agent_comms.transport.bus_contracts import TeamBusContext
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.sidebar import ThreadListing
 from agent_comms_hooks import ToolRefusedError

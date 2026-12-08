@@ -12,7 +12,6 @@ from functools import cached_property, partial
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.bus_context import BusViews, ThreadPresentationBatch
 from agent_comms.cli_verbs.cli_result import PresenceExcludedReply
 from agent_comms.context_segments.retained import RetainedSegment
 from agent_comms.coordination.errors import DeferredRead, StaleRevision
@@ -62,6 +61,8 @@ from agent_comms.messaging.sent_message import AssignedSourceIdentity
 from agent_comms.nominal.field_codec import WireForm
 from agent_comms.notification_assignment import NotificationAssignment, NotificationSelection
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.thread_views import CountedRead, InboxRead, ThreadRecord, ThreadView
+from agent_comms.transport.bus_context import BusViews, ThreadPresentationBatch
 from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.registry.history_read_source import HistoryReadSource
 from agent_comms.registry.notification_selection_read import ThreadSourceReader
@@ -102,7 +103,6 @@ from agent_comms.presentation import (
     ReadState,
     WireRevision,
 )
-from agent_comms.thread_views import CountedRead, InboxRead, ThreadRecord, ThreadView
 from agent_comms.registry.catalog_document import CatalogDocument
 from agent_comms.registry.collaboration_ledger import CollaborationLedger
 from agent_comms.registry.registry_document import RegistrySnapshot

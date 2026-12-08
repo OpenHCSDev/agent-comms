@@ -46,7 +46,6 @@ from aiohttp.typedefs import Handler
 from aiohttp.web_urldispatcher import AbstractResource, ResourceRoute, SystemRoute
 from yarl import URL
 
-from agent_comms.bus_context import BusContext
 from agent_comms.cli_bridges.claude_transcript import WATCH_REPLACED
 from agent_comms.cli_bridges.inbox_watch import InboxWatch, OpenWatch, WatchRoute, WatchTickets
 from agent_comms.cli_bridges.open_viewer import OpenObservation, OpenViewer
@@ -68,6 +67,7 @@ from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.forkserver_helper import ForkserverHelper
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.task_attachments.task_sources import OwnerRequestAttachment
+from agent_comms.transport.bus_context import BusContext
 from agent_comms_hooks import ToolRefusedError
 from pydantic import JsonValue
 from agent_comms.execution.launch_root import started

@@ -15,8 +15,8 @@ from threading import Event, RLock
 from typing import Annotated, ClassVar
 from weakref import WeakValueDictionary, finalize
 
-from agent_comms.agent_backend import RuntimeLocation
 from agent_comms.coordination.errors import CoordinationReadUnavailable
+from agent_comms.execution.agent_backend import RuntimeLocation
 from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.native_record_file import (
     record_end,

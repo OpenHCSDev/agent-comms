@@ -39,9 +39,9 @@ if TYPE_CHECKING:
 
     from agent_comms.execution.historical_native_inputs import HistoricalNativeInput
     from agent_comms.execution.native_runtime_input import NativeRuntimeInput
+    from agent_comms.execution.private_send_claim import PrivateSendClaim
     from agent_comms.execution.private_send_stage import TriageNativeSend
     from agent_comms.execution.selected.participant import SelectedParticipant
-    from agent_comms.private_send_claim import PrivateSendClaim
 
 
 class TriageContinuation[Participant, Session, Turn](ABC):

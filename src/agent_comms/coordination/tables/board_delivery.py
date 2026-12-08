@@ -10,7 +10,6 @@ from functools import cached_property
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.bus_context import BusContext
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import CoordinationBeginUnavailable
 from agent_comms.coordination.schema import CoordinatorRow
@@ -22,6 +21,7 @@ from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
 from agent_comms.storage.typed_table import Column, WithoutRowid
 from agent_comms.task_attachments.team_pings import TeamUpdate
+from agent_comms.transport.bus_context import BusContext
 from agent_comms_hooks.board import BoardEntry, SessionBoard
 
 

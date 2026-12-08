@@ -160,7 +160,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if is_top_level_help(arguments):
         sys.stdout.write(format_top_level_help())
         return 0
-    return import_module("agent_comms.cli_runtime").main(arguments)
+    return import_module("agent_comms.cli_support.cli_runtime").main(arguments)
 
 
 if __name__ == "__main__":

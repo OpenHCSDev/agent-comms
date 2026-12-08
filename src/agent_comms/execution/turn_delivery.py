@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agent_comms.agent_backend import InputStartListener
+from agent_comms.execution.agent_backend import InputStartListener
 from agent_comms.execution.send_outcome import SendBoundary
 from agent_comms.execution.turn_inbox import TurnInbox
 

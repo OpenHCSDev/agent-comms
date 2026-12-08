@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_digests import OrderEditCountReadings
-from agent_comms.heartbeat_subjects import TeamHistory
 from agent_comms.planning.nominal_census import NominalPlanReadings
 from agent_comms.planning.orders import ProgressRead
 from agent_comms.planning.plan_reading import PlanReadings, RetainedPlanReadings
 from agent_comms.task_attachments.team_pings import TeamDelivery, TeamUpdate, TeamUpdateNotice
+from agent_comms.team.heartbeat_subjects import TeamHistory
 from agent_comms.team.standing_rules import (
     HeartbeatFrame,
     TeamInputs,

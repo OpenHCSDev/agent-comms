@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.cli_bridges.claude_protocol import (
+from agent_comms.cli_bridges.claude_protocol import PromptedSubagent
+from agent_comms.cli_bridges.claude_session_state import (
     AnsweredSubagent,
     CallingSubagent,
-    PromptedSubagent,
 )
 from agent_comms.cli_bridges.claude_transcript import ClaudeTranscript
 from agent_comms.installer.build_identity import RecordedBuildIdentity, RepositoryCommit

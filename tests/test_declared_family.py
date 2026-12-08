@@ -358,7 +358,7 @@ RegistryNamedRow.acquire_declarations()
 assert {row.declared_name: row for row in RegistryNamedRow.families()} == before
 assert before
 assert 'agent_comms.transport.connector' not in sys.modules
-assert 'agent_comms.coordinated_runtime' not in sys.modules
+assert 'agent_comms.execution.coordinated_runtime' not in sys.modules
 print(len(before))
 '''
     result = subprocess.run([sys.executable, '-c', probe], capture_output=True,

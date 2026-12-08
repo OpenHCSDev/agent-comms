@@ -15,9 +15,7 @@ from functools import cached_property
 from subprocess import TimeoutExpired
 from typing import ClassVar, Self
 
-from agent_comms.bus_context import BusContext
 from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.heartbeat_subjects import HeartbeatSubject, TeammateSubject
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
@@ -39,6 +37,7 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_status import ThreadStatus
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.recorded_time import RecordedEventTime
+from agent_comms.team.heartbeat_subjects import HeartbeatSubject, TeammateSubject
 from agent_comms.team.standing_rules import (
     FamilyScan,
     HeartbeatFrame,
@@ -48,6 +47,7 @@ from agent_comms.team.standing_rules import (
     UndatedStandingRule,
 )
 from agent_comms.transcript.transcript_events import OrderCall, TurnDigest
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.ui_model.hud_groups import (
     ExpandedHudGroup,
     HudGroup,

@@ -10,7 +10,6 @@ import pytest
 from acp import RequestError
 from acp.schema import TextContentBlock
 
-from agent_comms.channel_input_batch import SingleInputBatch
 from agent_comms.execution.acp import CommsAgent
 from agent_comms.acp_extension import (
     AvailableQueueProjection,
@@ -28,6 +27,7 @@ from agent_comms.acp_extension import (
 )
 from agent_comms.comms import Comms, wire
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.channel_input_batch import SingleInputBatch
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey, BusInputKey
 from agent_comms.execution.queued_input import AcceptedTurn, QueuedInput, QueuedInputContext

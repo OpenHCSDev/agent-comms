@@ -9,7 +9,7 @@ from collections.abc import (
 )
 from dataclasses import dataclass
 
-from agent_comms.agent_backend import AgentBackend
+from agent_comms.execution.agent_backend import AgentBackend
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.messaging.watched import ChangeSignal
 

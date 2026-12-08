@@ -11,7 +11,8 @@ from typing import ClassVar
 
 from pydantic import Field, JsonValue
 
-from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorFrame, ClaudeToolDraft, TimedWords
+from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
+from agent_comms.cli_bridges.claude_session_state import ClaudeToolDraft, TimedWords
 from agent_comms.cli_bridges.cli_protocol import HistoryBoundaryRecord, HistoryRecord, TaggedWire
 from agent_comms.cli_bridges.runtime_updates import (
     ActiveItem,

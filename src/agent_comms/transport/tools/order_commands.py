@@ -8,8 +8,6 @@ from typing import Annotated
 from pydantic import JsonValue
 
 from agent_comms.team.team_comms import TeamComms
-from agent_comms.bus_context import BusContext
-from agent_comms.bus_contracts import TeamBusContext
 from agent_comms.installer.build_identity import InstalledBuild
 from agent_comms.nominal.field_codec import FieldCodec, OrderId
 from agent_comms.planning.delivery_evidence import TodoProblems
@@ -38,6 +36,8 @@ from agent_comms.planning.orders import (
 )
 from agent_comms.planning.progress_claims import ProgressClaim
 from agent_comms.registry.thread_identity import ThreadIncarnation
+from agent_comms.transport.bus_context import BusContext
+from agent_comms.transport.bus_contracts import TeamBusContext
 from agent_comms.transport.request import tool_field
 from agent_comms.transport.tool_caller import ThreadCaller, ToolCaller
 from agent_comms.transport.tool_request import ThreadReadTool, ThreadToolRequest, WorkArea

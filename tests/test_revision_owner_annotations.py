@@ -6,7 +6,7 @@ from typing import get_args, get_origin, get_type_hints
 
 import pytest
 
-from agent_comms.history_views import HistoryViews
+from agent_comms.messaging.history_views import HistoryViews
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.messaging.published_bus import PublishedBus
@@ -20,7 +20,7 @@ from agent_comms.presentation import (
     expiry_period_changed,
     revision_source,
 )
-from agent_comms.thread_views import InboxRead, ThreadRecord, ThreadView
+from agent_comms.registry.thread_views import InboxRead, ThreadRecord, ThreadView
 from agent_comms.registry.agent_activity import ActivityAnswers
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.threads import Thread

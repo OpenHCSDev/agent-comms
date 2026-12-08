@@ -11,9 +11,14 @@ from types import SimpleNamespace
 
 import pytest
 
-import agent_comms.agent_backend as ab
+import agent_comms.execution.agent_backend as ab
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.acp import CommsAgent
+from agent_comms.execution.pi_native_backend import (
+    PI_0_85_1_EVENT_KINDS,
+    PiNativeBackend,
+    PiSessionFile,
+)
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend, CliInboxRuntime
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary, NativeArguments
@@ -29,7 +34,6 @@ from agent_comms.execution.turn_inbox import (
 from agent_comms.execution.unstarted_runtime import UnstartedRuntime
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, InputId
-from agent_comms.pi_native_backend import PI_0_85_1_EVENT_KINDS, PiNativeBackend, PiSessionFile
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.threads import (
@@ -218,7 +222,7 @@ def test_pi_event_family_matches_pi_0_85_1_when_imported_fresh():
     result = subprocess.run(
         [sys.executable, "-c", (
             "import agent_comms.execution.pi_events as p\n"
-            "from agent_comms.pi_native_backend import PiNativeBackend as B\n"
+            "from agent_comms.execution.pi_native_backend import PiNativeBackend as B\n"
             "kinds = {k for m in p.NativePiEvent.members_with(p.NativePiEvent) for k in m.known_kinds()}\n"
             "assert kinds == B.event_kinds, kinds ^ B.event_kinds\n"
         )],
@@ -263,7 +267,7 @@ def test_cli_registry_reads_do_not_load_the_pi_runtime(tmp_path):
         [sys.executable, "-c", (
             "import sys, agent_comms.cli\n"
             "import agent_comms.cli_verbs.threads\n"
-            "from agent_comms.agent_backend import AgentBackend, BackendDeclarationError, NewThreadBackend\n"
+            "from agent_comms.execution.agent_backend import AgentBackend, BackendDeclarationError, NewThreadBackend\n"
             "from agent_comms.execution.native_arguments import AntigravityProvider\n"
             "from agent_comms.registry.threads import NativeThread\n"
             "NativeThread('a', frozenset(), '/tmp').backend\n"
@@ -271,7 +275,7 @@ def test_cli_registry_reads_do_not_load_the_pi_runtime(tmp_path):
             "    'agent_comms.execution.backend',\n"
             "    'agent_comms.execution.tracked_turn',\n"
             "    'agent_comms.execution.turn_watchdog',\n"
-            "    'agent_comms.pi_native_backend',\n"
+            "    'agent_comms.execution.pi_native_backend',\n"
             "    'agent_comms.execution.antigravity_backend',\n"
             "    'agent_comms.execution.pi_durable_backend',\n"
             "    'agent_comms.pi_payloads',\n"

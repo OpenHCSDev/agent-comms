@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from aiohttp import web
+from agent_comms.cli_bridges.claude_session_state import ClaudeSession
 from test_monitor_delivery import (
     attached_monitor,
     bridge,
@@ -17,7 +18,7 @@ from test_monitor_delivery import (
 from transcript_record_fixture import transcript_record
 
 from agent_comms.cli_bridges.claude import ClaudeBridge
-from agent_comms.cli_bridges.claude_protocol import ClaudeRecord, ClaudeSession
+from agent_comms.cli_bridges.claude_protocol import ClaudeRecord
 from agent_comms.cli_bridges.codex import CodexBridge, CodexOptions
 from agent_comms.cli_bridges.codex_protocol import ItemStream, RpcNotification
 from agent_comms.cli_bridges.delivery_outcome import DeliveredOutcome

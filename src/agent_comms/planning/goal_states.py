@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import ClassVar
 
-from agent_comms.instruction_bytes import InstructionBytes
+from agent_comms.instructions.instruction_bytes import InstructionBytes
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Active, Complete, Terminal

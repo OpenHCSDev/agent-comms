@@ -118,7 +118,7 @@ class ServedOwnerReadRuntimeRequest(
         return await OwnedRead.serving(self.operation).owned(ctx)
 
 
-from agent_comms.agent_backend import CompactionOutcome
+from agent_comms.execution.agent_backend import CompactionOutcome
 from agent_comms.input_disposition import DeliveryOverview
 
 

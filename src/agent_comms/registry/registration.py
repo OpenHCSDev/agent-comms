@@ -10,7 +10,6 @@ from functools import cached_property
 from pathlib import Path
 from typing import Concatenate
 
-from agent_comms.bus_contracts import BusRegistry
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.input_ingress import InputRegistration
@@ -51,6 +50,7 @@ from agent_comms.registry.thread_status import (
 )
 from agent_comms.registry.thread_text import ForkedParent, SubagentRole
 from agent_comms.registry.threads import ExternalThread, NativeThread, SubagentThread, Thread
+from agent_comms.transport.bus_contracts import BusRegistry
 
 _DEFAULT_PRESENCE = ProcessThreadStatus()
 
@@ -577,6 +577,6 @@ class Registration(
         return name in self.store.read()
 
 
-from agent_comms import agent_backend
+from agent_comms.execution import agent_backend
 from agent_comms.planning import goals
 from agent_comms.registry import catalog_document

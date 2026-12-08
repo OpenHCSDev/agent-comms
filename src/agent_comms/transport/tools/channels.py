@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agent_comms.bus_context import BusContext
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.tool_caller import ToolCaller
 from agent_comms.transport.tool_request import (
     ChannelsArea,

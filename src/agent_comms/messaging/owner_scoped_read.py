@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from functools import partial
 from typing import cast
 
-from agent_comms.bus_context import BusContext
 from agent_comms.coordination.errors import StaleFence
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import UnregisteredThreadError
@@ -27,6 +26,7 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.file_observation import FileRevision
 from agent_comms.storage.private_path import ObservedPath
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.owner_connection import (
     OwnerConnection,
     OwnerIdentityChangedError,

@@ -26,13 +26,13 @@ from agent_comms.cli_bridges.antigravity_transcript import (
     AntigravityTranscript,
     RunningAntigravity,
 )
+from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame, MonitorShown
 from agent_comms_hooks.antigravity import (
     ANTIGRAVITY_HOOK_NAME,
     _fast_path as agy_hook_fast_path,
 )
 from agent_comms_hooks.hook_switch import StartVerb, StopVerb
 from agent_comms_hooks.skill import DeckReader
-from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorFrame, MonitorShown
 from agent_comms.cli_bridges.history import OfflineHistory, OnlineHistory
 from agent_comms.cli_bridges.inbox_watch_client import (
     AntigravityFollowedTranscript,

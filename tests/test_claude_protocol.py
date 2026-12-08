@@ -6,14 +6,14 @@ import pytest
 
 from agent_comms.cli_bridges.claude_protocol import (
     CLAUDE_RECORD,
-    BridgeStatus,
-    ClaudeSession,
     DataFlowIncomplete,
     DerivedFrom,
     Relocated,
     SystemRecord,
     WorktreeState,
 )
+from agent_comms.cli_bridges.claude_session_state import ClaudeSession
+from agent_comms.cli_bridges.claude_system_events import BridgeStatus
 
 
 def test_bridge_status_system_record():

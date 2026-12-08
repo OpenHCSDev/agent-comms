@@ -14,10 +14,8 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
 from agent_comms.cli_bridges.delivery_outcome import DeliveredOutcome, Outcome
-from agent_comms.bus_context import BusContext
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.delivers_input import DeliversInput
-from agent_comms.heartbeat_subjects import HeartbeatSubject, TeamHistory
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import (
@@ -59,7 +57,9 @@ from agent_comms.task_attachments.disclosure_text import (
 )
 from agent_comms.task_attachments.owner_notices import OwnerNotice
 from agent_comms.team.board_actions import BoardActionOffer
+from agent_comms.team.heartbeat_subjects import HeartbeatSubject, TeamHistory
 from agent_comms.team.standing_rules import ServicePassFailing, StandingRule
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.ui_model.message_category import HeartbeatCategory, MessageCategory
 from agent_comms.ui_model.teammate_state import AwaitingTeam, TeammateState
 from agent_comms_hooks.board import BoardEntry

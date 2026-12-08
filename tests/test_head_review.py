@@ -15,7 +15,6 @@ import pytest
 
 from agent_comms.comms import Comms
 from agent_comms.errors import TodoError
-from agent_comms.heartbeat_subjects import HeadSubject, TeamHistory, UnlandedHeadSubject
 from agent_comms.installer.build_identity import RepositoryCommit
 from agent_comms.projects.integration import IntegrationRun
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, MalformedRecord, RecordProblems
@@ -92,6 +91,7 @@ from agent_comms.task_attachments.team_pings import (
     TeamUpdateStore,
 )
 from agent_comms.team import judge, order
+from agent_comms.team.heartbeat_subjects import HeadSubject, TeamHistory, UnlandedHeadSubject
 from agent_comms.team.publication_rules import ClosedUnmergedPullRequest
 from agent_comms.team.standing_rules import (
     ChurningPullRequest,

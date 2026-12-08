@@ -12,8 +12,6 @@ from pathlib import Path
 from sqlite3 import Connection
 from typing import Annotated, ClassVar, NoReturn
 
-from agent_comms.agent_backend import RuntimeLocation, TurnPublicationRecorder
-from agent_comms.bus_contracts import BusTranscripts
 from agent_comms.coordination.database import (
     CoordinationStore,
     InvalidStore,
@@ -26,6 +24,7 @@ from agent_comms.coordination.errors import (
     TranscriptChanged,
 )
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.agent_backend import RuntimeLocation, TurnPublicationRecorder
 from agent_comms.execution.history_view import HistoryView, OwnHistory
 from agent_comms.execution.native_entries import NativeEvidenceScope
 from agent_comms.execution.native_input_owner import RegistryOwner
@@ -125,6 +124,7 @@ from agent_comms.transcript.transcript_wire import (
     TranscriptReadIdentity,
     TranscriptSourceOwner,
 )
+from agent_comms.transport.bus_contracts import BusTranscripts
 
 _LOG = logging.getLogger(__name__)
 

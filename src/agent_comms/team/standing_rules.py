@@ -14,7 +14,6 @@ from subprocess import TimeoutExpired
 from typing import ClassVar, Self, cast
 
 from agent_comms.cli_verbs.declared_verb import DeclaredVerb
-from agent_comms.bus_context import BusContext
 from agent_comms.coordination.service_passes import (
     FailingPass,
     ServicePasses,
@@ -28,12 +27,6 @@ from agent_comms.execution.turn_digests import (
     OrderEditCountRead,
     OrderEditCountReadings,
     TurnDigestRead,
-)
-from agent_comms.heartbeat_subjects import (
-    AnswerSubject,
-    HeadSubject,
-    HeartbeatSubject,
-    TeammateSubject,
 )
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.channel_targets import ThreadTarget
@@ -98,8 +91,15 @@ from agent_comms.registry.threads import Thread
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime
 from agent_comms.task_attachments.owner_notices import OrderNotice
 from agent_comms.team.board_actions import BoardActionOffer
+from agent_comms.team.heartbeat_subjects import (
+    AnswerSubject,
+    HeadSubject,
+    HeartbeatSubject,
+    TeammateSubject,
+)
 from agent_comms.team.team_service import TeamService
 from agent_comms.transcript.transcript_events import TurnDigest
+from agent_comms.transport.bus_context import BusContext
 
 
 class TeammateEvidence(ABC):

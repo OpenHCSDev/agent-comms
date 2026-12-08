@@ -111,7 +111,7 @@ runtime = LaunchRuntime.running()
 RootRuntime.require_attachable(root, runtime)
 assert RootRuntimeStore.at(root).read().prefix == runtime.prefix
 assert not any(name in sys.modules for name in (
-    'agent_comms.pi_native_backend', 'agent_comms.pi_durable_backend',
+    'agent_comms.execution.pi_native_backend', 'agent_comms.pi_durable_backend',
     'agent_comms.registry.registry_store', 'agent_comms.execution.root_host_store',
 ))
 """

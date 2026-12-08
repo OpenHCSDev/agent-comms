@@ -15,8 +15,8 @@ from agent_comms.acp_extension import (
     CompactRequest,
     encode_request,
 )
-from agent_comms.agent_backend import PlacedCompaction
 from agent_comms.comms import wire
+from agent_comms.execution.agent_backend import PlacedCompaction
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.pi_counts import PiCount

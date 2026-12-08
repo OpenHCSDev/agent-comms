@@ -15,6 +15,7 @@ message also fail the turn, carrying ``errorMessage`` and typed diagnostics.
 
 from __future__ import annotations
 
+from agent_comms.execution.agent_backend import NO_INPUT_START_LISTENER, InputStartListener
 from agent_comms.execution.failure_source import UnrecordedFailureSource
 from agent_comms.execution.runtime_observations import ContextInfo
 from agent_comms.execution.stats_callbacks import WatchdogSessionRead
@@ -40,7 +41,6 @@ from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms import agent_events as events
-from agent_comms.agent_backend import NO_INPUT_START_LISTENER, InputStartListener
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution import pi_commands as commands
 from agent_comms.execution import pi_events as pi

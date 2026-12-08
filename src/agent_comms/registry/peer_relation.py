@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agent_comms.peer_relevance import PeerRelevance
+from agent_comms.registry.peer_relevance import PeerRelevance
 from agent_comms.registry.thread_identity import ThreadIncarnation
 
 

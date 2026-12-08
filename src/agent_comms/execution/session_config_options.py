@@ -15,16 +15,16 @@ from acp.schema import (
     SetSessionConfigOptionResponse,
 )
 
-from agent_comms.agent_backend import ThreadSettingApplier
 from agent_comms.comms import Comms
-from agent_comms.config_option import (
-    CatalogConfigOption,
-    InvalidConfigChoice,
-)
 from agent_comms.config_options import ConfigOptions, ConfigurationChanges
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import IdentityConflict, Refused
+from agent_comms.execution.agent_backend import ThreadSettingApplier
 from agent_comms.execution.async_retirement import join_retirement
+from agent_comms.execution.config_option import (
+    CatalogConfigOption,
+    InvalidConfigChoice,
+)
 from agent_comms.execution.controller import SessionUpdateSink
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.owner_protocol import IncompatibleOwner

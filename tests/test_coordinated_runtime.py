@@ -11,11 +11,11 @@ import pytest
 
 from agent_comms.comms import wire
 from agent_comms.context_segments.wake import MessageDelivery, SelectedWakeSegment
-from agent_comms.coordinated_runtime import SelectedExecution, SessionSetupFailed
 from agent_comms.coordination.cohort import sealed_cohort_assignments
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import IdentityConflict, PublicationActivationBlocked
+from agent_comms.execution.coordinated_runtime import SelectedExecution, SessionSetupFailed
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput, NativeRuntimeTable

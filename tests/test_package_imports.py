@@ -15,7 +15,7 @@ import importlib, json, sys
 sys.path.insert(0, {str(source)!r})
 importlib.import_module({entrypoint!r})
 from agent_comms.registry.threads import Thread
-from agent_comms.agent_backend import AgentBackend, NewThreadBackend
+from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend
 print(json.dumps({{
     'catalog_loaded': 'agent_comms.transport.served_tools.served' in sys.modules,
     'sealed': AgentBackend._sealed,

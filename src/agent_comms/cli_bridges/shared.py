@@ -34,7 +34,6 @@ from typing import (
 
 from pydantic import Field, InstanceOf, PlainSerializer, PlainValidator, model_validator
 
-from agent_comms.agent_runtime import ExternalRuntime
 from agent_comms.cli_bridges.bridge_pause import SessionBridge
 from agent_comms.cli_bridges.cli_arguments import CliArguments
 from agent_comms.cli_bridges.cli_protocol import CoreError, TaggedWire
@@ -96,6 +95,7 @@ from agent_comms.coordination.errors import (
 )
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
+from agent_comms.execution.agent_runtime import ExternalRuntime
 from agent_comms.execution.child_process import OutlivesLauncherLifetime, Platform, SpawnedProcess
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.delivers_input import DeliversInput

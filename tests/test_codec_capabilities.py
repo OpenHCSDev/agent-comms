@@ -6,7 +6,8 @@ from typing import Annotated
 import pytest
 from pydantic import TypeAdapter
 
-from agent_comms.cli_bridges.claude_protocol import AssistantBlock, ResultPart, UserBlock
+from agent_comms.cli_bridges.claude_protocol import ResultPart, UserBlock
+from agent_comms.cli_bridges.claude_session_state import AssistantBlock
 from agent_comms.cli_bridges.cli_protocol import TextWire
 from agent_comms.cli_bridges.codex_protocol import UserInput
 from agent_comms.cli_bridges.opencode_parts import Part

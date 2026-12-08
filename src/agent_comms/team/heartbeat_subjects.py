@@ -12,7 +12,6 @@ from functools import cached_property
 from types import MappingProxyType
 from typing import Mapping, Self
 
-from agent_comms.bus_context import BusContext
 from agent_comms.coordination.service_passes import ServicePasses, ServicePassStore
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import MessageId
@@ -25,6 +24,7 @@ from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime, UnrecordedEventTime
 from agent_comms.team.team_service import TeamService
+from agent_comms.transport.bus_context import BusContext
 
 
 @dataclass(frozen=True)

@@ -47,6 +47,7 @@ from agent_comms.execution.acp_failure import (
     InputFailedUpdate,
     RequestFailedUpdate,
 )
+from agent_comms.execution.pi_native_backend import PiNativeBackend
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.context_reading import UnmeasuredContext
 from agent_comms.execution.native_output import AssistantOutput, NativeRecordLocation
@@ -80,7 +81,6 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.planning.goal_presentation import IdleGoalExecution
 from agent_comms.planning.goals import NoGoal
-from agent_comms.pi_native_backend import PiNativeBackend
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_connection import CliConnection, NativeConnection
 from agent_comms.registry.thread_model import CliInboxThreadModel, DeclaredModel, HarnessThreadModel

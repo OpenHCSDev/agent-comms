@@ -10,7 +10,6 @@ import threading
 from dataclasses import dataclass
 from typing import Annotated, Type
 
-from agent_comms.bus_context import BusContext
 from agent_comms.coordination.tables.refusals import SendRefusal
 from agent_comms.messaging.channel_targets import CommandTarget, NamedTarget
 from agent_comms.messaging.message_files import SendsFiles
@@ -20,6 +19,7 @@ from agent_comms.messaging.published_message import MessagePublished
 from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment
 from agent_comms.nominal.field_codec import WireChoices, WireName
 from agent_comms.projects.change_report import NoChangeReport, ReportEvidence
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.native_tools import CommunicationCall
 from agent_comms.transport.request import tool_field
 from agent_comms.transport.tool_caller import ThreadCaller

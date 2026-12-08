@@ -24,7 +24,7 @@ class AlwaysListed(RelevanceCapability):
     """The peer is in the peer list whatever its name and however many threads exist."""
 
 
-class PeerGoalProjection:
+class GoalProjection:
     """Hidden goals are the default; GoalShown supplies the one differing behavior."""
 
     @classmethod
@@ -32,7 +32,7 @@ class PeerGoalProjection:
         return hidden()
 
 
-class GoalShown(RelevanceCapability, PeerGoalProjection):
+class GoalShown(RelevanceCapability, GoalProjection):
     """The peer list says what the peer is working on now."""
 
     @classmethod
@@ -48,7 +48,7 @@ class Informed(RelevanceCapability):
     """The thread is told when the peer's goal changes."""
 
 
-class PeerRelevance(DeclaredFamily, PeerGoalProjection, affix="Relevance"):
+class PeerRelevance(DeclaredFamily, GoalProjection, affix="Relevance"):
     """How much one thread matters to another.
 
     A member guarantees everything the members it derives from guarantee, so

@@ -12,10 +12,12 @@ from typing import BinaryIO, ClassVar, Literal, Self
 
 from pydantic import Field
 
+from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
 from agent_comms.cli_bridges.claude_protocol import (
     CLAUDE_RECORD,
-    ClaudeMonitorFrame,
     ClaudeRecord,
+)
+from agent_comms.cli_bridges.claude_session_state import (
     ClaudeSession,
     ReportedVersion,
     SubagentProgress,

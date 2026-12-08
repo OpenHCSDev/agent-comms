@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.cli_runtime import CliInvocation
 from agent_comms.cli_bridges.cli_protocol import CoreError, WatchLine
 from agent_comms.cli_bridges.wire_models import WireModel
+from agent_comms.cli_support.cli_runtime import CliInvocation
 from agent_comms.comms import wire
 from agent_comms.coordination.attempt_recovery import RecoveryMonitorCapability, VerifiedOwnerLoss
 from agent_comms.coordination.coordinator import Coordination

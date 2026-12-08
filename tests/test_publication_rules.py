@@ -8,7 +8,6 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agent_comms.heartbeat_subjects import TeamHistory
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.order_words import VerdictReason
 from agent_comms.planning.orders import (
@@ -30,6 +29,7 @@ from agent_comms.projects.work_branches import (
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.task_attachments.team_pings import RulePing
 from agent_comms.team import judge
+from agent_comms.team.heartbeat_subjects import TeamHistory
 from agent_comms.team.publication_rules import (
     ClosedPullRequestScanPending,
     ClosedUnmergedPullRequest,

@@ -12,7 +12,7 @@ class InstructionBytes:
 
     @classmethod
     def read(cls, name: str) -> Self:
-        path = Path(__file__).with_name("instructions") / name
+        path = Path(__file__).with_name(name)
         return cls(path, path.read_bytes())
 
     @property

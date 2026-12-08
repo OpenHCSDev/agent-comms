@@ -16,7 +16,6 @@ from agent_comms.cli_bridges.harness_delivery_states import (
     ReadReceiptChoice,
 )
 from agent_comms.cli_bridges.history import RemoteWatchHistory
-from agent_comms.bus_context import BusContext
 from agent_comms.input_attempt import UnresolvedInputReference
 from agent_comms.messaging.agent_inbox import InboxWait, NoWait, TakenInputPosition, TakenInputStart
 from agent_comms.messaging.channel_targets import CommandTarget
@@ -27,6 +26,7 @@ from agent_comms.messaging.messages import Message
 from agent_comms.nominal.compact_text import compact_format
 from agent_comms.nominal.field_codec import GoalId, NullMember, WireOmitDefault
 from agent_comms.planning.goal_wait_recovery import NoStandbyReview, StandbyReview
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.request import tool_field
 from agent_comms.transport.tool_caller import ThreadCaller, ToolCaller
 from agent_comms.transport.tool_request import (

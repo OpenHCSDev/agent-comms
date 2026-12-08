@@ -10,7 +10,7 @@ import pytest
 from metaclass_registry import DuplicateRegistryKeyError
 
 from agent_comms.cli_bridges import tool_calls
-from agent_comms.cli_bridges.claude_protocol import ToolUse
+from agent_comms.cli_bridges.claude_session_state import ToolUse
 from agent_comms.cli_bridges.opencode import LoopbackListener
 from agent_comms.cli_bridges.opencode_parts import AssistantMessage, ToolPart
 from agent_comms.cli_bridges.tool_calls import CliToolArguments, ToolCall
