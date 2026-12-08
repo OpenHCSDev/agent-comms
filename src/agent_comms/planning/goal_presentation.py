@@ -168,9 +168,6 @@ class GoalPublicationSnapshot(ABC):
     @abstractmethod
     def changed_by(self, current: GoalSnapshot) -> bool: ...
 
-    @abstractmethod
-    def standby(self) -> bool: ...
-
 
 class UnpublishedGoalSnapshot(NullMember, GoalPublicationSnapshot):
     def goal_changed(self, goal: GoalDeclaration) -> bool:
@@ -178,9 +175,6 @@ class UnpublishedGoalSnapshot(NullMember, GoalPublicationSnapshot):
 
     def changed_by(self, current: GoalSnapshot) -> bool:
         return True
-
-    def standby(self) -> bool:
-        return False
 
 
 @dataclass(frozen=True)
@@ -193,9 +187,6 @@ class GoalSnapshot(GoalPublicationSnapshot, GoalExecutionSnapshot):
 
     def changed_by(self, current: GoalSnapshot) -> bool:
         return self != current
-
-    def standby(self) -> bool:
-        return self.execution.standby()
 
     @classmethod
     def from_snapshot(cls, snapshot: GoalSnapshot, *extra: object) -> Self:

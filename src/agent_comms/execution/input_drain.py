@@ -1001,15 +1001,11 @@ class InputObservation(BusSessionsRuntime, ABC):
             async with drain_failures(self.comms, thread, entry.owner_identity):
                 attachment = self.state(session_id).owned().identifier
                 await self.sessions.config.apply_stored_settings(attachment)
-                await self.state(session_id).inbox.drain(self, session_id)
-                if self.effects.turns.goals.in_standby(attachment):
+                if entry.thread.goal.active():
                     await Coordination.run_worker(partial(
-                        self.comms.goals.recover_replied_goal_wait, session_id,
+                        self.comms.goals.recover_goal_wait, thread,
                     ))
-                    if self.effects.turns.goals.in_standby(attachment):
-                        await Coordination.run_worker(partial(
-                            self.comms.goals.recover_closed_goal_wait, session_id,
-                        ))
+                await self.state(session_id).inbox.drain(self, session_id)
                 await self.effects.turns.project_resume_check(session_id, self).schedule()
                 await self.effects.turns.goals.schedule_goal(attachment)
                 current = await Coordination.run_worker(partial(self.comms.registry.require, thread))

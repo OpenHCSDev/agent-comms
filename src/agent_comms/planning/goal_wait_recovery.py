@@ -199,6 +199,16 @@ class GoalWaitRecovery:
         goal = self.registry.require(name).goal
         return self.waits.resolve(goal)
 
+    def recover_goal_wait(self, name: str) -> tuple[str, ...]:
+        """Release a standby wait when a declared target replied or the wait group closed."""
+        try:
+            wait = self.goal_wait(name)
+        except UnregisteredThreadError:
+            return ()
+        if wait.allows_routed_input():
+            return ()
+        return self.recover_replied_goal_wait(name) or self.recover_closed_goal_wait(name)
+
     def recover_replied_goal_wait(self, name: str) -> tuple[str, ...]:
         """Release a standby whose declared target sent a qualifying direct reply."""
         try:

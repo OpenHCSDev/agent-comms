@@ -60,9 +60,6 @@ class GoalSessionPublication:
     snapshot: GoalPublicationSnapshot = field(default_factory=UnpublishedGoalSnapshot)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
-    def in_standby(self) -> bool:
-        return self.snapshot.standby()
-
 
 @dataclass(frozen=True)
 class GoalPublicationRequest:
@@ -236,9 +233,6 @@ class GoalScheduler:
         await self.schedule_goal(session_id)
         await self.sync_goal_execution(session_id)
         return resumed
-
-    def in_standby(self, session_id: AcpSessionId) -> bool:
-        return self.publication(session_id).in_standby()
 
     async def sync_goal_execution(
         self, session_id: AcpSessionId, request: GoalRefresh = GoalRefresh(),
