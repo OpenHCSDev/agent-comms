@@ -61,7 +61,7 @@ from agent_comms.messaging.message_files import (
     MessageFilesRead,
     SendsFiles,
 )
-from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.message_reference import NamedMessageReference
 from agent_comms.messaging.message_search_wire import MessageSearchResult
 from agent_comms.messaging.message_page import NEWEST_PAGE, MessagePage, PageBounds
 from agent_comms.messaging.page_traversal import LatestSequence
@@ -778,7 +778,9 @@ class CommsMessageFilesTool(MessageFileRead, OptionalRead[MessageFilesRead]):
         "List the files these messages carry: name, MIME type, size and SHA-256 for each. "
         "Every message must be in the conversation you may read.")
     messages: Annotated[
-        tuple[MessageReference, ...], *tool_field("The messages whose files to list")]
+        tuple[NamedMessageReference, ...],
+        *tool_field("The messages (seq-message_id) whose files to list"),
+    ]
 
     def absent(self) -> MessageFilesRead:
         return MessageFilesRead(files=())
@@ -792,7 +794,10 @@ class CommsMessageFileTool(MessageFileRead, ReadRequest[MessageFileContent]):
     description = (
         "Read one file a message carries, with its bytes as base64. The message must be in "
         "the conversation you may read.")
-    message: Annotated[MessageReference, *tool_field("The message that carries the file")]
+    message: Annotated[
+        NamedMessageReference,
+        *tool_field("The message (seq-message_id) that carries the file"),
+    ]
     position: Annotated[int, *tool_field("The file's position among the message's files, from 0")]
 
 

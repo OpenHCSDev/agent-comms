@@ -126,7 +126,7 @@ def test_delivered_frame_names_each_file_with_the_read_that_returns_it(tmp_path:
     payload = json.loads(expected.split("comms_message_file ", 1)[1])
     assert payload == {
         "conversation": initial.message.exact_reply_target,
-        "message": {"seq": initial.message.seq, "message_id": str(initial.message.message_id)},
+        "message": initial.message.reference.name,
         "position": 0,
     }
     unrelated = TurnContext.render_segments(SelectedWakeSegment.capture(

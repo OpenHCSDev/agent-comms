@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import Annotated, TYPE_CHECKING
 
 from agent_comms.messaging.page_traversal import LiveCursor, NewestCursor, PageCursor, PageTraversal
 from agent_comms.messaging.projection_source import ProducedRow, ProjectionSource
@@ -12,8 +12,11 @@ from agent_comms.nominal.class_fact import ClassFact
 from agent_comms.nominal.compact_text import CompactText
 from agent_comms.nominal.field_codec import (
     FieldCodec,
+    FieldRepresentation,
+    JsonValue,
     MalformedRecord,
     MessageId,
+    MessageIdText,
     NullMember,
     RecordMember,
     SingleFieldValue,
@@ -49,10 +52,35 @@ class MessageReference(CompactText, TypedRow, ProjectionSource):
     @classmethod
     def named(cls, name: str) -> MessageReference:
         """The reference a name reads back as; anything else is a malformed name."""
-        seq, _, identity = name.partition("-")
-        if not seq.isdecimal():
-            raise MalformedRecord(f"A message name starts with its bus position: {name!r}")
+        seq, sep, identity = name.partition("-")
+        if not sep or not seq.isdecimal():
+            raise MalformedRecord(f"A message reference has the form seq-message_id: {name!r}")
         return cls(int(seq), FieldCodec.decode(MessageId, identity))
+
+
+class MessageReferenceName(FieldRepresentation[MessageReference]):
+    """The tool-boundary codec for a `MessageReference`: encodes and decodes the displayed
+    ``seq-message_id`` spelling (`MessageReference.name`) so the spelling the bus shows in
+    headers, awareness pointers, and reply hints is the exact spelling every tool accepts."""
+
+    @classmethod
+    def encode(cls, value: MessageReference) -> str:
+        return value.name
+
+    @classmethod
+    def decode(cls, value: object) -> MessageReference:
+        if not isinstance(value, str):
+            raise MalformedRecord(
+                f"A message reference must be a 'seq-message_id' string: {value!r}"
+            )
+        return MessageReference.named(value)
+
+    @classmethod
+    def schema(cls) -> dict[str, JsonValue]:
+        return {"type": "string", "pattern": rf"^[0-9]+-[0-9a-f]{{{MessageIdText.digits}}}$"}
+
+
+NamedMessageReference = Annotated[MessageReference, MessageReferenceName]
 
 
 class InboxStart(SubclassUnion, affix="Start"):

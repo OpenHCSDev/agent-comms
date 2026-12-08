@@ -215,7 +215,7 @@ class TestToolCatalog:
             comms.registry.declare(NativeThread(
                 name=name, tags=frozenset({"team"}), worktree=Checkout(Path('/wt'))))
         sent = comms.messaging.send("sender", "#team", "count me once").message
-        reference = {"seq": sent.seq, "message_id": str(sent.message_id)}
+        reference = sent.reference.name
 
         first = invoke_tool(comms, "comms_message_outcomes", {"reference": reference, "limit": 2},
                             caller=ThreadCaller("sender"))
@@ -236,7 +236,7 @@ class TestToolCatalog:
         comms.registry.declare(NativeThread(name='sender', tags=frozenset({"solo"}), worktree=Checkout(Path('/wt'))))
         sent = comms.messaging.send("sender", "#solo", "nobody else here").message
         read = invoke_tool(comms, "comms_message_outcomes",
-                           {"reference": {"seq": sent.seq, "message_id": str(sent.message_id)}},
+                           {"reference": sent.reference.name},
                            caller=ThreadCaller("sender"))
         assert read["message"]["seq"] == sent.seq
         assert read["outcomes"] == [] and read["remaining"] == 0
@@ -248,7 +248,7 @@ class TestToolCatalog:
                 name=name, tags=frozenset({"team"}), worktree=Checkout(Path('/wt'))))
         comms.registry.declare(NativeThread(name='outsider', tags=frozenset(), worktree=Checkout(Path('/wt'))))
         sent = comms.messaging.send("sender", "#team", "who sees what").message
-        reference = {"seq": sent.seq, "message_id": str(sent.message_id)}
+        reference = sent.reference.name
 
         own = invoke_tool(comms, "comms_message_outcomes", {"reference": reference},
                           caller=ThreadCaller("alice"))

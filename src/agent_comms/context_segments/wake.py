@@ -26,6 +26,7 @@ from agent_comms.execution.turn_context import (
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_files import MessageFile
 from agent_comms.messaging.message_notification import SentMessageOutcome
+from agent_comms.messaging.message_reference import MessageReferenceName
 from agent_comms.messaging.task_callbacks import DeliveredContext
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.threads import Thread
@@ -154,7 +155,7 @@ class DeliveredMessageSegment(WireSources, InstructionSegment):
                 }, ensure_ascii=True,
             ),
             reply_to=message.exact_reply_target,
-            answers=FieldCodec.compact([FieldCodec.encode(message.reference)], ensure_ascii=True),
+            answers=FieldCodec.compact([MessageReferenceName.encode(message.reference)], ensure_ascii=True),
         )
 
 
