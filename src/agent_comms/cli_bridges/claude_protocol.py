@@ -1813,6 +1813,10 @@ class ApiRequestResumed(MetadataRecord, declared_name='api-request-resumed'):
     """A resumed request record written by Claude Code 2.1.333+."""
 
 
+class ApiRequestRoute(MetadataRecord, declared_name='api-request-route'):
+    """The model routing record written by cloud Claude Code sessions."""
+
+
 class AgentSetting(MetadataRecord, declared_name='agent-setting'):
     """The agent setting recorded on the session."""
 
