@@ -151,6 +151,14 @@ class ThreadStatus(
     def paused_since(self, last_seen: float) -> tuple[float, ...]:
         return ()
 
+    def seen_at(self, previous: ThreadStatus, recorded: float, now: float) -> float:
+        """Timestamp to record on registration; a continuing pause keeps its start time."""
+        return now
+
+    def continues_pause(self, recorded: float, now: float) -> float:
+        """A non-paused prior status starts a fresh pause clock."""
+        return now
+
     def claimed_readers(self, name: str) -> tuple[str, ...]:
         """The inbox this status claims a reader is taking right now. Every other status
         already says it is not reading, so its inbox is never read to check."""
@@ -478,11 +486,25 @@ class ConnectedThreadStatus(DeclaredReaderPresence, RunningThreadStatus):
         return (name,)
 
 
+class PausedPresence(ThreadStatus, declared_name=None):
+    """A CLI bridge with no confirmed Monitor; last_seen records when the pause began."""
+
+    def paused_since(self, last_seen: float) -> tuple[float, ...]:
+        return (last_seen,)
+
+    def seen_at(self, previous: ThreadStatus, recorded: float, now: float) -> float:
+        return previous.continues_pause(recorded, now)
+
+    def continues_pause(self, recorded: float, now: float) -> float:
+        return recorded
+
+
 class PausedBridgeThreadStatus(
     LiveAnsweringThreadStatus,
     SelfRenaming,
     DeclaredReaderPresence,
     AlwaysListed,
+    PausedPresence,
     StoppedPresence,
 ):
     """A live session bridge waiting for a Monitor to confirm its probe."""
@@ -490,11 +512,8 @@ class PausedBridgeThreadStatus(
     def registered(self, thread: PresenceThread, last_seen: float) -> ThreadStatus:
         return self if thread.process_identity.alive() else NoBridgeThreadStatus()
 
-    def paused_since(self, last_seen: float) -> tuple[float, ...]:
-        return (last_seen,)
 
-
-class NoBridgeThreadStatus(SelfRenaming, CliInboxPresence, StoppedPresence):
+class NoBridgeThreadStatus(SelfRenaming, CliInboxPresence, PausedPresence, StoppedPresence):
     """A CLI inbox with no bridge attached; its messages wait unread.
 
     Disconnected is its own visibility flag, separate from stopped: a stopped thread
@@ -502,9 +521,6 @@ class NoBridgeThreadStatus(SelfRenaming, CliInboxPresence, StoppedPresence):
 
     def in_view(self, visibility: RosterVisibility) -> bool:
         return visibility.disconnected
-
-    def paused_since(self, last_seen: float) -> tuple[float, ...]:
-        return (last_seen,)
 
     def presentation(
         self, title: str, activity: ObservedActivity,
