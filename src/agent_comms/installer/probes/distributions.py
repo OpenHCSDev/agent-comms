@@ -6,10 +6,10 @@ from importlib.metadata import Distribution, distributions
 
 from packaging.utils import canonicalize_name
 
-from agent_comms.installer.interpreter_operation import RuntimeProbe, TargetProbe
+from agent_comms.installer.interpreter_operation import TargetProbe
 
 
-class DistributionProbe(TargetProbe):
+class DistributionProbe[Answer](TargetProbe[Answer], declared_name=None):
     """The selected interpreter's distribution inventory, rejecting duplicate identities."""
 
     @staticmethod
@@ -23,6 +23,6 @@ class DistributionProbe(TargetProbe):
         return selected
 
 
-class DistributionVersionsProbe(DistributionProbe, RuntimeProbe[dict[str, str]]):
+class DistributionVersionsProbe(DistributionProbe[dict[str, str]]):
     def run(self) -> dict[str, str]:
         return {name: dist.version for name, dist in self.distributions().items()}

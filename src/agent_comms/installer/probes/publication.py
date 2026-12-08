@@ -15,7 +15,7 @@ class PublicationProbe(RuntimeProbe[None]):
         RuntimePublication.installed().publish_links()
 
 
-class SelectedRouteProbe(TargetProbe, RuntimeProbe[RouteFileSelection]):
+class SelectedRouteProbe(TargetProbe[RouteFileSelection]):
     """The staged runtime reads the published route before source changes."""
 
     def run(self) -> RouteFileSelection:

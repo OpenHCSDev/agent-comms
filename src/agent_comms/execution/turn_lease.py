@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from functools import cached_property
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Self
 
 from pydantic import JsonValue
 
@@ -515,13 +515,13 @@ class TurnRecord(LifecycleCapability, SubclassUnion, affix=""):
     def observed_turn(self, identity: TurnIdentity, claim_scope: int) -> ObservedTurn: ...
 
 
-@dataclass(frozen=True)
-class NoTurnRecord(NullMember, TurnRecord):
+class InactiveTurnRecord(TurnRecord, declared_name=None):
+    """A turn record with no live turn: bound to itself, reading NoTurn, holding no lease."""
 
     def bound_to(
         self, registry_path: Path, identity: TurnIdentity, *,
         registry_type: type[TurnRegistry[StoredTurnRecord, TurnDeclaration]],
-    ) -> NoTurnRecord:
+    ) -> Self:
         return self
 
     def read(self) -> NoTurn:
@@ -535,24 +535,18 @@ class NoTurnRecord(NullMember, TurnRecord):
         return NoTurnLease()
 
 
+@dataclass(frozen=True)
+class NoTurnRecord(NullMember, InactiveTurnRecord):
+
     def observed_turn(self, identity: TurnIdentity, claim_scope: int) -> NoObservedTurn:
         return NoObservedTurn()
 
 
 @dataclass(frozen=True)
-class FinishedTurn(RecordMember, TurnRecord):
+class FinishedTurn(RecordMember, InactiveTurnRecord):
     """No live turn; the last one finished with this ID."""
 
     turn_id: TurnId
-
-    def bound_to(
-        self, registry_path: Path, identity: TurnIdentity, *,
-        registry_type: type[TurnRegistry[StoredTurnRecord, TurnDeclaration]],
-    ) -> FinishedTurn:
-        return self
-
-    def read(self) -> NoTurn:
-        return NoTurn()
 
     def state(self) -> TurnState:
         return TurnState(finished=self)
@@ -560,17 +554,9 @@ class FinishedTurn(RecordMember, TurnRecord):
     def names(self, turn_id: TurnId) -> bool:
         return self.turn_id == turn_id
 
-    def without_claim(self) -> None:
-        pass
-
-    def lease(self, incarnation: ThreadIncarnation, process: ProcessState,
-              generation: int) -> NoTurnLease:
-        return NoTurnLease()
-
     def require_generation(self, generation: int) -> None:
         if generation == 0:
             raise ValueError("Finished turn requires a prior turn generation.")
-
 
     def observed_turn(self, identity: TurnIdentity, claim_scope: int) -> TurnFence:
         return TurnFence(identity, self.turn_id, claim_scope)

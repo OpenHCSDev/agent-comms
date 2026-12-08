@@ -44,7 +44,7 @@ class ReplyWindow(DeclaredFamily, affix="Replies"):
     def observed(self, events: tuple[TranscriptEvent, ...]) -> ReplyWindow:
         window = self
         for event in events:
-            window = event.reply_window(window, window.answering)
+            window = event.reply_window(window)
         return window
 
     def finished(self) -> ReplyWindow:

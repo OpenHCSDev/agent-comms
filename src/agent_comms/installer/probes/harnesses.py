@@ -13,7 +13,7 @@ from agent_comms.comms import (
     client_wire,
 )
 from agent_comms.installer.harness_install import Harness
-from agent_comms.installer.interpreter_operation import RuntimeProbe, TargetProbe
+from agent_comms.installer.interpreter_operation import TargetProbe
 from agent_comms.nominal.field_codec import AbsolutePathText, Argument, PathText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import TeamProject
@@ -82,7 +82,7 @@ class HarnessInstallation:
 
 
 @dataclass(frozen=True)
-class HarnessesProbe(TargetProbe, RuntimeProbe[InstallResult]):
+class HarnessesProbe(TargetProbe[InstallResult]):
     root: Annotated[Path, PathText]
     install: HarnessInstallation
 

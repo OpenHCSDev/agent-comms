@@ -107,9 +107,9 @@ class NativeColumn(DeclaredFamily, JsonShapeFamily, JsonShapeMember, affix="Nati
         """A recorded context anchor requires the whole recorded group."""
         return row.recorded_reference()
 
-    @abstractmethod
     def holds(self, value: object) -> bool:
         """This column records exactly ``value``."""
+        return self.value == value
 
 
 @dataclass(frozen=True)
@@ -130,16 +130,10 @@ class UnrecordedNativeColumn(NativeColumn):
 class TextNativeColumn(NativeColumn):
     value: str
 
-    def holds(self, value: object) -> bool:
-        return self.value == value
-
 
 @dataclass(frozen=True)
 class NumberNativeColumn(NativeColumn):
     value: int
-
-    def holds(self, value: object) -> bool:
-        return self.value == value
 
 
 class NativeInputExecution(DeclaredFamily, affix="NativeExecution"):

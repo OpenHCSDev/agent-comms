@@ -334,12 +334,6 @@ class PublishingToolRequest[Caller: ToolCaller = ToolCaller, Result: ToolResult 
     returns once, here in its base list; a remote caller decodes the reply into it."""
 
 
-class LiveOwnerTool:
-    """A tool whose reply needs a launched native owner or a running restart watcher."""
-
-    __slots__ = ()
-
-
 class ReadTool[Result: ToolResult = ToolResult](
     ReadWork, ServedToolDiscovery, ReadRequest[Result], declared_name=None,
 ):
@@ -390,6 +384,12 @@ class ThreadContextAction[Caller: ToolCaller = ToolCaller](
 ):
     """A tool the UI offers as an action in a thread's context menu, listed in its declared
     order with the arguments the selected thread binds."""
+
+
+class LiveOwnerTool(ThreadContextAction, declared_name=None):
+    """A tool whose reply needs a launched native owner or a running restart watcher."""
+
+    __slots__ = ()
 
     context: ClassVar[str] = "thread"
     action_label: ClassVar[str]

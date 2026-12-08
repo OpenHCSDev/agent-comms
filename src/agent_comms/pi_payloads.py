@@ -798,20 +798,20 @@ class ThinkingDelta(ContentDelta, declared_name="thinking_delta"):
         return (events.Thinking(text=self.delta),) if self.delta else ()
 
 
-class ToolDelta:
+class ToolDelta(PiDelta, declared_name=None):
     progress = True
     response_progress = True
 
 
-class ToolcallStartDelta(ToolDelta, PiDelta, declared_name="toolcall_start"):
+class ToolcallStartDelta(ToolDelta, declared_name="toolcall_start"):
     pass
 
 
-class ToolcallDelta(ToolDelta, PiDelta, declared_name="toolcall_delta"):
+class ToolcallDelta(ToolDelta, declared_name="toolcall_delta"):
     pass
 
 
-class ToolcallEndDelta(ToolDelta, PiDelta, declared_name="toolcall_end"):
+class ToolcallEndDelta(ToolDelta, declared_name="toolcall_end"):
     pass
 
 

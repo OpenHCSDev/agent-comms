@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.installer.build_artifact import BuildArtifact
-from agent_comms.installer.interpreter_operation import RuntimeProbe, TargetProbe
+from agent_comms.installer.interpreter_operation import TargetProbe
 
 
 class InterpreterBuild(BaseModel):
@@ -51,7 +51,7 @@ class RecordedInterpreterBuild(InterpreterBuild):
         return self
 
 
-class InterpreterBuildProbe(TargetProbe, RuntimeProbe[RecordedInterpreterBuild]):
+class InterpreterBuildProbe(TargetProbe[RecordedInterpreterBuild]):
     def run(self) -> RecordedInterpreterBuild:
         abi = sysconfig.get_config_var("SOABI")
         if not isinstance(abi, str) or not abi:

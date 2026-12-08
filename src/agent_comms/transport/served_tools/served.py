@@ -1316,7 +1316,7 @@ class ServedCommsCancelRestartTool(HostArea, NativeToolRequest, CommsCancelResta
 
 
 class ServedCommsForkTool(
-    ThreadsArea, LiveOwnerTool, ForkableThreadCommand, ThreadContextAction, CommsForkTool
+    ThreadsArea, LiveOwnerTool, ForkableThreadCommand, CommsForkTool
 ):
     """Serving CommsForkTool."""
 
@@ -1372,7 +1372,7 @@ class ServedCommsNativeThreadTool(
 
 
 class ServedCommsStartTool(
-    ThreadsArea, LiveOwnerTool, NativeOwnerCommand, StartOwnerControl, ThreadContextAction, CommsStartTool
+    ThreadsArea, LiveOwnerTool, NativeOwnerCommand, StartOwnerControl, CommsStartTool
 ):
     """Serving CommsStartTool."""
 
@@ -1387,7 +1387,6 @@ class ServedCommsQueueRestartTool(
     LiveOwnerTool,
     NativeOwnerCommand,
     OwnerLifecycleControl,
-    ThreadContextAction,
     CommsQueueRestartTool,
 ):
     """Serving CommsQueueRestartTool."""

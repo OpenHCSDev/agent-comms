@@ -77,8 +77,8 @@ class BackendDeliveryFailure(DeliveryFailure):
 class ProviderRetryResult(SubclassUnion, affix=""):
     """One decoded native retry end, retained by the turn output and its outcome."""
 
-    @abstractmethod
-    def refine_failure(self, failure: TurnFailure) -> TurnFailure: ...
+    def refine_failure(self, failure: TurnFailure) -> TurnFailure:
+        return failure
 
     @property
     @abstractmethod
@@ -104,9 +104,6 @@ class CountedRetry(RecordMember, ProviderRetryResult):
 class RecoveredRetry(CountedRetry):
     success: Literal[True] = True
 
-    def refine_failure(self, failure: TurnFailure) -> TurnFailure:
-        return failure
-
     @property
     def summary(self) -> str:
         return f"{self.retries} Recovery completed."
@@ -128,9 +125,6 @@ class ExhaustedRetry(CountedRetry):
 @dataclass(frozen=True, slots=True)
 class NoRetry(NullMember, ProviderRetryResult):
     """Pi reported no retry for this request."""
-
-    def refine_failure(self, failure: TurnFailure) -> TurnFailure:
-        return failure
 
     @property
     def summary(self) -> str:

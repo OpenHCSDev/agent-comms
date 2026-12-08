@@ -17,35 +17,35 @@ class RestartRefusal(RelationViolationError, DeclaredFamily, affix="Refusal"):
     def queue_state(self): ...
 
 
-class WaitForIdle:
+class WaitForIdle(RestartRefusal, declared_name=None):
     def queue_state(self):
         from agent_comms.execution.restart_queue import PendingRestart
 
         return PendingRestart()
 
 
-class ChangedSelection:
+class ChangedSelection(RestartRefusal, declared_name=None):
     def queue_state(self):
         from agent_comms.execution.restart_queue import StaleRestart
 
         return StaleRestart(reason=str(self))
 
 
-class OwnerMaintenancePendingRefusal(WaitForIdle, RestartRefusal):
+class OwnerMaintenancePendingRefusal(WaitForIdle):
     message = "Maintenance is holding new owner restarts."
 
 
-class OwnerBusyRefusal(WaitForIdle, RestartRefusal):
+class OwnerBusyRefusal(WaitForIdle):
     message = "Wait until the owner is idle before restart."
 
 
-class OwnerChangedBeforeFenceRefusal(WaitForIdle, RestartRefusal):
+class OwnerChangedBeforeFenceRefusal(WaitForIdle):
     message = "Idle owner changed before restart fence."
 
 
-class OwnerGenerationChangedRefusal(ChangedSelection, RestartRefusal):
+class OwnerGenerationChangedRefusal(ChangedSelection):
     message = "Owner claim_scope generation changed before restart."
 
 
-class OwnerSelectionChangedRefusal(ChangedSelection, RestartRefusal):
+class OwnerSelectionChangedRefusal(ChangedSelection):
     message = "Owner selection changed before restart."

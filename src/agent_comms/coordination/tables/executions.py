@@ -185,7 +185,7 @@ class PointedExecution(GivenText, PointerExecution):
 
 
 @dataclass(frozen=True)
-class IdlePointer:
+class IdlePointer(OwnerPointer):
     """The pointer of an idle owner: SQL NULL, naming nothing."""
 
     __slots__ = ()

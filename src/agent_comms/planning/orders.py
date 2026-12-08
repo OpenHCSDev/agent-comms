@@ -3496,14 +3496,6 @@ class Assignment(TodoHolder):
         return replace(proposed, previous_owners=previous)
 
 
-class OpenTodo:
-    __slots__ = ()
-
-    @classmethod
-    def is_open(cls) -> bool:
-        return True
-
-
 class TodoState(DeclaredFamily, affix="TodoState"):
 
     @classmethod
@@ -3545,14 +3537,22 @@ class TodoState(DeclaredFamily, affix="TodoState"):
         )
 
 
-class OpenTodoState(OpenTodo, TodoState):
+class OpenTodo(TodoState, declared_name=None):
+    __slots__ = ()
+
+    @classmethod
+    def is_open(cls) -> bool:
+        return True
+
+
+class OpenTodoState(OpenTodo):
 
     @classmethod
     def assign(cls, current, proposed, traced, actor):
         return current.assigned(proposed, traced, actor)
 
 
-class BlockedTodoState(OpenTodo, TodoState):
+class BlockedTodoState(OpenTodo):
 
     pass
 

@@ -173,11 +173,9 @@ class ToolStart(ToolEvent):
         tool_titles[str(self.id)] = self.title or self.name
 
 
-class ToolOutputObservation:
+class ToolOutputObservation(ToolEvent):
     """Capability for tool events that carry observable output for an activity observer."""
 
-    id: ToolCallId
-    name: str
     output: str
 
     def record_tool_observation(
@@ -189,12 +187,12 @@ class ToolOutputObservation:
 
 
 @dataclass(frozen=True)
-class ToolProgress(ToolOutputObservation, ToolEvent):
+class ToolProgress(ToolOutputObservation):
     output: str = ""
 
 
 @dataclass(frozen=True)
-class ToolEnd(ToolOutputObservation, ToolEvent):
+class ToolEnd(ToolOutputObservation):
     ok: bool
     output: str = ""
     diff: ToolDiff | NoToolDiff = NoToolDiff()

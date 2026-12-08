@@ -332,7 +332,7 @@ class SelectedResponseNotification:
         )
 
 
-class ChangedNotification:
+class ChangedNotification(AssignmentState, declared_name=None):
     def notification(
         self, recipient: FrozenRecipient, sender_lookup: ThreadLookup, **kwargs
     ) -> MessageNotification:
@@ -396,7 +396,7 @@ class IgnoredAssignment(
         return "ignore"
 
 
-class AssignmentDecision:
+class AssignmentDecision(AssignmentState, declared_name=None):
     """One projection of a decision's mode, verdict and binding."""
 
     decision: PendingDecision | Engagement
@@ -441,7 +441,7 @@ class AssignmentDecision:
 
 
 @dataclass(frozen=True)
-class BoundAssignment(ChangedNotification, AssignmentDecision, AssignmentState):
+class BoundAssignment(ChangedNotification, AssignmentDecision):
     decision: Engagement
 
     @classmethod
@@ -504,7 +504,7 @@ class CompletedAssignment(Complete, Terminal, BoundAssignment):
 
 @dataclass(frozen=True)
 class InterruptedAssignment(
-    ChangedNotification, PreengagementTarget, AssignmentDecision, AssignmentState
+    ChangedNotification, PreengagementTarget, AssignmentDecision
 ):
     decision: PendingDecision | Engagement
 
@@ -541,7 +541,7 @@ class DeferredAssignment(
 
 @dataclass(frozen=True)
 class DeliveredAssignment(
-    ChangedNotification, PreengagementTarget, Terminal, AssignmentDecision, AssignmentState
+    ChangedNotification, PreengagementTarget, Terminal, AssignmentDecision
 ):
     """The recipient's running turn took this message as one of its inputs.
 

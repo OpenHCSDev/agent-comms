@@ -15,14 +15,14 @@ from pydantic.json_schema import DEFAULT_REF_TEMPLATE
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.build_artifact import BuildArtifact
-from agent_comms.installer.interpreter_operation import RuntimeProbe, TargetProbe
+from agent_comms.installer.interpreter_operation import TargetProbe
 from agent_comms.installer.runtime_preparation import RuntimePreparation
 from agent_comms.nominal.field_codec import Sha256Text, WireValue
 from agent_comms.storage.file_observation import FileRevision
 
 
 @dataclass(frozen=True)
-class PreparePackageProbe(TargetProbe, RuntimeProbe[None]):
+class PreparePackageProbe(TargetProbe[None]):
     """Only the built target loads its distribution's preparation implementation."""
 
     distribution: str
