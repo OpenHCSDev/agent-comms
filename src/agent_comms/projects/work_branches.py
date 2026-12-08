@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import cached_property, lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, ClassVar
+from typing import Annotated, ClassVar
 
 from pydantic import ConfigDict
 from pydantic.alias_generators import to_camel
@@ -22,12 +22,12 @@ from pydantic.alias_generators import to_camel
 from agent_comms.cli_bridges.wire_models import WireModel
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import GitCommitText, PathText, WireExclude, projected
+from agent_comms.projects.checkout_status import GitHead
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_history import (
     BranchUpstream,
     CheckoutHistory,
     DetachedHead,
-    GitHead,
     RepositoryReads,
     UnpushedHead,
 )
@@ -35,6 +35,7 @@ from agent_comms.projects.code_lines import CodeLines
 from agent_comms.projects.git_errors import GitCommandError, SourceReadFailure
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
+from agent_comms.registry.registry_document import RegistrySnapshot
 
 
 class ClosedPullRequestsContract(ABC):
@@ -47,10 +48,6 @@ class ClosedPullRequestsContract(ABC):
     @abstractmethod
     def missing_after(self, base: str, head: str) -> tuple[str, ...]:
         ...
-
-
-if TYPE_CHECKING:
-    from agent_comms.registry.registry_document import RegistrySnapshot
 
 
 class WorkBranchError(ValueError, SourceReadFailure):

@@ -45,6 +45,7 @@ from agent_comms.registry.thread_reads import (
     StorageRuleLoader,
     ThreadCheckoutSource,
 )
+from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_storage import CheckoutReuse, StoragePath, StorageRoots
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import DurableFile
@@ -55,7 +56,6 @@ from agent_comms.transport.tool_denial import StorageDenied
 
 if TYPE_CHECKING:
     from agent_comms.planning.orders import Todo, TodoStore
-    from agent_comms.registry.registration import Registration
 
 
 @dataclass(frozen=True)

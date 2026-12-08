@@ -22,7 +22,7 @@ class PrintedReply(CompactText, ABC):
 
 
 @dataclass(frozen=True)
-class ReplyOutput(DeclaredFamily, ABC, affix="ReplyOutput"):
+class ReplyOutput(DeclaredFamily, affix="ReplyOutput"):
     """The caller's stream and the form replies take on it. Every command hands its reply
     here, so no command knows which form was asked for. A member's name is its flag."""
 

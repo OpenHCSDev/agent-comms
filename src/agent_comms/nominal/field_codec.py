@@ -2303,7 +2303,7 @@ class JsonShapeFamily(AcceptsNull, ExternalJsonShape, SingleValueEncoding):
         if JsonShapeFamily in cls.__bases__ and not issubclass(cls, DeclaredFamily):
             raise TypeError("A JSON shape family requires a declared family")
         cls._json_owners = {}
-        if issubclass(cls, JsonShapeMember):
+        if issubclass(cls, JsonShapeMember) and cls.declared_name is not None:
             shape, annotation = cls._json_shape()
             owners = [base for base in cls.__mro__ if issubclass(base, JsonShapeFamily)
                       and "_json_owners" in vars(base)]

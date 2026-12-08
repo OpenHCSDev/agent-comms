@@ -21,9 +21,12 @@ from contextlib import suppress
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Annotated, ClassVar, Self
+from typing import Annotated, ClassVar, Final, Self
 
 from agent_comms.errors import RelationViolationError
+
+IS_POSIX: Final[bool] = os.name == "posix"
+STOP_SIGNALS: Final[tuple[signal.Signals, ...]] = (signal.SIGTERM, signal.SIGINT)
 from agent_comms.execution.host_platform import (
     AndroidHostFilesystem,
     CurrentPlatform,

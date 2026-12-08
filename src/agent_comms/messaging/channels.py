@@ -23,7 +23,7 @@ from agent_comms.messaging.display_sources import ChannelSortView, SortedChannel
 from agent_comms.messaging.membership_transition import MembershipTransition
 from agent_comms.messaging.projection_source import ProjectionSource
 from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import CatalogExclude, FieldCodec
+from agent_comms.nominal.field_codec import CatalogExclude
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.registry.tagged_thread_source import TaggedThreadSource
@@ -164,9 +164,6 @@ class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThr
 
     def pending_count(self, counts: dict[str, int]) -> int:
         return sum(self.target_values(counts))
-
-    def to_wire(self) -> dict[str, object]:
-        return FieldCodec.encode(self)
 
 
 class Channels(dict[str, Channel]):

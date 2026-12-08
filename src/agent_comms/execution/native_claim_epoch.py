@@ -20,7 +20,7 @@ from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import JsonShapeFamily, JsonShapeMember
 from agent_comms.registry.thread_identity import ClaimedIdentity, GenerationCounter
 
-class NativeClaimEpoch(DeclaredFamily, JsonShapeFamily, affix="NativeClaim"):
+class NativeClaimEpoch(DeclaredFamily, JsonShapeFamily, JsonShapeMember, affix="NativeClaim"):
     @abstractmethod
     def matches(self, claimed_generation: int) -> bool: ...
 
@@ -47,7 +47,7 @@ class NativeClaimEpoch(DeclaredFamily, JsonShapeFamily, affix="NativeClaim"):
 
 
 @dataclass(frozen=True)
-class UnrecordedNativeClaim(NativeClaimEpoch, JsonShapeMember):
+class UnrecordedNativeClaim(NativeClaimEpoch):
     # Represent SQL NULL explicitly, rather than using an optional send state.
     value: None = None
 
@@ -83,7 +83,7 @@ class UnrecordedNativeClaim(NativeClaimEpoch, JsonShapeMember):
 
 
 @dataclass(frozen=True)
-class RecordedNativeClaim(NativeClaimEpoch, JsonShapeMember):
+class RecordedNativeClaim(NativeClaimEpoch):
     value: int
 
     def __post_init__(self) -> None:

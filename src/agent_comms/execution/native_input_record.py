@@ -44,6 +44,7 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.storage.typed_table import (
     LOCAL_TABLE_SOURCE,
     ExplicitSqlStorage,
+    NoDelete,
     TableSource,
     TextStorage,
     sql_literal,
@@ -58,7 +59,7 @@ if TYPE_CHECKING:
     from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 
 
-class NativeInputPosition(DeclaredFamily, JsonShapeFamily, affix="NativePosition"):
+class NativeInputPosition(DeclaredFamily, JsonShapeFamily, JsonShapeMember, affix="NativePosition"):
     """Decode the original SQL placement once: uncommitted NULL or a byte offset."""
 
     @property
@@ -67,12 +68,12 @@ class NativeInputPosition(DeclaredFamily, JsonShapeFamily, affix="NativePosition
 
 
 @dataclass(frozen=True)
-class UnrecordedNativePosition(NativeInputPosition, JsonShapeMember):
+class UnrecordedNativePosition(NativeInputPosition):
     value: None = None
 
 
 @dataclass(frozen=True)
-class RecordedNativePosition(NativeInputPosition, JsonShapeMember):
+class RecordedNativePosition(NativeInputPosition):
     value: int
 
     @property
@@ -90,7 +91,7 @@ class NativeStageStorage(ExplicitSqlStorage):
         return (NativeInputExecution.sql_constraint(column),)
 
 
-class NativeColumn(DeclaredFamily, JsonShapeFamily, affix="NativeColumn"):
+class NativeColumn(DeclaredFamily, JsonShapeFamily, JsonShapeMember, affix="NativeColumn"):
     """One nullable column of an original native row: SQL NULL until its group is recorded.
 
     The group's owner (the stage, or the context acknowledgement) decides what a
@@ -112,7 +113,7 @@ class NativeColumn(DeclaredFamily, JsonShapeFamily, affix="NativeColumn"):
 
 
 @dataclass(frozen=True)
-class UnrecordedNativeColumn(NativeColumn, JsonShapeMember):
+class UnrecordedNativeColumn(NativeColumn):
     value: None = None
 
     def require_unrecorded(self) -> None:
@@ -126,7 +127,7 @@ class UnrecordedNativeColumn(NativeColumn, JsonShapeMember):
 
 
 @dataclass(frozen=True)
-class TextNativeColumn(NativeColumn, JsonShapeMember):
+class TextNativeColumn(NativeColumn):
     value: str
 
     def holds(self, value: object) -> bool:
@@ -134,7 +135,7 @@ class TextNativeColumn(NativeColumn, JsonShapeMember):
 
 
 @dataclass(frozen=True)
-class NumberNativeColumn(NativeColumn, JsonShapeMember):
+class NumberNativeColumn(NativeColumn):
     value: int
 
     def holds(self, value: object) -> bool:
@@ -504,7 +505,7 @@ class NativeInputRecord(OwnerRecord, ABC):
         )
 
 
-class NativeInputContext:
+class NativeInputContext(NoDelete):
     """Decode the declared nullable SQL context group into its original state."""
 
     input_id: InputId | NativeColumn

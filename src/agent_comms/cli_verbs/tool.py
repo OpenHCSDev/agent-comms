@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms import cli as comms_cli
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
+from agent_comms.nominal.declared_family import verified_module_name
 from agent_comms.nominal.field_codec import Argument, FieldCodec, Normalize
 from agent_comms.transport.tool_caller import NoThreadCaller, ThreadCaller
 from agent_comms.transport.served_tools.served import ToolReplyResult, invoke_tool
@@ -36,7 +36,7 @@ class InvokeCliCommand(CliCommand[ToolReplyResult], declared_name="tool"):
 
     def argv(self, root: Path) -> tuple[str, ...]:
         """The CLI boundary owns its module, grammar and argument serialization."""
-        return (sys.executable, '-m', comms_cli.__name__, '--root', str(root),
+        return (sys.executable, '-m', verified_module_name('agent_comms.cli'), '--root', str(root),
                 self.declared_name, *self.caller.from_flag(), '--tool', self.tool,
                 '--arguments', json.dumps(self.arguments))
 

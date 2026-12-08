@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from importlib.util import find_spec
 import pkgutil
 import re
 from abc import ABC, ABCMeta, abstractmethod
@@ -464,3 +465,12 @@ class UniqueExternalSelector(ABC):
                     f"{cls.__name__} and {member.__name__} declare the same "
                     f"external selector {cls.selection_key()!r}"
                 )
+
+
+def verified_module_name(module_name: str) -> str:
+    """Confirm a dotted Python module exists via spec lookup without executing it."""
+    spec = find_spec(module_name)
+    if spec is None:
+        raise ModuleNotFoundError(f"No module named {module_name!r}", name=module_name)
+    return spec.name
+

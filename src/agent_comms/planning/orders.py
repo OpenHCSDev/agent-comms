@@ -3869,7 +3869,7 @@ class StrikeTodo(CitedStrike, StoryEvent):
         return self.recorded(replace(current, revision=current.revision + 1))
 
     def history_events(self, current: Todo) -> tuple[Self, ...]:
-        return () if any(self.repeats(recorded) for recorded in self.prior_strikes(current)) else (self,)
+        return () if any(self.repeats(recorded) for recorded in self.prior_strikes(current)) else super().history_events(current)
 
     def recorded(self, struck: Todo) -> Todo:
         return struck

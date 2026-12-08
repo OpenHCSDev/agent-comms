@@ -36,7 +36,7 @@ class ConnectorWatch:
     """A changed-rule watch the connector owns; root publications do not inherit it."""
 
 
-class JoinedWatch(Watch):
+class JoinedWatch(ConnectorWatch, Watch):
     """The whole pass is one joined operation under maintenance."""
 
     async def run(self, opened_wire: Callable[[], AbstractContextManager[Comms]]) -> None:

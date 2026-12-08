@@ -953,7 +953,7 @@ class SummarizationRetryScheduled(PhaseStartEvent, RetryAttemptEvent):
     pass
 
 
-class PiToolCallEvent:
+class PiToolCallEvent(AcceptsPrompt):
     """Pi's tool events name their call; an omitted or empty name reads as "tool"."""
 
     tool_call_id: ReportedText | PiOmitted
@@ -970,7 +970,6 @@ class PiToolCallEvent:
 
 @dataclass(frozen=True, kw_only=True)
 class ToolExecutionEnd(
-    AcceptsPrompt,
     PiToolCallEvent,
     NativePiEvent,
     DurablePiEvent,
@@ -1001,7 +1000,6 @@ class ToolExecutionEnd(
 
 @dataclass(frozen=True, kw_only=True)
 class ToolExecutionStart(
-    AcceptsPrompt,
     PiToolCallEvent,
     NativePiEvent,
     DurablePiEvent,
@@ -1021,7 +1019,7 @@ class ToolExecutionStart(
 
 
 @dataclass(frozen=True, kw_only=True)
-class ToolExecutionUpdate(AcceptsPrompt, PiToolCallEvent, NativePiEvent, DurablePiEvent):
+class ToolExecutionUpdate(PiToolCallEvent, NativePiEvent, DurablePiEvent):
 
     partial_result: Annotated[PiToolResult, WireName("partialResult")] = field(
         default_factory=MissingToolResult

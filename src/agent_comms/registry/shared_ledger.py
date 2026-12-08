@@ -15,7 +15,7 @@ from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import CarriedDocument
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
 
-class LedgerValue(DeclaredFamily, JsonShapeFamily, affix="LedgerValue"):
+class LedgerValue(DeclaredFamily, JsonShapeFamily, JsonShapeMember, affix="LedgerValue"):
     """Free-form JSON decoded once; each shape owns its structural references."""
 
     def refers_to(self, names: frozenset[str]) -> bool:
@@ -35,27 +35,27 @@ class LedgerChange[Value: LedgerValue]:
 
 
 @dataclass(frozen=True)
-class NullLedgerValue(LedgerValue, JsonShapeMember):
+class NullLedgerValue(LedgerValue):
     value: None
 
 
 @dataclass(frozen=True)
-class BooleanLedgerValue(LedgerValue, JsonShapeMember):
+class BooleanLedgerValue(LedgerValue):
     value: bool
 
 
 @dataclass(frozen=True)
-class IntegerLedgerValue(LedgerValue, JsonShapeMember):
+class IntegerLedgerValue(LedgerValue):
     value: int
 
 
 @dataclass(frozen=True)
-class NumberLedgerValue(LedgerValue, JsonShapeMember):
+class NumberLedgerValue(LedgerValue):
     value: float
 
 
 @dataclass(frozen=True)
-class TextLedgerValue(LedgerValue, JsonShapeMember):
+class TextLedgerValue(LedgerValue):
     value: str
 
     def refers_to(self, names: frozenset[str]) -> bool:
@@ -66,7 +66,7 @@ class TextLedgerValue(LedgerValue, JsonShapeMember):
 
 
 @dataclass(frozen=True)
-class ArrayLedgerValue(LedgerValue, JsonShapeMember):
+class ArrayLedgerValue(LedgerValue):
     value: list[LedgerValue]
 
     def without_threads(self, names: frozenset[str]) -> Self:
@@ -80,7 +80,7 @@ class ArrayLedgerValue(LedgerValue, JsonShapeMember):
 
 
 @dataclass(frozen=True)
-class LedgerDocument(LedgerValue, JsonShapeMember, CliResult):
+class LedgerDocument(LedgerValue, CliResult):
     """The object shape is also the ledger's document; its keys are its authors'."""
 
     value: dict[str, LedgerValue]

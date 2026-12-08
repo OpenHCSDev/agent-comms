@@ -40,7 +40,7 @@ from agent_comms.registry.threads import Thread
 
 
 @dataclass(frozen=True)
-class InboxCount(DeclaredFamily, JsonShapeFamily, affix="Inbox"):
+class InboxCount(DeclaredFamily, JsonShapeFamily, JsonShapeMember, affix="Inbox"):
     """A thread's unread count as its reader took it: counted, or not counted at all."""
 
     def unread_count(self) -> int:
@@ -48,7 +48,7 @@ class InboxCount(DeclaredFamily, JsonShapeFamily, affix="Inbox"):
 
 
 @dataclass(frozen=True)
-class CountedInbox(InboxCount, JsonShapeMember):
+class CountedInbox(InboxCount):
     value: int
 
     def unread_count(self) -> int:
@@ -56,7 +56,7 @@ class CountedInbox(InboxCount, JsonShapeMember):
 
 
 @dataclass(frozen=True)
-class UncountedInbox(InboxCount, JsonShapeMember):
+class UncountedInbox(InboxCount):
     value: None = None
 
 

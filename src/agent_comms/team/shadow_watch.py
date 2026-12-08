@@ -25,7 +25,7 @@ from typing import ClassVar
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_bound import LastTurns
 from agent_comms.execution.turn_item import NativeTurnId
-from agent_comms.execution.watch_passes import ConnectorWatch, JoinedWatch
+from agent_comms.execution.watch_passes import JoinedWatch
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.relationship_store import ShadowRelation
@@ -235,7 +235,7 @@ def _format_wake_body(
     return "\n".join(lines)
 
 
-class ShadowWatch(JoinedWatch, ConnectorWatch, declared_name="shadow_watch"):
+class ShadowWatch(JoinedWatch, declared_name="shadow_watch"):
     """Connector watch that wakes backseat watchers on target transitions."""
 
     active_period: ClassVar[float] = 2.0
