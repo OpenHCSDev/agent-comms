@@ -11,9 +11,12 @@ speaks; the harness turns each reported model into a pick (``catalog_model``).
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import itertools
 import json
+import os
 import re
+import threading
 from abc import ABC, abstractmethod
 from asyncio import StreamReader, StreamWriter
 from asyncio.subprocess import DEVNULL, PIPE, Process
@@ -182,10 +185,17 @@ class ModelListing(TaggedUnion, affix="Models"):
         """Each option starting where ``settings`` prefer, and the picks in ``first`` listed
         before the others, in that order."""
 
+    def keep(self, saved: SavedListing) -> None:
+        """Keep this answer for every later read, in any process: only a list is kept, so a
+        CLI that gave none is asked again."""
+
 
 @dataclass(frozen=True)
 class ListedModels(TaggedRecordMember, ModelListing):
     models: tuple[CatalogModel, ...]
+
+    def keep(self, saved: SavedListing) -> None:
+        saved.write(self)
 
     def offered(self) -> tuple[CatalogModel, ...]:
         return self.models
@@ -531,6 +541,50 @@ class JsonRpcChild(ChildLines):
 
     async def notify(self, method: str, params: Mapping[str, JsonValue]) -> None:
         await self.send({"jsonrpc": "2.0", "method": method, "params": dict(params)})
+
+
+class UnsavedListingError(LookupError):
+    """No process on this bus has kept a list for this CLI, worktree and listing key."""
+
+
+@dataclass(frozen=True)
+class KeptListing:
+    """A saved listing's file: the list and the listing key it followed."""
+
+    key: str
+    listing: ModelListing
+
+
+@dataclass(frozen=True)
+class SavedListing:
+    """The list one CLI last gave for one worktree, kept under the bus root with the listing
+    key it followed (`Harness.listing_key`), so every process serving this bus reads it: the
+    connector, each UI's observation, a one-shot command-line read and the worker. A list is
+    read only while its key still holds; a changed key, a fresh read or a file this version
+    cannot read asks the CLI again and writes over it."""
+
+    path: Path
+    key: str
+
+    @classmethod
+    def of(cls, root: Path, harness: type, worktree: Path, key: tuple[object, ...]) -> SavedListing:
+        place = hashlib.sha256(repr((harness, worktree)).encode()).hexdigest()[:24]
+        return cls(root / "model-listings" / f"{place}.json", repr(key))
+
+    def read(self) -> ModelListing:
+        try:
+            kept = FieldCodec.decode(KeptListing, json.loads(self.path.read_text()))
+        except (OSError, ValueError, TypeError) as error:
+            raise UnsavedListingError(self.path) from error
+        if kept.key != self.key:
+            raise UnsavedListingError(self.path)
+        return kept.listing
+
+    def write(self, listing: ModelListing) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        staged = self.path.with_name(f".{self.path.name}.{os.getpid()}.{threading.get_ident()}")
+        staged.write_text(json.dumps(FieldCodec.encode(KeptListing(self.key, listing))))
+        os.replace(staged, self.path)
 
 
 # ---- How each CLI is asked: one mechanism per protocol, inherited by its harness ----
