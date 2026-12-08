@@ -290,7 +290,7 @@ class TeamHeartbeatEffects(TeamService):
                     tuple(recipient.incarnation for recipient in recipients),
                 )
                 retained = RetainedPingCuts.from_packets(held.values())
-                known = retained.common()
+                known = retained.enforced()
                 observed_rules = tuple(zip(
                     observed.rules, observed.rule_pings, strict=True,
                 ))

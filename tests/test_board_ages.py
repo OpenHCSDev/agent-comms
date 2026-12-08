@@ -66,9 +66,9 @@ def test_retained_ping_cuts_share_exact_recipient_histories_without_erasing_an_e
 
     shared = RetainedPingCuts.from_packets(((early_packet,),) * 20 + ((late_packet,),))
     assert len(shared.cuts) == 2
-    assert shared.common() == frozenset({line})
+    assert shared.enforced() == frozenset({line})
     assert shared.began()[line] == RecordedEventTime(100.0)
 
     with_empty_reader = RetainedPingCuts.from_packets(((early_packet,), ()))
     assert len(with_empty_reader.cuts) == 2
-    assert with_empty_reader.common() == frozenset()
+    assert with_empty_reader.enforced() == frozenset({line})

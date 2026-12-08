@@ -1809,6 +1809,74 @@ class ApiRequestBlob(MetadataRecord, declared_name='api-request-blob'):
     """One message a request carried, stored once by hash."""
 
 
+class ApiRequestResumed(MetadataRecord, declared_name='api-request-resumed'):
+    """A resumed request record written by Claude Code 2.1.333+."""
+
+
+class AgentSetting(MetadataRecord, declared_name='agent-setting'):
+    """The agent setting recorded on the session."""
+
+
+class AgentColor(MetadataRecord, declared_name='agent-color'):
+    """The agent display color recorded on the session."""
+
+
+class IsolationLatch(MetadataRecord, declared_name='isolation-latch'):
+    """The isolation latch state recorded on the session."""
+
+
+class DevMods(MetadataRecord, declared_name='dev-mods'):
+    """Developer modification folder metadata recorded on the session."""
+
+
+class MemoryMode(MetadataRecord, declared_name='memory-mode'):
+    """The session memory mode marker."""
+
+
+class DenialCounts(MetadataRecord, declared_name='denial-counts'):
+    """Tool denial counters recorded on the session."""
+
+
+class AttributionSnapshot(MetadataRecord, declared_name='attribution-snapshot'):
+    """Attribution snapshot metadata recorded on the session."""
+
+
+class ObserverRef(MetadataRecord, declared_name='observer-ref'):
+    """Observer reference metadata recorded on the session."""
+
+
+class ResumeHeadVouch(MetadataRecord, declared_name='resume-head-vouch'):
+    """Resume head checksum vouch recorded on the session."""
+
+
+class ArtifactCommentMonitor(MetadataRecord, declared_name='artifact-comment-monitor'):
+    """Artifact comment monitor state recorded on the session."""
+
+
+class ArtifactAutoreactLedger(MetadataRecord, declared_name='artifact-autoreact-ledger'):
+    """Artifact autoreact ledger metadata recorded on the session."""
+
+
+class ReplMode(MetadataRecord, declared_name='repl-mode'):
+    """REPL mode metadata recorded on the session."""
+
+
+class HybridOrganization(MetadataRecord, declared_name='hybrid-organization'):
+    """Hybrid organization metadata recorded on the session."""
+
+
+class HostRow(MetadataRecord, declared_name='host-row'):
+    """Host-side metadata row routed by agent."""
+
+
+class ContentReplacement(MetadataRecord, declared_name='content-replacement'):
+    """Content replacement metadata routed by agent."""
+
+
+class SessionTag(MetadataRecord, declared_name='tag'):
+    """Session tag metadata recorded on the session."""
+
+
 class LocalCommandOutput(MetadataRecord, declared_name='local-command'):
     """A terminal-only slash command and its output."""
 

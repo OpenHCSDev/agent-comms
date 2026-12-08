@@ -359,14 +359,9 @@ class RetainedPingCuts:
             cuts.setdefault(cut.identity, cut)
         return cls(tuple(cuts.values()))
 
-    def common(self) -> frozenset[Ping]:
-        """Observations already enforced for every recipient."""
-        if not self.cuts:
-            return frozenset()
-        common = set(self.cuts[0].pings)
-        for cut in self.cuts[1:]:
-            common.intersection_update(cut.pings)
-        return frozenset(common)
+    def enforced(self) -> frozenset[Ping]:
+        """Observations already enforced on any retained board cut."""
+        return frozenset(ping for cut in self.cuts for ping in cut.pings)
 
     def began(self) -> dict[Ping, EventTime]:
         """Each equal observation's earliest retained source clock."""
