@@ -1,12 +1,11 @@
 """Run an install inside the runtime its bootstrap built (installer/bootstrap.py)."""
 
 import json
-import signal
 import sys
 from dataclasses import dataclass
 
 from agent_comms.execution.launch_root import LaunchRoot
-from agent_comms.installer.bootstrap import BuiltRuntime, stopped
+from agent_comms.installer.bootstrap import BuiltRuntime, install_stop_handlers
 from agent_comms.installer.launch import InstallRun
 from agent_comms.installer.refusals import UpgradeRefused
 from agent_comms.nominal.field_codec import FieldCodec
@@ -33,8 +32,7 @@ class PreparedInstall:
 
 
 def main() -> None:
-    for signum in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(signum, stopped)
+    install_stop_handlers()
     try:
         PreparedInstall.read().run()
     except UpgradeRefused as error:

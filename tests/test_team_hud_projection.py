@@ -197,8 +197,8 @@ def test_heartbeat_prints_every_alarm_with_watching_below_the_unit_tables() -> N
     hud = example_hud()
     pings = hud.packets[0].handled
     hud.__dict__["alarms"] = (
-        AlarmSection(AlarmDisplay(NewAlarms, pings[:1])),
-        AlarmSection(AlarmDisplay(WatchingAlarms, pings[1:] or pings)),
+        AlarmSection(AlarmDisplay(pings[:1], group=NewAlarms)),
+        AlarmSection(AlarmDisplay(pings[1:] or pings, group=WatchingAlarms)),
     )
     plain = hud.hud_text(1000)
     new, watching = (plain.index(section.display.heading()) for section in hud.alarms)

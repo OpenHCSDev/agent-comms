@@ -14,6 +14,10 @@ from agent_comms.planning.order_checks import OrderCheck
 from agent_comms.planning.orders import VerdictAudience
 from agent_comms.projects.repo import Repo
 from agent_comms.storage.recorded_time import RecordedEventTime
+from agent_comms.team.forwarder_check import (
+    forwarders_added,
+    overrides,
+)
 from agent_comms.team.judge import FixText, RoastText
 from agent_comms.team.order import (
     EndVerb,
@@ -23,9 +27,7 @@ from agent_comms.team.order import (
     OrderVerb,
     ReadOrderAction,
     SessionEndVerb,
-    forwarders_added,
     main,
-    overrides,
 )
 from agent_comms.team.request import RequestAddVerb
 from agent_comms.team.standing import InstallDue

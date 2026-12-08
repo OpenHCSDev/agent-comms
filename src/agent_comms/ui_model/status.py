@@ -7,9 +7,9 @@ model flushes the rows that changed once per frame.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from abc import ABC
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING
 
 from agent_comms.registry.thread_presentation import (
     IdleThreadPresentationStatus,
@@ -24,8 +24,14 @@ from agent_comms.registry.thread_presentation import (
 from agent_comms.ui_model.changes import KeyedModel
 from agent_comms.ui_model.delivery import DeliveryView
 
-if TYPE_CHECKING:
-    from agent_comms.ui_model.observation import ThreadsObserved, UnreadableHistory
+
+class ObservedThreadsContract(ABC):
+    """Contract base for an observed batch of thread status updates."""
+
+    __slots__ = ()
+    changed: frozenset[str]
+    results: Mapping[str, object]
+
 
 NOTIFICATION_EXCERPT = 110
 
@@ -64,6 +70,7 @@ class ThreadStatusModel:
         lines = [presentation.summary, *(detail for detail in presentation.status.details
                                          if detail != presentation.summary)]
         excerpts = []
+        latest_summary: str | None = None
         for acknowledgement in presentation.notifications:
             message = acknowledgement.message
             if message is None:
@@ -72,12 +79,13 @@ class ThreadStatusModel:
             if len(excerpt) > NOTIFICATION_EXCERPT:
                 excerpt = excerpt[:NOTIFICATION_EXCERPT - 3] + "…"
             excerpts.append(f"{message.target} · {message.sender}: {excerpt} — {acknowledgement.label}")
+            if latest_summary is None:
+                latest_summary = f"Latest inbound {message.target} from @{message.sender}: {acknowledgement.label}"
         if excerpts:
             lines += ["Recent incoming messages:", *excerpts]
         summary = [presentation.summary.partition("\n")[0] or "Ready"]
-        latest = next((acknowledgement for acknowledgement in presentation.notifications if acknowledgement.message is not None), None)
-        if latest is not None:
-            summary.append(f"Latest inbound {latest.message.target} from @{latest.message.sender}: {latest.label}")
+        if latest_summary is not None:
+            summary.append(latest_summary)
         if len(presentation.notifications) > 1:
             summary.append(f"{len(presentation.notifications)} recent")
         return cls(name, True, tuple(lines), presentation,
@@ -96,7 +104,7 @@ class ThreadStatusModel:
         return cls.known(name, OtherRouteThread().presentation(name))
 
     @classmethod
-    def unreadable(cls, name: str, error: UnreadableHistory) -> ThreadStatusModel:
+    def unreadable(cls, name: str, error: Exception) -> ThreadStatusModel:
         return cls.known(name, ThreadPresentation(
             name, "!", str(error), status=IdleThreadPresentationStatus().with_attention(str(error))))
 
@@ -113,7 +121,7 @@ class OpenThreadStatus:
             self.rows.replace({**self.rows.rows, name: ThreadStatusModel.pending(name)})
         return self.rows.rows[name]
 
-    def observed(self, result: ThreadsObserved) -> None:
+    def observed(self, result: ObservedThreadsContract) -> None:
         """Publish one observation of the open threads.
 
         A thread whose store was busy keeps its previous row, or its initial
