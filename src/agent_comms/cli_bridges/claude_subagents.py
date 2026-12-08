@@ -173,10 +173,6 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, ClaudeMonitorRout
     def transcript_thread(self) -> str:
         return self.agent.fork
 
-    @cached_property
-    def recipient_lookup(self) -> ThreadLookup:
-        return self.comms.registry.require(self.agent.fork).incarnation.require_recorded().lookup
-
     @property
     def delivery_kind(self) -> type[HarnessSession]:
         return self.session.delivery_kind

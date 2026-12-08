@@ -47,11 +47,15 @@ class HistoryRecord(ABC):
         return ()
 
 
-class HistoryBoundaryRecord(HistoryRecord):
-    """History records that mark the beginning of a retained history slice."""
+class BeginsHistory:
+    """History or system records that mark the beginning of a retained history slice."""
 
     def begins_history(self) -> bool:
         return True
+
+
+class HistoryBoundaryRecord(BeginsHistory, HistoryRecord):
+    """History records that mark the beginning of a retained history slice."""
 
 
 class TimestampedWire(WireModel):
@@ -109,9 +113,20 @@ class TaggedWire(DeclaredWireFamily, WireModel, ABC, affix="", declared_name=Non
         return self.tag()
 
     @classmethod
+    def refine_tag(cls, value: Mapping[str, object]) -> str:
+        """Refine this member's wire tag from extra envelope fields when one wire tag splits
+        into specialized record classes."""
+        del value
+        return cls.tag()
+
+    @classmethod
     def tag_of(cls, value: Mapping[str, object] | TaggedWire) -> str:
-        tag = cls.header.model_validate(value).type if isinstance(value, Mapping) else value.type
-        return tag if tag in cls.declared_tags() else cls.undeclared_tag(tag)
+        if not isinstance(value, Mapping):
+            return value.type
+        tag = cls.header.model_validate(value).type
+        if tag not in cls.declared_tags():
+            return cls.undeclared_tag(tag)
+        return cls.member_named(tag).refine_tag(value)
 
     @classmethod
     def declared_union(cls) -> TypeForm[Self]:

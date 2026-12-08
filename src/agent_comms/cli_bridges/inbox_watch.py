@@ -256,12 +256,6 @@ class PushedTranscript(ReceivesWatchReports, TranscriptConfirmsDelivery, ClaudeJ
         directory only locates the file and never vouches for it. The client keeps the file."""
         return MonitorReadFile.exported_at(Path(path).parent, path)
 
-    @cached_property
-    def recipient_lookup(self) -> ThreadLookup:
-        """The ticket's thread, decoded once for the socket's life."""
-        incarnation = self.comms.registry.require(self.transcript_thread).incarnation
-        return incarnation.require_recorded().lookup
-
     async def emitted(self, printed: frozenset[MessageReference]) -> None:
         """The client printed these, or was about to: their attempts are never sent again. One
         read of this recipient's unconfirmed attempts, however long the ledger is."""

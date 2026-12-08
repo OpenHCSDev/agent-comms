@@ -7,7 +7,7 @@ import pytest
 from agent_comms_project import AgentCommsProject
 from nominal_refactor_advisor import audit
 
-from agent_comms.cli_bridges.claude_protocol import ClaudeHeader
+from agent_comms.cli_bridges.claude_protocol import ClaudeRecord
 from agent_comms.execution.channel_coding_tools import CodingToolRequest
 from agent_comms.execution.input_key import BusInputKey
 from agent_comms.input_attempt import (
@@ -71,7 +71,7 @@ def test_delivery_uses_declared_overview_and_preserves_typed_rows():
     ({'type': 'assistant', 'origin': 'not a user header'}, 'assistant'),
 ))
 def test_claude_header_preserves_sparse_field_presence_and_precedence(payload, expected):
-    assert ClaudeHeader.model_validate(payload).type == expected
+    assert ClaudeRecord.tag_of(payload) == expected
 
 
 def test_native_source_receipt_checks_bytes_without_installing(tmp_path):

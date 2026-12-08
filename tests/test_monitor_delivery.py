@@ -22,7 +22,6 @@ from agent_comms.cli_bridges.claude_protocol import (
     ForeignAttachment,
     ForeignTaskNotification,
     KnownTurn,
-    ReadResultObserved,
     TaskNoticeRecord,
     TaskUserRecord,
 )
@@ -58,6 +57,7 @@ from agent_comms.cli_bridges.shared import (
     MonitorPart,
     MonitorReadFile,
     Options,
+    ReadResultObserved,
     StoredBinding,
     Watch,
     core_watch_failure,
