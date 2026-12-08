@@ -7,18 +7,37 @@ artifact it authenticates; an artifact that does not verify is refused before co
 from __future__ import annotations
 
 import subprocess
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from agent_comms.execution.context_provenance import FileProvenance
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.projects.repo import Repo
 from agent_comms.registry.threads import Thread
 
-if TYPE_CHECKING:
-    from agent_comms.comms import Comms
+
+class ProblemOrderSource(ABC):
+    """Order directory and check lookup owned by Goals."""
+
+    __slots__ = ()
+
+    @abstractmethod
+    def order_directory(self, problem: str) -> Path: ...
+
+    @abstractmethod
+    def require_order_checked(self, problem: str) -> None: ...
+
+
+class ProblemClaimContext(ABC):
+    """Bus capability exposing problem order lookups for claim verification."""
+
+    __slots__ = ()
+
+    @property
+    @abstractmethod
+    def goals(self) -> ProblemOrderSource: ...
 
 
 @dataclass(frozen=True)
@@ -33,7 +52,7 @@ class ClaimScope(DeclaredFamily, affix="Scope"):
     """
 
     @abstractmethod
-    def directory(self, comms: Comms, claimant: Thread) -> Path: ...
+    def directory(self, comms: ProblemClaimContext, claimant: Thread) -> Path: ...
 
 
 @dataclass(frozen=True)
@@ -42,16 +61,16 @@ class ProblemScope(ClaimScope):
 
     problem: str
 
-    def directory(self, comms: Comms, claimant: Thread) -> Path:
+    def directory(self, comms: ProblemClaimContext, claimant: Thread) -> Path:
         del claimant
-        return comms.goals.todos.get(self.problem).order.check.directory
+        return comms.goals.order_directory(self.problem)
 
 
 @dataclass(frozen=True)
 class ThreadScope(ClaimScope):
     """The claimant's own project worktree: work that belongs to no problem."""
 
-    def directory(self, comms: Comms, claimant: Thread) -> Path:
+    def directory(self, comms: ProblemClaimContext, claimant: Thread) -> Path:
         del comms
         return claimant.worktree.path
 
@@ -59,14 +78,14 @@ class ThreadScope(ClaimScope):
 @dataclass(frozen=True)
 class ProgressClaim(DeclaredFamily, affix="Claim"):
     @abstractmethod
-    def verify(self, comms: Comms, claimant: Thread) -> tuple[str, ...]:
+    def verify(self, comms: ProblemClaimContext, claimant: Thread) -> tuple[str, ...]:
         """Verify the artifact, returning the claim's observation for this operation."""
 
     @classmethod
     def require_all(
         cls,
         claims: tuple[ProgressClaim, ...],
-        comms: Comms,
+        comms: ProblemClaimContext,
         claimant: Thread,
     ) -> dict[ProgressClaim, tuple[str, ...]]:
         return {claim: claim.verify(comms, claimant) for claim in dict.fromkeys(claims)}
@@ -91,7 +110,7 @@ class MergedClaim(ProgressClaim):
 
     timeout: ClassVar[float] = 30.0
 
-    def verify(self, comms: Comms, claimant: Thread) -> tuple[str, ...]:
+    def verify(self, comms: ProblemClaimContext, claimant: Thread) -> tuple[str, ...]:
         return self.origin_branches(self.scope.directory(comms, claimant))
 
     def unresolved(self) -> ValueError:
@@ -127,9 +146,9 @@ class MergedClaim(ProgressClaim):
 class InstalledClaim(ProgressClaim):
     problem: str
 
-    def verify(self, comms: Comms, claimant: Thread) -> tuple[str, ...]:
+    def verify(self, comms: ProblemClaimContext, claimant: Thread) -> tuple[str, ...]:
         del claimant
-        comms.goals.todos.get(self.problem).order.require_checked(self.problem)
+        comms.goals.require_order_checked(self.problem)
         return ()
 
 
@@ -137,7 +156,7 @@ class InstalledClaim(ProgressClaim):
 class WorkingClaim(ProgressClaim):
     screenshot: str
 
-    def verify(self, comms: Comms, claimant: Thread) -> tuple[str, ...]:
+    def verify(self, comms: ProblemClaimContext, claimant: Thread) -> tuple[str, ...]:
         del comms, claimant
         if not self.screenshot.strip() or not Path(self.screenshot).is_file():
             raise ValueError(
@@ -162,7 +181,7 @@ class FileClaim(ProgressClaim, declared_name=None):
 class ArtifactClaim(FileClaim):
     """A binary artifact is authenticated as bytes and is never decoded as report text."""
 
-    def verify(self, comms: Comms, claimant: Thread) -> tuple[str, ...]:
+    def verify(self, comms: ProblemClaimContext, claimant: Thread) -> tuple[str, ...]:
         del comms, claimant
         self.source.verify()
         return (self.source.public_description(),)
@@ -172,7 +191,7 @@ class ArtifactClaim(FileClaim):
 class ReportClaim(FileClaim):
     """A delivered report names its original bounded UTF-8 file and exact content digest."""
 
-    def verify(self, comms: Comms, claimant: Thread) -> tuple[str, ...]:
+    def verify(self, comms: ProblemClaimContext, claimant: Thread) -> tuple[str, ...]:
         del claimant
         if not self.source.public_text(comms).strip():
             raise ValueError(f"A report claim needs a nonempty report: {self.source.path!r}.")

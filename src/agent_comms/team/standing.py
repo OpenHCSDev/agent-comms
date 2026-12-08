@@ -13,11 +13,11 @@ from pathlib import Path
 from typing import ClassVar, Self
 
 from agent_comms import team
+from agent_comms.team.team_comms import TeamComms
+from agent_comms.cli_bridges.bridge_pause import SessionBridge
 from agent_comms.cli_bridges.claude_protocol import OwedProgress
 from agent_comms.cli_bridges.claude_transcript import ClaudeTranscript
 from agent_comms.cli_bridges.session_watch import DeafWatch
-from agent_comms.cli_bridges.shared import Serve
-from agent_comms.comms import Comms
 from agent_comms.coordination.service_passes import ServicePassStore, TeamPass
 from agent_comms.execution.turn_bound import TurnsSince
 from agent_comms.execution.turn_digests import TurnDigestRead
@@ -143,12 +143,12 @@ class InstallDue(UndatedStandingRule, FamilyScan):
     def action(self) -> str: ...
 
     @classmethod
-    def scan_observed(cls, comms: Comms,
+    def scan_observed(cls, comms: TeamComms,
                       observed: Sequence[TeammateState], frame: HeartbeatFrame) -> tuple[InstallDue, ...]:
         return cls.due(comms, frame.pulls, snapshot=frame.snapshot)
 
     @staticmethod
-    def recorded(comms: Comms, installed: InstalledBuild, *,
+    def recorded(comms: TeamComms, installed: InstalledBuild, *,
                  snapshot: RegistrySnapshot | None = None) -> tuple[tuple[Repo, RepositoryCommit], ...]:
         """The configured repositories the installed build carries and that still have their
         checkout, each with its installed commit: a repository retired between installs
@@ -160,7 +160,7 @@ class InstallDue(UndatedStandingRule, FamilyScan):
             if repo.checked_out)
 
     @classmethod
-    def prepare(cls, comms: Comms, holds: HeldOrders,
+    def prepare(cls, comms: TeamComms, holds: HeldOrders,
                 pulls: ProgressRead, *, snapshot: RegistrySnapshot | None = None) -> None:
         """Fetching changes Git state, so the heartbeat joins it before observation."""
         for repo, _ in cls.recorded(
@@ -169,7 +169,7 @@ class InstallDue(UndatedStandingRule, FamilyScan):
             repo.git(repo.checkout, "fetch", "-q", repo.remote, "main")
 
     @classmethod
-    def launch_due(cls, comms: Comms) -> tuple[str, ...]:
+    def launch_due(cls, comms: TeamComms) -> tuple[str, ...]:
         """Launch Core's installer for every configured main the installed build lacks: the
         one launch `order install` and the remote install tool both make."""
         pulls = ProgressRead()
@@ -178,7 +178,7 @@ class InstallDue(UndatedStandingRule, FamilyScan):
                      for due in cls.due(comms, pulls))
 
     @classmethod
-    def due(cls, comms: Comms, pulls: PullRequests, *,
+    def due(cls, comms: TeamComms, pulls: PullRequests, *,
             snapshot: RegistrySnapshot | None = None) -> tuple[InstallDue, ...]:
         DeclaredFamily.discover_package(team)  # The verbs that clear it, for its action.
         snapshot = snapshot if snapshot is not None else comms.registry.snapshot()
@@ -206,7 +206,7 @@ class InstallDue(UndatedStandingRule, FamilyScan):
         return next((RunInstallDue.selected(unit) for unit in logs.launched(repo, main)),
                     PendingInstallDue)
 
-    def launch(self, comms: Comms) -> str:
+    def launch(self, comms: TeamComms) -> str:
         """An already-launched merge needs no second attempt."""
         return self.action
 
@@ -224,7 +224,7 @@ class PendingInstallDue(InstallDue):
     def action(self) -> str:
         return f"install Core main {self.target[:12]}; batch the landing requests first"
 
-    def launch(self, comms: Comms) -> str:
+    def launch(self, comms: TeamComms) -> str:
         """Every repository's merge installs the same Core target, so a run of that target
         already going is this merge's launch too; any other run is waited out."""
         command = InstallRequest(checkout=self.core.checkout, to=self.target,
@@ -285,7 +285,7 @@ class RequestStalled(UrgentStandingRule, OwnerFlaggedStandingRule, IndependentSt
         return (RequestSubject(self.request.id),)
 
     @classmethod
-    def violations(cls, comms: Comms, *,
+    def violations(cls, comms: TeamComms, *,
                    snapshot: RegistrySnapshot | None = None) -> tuple[RequestStalled, ...]:
         """Every live teammate's open requests, once each: every peer acts for every request, so
         asking per teammate listed each one once per teammate."""
@@ -306,7 +306,7 @@ class PlanRule(UndatedStandingRule, FamilyScan, declared_name=None):
     """Rules read from the heartbeat's one look at the plans and the teammate's orders."""
 
     @classmethod
-    def scan_observed(cls, comms: Comms,
+    def scan_observed(cls, comms: TeamComms,
                       observed: Sequence[TeammateState], frame: HeartbeatFrame) -> tuple[Self, ...]:
         return tuple(rule for member in cls.members_with(cls) for rule in member.found(frame.plan))
 
@@ -333,7 +333,7 @@ class PlanIdle(PlanRule):
     def subjects(self) -> tuple[HeartbeatSubject, ...]:
         return (PhaseSubject(self.phase),)
 
-    def enforce(self, comms: Comms) -> None:
+    def enforce(self, comms: TeamComms) -> None:
         starter = TeamService.longest_owed(comms.registry, comms.goals)
         self.phase.task.start(comms, starter, self.phase, self.reading)
 
@@ -499,7 +499,7 @@ class GoalBlocked(UrgentStandingRule, IndependentStandingRule, UndatedStandingRu
     reason: str
 
     @classmethod
-    def violations(cls, comms: Comms, *,
+    def violations(cls, comms: TeamComms, *,
                    snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         snapshot = snapshot if snapshot is not None else comms.registry.snapshot()
         return tuple(cls(thread.incarnation, goal.id, reason)
@@ -523,13 +523,13 @@ class HolderGone(IndependentStandingRule, UndatedStandingRule):
     todo: Todo
 
     @classmethod
-    def violations(cls, comms: Comms, *,
+    def violations(cls, comms: TeamComms, *,
                    snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         snapshot = snapshot if snapshot is not None else comms.registry.snapshot()
         return cls.in_scan(HeldOrders.of(comms.goals.todos, snapshot))
 
     @classmethod
-    def scan_observed(cls, comms: Comms,
+    def scan_observed(cls, comms: TeamComms,
                       observed: Sequence[TeammateState], frame: HeartbeatFrame) -> tuple[Self, ...]:
         return cls.in_scan(frame)
 
@@ -563,7 +563,7 @@ class UnownedWheelSpin(IdleExecutors, IndependentStandingRule, UndatedStandingRu
         return hash((type(self), self.comparison_values()))
 
     @classmethod
-    def violations(cls, comms: Comms, *,
+    def violations(cls, comms: TeamComms, *,
                    snapshot: RegistrySnapshot | None = None) -> tuple[UnownedWheelSpin, ...]:
         snapshot = snapshot if snapshot is not None else comms.registry.snapshot()
         open_orders = comms.goals.todos.board()
@@ -576,7 +576,7 @@ class UnownedWheelSpin(IdleExecutors, IndependentStandingRule, UndatedStandingRu
         )
 
     @classmethod
-    def scan_observed(cls, comms: Comms,
+    def scan_observed(cls, comms: TeamComms,
                       observed: Sequence[TeammateState], frame: HeartbeatFrame) -> tuple[UnownedWheelSpin, ...]:
         return cls.scan_orders(
             comms, frame, frame.pulls,
@@ -584,7 +584,7 @@ class UnownedWheelSpin(IdleExecutors, IndependentStandingRule, UndatedStandingRu
         )
 
     @classmethod
-    def scan_orders(cls, comms: Comms,
+    def scan_orders(cls, comms: TeamComms,
                     scan: HeldOrders, pulls: PullRequests, *,
                     open_orders: Iterable[Todo] | None = None,
                     snapshot: RegistrySnapshot | None = None) -> tuple[UnownedWheelSpin, ...]:
@@ -595,7 +595,7 @@ class UnownedWheelSpin(IdleExecutors, IndependentStandingRule, UndatedStandingRu
         )
 
     @classmethod
-    def paired(cls, comms: Comms, todos: Iterable[Todo], scan: HeldOrders,
+    def paired(cls, comms: TeamComms, todos: Iterable[Todo], scan: HeldOrders,
                pulls: PullRequests, *,
                snapshot: RegistrySnapshot | None = None) -> tuple[UnownedWheelSpin, ...]:
         """Restore recorded live holders before proposing any cross-unit dispatch."""
@@ -622,7 +622,7 @@ class UnownedWheelSpin(IdleExecutors, IndependentStandingRule, UndatedStandingRu
         return (*retained, *found,
                 *(WaitingUnownedWheelSpin(todo) for todo in rows if todo.id not in covered))
 
-    def redecided(self, comms: Comms, current: Todo) -> tuple[StandingRule, ...]:
+    def redecided(self, comms: TeamComms, current: Todo) -> tuple[StandingRule, ...]:
         return type(self).paired(comms, (current,), comms.goals.held_orders(), PullRequests())
 
     def line(self) -> str:
@@ -638,7 +638,7 @@ class ReassignedWheelSpin(CoreActsStandingRule, UnownedWheelSpin):
     def unit(self) -> str:
         return self.dispatch.name
 
-    def enforce(self, comms: Comms) -> None:
+    def enforce(self, comms: TeamComms) -> None:
         unit = self.dispatch.start(comms)
         OrderNotice().publish(comms.messaging, ThreadTarget(unit.name),
             f"{self.line()}\n{self.dispatch.action.order.instructions(self.todo)}")
@@ -655,7 +655,7 @@ class RetainedHolderWheelSpin(CoreActsStandingRule, UnownedWheelSpin):
     def comparison_values(self) -> tuple[object, ...]:
         return (*super().comparison_values(), self.previous.owner_identity)
 
-    def enforce(self, comms: Comms) -> None:
+    def enforce(self, comms: TeamComms) -> None:
         """The order's creator maintains it, so Core restores its holder as that creator."""
         actor = self.todo.creator_identity
         comms.goals.change_problem(self.todo.id, RestoreHolderTodo(
@@ -672,14 +672,14 @@ class UnownedOrderWatch(WatchPass[tuple[UnownedWheelSpin, ...]], ConnectorWatch)
     One pairing over every unowned order, so an idle unit is offered once; each rule acts as
     its own order's creator."""
 
-    def observe(self, comms: Comms, prepared: None) -> tuple[UnownedWheelSpin, ...]:
+    def observe(self, comms: TeamComms, prepared: None) -> tuple[UnownedWheelSpin, ...]:
         available = comms.goals.todos.reassignable()
         if not available:
             return ()
         return UnownedWheelSpin.paired(
             comms, available, comms.goals.held_orders(), PullRequests(available))
 
-    def pass_body(self, comms: Comms, observed: tuple[UnownedWheelSpin, ...]) -> None:
+    def pass_body(self, comms: TeamComms, observed: tuple[UnownedWheelSpin, ...]) -> None:
         for rule, error in StandingRule.enforce_all(comms, observed).items():
             logging.info("%s", rule.rejected_line(error))
 
@@ -706,7 +706,7 @@ class HeartbeatSilent(
         return (PassSubject(self.teammate),)
 
     @classmethod
-    def violations(cls, comms: Comms, *,
+    def violations(cls, comms: TeamComms, *,
                    snapshot: RegistrySnapshot | None = None) -> tuple[HeartbeatSilent, ...]:
         """Each live teammate owed service whose own pass is missing or stale."""
         passes = ServicePassStore.at(comms.root).read()
@@ -763,12 +763,12 @@ class InboxUnavailable(
 
     @classmethod
     @abstractmethod
-    def paused(cls, comms: Comms, *,
+    def paused(cls, comms: TeamComms, *,
                snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         """Each pause this member observes, dated when its window closes."""
 
     @classmethod
-    def violations(cls, comms: Comms, *,
+    def violations(cls, comms: TeamComms, *,
                    snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         now = time.time()
         return tuple(
@@ -788,7 +788,7 @@ class TeamDeaf(InboxUnavailable, declared_name="team_deaf"):
     replaced under the same name is a new one. The pause time is not identity (compare=False)."""
 
     @classmethod
-    def paused(cls, comms: Comms, *,
+    def paused(cls, comms: TeamComms, *,
                snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         snapshot = snapshot if snapshot is not None else comms.registry.snapshot()
         return tuple(
@@ -801,7 +801,7 @@ class TeamDeaf(InboxUnavailable, declared_name="team_deaf"):
     def line(self) -> str:
         return DeafWatch(f"since {RecordedEventTime(self.since - self.seconds).clock()}").line()
 
-    def enforce(self, comms: Comms) -> None:
+    def enforce(self, comms: TeamComms) -> None:
         """The teammate's own inbox is the dead path, so #comms hears it instead."""
         TeamNotice().announce(comms.messaging, f"{self.teammate.name}: {self.line()}")
 
@@ -816,7 +816,7 @@ class UnitDeaf(InboxUnavailable):
     """Whose drain is deaf, by birth, as TeamDeaf: a rename keeps the occurrence and its age."""
 
     @classmethod
-    def paused(cls, comms: Comms, *,
+    def paused(cls, comms: TeamComms, *,
                snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         snapshot = snapshot if snapshot is not None else comms.registry.snapshot()
         units = list(snapshot.active_threads(snapshot.active_candidates()))
@@ -848,7 +848,7 @@ class ForkStalled(IndependentStandingRule, DatedStandingRule):
     seconds: ClassVar[int] = 300
 
     @classmethod
-    def violations(cls, comms: Comms, *,
+    def violations(cls, comms: TeamComms, *,
                    snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         """Each teammate session's registered, unarchived forks. Claude runs a fork inside its
         session's process, so only a session whose bridge process is alive has any."""
@@ -857,7 +857,7 @@ class ForkStalled(IndependentStandingRule, DatedStandingRule):
         now = time.time()
         return tuple(
             cls(fork.incarnation, owed.at, record.bus, written, owed)
-            for bridge in Serve.running(Path.home()) if bridge.observed.owner.alive()
+            for bridge in SessionBridge.running(Path.home()) if bridge.observed.owner.alive()
             for record in bridge.claim.bindings() if record.bus in teammates
             for forks in ({thread.name: thread for thread in snapshot.visible_threads(
                 DEFAULT_ROSTER, names=(fork.name for fork in TeamService.forks(
@@ -892,7 +892,7 @@ class SlowInstallPhase(IndependentStandingRule, UndatedStandingRule):
     healthy: ClassVar[float] = 60
 
     @classmethod
-    def violations(cls, comms: Comms, *,
+    def violations(cls, comms: TeamComms, *,
                    snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         """The newest finished run whose target is the installed Core commit: a rehearsal of
         a newer tree writes phases this runtime may not declare, so only its own run is read."""
@@ -922,12 +922,12 @@ class Scrutinize(IndependentStandingRule, UndatedStandingRule):
     count: int
 
     @classmethod
-    def violations(cls, comms: Comms, *,
+    def violations(cls, comms: TeamComms, *,
                    snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         return cls.in_orders(comms.goals.todos.held_orders())
 
     @classmethod
-    def scan_observed(cls, comms: Comms,
+    def scan_observed(cls, comms: TeamComms,
                       observed: Sequence[TeammateState], frame: HeartbeatFrame) -> tuple[Self, ...]:
         return cls.in_orders(HeldOrders.assigned(frame.open_orders))
 
@@ -952,7 +952,7 @@ class RuleGateDisabled(UrgentStandingRule, IndependentStandingRule, UndatedStand
     cause: str
 
     @classmethod
-    def violations(cls, comms: Comms, *,
+    def violations(cls, comms: TeamComms, *,
                    snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         del snapshot
         return tuple(cls(reason) for reason in rule_gate_disabled_reasons(comms.root))
@@ -969,7 +969,7 @@ class Unjudged(ReasonedStandingRule, UndatedStandingRule):
             " reviewed head (one verdict judges every edit before it); fork judges for the rest")
 
     @classmethod
-    def reason(cls, comms: Comms, frame: HeartbeatFrame) -> str | None:
+    def reason(cls, comms: TeamComms, frame: HeartbeatFrame) -> str | None:
         """The total, then each order's edits made since its last head verdict."""
         counts = frame.edit_counts(comms)
         total = sum(counts.values())

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
+from agent_comms.coordination.session import CaptureBus
 from agent_comms.messaging.bus import Bus, BusSnapshot
 from agent_comms.messaging.bus_read_source import BusReadSource
 from agent_comms.messaging.bus_route_counts import HeldUnseenCounts
@@ -41,6 +42,7 @@ from agent_comms.registry.catalog_document import CatalogDocument
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
+from agent_comms.registry.registry_store import RegistryCut
 from agent_comms.storage.file_observation import FileIdentity
 
 
@@ -93,7 +95,7 @@ class UnreadCut:
         return counts
 
 
-class BusReader(BusCatalog, BusReadSource):
+class BusReader(CaptureBus, BusCatalog, BusReadSource):
     """Live read-only bus access independent of publication, history archive, and coordination."""
 
     def __init__(self, root: Path, registry: Registration):
@@ -102,6 +104,15 @@ class BusReader(BusCatalog, BusReadSource):
         self._registry = registry
         self._channels = ChannelCatalog.at(root)
         self._pending = HeldUnseenCounts()
+
+    def capture_registry_cut(self) -> RegistryCut:
+        return self._registry.store.snapshot_with_authority()
+
+    def capture_entries_cut(self, owners: frozenset[str]) -> RegistryCut:
+        return self._registry.store.entries_cut(owners)
+
+    def capture_current_snapshot(self) -> AbstractContextManager[RegistryCut]:
+        return self._registry.store.current_snapshot()
 
     @contextmanager
     def snapshot(self, viewer: DisplayViewer = AnonymousViewer()) -> Iterator[tuple[CapturedSelection, BusSnapshot]]:

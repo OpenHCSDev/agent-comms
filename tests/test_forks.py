@@ -20,6 +20,7 @@ from html import escape
 from pathlib import Path
 
 import pytest
+from agent_comms.transport.tools.order_commands import CommsTodoListTool
 from cli_command import team
 from hook_session_fixture import resident_hook, resident_session, resident_stdout
 from source_revision_fixture import SourceRepository
@@ -129,7 +130,6 @@ from agent_comms.transport.tool_declaration import ToolDeclaration
 from agent_comms.transport.tools.orders import (
     CommsHudTool,
     CommsTeamLoadTool,
-    CommsTodoListTool,
 )
 from agent_comms.ui_model.teammate_state import TeammateState
 from agent_comms_hooks import forks

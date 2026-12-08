@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
-from agent_comms.comms import Comms
+from agent_comms.team.team_comms import TeamComms
 from agent_comms.messaging.sending import Messaging
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, GoalId
@@ -105,7 +105,7 @@ class InjectsGoalContext:
     @classmethod
     def render_goal_context(
         cls,
-        comms: Comms,
+        comms: TeamComms,
         thread: Thread,
     ) -> tuple[GoalCursorState, str]:
         snapshot = comms.goals.goal_snapshot(thread.name)

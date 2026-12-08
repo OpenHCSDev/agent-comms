@@ -39,7 +39,8 @@ from agent_comms.messaging.channel_targets import (
     NamedTarget,
 )
 from agent_comms.messaging.initial_origin import HumanOrigin, InitialOrigin
-from agent_comms.messaging.message_bus import MessageBus
+from agent_comms.messaging.live_bus import LivePublishedBus
+from agent_comms.messaging.publisher import OwnerPublisher
 from agent_comms.messaging.message_files import CarriedFiles, FileUpload, MessageFiles
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.message_send_reads import PresenceMessageSender
@@ -107,7 +108,13 @@ class TeamReceipts(AnswerAuthority):
 
 
 class Messaging(BusMessaging, InputUserIdentity[Thread], PresenceMessageSender):
-    def __init__(self, root: Path, registry: Registration, bus: MessageBus, goals: Goals):
+    def __init__(
+        self,
+        root: Path,
+        registry: Registration,
+        bus: LivePublishedBus[OwnerPublisher],
+        goals: Goals,
+    ):
         self.root = root
         self.registry = registry
         self.bus = bus

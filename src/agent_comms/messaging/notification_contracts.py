@@ -1,13 +1,12 @@
 """Notification callbacks use the original evidence/revision providers."""
 from __future__ import annotations
 from abc import ABC, abstractmethod
-from pathlib import Path
+from agent_comms.bus_contracts import BusRoot
 from agent_comms.messaging.revision_views import RevisionView
 
 
-class NotificationEvidenceSource[Evidence](ABC):
+class NotificationEvidenceSource[Evidence](BusRoot):
     __slots__ = ()
-    root: Path
 
     @abstractmethod
     def notification_evidence(self) -> Evidence: ...

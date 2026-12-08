@@ -36,17 +36,15 @@ from agent_comms.messaging.messages import Message
 from agent_comms.messaging.publisher import OwnerPublisher
 from agent_comms.messaging.sending import Messaging
 from agent_comms.messaging.watched import FileSource
-from agent_comms.planning.goal_management import Goals
-from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.collaboration_ledger import CollaborationLedger
 from agent_comms.registry.relationships import ThreadRelationships
-from agent_comms.registry.route_client import ActivityClient
 from agent_comms.registry.thread_configuration import ThreadConfiguration
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_management import ThreadManagement
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
+from agent_comms.team.team_comms import TeamComms
 from agent_comms.transcript.transcripts import Transcripts
 
 
@@ -54,14 +52,13 @@ class Comms(
     BusContext,
     CliBus,
     ConfigurationCatalogs,
-    ActivityClient,
+    TeamComms,
     ContextAssembly,
     InputIngressContext[Thread],
     InputTextContext[InputAttempt],
     TurnInputAcknowledger,
 ):
     input_dispositions: ClassVar[Callable[[Path], InputLookup[InputAttempt]]] = InputDispositions
-    messaging: Messaging
 
     def acknowledge_direct_turn_inputs(
         self,
@@ -91,16 +88,10 @@ class Comms(
 
     def __init__(self, root: CommsRoute) -> None:
         super().__init__(root)
-        self.goals = Goals(self.root, self.registry, self.bus, self.agents)
-        self.messaging = Messaging(self.root, self.registry, self.bus, self.goals)
         self.ledger = CollaborationLedger.at(self.root, self.registry)
         self.contexts = ContextStore(self.root)
         self.owners = OwnerLifecycle(self.root, self.registry, self.bus, self.goals, self.messaging)
         self.transcripts = Transcripts(self.root, self.registry, self.bus)
-        self.threads = ThreadManagement(
-            self.root, self.registry, self.bus,
-            ChannelCatalog.at(self.root), self.agents, self.owners, self.ledger
-        )
         self.configuration = ThreadConfiguration(self.root, self.registry, self.threads, self.agents)
         self.channels = ChannelManagement(self.root, self.registry, self.bus, self.threads)
         self.views = HistoryViews(
@@ -142,7 +133,14 @@ class Comms(
                         break
 
     @cached_property
-    def bus(self) -> MessageBus:
+    def threads(self) -> ThreadManagement:
+        return ThreadManagement(
+            self.root, self.registry, self.bus,
+            ChannelCatalog.at(self.root), self.agents, self.owners, self.ledger,
+        )
+
+    @cached_property
+    def bus(self) -> MessageBus[OwnerPublisher]:
         return MessageBus(self.root, self.registry, OwnerPublisher)
 
     def watched_reader(self, name: str) -> ThreadIncarnation:

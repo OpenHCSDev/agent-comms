@@ -13,6 +13,7 @@ from typing import ClassVar, NoReturn, Self, cast
 from pydantic import JsonValue
 
 from agent_comms.bus_context import BusContext
+from agent_comms.bus_contracts import TeamBusContext
 from agent_comms.coordination.tables.board_delivery import NoObservedBoard, ObservedBoard
 from agent_comms.execution.async_retirement import AsyncWork
 from agent_comms.execution.child_process import ReadWork
@@ -115,7 +116,11 @@ class ScreensArea(ToolArea):
     __slots__ = ()
 
 
-class ServedRequest[Caller: ToolCaller = ToolCaller, Result: ToolResult = ToolResult](
+class ServedRequest[
+    Caller: ToolCaller = ToolCaller,
+    Result: ToolResult = ToolResult,
+    Context: TeamBusContext = BusContext,
+](
     AsyncWork, ThreadCommandAvailability, ServedToolDiscovery, ToolRequest[Result],
     metaclass=ServesDeclaration, declared_name=None,
 ):
@@ -244,16 +249,16 @@ class ServedRequest[Caller: ToolCaller = ToolCaller, Result: ToolResult = ToolRe
         return read
 
     @classmethod
-    def context_types(cls, comms: BusContext, arguments: Mapping[str, object]) -> Mapping[str, type[object]]:
+    def context_types(cls, comms: Context, arguments: Mapping[str, object]) -> Mapping[str, type[object]]:
         """Ordinary tools need no contextual narrowing of their declared field types."""
         return {}
 
     @abstractmethod
-    def apply(self, comms: BusContext, caller: Caller) -> Result:
+    def apply(self, comms: Context, caller: Caller) -> Result:
         """Each tool declares its own result record; invoke alone encodes it."""
 
     def apply_without_thread[R: ToolResult](
-        self: ServedRequest[ToolCaller, R], comms: BusContext, caller: NoThreadCaller
+        self: ServedRequest[ToolCaller, R, Context], comms: Context, caller: NoThreadCaller
     ) -> R:
         return self.apply(comms, caller)
 
@@ -288,8 +293,12 @@ class HumanToolRequest[Result: ToolResult = ToolResult](
     def answered(self, comms: BusContext) -> Result: ...
 
 
-class NativeToolRequest[Caller: ToolCaller = ToolCaller, Result: ToolResult = ToolResult](
-    ServedRequest[Caller, Result], NativeRequestTools, NativeToolDeclaration, declared_name=None,
+class NativeToolRequest[
+    Caller: ToolCaller = ToolCaller,
+    Result: ToolResult = ToolResult,
+    Context: TeamBusContext = BusContext,
+](
+    ServedRequest[Caller, Result, Context], NativeRequestTools, NativeToolDeclaration, declared_name=None,
 ):
     """A model command supplies both its native schema and its executing call."""
 
@@ -356,16 +365,23 @@ class CoreRead[Result: ToolResult = ToolResult](
     """A read any caller may ask of Core, answering its declared result and changing nothing."""
 
 
-class ThreadReadTool[Result: ToolResult = ToolResult](
-    ReadTool[Result], ThreadReadRequest[Result], NativeToolRequest, declared_name=None,
+class ThreadReadTool[
+    Result: ToolResult = ToolResult,
+    Context: TeamBusContext = BusContext,
+](
+    ReadTool[Result], ThreadReadRequest[Result], NativeToolRequest[ToolCaller, Result, Context],
+    declared_name=None,
 ):
     """Serving a read about one thread."""
 
 
-class ThreadToolRequest(NativeToolRequest[ThreadCaller]):
+class ThreadToolRequest[
+    Result: ToolResult = ToolResult,
+    Context: TeamBusContext = BusContext,
+](NativeToolRequest[ThreadCaller, Result, Context]):
     """Self-relative requests declare their required caller at the shared boundary."""
 
-    def apply_without_thread(self, comms: BusContext, caller: NoThreadCaller) -> NoReturn:
+    def apply_without_thread(self, comms: Context, caller: NoThreadCaller) -> NoReturn:
         return caller.refuse_thread()
 
 

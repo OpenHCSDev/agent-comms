@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from agent_comms.bus_contracts import BusMessages
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.channel_targets import ChannelTarget
@@ -15,6 +16,7 @@ from agent_comms.messaging.display_sources import ActivitySource
 from agent_comms.messaging.read_ledger import ReadLedger
 from agent_comms.registry.catalog_document import CatalogAccess
 from agent_comms.registry.catalog_store import ChannelCatalog
+from agent_comms.registry.registration import Registration
 
 
 class BusResources(ActivitySource):
@@ -50,10 +52,10 @@ class BusCatalog(BusResources):
             return self._channels.read_shared().views(activity)
 
 
-class PublishedBus[Writes](BusCatalog):
+class PublishedBus[Writes](BusMessages, BusCatalog):
     """The live resources; historical clients add their own independent data."""
 
     @abstractmethod
-    def __init__[Registry](self, root: Path, registry: Registry, publisher: type[Writes]) -> None: ...
+    def __init__(self, root: Path, registry: Registration, publisher: type[Writes]) -> None: ...
 
     publisher: Writes

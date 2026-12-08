@@ -64,7 +64,11 @@ class Registration(
     """Own registration transactions; never borrow a Comms or facade's state."""
 
     def __init__(self, store_path: Path):
-        self.store = RegistryStore(store_path)
+        self._store = RegistryStore(store_path)
+
+    @property
+    def store(self) -> RegistryStore:
+        return self._store
 
     @cached_property
     def storage_rule(self) -> CheckoutSelectionRule:

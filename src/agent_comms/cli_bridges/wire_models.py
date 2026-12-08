@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
-from typing import ClassVar
+from functools import partial
+from typing import Annotated, ClassVar
 
-from pydantic import BaseModel, ConfigDict, TypeAdapter
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    InstanceOf,
+    PlainSerializer,
+    PlainValidator,
+    TypeAdapter,
+)
 from pydantic._internal._model_construction import ModelMetaclass
 from typing_extensions import TypeForm
 
+from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.declared_family import DeclaredFamily, FamilyMeta
+from agent_comms.nominal.field_codec import FieldCodec
 
 
 class WireModel(BaseModel):
@@ -38,3 +48,12 @@ class DeclaredModel(BaseModel):
 
 class DeclaredWireFamily(DeclaredFamily, DeclaredModel, metaclass=_WireFamilyMeta):
     """A validated wire model whose family owns declaration discovery."""
+
+
+WireReference = InstanceOf[
+    Annotated[
+        MessageReference,
+        PlainValidator(partial(FieldCodec.decode, MessageReference)),
+        PlainSerializer(FieldCodec.encode),
+    ]
+]

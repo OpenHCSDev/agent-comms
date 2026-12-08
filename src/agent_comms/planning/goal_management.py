@@ -7,6 +7,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, replace
 from functools import cached_property
+from pathlib import Path
 
 from agent_comms.context_segments.wake_values import (
     NoWakeGoalContext,
@@ -81,6 +82,7 @@ from agent_comms.planning.orders import (
     TodoStore,
 )
 from agent_comms.planning.owner_requests import NewestOpenRequest, RequestDirective
+from agent_comms.planning.progress_claims import ProblemOrderSource
 from agent_comms.registry.registry_document import RegistryDocument, RegistrySnapshot
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import NativeThread, Thread
@@ -199,6 +201,7 @@ class GoalPublicationRead:
 
 class Goals(
     BusGoals,
+    ProblemOrderSource,
     GoalRecords,
     GoalSnapshotReader,
     ProblemGoals,
@@ -211,6 +214,12 @@ class Goals(
     @cached_property
     def todos(self) -> TodoStore:
         return TodoStore(self.root)
+
+    def order_directory(self, problem: str) -> Path:
+        return self.todos.get(problem).order.checked().check.directory
+
+    def require_order_checked(self, problem: str) -> None:
+        self.todos.get(problem).order.checked().require_checked(problem)
 
     def held_orders(self) -> HeldOrders:
         """Capture held work from the goal store against one current registry cut."""

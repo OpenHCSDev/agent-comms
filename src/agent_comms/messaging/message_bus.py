@@ -6,13 +6,12 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import aclosing
 from pathlib import Path
 
-from agent_comms.bus_contracts import BusMessages
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.messaging.bus import Bus
+from agent_comms.messaging.live_bus import LivePublishedBus
 from agent_comms.messaging.historical_views import HistoricalBusReader, SenderFilteredHistory
 from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.messages import Message
-from agent_comms.messaging.published_bus import PublishedBus
 from agent_comms.messaging.publisher import Publisher
 from agent_comms.messaging.read_basis import ChannelDisplayScope, SenderDisplayScope
 from agent_comms.messaging.watched import FileSource
@@ -22,7 +21,7 @@ from agent_comms.registry.threads import Thread
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier, MaintenanceHeldError
 
 
-class MessageBus[Writes: Publisher](BusMessages, PublishedBus[Writes], HistoricalBusReader):
+class MessageBus[Writes: Publisher](LivePublishedBus[Writes], HistoricalBusReader):
     def __init__(
         self, root: Path, registry: Registration, publisher: type[Writes],
     ):

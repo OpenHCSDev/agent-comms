@@ -10,6 +10,7 @@ and are formatted identically everywhere they appear.
 from __future__ import annotations
 
 import dataclasses
+from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from enum import Enum
 from typing import ClassVar
@@ -29,6 +30,15 @@ _TRIVIAL_KINDS: frozenset[str] = frozenset({
     "no_goal",
     "absent",
 })
+
+
+class ReportLines(ABC):
+    """Rendered output lines for a board or bridge report."""
+
+    __slots__ = ()
+
+    @abstractmethod
+    def lines(self) -> tuple[str, ...]: ...
 
 
 class CompactText:

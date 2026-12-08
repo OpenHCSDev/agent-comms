@@ -13,4 +13,6 @@ class RuntimeInfoWrites[Observation](ABC):
 class RuntimeInfoSource[Observation](ABC):
     """A client exposes its existing activity writer, not a second store."""
 
-    agents: RuntimeInfoWrites[Observation]
+    @property
+    @abstractmethod
+    def agents(self) -> RuntimeInfoWrites[Observation]: ...

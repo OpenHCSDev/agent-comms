@@ -31,7 +31,11 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, ClassVar, Self, TextIO
 
-from agent_comms.cli_bridges.shared import BridgeResume, Serve, SessionBridgeResumes
+from agent_comms.cli_bridges.bridge_pause import (
+    BridgeResume,
+    SessionBridge,
+    SessionBridgeResumes,
+)
 from agent_comms.cli_verbs.cli_verb import CliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.cli_verbs.planned_reconcile import PlannedReconcileCliCommand
@@ -51,6 +55,7 @@ from agent_comms.installer.active_route import (
     RouteFileSelection,
     active_route_path,
 )
+from agent_comms.nominal.compact_text import ReportLines
 from agent_comms.installer.backup import (
     BackupReport,
     RestoreSpace,
@@ -177,7 +182,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class ObservedLiveInstall:
+class LiveInstall:
     """An install result carrying a live run and its formatted output lines."""
 
     live: LiveRun
@@ -187,7 +192,7 @@ class ObservedLiveInstall:
 
 
 @dataclass(frozen=True)
-class ObservedInstall(ObservedLiveInstall, UnfinishedInstall):
+class ObservedInstall(LiveInstall, UnfinishedInstall):
     """A live result returned before harness registration or cleanup can fail."""
 
 
@@ -385,11 +390,8 @@ class RetiringRehearsal(FreshRehearsal):
     """The bus at the root moves aside before a fresh one is created there."""
 
 
-class LiveRun(DeclaredFamily, affix="Run"):
+class LiveRun(ReportLines, DeclaredFamily, affix="Run"):
     """What a live install changed."""
-
-    @abstractmethod
-    def lines(self) -> tuple[str, ...]: ...
 
 
 @dataclass(frozen=True)
@@ -486,7 +488,7 @@ class RehearsedUpgrade(Upgrade):
 
 
 @dataclass(frozen=True)
-class InstalledUpgrade(ObservedLiveInstall, RehearsedUpgrade, Extendable):
+class InstalledUpgrade(LiveInstall, RehearsedUpgrade, Extendable):
     install: InstallResult
     """The harnesses registered on the bus the target now reads."""
     processes: RuntimeProcesses = field(kw_only=True, default=RuntimeProcesses(()))
@@ -942,7 +944,7 @@ class Install[Rehearsed: Rehearsal](ABC):
         (installs 21 and 22, 2026-10-25: MaintenanceHeldError, then an empty pause reply)."""
         with ExitStack() as paused:
             with DiscoverAndPauseBridgePhase().running(staged.commands.clock):
-                paused.enter_context(bridges.holding(Serve.running(installed.home)))
+                paused.enter_context(bridges.holding(SessionBridge.running(installed.home)))
             yield
 
     @classmethod

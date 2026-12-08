@@ -43,7 +43,10 @@ class InputRegistryStore[Owner: TaskOwner](ABC):
 
 class InputRegistration[Owner: TaskOwner](ABC):
     __slots__ = ()
-    store: InputRegistryStore[Owner]
+
+    @property
+    @abstractmethod
+    def store(self) -> InputRegistryStore[Owner]: ...
 
 
 class InputUserIdentity[Owner: TaskOwner](ABC):
