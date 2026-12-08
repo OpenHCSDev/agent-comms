@@ -76,6 +76,7 @@ from agent_comms.storage.locked_store import (
     RegistryFile,
     RootFile,
     RuntimeFile,
+    SelfDeclaringRootFile,
     SQLiteFile,
     SQLiteReader,
     SQLiteStorage,
@@ -3328,7 +3329,7 @@ class StoreWriter(PublishedSQLiteFile):
         """Borrow one committed write transaction from this lifetime owner."""
 
 
-class ReconciledFile(SQLiteFile, StoreLockFile):
+class ReconciledFile(SelfDeclaringRootFile, SQLiteFile, StoreLockFile):
     """A SQLite file whose writer reconciles a stored schema that differs from its
     declaration. The installer reconciles every one with the target's runtime under
     maintenance, after the outgoing owners stop, so no owner meets a schema change when
@@ -3414,11 +3415,6 @@ class ReconciledFile(SQLiteFile, StoreLockFile):
         rebuild = practice.rebuild_for(cls, path)
         with cls.exclusive_writer(path, uri=True) as db:
             return schema.reconcile_schema(db, cls.schema_change(path), rebuild=rebuild)
-
-    @classmethod
-    def declaring_owner(cls):
-        return super(RootFile, cls).declaring_owner()
-
 
 class SelfSchemaReconciledFile(ReconciledFile, declared_name=None):
     """A reconciled SQLite file whose declaring class is its own table schema."""
@@ -3586,7 +3582,7 @@ class RuntimeWriter(RuntimeFile, StoreWriter):
     maintenance included."""
 
 
-class WalStore(SQLiteReader, StoreWriter, StoreLockFile):
+class WalStore(SelfDeclaringRootFile, SQLiteReader, StoreWriter, StoreLockFile):
     """One WAL file owns connection setup, attachment and retirement.
 
     Its durability is StoreWriter.synchronous; a store that needs more overrides it."""
@@ -3670,10 +3666,6 @@ class WalStore(SQLiteReader, StoreWriter, StoreLockFile):
                 self._retire_committed(lifetime)
                 raise
             self._retire_committed(lifetime)
-
-    @classmethod
-    def declaring_owner(cls):
-        return super(RootFile, cls).declaring_owner()
 
 
 class StoreRows:

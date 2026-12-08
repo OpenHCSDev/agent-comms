@@ -2005,11 +2005,17 @@ class ProblemOrder(LifecycleCapability, DeclaredFamily, StorySource, affix="Prob
         return (todo,)
 
 
-@dataclass(frozen=True, kw_only=True)
-class UnorderedProblemOrder(ProblemOrder):
+class TransferableProblemOrder:
+    """An order state that may still be transferred to another teammate."""
 
     def require_transfer(self, todo: Todo) -> None:
-        pass
+        """Delivery stage does not own unfinished work. The assignment command checks
+        holder consent, receiver consent and the exact recorded revision.
+        """
+
+
+@dataclass(frozen=True, kw_only=True)
+class UnorderedProblemOrder(TransferableProblemOrder, ProblemOrder):
 
     def instructions(self, todo: Todo) -> str:
         return "\n".join((f"Problem: {todo.id}: {todo.text}",
@@ -2526,13 +2532,8 @@ class CheckedProblemOrder(CheckCorrectionSource, ProblemOrder, declared_name=Non
 
 
 @dataclass(frozen=True, kw_only=True)
-class OpenProblemOrder(CheckedProblemOrder, declared_name=None):
+class OpenProblemOrder(TransferableProblemOrder, CheckedProblemOrder, declared_name=None):
     """An active order keeps corrections and accepts its checked delivery by identity."""
-
-    def require_transfer(self, todo: Todo) -> None:
-        """Delivery stage does not own unfinished work. The assignment command checks
-        holder consent, receiver consent and the exact recorded revision.
-        """
 
     def corrected(self, correction: CorrectOrderTodo) -> OpenProblemOrder:
         return correction.corrected(self)
@@ -4007,8 +4008,8 @@ class OrderVerdict(TodoCommand, StoryEvent, declared_name=None):
     def latest(cls, todo: Todo) -> tuple[Self, ...]:
         return todo.history.events(todo.id, cls, limit=1, descending=True)
 
-    @abstractmethod
-    def judged(self, current: Todo) -> Todo: ...
+    def judged(self, current: Todo) -> Todo:
+        return current
 
     @property
     @abstractmethod
@@ -4784,9 +4785,6 @@ class SupersededVerdict(ToolCallVerdict):
             raise TodoError('Say why this edit was replaced in 6+ words.')
         return self
 
-    def judged(self, current: Todo) -> Todo:
-        return current
-
 
 @dataclass(frozen=True)
 class WaivedVerdict(ToolCallVerdict):
@@ -4794,9 +4792,6 @@ class WaivedVerdict(ToolCallVerdict):
     approval, no strike, and every later edit counts again."""
 
     line = "Waived by an emergency release"
-
-    def judged(self, current: Todo) -> Todo:
-        return current
 
 
 @dataclass(frozen=True)
@@ -4841,9 +4836,6 @@ class GitSettledVerdict(EditVerdict, declared_name=None):
 
     def refuse(self, holder: str) -> None:
         raise TodoError(f"Edit {self.tool_call_id} is still on {holder}; judge it ok or back.")
-
-    def judged(self, current: Todo) -> Todo:
-        return current
 
 
 @dataclass(frozen=True)

@@ -205,9 +205,7 @@ class GoalWaitRecovery:
             wait = self.goal_wait(name)
         except UnregisteredThreadError:
             return ()
-        if wait.allows_routed_input():
-            return ()
-        return self.recover_replied_goal_wait(name) or self.recover_closed_goal_wait(name)
+        return wait.recover_if_blocked(name, self)
 
     def recover_replied_goal_wait(self, name: str) -> tuple[str, ...]:
         """Release a standby whose declared target sent a qualifying direct reply."""

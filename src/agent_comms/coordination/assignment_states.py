@@ -262,7 +262,13 @@ class EngageableAssignment:
         pass
 
 
-class PendingNotification(EngageableAssignment, Pending):
+class PreengagementTarget:
+    @classmethod
+    def build_preengagement(cls, mode: WakePolicy) -> AssignmentState:
+        return cls.build(mode, None, None)
+
+
+class PendingNotification(PreengagementTarget, EngageableAssignment, Pending):
     """Pending relevance/full execution membership, not another display state."""
 
     notification_state: ClassVar[type[ContextualProgress]] = PendingProgress
@@ -326,12 +332,6 @@ class SelectedResponseNotification:
         )
 
 
-class PreengagementTarget:
-    @classmethod
-    def build_preengagement(cls, mode: WakePolicy) -> AssignmentState:
-        return cls.build(mode, None, None)
-
-
 class ChangedNotification:
     def notification(
         self, recipient: FrozenRecipient, sender_lookup: ThreadLookup, **kwargs
@@ -350,7 +350,6 @@ class BoundedTriageAssignment(AssignmentState, declared_name=None):
 
 
 class TriagePendingAssignment(
-    PreengagementTarget,
     PendingNotification,
     BoundedTriageAssignment,
 ):
@@ -371,7 +370,7 @@ class TriagePendingAssignment(
         return IgnoredAssignment, EngagedAssignment, DeferredAssignment, FailedAssignment
 
 
-class FullPendingAssignment(PreengagementTarget, PendingNotification, AssignmentState):
+class FullPendingAssignment(PendingNotification, AssignmentState):
     def writable_pending_assignments(self, assignment: WakeAssignment) -> tuple[WakeAssignment, ...]:
         return (assignment,)
 

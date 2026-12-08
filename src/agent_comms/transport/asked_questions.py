@@ -56,9 +56,9 @@ class QuestionState(DeclaredFamily, LifecycleState, affix="State"):
     def withdrawn(self, at: float) -> QuestionState:
         return self
 
-    @abstractmethod
     def final(self) -> Answer:
         """The answer the asker gets; nothing answered is a cancellation."""
+        return CancelledAnswer()
 
 
 @dataclass(frozen=True)
@@ -75,9 +75,6 @@ class OpenState(QuestionState):
     def withdrawn(self, at: float) -> QuestionState:
         return WithdrawnState(at=at)
 
-    def final(self) -> Answer:
-        return CancelledAnswer()
-
 
 @dataclass(frozen=True)
 class AnsweredState(Terminal, QuestionState):
@@ -93,9 +90,6 @@ class WithdrawnState(Terminal, QuestionState):
     """What asked it ended first: its time ran out, its call or turn ended, its waiter died."""
 
     at: float
-
-    def final(self) -> Answer:
-        return CancelledAnswer()
 
 
 @dataclass(frozen=True)

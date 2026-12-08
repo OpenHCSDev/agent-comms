@@ -50,7 +50,7 @@ class HeldOrders:
     @staticmethod
     def assigned(todos: Sequence[Todo]) -> tuple[Todo, ...]:
         """Assigned rows in their open-board order, whether or not the holder remains live."""
-        return tuple(todo for todo in todos if todo.assignment is not None)
+        return tuple(todo for todo in todos for _ in todo.current_holder.current_assignments())
 
     @classmethod
     def split(cls, todos: Sequence[Todo], snapshot: RegistrySnapshot) -> HeldOrders:

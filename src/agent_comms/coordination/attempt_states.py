@@ -9,7 +9,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from agent_comms.coordination.errors import (
     IdentityConflict,
@@ -28,13 +28,10 @@ from agent_comms.coordination.obligation_states import (
     FailedResponse,
     SilentResponse,
 )
+from agent_comms.coordination.tables.replay_fact import ReplayFact
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Failed, Terminal
-
-if TYPE_CHECKING:
-    from agent_comms.coordination.tables.attempts import ReplayFact
-
 
 @dataclass(frozen=True)
 class AttemptState(CoordinatorVocabulary, LifecycleState, affix="Attempt"):
@@ -133,7 +130,6 @@ class LiveAttempt(AttemptState):
 class TerminalAttempt(Terminal, AttemptState):
     @property
     def replay_contribution(self) -> ReplayFact:
-        from agent_comms.coordination.tables.attempts import ReplayFact
 
         return ReplayFact.NONE
 
@@ -361,6 +357,5 @@ class UnknownOutcomeAttempt(UnsuccessfulTerminal):
 
     @property
     def replay_contribution(self) -> ReplayFact:
-        from agent_comms.coordination.tables.attempts import ReplayFact
 
         return ReplayFact.UNKNOWN_EFFECTS

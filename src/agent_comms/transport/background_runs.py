@@ -308,9 +308,9 @@ class BackgroundRun(PresentMember, StoredBackgroundRun, declared_name=None):
         """Block until the run ends and answer how. The same wait serves a run this bridge
         started and one a restart left behind."""
 
-    @abstractmethod
     def left_behind(self) -> RunOutcome:
         """The outcome a process that has already ended left for this run."""
+        return GoneOutcome(time.time())
 
     def alive(self) -> bool:
         return Platform.current().matches(self.process)
@@ -473,9 +473,6 @@ class ToolCallRun(BackgroundRun):
         Platform.current().wait_any_exited((self.process,), math.inf)
         return self.left_behind()
 
-    def left_behind(self) -> RunOutcome:
-        return GoneOutcome(time.time())
-
 
 @dataclass(frozen=True, kw_only=True)
 class HarnessTaskRun(BackgroundRun):
@@ -501,9 +498,6 @@ class HarnessTaskRun(BackgroundRun):
     def wait(self) -> RunOutcome:
         Platform.current().wait_any_exited((self.process,), math.inf)
         return self.left_behind()
-
-    def left_behind(self) -> RunOutcome:
-        return GoneOutcome(time.time())
 
 
 @dataclass(frozen=True)

@@ -817,11 +817,9 @@ class RequestedMergeArm(MergeArm):
 
 
 @dataclass(frozen=True)
-class OpenPullRequestHead(ReadPullRequestHead):
+class OpenPullRequestHead(ReadPullRequestHead, DeclaredFamily):
     """GitHub's read of an open PR and whether its declared state permits integration."""
 
-    # GitHub's REST ``draft`` field as ``tostring`` renders it.
-    forge_draft: ClassVar[str]
     forge_state: ClassVar[str] = "open"
 
     @classmethod
@@ -836,7 +834,7 @@ class OpenPullRequestHead(ReadPullRequestHead):
 
     @classmethod
     def drafted(cls, draft: str) -> type[OpenPullRequestHead]:
-        return next(member for member in cls.__subclasses__() if member.forge_draft == draft)
+        return cls.member_named(draft)
 
     @abstractmethod
     def arm(self) -> MergeArm:
@@ -844,17 +842,13 @@ class OpenPullRequestHead(ReadPullRequestHead):
 
 
 @dataclass(frozen=True)
-class DraftPullRequestHead(OpenPullRequestHead):
-    forge_draft = "true"
-
+class DraftPullRequestHead(OpenPullRequestHead, declared_name="true"):
     def arm(self) -> MergeArm:
         return DraftMergeArm()
 
 
 @dataclass(frozen=True)
-class ReadyPullRequestHead(OpenPullRequestHead):
-    forge_draft = "false"
-
+class ReadyPullRequestHead(OpenPullRequestHead, declared_name="false"):
     def arm(self) -> MergeArm:
         requested = self.repo.command(
             "pr", "merge", str(self.pr), "--repo", self.repo.to_wire(),
@@ -970,9 +964,14 @@ class AcceptedHeadReview(HeadReview, declared_name=None):
         return (record.request,)
 
 
-@dataclass(frozen=True)
-class UnpromotedHeadReview(HeadReview):
+class MergeContextReview(HeadReview, declared_name=None):
+    """A head review posted under the merge-promotion status context."""
+
     context = "agent-comms/merge"
+
+
+@dataclass(frozen=True)
+class UnpromotedHeadReview(MergeContextReview):
     state = "pending"
 
     def description(self, reviewer: str, subject: str) -> str:

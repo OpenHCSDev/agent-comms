@@ -15,7 +15,6 @@ from agent_comms.coordination.obligation_states import ResponseState
 from agent_comms.coordination.reason_codes import ReasonCode
 from agent_comms.coordination.schema import CoordinatorRow
 from agent_comms.coordination.tables.executions import (
-    ExecutionReference,
     RetryPartition,
     WireOrigin,
 )
@@ -44,7 +43,6 @@ class ResponseObligation(
     LifecycleChanges,
     IncrementingColumn,
     MonotoneColumns,
-    ExecutionReference,
     RetryPartition,
     GuardedUpdateMembership,
     GuardedColumns,

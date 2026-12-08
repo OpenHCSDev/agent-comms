@@ -804,7 +804,17 @@ class InstallationFiles:
         return tuple(resources)
 
 
-class LockedFile(DrainedWriters, RootFile, StoreLockOwner, declared_name=None):
+class SelfDeclaringRootFile(RootFile):
+    """A RootFile that also inherits StoreLockFile and declares itself as its own owner."""
+
+    __slots__ = ()
+
+    @classmethod
+    def declaring_owner(cls):
+        return super(RootFile, cls).declaring_owner()
+
+
+class LockedFile(DrainedWriters, SelfDeclaringRootFile, StoreLockOwner, declared_name=None):
     """A declared file whose writers hold its store lock, so its copy shares that lock."""
 
     __slots__ = ()
@@ -813,10 +823,6 @@ class LockedFile(DrainedWriters, RootFile, StoreLockOwner, declared_name=None):
     def copy_group(cls, source: Path, target: Path) -> frozenset[Path]:
         with cls.read_guard(source):
             return super().copy_group(source, target)
-
-    @classmethod
-    def declaring_owner(cls):
-        return super(RootFile, cls).declaring_owner()
 
 
 @dataclass(frozen=True, slots=True, eq=False, repr=False)
@@ -1466,7 +1472,7 @@ class PublishedDocument[T](DecodedDocument[T]):
         return FieldCodec.compact(FieldCodec.parse(self.content), sort_keys=True)
 
 
-class CopyingStore(RootFile, RankedStoreLock, declared_name=None):
+class CopyingStore(SelfDeclaringRootFile, RankedStoreLock, declared_name=None):
     """Capture dependent documents together; release their guards before decoding."""
 
     def _capture_unlocked(self) -> DocumentBytes:
@@ -1483,10 +1489,6 @@ class CopyingStore(RootFile, RankedStoreLock, declared_name=None):
     def _copy_sources(*sources: CopyingStore) -> tuple[DocumentBytes, ...]:
         with CopyingStore._capturing_sources(*sources) as captured:
             return captured
-
-    @classmethod
-    def declaring_owner(cls):
-        return super(RootFile, cls).declaring_owner()
 
 
 class DocumentTransactions(CopyingStore, JsonDocument[T], FileTransactions, declared_name=None):

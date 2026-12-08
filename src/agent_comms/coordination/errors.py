@@ -19,7 +19,11 @@ class ObserverRefusal(Exception):  # noqa: N818 - capability, not an outcome
     """A failure an observation read reports to its asker instead of ending the observer."""
 
 
-class CommandFailure(ObserverRefusal):  # noqa: N818 - capability, not an outcome
+class DrainUnavailable(DrainDeferred):
+    """A failure meaning the drain's store or coordinator is unavailable right now."""
+
+
+class CommandFailure(ObserverRefusal, DrainUnavailable):  # noqa: N818 - capability, not an outcome
     """A failure a command reports to its caller as a failed result instead of crashing.
 
     Default pipe reconstruction skips a member's narrowed ``__init__``. Native-layout
@@ -33,11 +37,7 @@ class CommandFailure(ObserverRefusal):  # noqa: N818 - capability, not an outcom
         return self.__dict__ | {"__cause__": self.__cause__}
 
 
-class DrainUnavailable(DrainDeferred):
-    """A failure meaning the drain's store or coordinator is unavailable right now."""
-
-
-class Refused(CommandFailure, DrainUnavailable, DeclaredError):
+class Refused(CommandFailure, DeclaredError):
     """A Core refusal; JSON-RPC 2.0 section 5.1 declares its standard wire codes.
 
     ACP translates this value at its boundary, never inside Core's producers. Its code,
@@ -82,7 +82,7 @@ class Refused(CommandFailure, DrainUnavailable, DeclaredError):
         return cls(cls.METHOD_NOT_FOUND, "Method not found", {"method": method})
 
 
-class CoordinationError(RuntimeError, DrainUnavailable, CommandFailure):
+class CoordinationError(RuntimeError, CommandFailure):
     """Base class for fail-loud coordinator errors."""
 
 

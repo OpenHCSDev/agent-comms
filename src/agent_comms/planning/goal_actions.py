@@ -434,7 +434,9 @@ class ChokeholdPausedGoalAction(PausedGoalAction):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ReplacementGoalAction[Result: GoalDeclaration](GoalAction[Result]):
+class ReplacementGoalAction[Result: GoalDeclaration](
+    GoalAction[Result], OwnerInvocable, RuntimeInvocable,
+):
     def before_publish(self, goal: GoalDeclaration, ctx: GoalActionContext) -> None:
         for previous in ctx.thread.goal:
             self.retire(previous, ctx)
@@ -445,7 +447,7 @@ class ReplacementGoalAction[Result: GoalDeclaration](GoalAction[Result]):
 
 
 @dataclass(frozen=True, kw_only=True)
-class SetGoalAction(ReplacementGoalAction[Goal], OwnerInvocable, RuntimeInvocable, PeerInvocable):
+class SetGoalAction(ReplacementGoalAction[Goal], PeerInvocable):
     text: str
     order: GoalOrder = field(default_factory=UnorderedGoalOrder)
     goal_id: GoalId = field(default_factory=GoalId.mint)
@@ -482,7 +484,7 @@ class SetGoalAction(ReplacementGoalAction[Goal], OwnerInvocable, RuntimeInvocabl
 
 @dataclass(frozen=True, kw_only=True)
 class ClearGoalAction(
-    ReplacementGoalAction[NoGoal], OwnerInvocable, RuntimeInvocable, OwnerControlInvocable,
+    ReplacementGoalAction[NoGoal], OwnerControlInvocable,
     PeerInvocable,
 ):
     def change(self, goal: Goal, ctx: GoalActionContext) -> NoGoal:

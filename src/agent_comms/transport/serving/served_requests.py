@@ -475,8 +475,18 @@ class ServedSetGoalRuntimeRequest(
         return SetGoalAction(text=self.text)
 
 
+class ServedInspectedContextRuntimeRequest(ServedAttachedResultRuntimeRequest):
+    """A context runtime request whose result is its own inspection."""
+
+    @abstractmethod
+    async def inspect(self, ctx: AttachedRuntimeRequestContext): ...
+
+    async def result(self, ctx: AttachedRuntimeRequestContext):
+        return await self.inspect(ctx)
+
+
 class ServedContextRuntimeRequest(
-    ServedAttachedResultRuntimeRequest,
+    ServedInspectedContextRuntimeRequest,
     ContextRuntimeRequest,
 ):
     async def inspect(self, ctx: AttachedRuntimeRequestContext) -> NativeContextData:
@@ -484,9 +494,6 @@ class ServedContextRuntimeRequest(
         owner = await CoordinationWork.run_worker(partial(agent._comms.registry.require, ctx.name))
         context = await agent.turns.inspect_context(ctx.session, owner)
         return context.require_session_file(owner.runtime.path)
-
-    async def result(self, ctx: AttachedRuntimeRequestContext):
-        return await self.inspect(ctx)
 
 
 class ServedContextSourceRuntimeRequest(
@@ -507,7 +514,7 @@ class ServedContextSourceRuntimeRequest(
 
 
 class ServedContextCoreRuntimeRequest(
-    ServedAttachedResultRuntimeRequest,
+    ServedInspectedContextRuntimeRequest,
     ContextCoreRuntimeRequest,
 ):
     def read_context(self, ctx: AttachedRuntimeRequestContext):
@@ -517,9 +524,6 @@ class ServedContextCoreRuntimeRequest(
 
     async def inspect(self, ctx: AttachedRuntimeRequestContext):
         return await CoordinationWork.run_worker(partial(self.read_context, ctx))
-
-    async def result(self, ctx: AttachedRuntimeRequestContext):
-        return await self.inspect(ctx)
 
 
 class ServedContextCoreSourceRuntimeRequest(
