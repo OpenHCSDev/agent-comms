@@ -23,6 +23,7 @@ from pathlib import Path
 import agent_comms.execution.worker
 from agent_comms.cli_verbs.cli_result import TargetEditResult
 from agent_comms.coordination.attempt_recovery import RecoveryMonitorCapability
+from agent_comms.coordination.errors import CommandFailure
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.diagnostics import OwnerProcessOutput
 from agent_comms.execution.input_key import AcpInputKey, InputKey
@@ -328,7 +329,14 @@ class OwnerLifecycle:
                     starts[first:first + capacity],
                     lambda launches, start: start.launch(self, launches, agent_bin, agent_args),
                 ))
-            except Exception as failure:
+            except (
+                CommandFailure,
+                OSError,
+                TimeoutError,
+                ValueError,
+                RuntimeError,
+                ExceptionGroup,
+            ) as failure:
                 failures.append(failure)
         if len(failures) > 1:
             raise ExceptionGroup(f"{len(failures)} owner start waves failed", failures)
@@ -504,18 +512,25 @@ class OwnerLifecycle:
                 # Even a later launch failure must join every already-dispatched start.
                 try:
                     OwnerConnection.reply(response)
-                except Exception as failure:
+                except BaseException as failure:
                     failure.add_note(f"Owner start: {owned.name}")
                     self._stop_half_started(owned.name, failure)
                     raise
 
-    def _stop_half_started(self, name: str, failure: Exception) -> None:
+    def _stop_half_started(self, name: str, failure: BaseException) -> None:
         """A start the host failed leaves the owner reserved against a live host that holds no
         session for it, so every later start would take it for running. Stopping it is what
         retires that binding without touching the host's other owners."""
         try:
             self.stop(name)
-        except Exception as stopping:
+        except (
+            CommandFailure,
+            OSError,
+            TimeoutError,
+            ValueError,
+            LookupError,
+            RuntimeError,
+        ) as stopping:
             failure.add_note(f"Stopping the half-started owner failed too: {stopping!r}")
 
     def _finish_stopped_owners(self, owners: Sequence[tuple[Thread, int]]) -> None:

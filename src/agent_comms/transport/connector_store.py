@@ -28,6 +28,7 @@ from agent_comms.nominal.field_codec import (
     SingleFieldValue,
     TaggedRecordMember,
     TaggedUnion,
+    UiGrantId,
     boundary_decoder,
 )
 from agent_comms.storage.locked_store import DocumentChange, ExternalFile, FilesRequest
@@ -54,7 +55,6 @@ from agent_comms.transport.connector_profile import (
     ScopedUiGrant,
     UiConnectionProfile,
     UiCredential,
-    UiGrantId,
     UiGrantSummary,
     UrlText,
 )

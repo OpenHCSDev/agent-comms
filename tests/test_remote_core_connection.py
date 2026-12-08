@@ -16,7 +16,7 @@ from yarl import URL
 
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.execution.child_process import LinuxPlatform, Platform
-from agent_comms.nominal.field_codec import RootId
+from agent_comms.nominal.field_codec import RootId, UiGrantId
 from agent_comms.transport.connector_profile import (
     BearerSecret,
     ClientHttpsConnection,
@@ -24,7 +24,6 @@ from agent_comms.transport.connector_profile import (
     ReachedRoute,
     ResolvedRoute,
     UiCredential,
-    UiGrantId,
 )
 from agent_comms.transport.remote_core import RemoteCoreAccess
 from agent_comms.transport.request import ConnectionDropped

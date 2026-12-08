@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.transport.connector_profile import UiGrantId
+from agent_comms.nominal.field_codec import UiGrantId
 from agent_comms.transport.request import ExternalReadRequest, ToolRequest, tool_field
 from agent_comms.transport.tailnet_buses import PeerBus
 from agent_comms.transport.tailnet_profiles import AskedPeer

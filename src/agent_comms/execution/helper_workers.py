@@ -58,7 +58,7 @@ class HelperWorkers(ABC):
         """Stop the workers now; a call still running in one is lost."""
 
 
-def carried(failure: Exception) -> Exception:
+def carried(failure: BaseException) -> BaseException:
     """A worker's failure as it crosses to the application: with where it was raised, and
     as an exception pickle can rebuild there. Called while the failure is being handled.
 
@@ -71,7 +71,16 @@ def carried(failure: Exception) -> Exception:
     failure.add_note(f"In helper worker {os.getpid()}:\n{traceback.format_exc()}")
     try:
         pickle.loads(pickle.dumps(failure, protocol=5))
-    except Exception:  # noqa: BLE001 -- whatever stops it crossing as itself, it crosses named
+    except (
+        pickle.PicklingError,
+        pickle.UnpicklingError,
+        TypeError,
+        AttributeError,
+        ValueError,
+        EOFError,
+        ImportError,
+        RecursionError,
+    ):
         text = f"{type(failure).__qualname__}: {failure}"
         for ancestor in type(failure).__mro__:
             if ancestor.__module__ != "builtins":
@@ -89,7 +98,9 @@ def _carrying[T, **P](function: Callable[P, T], /, *args: P.args, **kwargs: P.kw
     """What a spawned worker runs: the call, its failure made to cross (`carried`)."""
     try:
         return function(*args, **kwargs)
-    except Exception as failure:  # noqa: BLE001 -- the failure crosses to the caller
+    except (KeyboardInterrupt, SystemExit, GeneratorExit):
+        raise
+    except BaseException as failure:  # noqa: BLE001 -- the failure crosses to the caller
         raise carried(failure) from None
 
 
@@ -162,7 +173,9 @@ def _serve_calls(stream: socket.socket) -> None:
         try:
             function, args, kwargs = pickle.loads(request)
             answer = pickle.dumps((True, function(*args, **kwargs)), protocol=5)
-        except Exception as failure:  # noqa: BLE001 -- the failure crosses to the caller
+        except (KeyboardInterrupt, SystemExit, GeneratorExit):
+            raise
+        except BaseException as failure:  # noqa: BLE001 -- the failure crosses to the caller
             answer = pickle.dumps((False, carried(failure)), protocol=5)
         try:
             _write_frame(stream, answer)

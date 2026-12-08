@@ -302,7 +302,7 @@ class SessionHookProgram(ClaudeHookProgram):
             SessionEndpoint(hook.session_id).session().invoke(cls, record)
         except SessionFailure as error:
             cls.refused(error)
-        except Exception as error:
+        except (OSError, ValueError, KeyError, TypeError) as error:
             # Nobody wrote this one a report, and a notification program's own
             # failure status is lost if it reaches Python's default handler.
             cls.failed(error)

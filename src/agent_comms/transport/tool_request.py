@@ -17,7 +17,7 @@ from agent_comms.coordination.tables.board_delivery import NoObservedBoard, Obse
 from agent_comms.execution.async_retirement import AsyncWork
 from agent_comms.execution.child_process import ReadWork
 from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, ToolCallId
+from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, ToolCallId, UiGrantId
 from agent_comms.nominal.served_declaration import ServesDeclaration
 from agent_comms.registry.threads import ThreadCommandAvailability
 from agent_comms.transport.background_runs import (
@@ -26,7 +26,6 @@ from agent_comms.transport.background_runs import (
     ToolCallRun,
 )
 from agent_comms.transport.native_tools import CoordinationCall, NativeToolDeclaration
-from agent_comms.transport.connector_profile import UiGrantId
 from agent_comms.transport.progress import WireExportObserver
 from agent_comms.transport.request import (
     ObservedRequest,

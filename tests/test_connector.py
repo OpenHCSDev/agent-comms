@@ -45,7 +45,13 @@ from agent_comms.messaging.bus_read import UiRead
 from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
 from agent_comms.messaging.exporting import EverythingScope, FullLimit, JsonlFormat
 from agent_comms.messaging.published_message import MessagePublished
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, RecordProblems, RootId
+from agent_comms.nominal.field_codec import (
+    FieldCodec,
+    MalformedRecord,
+    RecordProblems,
+    RootId,
+    UiGrantId,
+)
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_errors import FailedGitCommand
 from agent_comms.registry.thread_identity import UserThreadRole
@@ -99,7 +105,6 @@ from agent_comms.transport.connector_profile import (
     RecordedIssue,
     UiConnectionProfile,
     UiCredential,
-    UiGrantId,
     UiGrantSummary,
     UnrecordedIssue,
 )

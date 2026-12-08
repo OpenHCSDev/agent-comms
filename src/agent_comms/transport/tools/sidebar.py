@@ -68,7 +68,7 @@ from agent_comms.messaging.page_traversal import LatestSequence
 from agent_comms.messaging.published_message import MessagePublished
 from agent_comms.messaging.served_bus import ServedBus, UnidentifiedBus
 from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import AbsolutePathText, ThreadLookup, WireForm, WireName
+from agent_comms.nominal.field_codec import AbsolutePathText, QuestionId, ThreadLookup, WireForm, WireName
 from agent_comms.presentation import SentMessageSummary, WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import (
@@ -711,7 +711,7 @@ class CommsThreadPresentationTool(ReadRequest[NotifiedThreadPresentation]):
 
 @dataclass(frozen=True)
 class QuestionAnswered(ToolResult):
-    question_id: str
+    question_id: QuestionId
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -723,7 +723,7 @@ class CommsAnswerQuestionTool(ToolRequest[QuestionAnswered]):
         "Answer a permission or form a thread is asking you; the first answer wins and"
         " requires a human UI caller."
     )
-    question_id: Annotated[str, *tool_field("The question, as the thread's branch shows it")]
+    question_id: Annotated[QuestionId, *tool_field("The question, as the thread's branch shows it")]
     answer: Annotated[Answer, *tool_field("The chosen option, the filled form, or cancelled")]
 
 

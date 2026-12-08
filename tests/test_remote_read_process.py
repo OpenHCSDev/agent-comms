@@ -14,12 +14,11 @@ from yarl import URL
 
 from agent_comms.execution.child_process import ForkedStart
 from agent_comms.execution.remote_core_process import ProcessRemoteCoreAccess, ProcessViewerEnd
-from agent_comms.nominal.field_codec import FieldCodec, RootId
+from agent_comms.nominal.field_codec import FieldCodec, RootId, UiGrantId
 from agent_comms.transport.connector_profile import (
     BearerSecret,
     HttpsMcpEndpoint,
     UiCredential,
-    UiGrantId,
 )
 from agent_comms.transport.progress import WireExportObserver, WireExportProgress
 from agent_comms.transport.request import ObservedRequest, ReadRequest, ToolRequest

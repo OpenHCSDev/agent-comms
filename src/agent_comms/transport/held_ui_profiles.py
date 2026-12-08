@@ -6,10 +6,10 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 
+from agent_comms.nominal.field_codec import UiGrantId
 from agent_comms.transport.connector_profile import (
     MCP_PATH,
     UiConnectionProfile,
-    UiGrantId,
 )
 
 

@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from agent_comms.bus_context import BusContext
+from agent_comms.coordination.errors import CommandFailure
 from agent_comms.execution.child_process import (
     ExitCodeSummary,
     OutlivesLauncherLifetime,
@@ -436,7 +437,14 @@ class ToolCallRun(BackgroundRun):
         try:
             self.log.write_text(json.dumps(
                 FieldCodec.encode(call().to_wire()), default=str), encoding="utf-8")
-        except Exception as error:  # noqa: BLE001 - the failure is the run's reported outcome
+        except (
+            CommandFailure,
+            ValueError,
+            OSError,
+            TimeoutError,
+            RuntimeError,
+            LookupError,
+        ) as error:
             self.log.write_text(f"{type(error).__name__}: {error}", encoding="utf-8")
             return RaisedOutcome(time.time())
         return ReturnedOutcome(time.time())

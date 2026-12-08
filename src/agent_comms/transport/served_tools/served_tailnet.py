@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from agent_comms.comms import Comms
-from agent_comms.transport.connector_profile import UiGrantId
+from agent_comms.nominal.field_codec import UiGrantId
 from agent_comms.transport.connector_store import UiAccess
 from agent_comms.transport.tailnet_buses import PeerBus, TailnetBuses
 from agent_comms.transport.tailnet_profiles import AskedPeer, TailnetProfiles
