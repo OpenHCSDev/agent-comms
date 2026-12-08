@@ -21,7 +21,7 @@ from pydantic import (
     field_validator,
 )
 
-from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire, TextWire
+from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire
 from agent_comms.cli_bridges.harness_questions import AsksPerson, HarnessQuestions, IgnoredQuestions, OnceOrReject
 from agent_comms.execution.questions import ChoiceField, FormField, FormQuestion, Question, TextField
 from agent_comms.cli_bridges.harness_delivery_states import ObservedBridgeInput
@@ -91,7 +91,7 @@ class TextDisplay(WireModel):
         return self.text
 
 
-class TextInput(TextWire, TextDisplay, UserInput, declared_name='text'):
+class TextInput(TextDisplay, UserInput, declared_name='text'):
     pass
 
 
@@ -368,7 +368,7 @@ class RpcConnectionFailure(RpcFailure):
         raise ConnectionError('Codex reported a failure outside any request')
 
 
-class RpcIncoming(RpcReply, ABC):
+class RpcIncoming(RpcReply):
     """What Codex sends unasked, kept in order for the stream that reads it."""
 
     method: str

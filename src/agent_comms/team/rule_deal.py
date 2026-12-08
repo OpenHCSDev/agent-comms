@@ -869,9 +869,6 @@ class UndealtRecord(DealRecord, UndealtRuleDeal):
         """A session never dealt starts from its model's defaults (ModelProvider.undealt)."""
         return provider.undealt(self)
 
-    def with_scoped_overrides(self, apply: Callable[[DealRecord], DealRecord]) -> DealRecord:
-        return apply(self)
-
     def refreshes_passed(self, usage: ContextUsage) -> tuple[RefreshAt, ...]:
         """Nothing was dealt, so nothing comes back."""
         return ()

@@ -7,7 +7,7 @@ from typing import ClassVar, Literal
 
 from pydantic import ConfigDict, Field, JsonValue, model_validator
 
-from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire, TextWire, WireHeader
+from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire, WireHeader
 from agent_comms.cli_bridges.runtime_updates import (
     CompletedItem,
     HiddenItem,
@@ -161,7 +161,7 @@ class TextualPart(Part, declared_name=None):
         return (StartedItem(message.turn, self.id, self.phase, accumulator),)
 
 
-class TextPart(TextWire, TextualPart, declared_name='text'):
+class TextPart(TextualPart, declared_name='text'):
     event_type = AssistantTranscript
     phase = ReplyingPhase()
 

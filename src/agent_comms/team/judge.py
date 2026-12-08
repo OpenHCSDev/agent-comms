@@ -448,8 +448,8 @@ class VerdictVerb(JudgeVerb):
     @abstractmethod
     def operation(self, ctx: order.Team, todo: Todo, edit: Edit) -> ToolCallVerdict: ...
 
-    @abstractmethod
-    def check_edits(self, edits: list[Edit]) -> None: ...
+    def check_edits(self, edits: list[Edit]) -> None:
+        pass
 
     def selection_problems(self) -> dict[str, str]:
         """This verdict selects edits by ID alone."""
@@ -607,8 +607,13 @@ class HeadOnlyVerb(HeadVerdictVerb, declared_name=None):
         """Unreachable: selecting edits is refused among this verb's argument problems."""
         raise RecordProblems(self.edit_problems())
 
-    def check_edits(self, edits: list[Edit]) -> None:
-        pass
+
+@dataclass(frozen=True, kw_only=True)
+class ReasonedHeadOnlyVerb(ReasonedVerb, HeadOnlyVerb, declared_name=None):
+    """A head-only verdict carrying only its reason."""
+
+    def head_operation(self) -> HeadVerdict:
+        return self.verdict(VerdictReason(self.why))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -641,14 +646,11 @@ class ReviewingVerb(HeadOnlyVerb):
 
 
 @dataclass(frozen=True, kw_only=True)
-class QualifyVerb(ReasonedVerb, QuotingVerb, HeadOnlyVerb):
+class QualifyVerb(QuotingVerb, ReasonedHeadOnlyVerb):
     """Record a reasoned source decision using the existing head-only review boundary."""
 
     help = "the exact PR head's source stage is qualified, without permission to merge"
     verdict = QualifiedHeadVerdict
-
-    def head_operation(self) -> HeadVerdict:
-        return self.verdict(VerdictReason(self.why))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -672,17 +674,11 @@ class SupersededVerb(ReasonedVerb, HeadVerdictVerb):
                                  ctx.actor_identity,
                                  todo.held(), edit.id, replacement=self.by, reason=self.why)
 
-    def check_edits(self, edits: list[Edit]) -> None:
-        pass
-
 @dataclass(frozen=True, kw_only=True)
-class AbandonedVerb(ReasonedVerb, HeadOnlyVerb):
+class AbandonedVerb(ReasonedHeadOnlyVerb):
     clears = (ClosedUnmergedPullRequest,)
     verdict = AbandonedHeadVerdict
     help = "the exact PR head was given up on purpose and nothing replaces it; record why"
-
-    def head_operation(self) -> HeadVerdict:
-        return self.verdict(VerdictReason(self.why))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -692,9 +688,6 @@ class DroppedVerb(VerdictVerb):
     def operation(self, ctx: order.Team, todo: Todo, edit: Edit) -> DroppedVerdict:
         return DroppedVerdict(todo.revision, ctx.actor_identity, todo.held(), edit.id,
                               path=edit.path, added=edit.added_lines())
-
-    def check_edits(self, edits: list[Edit]) -> None:
-        pass
 
 @dataclass(frozen=True, kw_only=True)
 class BackVerb(ReasonedVerb, HeadVerdictVerb):

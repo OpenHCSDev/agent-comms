@@ -8,6 +8,7 @@ import re
 import shutil
 import sys
 import tomllib
+from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from dataclasses import dataclass
 from email import policy
@@ -15,7 +16,7 @@ from email.parser import BytesParser
 from functools import cached_property
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING, Annotated, ClassVar, Self
+from typing import Annotated, ClassVar, Self
 from urllib.parse import parse_qsl, urlencode, urlsplit
 from zipfile import ZipFile
 
@@ -47,8 +48,44 @@ from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.work_branches import WorkBranches
 from agent_comms_hooks import ToolRefusedError
 
-if TYPE_CHECKING:
-    from agent_comms.installer.runtime_stack import RuntimeStack
+
+class RuntimeStackContract(ABC):
+    """Contract base for runtime_stack."""
+
+    __slots__ = ()
+
+    @abstractmethod
+    def imports(self) -> None:
+        ...
+
+    @abstractmethod
+    def install_native(self) -> None:
+        ...
+
+    @property
+    @abstractmethod
+    def lock(self) -> Path:
+        ...
+
+    @abstractmethod
+    def observe_resolution(self, core: str) -> RuntimeResolution:
+        ...
+
+    @abstractmethod
+    def prepare_runtime(self) -> None:
+        ...
+
+    @abstractmethod
+    def probe[Answer](self, probe: RuntimeProbe[Answer]) -> Answer:
+        ...
+
+    @abstractmethod
+    def stage_native(self) -> tuple[Path, Path]:
+        ...
+
+    @abstractmethod
+    def sync(self) -> None:
+        ...
 
 
 @dataclass(frozen=True)
@@ -338,11 +375,15 @@ class UvGitSource(UvSourceOptions):
         )
 
 
-class UvTrackedSource(UvGitSource):
-    branch: str
+class LocalUvSourceDeclaration(UvSourceDeclaration):
+    """Shared local override beneath UvSourceDeclaration."""
 
     def local(self) -> bool:
         return True
+
+
+class UvTrackedSource(LocalUvSourceDeclaration, UvGitSource):
+    branch: str
 
     def tracked_sources(self, name: str) -> tuple[tuple[str, str], ...]:
         GitSource.require_branches(name, (self.branch,))
@@ -367,11 +408,8 @@ class UvTrackedSource(UvGitSource):
         return UvLocalSource.model_validate({**options, "path": str(checkout), "editable": True})
 
 
-class UvLocalSource(UvSourceOptions):
+class UvLocalSource(LocalUvSourceDeclaration, UvSourceOptions):
     path: str
-
-    def local(self) -> bool:
-        return True
 
     def materialize(
         self,
@@ -947,7 +985,7 @@ class UnbuiltRuntime:
 
     prefix: Path
 
-    def matches(self, lock: Path, stack: RuntimeStack, core: str) -> bool:
+    def matches(self, lock: Path, stack: RuntimeStackContract, core: str) -> bool:
         return False
 
     def reclaimable(self) -> bool:
@@ -958,14 +996,14 @@ class UnbuiltRuntime:
         predates this and is unknown, which is not the same as abandoned."""
         return BuildingRuntime.abandoned(self.prefix)
 
-    def prepare(self, stack: RuntimeStack, core: str) -> None:
+    def prepare(self, stack: RuntimeStackContract, core: str) -> None:
         stack.sync()
 
     def wheel_inputs(self) -> tuple[Path, ...]:
         """Only the explicit-input stack can supply wheels before first capture."""
         return ()
 
-    def complete(self, stack: RuntimeStack, core: str) -> None:
+    def complete(self, stack: RuntimeStackContract, core: str) -> None:
         """Link the native package, record the resolution and prove the client imports; a
         failure leaves no prefix, so the next build syncs it afresh."""
         try:
@@ -989,12 +1027,12 @@ class RuntimeResolution(RecordedResolution):
             return UnbuiltRuntime(prefix)
         return cls.at(prefix)
 
-    def prepare(self, stack: RuntimeStack, core: str) -> None:
+    def prepare(self, stack: RuntimeStackContract, core: str) -> None:
         """Production-cache reuse must still satisfy the newly resolved source lock."""
         if not self.matches(stack.lock, stack, core):
             raise UpgradeRefused("Existing built runtime differs from its resolved inputs")
 
-    def complete(self, stack: RuntimeStack, core: str) -> None:
+    def complete(self, stack: RuntimeStackContract, core: str) -> None:
         """Completion proves recorded inputs, not eligibility for a different build."""
         self.require_runtime(stack.observe_resolution(core))
         stack.stage_native()
@@ -1008,7 +1046,7 @@ class RuntimeResolution(RecordedResolution):
             result[member.distribution] = member.pin(self)
         return result
 
-    def matches(self, lock: Path, stack: RuntimeStack, core: str) -> bool:
+    def matches(self, lock: Path, stack: RuntimeStackContract, core: str) -> bool:
         if not self.interpreter.matches(stack.probe(InterpreterBuildProbe())):
             return False
         resolved = ResolvedLock.read(lock)

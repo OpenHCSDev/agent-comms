@@ -10,7 +10,7 @@ from typing import Annotated
 
 from pydantic import Field, JsonValue, TypeAdapter
 
-from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire, TextWire, TimestampedWire
+from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire, TimestampedWire
 from agent_comms.cli_bridges.runtime_updates import (
     ActiveItem,
     CatchUpReadingPhase,
@@ -468,7 +468,7 @@ class UnreadableBlock(AssistantBlock, declared_name='__undeclared__'):
     """
 
 
-class TextContent(TextWire, WireModel):
+class TextContent(WireModel):
     text: str
 
     def result_text(self) -> str:

@@ -1,7 +1,6 @@
 """Antigravity transcript files, read whether stored or still being written."""
 from __future__ import annotations
 
-import json
 import os
 from collections.abc import Iterator
 from pathlib import Path
@@ -16,24 +15,21 @@ from agent_comms.cli_bridges.antigravity_protocol import (
 from agent_comms.cli_bridges.history import (
     AntigravityHistory,
     HarnessAddress,
-    JsonLines,
     JsonLinesFile,
     OfflineHistory,
     OnlineHistory,
+    PositionedJsonLines,
 )
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, SessionFacts
 from agent_comms.nominal.field_codec import StoredSessionId
 from agent_comms.registry.thread_text import NamedSession
 
 
-class AntigravityJsonLines(JsonLines[AntigravityRecord]):
+class AntigravityJsonLines(PositionedJsonLines[AntigravityRecord]):
     """How an Antigravity `transcript.jsonl` file decodes, offline or live."""
 
     records = ANTIGRAVITY_RECORD
     state = AntigravitySession
-
-    def decode_line(self, raw: bytes, position: int) -> AntigravityRecord:
-        return self.records.validate_python({**json.loads(raw), "position": position})
 
     def record_updates(
         self, record: AntigravityRecord, state: AntigravitySession, offset: int, raw: bytes

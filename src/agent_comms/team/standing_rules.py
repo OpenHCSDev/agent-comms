@@ -475,6 +475,13 @@ class StandingRule(
                      if rule.attention() and rule.broke_after(after))
 
 
+class SubjectsStandingRule(StandingRule, declared_name=None):
+    """Shared subjects override beneath StandingRule."""
+
+    def subjects(self) -> tuple[HeartbeatSubject, ...]:
+        return (HeadSubject(self.request),)
+
+
 class UrgentStandingRule(StandingRule, declared_name=None):
     """Alarm lines that lead the board."""
 
@@ -692,11 +699,8 @@ class HeadRule(StandingRule, declared_name=None):
     request: PullRequestHead
 
 
-class HeadLine(HeadRule, declared_name=None):
+class HeadLine(SubjectsStandingRule, HeadRule, declared_name=None):
     """A rule about one pull request head: a verdict recorded on that head disposes its line."""
-
-    def subjects(self) -> tuple[HeartbeatSubject, ...]:
-        return (HeadSubject(self.request),)
 
 
 class HeldBranchRule(HolderProblemLine, UndatedStandingRule, FamilyScan, declared_name=None):

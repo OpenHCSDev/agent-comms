@@ -15,7 +15,6 @@ from typing import ClassVar, Self
 from agent_comms import team
 from agent_comms.cli_bridges.claude_session_state import OwedProgress
 from agent_comms.team.heartbeat_subjects import (
-    HeadSubject,
     HeartbeatSubject,
     PassSubject,
     PhaseSubject,
@@ -84,6 +83,7 @@ from agent_comms.team.standing_rules import (
     ReasonedStandingRule,
     SinceDatedStandingRule,
     StandingRule,
+    SubjectsStandingRule,
     UndatedStandingRule,
     UrgentStandingRule,
 )
@@ -443,7 +443,12 @@ class UnitAskUnanswered(TeammateOwedAnswer, UndatedStandingRule):
 
 
 @dataclass(frozen=True)
-class DeliveryAwaitingJudgement(OwedAnswer, UndatedStandingRule, OrderHeadReviewCommands):
+class DeliveryAwaitingJudgement(
+    SubjectsStandingRule,
+    OwedAnswer,
+    UndatedStandingRule,
+    OrderHeadReviewCommands,
+):
     """One team-wide delivery debt; routing a read names no exclusive judge."""
 
     author: ThreadIncarnation
@@ -469,10 +474,6 @@ class DeliveryAwaitingJudgement(OwedAnswer, UndatedStandingRule, OrderHeadReview
 
     def clearing_action(self) -> str:
         return f"Judge {self.cited} with a head verdict on {self.problem}."
-
-    def subjects(self) -> tuple[HeartbeatSubject, ...]:
-        """A verdict on the delivered head acts on the delivery; a chat reply does not."""
-        return (HeadSubject(self.request),)
 
     def command_values(self) -> Mapping[str, str]:
         return {"unit": self.author.name, **super().command_values()}

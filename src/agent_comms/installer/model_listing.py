@@ -168,8 +168,8 @@ class CatalogModel:
 class ModelListing(TaggedUnion, affix="Models"):
     """What one installed CLI answered when asked for its models."""
 
-    @abstractmethod
-    def offered(self) -> tuple[CatalogModel, ...]: ...
+    def offered(self) -> tuple[CatalogModel, ...]:
+        return ()
 
     @abstractmethod
     def notes(self) -> tuple[str, ...]:
@@ -180,10 +180,10 @@ class ModelListing(TaggedUnion, affix="Models"):
         """Whether the CLI has not answered yet, so a reader reads again for its models."""
         return False
 
-    @abstractmethod
-    def preferred_by(self, settings: object, first: tuple[str, ...]) -> ModelListing:
+    def preferred_by(self, settings: object, first: tuple[str, ...]) -> Self:
         """Each option starting where ``settings`` prefer, and the picks in ``first`` listed
         before the others, in that order."""
+        return self
 
     def keep(self, saved: SavedListing) -> None:
         """Keep this answer for every later read, in any process: only a list is kept, so a
@@ -215,31 +215,19 @@ class UnlistedModels(TaggedRecordMember, ModelListing):
 
     reason: str
 
-    def offered(self) -> tuple[CatalogModel, ...]:
-        return ()
-
     def notes(self) -> tuple[str, ...]:
         return (self.reason,)
-
-    def preferred_by(self, settings: object, first: tuple[str, ...]) -> UnlistedModels:
-        return self
 
 
 @dataclass(frozen=True)
 class ListingModels(TaggedRecordMember, ModelListing):
     """The CLI was asked and has not answered yet; every other CLI's list does not wait."""
 
-    def offered(self) -> tuple[CatalogModel, ...]:
-        return ()
-
     def notes(self) -> tuple[str, ...]:
         return ("listing its models",)
 
     def pending(self) -> bool:
         return True
-
-    def preferred_by(self, settings: object, first: tuple[str, ...]) -> ListingModels:
-        return self
 
 
 @dataclass(frozen=True)

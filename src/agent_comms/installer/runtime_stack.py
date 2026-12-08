@@ -51,6 +51,7 @@ from agent_comms.installer.runtime_resolution import (
     ProjectMetadata,
     ResolvedLock,
     RuntimeResolution,
+    RuntimeStackContract,
 )
 from agent_comms.installer.target_tree import STEPS
 from agent_comms.projects.checkouts import Checkout
@@ -69,7 +70,7 @@ class Extendable:
 
 
 @dataclass(frozen=True)
-class RuntimeStack(Extendable):
+class RuntimeStack(Extendable, RuntimeStackContract):
     """One built installation and the source checkout containing its install tools."""
 
     checkout: Path

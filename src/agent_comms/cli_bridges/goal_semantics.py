@@ -62,30 +62,6 @@ class WakesViaBusGoal:
         GoalWakeNotice.wake(messaging, thread)
 
 
-class ContinuesActiveGoalOnStop:
-    """An external CLI whose turn-end hook keeps an active bus goal moving."""
-
-    idle_turns_asked: ClassVar[int] = 3
-
-    @classmethod
-    def supports_stop_continuation(cls) -> bool:
-        return True
-
-    @classmethod
-    def continue_on_stop(
-        cls,
-        messaging: Messaging,
-        thread: Thread,
-        idle_turns: int,
-    ) -> bool:
-        """Wake ``thread`` while its bus goal is active and consecutive idle turns stay bounded."""
-        held = GoalWakeNotice.reasons(thread)
-        if held and idle_turns < cls.idle_turns_asked:
-            GoalWakeNotice.send(messaging, thread, held)
-            return True
-        return False
-
-
 class InjectsGoalContext:
     """An external CLI whose invocation hooks inject the bound thread's live bus goal."""
 
@@ -131,6 +107,30 @@ class InjectsGoalContext:
         return cursor, f"No bus goal set on `{thread.name}`. {cls.goal_sync_guidance(thread.name)}"
 
 
+class ContinuesActiveGoalOnStop(InjectsGoalContext):
+    """An external CLI whose turn-end hook keeps an active bus goal moving."""
+
+    idle_turns_asked: ClassVar[int] = 3
+
+    @classmethod
+    def supports_stop_continuation(cls) -> bool:
+        return True
+
+    @classmethod
+    def continue_on_stop(
+        cls,
+        messaging: Messaging,
+        thread: Thread,
+        idle_turns: int,
+    ) -> bool:
+        """Wake ``thread`` while its bus goal is active and consecutive idle turns stay bounded."""
+        held = GoalWakeNotice.reasons(thread)
+        if held and idle_turns < cls.idle_turns_asked:
+            GoalWakeNotice.send(messaging, thread, held)
+            return True
+        return False
+
+
 class ExternalGoalHarness(DeclaredFamily, affix="GoalHarness"):
     """Nominal goal-semantics contract for an external CLI harness on the bus."""
 
@@ -153,7 +153,6 @@ class CodexGoalHarness(WakesViaBusGoal, ExternalGoalHarness):
 
 class ClaudeGoalHarness(
     ContinuesActiveGoalOnStop,
-    InjectsGoalContext,
     WakesViaBusGoal,
     ExternalGoalHarness,
 ):
@@ -162,7 +161,6 @@ class ClaudeGoalHarness(
 
 class AntigravityGoalHarness(
     ContinuesActiveGoalOnStop,
-    InjectsGoalContext,
     WakesViaBusGoal,
     ExternalGoalHarness,
 ):
