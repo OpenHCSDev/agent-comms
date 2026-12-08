@@ -153,7 +153,7 @@ async def test_antigravity_activity_observer_tracks_background_tasks_in_thread_b
         comms, PeerCaller(parent.name)
     )
     assert branch_after.background_runs.live == ()
-    stored = BackgroundRunStore.of(comms).record(run.run_id).read().require_present()
+    stored = BackgroundRunStore.of(comms).run(run.run_id).require_present()
     assert isinstance(stored.state, ToldState)
     assert isinstance(stored.state.outcome, ExitedOutcome)
     assert stored.state.outcome.code == 0

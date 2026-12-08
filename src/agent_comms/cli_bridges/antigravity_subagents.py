@@ -98,6 +98,7 @@ _BG_START_RE = re.compile(
     r"Tool is running as a background task with task id:\s*(\S+)",
     re.IGNORECASE,
 )
+_VALID_TASK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
 _BG_LOG_RE = re.compile(
     r"Task logs are available at:\s*(\S+)",
     re.IGNORECASE,
@@ -164,6 +165,8 @@ def parse_background_task_start(
     if match is None:
         return None
     task_id = match.group(1).rstrip(".,;:)")
+    if not _VALID_TASK_ID_RE.fullmatch(task_id):
+        return None
     log_match = _BG_LOG_RE.search(text)
     log_path = _uri_to_path(log_match.group(1)) if log_match else None
     if log_path is None:

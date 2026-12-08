@@ -91,6 +91,7 @@ class CommsBackgroundStatusTool(HostArea, ThreadToolRequest, declared_name="back
     def apply(self, comms, caller) -> BackgroundStatusRead:
         store = BackgroundRunStore.of(comms)
         store.recover()
+        store.forget_told()
         return BackgroundStatusRead(runs=tuple(
             BackgroundRunStatus(run, run.tail(self.tail_bytes))
             for run in store.for_thread(caller.own_incarnation(comms))

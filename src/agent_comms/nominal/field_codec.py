@@ -583,6 +583,10 @@ class WatchPaths(ValueDirective[Callable[..., tuple[Path, ...]]]):
     pass
 
 
+class WatchSource(ValueDirective[type]):
+    pass
+
+
 class WatchViews(ValueDirective[tuple[type, ...]]):
     pass
 

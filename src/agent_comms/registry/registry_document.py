@@ -1317,6 +1317,21 @@ class RegistrySnapshot(
     def lookup_names(self) -> Mapping[ThreadLookup, str]:
         return MappingProxyType(self.threads.lookup_names())
 
+    @cached_property
+    def _names_by_canonical(self) -> Mapping[str, frozenset[str]]:
+        """Reverse alias index built once per immutable snapshot so hot-path lookups
+        (such as DMConversation.in_targets across viewer_snapshot) are O(1) instead of
+        scanning and sorting aliases on every call."""
+        grouped: dict[str, set[str]] = {name: {name} for name in self.threads}
+        for alias, target in self.aliases.items():
+            grouped.setdefault(target, {target}).add(alias)
+        return {canonical: frozenset(names) for canonical, names in grouped.items()}
+
+    def names_for(self, name: str) -> frozenset[str]:
+        canonical = self.canonical_name(name)
+        found = self._names_by_canonical.get(canonical)
+        return found if found is not None else frozenset((canonical,))
+
     def only(self, names: Collection[str]) -> RegistrySlice:
         """The slice a caller reading ``names`` needs: the rows each one's presentation reads,
         beside every shared field. A remote UI opening one thread
