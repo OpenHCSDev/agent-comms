@@ -42,6 +42,7 @@ from agent_comms.messaging.revision_views import (
     StoresView,
 )
 from agent_comms.messaging.watched import FileSource
+from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import MessageId
 from agent_comms.notification_assignment import NotificationAssignment
 from agent_comms.notification_read import (
@@ -179,7 +180,7 @@ class LiveObservationInterest(ObservationInterest):
         self, service: ObservationService, revision: WireRevision, attempted: set[int],
     ) -> None:
         observations = tuple(sorted(
-            self.observations.items(), key=lambda item: item[1].priority,
+            self.observations.items(), key=lambda item: item[0].declared_position(),
         ))
         for kind, observation in observations:
             await service.answer_pending(attempted)
@@ -203,10 +204,13 @@ class ObservationLifetime:
         """Retire any unfinished read owned by this interest."""
 
 
-class Observation[InterestT: InterestRequest](ObservationLifetime):
-    """Retire a revision's vanished sources before presenting its observations."""
+class Observation[InterestT: InterestRequest](
+    ObservationLifetime, DeclaredFamily, affix="Reading", declared_name=None,
+):
+    """Retire a revision's vanished sources before presenting its observations.
 
-    priority: ClassVar[int] = 1
+    Declaration order owns observation order: ``NotificationReading`` is declared first
+    so visible-row delivery badges settle before slower sidebar and view readings."""
 
     def __init__(self, request: InterestT):
         self.request = request
@@ -228,7 +232,9 @@ class Observation[InterestT: InterestRequest](ObservationLifetime):
         """Retirement-only observations have no presentation work."""
 
 
-class ReadingObservation[InterestT: InterestRequest](Observation[InterestT]):
+class ReadingObservation[InterestT: InterestRequest](
+    Observation[InterestT], declared_name=None,
+):
     """A requested reader yields between store operations in the presentation phase."""
 
     view: ClassVar[RevisionView]
@@ -383,6 +389,185 @@ class RosterSidebarRead(SidebarReadStage):
         reading.invalidate()
 
 
+class BatchRead(ABC):
+    """What one attempt to read a batch of references produced."""
+
+    @abstractmethod
+    def settled(
+        self, family: ReadNotifications, current: list[NotificationBatch],
+        pending: set[ReadNotifications],
+    ) -> Iterator[ObservationStep]:
+        """Record this attempt among the reading's batches, yielding any step it owes now."""
+
+
+class PendingBatch(BatchRead):
+    """The store could not be read yet; the family's requests wait for retry_busy."""
+
+    def settled(
+        self, family: ReadNotifications, current: list[NotificationBatch],
+        pending: set[ReadNotifications],
+    ) -> Iterator[ObservationStep]:
+        pending.add(family)
+        return iter(())
+
+
+@dataclass(frozen=True, eq=False)
+class NotificationBatch(BatchRead):
+    """One store read of some message references and where it settled. Requests that differ
+    only in which references they show share batches: an outcome belongs to its message, not
+    to the set of messages that happened to be visible together."""
+
+    request: ReadNotifications
+    state: NotificationsRead
+    observed: NotificationAnswer
+
+    @cached_property
+    def keys(self) -> frozenset[tuple[int, MessageId]]:
+        return frozenset(self.request.keys)
+
+    def settled(
+        self, family: ReadNotifications, current: list[NotificationBatch],
+        pending: set[ReadNotifications],
+    ) -> Iterator[ObservationStep]:
+        current.append(self)
+        return iter(())
+
+
+class _NotificationReadOutcome(MroDispatch):
+    @handles(ReadValue)
+    def observed(
+        self, outcome: ReadValue[NotificationWindow], request: ReadNotifications,
+        comms: Comms, revision: WireRevision, activity,
+    ) -> BatchRead:
+        return NotificationBatch(
+            request, NotificationsRead.of(revision, comms, activity, outcome.value),
+            NotificationsObserved(revision, request, outcome.value.outcomes),
+        )
+
+    @handles(RetryableRead)
+    def deferred(
+        self, outcome: RetryableRead[NotificationWindow], request: ReadNotifications,
+        comms: Comms, revision: WireRevision, activity,
+    ) -> BatchRead:
+        return PendingBatch()
+
+    @handles(ReadReload)
+    def reload(
+        self, outcome: ReadReload[NotificationWindow], request: ReadNotifications,
+        comms: Comms, revision: WireRevision, activity,
+    ) -> BatchRead:
+        # The request's own display cut is stale: answer it, so the UI asks afresh.
+        return NotificationBatch(
+            request, StaleNotificationsRead(revision),
+            NotificationsReload(revision, request, outcome.error),
+        )
+
+    @handles(ReadUnreadable)
+    def unreadable(
+        self, outcome: ReadUnreadable[NotificationWindow], request: ReadNotifications,
+        comms: Comms, revision: WireRevision, activity,
+    ) -> BatchRead:
+        return NotificationBatch(
+            request, UnreadableNotificationsRead(revision),
+            NotificationsUnreadable(revision, request, outcome.cause),
+        )
+
+
+_NOTIFICATION_READ_OUTCOME = _NotificationReadOutcome()
+
+
+class NotificationReading(ReadingObservation[ObserveNotifications]):
+    """Answers each visible-set request from the batches that cover it, and reads only the
+    references no current batch covers. Scrolling therefore reads the newly visible rows,
+    not every visible row again."""
+
+    view = NotificationsView()
+
+    def __init__(self, request: ObserveNotifications):
+        super().__init__(request)
+        self.batches: tuple[NotificationBatch, ...] = ()
+        self.answered: dict[ReadNotifications, tuple[NotificationBatch, ...]] = {}
+
+    def wanted(self) -> dict[ReadNotifications, frozenset[tuple[int, MessageId]]]:
+        """Every key some open request shows, by the request family that reads it."""
+        wanted: dict[ReadNotifications, frozenset[tuple[int, MessageId]]] = {}
+        for request in self.request.reads:
+            wanted[request.family] = wanted.get(request.family, frozenset()) | frozenset(request.keys)
+        return wanted
+
+    def continue_from(self, previous: Self) -> Self:
+        wanted = self.wanted()
+        self.batches = tuple(
+            batch for batch in previous.batches
+            if batch.keys & wanted.get(batch.request.family, frozenset())
+        )
+        self.answered = {
+            request: batches for request, batches in previous.answered.items()
+            if request in self.request.reads
+        }
+        return self
+
+    def read(self, comms: Comms, revision: WireRevision) -> Generator[ObservationStep]:
+        current, stale = [], []
+        notifications = NotificationPass(comms, revision)
+        notifications.prepare(
+            (batch.state.notification_window, batch.state.revision)
+            for batch in self.batches
+        )
+        for batch in self.batches:
+            changed = batch.request.operation.changed_since(comms, batch.state, notifications)
+            (stale if changed else current).append(batch)
+        pending: set[ReadNotifications] = set()
+        for family, keys in self.wanted().items():
+            covered = frozenset().union(*(batch.keys for batch in current if batch.request.family == family))
+            missing = tuple(dict.fromkeys(
+                reference for request in self.request.reads if request.family == family
+                for reference in request.operation.references
+                if (reference.seq, reference.message_id) not in covered))
+            if not missing:
+                continue
+            known = frozenset().union(*(batch.state.activity.keys() for batch in stale
+                                        if batch.request.family == family))
+            yield from self.batch(family.showing(missing), comms, revision, known).settled(
+                family, current, pending)
+        self.batches = tuple(current)
+        for request in self.request.reads:
+            if request.family not in pending:
+                yield from self.answer(request, revision)
+        if pending:
+            yield RetryObservationStep(self)
+
+    def batch(
+        self, request: ReadNotifications, comms: Comms, revision: WireRevision,
+        known: frozenset[str],
+    ) -> BatchRead:
+        activity = comms.views.observed_activity(revision, known)
+
+        def read() -> NotificationWindow:
+            request.require_root(comms)
+            return request.read(comms)
+
+        outcome = UnreadableHistory.outcome(read)
+        return _NotificationReadOutcome.handler_for(type(outcome))(
+            _NOTIFICATION_READ_OUTCOME, outcome, request, comms, revision, activity,
+        )
+
+    def answer(self, request: ReadNotifications, revision: WireRevision) -> Iterator[Observed]:
+        """Send a request its outcomes only when a batch behind them was read since."""
+        keys = frozenset(request.keys)
+        sources = tuple(
+            batch for batch in self.batches
+            if batch.request.family == request.family and batch.keys & keys
+        )
+        if sources == self.answered.get(request):
+            return
+        self.answered[request] = sources
+        answer: NotificationAnswer = NotificationsObserved(revision, request, {})
+        for batch in sources:
+            answer = batch.observed.joined(answer)
+        yield answer
+
+
 class SidebarReading(ReadingObservation[ObserveSidebar], MroDispatch):
     view = SidebarView()
 
@@ -484,90 +669,6 @@ class TeamHudReading(ReadingObservation[ObserveTeamHud]):
         return self.prepare(comms, revision)
 
 
-class BatchRead(ABC):
-    """What one attempt to read a batch of references produced."""
-
-    @abstractmethod
-    def settled(
-        self, family: ReadNotifications, current: list[NotificationBatch],
-        pending: set[ReadNotifications],
-    ) -> Iterator[ObservationStep]:
-        """Record this attempt among the reading's batches, yielding any step it owes now."""
-
-
-class PendingBatch(BatchRead):
-    """The store could not be read yet; the family's requests wait for retry_busy."""
-
-    def settled(
-        self, family: ReadNotifications, current: list[NotificationBatch],
-        pending: set[ReadNotifications],
-    ) -> Iterator[ObservationStep]:
-        pending.add(family)
-        return iter(())
-
-
-@dataclass(frozen=True, eq=False)
-class NotificationBatch(BatchRead):
-    """One store read of some message references and where it settled. Requests that differ
-    only in which references they show share batches: an outcome belongs to its message, not
-    to the set of messages that happened to be visible together."""
-
-    request: ReadNotifications
-    state: NotificationsRead
-    observed: NotificationAnswer
-
-    @cached_property
-    def keys(self) -> frozenset[tuple[int, MessageId]]:
-        return frozenset(self.request.keys)
-
-    def settled(
-        self, family: ReadNotifications, current: list[NotificationBatch],
-        pending: set[ReadNotifications],
-    ) -> Iterator[ObservationStep]:
-        current.append(self)
-        return iter(())
-
-
-class _NotificationReadOutcome(MroDispatch):
-    @handles(ReadValue)
-    def observed(
-        self, outcome: ReadValue[NotificationWindow], request: ReadNotifications,
-        comms: Comms, revision: WireRevision, activity,
-    ) -> BatchRead:
-        return NotificationBatch(
-            request, NotificationsRead.of(revision, comms, activity, outcome.value),
-            NotificationsObserved(revision, request, outcome.value.outcomes),
-        )
-
-    @handles(RetryableRead)
-    def deferred(
-        self, outcome: RetryableRead[NotificationWindow], request: ReadNotifications,
-        comms: Comms, revision: WireRevision, activity,
-    ) -> BatchRead:
-        return PendingBatch()
-
-    @handles(ReadReload)
-    def reload(
-        self, outcome: ReadReload[NotificationWindow], request: ReadNotifications,
-        comms: Comms, revision: WireRevision, activity,
-    ) -> BatchRead:
-        # The request's own display cut is stale: answer it, so the UI asks afresh.
-        return NotificationBatch(
-            request, StaleNotificationsRead(revision),
-            NotificationsReload(revision, request, outcome.error),
-        )
-
-    @handles(ReadUnreadable)
-    def unreadable(
-        self, outcome: ReadUnreadable[NotificationWindow], request: ReadNotifications,
-        comms: Comms, revision: WireRevision, activity,
-    ) -> BatchRead:
-        return NotificationBatch(
-            request, UnreadableNotificationsRead(revision),
-            NotificationsUnreadable(revision, request, outcome.cause),
-        )
-
-
 class _LocatedThreadsOutcome(MroDispatch):
     @handles(ReadValue)
     def observed(
@@ -605,102 +706,8 @@ class _ThreadPresentationOutcome(MroDispatch):
         return ThreadUnavailable(outcome.cause)
 
 
-_NOTIFICATION_READ_OUTCOME = _NotificationReadOutcome()
 _LOCATED_THREADS_OUTCOME = _LocatedThreadsOutcome()
 _THREAD_PRESENTATION_OUTCOME = _ThreadPresentationOutcome()
-
-
-class NotificationReading(ReadingObservation[ObserveNotifications]):
-    """Answers each visible-set request from the batches that cover it, and reads only the
-    references no current batch covers. Scrolling therefore reads the newly visible rows,
-    not every visible row again."""
-
-    priority = 0
-    view = NotificationsView()
-
-    def __init__(self, request: ObserveNotifications):
-        super().__init__(request)
-        self.batches: tuple[NotificationBatch, ...] = ()
-        self.answered: dict[ReadNotifications, tuple[NotificationBatch, ...]] = {}
-
-    def wanted(self) -> dict[ReadNotifications, frozenset[tuple[int, MessageId]]]:
-        """Every key some open request shows, by the request family that reads it."""
-        wanted: dict[ReadNotifications, frozenset[tuple[int, MessageId]]] = {}
-        for request in self.request.reads:
-            wanted[request.family] = wanted.get(request.family, frozenset()) | frozenset(request.keys)
-        return wanted
-
-    def continue_from(self, previous: Self) -> Self:
-        wanted = self.wanted()
-        self.batches = tuple(
-            batch for batch in previous.batches
-            if batch.keys & wanted.get(batch.request.family, frozenset())
-        )
-        self.answered = {
-            request: batches for request, batches in previous.answered.items()
-            if request in self.request.reads
-        }
-        return self
-
-    def read(self, comms: Comms, revision: WireRevision) -> Generator[ObservationStep]:
-        current, stale = [], []
-        notifications = NotificationPass(comms, revision)
-        notifications.prepare(
-            (batch.state.notification_window, batch.state.revision)
-            for batch in self.batches
-        )
-        for batch in self.batches:
-            changed = batch.request.operation.changed_since(comms, batch.state, notifications)
-            (stale if changed else current).append(batch)
-        pending: set[ReadNotifications] = set()
-        for family, keys in self.wanted().items():
-            covered = frozenset().union(*(batch.keys for batch in current if batch.request.family == family))
-            missing = tuple(dict.fromkeys(
-                reference for request in self.request.reads if request.family == family
-                for reference in request.operation.references
-                if (reference.seq, reference.message_id) not in covered))
-            if not missing:
-                continue
-            known = frozenset().union(*(batch.state.activity.keys() for batch in stale
-                                        if batch.request.family == family))
-            yield from self.batch(family.showing(missing), comms, revision, known).settled(
-                family, current, pending)
-        self.batches = tuple(current)
-        for request in self.request.reads:
-            if request.family not in pending:
-                yield from self.answer(request, revision)
-        if pending:
-            yield RetryObservationStep(self)
-
-    def batch(
-        self, request: ReadNotifications, comms: Comms, revision: WireRevision,
-        known: frozenset[str],
-    ) -> BatchRead:
-        activity = comms.views.observed_activity(revision, known)
-
-        def read() -> NotificationWindow:
-            request.require_root(comms)
-            return request.read(comms)
-
-        outcome = UnreadableHistory.outcome(read)
-        return _NotificationReadOutcome.handler_for(type(outcome))(
-            _NOTIFICATION_READ_OUTCOME, outcome, request, comms, revision, activity,
-        )
-
-    def answer(self, request: ReadNotifications, revision: WireRevision) -> Iterator[Observed]:
-        """Send a request its outcomes only when a batch behind them was read since."""
-        keys = frozenset(request.keys)
-        sources = tuple(
-            batch for batch in self.batches
-            if batch.request.family == request.family and batch.keys & keys
-        )
-        if sources == self.answered.get(request):
-            return
-        self.answered[request] = sources
-        answer: NotificationAnswer = NotificationsObserved(revision, request, {})
-        for batch in sources:
-            answer = batch.observed.joined(answer)
-        yield answer
 
 
 @dataclass(frozen=True)

@@ -320,6 +320,8 @@ below is by *derivation gain*, not raw count.
 Each item: **no batch without a before/after census number in its PR body.** A
 finding that moves without the number is not evidence.
 
+- P5 census: scanned `src` at `c604141ca5` (`nra --json --raw-findings --no-auto-context-root --no-cache src`, 645 raw findings across 39 active detectors; `kind == ` in `src/agent_comms`: 0). Against P0 (`51d17a5cb`), the 11 P5-tracked patterns moved from 469 to 231 (-238): P36 Forwarding Facade 30 -> 1, P39 Missing Mixin 54 -> 25, P37 Restated Identity 74 -> 39, P40 Constant Subtype Answer 47 -> 26, P47 Name-Only Subclass 44 -> 0, P49 Own-Class Type Test 46 -> 19, P38 Duplicate Class 42 -> 35, P1 Nominal Boundary 40 -> 27, P43 Zero-Or-One Tuple 35 -> 18, P44 Threaded Absence 33 -> 25, P33 Foreign Absence Probe 24 -> 16. Remaining newer-detector clusters (P55 Hidden Import Cycle 125, P58 Sibling Override 76, P59 Sibling Override Step 42, P68 Repeated Leaf Mixin 28) remain tracked in NRA.
+
 ### P6 — Close the loop
 
 - Re-run the full detector scan; the plan is done when every phase's census delta is

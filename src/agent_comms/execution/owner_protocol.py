@@ -166,7 +166,7 @@ class OwnerFailure(OwnerLine):
     rpc_error: Annotated[RpcFailure, WireName("rpcError")] = NoRpcError()
 
     @classmethod
-    def of(cls, error: Exception) -> Self:
+    def of(cls, error: BaseException) -> Self:
         return cls(error=str(error) or type(error).__name__)
 
     @classmethod

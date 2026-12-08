@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import http.client
-import os
 import re
 import socket
 import ssl
@@ -19,7 +18,6 @@ from yarl import URL
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.nominal.field_codec import (
     FieldCodec,
-    Id128,
     MalformedRecord,
     NominalSpelling,
     NominalText,
@@ -30,14 +28,11 @@ from agent_comms.nominal.field_codec import (
     TaggedRecordMember,
     TaggedUnion,
     TextRepresentation,
+    UiGrantId,
 )
 from agent_comms.storage.private_path import PrivateDirectoryRole, PrivateFileRole
 from agent_comms.storage.store_files import ExclusiveDirectoryAtomicFile
 from agent_comms.ui_model.observation_wire import WEBSOCKET_CONNECT_TIMEOUT
-
-
-class UiGrantId(Id128):
-    """Public revocation identity; it is not the bearer secret."""
 
 
 class BearerSecret(NominalText):

@@ -228,7 +228,7 @@ class TeamBoardAcquisition(
                     answers=cut.answers,
                     snapshot=snapshot,
                 ))
-        except Exception:
+        except BaseException:
             if cuts:
                 self._answer_cuts = tuple(cuts)
             self.finish_pass()

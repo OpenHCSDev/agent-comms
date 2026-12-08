@@ -11,7 +11,6 @@ waiter process is gone is withdrawn by the next read.
 from __future__ import annotations
 
 import time
-import uuid
 from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -25,7 +24,7 @@ from agent_comms.execution.child_process import Platform
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
 from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import NullMember, PresentMember
+from agent_comms.nominal.field_codec import NullMember, PresentMember, QuestionId
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Terminal
 from agent_comms.registry.activity import WakesThreadActivity
@@ -127,7 +126,7 @@ class AbsentQuestion(NullMember, StoredQuestion):
 
 @dataclass(frozen=True, kw_only=True)
 class AskedQuestion(PresentMember, StoredQuestion):
-    question_id: str
+    question_id: QuestionId
     thread: ThreadIncarnation
     call: AskingCall
     waiter: ProcessIdentity
@@ -157,7 +156,7 @@ class AskedQuestionRecord(
     record_type = StoredQuestion
 
     @classmethod
-    def for_question(cls, root: Path | str, question_id: str) -> AskedQuestionRecord:
+    def for_question(cls, root: Path | str, question_id: QuestionId) -> AskedQuestionRecord:
         path = cls.path_in(root, question_id=question_id)
         if path.parent != cls.directory_in(root) / "questions" or path.stem != question_id:
             raise ToolRefusedError(f"No such question: {question_id!r}")
@@ -186,7 +185,7 @@ class AskedQuestions:
     def root(self) -> Path:
         return Path(self.comms.root)
 
-    def record(self, question_id: str) -> AskedQuestionRecord:
+    def record(self, question_id: QuestionId) -> AskedQuestionRecord:
         return AskedQuestionRecord.for_question(self.root, question_id)
 
     def asked(self) -> tuple[AskedQuestion, ...]:
@@ -215,13 +214,13 @@ class AskedQuestions:
         """Ask the person; `waiter` is the process the answer goes to, and its death
         withdraws the question."""
         asked = AskedQuestion(
-            question_id=uuid.uuid4().hex, thread=thread, call=call,
+            question_id=QuestionId.mint(), thread=thread, call=call,
             waiter=waiter, asked_at=time.time(), question=question,
         )
         self.record(asked.question_id).replace(asked)
         return asked
 
-    def answer(self, question_id: str, answer: Answer) -> None:
+    def answer(self, question_id: QuestionId, answer: Answer) -> None:
         """The person's answer. The first one wins; any later one is refused."""
         record = self.record(question_id)
         if not record.read().present():

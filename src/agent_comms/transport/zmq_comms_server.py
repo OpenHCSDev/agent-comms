@@ -53,6 +53,7 @@ from zmqruntime.client import SubprocessEndpointProcess
 
 import agent_comms.transport.served_tools.served  # noqa: F401 - register served tools
 from agent_comms.comms import Comms
+from agent_comms.coordination.errors import CommandFailure
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
@@ -300,7 +301,7 @@ class CommsZMQServer(ZMQServer):
         """Broadcast one live server-state event over the ZMQ PUB data socket."""
         if not self._running or self.data_socket is None:
             return
-        encoded = json.dumps(FieldCodec.encode(event), separators=(",", ":")).encode("utf-8")
+        encoded = FieldCodec.compact(FieldCodec.encode(event)).encode("utf-8")
         try:
             self.data_socket.send(encoded, flags=zmq.NOBLOCK)
         except zmq.Again:
@@ -363,7 +364,7 @@ class CommsZMQServer(ZMQServer):
         try:
             result = ToolCaller.from_actor(caller_thread).invoke(
                 ServedRequest.serving(request), self.comms)
-        except Exception as error:
+        except (ValueError, CommandFailure, OSError, TimeoutError) as error:
             self.publish_event(
                 ToolExecutedEvent(
                     tool_name=tool_name,

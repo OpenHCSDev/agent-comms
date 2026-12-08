@@ -11,14 +11,13 @@ from dataclasses import replace
 import pytest
 from yarl import URL
 
-from agent_comms.nominal.field_codec import FieldCodec, RootId
+from agent_comms.nominal.field_codec import FieldCodec, RootId, UiGrantId
 from agent_comms.transport.connector_profile import (
     MCP_PATH,
     BearerSecret,
     HttpsMcpEndpoint,
     UiConnectionProfile,
     UiCredential,
-    UiGrantId,
 )
 from agent_comms.transport.held_ui_profiles import (
     HeldUiProfiles,

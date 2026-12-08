@@ -336,7 +336,7 @@ class RuntimeServer(AcpUpdateSink):
             # The reply is the whole answer: a correct refusal is not a fault.
             with suppress(SubscriberClosed):
                 await client.send(OwnerFailure.refused(error))
-        except Exception as error:
+        except BaseException as error:
             # Every failure answers: a request whose reply never comes is "outcome unknown" to
             # its caller even when it failed before changing anything. The client gets only the
             # text, so the fault stays loud on this side.

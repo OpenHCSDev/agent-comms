@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import ClassVar, Self
 
+from agent_comms.coordination.errors import CommandFailure
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.questions import (
     AllowOnceOption,
@@ -142,5 +143,12 @@ class QuestionsOnBus[Reply](HarnessQuestions[Reply]):
                 await asyncio.to_thread(self.questions.withdraw, await recorded)
                 raise
             await self.deliver(answer.answer(request))
-        except Exception as error:
+        except (
+            CommandFailure,
+            OSError,
+            TimeoutError,
+            ValueError,
+            RuntimeError,
+            LookupError,
+        ) as error:
             await self.failed(f"{request.kind} request {request.key} got no answer from the bus: {error!r}")

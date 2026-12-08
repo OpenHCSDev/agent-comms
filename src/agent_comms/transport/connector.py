@@ -86,6 +86,7 @@ from agent_comms.nominal.field_codec import (
     GitCommitText,
     MalformedRecord,
     PathText,
+    UiGrantId,
     WireTransient,
     boundary_decoder,
 )
@@ -112,7 +113,6 @@ from agent_comms.transport.connector_profile import (
     SHORT_MCP_PATH,
     HttpsMcpEndpoint,
     UiConnectionProfile,
-    UiGrantId,
     UiGrantSummary,
 )
 from agent_comms.transport.connector_store import (

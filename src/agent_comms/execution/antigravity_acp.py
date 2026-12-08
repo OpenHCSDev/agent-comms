@@ -312,7 +312,7 @@ class AntigravitySessionStorage:
                 dst_conn.close()
                 src_conn.close()
             os.replace(temp_db, child.db_path)
-        except Exception:
+        except BaseException:
             temp_db.unlink(missing_ok=True)
             raise
         if self.annotations_path.is_file():

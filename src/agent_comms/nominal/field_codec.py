@@ -2651,6 +2651,14 @@ class Id128(NominalText):
         return cls(uuid4().hex)
 
 
+class UiGrantId(Id128):
+    """Public revocation identity; it is not the bearer secret."""
+
+
+class QuestionId(Id128):
+    """One question a harness put to the person on the bus."""
+
+
 class ClaimId(Id128):
     pass
 

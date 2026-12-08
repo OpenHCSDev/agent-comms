@@ -14,13 +14,18 @@ from agent_comms.comms import Comms
 from agent_comms.coordination.service_passes import ServicePassStore
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.field_codec import FieldCodec, MessageId, NullMember, WireExclude
+from agent_comms.nominal.field_codec import (
+    FieldCodec,
+    MessageId,
+    NullMember,
+    UiGrantId,
+    WireExclude,
+)
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.team.team_hud import TeamHud, TeamLoad
 from agent_comms.team.vibe_check import ChokeholdReleased
 from agent_comms.transport.connector_caller import UiReadCaller
-from agent_comms.transport.connector_profile import UiGrantId
 from agent_comms.transport.mcp import McpMessage
 from agent_comms.transport.mcp_wire import AnsweredCall, StructuredAnsweredCall
 from agent_comms.transport.tool_caller import ThreadCaller
