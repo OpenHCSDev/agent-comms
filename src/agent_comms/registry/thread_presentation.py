@@ -155,6 +155,9 @@ class ThreadPresentationStatus(DeclaredFamily, affix="ThreadPresentationStatus")
     def activity_presentation(self, title: str, activity: str, detail: str) -> ThreadPresentation:
         return self.present_attention(ThreadPresentation(title, "✓", "Ready", status=self))
 
+    def compact_detail(self, summary: str, detail: str) -> str:
+        return " · ".join(part for part in (detail, *self.details) if part)
+
     def require_activity_detail(self, detail: str) -> None:
         if detail:
             raise RelationViolationError("Idle activity cannot carry a detail.")
@@ -214,6 +217,9 @@ class WorkingThreadPresentationStatus(ThreadPresentationStatus):
         if detail := " ".join(detail.split()):
             summary += f" · {detail}"
         return ThreadPresentation(title, "", summary, status=self)
+
+    def compact_detail(self, summary: str, detail: str) -> str:
+        return " · ".join(part for part in (detail or summary, *self.details) if part)
 
     def include_as_working(self, name):
         return (name,)

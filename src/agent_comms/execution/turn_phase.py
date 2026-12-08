@@ -6,6 +6,12 @@ from typing import TYPE_CHECKING, ClassVar, Self
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.provider_records import ProviderDiagnosticError
+from agent_comms.messaging.routing import (
+    InstallResume,
+    NoInstallResume,
+    PendingInstallResume,
+    Routing,
+)
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.registry.activity import Activity, ActivityState, ObservedActivity
@@ -93,8 +99,14 @@ class TurnPhase(DeclaredFamily, affix="Phase"):
     def keeps_project_resume(self) -> bool:
         return True
 
-    def records_install_resume(self) -> bool:
-        return False
+    def install_resume_for(self, routing: Routing) -> InstallResume:
+        return NoInstallResume()
+
+    def keep_interrupted_resume(self, resume: InstallResume) -> InstallResume:
+        return resume
+
+    def interrupted_record_resume(self, record) -> InstallResume:
+        return NoInstallResume()
 
     def holds_refusal_reports(self) -> bool:
         return False
@@ -212,6 +224,9 @@ class FailedPhase(ClosingTurn, TurnPhase):
 class CancellingPhase(ClosingTurn, TurnPhase):
     def keeps_project_resume(self) -> bool:
         return False
+
+    def keep_interrupted_resume(self, resume: InstallResume) -> InstallResume:
+        return NoInstallResume()
     label = "Cancelling"
 
 
@@ -221,8 +236,11 @@ class ShutdownPhase(ClosingTurn, TurnPhase):
     activity_state = ActivityState.WORKING
     label = "Stopping"
 
-    def records_install_resume(self) -> bool:
-        return True
+    def install_resume_for(self, routing: Routing) -> InstallResume:
+        return PendingInstallResume(routing)
+
+    def interrupted_record_resume(self, record) -> InstallResume:
+        return record.read().interrupted_resume(self)
 
 
 class PublishingPhase(ClosingTurn, TurnPhase):

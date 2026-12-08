@@ -1191,7 +1191,7 @@ class Message(
     def awaits_answer_from(self, recipient: ThreadTarget) -> bool:
         """The original message owns whether this named recipient owes its sender an answer."""
         return (self.sender == recipient.name or self.target == recipient.name
-                or bool(self.response_eligibility((recipient.name,)).required_responders))
+                or self.role.response_policy(self).awaits_answer_for(self, recipient.name))
 
     def response_eligibility(
         self, audience: Sequence[str], *, aliases: Mapping[str, str] = NO_ALIASES

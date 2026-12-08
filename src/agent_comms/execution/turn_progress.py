@@ -25,6 +25,7 @@ from agent_comms.execution.turn_lease import TurnState
 from agent_comms.execution.turn_phase import NativePhaseChanged, PublishingPhase
 from agent_comms.execution.turn_progress_reads import ProgressGoalAccount, ProgressTurn
 from agent_comms.messaging.channel_targets import CommandTarget
+from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import AlertKind, ConversationRole, Message, NoticeRole
 from agent_comms.messaging.send_result import SendResult
 from agent_comms.nominal.field_codec import AcpSessionId
@@ -83,7 +84,10 @@ class TurnProgress(AgentEventConsumer[Comms]):
             self.comms.root,
             self.thread.incarnation,
             self.turn_lease.turn_id,
-            tuple(origin.reference for origin in self.origins if origin.seq > 0),
+            tuple(dict.fromkeys((
+                *self.turn.resumed_routing.requests,
+                *(origin.reference for origin in self.origins if origin.seq > 0),
+            ))),
         )
 
     @property
@@ -280,7 +284,7 @@ class TurnProgress(AgentEventConsumer[Comms]):
             # broken. An autonomous scheduled turn (a goal-continue wake) owes no
             # reply — it had no ingress, and its empty completion is the agent
             # declaring nothing was due.
-            if self.original.origins:
+            if self.original.origins or self.turn.resumed_routing.outgoing:
                 event = replace(
                     event,
                     ok=False,
@@ -405,17 +409,39 @@ class TurnProgress(AgentEventConsumer[Comms]):
                 else:
                     for target in self._publishable_reply_targets(reply):
                         published.append(self.comms.messaging.send(
-                            self.thread_name, target, reply
+                            self.thread_name,
+                            target,
+                            reply,
+                            answers=self._resumed_answers_for(target),
                         ))
         self._settle_unanswered_channel_origins()
         self.comms.agents.recover_completed_turn(self.turn_lease, self.thread.backend)
         return tuple(published)
 
+    def _resumed_answers_for(self, target: str) -> tuple[MessageReference, ...]:
+        requests = self.turn.resumed_routing.requests
+        if not requests:
+            return ()
+        return self.comms.bus.bus.answering(
+            requests, CommandTarget.named(target), self.comms.registry.snapshot()
+        )
+
     def _settle_unanswered_channel_origins(self) -> None:
         """Settle channel messages delivered to this turn that received no reply as Not answering."""
+        resumed = (
+            tuple(
+                record.message
+                for record in self.comms.bus.bus.messages_for_references(
+                    self.turn.resumed_routing.requests
+                )
+            )
+            if self.turn.resumed_routing.requests
+            else ()
+        )
+        origins = {origin.seq: origin for origin in (*resumed, *self.delivered_origins.values())}
         channel_origins = tuple(
             settled
-            for origin in self.delivered_origins.values()
+            for origin in origins.values()
             if origin.sender != self.thread_name
             for settled in CommandTarget.named(origin.target).settle_unanswered(origin)
         )

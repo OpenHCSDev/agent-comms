@@ -61,9 +61,20 @@ class ResponsePolicy(DeclaredFamily, ProjectionSource, affix="Policy"):
     def starts_turn_for(self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES) -> bool:
         return name in self.recipients(message, (name,), aliases=aliases)
 
-    def direct_wake_for(self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES) -> bool:
+    def awaits_answer_for(self, message: ResponseMessageSource[ResponsePolicy], name: str) -> bool:
+        """Whether ``name`` owes an answer when checked without a frozen channel audience."""
+        return name in self.required_responders(message, (name,))
+
+    def direct_wake_for(
+        self,
+        message: ResponseMessageSource[ResponsePolicy],
+        name: str,
+        aliases: Mapping[str, str] = NO_ALIASES,
+        *,
+        audience: Sequence[str] = (),
+    ) -> bool:
         """Whether a direct-inbox backend without a hidden triage phase wakes on this message."""
-        return name in self.required_responders(message, (name,), aliases=aliases)
+        return name in self.required_responders(message, audience or (name,), aliases=aliases)
 
     def claims_live_reply_target_for(
         self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES
@@ -109,7 +120,14 @@ class DirectPolicy(NoChannelRecipients, ResponsePolicy):
     def starts_turn_for(self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES) -> bool:
         return self.starts_turn
 
-    def direct_wake_for(self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES) -> bool:
+    def direct_wake_for(
+        self,
+        message: ResponseMessageSource[ResponsePolicy],
+        name: str,
+        aliases: Mapping[str, str] = NO_ALIASES,
+        *,
+        audience: Sequence[str] = (),
+    ) -> bool:
         return self.starts_turn
 
     def claims_live_reply_target_for(
@@ -177,23 +195,50 @@ class TriagePolicy(CollectivePolicy):
         return ()
 
     def direct_wake_for(
-        self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES
+        self,
+        message: ResponseMessageSource[ResponsePolicy],
+        name: str,
+        aliases: Mapping[str, str] = NO_ALIASES,
+        *,
+        audience: Sequence[str] = (),
     ) -> bool:
         return self.starts_turn_for(message, name, aliases)
 
 
 class MentionedPolicy(CollectivePolicy):
+    def awaits_answer_for(self, message: ResponseMessageSource[ResponsePolicy], name: str) -> bool:
+        return name in self.mentioned(message, NO_ALIASES)
+
+    def direct_wake_for(
+        self,
+        message: ResponseMessageSource[ResponsePolicy],
+        name: str,
+        aliases: Mapping[str, str] = NO_ALIASES,
+        *,
+        audience: Sequence[str] = (),
+    ) -> bool:
+        mentioned = self.mentioned(message, aliases)
+        if name in mentioned:
+            return True
+        if not audience:
+            return False
+        if any(aliases.get(member, member) in mentioned for member in audience):
+            return False
+        return message.sender_role.channel_policy().direct_wake_for(
+            message, name, aliases, audience=audience
+        )
+
     def claims_live_reply_target_for(
-        self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES
+        self, message: ResponseMessageSource[ResponsePolicy], name: str, aliases: Mapping[str, str] = NO_ALIASES
     ) -> bool:
         return (
             message.allows_automatic_reply_task()
             and message.sender_role.allows_automatic_reply()
-            and self.direct_wake_for(message, name, aliases)
+            and name in self.mentioned(message, aliases)
         )
 
     def steered_guidance(
-        self, message: ResponseMessageSource, *, aliases: Mapping[str, str] = NO_ALIASES
+        self, message: ResponseMessageSource[ResponsePolicy], *, aliases: Mapping[str, str] = NO_ALIASES
     ) -> str:
         return message.sender_role.steered_guidance(
             self.guidance(message, aliases=aliases),
@@ -201,11 +246,17 @@ class MentionedPolicy(CollectivePolicy):
         )
 
     def required_responders(
-        self, message: ResponseMessageSource, audience: Sequence[str], *, aliases: Mapping[str, str] = NO_ALIASES
+        self, message: ResponseMessageSource[ResponsePolicy], audience: Sequence[str], *, aliases: Mapping[str, str] = NO_ALIASES
     ) -> tuple[str, ...]:
-        """Only the addressed members owe a reply; the rest of the channel may contribute."""
+        """Only addressed channel members owe a reply; outsider-only mentions keep the sender's channel policy."""
+        members = tuple(dict.fromkeys(audience))
         mentioned = self.mentioned(message, aliases)
-        return tuple(name for name in dict.fromkeys(audience) if name in mentioned)
+        addressed = tuple(name for name in members if aliases.get(name, name) in mentioned)
+        if addressed:
+            return addressed
+        return message.sender_role.channel_policy().required_responders(
+            message, members, aliases=aliases
+        )
 
     @staticmethod
     def mentioned(message: ResponseMessageSource, aliases: Mapping[str, str]) -> tuple[str, ...]:

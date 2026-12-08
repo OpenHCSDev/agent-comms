@@ -627,7 +627,7 @@ class ThreadRole(
     DeclaredFamily,
     ProjectionSource,
     SenderClockSource,
-    SenderReplyRole,
+    SenderReplyRole[ResponsePolicy],
     affix='ThreadRole',
 ):
     """Whether a thread executes turns is the member's type; its wire name is its spelling."""

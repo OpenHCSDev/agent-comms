@@ -65,7 +65,14 @@ from agent_comms.execution.turn_terminal import EndedWithoutResult, TurnTerminal
 from agent_comms.following_inputs import OwnerFollowingInputs
 from agent_comms.input_attempt import ReservedInput
 from agent_comms.messaging.messages import Message
-from agent_comms.messaging.routing import MessageRoute, NoMessageRoute, ScheduledTurn, TurnRouting
+from agent_comms.messaging.routing import (
+    MessageRoute,
+    NoMessageRoute,
+    NoTurnRouting,
+    Routing,
+    ScheduledTurn,
+    TurnRouting,
+)
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, GoalId, TurnId
 from agent_comms.planning.goals import Goal
 from agent_comms.registry.threads import NativeThread, Thread
@@ -217,11 +224,14 @@ class OwnedTurn(ProgressTurn):
 
     @property
     def reply_targets(self) -> tuple[str, ...]:
-        return tuple(dict.fromkeys(
-            origin.exact_reply_target
-            for origin in self.origins
-            if origin.task.allows_automatic_reply
-        ))
+        return tuple(dict.fromkeys((
+            *self.resumed_routing.reply_targets,
+            *(
+                origin.exact_reply_target
+                for origin in self.origins
+                if origin.task.allows_automatic_reply
+            ),
+        )))
 
     async def attach_native_session(self, session_file):
         """Publish through the owner returned by this original begin operation."""
@@ -243,6 +253,7 @@ class OwnedTurn(ProgressTurn):
         initial_display_text: str | None = None,
         autonomous_goal: bool = False,
         original_owner_input: bool = False,
+        resumed_routing: Routing = NoTurnRouting(),
         acceptance: TurnAcceptance,
         dependency: InputDependency = NoInputDependency(),
     ) -> None:
@@ -256,6 +267,7 @@ class OwnedTurn(ProgressTurn):
         self.initial_display_text = initial_display_text
         self.autonomous_goal = autonomous_goal
         self.original_owner_input = original_owner_input
+        self.resumed_routing = resumed_routing
         self.acceptance = acceptance
         self.dependency = dependency
         self.terminal: TurnTerminal = EndedWithoutResult()
@@ -269,7 +281,9 @@ class OwnedTurn(ProgressTurn):
         )
         self.thread_name = self.thread.name
         wait = self.runner.comms.goals.goal_wait(self.thread_name)
-        if not self.dependency.authorizes(wait, self.original_owner_input or bool(self.origins)):
+        if not self.dependency.authorizes(
+            wait, self.original_owner_input or bool(self.origins) or self.resumed_routing.outgoing,
+        ):
             return
         self.goal_permit: GoalTurnPermit = NoLaunchPermit()
         return True
@@ -284,8 +298,12 @@ class OwnedTurn(ProgressTurn):
     def prepare(self, resources: AsyncExitStack, permits: ExitStack) -> bool:
         """Take the lease and goal account and build the prompt; reservation follows."""
         self.turn_id = TurnId.mint()
+        requests = tuple(dict.fromkeys((
+            *self.resumed_routing.requests,
+            *(origin.reference for origin in self.origins),
+        )))
         self.routing = TurnRouting(
-            tuple(origin.reference for origin in self.origins),
+            requests,
             MessageRoute(self.thread_name, self.reply_targets) if self.reply_targets else NoMessageRoute(),
         )
         self.checkpoint = self.runner.comms.transcripts.transcript_checkpoint(self.thread_name)
@@ -346,7 +364,7 @@ class OwnedTurn(ProgressTurn):
         return True
 
     def _prepare_goal_permit(self, goal: Goal, permits: ExitStack) -> bool:
-        if self.original_owner_input or self.origins:
+        if self.original_owner_input or self.origins or self.resumed_routing.outgoing:
             return True
         self.goal_permit = TurnGoalAccount.reserve(
             owner=self.thread, goal=goal, comms=self.runner.comms, autonomous=self.autonomous_goal,
@@ -371,7 +389,7 @@ class OwnedTurn(ProgressTurn):
             tuple(registry.visible_threads(DEFAULT_ROSTER)),
             self.relations,
             self.runner.comms.goals,
-            tuple(origin.reference for origin in self.origins),
+            self.routing.requests,
             batch.originals,
         )
         self.context = self.goal_permit.add_context(self.context, owner, self.runner.comms.goals)

@@ -386,16 +386,24 @@ class CoordinationSnapshot:
         view = self.channels.get(channel)
         if view is None:
             return ()
-        return tuple(
-            sorted(
-                (
-                    MentionCandidate(name, person.presentation.title)
-                    for name in view.members
-                    if (person := self.threads.get(name)) is not None
-                ),
-                key=lambda candidate: candidate.name.casefold(),
-            )
+        members = frozenset(view.members)
+        in_channel = sorted(
+            (
+                MentionCandidate(name, person.presentation.title)
+                for name in view.members
+                if (person := self.threads.get(name)) is not None
+            ),
+            key=lambda candidate: candidate.name.casefold(),
         )
+        outside = sorted(
+            (
+                MentionCandidate(name, person.presentation.title)
+                for name, person in self.threads.items()
+                if name not in members
+            ),
+            key=lambda candidate: candidate.name.casefold(),
+        )
+        return (*in_channel, *outside)
 
 
 def revision_source(paths: Callable[..., tuple[Path, ...]], *views: type[RevisionView]):

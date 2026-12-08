@@ -112,7 +112,7 @@ class ProjectResumeCheck(BackgroundWake, OwnerTurnScheduleCheck):
         if entry.thread.owes_project_resume:
             resume = ScheduledTurn.resuming_in_project(entry.thread.worktree)
         elif entry.thread.owes_install_resume:
-            resume = ScheduledTurn.resuming_after_install()
+            resume = entry.thread.install_resume.scheduled_turn()
         else:
             return
         pending = inputs.state(session_id).pending_turns
@@ -535,6 +535,7 @@ class TurnRunner(OwnedTurnRunner):
         initial_display_text: str | None = None,
         autonomous_goal: bool = False,
         original_owner_input: bool = False,
+        resumed_routing: Routing = NoTurnRouting(),
         acceptance: TurnAcceptance,
         dependency: InputDependency = NoInputDependency(),
     ) -> None:
@@ -549,6 +550,7 @@ class TurnRunner(OwnedTurnRunner):
             initial_display_text=initial_display_text,
             autonomous_goal=autonomous_goal,
             original_owner_input=original_owner_input,
+            resumed_routing=resumed_routing,
             acceptance=acceptance,
             dependency=dependency,
         ).run()

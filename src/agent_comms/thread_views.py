@@ -168,7 +168,7 @@ class ThreadRecord(PresenceExcludedReply):
     @projected(view=PresenceExclude)
     def activity_detail(self) -> str:
         shown = self.activity.presentation(self.thread.display_title)
-        return " · ".join(part for part in (self.activity.detail, *shown.status.details) if part)
+        return shown.status.compact_detail(shown.summary, self.activity.detail)
 
 
 @dataclass(frozen=True, slots=True)

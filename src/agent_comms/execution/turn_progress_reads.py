@@ -6,7 +6,7 @@ from agent_comms.agent_events import ProviderUsage, ToolEnd
 from agent_comms.execution.turn_input_source import OriginalTurnInput
 from agent_comms.execution.turn_lease import TurnLeaseFence
 from agent_comms.execution.turn_terminal import TurnTerminal
-from agent_comms.messaging.routing import TurnRouting
+from agent_comms.messaging.routing import Routing, TurnRouting
 from agent_comms.registry.threads import Thread
 from agent_comms.execution.transcript_sources import TranscriptCursor
 
@@ -16,6 +16,7 @@ class ProgressTurn(ABC):
 
     terminal: TurnTerminal
     routing: TurnRouting
+    resumed_routing: Routing
     original: OriginalTurnInput
     checkpoint: TranscriptCursor
 

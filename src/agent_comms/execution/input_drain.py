@@ -211,6 +211,7 @@ class WakeScheduleCheck(SchedulesWake, BackgroundWake):
                         acceptance=NoTurnAcceptance(),
                         origins=tuple(origin for turn in pending for origin in turn.origin.messages()),
                         autonomous_goal=len(pending) == 1 and pending[0].autonomous_goal,
+                        resumed_routing=pending[0].resumed_routing,
                     )
         return WakeDue()
 
@@ -1602,12 +1603,25 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
         Waking messages stay unmarked until ``TurnProgress.input_started`` records durable
         ``HarnessDelivery``, so a restart before the turn starts never drops them.
         """
+        mentioned_refs = tuple(
+            message.reference
+            for message in messages
+            if message.sender != owner.name and message.mentions
+        )
+        audiences = (
+            {
+                delivery.seq: tuple(item.canonical_thread for item in delivery.recipients)
+                for delivery in self.comms.bus.bus.deliveries_for_references(mentioned_refs)
+            }
+            if mentioned_refs
+            else {}
+        )
         waking = tuple(
             message
             for message in messages
             if message.sender != owner.name
             and message.role.response_policy(message).direct_wake_for(
-                message, owner.name, aliases
+                message, owner.name, aliases, audience=audiences.get(message.seq, ()),
             )
         )
         waking_seqs = frozenset(message.seq for message in waking)
