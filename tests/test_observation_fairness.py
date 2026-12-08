@@ -58,6 +58,7 @@ async def test_observation_pass_advances_each_interest_once(comms):
             for expected in range(1, 4):
                 await service.interest.observe(service, revision, set())
                 assert endless.visits == expected
+            await service.drain_writes()
             assert client.poll()
             assert client.recv().request == sidebar.request
             service.interest.remove(EndlessReading)

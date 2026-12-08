@@ -13,6 +13,7 @@ import socket
 import time
 import traceback
 from abc import ABC, abstractmethod
+from collections import deque
 from collections.abc import Callable, Generator, Iterator, Mapping
 from concurrent.futures import Future
 from contextlib import AbstractContextManager, ExitStack, aclosing, nullcontext
@@ -121,6 +122,7 @@ from agent_comms.ui_model.observation_wire import (
     ObservationSource,
     ObserverDied,
     ObserverProcessDied,
+    RelayConnection,
 )
 
 
@@ -601,9 +603,8 @@ class SidebarReading(ReadingObservation[ObserveSidebar], MroDispatch):
     def publish(self, result: SidebarResult) -> Iterator[SidebarResult]:
         self.dispatch_sync(result)
         if result.accepted_by(self.published):
-            sent = self.published.sent_as(result)
             self.published = result
-            yield sent
+            yield result
 
 
 class _TeamHudReadOutcome(MroDispatch):
@@ -861,12 +862,36 @@ class ViewReading(Observation[ObserveViews]):
             ViewsRetired(revision, retired).publish(service)
 
 
+class UnwrittenResults:
+    """Results produced by an observation service and not yet handed to its connection, in order.
+
+    Only the last unwritten result is offered for replacement so an ordered event, failure, or
+    read answer behind it is never passed, reordered, or dropped.
+    """
+
+    def __init__(self) -> None:
+        self.queued: deque[ServiceResult] = deque()
+
+    def offer(self, result: ServiceResult) -> None:
+        if self.queued and result.replaces(self.queued[-1]):
+            self.queued[-1] = result
+            return
+        self.queued.append(result)
+
+    def take(self) -> ServiceResult:
+        return self.queued.popleft()
+
+    def __bool__(self) -> bool:
+        return bool(self.queued)
+
+
 class ObservationService(ObservationHost, MroDispatch):
     """The child process side: one Comms service, the UI's interest, and what was sent."""
 
     def __init__(self, comms: Comms, connection: Connection):
         self.comms = comms
         self.connection = connection
+        RelayConnection.configure_socket(connection.fileno())
         self.interest: ObservationInterest = LiveObservationInterest()
         self.changed = asyncio.Event()
         # A read answered busy, until the service tries the pending reads again.
@@ -886,6 +911,12 @@ class ObservationService(ObservationHost, MroDispatch):
         # Concurrent reads (owner RPCs and external network probes) in flight until answered or cancelled.
         self.concurrent_reads: dict[int, asyncio.Future] = {}
         self.tasks = asyncio.TaskGroup()
+        # Replies queued for the single off-loop writer; deltas are computed at write time
+        # against ``written_sidebar`` so coalesced sidebar snapshots never corrupt wire baselines.
+        self.unwritten = UnwrittenResults()
+        self.written_sidebar: PublishState = NoSidebarResult()
+        self.write_ready = asyncio.Event()
+        self.writing = False
         self.closed = False
 
     def retire_pending(self, request_id: int) -> None:
@@ -962,15 +993,46 @@ class ObservationService(ObservationHost, MroDispatch):
         for asking in tuple(self.concurrent_reads.values()):
             asking.cancel()
         self.changed.set()
+        self.write_ready.set()
+        if self.writing and not self.connection.closed:
+            RelayConnection.shutdown_handle(self.connection.fileno())
 
     def send(self, result: ServiceResult) -> None:
-        """Every ordinary reply shares the peer's lifetime, not just received EOF."""
+        """Queue a reply for the single off-loop writer without blocking the service loop."""
         if self.closed:
             return
+        self.unwritten.offer(result)
+        self.write_ready.set()
+
+    async def write_one(self) -> bool:
+        """Write the next queued reply off-loop, computing sidebar deltas at write time."""
+        result = self.unwritten.take()
+        wire_frame, next_sidebar = result.prepared_for_wire(self.written_sidebar)
+        self.writing = True
         try:
-            self.connection.send(result)
-        except BrokenPipeError:
+            await asyncio.to_thread(self.connection.send, wire_frame)
+        except OSError:
             self.retire()
+            return False
+        finally:
+            self.writing = False
+        self.written_sidebar = next_sidebar
+        return True
+
+    async def write_loop(self) -> None:
+        """Drain queued replies in order on a worker thread so large frames never stall the loop."""
+        while not self.closed:
+            if not self.unwritten:
+                self.write_ready.clear()
+                await self.write_ready.wait()
+                continue
+            await self.write_one()
+
+    async def drain_writes(self) -> None:
+        """Flush all currently queued replies in order for callers driving passes without ``run``."""
+        while self.unwritten and not self.closed:
+            if not await self.write_one():
+                break
 
     def receive(self) -> None:
         if self.closed:
@@ -1079,6 +1141,7 @@ class ObservationService(ObservationHost, MroDispatch):
             watching = self.tasks.create_task(self.watch())
             expiring = self.tasks.create_task(self.expire())
             retrying = self.tasks.create_task(self.retry_busy())
+            writing = self.tasks.create_task(self.write_loop())
             warmed = False
             try:
                 while not self.closed:
@@ -1093,6 +1156,7 @@ class ObservationService(ObservationHost, MroDispatch):
                 watching.cancel()
                 expiring.cancel()
                 retrying.cancel()
+                del writing
                 self.pending.clear()
                 self.comms.views.transcript_reads.close()
 
@@ -1135,8 +1199,8 @@ def serve(route: CommsRoute, connection: Connection) -> None:
     except BaseException:
         try:
             connection.send(ObservationFailed(traceback.format_exc()))
-        except BrokenPipeError:
-            pass  # The reader has gone; preserve the original service failure.
+        except OSError:
+            pass  # The reader has gone or stopped reading; preserve the original service failure.
         raise
     finally:
         connection.close()

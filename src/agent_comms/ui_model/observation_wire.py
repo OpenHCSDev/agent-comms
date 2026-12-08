@@ -8,6 +8,7 @@ can import ``remote_core``, ``remote_core_process``, and frame relays without pu
 from __future__ import annotations
 
 import asyncio
+import errno
 import os
 import signal
 import socket
@@ -167,17 +168,31 @@ class RelayConnection(Connection):
 
     def __init__(self, handle: int, readable: bool = True, writable: bool = True) -> None:
         super().__init__(handle, readable, writable)
+        self.configure_socket(handle)
+
+    @classmethod
+    def configure_socket(cls, handle: int) -> None:
+        """Bound blocking sends on socket-backed connections so a stalled reader cannot pin a worker."""
         with socket.socket(fileno=os.dup(handle)) as peer:
             peer.setsockopt(
                 socket.SOL_SOCKET,
                 socket.SO_SNDTIMEO,
-                struct.pack("ll", self.write_timeout_seconds, 0),
+                struct.pack("ll", cls.write_timeout_seconds, 0),
             )
+
+    @staticmethod
+    def shutdown_handle(handle: int) -> None:
+        """Wake a worker thread blocked in recv or send on this socket handle."""
+        with socket.socket(fileno=os.dup(handle)) as peer:
+            try:
+                peer.shutdown(socket.SHUT_RDWR)
+            except OSError as error:
+                if error.errno != errno.ENOTCONN:
+                    raise
 
     def close(self) -> None:
         if not self.closed:
-            with socket.socket(fileno=os.dup(self.fileno())) as peer:
-                peer.shutdown(socket.SHUT_RDWR)
+            self.shutdown_handle(self.fileno())
         super().close()
 
 
@@ -281,7 +296,7 @@ class PeerRecordUnreadable(MalformedRecord):
                    f"update the older one. First record not read: {first}")
 
 
-class EncodedConnection(Connection):
+class EncodedConnection(RelayConnection):
     """The local pipe's framing and lifetime, carrying declared records instead of pickles,
     so an observation can be served across a boundary the peer does not trust with code.
     Each end declares what it sends and what it receives."""

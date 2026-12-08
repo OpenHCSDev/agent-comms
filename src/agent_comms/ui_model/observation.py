@@ -702,6 +702,23 @@ class ServiceResult(
     def retire_request(self, host: ObservationHost, request: ReadRequest) -> None:
         host.retire_pending(request.request_id)
 
+    def replaces(self, pending: ServiceResult) -> bool:
+        """Whether writing this result instead of ``pending`` loses the viewer nothing.
+
+        Defaults to False so any member added later is never silently dropped.
+        """
+        del pending
+        return False
+
+    def superseded_by_sidebar(self, request: ObserveSidebar) -> bool:
+        """Whether a complete sidebar state for ``request`` says everything this says."""
+        del request
+        return False
+
+    def prepared_for_wire(self, last_sidebar: PublishState) -> tuple[ServiceResult, PublishState]:
+        """Return the frame to write and the sidebar state current after writing it."""
+        return self, last_sidebar
+
     @abstractmethod
     async def received(
         self, process: ObservationProcess, observed: Callable[[Observed], None],
@@ -940,9 +957,24 @@ class SidebarResult(PublishState, Observed, declared_name=None):
         """Only a whole sidebar can be sent as the rows it changed."""
         return self
 
+    def prepared_for_wire(self, last_sidebar: PublishState) -> tuple[ServiceResult, PublishState]:
+        """Compute any sidebar row delta at write time against the last sidebar actually sent."""
+        return last_sidebar.sent_as(self), self
+
+
+class ReplaceableSidebar(SidebarResult, declared_name=None):
+    """A sidebar result a later complete sidebar state for the same request may stand in for.
+
+    Declared on the replaceable members rather than on ``SidebarResult`` so ``SidebarUnreadable``
+    keeps the root default of False and is never overwritten by a later success.
+    """
+
+    def superseded_by_sidebar(self, request: ObserveSidebar) -> bool:
+        return self.request == request
+
 
 @dataclass(frozen=True)
-class SidebarPreparing(SidebarResult, WaitingSidebar):
+class SidebarPreparing(ReplaceableSidebar, WaitingSidebar):
     """The first answer explains the unfinished read without replacing real rows."""
 
     cause: DeferredRead | ReloadRequired
@@ -955,9 +987,12 @@ class SidebarPreparing(SidebarResult, WaitingSidebar):
 
 
 @dataclass(frozen=True)
-class SidebarObserved(SidebarResult):
+class SidebarObserved(ReplaceableSidebar):
     snapshot: CoordinationSnapshot
     derived: tuple[dict[str, ChannelRowModel], dict[str, ThreadRowModel]]
+
+    def replaces(self, pending: ServiceResult) -> bool:
+        return pending.superseded_by_sidebar(self.request)
 
     def sent_as(self, result: SidebarResult) -> SidebarResult:
         return result.sent_after(self)
