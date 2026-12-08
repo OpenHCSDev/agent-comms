@@ -481,12 +481,16 @@ class TurnStarted(StatusUpdate):
         output.enter(ModelWaitPhase(self.detail))
 
 
-@dataclass(frozen=True)
-class TurnEnded(StatusUpdate):
+class ImmediateStatusUpdate(StatusUpdate):
+    """A status update that flushes pending output before publishing itself."""
+
     def accumulate_into(self, output: ThreadOutput, pending: list[RuntimeUpdate]) -> None:
         output.publish_pending(pending)
         self.publish(output)
 
+
+@dataclass(frozen=True)
+class TurnEnded(ImmediateStatusUpdate):
     def retire(self, output: ThreadOutput) -> None:
         """An idle status snapshot retires nothing: saved completions refuse their replay."""
 
@@ -741,13 +745,9 @@ class AllTurnsCancelled(TurnEnded):
 
 
 @dataclass(frozen=True)
-class TranscriptAbsentUpdate(StatusUpdate):
+class TranscriptAbsentUpdate(ImmediateStatusUpdate):
     """The watch client has no transcript: the session is on the bus but its turns are not
     observable.  Enter a presentation state that says 'Connected' instead of lying 'Ready'."""
 
     def publish(self, output: ThreadOutput) -> None:
         output.enter(TranscriptAbsentPhase())
-
-    def accumulate_into(self, output: ThreadOutput, pending: list[RuntimeUpdate]) -> None:
-        output.publish_pending(pending)
-        self.publish(output)

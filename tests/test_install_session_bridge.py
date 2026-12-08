@@ -18,6 +18,13 @@ from pathlib import Path
 import pytest
 
 from agent_comms.cli_bridges import claude, hook_session
+from agent_comms.cli_bridges.bridge_pause import (
+    ReleasedSessionBridge,
+    SessionBridge,
+    SessionBridgeResumes,
+    UnacknowledgedPause,
+    UnobservedBridge,
+)
 from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorFrame
 from agent_comms.cli_bridges.fd_readiness import ready
 from agent_comms.cli_bridges.monitor import (
@@ -33,12 +40,7 @@ from agent_comms.cli_bridges.shared import (
     MonitorBridgeStopped,
     MonitorBridgeSwapping,
     MonitorProbe,
-    ReleasedSessionBridge,
     Serve,
-    SessionBridge,
-    SessionBridgeResumes,
-    UnacknowledgedPause,
-    UnobservedBridge,
 )
 from agent_comms.comms import wire
 from agent_comms.execution.child_process import SpawnedProcess

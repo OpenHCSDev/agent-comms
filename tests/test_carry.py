@@ -14,7 +14,7 @@ from agent_comms_project import AgentCommsProject
 from nominal_refactor_advisor import audit
 
 import fixture_git
-from agent_comms.cli_bridges.shared import SessionBridgeResumes
+from agent_comms.cli_bridges.bridge_pause import SessionBridgeResumes
 from agent_comms.cli_verbs.cli_command import TargetBatchResult
 from agent_comms.cli_verbs.stop import StopCliCommand
 from agent_comms.comms import wire

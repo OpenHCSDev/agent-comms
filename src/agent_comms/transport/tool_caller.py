@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Annotated
 from agent_comms.cli_verbs.cli_result import ToolCatalogResult
 from agent_comms.cli_verbs.thread_catalog_result import ThreadToolCatalogResult
 from agent_comms.bus_context import BusContext
+from agent_comms.bus_contracts import TeamBusContext
 from agent_comms.coordination.tables.board_delivery import (
     NoObservedBoard,
     ObservedBoard,
@@ -57,24 +58,24 @@ class ToolCaller(ReadAuthority, OwnerAuthority):
     def listing(self, comms: BusContext, threads: tuple[ThreadRecord, ...]) -> ThreadListing: ...
 
     @abstractmethod
-    def catalog(self, comms: BusContext, tools: tuple[dict[str, object], ...]) -> ToolCatalogResult: ...
+    def catalog(self, comms: TeamBusContext, tools: tuple[dict[str, object], ...]) -> ToolCatalogResult: ...
 
     @abstractmethod
     def from_flag(self) -> tuple[str, ...]:
         """The command line's --from argument naming this caller, if it names a thread."""
 
-    def rejoin(self, comms: BusContext) -> None:
+    def rejoin(self, comms: TeamBusContext) -> None:
         """An ordinary caller needs no teammate-child registration."""
         return None
 
-    def join(self, comms: BusContext, parent: str) -> None:
+    def join(self, comms: TeamBusContext, parent: str) -> None:
         """An ordinary caller is nobody's child."""
         return None
 
-    def retire(self, comms: BusContext) -> None:
+    def retire(self, comms: TeamBusContext) -> None:
         self.end(comms)
 
-    def end(self, comms: BusContext) -> None:
+    def end(self, comms: TeamBusContext) -> None:
         raise ToolRefusedError('Only a teammate fork can retire through this verb.')
 
     @abstractmethod
@@ -93,7 +94,7 @@ class ToolCaller(ReadAuthority, OwnerAuthority):
         """A shared connector grant cannot own a persistent goal; override on ForkingCaller."""
         return None
 
-    def background_owner(self, comms: BusContext, tool_name: str) -> ThreadIncarnation:
+    def background_owner(self, comms: TeamBusContext, tool_name: str) -> ThreadIncarnation:
         """Only a thread caller can receive a detached background run's completion notice."""
         raise ToolRefusedError(f"{tool_name}: background runs need a thread caller to notify.")
 
@@ -133,7 +134,7 @@ class NoThreadCaller(OperatorOutcomes, NonDirectiveToolCaller):
     def listing(self, comms: BusContext, threads: tuple[ThreadRecord, ...]) -> ThreadListing:
         return ThreadListing(threads, ())
 
-    def catalog(self, comms: BusContext, tools: tuple[dict[str, object], ...]) -> ToolCatalogResult:
+    def catalog(self, comms: TeamBusContext, tools: tuple[dict[str, object], ...]) -> ToolCatalogResult:
         return ToolCatalogResult(tools)
 
 
@@ -156,16 +157,16 @@ class ThreadCaller(NonDirectiveToolCaller):
     def teammate(self) -> ThreadCaller:
         return self
 
-    def authority(self, comms: BusContext) -> Thread:
+    def authority(self, comms: TeamBusContext) -> Thread:
         return comms.registry.require(self.name)
 
-    def identity(self, comms: BusContext) -> ThreadIncarnation:
+    def identity(self, comms: TeamBusContext) -> ThreadIncarnation:
         return comms.registry.require(self.name).acting_identity
 
-    def background_owner(self, comms: BusContext, tool_name: str) -> ThreadIncarnation:
+    def background_owner(self, comms: TeamBusContext, tool_name: str) -> ThreadIncarnation:
         return self.own_incarnation(comms)
 
-    def head_review_actor(self, comms: BusContext, request: PullRequestHead,
+    def head_review_actor(self, comms: TeamBusContext, request: PullRequestHead,
                           order: HeadReviewOrder) -> ThreadIncarnation:
         actor = self.identity(comms)
         order.require_reviewer(comms.goals, request, actor)
@@ -186,7 +187,7 @@ class ThreadCaller(NonDirectiveToolCaller):
     def outcome_viewer(self, registry: Registration) -> OutcomeViewer:
         return OwnerOutcomes.of(registry.require(self.name).incarnation)
 
-    def catalog(self, comms: BusContext, tools: tuple[dict[str, object], ...]) -> ToolCatalogResult:
+    def catalog(self, comms: TeamBusContext, tools: tuple[dict[str, object], ...]) -> ToolCatalogResult:
         return ThreadToolCatalogResult(
             tools,
             comms.registry.require(self.name).service_tier,
@@ -200,7 +201,7 @@ class ThreadCaller(NonDirectiveToolCaller):
     def own_thread(self) -> str:
         return self.name
 
-    def own_incarnation(self, comms: BusContext) -> ThreadIncarnation:
+    def own_incarnation(self, comms: TeamBusContext) -> ThreadIncarnation:
         """The thread this caller is, whoever it acts for: what is started for a caller is
         told to that caller."""
         return comms.registry.require(self.name).incarnation
@@ -210,16 +211,16 @@ class ThreadCaller(NonDirectiveToolCaller):
 class SubagentCaller(ThreadCaller):
     """A child working inside its parent session's turn."""
 
-    def end(self, comms: BusContext) -> None:
+    def end(self, comms: TeamBusContext) -> None:
         """A child that stopped without answering reports it as it is archived."""
         self.archive(comms, self.leaving)
 
-    def answered(self, comms: BusContext) -> None:
+    def answered(self, comms: TeamBusContext) -> None:
         """A child whose harness reports it finished has handed its answer to its parent's
         session, so nothing of its work is missing: it is archived without a report."""
         self.archive(comms, lambda comms: None)
 
-    def archive(self, comms: BusContext, report: Callable[[BusContext], None]) -> None:
+    def archive(self, comms: TeamBusContext, report: Callable[[TeamBusContext], None]) -> None:
         """A child that has stopped is archived, so no ended child stays subscribed; the next
         declaration of the same name redeclares onto it and keeps its history, and a child
         already archived has already ended."""
@@ -231,7 +232,7 @@ class SubagentCaller(ThreadCaller):
         comms.registry.unregister(self.name)
         comms.threads.archive(self.name)
 
-    def leaving(self, comms: BusContext) -> None:
+    def leaving(self, comms: TeamBusContext) -> None:
         """What a child reports as it ends; a role slot's history is already on its thread."""
 
 
@@ -240,9 +241,9 @@ class ActsForTeam(ThreadCaller):
     verbs accept its orders and verdicts as the teammate's, and the record names who acted."""
 
     @abstractmethod
-    def authority(self, comms: BusContext) -> Thread: ...
+    def authority(self, comms: TeamBusContext) -> Thread: ...
 
-    def identity(self, comms: BusContext) -> ThreadIncarnation:
+    def identity(self, comms: TeamBusContext) -> ThreadIncarnation:
         own = comms.registry.require(self.name).incarnation
         authority = self.authority(comms)
         if authority.incarnation == own:
@@ -265,18 +266,18 @@ class ForkRecordOwed(ToolRefusedError):
 class ForkCaller(ActsForTeam, SubagentCaller):
     """Team verbs use a registered child without copying registry procedures."""
 
-    def rejoin(self, comms: BusContext) -> None:
+    def rejoin(self, comms: TeamBusContext) -> None:
         """A verb resumes the fork under the parent that spawned it, never under whichever
         thread the bus records as teammate."""
         self.join(comms, self.spawner(comms))
 
-    def join(self, comms: BusContext, parent: str) -> None:
+    def join(self, comms: TeamBusContext, parent: str) -> None:
         """The SubagentStart hook declares the fork under the session that spawned it, in its
         own process, before the fork's first call; the child inherits that parent's tags.
         A connector grant names its holder, so a fork of another parent is refused."""
         comms.registry.register_child(self.name, parent, ForkThread, comms.goals)
 
-    def started(self, comms: BusContext, parent: str, phase: TurnPhase) -> None:
+    def started(self, comms: TeamBusContext, parent: str, phase: TurnPhase) -> None:
         """The one start of a Claude subagent's fork, whichever signal reaches Core first: one
         of its hook events, or its transcript appearing beside its parent's. A fork already
         working is not declared again; it only enters ``phase``."""
@@ -284,15 +285,15 @@ class ForkCaller(ActsForTeam, SubagentCaller):
             self.join(comms, parent)
         comms.agents.enter_phase(self.name, phase)
 
-    def unarchived(self, comms: BusContext) -> bool:
+    def unarchived(self, comms: TeamBusContext) -> bool:
         """Whether the fork is declared and not yet archived, live or lapsed."""
         return self.name in comms.registry and not comms.registry.status(self.name).is_archived()
 
-    def working(self, comms: BusContext) -> bool:
+    def working(self, comms: TeamBusContext) -> bool:
         """Whether the fork is declared and not yet archived."""
         return self.name in comms.registry and not comms.registry.status(self.name).is_vacant()
 
-    def spawner(self, comms: BusContext) -> str:
+    def spawner(self, comms: TeamBusContext) -> str:
         """The parent the hook registered; before it has, the bus thread the calling Claude
         session is bound to, which is the session that spawned this fork."""
         if self.name in comms.registry:
@@ -307,30 +308,30 @@ class ForkCaller(ActsForTeam, SubagentCaller):
         binding, = bindings
         return binding.bus
 
-    def authority(self, comms: BusContext) -> Thread:
+    def authority(self, comms: TeamBusContext) -> Thread:
         return comms.registry.require(comms.registry.require(self.name).teammate())
 
     @staticmethod
-    def joined(comms: BusContext, callers: Iterable[ForkCaller]) -> tuple[ForkCaller, ...]:
+    def joined(comms: TeamBusContext, callers: Iterable[ForkCaller]) -> tuple[ForkCaller, ...]:
         """The children that joined this bus: only they can be ended."""
         return tuple(caller for caller in callers if caller.name in comms.registry)
 
     @classmethod
-    def end_session(cls, comms: BusContext, callers: tuple[ForkCaller, ...]) -> tuple[ForkCaller, ...]:
+    def end_session(cls, comms: TeamBusContext, callers: tuple[ForkCaller, ...]) -> tuple[ForkCaller, ...]:
         """Every child still on the bus ends with its session; every entry uses the same owner."""
         registered = cls.joined(comms, callers)
         for caller in registered:
             caller.end(comms)
         return registered
 
-    def recorded(self, comms: BusContext) -> bool:
+    def recorded(self, comms: TeamBusContext) -> bool:
         """A fork's record in Core is what it sent on the bus or a head verdict it recorded:
         a verdict on an orderless head posts nothing, yet Core holds it."""
         own = comms.registry.require(self.name).incarnation.require_recorded()
         return (self.name in comms.bus.bus.activity_clocks().sent
                 or comms.goals.todos.recorded_head_review(own))
 
-    def retire(self, comms: BusContext) -> None:
+    def retire(self, comms: TeamBusContext) -> None:
         """A fork asking to stop is sent back once to record what it found."""
         if not self.recorded(comms):
             raise ForkRecordOwed(
@@ -339,7 +340,7 @@ class ForkCaller(ActsForTeam, SubagentCaller):
                 f" `agent-comms-team order say '#comms' FILE --fork {self.name}` before it stops.")
         self.end(comms)
 
-    def leaving(self, comms: BusContext) -> None:
+    def leaving(self, comms: TeamBusContext) -> None:
         """A fork that recorded nothing tells its teammate the work is missing."""
         if not self.recorded(comms):
             teammate = self.authority(comms).name

@@ -41,12 +41,14 @@ from agent_comms.registry.registry_document import RegisteredTeamProject
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime
 from agent_comms.transport.tool_caller import NoThreadCaller, PeerCaller, ThreadCaller
-from agent_comms.transport.tools.orders import (
+from agent_comms.transport.tools.order_commands import (
     CommsChangeProblemTool,
-    CommsOrderStoryTool,
     CommsOrderTool,
-    CommsTeamStoryTool,
     CommsTodoCreateTool,
+)
+from agent_comms.transport.tools.orders import (
+    CommsOrderStoryTool,
+    CommsTeamStoryTool,
     CommsVerdictsTool,
     CommsVerdictTool,
 )

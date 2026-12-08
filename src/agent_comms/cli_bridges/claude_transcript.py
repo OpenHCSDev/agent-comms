@@ -31,10 +31,9 @@ from agent_comms.cli_bridges.history import (
     OnlineHistory,
 )
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, SessionFacts
+from agent_comms.team.team_comms import TeamComms
 from agent_comms.cli_bridges.session_ledger import SessionLedger
-from agent_comms.cli_bridges.shared import WireReference
-from agent_comms.cli_bridges.wire_models import WireModel
-from agent_comms.comms import Comms
+from agent_comms.cli_bridges.wire_models import WireModel, WireReference
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_files import MessageFile, MessageFileContent
 from agent_comms.messaging.message_reference import MessageReference
@@ -251,7 +250,7 @@ class WatchedDelivery:
     files: tuple[MessageFile, ...]
 
     @classmethod
-    def read(cls, comms: Comms, messages: Iterable[Message]) -> tuple[Self, ...]:
+    def read(cls, comms: TeamComms, messages: Iterable[Message]) -> tuple[Self, ...]:
         """These messages with their files, from one files read for all of them."""
         messages = tuple(messages)
         files = comms.messaging.files.of(message.reference for message in messages)

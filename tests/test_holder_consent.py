@@ -50,7 +50,7 @@ from agent_comms.registry.thread_status import (
 from agent_comms.registry.threads import ParkedThreadWorkState
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.transport.tool_caller import ForkCaller, PeerCaller, ThreadCaller
-from agent_comms.transport.tools.orders import (
+from agent_comms.transport.tools.order_commands import (
     CommsChangeProblemTool,
     CommsOrderTool,
     CommsTodoCreateTool,

@@ -11,14 +11,8 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable, Sequence
 
 from agent_comms.bus_contracts import (
-    BusAgents,
-    BusGoals,
-    BusMessages,
-    BusMessaging,
-    BusRegistry,
-    BusRoot,
     BusTranscripts,
-    RegistryBus,
+    TeamBusContext,
 )
 from agent_comms.messaging.message_notification import (
     CapturedNotificationEvidence,
@@ -80,28 +74,14 @@ class BusViews(ABC):
     def channel_views(self) -> tuple[ChannelView, ...]: ...
 
 
-class BusThreads(ABC):
-    """Thread lifecycle operations needed by caller retirement, implemented by ThreadManagement."""
-
-    __slots__ = ()
-
-    @abstractmethod
-    def archive(self, name: str) -> None: ...
-
-
 class BusContext(
-    RegistryBus,
+    TeamBusContext,
     NotificationEvidenceSource[CapturedNotificationEvidence],
 ):
     """Shared bus capability contract inherited by Comms."""
 
     __slots__ = ()
 
-    agents: BusAgents
-    bus: BusMessages
-    goals: BusGoals
-    messaging: BusMessaging
     transcripts: BusTranscripts
     views: BusViews
-    threads: BusThreads
     channels: RelationshipCatalogSource

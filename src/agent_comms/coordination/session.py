@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
-from abc import ABC
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext
 from functools import cached_property, partial
@@ -25,7 +25,6 @@ from agent_comms.storage.store_files import (
 if TYPE_CHECKING:
     from agent_comms.coordination.attempt_states import TerminalAttempt
     from agent_comms.coordination.snapshot import RecoverySnapshot
-    from agent_comms.messaging.message_bus import MessageBus
     from agent_comms.registry.registry_privacy import RegistryPrivacy
     from agent_comms.registry.registry_document import RegistrySnapshot
     from agent_comms.registry.registry_store import RegistryCut
@@ -51,10 +50,27 @@ class CoordinationCapture:
         """Standalone attempts have no native file claims."""
 
 
+class CaptureBus(ABC):
+    """Live bus and registry source captured by NativeCapture."""
+
+    __slots__ = ()
+
+    bus: StoredBusReader
+
+    @abstractmethod
+    def capture_registry_cut(self) -> RegistryCut: ...
+
+    @abstractmethod
+    def capture_entries_cut(self, owners: frozenset[str]) -> RegistryCut: ...
+
+    @abstractmethod
+    def capture_current_snapshot(self) -> AbstractContextManager[RegistryCut]: ...
+
+
 class NativeCapture(CoordinationCapture, ExitStack, StoredBusReader):
     """Copy a native decision's registry cut, then release it before decoding."""
 
-    def __init__(self, bus: MessageBus) -> None:
+    def __init__(self, bus: CaptureBus) -> None:
         super().__init__()
         self.bus = bus
         self.measurements = PublicationMeasurements()
@@ -90,7 +106,7 @@ class NativeCapture(CoordinationCapture, ExitStack, StoredBusReader):
             raise
 
     def registry_capture(self) -> AbstractContextManager[RegistryCut]:
-        return nullcontext(self.bus._registry.store.snapshot_with_authority())
+        return nullcontext(self.bus.capture_registry_cut())
 
     @contextmanager
     def acquire(self, session: CoordinationSession) -> Iterator[Self]:
@@ -107,19 +123,19 @@ class NativeCapture(CoordinationCapture, ExitStack, StoredBusReader):
 class OwnerRecoveryCapture(NativeCapture):
     """A released owner's recovery decides from these owners' own entries alone."""
 
-    def __init__(self, bus: MessageBus, owners: frozenset[str]) -> None:
+    def __init__(self, bus: CaptureBus, owners: frozenset[str]) -> None:
         super().__init__(bus)
         self.owners = owners
 
     def registry_capture(self) -> AbstractContextManager[RegistryCut]:
-        return nullcontext(self.bus._registry.store.entries_cut(self.owners))
+        return nullcontext(self.bus.capture_entries_cut(self.owners))
 
 
 class NativeCommit(NativeCapture):
     """Keep a current decoded cut through a bounded write decision."""
 
     def registry_capture(self) -> AbstractContextManager[RegistryCut]:
-        return self.bus._registry.store.current_snapshot()
+        return self.bus.capture_current_snapshot()
 
 
 class CoordinationSessionOwner(ABC):
@@ -177,7 +193,7 @@ class NativeCoordinationSession(CoordinationSession):
     """Native sessions declare their bus boundary, independent of file existence."""
 
     @cached_property
-    def bus(self) -> MessageBus:
+    def bus(self) -> CaptureBus:
         """Create native bus owners only when this session first needs a boundary."""
         import agent_comms.messaging.message_bus as message_bus
         import agent_comms.messaging.publisher as publisher
@@ -189,7 +205,7 @@ class NativeCoordinationSession(CoordinationSession):
             publisher.ClaimWrites,
         )
 
-    def committing(self, bus: MessageBus) -> NativeCommit:
+    def committing(self, bus: CaptureBus) -> NativeCommit:
         return self._boundary(bus, NativeCommit)
 
     @contextmanager

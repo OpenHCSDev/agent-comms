@@ -24,7 +24,7 @@ from metaclass_registry.mro_dispatch import (
 )
 
 import agent_comms.installer
-from agent_comms.cli_bridges.shared import SessionBridgeResumes
+from agent_comms.cli_bridges.bridge_pause import SessionBridgeResumes
 from agent_comms.execution.launch_runtime import (
     LaunchRuntime,
     RunningSource,

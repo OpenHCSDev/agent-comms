@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
-from abc import ABC, abstractmethod
+from abc import ABC
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -15,6 +15,7 @@ from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import CoordinationBeginUnavailable
 from agent_comms.coordination.schema import CoordinatorRow
 from agent_comms.coordination.session import CoordinationSession
+from agent_comms.nominal.compact_text import ReportLines
 from agent_comms.nominal.field_codec import MalformedRecord
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.storage.locked_store import RegistryFile
@@ -24,12 +25,9 @@ from agent_comms.task_attachments.team_pings import TeamUpdate
 from agent_comms_hooks.board import BoardEntry, SessionBoard
 
 
-class ObservedBoard(ABC):
+class ObservedBoard(ReportLines):
     """The board a verb's reply will carry, read before the verb acts, so nothing the read
     raises reports a verb that landed as one that failed."""
-
-    @abstractmethod
-    def lines(self) -> tuple[str, ...]: ...
 
 
 class NoObservedBoard(ObservedBoard):

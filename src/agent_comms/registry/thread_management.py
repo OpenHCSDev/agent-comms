@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Self
 
 from agent_comms.agent_backend import AgentBackend, NewThreadBackend, RuntimeLocation
-from agent_comms.bus_context import BusThreads
+from agent_comms.registry.thread_archiver import ThreadArchiver
 from agent_comms.cli_bridges.history import History
 from agent_comms.cli_verbs.cli_commands import ThreadDeleted
 from agent_comms.coordination.errors import CoordinationError
@@ -225,7 +225,7 @@ class ThreadDeletionClaim(ProcessSingleton, RuntimeFile, PatternFile):
 
 
 @dataclass(eq=False, repr=False)
-class ThreadManagement(BusThreads):
+class ThreadManagement(ThreadArchiver):
     root: Path
     registry: Registration
     bus: MessageBus
@@ -694,16 +694,6 @@ class ThreadManagement(BusThreads):
             session_file=RegistrySessionLocation.from_path(location.read_key, self.root),
         )
         return self.registry.replace_original(original, attached)
-
-    def archive(self, name: str) -> None:
-        """Hide a stopped participant from presence while retaining messages."""
-        with self.registry.store.editing() as edit:
-            self._archive_in(edit, (edit.document.require(name),))
-
-    def _archive_in(self, edit: RegistryEdit, originals: Sequence[Thread]) -> None:
-        edit.document.archive_originals(originals)
-        edit.commit()
-        edit.released.append(partial(self.agents.runtime_info.remove_threads, originals))
 
     @property
     def thread_owned_states(self) -> tuple[ThreadOwnedState, ...]:

@@ -73,10 +73,9 @@ from agent_comms.cli_bridges.shared import (
     ObservedMonitor,
     ReadResultObserved,
     TranscriptConfirmsDelivery,
-    WireReference,
 )
 from agent_comms.cli_bridges.tool_calls import CliToolArguments, ToolCall
-from agent_comms.cli_bridges.wire_models import WireModel
+from agent_comms.cli_bridges.wire_models import WireModel, WireReference
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.runtime_observations import TranscriptModelUsage
 from agent_comms.execution.turn_item import (

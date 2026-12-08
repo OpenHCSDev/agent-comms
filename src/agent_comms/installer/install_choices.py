@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal
 
-from agent_comms.cli_bridges.shared import SessionBridgeResumes
+from agent_comms.cli_bridges.bridge_pause import SessionBridgeResumes
 from agent_comms.installer.probes.harnesses import InstallResult
 from agent_comms.installer.reporting import RootWriter, UnpostedWriter
 from agent_comms.nominal.field_codec import BoundedText, SingleFieldValue, SubclassUnion

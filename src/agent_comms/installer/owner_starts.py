@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from abc import abstractmethod
 from dataclasses import dataclass
 
+from agent_comms.nominal.compact_text import ReportLines
 from agent_comms.nominal.declared_family import DeclaredFamily
 
 
 @dataclass(frozen=True)
-class OwnerStart(DeclaredFamily, affix="Owner"):
+class OwnerStart(ReportLines, DeclaredFamily, affix="Owner"):
     """What starting one stopped owner did. A unit that cannot start is reported by name;
     the runtime and bus it would run on are installed either way."""
 
@@ -17,9 +17,6 @@ class OwnerStart(DeclaredFamily, affix="Owner"):
 
     def require_success(self, refusal: type[Exception]) -> None:
         """A successful owner action needs no refusal."""
-
-    @abstractmethod
-    def lines(self) -> tuple[str, ...]: ...
 
 
 @dataclass(frozen=True)
