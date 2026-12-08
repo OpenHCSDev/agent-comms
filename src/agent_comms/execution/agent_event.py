@@ -12,3 +12,6 @@ class AgentEvent:
 
     def phase_after_acp_inbox[Phase](self, phase: Phase) -> Phase:
         return phase
+
+    def record_tool_observation(self, tool_titles, observe) -> None:
+        pass

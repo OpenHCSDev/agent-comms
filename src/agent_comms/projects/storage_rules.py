@@ -411,7 +411,6 @@ class StorageRule(
     host_memory_bytes: ClassVar[int] = 512 * 2**20
     # Independent interactive children; a reporting budget, never a killing limit.
     native_owner_memory_bytes: ClassVar[int] = 192 * 2**20
-    floor_gib: float = 10.0  # under this nothing that allocates may run
     cleanup_gib: float = 30.0  # under this a cleanup owner is due; it does not stop builds
     memory_gib: float = 3.0  # available memory under this makes a cleanup owner due
     idle_minutes: float = 30.0  # a pytest temp dir untouched this long holds memory for nothing

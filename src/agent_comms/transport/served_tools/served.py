@@ -760,7 +760,7 @@ class ServedCommsSearchMessagesTool(
             hits.append(
                 MessageSearchHit(
                     seq=msg.seq,
-                    message_id=str(msg.message_id),
+                    message_id=msg.message_id,
                     sender=msg.sender,
                     target=msg.target,
                     timestamp=str(msg.timestamp),

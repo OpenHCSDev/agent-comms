@@ -41,8 +41,45 @@ class CompactText:
         return COMPACT_RENDERER.render_record(self)
 
 
+class _NullMemberCheck(MroDispatch):
+    """MRO check for ``NullMember`` values without an explicit ``isinstance`` test."""
+
+    def matches(self, value: object) -> bool:
+        return self.handler_for(type(value))(self, value)
+
+    @handles(NullMember)
+    def _null_member(self, value: NullMember) -> bool:
+        del value
+        return True
+
+    @handles(object)
+    def _other(self, value: object) -> bool:
+        del value
+        return False
+
+
+class _RecordTagLookup(MroDispatch):
+    """Read declared wire tags for ``DeclaredFamily`` records via MRO dispatch."""
+
+    def tags_of(self, record: object) -> Mapping[str, str]:
+        return self.handler_for(type(record))(self, record)
+
+    @handles(DeclaredFamily)
+    def _declared(self, record: DeclaredFamily) -> Mapping[str, str]:
+        return record.record_tag()
+
+    @handles(object)
+    def _other(self, record: object) -> Mapping[str, str]:
+        del record
+        return {}
+
+
+_NULL_MEMBER_CHECK = _NullMemberCheck()
+_RECORD_TAG_LOOKUP = _RecordTagLookup()
+
+
 def _is_empty(value: object) -> bool:
-    if value is None or isinstance(value, NullMember):
+    if value is None or _NULL_MEMBER_CHECK.matches(value):
         return True
     if isinstance(value, str):
         return not value
@@ -81,11 +118,10 @@ class CompactRenderer(MroDispatch):
             return str(record)
         plans = {plan.name: plan for plan in FieldCodec.field_plans(type(record))}
         lines: list[str] = []
-        if isinstance(record, DeclaredFamily):
-            for tag_key, tag_value in record.record_tag().items():
-                if tag_key in _NOISE_KEYS or not tag_value:
-                    continue
-                lines.append(f"{tag_key}: {tag_value}")
+        for tag_key, tag_value in _RECORD_TAG_LOOKUP.tags_of(record).items():
+            if tag_key in _NOISE_KEYS or not tag_value:
+                continue
+            lines.append(f"{tag_key}: {tag_value}")
         for field in dataclasses.fields(record):
             if field.name in _NOISE_KEYS:
                 continue

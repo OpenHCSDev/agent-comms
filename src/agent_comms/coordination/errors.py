@@ -15,7 +15,11 @@ class DrainDeferred(Exception):  # noqa: N818 - capability, not an outcome
     """A failure an inbox drain records and retries later instead of stopping on."""
 
 
-class CommandFailure(Exception):  # noqa: N818 - capability, not an outcome
+class ObserverRefusal(Exception):  # noqa: N818 - capability, not an outcome
+    """A failure an observation read reports to its asker instead of ending the observer."""
+
+
+class CommandFailure(ObserverRefusal):  # noqa: N818 - capability, not an outcome
     """A failure a command reports to its caller as a failed result instead of crashing.
 
     Default pipe reconstruction skips a member's narrowed ``__init__``. Native-layout
@@ -86,7 +90,7 @@ class ResponseNotDispatched(CoordinationError):
     """A frozen response has no durable permission for its first append."""
 
 
-class DeferredRead(Exception):  # noqa: N818 - capability, not an outcome
+class DeferredRead(ObserverRefusal):  # noqa: N818 - capability, not an outcome
     """A read refused only for now, for currentness or contention; retrying may answer it."""
 
     def retried[T](self, unchanged: T, retry: Callable[[], T]) -> T:
@@ -190,15 +194,11 @@ class StaleRevision(ReadAgain, DeferredRead, DeclaredError):  # noqa: N818 - nom
     when an observation carries it to a remote UI.
     """
 
-    wire_type: ClassVar[object] = tuple[str]
-
 
 class ReloadRequired(ReadAgain, DeclaredError):  # noqa: N818 - nominal outcome name
     """The read's own bounds name a source that is gone; retrying them never succeeds,
     so it is no DeferredRead: the caller is answered and re-reads from fresh bounds. Its message is its whole state,
     so a remote UI receives the same reload signal."""
-
-    wire_type: ClassVar[object] = tuple[str]
 
 
 class TranscriptChanged(ReloadRequired):  # noqa: N818 - nominal outcome name
