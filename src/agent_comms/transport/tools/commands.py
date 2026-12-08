@@ -27,11 +27,6 @@ from agent_comms.messaging.notification_evidence import (
 from agent_comms.messaging.page_traversal import NewestCursor, PageCursor
 from agent_comms.messaging.send_result import CorrectionResult
 from agent_comms.messaging.tag_edits import ListTagEdit, TagEdit
-from agent_comms.messaging.task_sources import (
-    OriginalTaskChange,
-    TaskAttachment,
-    TaskChange,
-)
 from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     ContextSource,
@@ -50,6 +45,11 @@ from agent_comms.registry.thread_results import (
     ProjectChangeResult,
     RenameThreadResult,
     ThreadTitleResult,
+)
+from agent_comms.task_attachments.task_sources import (
+    OriginalTaskChange,
+    TaskAttachment,
+    TaskChange,
 )
 from agent_comms.transport.host_logs import HostLog, HostLogRead
 from agent_comms.transport.request import (

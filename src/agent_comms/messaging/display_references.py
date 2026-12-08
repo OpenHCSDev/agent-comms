@@ -401,6 +401,10 @@ class ThreadNames(ABC):
     def thread(self, incarnation: ThreadIncarnation) -> ThreadReference:
         """The incarnation as this source resolves it, or this source's refusal to say."""
 
+    def known_thread_name(self, incarnation: ThreadIncarnation) -> str:
+        """This incarnation's resolved name when observed, or its recorded birth name before observation."""
+        return self.thread(incarnation).name
+
     @abstractmethod
     def channel(self, name: str) -> ChannelReference:
         """The listed channel as this source resolves it, or this source's refusal to say."""

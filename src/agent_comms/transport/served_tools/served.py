@@ -67,7 +67,6 @@ from agent_comms.messaging.send_result import (
     CorrectionComplete,
     SendResult,
 )
-from agent_comms.messaging.task_sources import Constraint, Decision, Subtask
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.presentation import ChannelView, WireRevision
 from agent_comms.projects.checkouts import Checkout
@@ -96,6 +95,7 @@ from agent_comms.registry.threads import (
     OwnerLifecycleControl,
     StartOwnerControl,
 )
+from agent_comms.task_attachments.task_sources import Constraint, Decision, Subtask
 from agent_comms.team.standing import InstallDue
 from agent_comms.transcript.transcript_wire import NotifiedThreadPresentation
 from agent_comms.transport.host_logs import HostLogRead

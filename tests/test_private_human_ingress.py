@@ -27,11 +27,11 @@ from agent_comms.messaging.initial_origin import HumanOrigin
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import InfoKind, Message
 from agent_comms.messaging.read_basis import NamedViewer
-from agent_comms.messaging.task_sources import TaskAttachment
 from agent_comms.nominal.field_codec import PathText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, UserThreadRole
 from agent_comms.registry.threads import NativeThread
+from agent_comms.task_attachments.task_sources import TaskAttachment
 from agent_comms.waking.wake_candidate_index import WakeCandidateIndex
 from agent_comms.waking.wake_policy import BoundedTriageWake, FullWake
 from bus_record_fixture import prepare_native_comms

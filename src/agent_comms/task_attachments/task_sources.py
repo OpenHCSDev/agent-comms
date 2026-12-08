@@ -107,10 +107,38 @@ class TaskRevisionSource:
         return True
 
 
+class ChangeTrackedAttachment(TaskAttachment, declared_name=None):
+    """A task attachment whose lineage follows a `TaskChange`."""
+
+    change: TaskChange
+
+    def root_source(self, message: messages.Message, originals: dict[MessageReference, messages.Message]) -> messages.Message:
+        return self.change.root_source(message, originals)
+
+    @abstractmethod
+    def _current_root_eligible(
+        self,
+        originals: dict[MessageReference, messages.Message],
+        owner: TaskOwner,
+        registry: TaskRegistry[TaskOwner],
+    ) -> bool: ...
+
+    def current_roots(
+        self,
+        message: messages.Message,
+        originals: dict[MessageReference, messages.Message],
+        owner: TaskOwner,
+        registry: TaskRegistry[TaskOwner],
+    ):
+        if not self._current_root_eligible(originals, owner, registry):
+            return None
+        return self.root_source(message, originals)
+
+
 @dataclass(frozen=True)
 class UserTaskSupersession(
     TaskRevisionSource,
-    TaskAttachment,
+    ChangeTrackedAttachment,
     declared_name="user_supersession",
 ):
     """The human's exact correction stays on its original enclosing messages.Message.
@@ -124,21 +152,15 @@ class UserTaskSupersession(
     def require_user_supersession(self) -> UserTaskSupersession:
         return self
 
-    def root_source(self, message: messages.Message, originals: dict[MessageReference, messages.Message]) -> messages.Message:
-        return self.change.root_source(message, originals)
-
-    def current_roots(
+    def _current_root_eligible(
         self,
-        message: messages.Message,
         originals: dict[MessageReference, messages.Message],
         owner: TaskOwner,
         registry: TaskRegistry[TaskOwner],
-    ):
+    ) -> bool:
         # This exact user row may address a recipient who never received the
         # private original. It only revises an eligible captured owned lineage.
-        if self.change.original not in originals:
-            return None
-        return self.root_source(message, originals)
+        return self.change.original in originals
 
     def require_publication(self, sender: str, registry: TaskRegistry[TaskOwner], original_source: MessageReferencesRead[messages.Message]) -> None:
         registry.require(sender).role.require_user(
@@ -160,7 +182,7 @@ class UserTaskDrop(UserTaskSupersession):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ScopedTaskDeclaration(TaskAttachment):
+class ScopedTaskDeclaration(ChangeTrackedAttachment):
     """The source and its history; each author type decides whether work may start."""
 
     scope: TaskScope
@@ -177,8 +199,15 @@ class ScopedTaskDeclaration(TaskAttachment):
     @abstractmethod
     def retained_task_facts(self, message: messages.Message): ...
 
+    @property
     @abstractmethod
-    def applies(self, owner: TaskOwner, registry: TaskRegistry[TaskOwner]) -> bool: ...
+    def target_incarnation(self) -> ThreadIncarnation: ...
+
+    def applies(self, owner: TaskOwner, registry: TaskRegistry[TaskOwner]) -> bool:
+        target = self.target_incarnation
+        return (target.current(registry)
+                and target.resolved(registry) == owner.incarnation
+                and self.scope.applies(owner, partial(self.turn_scope_matches, owner, registry)))
 
     @property
     @abstractmethod
@@ -196,13 +225,13 @@ class ScopedTaskDeclaration(TaskAttachment):
     def require_user_revision(self, sender: str, registry: RegistryNames[ThreadIdentitySource]) -> None:
         pass
 
-    def root_source(self, message: messages.Message, originals: dict[MessageReference, messages.Message]) -> messages.Message:
-        return self.change.root_source(message, originals)
-
-    def current_roots(self, message: messages.Message, originals: dict[MessageReference, messages.Message], owner: TaskOwner, registry: TaskRegistry[TaskOwner]):
-        if not self.applies(owner, registry):
-            return None
-        return self.root_source(message, originals)
+    def _current_root_eligible(
+        self,
+        originals: dict[MessageReference, messages.Message],
+        owner: TaskOwner,
+        registry: TaskRegistry[TaskOwner],
+    ) -> bool:
+        return self.applies(owner, registry)
 
     def revises_after(self, previous: messages.Message) -> bool:
         return previous.task.permits_agent_revision
@@ -241,10 +270,9 @@ class ModelTaskDeclaration(ScopedTaskDeclaration):
     def author(self):
         return self.source_turn.incarnation
 
-    def applies(self, owner: TaskOwner, registry: TaskRegistry[TaskOwner]) -> bool:
-        return (self.author.current(registry)
-                and self.author.resolved(registry) == owner.incarnation
-                and self.scope.applies(owner, partial(self.turn_scope_matches, owner, registry)))
+    @property
+    def target_incarnation(self) -> ThreadIncarnation:
+        return self.author
 
     def turn_scope_matches(self, owner: TaskOwner, registry: TaskRegistry[TaskOwner]) -> bool:
         return owner.has_authored_turn(self.source_turn.resolved(registry), self.source_turn_id)
@@ -334,10 +362,9 @@ class HumanConstraintPin(TaskRevisionSource, ScopedTaskDeclaration):
     def lineage_reference(self, root: messages.Message) -> MessageReference:
         return self.subject
 
-    def applies(self, owner: TaskOwner, registry: TaskRegistry[TaskOwner]) -> bool:
-        return (self.recipient.current(registry)
-                and self.recipient.resolved(registry) == owner.incarnation
-                and self.scope.applies(owner, partial(self.turn_scope_matches, owner, registry)))
+    @property
+    def target_incarnation(self) -> ThreadIncarnation:
+        return self.recipient
 
     def original_text_source(self, message: messages.Message, originals: dict[MessageReference, messages.Message]) -> messages.Message:
         try:
