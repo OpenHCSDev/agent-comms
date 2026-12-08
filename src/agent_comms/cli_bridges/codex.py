@@ -180,12 +180,12 @@ class CodexBridge(CodexAppServer, DirectDeliveryBridge[CodexOptions]):
                 self.log(f'Codex is back; sent {message.message_id} after {retries} refused attempts')
             return AcceptedOutcome
 
-    async def show_sent(self, result: SendResult) -> None:
+    async def display_sent(self, result: SendResult, text: str) -> None:
         async with CodexConnection.open(self.socket) as codex:
             await codex.call(ResumeThread(threadId=self.thread))
             await codex.call(DisplayOutput(
                 threadId=self.thread, clientUserMessageId=f'comms-out:{result.message.message_id}',
-                toolOutput=ToolOutput(output=self.sent_text(result))))
+                toolOutput=ToolOutput(output=text)))
 
 
 @dataclass(frozen=True)

@@ -11,18 +11,20 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
-from typing import ClassVar, Literal, Self
+from typing import Annotated, ClassVar, Literal
 from xml.etree import ElementTree
 
 from pydantic import (
     Field,
     JsonValue,
-    ModelWrapValidatorHandler,
+    TypeAdapter,
+    ValidationError,
     field_validator,
     model_validator,
 )
 
 from agent_comms.cli_bridges.cli_protocol import (
+    BeginsHistory,
     Declared,
     HistoryRecord,
     OpenWire,
@@ -58,6 +60,7 @@ from agent_comms.cli_bridges.shared import (
     MONITOR_FRAME,
     ConfirmedDelivery,
     DeliveredMonitorFrame,
+    FailedReadObserved,
     ForeignMonitorFrame,
     MonitorAttachment,
     MonitorFrame,
@@ -68,6 +71,7 @@ from agent_comms.cli_bridges.shared import (
     MonitorReadFile,
     MonitorRoute,
     ObservedMonitor,
+    ReadResultObserved,
     TranscriptConfirmsDelivery,
     WireReference,
 )
@@ -104,7 +108,7 @@ from agent_comms.transcript.transcript_events import (
     TranscriptEvent,
     UserTranscript,
 )
-from agent_comms.transport.tool_declaration import ContextRows, one_line
+from agent_comms.transport.tool_declaration import one_line
 
 class ClaudeMonitorFrame(MonitorIncomingFrame):
     """Claude Monitor caps lines at 500 and joined batches at 3000 UTF-16 units, trims every
@@ -686,7 +690,7 @@ class BackgroundTasks:
                    for path in (Path(target) for _, target in HostPlatform.current().open_files()))
 
 
-class StartedTask(ABC):
+class StartedTask(WireModel, ABC):
     """Whether a tool's result started a background task that runs on."""
 
     @abstractmethod
@@ -694,7 +698,6 @@ class StartedTask(ABC):
         """``tasks`` with the task this result started, if it started one."""
 
 
-@dataclass(frozen=True)
 class BackgroundTaskStarted(StartedTask):
     """A backgrounded command or a Monitor, by its task id."""
 
@@ -768,45 +771,32 @@ class PromptedSubagent(OwedProgress):
         return f"it was prompted {(now - self.at) / 60:.0f} min ago and has made no tool call since"
 
 
+class BackgroundCommandResult(WireModel):
+    background_task_id: str = Field(alias='backgroundTaskId')
+
+    def started_task(self) -> StartedTask:
+        return BackgroundTaskStarted(task=self.background_task_id)
+
+
+class MonitorTaskResult(WireModel):
+    timeout_ms: JsonValue = Field(alias='timeoutMs')
+    task_id: str = Field(alias='taskId')
+
+    def started_task(self) -> StartedTask:
+        return BackgroundTaskStarted(task=self.task_id)
+
+
+STARTED_TASK_RESULT: TypeAdapter[BackgroundCommandResult | MonitorTaskResult] = TypeAdapter(
+    Annotated[BackgroundCommandResult | MonitorTaskResult, Field(union_mode='left_to_right')]
+)
+
+
 class TimedRecord(TimestampedWire):
     position: int = Field(exclude=True)
     uuid: TranscriptRecordId
 
 
-class ClaudeUserHeader(WireHeader):
-    """Claude's sparse user header; Pydantic owns which fields were supplied."""
-
-    prompt_id: str = Field(default='', alias='promptId')
-    origin: KindHeader = Field(default_factory=lambda: KindHeader(kind=''))
-    is_compact_summary: bool = Field(default=False, alias='isCompactSummary')
-    is_meta: bool = Field(default=False, alias='isMeta')
-    turn_origin: str = Field(default='', alias='turnOrigin')
-
-    def record_type(self) -> type:
-        if self.origin.type == TaskNotification.declared_name:
-            return (TaskUserRecord if 'prompt_id' in self.model_fields_set
-                    else TaskNoticeRecord)
-        if 'prompt_id' not in self.model_fields_set:
-            return LocalCommandOutput
-        if self.is_compact_summary:
-            return CompactSummary
-        if self.is_meta and not {'origin', 'turn_origin'} & self.model_fields_set:
-            return HarnessNote
-        return UserRecord
-
-
-class ClaudeHeader(WireHeader):
-    @model_validator(mode='wrap')
-    @classmethod
-    def local_command(cls, value: object, handler: ModelWrapValidatorHandler[Self]) -> Self:
-        header = handler(value)
-        if header.type == UserRecord.declared_name:
-            header.type = ClaudeUserHeader.model_validate(value).record_type().declared_name
-        return header
-
-
 class ClaudeRecord(TaggedWire, HistoryRecord, affix=""):
-    header = ClaudeHeader
     cwd: str = ''
     version: str | None = None
 
@@ -895,7 +885,7 @@ class UnreadableBlock(AssistantBlock, declared_name='__undeclared__'):
     """
 
 
-class TextContent(WireModel):
+class TextContent(TextWire, WireModel):
     text: str
 
     def result_text(self) -> str:
@@ -907,7 +897,7 @@ class ImageContent(WireModel):
         return '[image]'
 
 
-class AssistantText(TextWire, AssistantBlock, TextContent, declared_name='text'):
+class AssistantText(AssistantBlock, TextContent, declared_name='text'):
 
     def subagent_progress(self, record: TimedRecord) -> tuple[SubagentProgress, ...]:
         """Text with no call after it in its message is the answer."""
@@ -998,6 +988,11 @@ class ConversationClaudeRecord(ClaudeRecord, declared_name=None):
         for block in self.message.content:
             block.tally(ledger)
 
+    def subagent_progress(self) -> tuple[SubagentProgress, ...]:
+        """Its last deciding block, so text before a call reads as the call."""
+        return tuple(progress for block in reversed(self.message.content)
+                     for progress in block.subagent_progress(self))
+
 
 class AssistantRecord(ConversationClaudeRecord, TimedRecord, declared_name='assistant'):
     message: AssistantMessage
@@ -1021,11 +1016,6 @@ class AssistantRecord(ConversationClaudeRecord, TimedRecord, declared_name='assi
             updates.append(answered)
         return tuple(updates)
 
-    def subagent_progress(self) -> tuple[SubagentProgress, ...]:
-        """Its last deciding block, so text before a call reads as the call."""
-        return tuple(progress for block in reversed(self.message.content)
-                     for progress in block.subagent_progress(self))
-
 
 class ResultPart(TaggedWire, affix=""):
 
@@ -1033,7 +1023,7 @@ class ResultPart(TaggedWire, affix=""):
     def result_text(self) -> str: ...
 
 
-class ResultText(TextWire, TextContent, ResultPart, declared_name='text'):
+class ResultText(TextContent, ResultPart, declared_name='text'):
     pass
 
 
@@ -1084,6 +1074,16 @@ class PromptOrigin(TaggedWire, affix=""):
     def parent_words(self, text: str) -> tuple[str, ...]:
         """What the session that started a subagent said to it in this prompt."""
         return ()
+
+    def user_record_type(self, header: ClaudeUserHeader) -> type[ClaudeRecord]:
+        """The specialized Claude record class for a wire ``user`` envelope with this origin."""
+        if 'prompt_id' not in header.model_fields_set:
+            return LocalCommandOutput
+        if header.is_compact_summary:
+            return CompactSummary
+        if header.is_meta and not {'origin', 'turn_origin'} & header.model_fields_set:
+            return HarnessNote
+        return UserRecord
 
 
 class ParentWritten(PromptOrigin, declared_name=None):
@@ -1142,6 +1142,9 @@ class TaskNotification(PromptOrigin, declared_name='task-notification'):
 
     def subagent_notices(self, text: str, at: float) -> tuple[SubagentNotice, ...]:
         return TaskEnvelope.from_text(text).notices(at)
+
+    def user_record_type(self, header: ClaudeUserHeader) -> type[ClaudeRecord]:
+        return TaskUserRecord if 'prompt_id' in header.model_fields_set else TaskNoticeRecord
 
 
 class PeerMessage(AgentPrompt, declared_name='peer'):
@@ -1203,7 +1206,7 @@ class UserBlock(TaggedWire, affix=""):
         return ()
 
 
-class UserText(TextWire, UserBlock, TextContent, declared_name='text'):
+class UserText(UserBlock, TextContent, declared_name='text'):
 
     def prompt_text(self) -> str:
         return self.text
@@ -1304,40 +1307,6 @@ class AgentWaitingNotification(AgentTaskNotification):
         return (SubagentWaiting(self.task, at),)
 
 
-@dataclass(frozen=True)
-class ReadResultObserved(ConfirmedDelivery):
-    """The text a successful Read showed the model. Only the bridge that exported the file
-    decides whether it was a message; any other read confirms nothing."""
-
-    path: str
-    text: str
-    record: ObservedMonitor
-    reading: frozenset[str]
-    """Paths other Reads in this session had open when this one returned."""
-    layout: ContextRows = field(default_factory=ContextRows, kw_only=True)
-
-    def closing(self, export: MonitorReadFile) -> tuple[MonitorReadFile, ...]:
-        """The export this Read may retire: none while another Read of it is still open."""
-        return () if export.path in self.reading else (export,)
-
-    def rows(self) -> tuple[tuple[int, str], ...]:
-        """The lines the reading tool showed, in the layout that tool declares: Read numbers
-        them, cat prints them as they are."""
-        return self.layout.rows(self.text)
-
-    async def confirmed_by(self, bridge: TranscriptConfirmsDelivery) -> ConfirmedDelivery:
-        return replace(self, references=await bridge.read_export(self))
-
-
-@dataclass(frozen=True)
-class FailedReadObserved(ReadResultObserved):
-    """A failed Read's text is its error, never file lines: it confirms no part, and only
-    releases the export once no other Read of it is open."""
-
-    def rows(self) -> tuple[tuple[int, str], ...]:
-        return ()
-
-
 class MonitorTaskNotification(TaskEnvelope):
     frames: tuple[MonitorFrame, ...]
 
@@ -1423,6 +1392,19 @@ class PromptRecord(ClaudeRecord, TimedRecord, declared_name=None):
     def opened_updates(self, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]: ...
 
 
+class ClaudeUserHeader(WireHeader):
+    """Claude's sparse user header; Pydantic owns which fields were supplied."""
+
+    prompt_id: str = Field(default='', alias='promptId')
+    origin: Declared[PromptOrigin] = Field(default_factory=ToolSupplied)
+    is_compact_summary: bool = Field(default=False, alias='isCompactSummary')
+    is_meta: bool = Field(default=False, alias='isMeta')
+    turn_origin: str = Field(default='', alias='turnOrigin')
+
+    def record_type(self) -> type[ClaudeRecord]:
+        return self.origin.user_record_type(self)
+
+
 class UserRecord(
     ConversationClaudeRecord,
     Originated,
@@ -1430,19 +1412,25 @@ class UserRecord(
     declared_name='user',
 ):
     message: UserMessage
-    tool_use_result: JsonValue = Field(default=None, alias='toolUseResult')
-    """Claude Code's own record of a tool's result, whatever its tool."""
+    tool_use_result: StartedTask = Field(default_factory=NoTaskStarted, alias='toolUseResult')
+    """Claude Code's own record of a tool's result, decoded once at the wire boundary."""
 
-    def started_task(self) -> StartedTask:
+    @classmethod
+    def refine_tag(cls, value: Mapping[str, object]) -> str:
+        return ClaudeUserHeader.model_validate(value).record_type().tag()
+
+    @field_validator('tool_use_result', mode='before')
+    @classmethod
+    def decode_started_task(cls, value: JsonValue) -> StartedTask:
         """Only two shapes name a task that runs on: a backgrounded command's
         `backgroundTaskId`, or a Monitor's `taskId` beside its `timeoutMs`."""
-        result = self.tool_use_result
-        if isinstance(result, dict):
-            if isinstance(task := result.get('backgroundTaskId'), str):
-                return BackgroundTaskStarted(task)
-            if 'timeoutMs' in result and isinstance(task := result.get('taskId'), str):
-                return BackgroundTaskStarted(task)
-        return NoTaskStarted()
+        try:
+            return STARTED_TASK_RESULT.validate_python(value).started_task()
+        except ValidationError:
+            return NoTaskStarted()
+
+    def started_task(self) -> StartedTask:
+        return self.tool_use_result
 
     def ends_turn(self) -> bool:
         return any(block.ends_turn() for block in self.message.content)
@@ -1461,10 +1449,6 @@ class UserRecord(
 
     def prompt_text(self) -> str:
         return self.message.text()
-
-    def subagent_progress(self) -> tuple[SubagentProgress, ...]:
-        return tuple(progress for block in reversed(self.message.content)
-                     for progress in block.subagent_progress(self))
 
 
 class CompactSummary(UserRecord, declared_name='compact-summary'):
@@ -1524,7 +1508,7 @@ class SystemEvent(TaggedWire, affix=""):
         """Claude Code extends this family without telling us, so a subtype this build does
         not declare reads as the unmodelled notice rather than refusing the record."""
         logging.info('Claude Code wrote system subtype %r, which this build does not model', tag)
-        return UnmodelledSystemEvent.declared_name
+        return UnmodelledSystemEvent.tag()
 
     def ends_turn(self) -> bool:
         return False
@@ -1555,16 +1539,13 @@ class TurnDuration(SystemEvent, declared_name='turn_duration'):
         return session.retired(AllTurnsEnded())
 
 
-class CompactBoundary(SystemEvent, TimedRecord, declared_name='compact_boundary'):
+class CompactBoundary(BeginsHistory, SystemEvent, TimedRecord, declared_name='compact_boundary'):
     """Claude compacts inside a turn or between two, so the boundary opens the turn its notice
     belongs to, exactly as a prompt does; the summary record after it joins that turn."""
 
     def updates(self, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
         session.open_turn(self)
         return session.finished(self.uuid, (NoticeTranscript('Context compacted', timestamp=self.timestamp, position=self.position),))
-
-    def begins_history(self) -> bool:
-        return True
 
     def compacted_at(self) -> tuple[float, ...]:
         return (self.timestamp,)

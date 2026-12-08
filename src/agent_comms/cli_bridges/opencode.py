@@ -306,9 +306,10 @@ class OpenCodeBridge(OpenCodeServer, DirectDeliveryBridge[OpenCodeOptions]):
             await connection.deliver(frame.text)
         return PersistedOutcome
 
-    async def show_sent(self, result: SendResult) -> None:
+    async def display_sent(self, result: SendResult, text: str) -> None:
+        del result
         async with self.connection() as connection:
-            await connection.toast(Toast(message=self.sent_text(result), variant='success'))
+            await connection.toast(Toast(message=text, variant='success'))
 
     async def report_failure(self, text: str) -> None:
         await super().report_failure(text)

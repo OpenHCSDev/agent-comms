@@ -31,7 +31,7 @@ from datetime import datetime
 from functools import cached_property, partial
 from pathlib import Path
 from typing import (
-    TYPE_CHECKING, Annotated, ClassVar, Generic, Literal, Self, TextIO, TypeVar, cast, get_args,
+    Annotated, ClassVar, Generic, Literal, Self, TextIO, TypeVar, cast, get_args,
     get_origin,
 )
 
@@ -161,10 +161,8 @@ from agent_comms.storage.typed_table import (
     WriterOwnedStore,
 )
 from agent_comms.transcript.transcript_publication import PublishesToBus, WaitsOnBusyStore
+from agent_comms.transport.tool_declaration import ContextRows
 from agent_comms_hooks.watch import SessionCommandError
-
-if TYPE_CHECKING:
-    from agent_comms.cli_bridges.claude_protocol import ReadResultObserved
 
 
 class ReaderState:
@@ -1309,10 +1307,10 @@ class HarnessDeliveryRecords(WaitsOnBusyStore, ABC):
     comms: Comms
     frame_type: ClassVar[type[IncomingFrame]] = IncomingFrame
 
-    @property
-    @abstractmethod
+    @cached_property
     def recipient_lookup(self) -> ThreadLookup:
-        """The one thread this route delivers to."""
+        """The one thread this route delivers to; transcript routes read it from the registry."""
+        return self.comms.registry.require(self.transcript_thread).incarnation.require_recorded().lookup
 
     def incoming_frame(self, message: Message, files: tuple[MessageFile, ...]) -> IncomingFrame:
         """How this route shows ``message``, rebuilt identically whenever its showing is judged."""
@@ -1508,9 +1506,13 @@ class CliBridge(
         """A subagent's own watch; only a session bridge with a Monitor serves one."""
         raise SessionRefusedError(f'{self.binding.bus}\'s bridge serves no subagent watch.')
 
-    @abstractmethod
     async def show_sent(self, result: SendResult) -> None:
         """Display a completed send without publishing it again."""
+        await self.display_sent(result, self.sent_text(result))
+
+    @abstractmethod
+    async def display_sent(self, result: SendResult, text: str) -> None:
+        """Show already-formatted send text on this bridge's harness."""
 
     def sent_text(self, result: SendResult) -> str:
         message = result.message
@@ -1675,8 +1677,11 @@ class WatchRecordStore(ExternalStore):
         return (path, WatchClaim.record_beside(path))
 
     @classmethod
-    def content_members(cls, path: Path) -> frozenset[Path]:
-        return frozenset(member for member in cls.files(path) if member.is_file())
+    def retained_members(
+        cls, path: Path, observed: Mapping[Path, os.stat_result],
+    ) -> frozenset[Path]:
+        del path
+        return frozenset(observed)
 
     @classmethod
     def snapshot_members(cls, path: Path, observed: Mapping[Path, os.stat_result]) -> frozenset[Path]:
@@ -1938,9 +1943,6 @@ class DeliveredInput(RuntimeUpdate):
     def publish(self, output: ThreadOutput) -> None:
         output.delivered(self.source_turn.require_id(), self.references)
 
-    async def observed(self, bridge: TranscriptBridge) -> DeliveredInput:
-        return self
-
 
 class ConfirmedDelivery(DeliveredInput):
     """An observation confirmed through the session's monitor protocol."""
@@ -1951,6 +1953,40 @@ class ConfirmedDelivery(DeliveredInput):
     @abstractmethod
     async def confirmed_by(self, bridge: TranscriptConfirmsDelivery) -> ConfirmedDelivery:
         """This observation with the original references its delivery confirms."""
+
+
+@dataclass(frozen=True)
+class ReadResultObserved(ConfirmedDelivery):
+    """The text a successful Read showed the model. Only the bridge that exported the file
+    decides whether it was a message; any other read confirms nothing."""
+
+    path: str
+    text: str
+    record: ObservedMonitor
+    reading: frozenset[str]
+    """Paths other Reads in this session had open when this one returned."""
+    layout: ContextRows = field(default_factory=ContextRows, kw_only=True)
+
+    def closing(self, export: MonitorReadFile) -> tuple[MonitorReadFile, ...]:
+        """The export this Read may retire: none while another Read of it is still open."""
+        return () if export.path in self.reading else (export,)
+
+    def rows(self) -> tuple[tuple[int, str], ...]:
+        """The lines the reading tool showed, in the layout that tool declares: Read numbers
+        them, cat prints them as they are."""
+        return self.layout.rows(self.text)
+
+    async def confirmed_by(self, bridge: TranscriptConfirmsDelivery) -> ConfirmedDelivery:
+        return replace(self, references=await bridge.read_export(self))
+
+
+@dataclass(frozen=True)
+class FailedReadObserved(ReadResultObserved):
+    """A failed Read's text is its error, never file lines: it confirms no part, and only
+    releases the export once no other Read of it is open."""
+
+    def rows(self) -> tuple[tuple[int, str], ...]:
+        return ()
 
 
 @dataclass(frozen=True)
@@ -2246,8 +2282,9 @@ class LineMonitorBridge(MonitorRoute, TranscriptBridge[Options]):
         """Where this session's messages too large for one event are read whole."""
         return self.options.state.absolute() / 'messages'
 
-    async def show_sent(self, result: SendResult) -> None:
-        print(self.encode(self.sent_text(result)), flush=True)
+    async def display_sent(self, result: SendResult, text: str) -> None:
+        del result
+        print(self.encode(text), flush=True)
 
 
 def run_bridge(bridge_type: type[CliBridge[BridgeOptions]], options: BridgeOptions) -> None:

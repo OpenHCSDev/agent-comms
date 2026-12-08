@@ -11,7 +11,6 @@ from agent_comms.cli_bridges.claude_protocol import (
     ClaudeToolDraft,
     KnownTurn,
     Live,
-    ReadResultObserved,
     RedactedThinking,
     TimedRecord,
     ToolUse,
@@ -20,6 +19,7 @@ from agent_comms.cli_bridges.claude_protocol import (
 )
 from agent_comms.cli_bridges.claude_transcript import ClaudeJsonLines
 from agent_comms.cli_bridges.runtime_updates import ActiveItem, FinishedItem, StartedItem
+from agent_comms.cli_bridges.shared import ReadResultObserved
 from agent_comms.cli_bridges.tool_calls import ToolCall
 from agent_comms.execution.turn_item import (
     NativeItemId,

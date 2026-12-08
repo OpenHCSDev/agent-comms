@@ -3488,6 +3488,29 @@ class ExternalStore(ExternalFile, DeclaredFamily, affix="Store"):
                 store.practice_opening(files, Path(directory))
 
     @classmethod
+    def existing_files(cls, path: Path) -> dict[Path, os.stat_result]:
+        """Declared member files currently present on disk, with their stat snapshots."""
+        observed: dict[Path, os.stat_result] = {}
+        for member in cls.files(path):
+            try:
+                observed[member] = member.stat()
+            except FileNotFoundError:
+                continue
+        return observed
+
+    @classmethod
+    def retained_members(
+        cls, path: Path, observed: Mapping[Path, os.stat_result],
+    ) -> frozenset[Path]:
+        """Which declared members of ``path`` belong to a retained copy."""
+        del observed
+        return frozenset((path,))
+
+    @classmethod
+    def content_members(cls, path: Path) -> frozenset[Path]:
+        return cls.retained_members(path, cls.existing_files(path))
+
+    @classmethod
     @abstractmethod
     def path(cls) -> Path:
         """The live file or common root used by this owner's resource declarations."""
@@ -3525,9 +3548,10 @@ class WriterOwnedStore(SQLiteStorage, GuardedExternalStore, declared_name=None):
     and names the file, instead of failing the writer's next launch."""
 
     @classmethod
-    def content_members(cls, path: Path) -> frozenset[Path]:
+    def retained_members(
+        cls, path: Path, observed: Mapping[Path, os.stat_result],
+    ) -> frozenset[Path]:
         """Retain the original primary and committed WAL bytes without checkpointing."""
-        observed = {member: member.stat() for member in cls.files(path) if member.is_file()}
         return cls.snapshot_members(path, observed)
 
     @classmethod
