@@ -24,8 +24,10 @@ from agent_comms.messaging.message_reference import (
     AfterMessageStart,
     InboxStart,
     MessageReference,
+    NoMessageReferences,
     StreamBeginning,
 )
+from agent_comms.messaging.page_traversal import NewestCursor, PageCursor, PageTraversal
 from agent_comms.messaging.read_basis import ReadCursor
 from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger
 from agent_comms.messaging.watched import Watched
@@ -109,6 +111,30 @@ class TakenInputStart(RecordMember, StreamBeginning, TakenInputPosition):
 @dataclass(frozen=True, slots=True)
 class TakenInputAfter(RecordMember, AfterMessageStart, TakenInputPosition):
     """A stream that already passed this message continues on taken inputs."""
+
+
+@dataclass(frozen=True, slots=True)
+class TakenInputAfterSeq(NoMessageReferences, RecordMember, TakenInputPosition):
+    """A stream positioned at a bus sequence continues oldest-first strictly after it."""
+
+    seq: int
+
+    def cursor(self) -> int:
+        return self.seq
+
+
+@dataclass(frozen=True, slots=True)
+class NewestTakenInput(NoMessageReferences, RecordMember, TakenInputPosition):
+    """Newest untaken messages first, strictly after ``after_seq`` (0 for all untaken)."""
+
+    after_seq: int
+    before: PageCursor = NewestCursor()
+
+    def cursor(self) -> int:
+        return self.after_seq
+
+    def traversal(self) -> PageTraversal:
+        return self.before.older()
 
 
 class InboxWait(SubclassUnion, affix="Wait"):

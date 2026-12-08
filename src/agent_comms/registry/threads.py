@@ -1286,7 +1286,10 @@ class NativeThread(Thread):
 @dataclass(frozen=True, kw_only=True)
 class ExternalThread(Thread):
     __slots__ = ()
-    required_refusal = "Only an external CLI can publish a bridge process."
+    required_refusal = (
+        "Only an external CLI can publish a bridge process. "
+        "Switch this thread to a CLI inbox with comms_cli_inbox first."
+    )
     config_type: ClassVar[type[ThreadConfig]] = CliInboxSettings
     tab_kind_label: ClassVar[str] = "CLI Inbox"
     backend: Annotated[

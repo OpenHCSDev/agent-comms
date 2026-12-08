@@ -114,7 +114,8 @@ class CommsInboxTool(MessagesArea, ShortListed, NativeToolRequest):
         StandbyRequest | NoStandby, *tool_field("Goal and dependencies to review")
     ] = NoStandby()
     after: Annotated[
-        TakenInputPosition, *tool_field("Continue after this taken message; default the oldest")
+        TakenInputPosition,
+        *tool_field("Continue after this taken message; default oldest, or {after_seq: 0} for newest first"),
     ] = TakenInputStart()
     wait: Annotated[
         InboxWait, *tool_field("Seconds to wait for a first message; default answer now")

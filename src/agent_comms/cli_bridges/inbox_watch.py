@@ -14,7 +14,7 @@ import os
 import secrets
 import time
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
@@ -58,7 +58,13 @@ from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import ProcessIdentity
-from agent_comms.messaging.agent_inbox import NoWait, TakenInputPosition, TakenInputStart
+from agent_comms.messaging.agent_inbox import (
+    NewestTakenInput,
+    NoWait,
+    TakenInputAfterSeq,
+    TakenInputPosition,
+    TakenInputStart,
+)
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_route_counts import BusRouteCounts
 from agent_comms.messaging.message_reference import MessageReference
@@ -385,6 +391,10 @@ class InboxWatch:
     recheck_seconds: ClassVar[float] = 5
     """With no registry write to wake it, how often an open socket asks again whether this
     watch still holds its thread."""
+    initial_backlog_limit: ClassVar[int] = 20
+    """Maximum recent untaken messages pushed when a watch opens, so a returning or switched
+    thread gets the newest traffic immediately instead of drowning behind stale history."""
+    live_page_limit: ClassVar[int] = 100
 
     @contextmanager
     def wire(self) -> Iterator[Comms]:
@@ -424,33 +434,56 @@ class InboxWatch:
                     ):
                         return bus_seq, ()
             request = CommsInboxTool(
-                thread=self.thread, after=after, wait=NoWait())
+                thread=self.thread, after=after, limit=self.live_page_limit, wait=NoWait())
             deliveries = WatchedDelivery.read(comms, request.messages(comms))
             next_seq = deliveries[-1].message.reference.seq if deliveries else bus_seq
             return next_seq, deliveries
 
-    def taken(self, delivery: WatchedDelivery, ledger: TakingLedger) -> None:
-        """A message leaves the inbox before its frame goes out: the client may ack a print
-        before a later write could land, and an attempt recorded but never sent is exactly what
-        replay with proof sends again. The attempt stays unconfirmed until the session's
-        transcript shows it.
-        A message one Monitor event shows inline waits for that one part; one sent as a file
-        has no Read this side can check, so it stays unconfirmed. The attempt names the ledger
-        it was taken under: only that ledger's silence can prove it was never printed."""
+    def open_deliveries(self) -> tuple[int, TakenInputPosition, tuple[WatchedDelivery, ...]]:
+        """Initial catch-up when a watch opens: read at most ``initial_backlog_limit`` newest
+        untaken messages strictly after this bridge's newest prior attempt (already returned
+        in chronological order), and position the live cursor at the head so stale backlog never
+        starves new messages or replays on reconnect."""
         with self.wire() as comms:
-            reference = delivery.message.reference
-            incarnation = comms.registry.require(self.thread).incarnation
-            delivery = HarnessDelivery(
-                RemoteWatchHistory,
-                incarnation.require_recorded().lookup,
-                reference.message_id,
-                reference.seq,
-                UnconfirmedOutcome,
-                monitor=delivery.frame.shown_evidence(ledger),
+            bus_seq = comms.bus.bus.revision()
+            lookup = comms.registry.require(self.thread).incarnation.require_recorded().lookup
+            with comms.registry.store.coordinator_reader.reader_snapshot() as db:
+                latest = HarnessDelivery.latest(db, RemoteWatchHistory, lookup)
+            high_water = latest[0].seq if latest else 0
+            request = CommsInboxTool(
+                thread=self.thread,
+                after=NewestTakenInput(after_seq=high_water),
+                limit=self.initial_backlog_limit,
+                wait=NoWait(),
             )
+            deliveries = WatchedDelivery.read(comms, request.messages(comms))
+            if deliveries:
+                newest = deliveries[-1].message.reference
+                return max(bus_seq, newest.seq), TakenInputStart().advanced(newest), deliveries
+            return bus_seq, TakenInputAfterSeq(max(high_water, bus_seq)), ()
+
+    def take_batch(self, deliveries: Sequence[WatchedDelivery], ledger: TakingLedger) -> None:
+        """Record a page of deliveries taken in one coordinator write before their frames go out:
+        the client may ack a print before a later write could land, and an attempt recorded but
+        never sent is exactly what replay with proof sends again. Each attempt stays unconfirmed
+        until the session's transcript shows it, under the ledger that took it."""
+        if not deliveries:
+            return
+        with self.wire() as comms:
+            incarnation = comms.registry.require(self.thread).incarnation
+            lookup = incarnation.require_recorded().lookup
             path = str(CoordinationStore.path_in(comms.root))
             with Coordination(path) as store, store.session.writing() as db:
-                delivery.begin(store.assignments, db)
+                for delivery in deliveries:
+                    reference = delivery.message.reference
+                    HarnessDelivery(
+                        RemoteWatchHistory,
+                        lookup,
+                        reference.message_id,
+                        reference.seq,
+                        UnconfirmedOutcome,
+                        monitor=delivery.frame.shown_evidence(ledger),
+                    ).begin(store.assignments, db)
 
     def attached(self, here: ProcessIdentity) -> AbstractContextManager[object]:
         with self.wire() as comms:
@@ -532,22 +565,31 @@ class InboxWatch:
         self, socket: web.WebSocketResponse, commits: tuple[FileSource, ...],
         reported: ReportedLedger,
     ) -> None:
-        """Send what no harness took, woken by each bus commit; nothing blocks a thread between
-        commits, so a closed socket ends its handler at once."""
-        after: TakenInputPosition = TakenInputStart()
-        last_seq = -1
+        """Send one bounded recent window on open, then stream live messages oldest-first
+        woken by each bus commit so stale history never starves new traffic."""
         async with ChangeSignal.opened(*commits) as changes:
-            while True:
-                # Drained before the read, so a commit landing during it wakes the wait.
-                changes.prepare()
-                last_seq, deliveries = await asyncio.to_thread(
-                    self.untaken_since, after, last_seq,
-                )
+            changes.prepare()
+            last_seq, after, deliveries = await asyncio.to_thread(self.open_deliveries)
+            if deliveries:
+                await asyncio.to_thread(self.take_batch, deliveries, reported.current)
                 for delivery in deliveries:
-                    await asyncio.to_thread(self.taken, delivery, reported.current)
                     await socket.send_str(delivery.line())
-                    after = after.advanced(delivery.message.reference)
+            while True:
                 await changes.wait()
+                while True:
+                    # Drained before the read, so a commit landing during it wakes the wait.
+                    changes.prepare()
+                    last_seq, deliveries = await asyncio.to_thread(
+                        self.untaken_since, after, last_seq,
+                    )
+                    if not deliveries:
+                        break
+                    await asyncio.to_thread(self.take_batch, deliveries, reported.current)
+                    for delivery in deliveries:
+                        await socket.send_str(delivery.line())
+                        after = after.advanced(delivery.message.reference)
+                    if len(deliveries) < self.live_page_limit:
+                        break
 
     async def holding(self, socket: web.WebSocketResponse, here: ProcessIdentity) -> None:
         """Close the socket once this watch no longer holds its thread, and end once the socket
