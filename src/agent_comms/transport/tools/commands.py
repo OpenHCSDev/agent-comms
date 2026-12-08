@@ -17,7 +17,7 @@ from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.messaging.channels import Channel, SavedView, ViewMatch
 from agent_comms.messaging.history_result import HistoryPageResult
 from agent_comms.messaging.message_notification import MessageNotification
-from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.message_reference import MessageReference, NamedMessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.notification_evidence import (
     FirstRecipient,
@@ -333,7 +333,8 @@ class CommsMessageOutcomesTool(ReadRequest[MessageOutcomes]):
         "a recipient reads only its own row."
     )
     reference: Annotated[
-        MessageReference, *tool_field("The message's seq and message_id, as comms_threads lists them")
+        NamedMessageReference,
+        *tool_field("The message reference (seq-message_id), as history and awareness list it"),
     ]
     limit: Annotated[RecipientLimit, *tool_field("Maximum recipient rows in this page")] = RecipientLimit()
     after: Annotated[

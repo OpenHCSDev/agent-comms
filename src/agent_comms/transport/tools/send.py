@@ -14,7 +14,7 @@ from agent_comms.bus_context import BusContext
 from agent_comms.coordination.tables.refusals import SendRefusal
 from agent_comms.messaging.channel_targets import CommandTarget, NamedTarget
 from agent_comms.messaging.message_files import SendsFiles
-from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.message_reference import NamedMessageReference
 from agent_comms.messaging.messages import InfoKind, MessageKind, SendableMessageKind
 from agent_comms.messaging.published_message import MessagePublished
 from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment
@@ -50,8 +50,8 @@ class SendTool(SendsFiles, PublishingTool[ThreadCaller, MessagePublished]):
     ] = NoChangeReport()
 
     answers: Annotated[
-        tuple[MessageReference, ...],
-        *tool_field("Original received messages explicitly answered; external sends without a named source turn must name these to link answers"),
+        tuple[NamedMessageReference, ...],
+        *tool_field("Original received messages explicitly answered (seq-message_id); external sends without a named source turn must name these to link answers"),
     ] = ()
 
     def publish(self, comms: BusContext, caller: ThreadCaller) -> MessagePublished:

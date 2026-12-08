@@ -19,7 +19,7 @@ from pathlib import Path, PurePath
 from typing import Annotated, ClassVar
 
 from agent_comms.messaging.carried import Carried
-from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.message_reference import MessageReference, MessageReferenceName
 from agent_comms.nominal.field_codec import FieldCodec, MessageId, WireName, WireOmitDefault
 from agent_comms.storage.typed_table import (
     Column,
@@ -146,7 +146,7 @@ class MessageFile:
         arguments = FieldCodec.compact(
             {
                 "conversation": conversation,
-                "message": FieldCodec.encode(self.message),
+                "message": MessageReferenceName.encode(self.message),
                 "position": self.position,
             },
             ensure_ascii=True,

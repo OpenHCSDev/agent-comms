@@ -22,7 +22,7 @@ from agent_comms.messaging.agent_inbox import InboxWait, NoWait, TakenInputPosit
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.channels import AnyChannel
 from agent_comms.messaging.message_page import DisplayedMessagePage, InboxPage, PageBounds
-from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.message_reference import MessageReference, NamedMessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.compact_text import compact_format
 from agent_comms.nominal.field_codec import GoalId, NullMember, WireOmitDefault
@@ -170,8 +170,8 @@ class CommsAckTool(MessagesArea, ThreadToolRequest, declared_name="comms_ack"):
         "sees which you chose."
     )
     messages: Annotated[
-        tuple[MessageReference, ...],
-        *tool_field("Received message references ({seq, message_id}) to acknowledge"),
+        tuple[NamedMessageReference, ...],
+        *tool_field("Received message references (seq-message_id) to acknowledge"),
     ]
     status: Annotated[
         type[ExplicitReceiptChoice],

@@ -628,7 +628,7 @@ async def test_comms_ack_and_answered_send_settle_cloud_delivery_without_transcr
                         "name": "comms_ack",
                         "arguments": {
                             "fork": {"name": "agy-cloud"},
-                            "messages": [{"seq": first.seq, "message_id": str(first.message_id)}],
+                            "messages": [first.reference.name],
                         },
                     },
                 },
@@ -648,8 +648,8 @@ async def test_comms_ack_and_answered_send_settle_cloud_delivery_without_transcr
                         "arguments": {
                             "fork": {"name": "agy-cloud"},
                             "messages": [
-                                {"seq": first.seq, "message_id": str(first.message_id)},
-                                {"seq": third.seq, "message_id": str(third.message_id)},
+                                first.reference.name,
+                                third.reference.name,
                             ],
                             "status": "answering",
                         },
@@ -690,7 +690,7 @@ async def test_comms_ack_and_answered_send_settle_cloud_delivery_without_transcr
                         "name": "comms_ack",
                         "arguments": {
                             "fork": {"name": "agy-cloud"},
-                            "messages": [{"seq": other.seq, "message_id": str(other.message_id)}],
+                            "messages": [other.reference.name],
                             "status": "not_answering",
                         },
                     },
@@ -713,7 +713,7 @@ async def test_comms_ack_and_answered_send_settle_cloud_delivery_without_transcr
                             "fork": {"name": "agy-cloud"},
                             "to": "sender",
                             "body": "got your second ping",
-                            "answers": [{"seq": second.seq, "message_id": str(second.message_id)}],
+                            "answers": [second.reference.name],
                         },
                     },
                 },
