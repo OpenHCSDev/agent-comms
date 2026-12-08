@@ -49,6 +49,7 @@ from agent_comms.cli_bridges.inbox_watch import InboxWatch, OpenWatch, WatchRout
 from agent_comms.cli_bridges.open_viewer import OpenObservation, OpenViewer
 from agent_comms.cli_verbs.declared_verb import DeclaredVerb
 from agent_comms.comms import Comms, client_wire, wire
+from agent_comms.registry.threads import ExternalThread
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.service_passes import ServicePassStore
 from agent_comms.errors import UnexposedToolError
@@ -263,7 +264,9 @@ class ConnectorWatchTool(ServedByConnector, MessagesArea, ThreadConnectorTool,
     )
 
     def apply(self, comms: Comms, caller: ThreadCaller) -> ToolResult:
-        return self.service.watch_url(caller.identity(comms).name)
+        name = caller.identity(comms).name
+        comms.registry.require_member(name, ExternalThread)
+        return self.service.watch_url(name)
 
 
 @dataclass(frozen=True, kw_only=True)
