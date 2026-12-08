@@ -534,10 +534,9 @@ class ServedCommsThreadBranchTool(ScreensArea, CoreRead[ThreadBranch], CommsThre
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ThreadBranch:
         owner = comms.registry.snapshot().require(self.thread)
-        runs = BackgroundRunStore.of(comms).for_thread(owner.incarnation)
         return ThreadBranch(
             background_runs=BackgroundRuns(
-                live=tuple(run for run in runs if run.state.still_running())),
+                live=BackgroundRunStore.of(comms).live_for_thread(owner.incarnation)),
             questions=AskedQuestions(comms).open_for(owner.incarnation),
         )
 

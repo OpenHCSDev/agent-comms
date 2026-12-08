@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, Self
 
 from agent_comms.bus_context import BusContext
 from agent_comms.coordination.errors import CommandFailure
@@ -46,11 +46,10 @@ from agent_comms.storage.locked_store import (
     DocumentChange,
     DocumentRetirement,
     LockedStore,
-    PatternFile,
-    RuntimeFile,
 )
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
 from agent_comms.task_attachments.owner_notices import BackgroundRunNotice
+from agent_comms.transport.branch_files import BackgroundRunFile, ToldBackgroundRunFile
 from agent_comms.transport.tool_result import ToolResult
 
 DEFAULT_SECONDS = 3600
@@ -127,6 +126,16 @@ class RunState(DeclaredFamily, LifecycleState, affix="State"):
     def claimed(self, teller: ProcessIdentity) -> RunState:
         """Only an ended run is owed a telling."""
         return self
+
+    def record_in(self, store: BackgroundRunStore, run_id: str) -> StoredRunRecord:
+        """Where a run in this state lives on disk."""
+        return store.record(run_id)
+
+    def commit_settle(
+        self, store: BackgroundRunStore, settled: BackgroundRun,
+    ) -> DocumentChange[StoredBackgroundRun, None]:
+        """Non-terminal transitions stay in the active record file."""
+        return DocumentChange.to(settled)
 
     @abstractmethod
     def forgotten(self, now: float, *, has_reader: bool, retention: float = RETENTION) -> bool:
@@ -215,6 +224,17 @@ class ToldState(Terminal, OutcomeState):
     """Its thread was told: the notice is on the bus."""
 
     told_at: float
+
+    def record_in(self, store: BackgroundRunStore, run_id: str) -> StoredRunRecord:
+        return store.told_record(run_id)
+
+    def commit_settle(
+        self, store: BackgroundRunStore, settled: BackgroundRun,
+    ) -> DocumentChange[StoredBackgroundRun, None]:
+        """Archive the settled record under told/ before retiring the active file so live
+        reads never scan terminal history and the run is never absent between the two."""
+        store.told_record(settled.run_id).replace(settled)
+        return DocumentRetirement(AbsentRun(), None)
 
     def forgotten(self, now: float, *, has_reader: bool, retention: float = RETENTION) -> bool:
         return not has_reader or now - self.told_at > retention
@@ -495,44 +515,31 @@ class BackgroundRunStarted(ToolResult):
 
 
 @dataclass(frozen=True, slots=True)
-class BackgroundRunRecord(
-    WakesThreadActivity, PatternFile, SingleFileStore, RuntimeFile,
-    LockedStore[StoredBackgroundRun], DependentStateTier,
+class StoredRunRecord(
+    SingleFileStore, LockedStore[StoredBackgroundRun], DependentStateTier, declared_name=None,
 ):
-    """One detached run's durable record: its own file and lock, so no two runs contend."""
+    """Shared per-run file operations for active and told background run records."""
 
-    filename: ClassVar[str] = "background_runs/{run_id}.json"
     record_type = StoredBackgroundRun
 
     @classmethod
-    def for_run(cls, root: Path | str, run_id: str) -> BackgroundRunRecord:
+    def for_run(cls, root: Path | str, run_id: str) -> Self:
         path = cls.path_in(root, run_id=run_id)
-        if path.parent != cls.directory_in(root) / "background_runs" or path.stem != run_id:
+        if path.parent != cls.watch_directory(root) or path.stem != run_id:
             raise ValueError(f"Invalid background run id: {run_id!r}")
         return cls(path)
 
     @classmethod
-    def all_in(cls, root: Path | str) -> tuple[BackgroundRunRecord, ...]:
+    def all_in(cls, root: Path | str) -> tuple[Self, ...]:
         return tuple(cls(path) for path in sorted(cls.matching_in(cls.directory_in(root))))
 
     def empty(self) -> StoredBackgroundRun:
         return AbsentRun()
 
-    def settle(self, state: RunState) -> None:
-        current = self.read()
-        if current.settled(state) is current:
-            return
-        self.update(lambda stored: DocumentChange.to(stored.settled(state)))
-
-    def claim(self, teller: ProcessIdentity) -> tuple[BackgroundRun, ...]:
-        if not self.read().claimable(teller):
-            return ()
-        return self.update(lambda stored: stored.claimed(teller))
-
     def forget(
         self, now: float, snapshot: RegistryProvenance, *, retention: float = RETENTION,
     ) -> bool:
-        if not self.read().forgotten(now, snapshot, retention=retention):
+        if not self.read_shared().forgotten(now, snapshot, retention=retention):
             return False
         files = self.update(lambda latest: latest.retired(now, snapshot, retention=retention))
         for path in files:
@@ -541,13 +548,31 @@ class BackgroundRunRecord(
 
 
 @dataclass(frozen=True, slots=True)
+class BackgroundRunRecord(WakesThreadActivity, BackgroundRunFile, StoredRunRecord):
+    """One active (non-terminal) detached run's durable record: its own file and lock, so no
+    two runs contend and live branch reads never scan told history."""
+
+    def claim(self, teller: ProcessIdentity) -> tuple[BackgroundRun, ...]:
+        if not self.read_shared().claimable(teller):
+            return ()
+        return self.update(lambda stored: stored.claimed(teller))
+
+
+@dataclass(frozen=True, slots=True)
+class ToldBackgroundRunRecord(ToldBackgroundRunFile, StoredRunRecord):
+    """One settled (told) detached run's record, retained for background_status."""
+
+
+@dataclass(frozen=True, slots=True)
 class BackgroundRunStore:
-    """The detached runs on one bus, each in its own BackgroundRunRecord, and the watcher
+    """The detached runs on one bus, each in its own record, and the watcher
     that settles them and tells their threads."""
 
     comms: BusContext
     watching: ClassVar[set[str]] = set()
     watching_lock: ClassVar[threading.Lock] = threading.Lock()
+    _last_told_sweep: ClassVar[dict[Path, float]] = {}
+    told_sweep_seconds: ClassVar[float] = 300.0
 
     @classmethod
     def of(cls, comms: BusContext) -> BackgroundRunStore:
@@ -564,16 +589,45 @@ class BackgroundRunStore:
     def record(self, run_id: str) -> BackgroundRunRecord:
         return BackgroundRunRecord.for_run(self.root, run_id)
 
-    def records(self) -> tuple[BackgroundRunRecord, ...]:
+    def told_record(self, run_id: str) -> ToldBackgroundRunRecord:
+        return ToldBackgroundRunRecord.for_run(self.root, run_id)
+
+    def active_records(self) -> tuple[BackgroundRunRecord, ...]:
         return BackgroundRunRecord.all_in(self.root)
+
+    def told_records(self) -> tuple[ToldBackgroundRunRecord, ...]:
+        return ToldBackgroundRunRecord.all_in(self.root)
+
+    def records(self) -> tuple[StoredRunRecord, ...]:
+        return (*self.active_records(), *self.told_records())
+
+    def run(self, run_id: str) -> StoredBackgroundRun:
+        """Read one run from active records first, falling back to told records."""
+        active = self.record(run_id).read_shared()
+        return active if active.present() else self.told_record(run_id).read_shared()
+
+    def active_runs(self) -> tuple[BackgroundRun, ...]:
+        found = [
+            run for record in self.active_records()
+            for run in record.read_shared().present()
+        ]
+        found.sort(key=lambda run: (run.started_at, run.run_id))
+        return tuple(found)
 
     def runs(self) -> tuple[BackgroundRun, ...]:
         found = [
             run for record in self.records()
-            for run in record.read().present()
+            for run in record.read_shared().present()
         ]
         found.sort(key=lambda run: (run.started_at, run.run_id))
         return tuple(found)
+
+    def live_for_thread(self, thread: ThreadIncarnation) -> tuple[BackgroundRun, ...]:
+        """Only running runs for `thread`, reading exclusively the active directory."""
+        return tuple(
+            run for run in self.active_runs()
+            if run.thread == thread and run.state.still_running()
+        )
 
     def for_thread(self, thread: ThreadIncarnation) -> tuple[BackgroundRun, ...]:
         return tuple(run for run in self.runs() if run.thread == thread)
@@ -601,13 +655,13 @@ class BackgroundRunStore:
         and is watched if it is still running. Settled runs are never rewritten."""
         with self.watching_lock:
             watched_here = frozenset(self.watching)
-        for record in self.records():
-            for run in record.read().present():
+        for record in self.active_records():
+            for run in record.read_shared().present():
                 if run.run_id in watched_here:
                     continue
                 found = run.state.recovered(run)
                 if found is not run.state:
-                    record.settle(found)
+                    self.settle(run.run_id, found)
                 found.watched(self, run)
         self.tell()
 
@@ -632,25 +686,55 @@ class BackgroundRunStore:
     def settle(self, run_id: str, state: RunState) -> None:
         """A run takes a state only its own state allows next, so two watchers of one run
         cannot disagree about how it ended and a told run stays told."""
-        self.record(run_id).settle(state)
+        record = self.record(run_id)
+        current = record.read_shared()
+        if current.settled(state) is current:
+            return
 
-    def tell(self) -> None:
-        """Tell each thread about its ended runs. Told runs past retention, and ended runs
-        whose thread no longer exists, are forgotten first, so a later thread of the same
-        name is never told. A run is told only once its notice is on the bus: a delivery
-        that raises leaves it, and every run claimed after it, untold, and the error reaches
-        whoever touched the store."""
-        now = time.time()
-        snapshot = self.comms.registry.snapshot()
-        retention = (
+        def apply(stored: StoredBackgroundRun) -> DocumentChange[StoredBackgroundRun, None]:
+            next_stored = stored.settled(state)
+            if next_stored is stored:
+                return DocumentChange(stored, None)
+            return state.commit_settle(self, next_stored.require_present())
+
+        record.update(apply)
+
+    def _retention_seconds(self) -> float:
+        return (
             AgentSettingsAccess.active()
             .at(self.root)
             .execution_for()
             .resolved_background_run_retention_seconds()
         )
+
+    def forget_told(
+        self,
+        now: float | None = None,
+        snapshot: RegistryProvenance | None = None,
+        *,
+        retention: float | None = None,
+    ) -> None:
+        """Drop told runs past retention or whose thread no longer exists."""
+        at = time.time() if now is None else now
+        registry = self.comms.registry.snapshot() if snapshot is None else snapshot
+        keep = self._retention_seconds() if retention is None else retention
+        for record in self.told_records():
+            record.forget(at, registry, retention=keep)
+        with self.watching_lock:
+            self._last_told_sweep[self.root] = at
+
+    def tell(self) -> None:
+        """Tell each thread about its ended runs. Active runs whose thread no longer exists
+        are forgotten first, so a later thread of the same name is never told; told runs past
+        retention are swept periodically and on background_status. A run is told only once its
+        notice is on the bus: a delivery that raises leaves it, and every run claimed after it,
+        untold, and the error reaches whoever touched the store."""
+        now = time.time()
+        snapshot = self.comms.registry.snapshot()
+        retention = self._retention_seconds()
         teller = ProcessIdentity.current()
         telling: list[BackgroundRun] = []
-        for record in self.records():
+        for record in self.active_records():
             if record.forget(now, snapshot, retention=retention):
                 continue
             telling.extend(record.claim(teller))
@@ -664,3 +748,7 @@ class BackgroundRunStore:
         finally:
             for run in telling:
                 self.settle(run.run_id, run.state.undelivered())
+        with self.watching_lock:
+            due = now - self._last_told_sweep.get(self.root, 0.0) >= self.told_sweep_seconds
+        if due:
+            self.forget_told(now, snapshot, retention=retention)

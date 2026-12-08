@@ -1046,13 +1046,10 @@ class ObservationService(ObservationHost, MroDispatch):
             self.accept(request)
 
     async def watch(self) -> None:
-        paths = {
-            path
-            for group in WireRevision.source_paths(self.comms.views).values()
-            for path in group
-        }
-        paths.update(NotificationAssignment.wake_paths(self.comms.root))
-        sources = tuple(FileSource(path) for path in paths)
+        sources = tuple(dict.fromkeys((
+            *WireRevision.watch_sources(self.comms.views),
+            *(FileSource(path) for path in NotificationAssignment.wake_paths(self.comms.root)),
+        )))
         async with aclosing(self.comms.bus.bus.watch(*sources)) as changes:
             async for _ in changes:
                 self.observe_again()

@@ -83,7 +83,7 @@ def notices(comms: Comms) -> tuple[str, ...]:
 
 
 def stored(comms: Comms, run_id: str) -> BackgroundRun:
-    return store_of(comms).record(run_id).read().require_present()
+    return store_of(comms).run(run_id).require_present()
 
 
 def told(comms: Comms, run_id: str) -> ToldState:
@@ -95,7 +95,8 @@ def told(comms: Comms, run_id: str) -> ToldState:
 
 def left_by_dead_bridge[R: BackgroundRun](comms: Comms, run: R) -> R:
     """A run recorded by a bridge that then died: in the store, with no watcher here."""
-    store_of(comms).record(run.run_id).replace(run)
+    store = store_of(comms)
+    run.state.record_in(store, run.run_id).replace(run)
     return run
 
 
@@ -345,7 +346,7 @@ def test_touching_settled_runs_does_not_rewrite_their_records(wired: Comms) -> N
         for _ in range(8)
     )
     before = {
-        run.run_id: FileRevision.capture(store_of(wired).record(run.run_id).path)
+        run.run_id: FileRevision.capture(run.state.record_in(store_of(wired), run.run_id).path)
         for run in runs
     }
 
@@ -353,7 +354,7 @@ def test_touching_settled_runs_does_not_rewrite_their_records(wired: Comms) -> N
         assert len(status(wired).runs) == 8
 
     after = {
-        run.run_id: FileRevision.capture(store_of(wired).record(run.run_id).path)
+        run.run_id: FileRevision.capture(run.state.record_in(store_of(wired), run.run_id).path)
         for run in runs
     }
     assert after == before

@@ -63,6 +63,10 @@ class ExternalTranscriptsView(RevisionView):
     """CLI drafts and finished items, independently of coordination status."""
 
 
+class ThreadBranchView(RevisionView):
+    """A thread's live background runs and open questions."""
+
+
 class NotificationsView(NotificationEvidenceView, ActivityView):
     """Whole-window changes; activity is attributed to its message participants."""
 

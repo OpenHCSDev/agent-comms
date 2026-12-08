@@ -33,11 +33,10 @@ from agent_comms.storage.locked_store import (
     DocumentChange,
     DocumentRetirement,
     LockedStore,
-    PatternFile,
-    RuntimeFile,
 )
 from agent_comms.storage.native_changes import ChangedSources, FileSource
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
+from agent_comms.transport.branch_files import AskedQuestionFile
 from agent_comms_hooks import ToolRefusedError
 
 
@@ -147,18 +146,17 @@ class AskedQuestion(PresentMember, StoredQuestion):
 
 @dataclass(frozen=True, slots=True)
 class AskedQuestionRecord(
-    WakesThreadActivity, PatternFile, SingleFileStore, RuntimeFile,
+    WakesThreadActivity, AskedQuestionFile, SingleFileStore,
     LockedStore[StoredQuestion], DependentStateTier,
 ):
     """One question's record: its own file and lock, so no two questions contend."""
 
-    filename: ClassVar[str] = "questions/{question_id}.json"
     record_type = StoredQuestion
 
     @classmethod
     def for_question(cls, root: Path | str, question_id: QuestionId) -> AskedQuestionRecord:
         path = cls.path_in(root, question_id=question_id)
-        if path.parent != cls.directory_in(root) / "questions" or path.stem != question_id:
+        if path.parent != cls.watch_directory(root) or path.stem != question_id:
             raise ToolRefusedError(f"No such question: {question_id!r}")
         return cls(path)
 
@@ -190,7 +188,7 @@ class AskedQuestions:
 
     def asked(self) -> tuple[AskedQuestion, ...]:
         found = [asked for record in AskedQuestionRecord.all_in(self.root)
-                 for asked in record.read().present()]
+                 for asked in record.read_shared().present()]
         found.sort(key=lambda asked: (asked.asked_at, asked.question_id))
         return tuple(found)
 
@@ -223,7 +221,7 @@ class AskedQuestions:
     def answer(self, question_id: QuestionId, answer: Answer) -> None:
         """The person's answer. The first one wins; any later one is refused."""
         record = self.record(question_id)
-        if not record.read().present():
+        if not record.read_shared().present():
             raise QuestionSettledError("This question was already answered or withdrawn.")
         record.update(lambda stored: DocumentChange.to(stored.settled(
             next(asked.state for asked in stored.present()).answered(answer, time.time()))))

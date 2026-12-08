@@ -840,6 +840,11 @@ class PatternFile(RootFile):
         return Path(cls.filename.format_map(defaultdict(lambda: "*")))
 
     @classmethod
+    def watch_directory(cls, root: Path | str) -> Path:
+        """The directory holding every file matching this pattern."""
+        return cls.directory_in(root) / cls.pattern().parent
+
+    @classmethod
     def matching_in(cls, root: Path) -> frozenset[Path]:
         """The declared files themselves, without their locks."""
         return frozenset(path for path in root.glob(str(cls.pattern())) if path.is_file())

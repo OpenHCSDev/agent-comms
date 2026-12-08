@@ -53,11 +53,13 @@ from agent_comms.messaging.revision_views import (
     StoresView,
     TeamBoardView,
     TeamFramesView,
+    ThreadBranchView,
 )
 from agent_comms.nominal.field_codec import (
     Differs,
     FieldCodec,
     WatchPaths,
+    WatchSource,
     WatchViews,
     WireExclude,
     WireInline,
@@ -78,9 +80,11 @@ from agent_comms.registry.thread_status import ActiveThreadPresence, ThreadStatu
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.file_observation import FileRevision
 from agent_comms.storage.locked_store import GoalWakeFile
+from agent_comms.storage.native_changes import ChangeSource, DirectorySource, FileSource
 from agent_comms.storage.storage_room import RoomLedger
 from agent_comms.team.team_frame_file import TeamBoardFile
 from agent_comms.thread_views import ThreadView
+from agent_comms.transport.branch_files import AskedQuestionFile, BackgroundRunFile
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.unread import (
     ExactUnread,
@@ -407,7 +411,11 @@ class CoordinationSnapshot:
 
 
 def revision_source(paths: Callable[..., tuple[Path, ...]], *views: type[RevisionView]):
-    return WatchPaths(paths), WatchViews(views)
+    return WatchPaths(paths), WatchSource(FileSource), WatchViews(views)
+
+
+def revision_directory(paths: Callable[..., tuple[Path, ...]], *views: type[RevisionView]):
+    return WatchPaths(paths), WatchSource(DirectorySource), WatchViews(views)
 
 
 class ReadState(RevisionChanges):
@@ -541,6 +549,22 @@ class WireRevision(ReadState, ToolResult):
             RetainedTeamFramesView,
         ),
     ] = ()
+    background_runs: Annotated[
+        tuple[FileRevision, ...],
+        *revision_directory(
+            lambda views: BackgroundRunFile.source_paths(views.root),
+            StatusSourceView,
+            ThreadBranchView,
+        ),
+    ] = ()
+    questions: Annotated[
+        tuple[FileRevision, ...],
+        *revision_directory(
+            lambda views: AskedQuestionFile.source_paths(views.root),
+            StatusSourceView,
+            ThreadBranchView,
+        ),
+    ] = ()
 
     @classmethod
     def empty(cls) -> WireRevision:
@@ -561,6 +585,16 @@ class WireRevision(ReadState, ToolResult):
             for plan in FieldCodec.field_plans(cls)
             for source in WatchPaths.single(plan.annotation)
         }
+
+    @classmethod
+    def watch_sources[Source](cls, views: Source) -> tuple[ChangeSource, ...]:
+        """Native change sources declared by the revision fields (files or directories)."""
+        return tuple(dict.fromkeys(
+            plan.setting(WatchSource, FileSource)(path)
+            for plan in FieldCodec.field_plans(cls)
+            for source in WatchPaths.single(plan.annotation)
+            for path in source.value(views)
+        ))
 
     def selection_reusable_from(self, earlier: WireRevision) -> bool:
         return ((self.registry, self.catalog, self.history) ==
