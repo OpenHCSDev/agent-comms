@@ -103,7 +103,8 @@ class ChannelRowModel:
     pinned: bool
     active_agents: int
     registered_agents: int
-    tags: tuple[str, ...]
+    tag_phrase: str
+    """How the row names the tags behind the channel, from the channel's own class."""
     unread: UnreadPresentation
     working_agents: int
     members: tuple[str, ...]
@@ -126,15 +127,12 @@ class ChannelRowModel:
     def summary(self) -> str:
         """In-turn / online / total counts, followed by the channel's tags."""
         return (f"{self.working_agents}/{self.active_agents}/{self.registered_agents} agents"
-                f" · tags: {self.tag_list()}")
+                f"{self.tag_phrase}")
 
     def tooltip(self) -> str:
         """The same facts in full words, for a reader who stopped to hover."""
         return (f"{self.working_agents} in turn / {self.active_agents} online"
-                f" / {self.registered_agents} total · tags: {self.tag_list()}")
-
-    def tag_list(self) -> str:
-        return ", ".join(self.tags) or "all"
+                f" / {self.registered_agents} total{self.tag_phrase}")
 
     @classmethod
     def of(cls, view, snapshot: CoordinationSnapshot, working: frozenset[str]) -> ChannelRowModel:
@@ -144,7 +142,7 @@ class ChannelRowModel:
             channel.pinned,
             view.active_agents,
             view.registered_agents,
-            tuple(sorted(channel.tags)),
+            channel.tag_phrase(),
             UnreadPresentation.for_channel(snapshot, channel.name),
             sum(name in working for name in view.members),
             channel.drawn_members((name for name in view.members if name in snapshot.threads),
