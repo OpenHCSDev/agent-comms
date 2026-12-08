@@ -197,6 +197,30 @@ class MalformedRecord(ValueError):  # noqa: N818 - names the refused data
     def nested_unknown(self, owner: DecoderPlan, prefix: tuple[str, ...]) -> tuple[UnknownField, ...]:
         return ()
 
+    def innermost_refusal(self) -> MalformedRecord:
+        """Walk chained ``MalformedRecord`` causes to the innermost refusal."""
+        return _INNERMOST_MALFORMED.resolve(self, self.__cause__)
+
+
+class _InnermostMalformed(MroDispatch):
+    """MRO unwrapper walking chained ``MalformedRecord`` causes."""
+
+    def resolve(self, current: MalformedRecord, cause: object) -> MalformedRecord:
+        return self.handler_for(type(cause))(self, current, cause)
+
+    @handles(MalformedRecord)
+    def _malformed(self, current: MalformedRecord, cause: MalformedRecord) -> MalformedRecord:
+        del current
+        return cause.innermost_refusal()
+
+    @handles(object)
+    def _stop(self, current: MalformedRecord, cause: object) -> MalformedRecord:
+        del cause
+        return current
+
+
+_INNERMOST_MALFORMED = _InnermostMalformed()
+
 
 def boundary_decoder[D: Callable[..., object]](decoder: D) -> D:
     """Declares a decoder that meets absence from outside, so its None spellings are not debt."""
@@ -1975,6 +1999,7 @@ class DeclaredError(DeclaredWireType):
     as itself: its class is found by name among declared errors, and it is rebuilt from
     that declared form, never from its args."""
 
+    wire_type: ClassVar[object] = tuple[str]
     declared_errors: ClassVar[dict[str, type[DeclaredError]]] = {}
 
     def __init_subclass__(cls, **kwargs: object) -> None:

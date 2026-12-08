@@ -11,7 +11,7 @@ from typing import ClassVar
 
 from pydantic import Field, JsonValue
 
-from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorFrame, ClaudeToolDraft
+from agent_comms.cli_bridges.claude_protocol import ClaudeMonitorFrame, ClaudeToolDraft, TimedWords
 from agent_comms.cli_bridges.cli_protocol import HistoryBoundaryRecord, HistoryRecord, TaggedWire
 from agent_comms.cli_bridges.runtime_updates import (
     ActiveItem,
@@ -171,6 +171,19 @@ class AntigravityRecord(TaggedWire, HistoryRecord, affix=""):
         """Step index and timestamp when this record marks a compaction boundary."""
         return ()
 
+    def subagent_disk_finished(self) -> bool | None:
+        """Whether this record ends a subagent turn on disk; ``None`` means keep scanning."""
+        return None
+
+    def subagent_final_answer(self, fallback_timestamp: float) -> tuple[bool, TimedWords | None]:
+        """Whether this record stops the reverse answer scan and its final reply, if any."""
+        del fallback_timestamp
+        return False, None
+
+    def parent_signal_text(self) -> str | None:
+        """Step or system text scanned for parent background-task and subagent signals."""
+        return None
+
 
 class UserInputRecord(AntigravityRecord, declared_name="USER_INPUT"):
     """Explicit user turn starting a new conversation exchange."""
@@ -212,6 +225,14 @@ class PlannerResponseRecord(AntigravityRecord, declared_name="PLANNER_RESPONSE")
     cache_read_tokens: int = 0
     output_tokens: int = 0
     tool_calls: list[AntigravityToolCallWire] = Field(default_factory=list)
+
+    def subagent_disk_finished(self) -> bool:
+        return self.status == "DONE" and not self.tool_calls
+
+    def subagent_final_answer(self, fallback_timestamp: float) -> tuple[bool, TimedWords | None]:
+        if not self.tool_calls and (text := self.content.strip()):
+            return True, TimedWords(text, self.timestamp or fallback_timestamp)
+        return True, None
 
     def updates(self, session: AntigravitySession) -> tuple[RuntimeUpdate, ...]:
         emitted: list[RuntimeUpdate] = list(
@@ -269,10 +290,21 @@ class PlannerResponseRecord(AntigravityRecord, declared_name="PLANNER_RESPONSE")
 _BACKGROUND_TASK_MARKER = "Tool is running as a background task with task id:"
 
 
-class GenericStepRecord(AntigravityRecord, declared_name="GENERIC"):
-    """Tool execution update (`RUNNING`, `DONE`, or `ERROR`)."""
+class StepContentRecord(AntigravityRecord, declared_name=None):
+    """Antigravity record carrying step or system output scanned for child signals."""
 
     content: str = ""
+
+    def subagent_disk_finished(self) -> bool:
+        return False
+
+    def parent_signal_text(self) -> str:
+        return self.content
+
+
+class GenericStepRecord(StepContentRecord, declared_name="GENERIC"):
+    """Tool execution update (`RUNNING`, `DONE`, or `ERROR`)."""
+
     error: str = ""
 
     def updates(self, session: AntigravitySession) -> tuple[RuntimeUpdate, ...]:
@@ -378,10 +410,8 @@ def _monitor_observations(
     return (TurnStarted(turn_id), *observations) if open_turn else observations
 
 
-class SystemMessageRecord(AntigravityRecord, declared_name="SYSTEM_MESSAGE"):
+class SystemMessageRecord(StepContentRecord, declared_name="SYSTEM_MESSAGE"):
     """Internal system message injected by Antigravity, including background-task wake outputs."""
-
-    content: str = ""
 
     def updates(self, session: AntigravitySession) -> tuple[RuntimeUpdate, ...]:
         return _monitor_observations(self, self.content, session, open_turn=True)

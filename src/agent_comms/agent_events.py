@@ -164,14 +164,37 @@ class ToolStart(ToolEvent):
         if self.args is not None:
             start_update.raw_input = self.args
 
+    def record_tool_observation(
+        self,
+        tool_titles: dict[str, str],
+        observe: Callable[[str, str, str], None],
+    ) -> None:
+        del observe
+        tool_titles[str(self.id)] = self.title or self.name
+
+
+class ToolOutputObservation:
+    """Capability for tool events that carry observable output for an activity observer."""
+
+    id: ToolCallId
+    name: str
+    output: str
+
+    def record_tool_observation(
+        self,
+        tool_titles: dict[str, str],
+        observe: Callable[[str, str, str], None],
+    ) -> None:
+        observe(self.name, tool_titles.get(str(self.id), self.name), self.output)
+
 
 @dataclass(frozen=True)
-class ToolProgress(ToolEvent):
+class ToolProgress(ToolOutputObservation, ToolEvent):
     output: str = ""
 
 
 @dataclass(frozen=True)
-class ToolEnd(ToolEvent):
+class ToolEnd(ToolOutputObservation, ToolEvent):
     ok: bool
     output: str = ""
     diff: ToolDiff | NoToolDiff = NoToolDiff()

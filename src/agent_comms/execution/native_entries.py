@@ -156,9 +156,6 @@ class RecordedEntry(TranscriptEventsEntry, PiPayload):
     def source_coordinates(self):
         return self
 
-    @abstractmethod
-    def events(self, context: TranscriptProjection) -> list[TranscriptEvent]: ...
-
     def project_messages(self, context: TranscriptProjection, timestamps: Iterable[float]) -> list[TranscriptEvent]:
         """The record's events in order. They share its position, so each carries its ordinal:
         a Pi reply's two thinking parts around a tool call are two occurrences, not one."""

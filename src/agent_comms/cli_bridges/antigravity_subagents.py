@@ -30,9 +30,6 @@ from urllib.parse import unquote, urlparse
 from agent_comms.cli_bridges.antigravity_protocol import (
     AntigravityRecord,
     AntigravitySession,
-    GenericStepRecord,
-    PlannerResponseRecord,
-    SystemMessageRecord,
 )
 from agent_comms.cli_bridges.antigravity_transcript import (
     AntigravityJsonLines,
@@ -42,7 +39,6 @@ from agent_comms.cli_bridges.antigravity_transcript import (
 )
 from agent_comms.cli_bridges.claude_protocol import TimedWords
 from agent_comms.cli_bridges.claude_subagents import SubagentOutput
-from agent_comms.cli_bridges.runtime_updates import FinishedTurn
 from agent_comms.comms import Comms
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.transcript_sources import ExternalTranscript
@@ -324,10 +320,8 @@ class FollowedAntigravitySubagent(AntigravityJsonLines):
             for offset, raw in self.reverse_lines(stream, stream.seek(0, 2)):
                 with suppress(ValueError, KeyError):
                     record = self.decode_line(raw, offset)
-                    if isinstance(record, PlannerResponseRecord):
-                        return record.status == "DONE" and not record.tool_calls
-                    if isinstance(record, (GenericStepRecord, SystemMessageRecord)):
-                        return False
+                    if (done := record.subagent_disk_finished()) is not None:
+                        return done
         return False
 
     def _final_answer(self) -> TimedWords | None:
@@ -338,10 +332,9 @@ class FollowedAntigravitySubagent(AntigravityJsonLines):
             for offset, raw in self.reverse_lines(stream, stream.seek(0, 2)):
                 with suppress(ValueError, KeyError):
                     record = self.decode_line(raw, offset)
-                    if isinstance(record, PlannerResponseRecord):
-                        if not record.tool_calls and record.content.strip():
-                            return TimedWords(record.content.strip(), record.timestamp or time.time())
-                        return None
+                    stops, answer = record.subagent_final_answer(time.time())
+                    if stops:
+                        return answer
         return None
 
     async def _renew_if_due(self, size: int) -> None:
@@ -392,8 +385,7 @@ class FollowedAntigravitySubagent(AntigravityJsonLines):
                     for record in records:
                         for update in self.record_updates(record, session, record.position, b""):
                             await self.comms.bus.when_open(partial(update.publish, output))
-                            if isinstance(update, FinishedTurn):
-                                finished = True
+                            finished = finished or update.finishes_turn
                     for update in session.phase.window_ended(session):
                         await self.comms.bus.when_open(partial(update.publish, output))
                     if finished or self.stop_event.is_set():
@@ -548,8 +540,8 @@ class AntigravityActivityObserver(RecentAntigravityWindow):
             for offset, raw in self.complete_lines(stream, offset_start, end):
                 with suppress(ValueError, KeyError):
                     record = self.decode_line(raw, offset)
-                    if isinstance(record, (GenericStepRecord, SystemMessageRecord)):
-                        collected.append((record, record.content))
+                    if (text := record.parent_signal_text()) is not None:
+                        collected.append((record, text))
             return stream.tell(), collected
 
     def _reconcile_initial(self, records: list[tuple[AntigravityRecord, str]]) -> None:

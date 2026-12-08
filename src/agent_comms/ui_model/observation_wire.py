@@ -275,8 +275,7 @@ class PeerRecordUnreadable(MalformedRecord):
     def reading(cls, cause: MalformedRecord) -> PeerRecordUnreadable:
         """One problem names the skew; every row of a sidebar has the same one. A union raises
         its refusal from the one of the member the record names, which says what was not read."""
-        while isinstance(cause.__cause__, MalformedRecord):
-            cause = cause.__cause__
+        cause = cause.innermost_refusal()
         first, _, _ = str(cause).partition("\n")
         return cls("This app and the bus it connects to were built from different versions: "
                    f"update the older one. First record not read: {first}")

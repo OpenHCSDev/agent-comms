@@ -24,6 +24,7 @@ from typing import ClassVar
 
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_bound import LastTurns
+from agent_comms.execution.turn_item import NativeTurnId
 from agent_comms.execution.watch_passes import ConnectorWatch, JoinedWatch
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.registry.registry_document import RegistrySnapshot
@@ -66,7 +67,7 @@ class ShadowCursor:
     target: str
     watcher_created: float
     target_created: float
-    last_turn_id: str = ""
+    last_turn_id: NativeTurnId | None = None
     last_turn_event_count: int = 0
     last_tool_count: int = 0
     last_bus_seq: int = 0
@@ -107,7 +108,7 @@ class ShadowCursorStore(
 class TargetObservation:
     """Current snapshot of a shadowed target's turn, tool calls, activity, and sent replies."""
 
-    turn_id: str
+    turn_id: NativeTurnId | None
     event_count: int
     tool_count: int
     has_new_assistant: bool
@@ -137,7 +138,7 @@ def observe_target(
     """Read target's latest turn digest, activity state, and newly sent bus messages."""
     source = target.runtime.history_source(comms.root, target.incarnation)
     turns = source.turns(LastTurns(count=1))
-    turn_id = ""
+    turn_id: NativeTurnId | None = None
     event_count = 0
     tool_count = 0
     has_new_assistant = False
@@ -145,7 +146,7 @@ def observe_target(
 
     if turns:
         latest = turns[0]
-        turn_id = str(latest.turn_id)
+        turn_id = latest.turn_id
         event_count = len(latest.events)
         calls = latest.activity_calls
         tool_count = len(calls)

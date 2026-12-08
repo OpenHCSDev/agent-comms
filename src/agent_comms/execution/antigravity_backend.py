@@ -403,15 +403,9 @@ class AntigravityAcpBackend(
                                 break
                             for frame in batch:
                                 for event in frame.apply(state, self._remember_applied):
-                                    if isinstance(event, events.ToolStart):
-                                        tool_titles[str(event.id)] = event.title or event.name
-                                    elif observer is not None and isinstance(
-                                        event, (events.ToolProgress, events.ToolEnd)
-                                    ):
-                                        observer.observe_tool_output(
-                                            event.name,
-                                            tool_titles.get(str(event.id), event.name),
-                                            event.output,
+                                    if observer is not None:
+                                        event.record_tool_observation(
+                                            tool_titles, observer.observe_tool_output
                                         )
                                     yield event
                                 if state.phase != last_phase:

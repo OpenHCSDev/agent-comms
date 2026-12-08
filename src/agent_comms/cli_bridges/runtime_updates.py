@@ -396,6 +396,8 @@ class LiveReadingPhase(ReadingPhase):
 class RuntimeUpdate(ABC):
     """One change a runtime reports about its thread."""
 
+    finishes_turn: ClassVar[bool] = False
+
     def trail_events(self) -> tuple[object, ...]:
         return ()
 
@@ -699,6 +701,8 @@ class AppendDraftItem(TurnItem, DraftUpdate):
 
 @dataclass(frozen=True)
 class FinishedTurn(TurnEnded):
+    finishes_turn: ClassVar[bool] = True
+
     turn_id: NativeTurnId
 
     def retire(self, output: ThreadOutput) -> None:

@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import ClassVar, cast
 
 import zmq
+from metaclass_registry.mro_dispatch import MroDispatch, handles
 from pydantic import JsonValue
 from zmqruntime import (
     ControlMessageType,
@@ -399,6 +400,27 @@ class CommsZMQServer(ZMQServer):
         del message
 
 
+class _ControlRequestSender(MroDispatch):
+    """MRO boundary check for ``CommsZMQClient.send_data``."""
+
+    def send(self, client: CommsZMQClient, data: object) -> dict[str, object]:
+        return self.handler_for(type(data))(self, client, data)
+
+    @handles(CommsZmqRequest)
+    def _request(self, client: CommsZMQClient, data: CommsZmqRequest) -> dict[str, object]:
+        return client.send_control_request(data)
+
+    @handles(object)
+    def _other(self, client: CommsZMQClient, data: object) -> dict[str, object]:
+        del client
+        raise TypeError(
+            f"CommsZMQClient.send_data expects CommsZmqRequest, got {type(data).__name__}"
+        )
+
+
+_CONTROL_REQUEST_SENDER = _ControlRequestSender()
+
+
 class CommsZMQClient(ZMQClient, CoreAccess):
     """Unified ``zmqruntime.ZMQClient`` + ``CoreAccess`` client for external CLIs and UIs."""
 
@@ -444,11 +466,7 @@ class CommsZMQClient(ZMQClient, CoreAccess):
         return SubprocessEndpointProcess(proc)
 
     def send_data(self, data: object) -> dict[str, object]:
-        if isinstance(data, CommsZmqRequest):
-            return self.send_control_request(data)
-        raise TypeError(
-            f"CommsZMQClient.send_data expects CommsZmqRequest, got {type(data).__name__}"
-        )
+        return _CONTROL_REQUEST_SENDER.send(self, data)
 
     def send_control_request(
         self,

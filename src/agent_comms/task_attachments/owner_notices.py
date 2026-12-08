@@ -17,6 +17,7 @@ from agent_comms.bus_contracts import BusMessaging
 from agent_comms.context_segments.wake import MessageDelivery
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.turn_context import ContextSegment
+from agent_comms.execution.turn_item import NativeTurnId
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.channel_targets import CommandTarget, CommsTag, NamedTarget, ThreadTarget
 from agent_comms.messaging.messages import (
@@ -111,7 +112,7 @@ class ShadowWakeNotice(OwnerNotice, declared_name="shadow_wake"):
     silent; to steer or escalate, the watcher calls ``comms_send`` explicitly."""
 
     target: str
-    turn_id: str = ""
+    turn_id: NativeTurnId | None = None
     trigger: str = ""
     skill_redealt: bool = False
 

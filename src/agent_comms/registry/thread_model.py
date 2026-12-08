@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
+from metaclass_registry.mro_dispatch import MroDispatch, handles
 from pydantic import JsonValue
 from python_introspect.choices import AnnotationChoices
 
@@ -434,6 +435,26 @@ class UndeclaredModel(UnselectedModel, ThreadModel):
         return self
 
 
+class _AcceptsThreadModel(MroDispatch):
+    """MRO membership check admitting any runtime-discovered ``ThreadModel``."""
+
+    def admits(self, value: object) -> bool:
+        return self.handler_for(type(value))(self, value)
+
+    @handles(ThreadModel)
+    def _model(self, value: ThreadModel) -> bool:
+        del value
+        return True
+
+    @handles(object)
+    def _other(self, value: object) -> bool:
+        del value
+        return False
+
+
+_ACCEPTS_THREAD_MODEL = _AcceptsThreadModel()
+
+
 class _ThreadModelChoiceSequence(Sequence[object]):
     """Declared model choices that still admit any valid runtime-discovered ``ThreadModel``."""
 
@@ -443,7 +464,7 @@ class _ThreadModelChoiceSequence(Sequence[object]):
         self._items = items
 
     def __contains__(self, value: object) -> bool:
-        return isinstance(value, ThreadModel)
+        return _ACCEPTS_THREAD_MODEL.admits(value)
 
     def __getitem__(self, index):
         return self._items[index]

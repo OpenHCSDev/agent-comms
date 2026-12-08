@@ -28,10 +28,10 @@ from agent_comms.acp_extension import (
     TranscriptSnapshotUpdate,
 )
 from agent_comms.bus_context import BusContext
-from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from agent_comms.coordination.errors import (
     CoordinationReadUnavailable,
     DeferredRead,
+    ObserverRefusal,
     ReloadRequired,
     StaleRevision,
 )
@@ -173,7 +173,7 @@ class ObserverUnattached(RuntimeError, DeclaredError):  # noqa: N818 - nominal r
 
 
 @final
-class UnencodableReply(TypeError, DeclaredError):  # noqa: N818 - nominal reply state
+class UnencodableReply(TypeError, DeclaredError, ObserverRefusal):  # noqa: N818 - nominal reply state
     """A read's answer does not fit the type it declares, so it cannot cross to the UI.
 
     It is that read's failure, raised to the caller that asked it with the read and the
@@ -321,7 +321,7 @@ class AwaitedRead(TaggedRecordMember, ObservationRequest, declared_name=None):
     request_id: int = field(default=0, kw_only=True)
 
     refusal_errors: ClassVar[tuple[type[Exception], ...]] = (
-        *CLI_FAILURES, DeferredRead, UnencodableReply,
+        ValueError, OSError, ObserverRefusal,
     )
     """What the asker is answered with; anything else is a defect and ends the observer. The
     same failures a command reports instead of crashing, so no read keeps a list of its own."""
