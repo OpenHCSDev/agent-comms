@@ -440,7 +440,7 @@ class TeamHeartbeat(
             now = time.time()
             snapshot = comms.registry.snapshot()
             actions = TeamHistory.of(comms, snapshot, self.actors(snapshot))
-            duty = self.duty(comms.registry, comms.goals)
+            duty = self.duty(comms.registry, comms.goals, snapshot=snapshot)
             publication_store = TeamBoardPublicationStore.at(comms.root)
             retained_board = publication_store.retained()
             retained_packets = retained_board.packet_map()
@@ -448,7 +448,7 @@ class TeamHeartbeat(
                 hud.teammate: hud
                 for hud in retained_board.huds
             }
-            served = tuple(self.served(comms.registry, comms.goals))
+            served = tuple(self.served(comms.registry, comms.goals, snapshot=snapshot))
             published = TeamUpdate.published_among(
                 comms, tuple(thread.incarnation for thread in served)
             )

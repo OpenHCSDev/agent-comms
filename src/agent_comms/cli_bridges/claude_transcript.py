@@ -27,10 +27,10 @@ from agent_comms.cli_bridges.harness_delivery_states import PrintLedgerId, Takin
 from agent_comms.cli_bridges.history import (
     ClaudeHistory,
     HarnessAddress,
-    JsonLines,
     JsonLinesFile,
     OfflineHistory,
     OnlineHistory,
+    PositionedJsonLines,
 )
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, SessionFacts
 from agent_comms.team.team_comms import TeamComms
@@ -56,14 +56,11 @@ class SubagentMeta(WireModel):
     finished: bool = False
 
 
-class ClaudeJsonLines(JsonLines[ClaudeRecord]):
+class ClaudeJsonLines(PositionedJsonLines[ClaudeRecord]):
     """How a Claude Code transcript file decodes, whether stored or still being written."""
 
     records = CLAUDE_RECORD
     state = ClaudeSession
-
-    def decode_line(self, raw: bytes, position: int) -> ClaudeRecord:
-        return self.records.validate_python({**json.loads(raw), 'position': position})
 
     COMPACTS: ClassVar[bytes] = b'"compact_boundary"'
     """Only a line naming a compact boundary is decoded to find the newest one."""

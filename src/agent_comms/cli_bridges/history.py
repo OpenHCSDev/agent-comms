@@ -60,7 +60,7 @@ class History(ImportHistorySource, declared_name=None):
     @classmethod
     def readers(cls, harness: type[Harness]) -> tuple[type[Self], ...]:
         """This path's standalone readers for one harness, derived by its members."""
-        parent, = (parent for parent in HarnessHistory.__subclasses__() if parent.harness is harness)
+        parent = HarnessHistory.for_harness(harness)
         members = cls.members_with(parent)
         return tuple(member for member in members
                      if not any(other is not member and issubclass(member, other)
@@ -71,8 +71,16 @@ class History(ImportHistorySource, declared_name=None):
         return ImportSnapshot.read(self, limits)
 
 
-class HarnessHistory(HarnessSession):
+class HarnessHistory(HarnessSession, declared_name=None):
     """Its direct subclasses each declare one harness; every reader inherits one of them."""
+
+    @classmethod
+    def for_harness(cls, harness: type[Harness]) -> type[HarnessHistory]:
+        parent, = (
+            member for member in cls.members_with(cls)
+            if cls in member.__bases__ and member.harness is harness
+        )
+        return parent
 
 
 class ClaudeHistory(HarnessHistory):
@@ -190,6 +198,13 @@ class JsonLines[Record: HistoryRecord]:
 
     def decode_line(self, raw: bytes, position: int) -> Record:
         return self.records.validate_json(raw)
+
+
+class PositionedJsonLines[Record: HistoryRecord](JsonLines[Record]):
+    """A JSONL stream whose wire records carry their byte offset as ``position``."""
+
+    def decode_line(self, raw: bytes, position: int) -> Record:
+        return self.records.validate_python({**json.loads(raw), "position": position})
 
     def start_state(self):
         return self.state()

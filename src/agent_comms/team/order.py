@@ -1382,10 +1382,20 @@ class RequestedOrderVerb(OrderVerb, DirectiveVerb, declared_name=None):
 
 
 @dataclass(frozen=True, kw_only=True)
-class SendVerb(RequestedOrderVerb):
+class UnitDirectiveVerb(DirectiveVerb, declared_name=None):
+    """A directive addressed to one named teammate."""
+
+    unit: Annotated[str, Argument(flags=("unit",))]
+
+    @property
+    def addressed(self) -> tuple[str, ...]:
+        return (self.unit,)
+
+
+@dataclass(frozen=True, kw_only=True)
+class SendVerb(UnitDirectiveVerb, RequestedOrderVerb):
     help = "record the order in Core and send it"
     clears = (DeliveryAwaitingJudgement,)
-    unit: Annotated[str, Argument(flags=("unit",))]
     body_file: Annotated[
         str, Argument(flags=("body_file",), options={"metavar": "ORDER.json"})
     ]
@@ -1406,10 +1416,6 @@ class SendVerb(RequestedOrderVerb):
         ),
     ] = NoSourceReference()
 
-    @property
-    def addressed(self) -> tuple[str, ...]:
-        return (self.unit,)
-
     def resolves_claim(self, unit: str, problem: str) -> bool:
         return (self.unit == unit
                 and problem in OrderFile.read(Path(self.body_file).read_text()).problems)
@@ -1423,9 +1429,8 @@ class SendVerb(RequestedOrderVerb):
 
 
 @dataclass(frozen=True, kw_only=True)
-class StrikeVerb(Reasoned, OrderVerb, DirectiveVerb):
+class StrikeVerb(Reasoned, OrderVerb, UnitDirectiveVerb):
     help = "a send-back or a false claim"
-    unit: Annotated[str, Argument(flags=("unit",))]
     pid: Annotated[str, Argument(flags=("pid",), options={"help": "the struck problem"})]
     where: Annotated[
         str,
@@ -1440,10 +1445,6 @@ class StrikeVerb(Reasoned, OrderVerb, DirectiveVerb):
             options={"help": '"WHO at STAGE"; stage is review/install/live/user'},
         ),
     ] = "review"
-
-    @property
-    def addressed(self) -> tuple[str, ...]:
-        return (self.unit,)
 
     def respond(self, ctx: Team, references: tuple[MessageReference, ...]) -> OrderActionResult:
         ctx.strike(self.unit, self.pid, self.why, self.caught,

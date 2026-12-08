@@ -345,22 +345,21 @@ class Failed(OpenCodeEvent, declared_name='session.error'):
         return None
 
 
-class PermissionAsked(OpenCodeEvent, declared_name='permission.asked'):
+class ReceiveOpenCodeEvent(OpenCodeEvent, declared_name=None):
+    """Shared receive override beneath OpenCodeEvent."""
+
+    async def receive(self, stream: OpenCodeStream) -> tuple[RuntimeUpdate, ...]:
+        if self.properties.sessionID == stream.connection.session:
+            stream.questions.ask(self.properties)
+        return ()
+
+
+class PermissionAsked(ReceiveOpenCodeEvent, declared_name='permission.asked'):
     properties: PermissionAsk
 
-    async def receive(self, stream: OpenCodeStream) -> tuple[RuntimeUpdate, ...]:
-        if self.properties.sessionID == stream.connection.session:
-            stream.questions.ask(self.properties)
-        return ()
 
-
-class QuestionAsked(OpenCodeEvent, declared_name='question.asked'):
+class QuestionAsked(ReceiveOpenCodeEvent, declared_name='question.asked'):
     properties: QuestionAsk
-
-    async def receive(self, stream: OpenCodeStream) -> tuple[RuntimeUpdate, ...]:
-        if self.properties.sessionID == stream.connection.session:
-            stream.questions.ask(self.properties)
-        return ()
 
 
 class RequestSettled(OpenCodeEvent, declared_name=None):

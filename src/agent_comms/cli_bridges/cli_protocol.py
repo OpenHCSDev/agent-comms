@@ -80,10 +80,6 @@ class WireHeader(WireModel):
     type: str
 
 
-class TextWire:
-    """The text tag shared by external CLI content families."""
-
-
 class TaggedWire(DeclaredWireFamily, WireModel, ABC, affix="", declared_name=None):
     """A JSON type tag supplied by its declared class, not caller policy."""
 
