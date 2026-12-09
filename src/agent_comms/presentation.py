@@ -256,6 +256,7 @@ class ChannelView(ToolResult, ChannelSortView[type[ChannelSort]]):
     pinned_members: frozenset[str] = frozenset()
     active_agents: Annotated[int, WireExclude()] = 0
     registered_agents: Annotated[int, WireExclude()] = 0
+    archived_agents: Annotated[int, WireExclude()] = 0
 
     @classmethod
     def roster(cls, snapshot: RegistrySnapshot, channels: Iterable[Channel],
@@ -297,8 +298,10 @@ class ChannelView(ToolResult, ChannelSortView[type[ChannelSort]]):
     ) -> ChannelView:
         people: dict[str, Thread] = {}
         active_agents = 0
+        archived_agents = 0
         for thread in registered:
             status = status_of(thread.name)
+            archived_agents += status.is_archived()
             if status.in_view(visibility):
                 people[thread.name] = thread
             for _ in status.items_with(ActiveThreadPresence, thread):
@@ -314,7 +317,7 @@ class ChannelView(ToolResult, ChannelSortView[type[ChannelSort]]):
             max(history.last_message,
                 max((activity[name].timestamp for name in members if name in activity), default=0)),
             history.last_user_input, pins & frozenset(members),
-            active_agents, len(registered),
+            active_agents, len(registered), archived_agents,
         )
 
 

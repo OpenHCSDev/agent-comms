@@ -63,9 +63,11 @@ class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThr
     def exact_bindings[T](self, command: T) -> tuple[T, ...]:
         return ()
 
-    def tag_phrase(self) -> str:
-        """How the channel's row names the tags behind it; a channel behind no tag shows all."""
-        return f" · tags: {', '.join(sorted(self.tags)) or 'all'}"
+    def tag_channels(self) -> tuple[str, ...]:
+        """The tag channels behind this one that its own name does not already say, for its
+        row's first line beside the name."""
+        return tuple(channel for channel in (f"#{tag}" for tag in sorted(self.tags))
+                     if channel != self.name)
 
     def drawn_members(self, members: Iterable[str], nested: Callable[[str], bool]) -> tuple[str, ...]:
         """The members its row draws: a thread working inside another's turns is drawn under
@@ -399,9 +401,9 @@ class PersonalChannel(MembershipChannel, TagChannelIdentity):
     def listed_entry[V](self, name: str, value: V) -> tuple[tuple[str, V], ...]:
         return ()
 
-    def tag_phrase(self) -> str:
+    def tag_channels(self) -> tuple[str, ...]:
         """No tag is behind a thread's own channel; its address is how it holds its members."""
-        return ""
+        return ()
 
     def drawn_members(self, members: Iterable[str], nested: Callable[[str], bool]) -> tuple[str, ...]:
         """Its subagents are what it lists, beside the owner."""
