@@ -108,8 +108,14 @@ class InputAttempt(
     def counts_as_started(self) -> bool:
         return False
 
-    def is_stored(self) -> bool:
-        return False
+    def stored_items(self) -> tuple[StoredInput, ...]:
+        return ()
+
+    def unstored_items(self) -> tuple[InputAttempt, ...]:
+        return (self,)
+
+    def require_stored_key(self, key: InputKey) -> None:
+        raise ValueError("Input document key differs from its attempt")
 
     def is_natively_bound(self) -> bool:
         return False
@@ -318,8 +324,15 @@ class HistoricalInput(UnresolvedInput):
 class StoredInput(InputAttempt, ContextProvenanceSource[input_origin.InputProvenance]):
     """The recorded owner name and input generation, without inventing a thread identity."""
 
-    def is_stored(self) -> bool:
-        return True
+    def stored_items(self) -> tuple[StoredInput, ...]:
+        return (self,)
+
+    def unstored_items(self) -> tuple[InputAttempt, ...]:
+        return ()
+
+    def require_stored_key(self, key: InputKey) -> None:
+        if self.key != key:
+            raise ValueError("Input document key differs from its attempt")
 
     def source_text_or(self, fallback: str) -> str:
         return self.source_text

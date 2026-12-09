@@ -391,8 +391,8 @@ class StandingRule(
                      for verb in self.clearing_actions()
                      for offer in verb.action_offers(values, observation, recipient))
 
-    def attention(self) -> bool:
-        return True
+    def attention_items(self) -> tuple[StandingRule, ...]:
+        return (self,)
 
     @classmethod
     def alarm_pings[P](cls, ping: P) -> tuple[P, ...]:
@@ -478,9 +478,10 @@ class StandingRule(
     def broken(cls, comms: BusContext, after: float = 0.0, *,
                observed: Sequence[ObservedTeammate], frame: HeartbeatFrame) -> tuple[StandingRule, ...]:
         """Read each owner once against the supplied frame and its one progress reader."""
-        return tuple(rule for owner in cls.scan_owners()
+        return tuple(active for owner in cls.scan_owners()
                      for rule in owner.scan_observed(comms, observed, frame)
-                     if rule.attention() and rule.broke_after(after))
+                     for active in rule.attention_items()
+                     if active.broke_after(after))
 
 
 class SubjectsStandingRule(StandingRule, declared_name=None):

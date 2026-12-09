@@ -42,7 +42,15 @@ class TaskAttachment(
 
     permits_agent_revision = False
     observes_subtask = False
-    allows_automatic_reply = True
+
+    def automatic_reply_items(self) -> tuple[TaskAttachment, ...]:
+        return (self,)
+
+    def format_reply_route(self, route) -> str:
+        return route.message.sender_role.format_reply_route(route)
+
+    def automatic_reply_targets(self, message: messages.Message) -> tuple[str, ...]:
+        return message.type_automatic_reply_targets()
 
     def wake_guidance(self, default: str) -> str:
         """Delivery guidance shown when this attachment wakes a session."""

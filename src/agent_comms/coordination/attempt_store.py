@@ -67,25 +67,27 @@ class AttemptStore(RecoveryReader):
             self._resume_retry(snapshot, request)
             return Applied(StartResult(self.get(request.execution_id), request.fence(1)))
 
+    def reengage_assignments(self, snapshot: RecoverySnapshot) -> None:
+        db = self.session._connection
+        for assignment in snapshot.assignments:
+            WakeAssignment.update(
+                db,
+                where="assignment_id=?",
+                parameters=(assignment.assignment_id,),
+                lifecycle=EngagedAssignment.build(
+                    assignment.lifecycle.mode,
+                    assignment.lifecycle.execution_id,
+                    assignment.lifecycle.exact_target,
+                ),
+                revision=assignment.revision + 1,
+                updated_at_ms=self.session.now(assignment.updated_at_ms),
+            )
+
     def _resume_retry(self, snapshot: RecoverySnapshot, request: AttemptStart) -> None:
         """Revoke prior replay proof and reengage coupled response/claim state atomically."""
-        db, execution = self.session._connection, snapshot.execution
         for obligation in snapshot.obligations:
             obligation.lifecycle.resume_response(self.session, obligation, request.execution_id)
-        if execution.lifecycle.is_retry():
-            for assignment in snapshot.assignments:
-                WakeAssignment.update(
-                    db,
-                    where="assignment_id=?",
-                    parameters=(assignment.assignment_id,),
-                    lifecycle=EngagedAssignment.build(
-                        assignment.lifecycle.mode,
-                        assignment.lifecycle.execution_id,
-                        assignment.lifecycle.exact_target,
-                    ),
-                    revision=assignment.revision + 1,
-                    updated_at_ms=self.session.now(assignment.updated_at_ms),
-                )
+        snapshot.execution.lifecycle.resume_assignments(self, snapshot)
 
     def advance(
         self,

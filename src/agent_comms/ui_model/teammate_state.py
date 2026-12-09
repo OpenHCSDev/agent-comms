@@ -44,6 +44,7 @@ from agent_comms.team.standing_rules import (
     NonScanningRule,
     NoVerbDisposes,
     ObservedTeammate,
+    StandingRule,
     TeammateEvidence,
     UndatedStandingRule,
 )
@@ -222,9 +223,8 @@ class UrgentPresentation:
 class NeedsTeamAttention(UrgentPresentation):
     """Urgent siblings share their ping behavior without claiming each other's state."""
 
-    @classmethod
-    def attention(cls) -> bool:
-        return True
+    def attention_items(self) -> tuple[TeammateState, ...]:
+        return StandingRule.attention_items(self)
 
 
 @dataclass(frozen=True)
@@ -289,9 +289,10 @@ class TeammateState(NonScanningRule, UndatedStandingRule, FamilyScan, ObservedTe
         )
         eligible = set(held)
         eligible.update(
-            reading.thread.incarnation
+            incarnation
             for reading in candidates
-            if reading.thread.role.executor(reading.thread) and reading.presence.is_receiving()
+            if reading.thread.role.executor(reading.thread)
+            for incarnation in reading.presence.receiving_items(reading.thread.incarnation)
         )
         return tuple(reading for reading in readings if reading.thread.incarnation in eligible)
 
@@ -314,9 +315,8 @@ class TeammateState(NonScanningRule, UndatedStandingRule, FamilyScan, ObservedTe
     def clock(self) -> TeammateClock:
         return self.source.clock
 
-    @classmethod
-    def attention(cls) -> bool:
-        return False
+    def attention_items(self) -> tuple[TeammateState, ...]:
+        return ()
 
     def subjects(self) -> tuple[HeartbeatSubject, ...]:
         return (TeammateSubject(self.unit),)
@@ -397,7 +397,7 @@ class Detached(NeedsTeamAttention, TeammateState):
 
     @classmethod
     def derive(cls, source: TeammateObservation) -> Iterator[Self]:
-        if not source.presence.is_receiving():
+        for _ in source.presence.unreceiving_items(source):
             yield cls(source.thread.incarnation, source.orders, source.presence, source)
 
     def detail(self) -> str:

@@ -43,15 +43,15 @@ class IdentityAttestationError(AttestationError):
 
 
 class NativeAttestation(SnapshotAttestation):
-    @property
-    @abstractmethod
-    def observed(self) -> bool: ...
+    def certain(self) -> tuple[NativeAttestation, ...]:
+        return (self,)
 
-    uncertain = False
+    def observed_items(self) -> tuple[NativeAttestation, ...]:
+        return ()
 
     @property
-    def trustworthy(self):
-        return not self.uncertain
+    def trustworthy(self) -> bool:
+        return bool(self.certain())
 
     state = None
     identity: SessionRetention = NoSessionRetention()
@@ -78,7 +78,6 @@ class NativeAttestation(SnapshotAttestation):
 
 @dataclass
 class PendingAttestation(NativeAttestation):
-    observed = False
     expected: SessionRetention = field(default_factory=NoSessionRetention)
     request: GetState = field(
         default_factory=lambda: GetState(
@@ -113,12 +112,18 @@ class PendingAttestation(NativeAttestation):
         return self
 
 
+class ObservedNativeAttestation(NativeAttestation):
+    """An attestation whose native session identity has been observed."""
+
+    def observed_items(self) -> tuple[ObservedNativeAttestation, ...]:
+        return (self,)
+
+
 @dataclass(frozen=True)
-class KnownSessionAttestation(NativeAttestation):
+class KnownSessionAttestation(ObservedNativeAttestation):
     """Core's verified saved-session identity for a tracked prompt."""
 
     identity: NativeSessionIdentity
-    observed = True
 
     @property
     def diagnostic_evidence(self):
@@ -146,9 +151,8 @@ class KnownSessionAttestation(NativeAttestation):
 
 
 @dataclass
-class ObservedAttestation(NativeAttestation):
+class ObservedAttestation(ObservedNativeAttestation):
     state: StateData
-    observed = True
 
     def require_state(self) -> StateData:
         return self.state
@@ -170,5 +174,5 @@ class ObservedAttestation(NativeAttestation):
 
 
 class LostAttestation(NativeAttestation):
-    observed = False
-    uncertain = True
+    def certain(self) -> tuple[NativeAttestation, ...]:
+        return ()

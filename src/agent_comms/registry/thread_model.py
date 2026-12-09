@@ -37,7 +37,9 @@ class ModelSelection(TextChoice):
     """A model's spelling and native arguments, shared by saved values and requests."""
 
     __slots__ = ()
-    discovers_thinking_levels: ClassVar[bool] = True
+
+    def thinking_level_models(self) -> tuple[ModelSelection, ...]:
+        return (self,)
 
     def __copy__(self) -> Self:
         return self
@@ -65,14 +67,22 @@ class ModelSelection(TextChoice):
         )
 
 
-class CliInboxSelection(StrWireStructure, ExternalWireValue, ModelSelection):
+class NoThinkingLevels:
+    """A model selection that discovers no Pi thinking levels."""
+
+    __slots__ = ()
+
+    def thinking_level_models(self) -> tuple[ModelSelection, ...]:
+        return ()
+
+
+class CliInboxSelection(NoThinkingLevels, StrWireStructure, ExternalWireValue, ModelSelection):
     """Selects external CLI-inbox execution instead of a native Pi provider/model."""
 
     __slots__ = ()
     wire_value: ClassVar[str] = "cli-inbox"
     choice_label: ClassVar[str] = "CLI inbox"
     choice_description: ClassVar[str] = "External CLI or MCP session on this thread's inbox"
-    discovers_thinking_levels: ClassVar[bool] = False
 
     def otherwise[Default](self, default: Default) -> str:
         return self.wire_value
@@ -154,12 +164,11 @@ class NamedModel(RequiredTextChoice, StrWireStructure, ExternalWireValue, TextWi
         return cls(FieldCodec.decode(str, data))
 
 
-class HarnessSelection(NamedModel):
+class HarnessSelection(NoThinkingLevels, NamedModel):
     """A model a CLI harness runs, spelled `harness:model`. The selection names its harness, so
     a thread on it records which harness drives it, and picking it starts that harness."""
 
     __slots__ = ()
-    discovers_thinking_levels: ClassVar[bool] = False
 
     def __init__(self, text: str) -> None:
         super().__init__(text)

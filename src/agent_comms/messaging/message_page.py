@@ -210,7 +210,11 @@ class ConversationMessagePageRequest(MessagePageRequest):
     """A presented conversation excludes declaration-owned state records."""
 
     def kinds(self):
-        return tuple(kind for kind in super().kinds() if kind.is_conversation_message())
+        return tuple(
+            member
+            for kind in super().kinds()
+            for member in kind.conversation_items(kind)
+        )
 
 
 @dataclass(frozen=True, slots=True)

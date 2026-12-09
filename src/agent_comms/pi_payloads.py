@@ -526,8 +526,11 @@ class PiMessage(
     update_context: ClassVar[bool] = False
     """Whether updates of this member move the session's provisional context count."""
 
-    def is_user_message(self) -> bool:
-        return False
+    def user_messages(self) -> tuple[UserMessage, ...]:
+        return ()
+
+    def require_user_message(self, error: str) -> None:
+        raise MalformedRecord(error)
 
     @property
     def text(self) -> str:
@@ -623,8 +626,11 @@ class AssistantMessage(PublicInstructionAnnotations, ConversationPiMessage):
 
 
 class UserMessage(ConversationPiMessage, ProjectedUserMessage[PiContent]):
-    def is_user_message(self) -> bool:
-        return True
+    def user_messages(self) -> tuple[UserMessage, ...]:
+        return (self,)
+
+    def require_user_message(self, error: str) -> None:
+        pass
 
     part_separator = "\n"
 
@@ -1106,7 +1112,7 @@ class SessionStatsData(NativeSessionSnapshot, PiResponseData):
     def native_updates(self, session: NativeSession) -> Iterable[AgentEvent]:
         for context in self.context_usage.present():
             context.tokens.confirm(session.usage)
-            if not session.native.attestation.uncertain:
+            for _ in session.native.attestation.certain():
                 context.context_window.update_size(session.usage)
         yield session.context_info()
 

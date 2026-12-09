@@ -233,25 +233,27 @@ class ThinkingLevelConfigOption(ThinkingSetting, SessionConfigOption):
     list of levels."""
 
     def current_value(self, thread: CatalogSelection) -> str | None:
-        return super().current_value(thread) if thread.model.discovers_thinking_levels else None
+        for _ in thread.model.thinking_level_models():
+            return super().current_value(thread)
+        return None
 
     async def discover(self, thread: CatalogSelection) -> list[CatalogChoice]:
-        if not thread.model.discovers_thinking_levels:
-            return []
-        declared_levels = (
-            thread.model.native(self.owner.agent_args).provider_type.thinking_levels()
-        )
-        if declared_levels:
-            return [CatalogChoice(value=level, name=level.title()) for level in declared_levels]
-        data = await GetAvailableThinkingLevels().discover(
-            self.owner.launch.binary,
-            thread.model.native(self.owner.agent_args).argv,
-            self.owner.route.root,
-            package=self.owner.package, configuration=self.owner.launch.configuration,
-            worktree=thread.project_path,
-        )
-        levels = [member.declared_name for member in data.levels]
-        return [CatalogChoice(value=level, name=level.title()) for level in levels]
+        for model in thread.model.thinking_level_models():
+            declared_levels = (
+                model.native(self.owner.agent_args).provider_type.thinking_levels()
+            )
+            if declared_levels:
+                return [CatalogChoice(value=level, name=level.title()) for level in declared_levels]
+            data = await GetAvailableThinkingLevels().discover(
+                self.owner.launch.binary,
+                model.native(self.owner.agent_args).argv,
+                self.owner.route.root,
+                package=self.owner.package, configuration=self.owner.launch.configuration,
+                worktree=thread.project_path,
+            )
+            levels = [member.declared_name for member in data.levels]
+            return [CatalogChoice(value=level, name=level.title()) for level in levels]
+        return []
 
     async def apply(
         self, owner: ConfigurationChanges[ConfigOptions], thread: Thread, value: str

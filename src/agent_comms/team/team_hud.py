@@ -374,9 +374,11 @@ class TeamHud(TeamHudRecord):
             phase, phase.done(reading), phase.ready(reading),
             tuple(dict.fromkeys(todo.held().owner_identity for todo in phase.holding(reading))),
         ) for phase in PlanPhase.members_with(PlanPhase))
-        forks = tuple(fork.incarnation
-                      for fork in TeamService.forks(snapshot, TeamService.running(snapshot))
-                      if snapshot.status(fork.name).is_receiving())
+        forks = tuple(
+            incarnation
+            for fork in TeamService.forks(snapshot, TeamService.running(snapshot))
+            for incarnation in snapshot.status(fork.name).receiving_items(fork.incarnation)
+        )
         passes = ServicePassStore.at(comms.root).read()
         return cls(teammate=owner, units=tuple(units), phases=phases,
                    load=OverloadDegradation.from_orders(held, len(timers), sum(edits.values())),
@@ -546,13 +548,13 @@ class TeamHud(TeamHudRecord):
         result.extend(("", *(section.display.digest(now) for section in self.alarms),
                        "Cards: " + ", ".join(section.heading() for section in self.groups)))
         result.extend(("", *self.alarm_text(
-            tuple(section for section in self.alarms
-                  if section.display.group.needs_disposal()), now, colour=colour),
+            tuple(item for section in self.alarms
+                  for item in section.display.group.disposal_sections(section)), now, colour=colour),
                        *(line for packet in self.packets for line in packet.not_applied)))
         result.extend(self.group_text(colour=True) if colour else self.plain_group_text)
         result.extend(("", *self.alarm_text(
-            tuple(section for section in self.alarms
-                  if not section.display.group.needs_disposal()), now, colour=colour)))
+            tuple(item for section in self.alarms
+                  for item in section.display.group.retained_sections(section)), now, colour=colour)))
         return tuple(result)
 
     @projected(view=WireExclude)

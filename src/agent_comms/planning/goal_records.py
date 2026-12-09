@@ -148,7 +148,7 @@ class GoalRecords(GoalStoreAccess, GoalWaitRecovery, GoalActionStore):
         return self.registry.require(name)
 
     def is_thread_running(self, name: str) -> bool:
-        return self.registry.status(name).is_running()
+        return bool(self.registry.status(name).running_items(name))
 
     def registry_snapshot(self) -> RegistrySnapshot:
         return self.registry.snapshot()

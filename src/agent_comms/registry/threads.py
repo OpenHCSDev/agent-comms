@@ -203,7 +203,7 @@ class StartOwnerControl(OwnerLifecycleControl):
 class ArchiveOwnerControl(OwnerLifecycleControl):
     @classmethod
     def available_for(cls, status: ThreadStatus, *, process: ProcessState) -> bool:
-        return status.is_stopped()
+        return bool(status.stopped_items(status))
 
 
 class ConversationPreparation[T](ABC):
@@ -1376,7 +1376,7 @@ class ExternalThread(Thread):
 
     def holds_activity(self, status: ThreadStatus) -> bool:
         """A reading bridge reports when work ends; elapsed time cannot declare it idle."""
-        return status.is_receiving()
+        return bool(status.receiving_items(status))
 
     def settle_answered_remote_deliveries(self, answers, caller, committed):
         caller._settle_answered_remote_deliveries(self, answers, committed.timestamp)

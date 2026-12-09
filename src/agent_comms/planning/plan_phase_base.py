@@ -83,7 +83,12 @@ class PlanPhase(OrderPhase, declared_name=None):
     @classmethod
     def holding(cls, reading: PlanReading) -> tuple[Todo, ...]:
         """The open orders serving this phase that a unit holds."""
-        return tuple(todo for todo in cls.serving(reading.todos) if todo.state.is_open() and todo.holder)
+        return tuple(
+            held
+            for todo in cls.serving(reading.todos)
+            if todo.holder
+            for held in todo.state.open_entries(todo)
+        )
 
     @classmethod
     def ordered(cls, reading: PlanReading) -> bool:

@@ -582,12 +582,7 @@ class ThreadListing(ToolResult):
         stopped_unread: list[str] = []
         stopped_idle: list[str] = []
         for record in self.threads:
-            if not record.status.is_stopped():
-                live.append(record.compact_text())
-            elif record.pending.unread_count() > 0:
-                stopped_unread.append(record.compact_text())
-            else:
-                stopped_idle.append(record.thread.name)
+            record.status.classify_listing(record, live, stopped_unread, stopped_idle)
         sections: list[str] = []
         if live:
             sections.append(f"Active ({len(live)}):\n" + "\n".join(live))

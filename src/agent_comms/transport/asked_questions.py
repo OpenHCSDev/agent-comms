@@ -48,7 +48,8 @@ class QuestionSettledError(ToolRefusedError):
 class QuestionState(DeclaredFamily, LifecycleState, affix="State"):
     """Where one asked question stands."""
 
-    waiting: ClassVar[bool] = False
+    def waiting_entries(self, asked: AskedQuestion) -> tuple[AskedQuestion, ...]:
+        return ()
 
     def answered(self, answer: Answer, at: float) -> QuestionState:
         raise QuestionSettledError("This question was already answered or withdrawn.")
@@ -63,7 +64,8 @@ class QuestionState(DeclaredFamily, LifecycleState, affix="State"):
 
 @dataclass(frozen=True)
 class OpenState(QuestionState):
-    waiting: ClassVar[bool] = True
+    def waiting_entries(self, asked: AskedQuestion) -> tuple[AskedQuestion, ...]:
+        return (asked,)
 
     @classmethod
     def successors(cls) -> tuple[type[LifecycleState], ...]:
@@ -191,12 +193,13 @@ class AskedQuestions:
         restart never leaves a question nobody waits for."""
         shown = []
         for asked in self.asked():
-            if asked.thread != thread or not asked.state.waiting:
-                continue
-            if asked.open():
-                shown.append(asked)
-            else:
-                self.withdraw(asked)
+            for pending in asked.state.waiting_entries(asked):
+                if pending.thread != thread:
+                    continue
+                if pending.open():
+                    shown.append(pending)
+                else:
+                    self.withdraw(pending)
         return tuple(shown)
 
     def ask(
@@ -230,15 +233,17 @@ class AskedQuestions:
         matches, and only one, so two identical pending calls withdraw one each. Every
         tool call ends here, so the thread is resolved only once a question exists."""
         for asked in self.asked():
-            if asked.call == call and asked.state.waiting and asked.thread == thread():
-                self.withdraw(asked)
-                return
+            for pending in asked.state.waiting_entries(asked):
+                if pending.call == call and pending.thread == thread():
+                    self.withdraw(pending)
+                    return
 
     def withdraw_thread(self, thread: Callable[[], ThreadIncarnation]) -> None:
         """The thread's turn or session ended: nothing it asked is still asked."""
         for asked in self.asked():
-            if asked.state.waiting and asked.thread == thread():
-                self.withdraw(asked)
+            for pending in asked.state.waiting_entries(asked):
+                if pending.thread == thread():
+                    self.withdraw(pending)
 
     def await_answer(self, asked: AskedQuestion) -> Answer:
         """Block until the person answers or the question is withdrawn. Its kind's time
@@ -249,8 +254,12 @@ class AskedQuestions:
             changes.wake_on_exit(asked.waiter.pid)
             while True:
                 changes.changes()
-                current = record.read().present()
-                if not current or not current[0].state.waiting:
+                current = tuple(
+                    pending
+                    for item in record.read().present()
+                    for pending in item.state.waiting_entries(item)
+                )
+                if not current:
                     break
                 if time.time() >= deadline or not current[0].open():
                     self.withdraw(asked)

@@ -112,7 +112,7 @@ class TeamObservation:
 
     @cached_property
     def state_pings(self) -> tuple[TeammatePing, ...]:
-        return tuple(TeammatePing.capture(state) for state in self.states if state.attention())
+        return tuple(TeammatePing.capture(active) for state in self.states for active in state.attention_items())
 
     @cached_property
     def rule_pings(self) -> tuple[RulePing, ...]:
@@ -294,7 +294,7 @@ class TeamHeartbeatEffects(TeamService):
                     observed.rules, observed.rule_pings, strict=True,
                 ))
                 observed_states = tuple(zip(
-                    (state for state in observed.states if state.attention()),
+                    (active for state in observed.states for active in state.attention_items()),
                     observed.state_pings,
                     strict=True,
                 ))

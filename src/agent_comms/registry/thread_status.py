@@ -92,11 +92,23 @@ class ThreadStatus(
     def may_be_active(self) -> bool:
         return False
 
-    def is_stopped(self) -> bool:
-        return False
+    def stopped_items[T](self, item: T) -> tuple[T, ...]:
+        return ()
 
-    def is_receiving(self) -> bool:
-        return False
+    def unstopped_items[T](self, item: T) -> tuple[T, ...]:
+        return (item,)
+
+    def classify_listing(
+        self, record, live: list[str], stopped_unread: list[str], stopped_idle: list[str],
+    ) -> None:
+        del stopped_unread, stopped_idle
+        live.append(record.compact_text())
+
+    def receiving_items[T](self, item: T) -> tuple[T, ...]:
+        return ()
+
+    def unreceiving_items[T](self, item: T) -> tuple[T, ...]:
+        return (item,)
 
     def recipient_activity(self, process: ProcessState) -> RecipientActivity:
         return UnavailableRecipientActivity()
@@ -157,10 +169,9 @@ class ThreadStatus(
         already says it is not reading, so its inbox is never read to check."""
         return ()
 
-    @property
-    def answers_later(self) -> bool:
+    def answering_later_items[T](self, item: T) -> tuple[T, ...]:
         """Whether a wait on this thread is answered once it reads; a running thread does."""
-        return False
+        return ()
 
     def require_visible(self, message: str = "Initial direct target must be visible.") -> None:
         raise ThreadNotVisibleError(message)
@@ -174,11 +185,11 @@ class ThreadStatus(
     def require_publication(self) -> None:
         raise RelationViolationError("Message sender is not permitted to publish.")
 
-    def is_running(self) -> bool:
-        return False
+    def running_items[T](self, item: T) -> tuple[T, ...]:
+        return ()
 
-    def require_running(self) -> None:
-        raise RelationViolationError("goal owner is not running")
+    def require_running(self, message: str = "goal owner is not running") -> None:
+        raise RelationViolationError(message)
 
     def require_active(self, message: str = "live owner is stopped or unavailable") -> None:
         self.require(ActiveThreadPresence, RelationViolationError(message))
@@ -285,8 +296,11 @@ class ActiveThreadPresence(
     def may_be_active(self) -> bool:
         return True
 
-    def is_receiving(self) -> bool:
-        return True
+    def receiving_items[T](self, item: T) -> tuple[T, ...]:
+        return (item,)
+
+    def unreceiving_items[T](self, item: T) -> tuple[T, ...]:
+        return ()
 
     def recipient_activity(self, process: ProcessState) -> RecipientActivity:
         return UnavailableRecipientActivity() if process.offline() else OnlineRecipientActivity()
@@ -366,9 +380,8 @@ class ProcessThreadStatus(ActiveThreadPresence):
 class LiveAnsweringThreadStatus(ThreadStatus, declared_name=None):
     """A thread status whose bridge answers deliveries later."""
 
-    @property
-    def answers_later(self) -> bool:
-        return True
+    def answering_later_items[T](self, item: T) -> tuple[T, ...]:
+        return (item,)
 
 
 class SelfRenaming(Visible):
@@ -383,13 +396,13 @@ class RunningThreadStatus(
     SelfRenaming,
     ActiveThreadPresence,
 ):
-    def is_running(self) -> bool:
-        return True
+    def running_items[T](self, item: T) -> tuple[T, ...]:
+        return (item,)
 
     def declaration(self) -> ThreadStatus:
         return ProcessThreadStatus()
 
-    def require_running(self) -> None:
+    def require_running(self, message: str = "goal owner is not running") -> None:
         pass
 
 
@@ -414,8 +427,20 @@ class VacantThreadStatus(ThreadStatus, declared_name=None):
 
 
 class StoppedPresence(Visible, VacantThreadStatus, declared_name=None):
-    def is_stopped(self) -> bool:
-        return True
+    def stopped_items[T](self, item: T) -> tuple[T, ...]:
+        return (item,)
+
+    def unstopped_items[T](self, item: T) -> tuple[T, ...]:
+        return ()
+
+    def classify_listing(
+        self, record, live: list[str], stopped_unread: list[str], stopped_idle: list[str],
+    ) -> None:
+        del live
+        if record.pending.unread_count() > 0:
+            stopped_unread.append(record.compact_text())
+        else:
+            stopped_idle.append(record.thread.name)
 
     def registered(self, thread: PresenceThread, last_seen: float) -> ThreadStatus:
         """Stopped never keeps a process binding, so a stored stop still bound is a fence

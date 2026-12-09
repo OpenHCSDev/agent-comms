@@ -401,34 +401,37 @@ class TrackedTurnSession(TurnSession, FollowingTurnSource[OwnedSend]):
         self.native.attestation = self.launch.session.tracked_attestation(
             self.native.attestation
         )
-        if self.native.attestation.observed:
-            identity = self.native.attestation.identity.require_identity()
+        for attested in self.native.attestation.observed_items():
+            identity = attested.identity.require_identity()
             self.active_session_file = self.launch.session.attest(identity)
             return
         request = self.native.attestation.request
         with self.startup.measurements.operation("get_state_send"):
             await self.send(request)
         with self.startup.measurements.operation("get_state_receive"):
-            while True:
+            attested = None
+            while attested is None:
                 event = await self.next_event()
                 try:
                     observed = self.native.attestation.accept(event)
                 except AttestationError as error:
                     raise NativePiUnavailable(str(error)) from error
-                if observed.observed:
+                for confirmed in observed.observed_items():
                     if self.native.reader.correlate(event) is not request:
                         raise NativePiUnavailable("Native Pi preflight response is not owned by its request")
+                    attested = confirmed
                     break
-                async for _ in event.consume(self):
-                    pass
-        for identity in observed.identity.present():
+                if attested is None:
+                    async for _ in event.consume(self):
+                        pass
+        for identity in attested.identity.present():
             self.active_session_file = self.launch.session.attest(identity)
             break
         else:
             raise NativePiUnavailable("Native Pi omitted its private session identity")
-        self.native.attestation = observed
+        self.native.attestation = attested
         with self.startup.measurements.operation("attestation_publication"):
-            await self.observe_event(observed)
+            await self.observe_event(attested)
 
     def write(self, command: commands.PiCommand) -> None:
         if command is self.command:

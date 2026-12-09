@@ -110,8 +110,7 @@ class CatalogPreferences(CatalogAccess):
             channel = self.require_channel(name, activity)
         except UnknownChannelError as error:
             raise unsupported from error
-        if not channel.exact:
-            raise unsupported
+        channel.require_exact(unsupported)
         return self.set_preferences(name, activity, any_mode=enabled)
 
 

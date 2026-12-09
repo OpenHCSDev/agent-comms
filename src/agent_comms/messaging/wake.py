@@ -54,7 +54,7 @@ def _validated_context(
 ) -> tuple[NamedTarget, frozenset[str]]:
     _require_stored(message)
     target = CommandTarget.named(message.target)
-    if message.type.is_conversation_message():
+    for _ in message.type.conversation_items(message):
         target.require_frozen_recipients(message)
     return target, target.effective_mentions(message)
 
@@ -67,13 +67,13 @@ def _member_decision(
     effective_mentions: frozenset[str],
     muted: frozenset[ThreadLookup],
 ) -> RecipientDecision:
-    if not message.type.is_conversation_message():
-        return NoWakeDecision(recipient.recipient_lookup)
-    if recipient.recipient_lookup in muted:
-        return NoWakeDecision(recipient.recipient_lookup, NoWakeReason.MUTED)
-    mode = message.role.wake_mode(target, recipient, effective_mentions, control)
-    audience = target.wake_audience(effective_mentions)
-    return mode.recipient_decision(recipient.recipient_lookup, audience)
+    for active in message.type.conversation_items(recipient):
+        if active.recipient_lookup in muted:
+            return NoWakeDecision(active.recipient_lookup, NoWakeReason.MUTED)
+        mode = message.role.wake_mode(target, active, effective_mentions, control)
+        audience = target.wake_audience(effective_mentions)
+        return mode.recipient_decision(active.recipient_lookup, audience)
+    return NoWakeDecision(recipient.recipient_lookup)
 
 
 def resolve_wake(

@@ -198,9 +198,9 @@ class SessionConfigOptions(
         source = await self.effects.turns.active_backend_turn(session_id)
         if self.settings_in_use.get(source.session_id, settings) == settings:
             return
-        if source.turn.is_open():
+        for open_turn in source.turn.open_turns():
             self.settings_in_use[source.session_id] = settings
-            source.turn.send(settings)
+            open_turn.send(settings)
 
     async def apply_stored_settings(self, session_id: AcpSessionId) -> None:
         """Apply execution state without discovering presentation catalogs."""

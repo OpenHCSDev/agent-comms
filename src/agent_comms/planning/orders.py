@@ -3525,8 +3525,8 @@ class Assignment(TodoHolder):
 class TodoState(DeclaredFamily, affix="TodoState"):
 
     @classmethod
-    def is_open(cls) -> bool:
-        return False
+    def open_entries(cls, todo: Todo) -> tuple[Todo, ...]:
+        return ()
 
     @classmethod
     def open_names(cls) -> tuple[str, ...]:
@@ -3567,8 +3567,8 @@ class OpenTodo(TodoState, declared_name=None):
     __slots__ = ()
 
     @classmethod
-    def is_open(cls) -> bool:
-        return True
+    def open_entries(cls, todo: Todo) -> tuple[Todo, ...]:
+        return (todo,)
 
 
 class OpenTodoState(OpenTodo):

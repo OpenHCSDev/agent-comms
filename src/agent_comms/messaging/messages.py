@@ -596,8 +596,21 @@ class MessageRoutes(ProjectionOutputs):
         return (BusRouteCounts, BusRouteKeys, AwaitingAnswerSource)
 
     @classmethod
-    def is_conversation_message(cls) -> bool:
-        return True
+    def conversation_items[T](cls, item: T) -> tuple[T, ...]:
+        return (item,)
+
+    @classmethod
+    def conversation_response_policy(cls, message: MessageInput) -> ResponsePolicy:
+        return CommandTarget.named(message.target).response_policy(message)
+
+    @classmethod
+    def require_not_self_directed(cls, sender: str, target: str, error: str) -> None:
+        if sender == target:
+            raise RelationViolationError(error)
+
+    @classmethod
+    async def accept_in_route(cls, route, message: Message) -> None:
+        await route.accept_conversation(message)
 
     @classmethod
     def route_rows(cls, message):
@@ -664,8 +677,20 @@ class ClaimNoticeKind(MessageKind, declared_name="claim-notice"):
     """A claim-owner record, not a delivery to a reader."""
 
     @classmethod
-    def is_conversation_message(cls) -> bool:
-        return False
+    def conversation_items[T](cls, item: T) -> tuple[T, ...]:
+        return ()
+
+    @classmethod
+    def conversation_response_policy(cls, message: MessageInput) -> ResponsePolicy:
+        return InformationalPolicy.instance()
+
+    @classmethod
+    def require_not_self_directed(cls, sender: str, target: str, error: str) -> None:
+        pass
+
+    @classmethod
+    async def accept_in_route(cls, route, message: Message) -> None:
+        await route.accept_filtered(message)
 
     @classmethod
     def route_rows(cls, message):
@@ -863,11 +888,10 @@ class ConversationRole(ConversationActivity, SendableRole):
         return HistoricalConversationRole()
 
     def response_policy(self, message: MessageInput) -> ResponsePolicy:
-        return (CommandTarget.named(message.target).response_policy(message)
-                if message.type.is_conversation_message() else InformationalPolicy.instance())
+        return message.type.conversation_response_policy(message)
 
     def notification_references(self, message):
-        return (message.reference,) if message.type.is_conversation_message() else ()
+        return message.type.conversation_items(message.reference)
 
     def wake_mode(self, target, recipient, mentions, control):
         return control.wake_mode(target, recipient, mentions)
@@ -1159,7 +1183,7 @@ class Message(
         tables = cls.tables()
         stored = {name: table for table in tables for name in table.column_projection()}
         pieces = [stored[plan.name].wire_record(db, plan)
-                  for plan in FieldCodec.field_plans(cls) if plan.records]
+                  for plan in FieldCodec.recorded_field_plans(cls)]
         identity_key = cls.message_id.wire_name
         pieces.append("json_object('" + identity_key + "', " + identity.qualified("message_id") + ")")
         fragments = " UNION ALL ".join(f"SELECT substr(({piece}), 2, length(({piece})) - 2) AS body"
@@ -1210,16 +1234,19 @@ class Message(
         return CommandTarget.named(self.target).reply_target(self.sender)
 
     def allows_automatic_reply_task(self) -> bool:
-        return self.task.allows_automatic_reply
+        return bool(self.task.automatic_reply_items())
 
     def task_wake_guidance(self, default: str) -> str:
         return self.task.wake_guidance(default)
 
-    def automatic_reply_targets(self) -> tuple[str, ...]:
-        """An owed answer uses the destination's existing automatic-reply route."""
-        if not self.task.allows_automatic_reply or not self.type.allows_automatic_reply(self):
+    def type_automatic_reply_targets(self) -> tuple[str, ...]:
+        if not self.type.allows_automatic_reply(self):
             return ()
         return CommandTarget.named(self.target).automatic_reply_targets(self.sender)
+
+    def automatic_reply_targets(self) -> tuple[str, ...]:
+        """An owed answer uses the destination's existing automatic-reply route."""
+        return self.task.automatic_reply_targets(self)
 
     def opening_references(self, recipient: str) -> tuple[MessageReference, ...]:
         """A confirmed delivery may open its intended reader's turn without owing a reply."""

@@ -359,7 +359,10 @@ class CoordinationSnapshot:
     def listed_channels(self) -> Mapping[str, ChannelView]:
         """The channel list's rows, in order: every channel but each thread's own, which only
         its owner's branch shows. ``channels`` is the lookup by name and holds them all."""
-        return OrderedDict((name, view) for name, view in self.channels.items() if view.channel.listed)
+        return OrderedDict(
+            entry for name, view in self.channels.items()
+            for entry in view.channel.listed_entry(name, view)
+        )
 
     def nested(self, name: str) -> bool:
         """Whether a thread works inside another's turns, so lists draw it under that thread."""

@@ -112,8 +112,8 @@ class RecordedEntry(TranscriptEventsEntry, FinalReplyPiPayload, PiPayload):
 
     id: str | NoEntryId = NoEntryId()
     parent_id: Annotated[str | RootEntry, WireName("parentId")] = RootEntry()
-    def ends_source_import(self) -> bool:
-        return False
+    def collect_imported_sources(self, sources: list) -> None:
+        sources.extend(self.imported_sources())
     @property
     def assistant_message(self) -> bool:
         return False
@@ -139,7 +139,7 @@ class RecordedEntry(TranscriptEventsEntry, FinalReplyPiPayload, PiPayload):
 
     @property
     def input_boundary(self):
-        return any(message.is_user_message() for message in self.messages)
+        return any(True for message in self.messages for _ in message.user_messages())
 
     def require_tracked_user(self) -> MessageEntry:
         raise MalformedRecord("Native publication requires an original tracked input")
@@ -658,13 +658,17 @@ class RoutedNativeEntry(NativeEntry, declared_name=None):
         return self.id.routing_in(routes)
 
 
+class _EndSourceImport(Exception):
+    """Stop scanning a session header stream once conversation messages begin."""
+
+
 @dataclass(frozen=True, kw_only=True)
 class MessageEntry(TrackedInputEntry, RoutedNativeEntry):
     def preserve_evidence(self, raw: dict) -> MessageEntry:
         message = raw[FieldCodec.record_key(type(self), "message")]
         # Opaque display roles must not hide a tracked ID from proof readers.
-        if message.get("inputId") is not None and not self.message.is_user_message():
-            raise MalformedRecord("Tracked native input must belong to a user")
+        if message.get("inputId") is not None:
+            self.message.require_user_message("Tracked native input must belong to a user")
         # The message and its content member preserve their own extension fields.
         return replace(self, message=self.message.preserve_evidence(message))
 
@@ -681,8 +685,8 @@ class MessageEntry(TrackedInputEntry, RoutedNativeEntry):
 
     message: PiMessage
 
-    def ends_source_import(self) -> bool:
-        return True
+    def collect_imported_sources(self, sources: list) -> None:
+        raise _EndSourceImport()
 
     @property
     def annotation_id(self) -> FreshNativeId | NoEntryId:
@@ -710,7 +714,8 @@ class MessageEntry(TrackedInputEntry, RoutedNativeEntry):
 
     def require_tracked_user(self) -> MessageEntry:
         self.require_input_id()
-        if not self.message.is_user_message() or not self.message.input_digest.is_reported():
+        self.message.require_user_message("Native Pi session has ambiguous tracked user input")
+        if not self.message.input_digest.is_reported():
             raise MalformedRecord("Native Pi session has ambiguous tracked user input")
         self.id.require_present()
         Sha256Text.from_text(self.message.input_digest.require())

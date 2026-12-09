@@ -268,9 +268,9 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, ClaudeMonitorRout
         running is its work too, whether or not anything renewed the presence yet."""
         snapshot = self.comms.registry.snapshot()
         if self.agent.fork in snapshot.threads:
-            seen = snapshot.status(self.agent.fork).is_running()
+            seen = bool(snapshot.status(self.agent.fork).running_items(self.agent.fork))
         else:
-            seen = HeartbeatThreadStatus().when_seen(self.last_written()).is_running()
+            seen = bool(HeartbeatThreadStatus().when_seen(self.last_written()).running_items(self.agent.fork))
         return seen or self.tasks_alive()
 
     def background_tasks(self) -> BackgroundTasks:
