@@ -864,7 +864,7 @@ wheels = [
 [[package]]
 name = "nominal-refactor-advisor"
 version = "0.1.0"
-source = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main#fe37a075e79587414865940559fc9a77864fcd3c" }
+source = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main#76b3222bcd20e2c90f706b11c767e4bc780ffe6c" }
 dependencies = [
     { name = "metaclass-registry" },
     { name = "ruff" },
