@@ -633,6 +633,10 @@ class TranscriptCursor(DeclaredFamily, affix="TranscriptCursor"):
         """A changed transcript at a read position needs no commit before it is read again."""
         return False
 
+    def read_position(self) -> TranscriptCursor | None:
+        """This read position when the transcript has been read, or None when unread."""
+        return self
+
     async def read_page[Page](self, loader: Callable[..., Awaitable[Page]],
                         position: PagePosition) -> Page:
         return await loader(position=position, limit=self.page_limit())
@@ -693,6 +697,9 @@ class UnreadTranscriptCursor(NoOpReadTranscriptCursor):
     def requires_commit(self) -> bool:
         """A replaced source with nothing read must be committed before it is read again."""
         return True
+
+    def read_position(self) -> TranscriptCursor | None:
+        return None
 
     def at_offset(self, offset: int) -> TranscriptCursor:
         return self
