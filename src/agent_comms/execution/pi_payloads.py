@@ -87,7 +87,11 @@ from agent_comms.execution.turn_context import (
     TurnContext,
     WithheldAnnotations,
 )
-from agent_comms.execution.turn_failure import ModelRequestFailed, ProviderTransportFailed, TurnFailure
+from agent_comms.execution.turn_failure import (
+    ModelRequestFailed,
+    ProviderTransportFailed,
+    TurnFailure,
+)
 from agent_comms.execution.turn_failure_reads import TerminalOutputRead
 from agent_comms.execution.turn_goal_permission import TurnGoalPermission
 from agent_comms.execution.turn_item import CompactionChargeId, ProviderResponseId, UsageChargeId
@@ -166,14 +170,11 @@ class StrictFields(PiPayload):
 class AttestedChild(ABC):
     """The native child whose attestation a session snapshot updates."""
 
-    __slots__ = ()
     attestation: SnapshotAttestation
 
 
 class PayloadOutput(TerminalOutputRead):
     """What a Pi payload asks of a turn's output."""
-
-    __slots__ = ()
 
     @abstractmethod
     def start_message(self) -> None: ...
@@ -193,13 +194,16 @@ class NativeSessionFacts(ABC):
     def finish_request(self) -> None: ...
 
 
-class PayloadSession(UsageSession, NativeSessionFacts):
+class PayloadSession[Native: AttestedChild, Output: PayloadOutput](
+    UsageSession, NativeSessionFacts
+):
     """The session a Pi payload updates. The backend's NativeSession is the implementation;
-    payloads never import it, because the backend imports them."""
+    payloads never import it, because the backend imports them. Native and Output are the
+    implementation's own child and output types."""
 
     __slots__ = ()
-    native: AttestedChild
-    output: PayloadOutput
+    native: Native
+    output: Output
 
     @abstractmethod
     def request_retried(self) -> None: ...
@@ -220,24 +224,27 @@ class PayloadSession(UsageSession, NativeSessionFacts):
     async def text_received(self, text: str) -> None: ...
 
 
-class TurnPayloadSession(PayloadSession):
-    """A session running a turn, which alone accepts Pi's echo of the user message."""
+class TurnPayloadSession[Native: AttestedChild, Output: PayloadOutput, Start](
+    PayloadSession[Native, Output]
+):
+    """A session running a turn, which alone accepts Pi's echo of the user message.
+    Start is the Pi event that carried the echo."""
 
     __slots__ = ()
 
     @abstractmethod
     async def accept_user_message(
-        self, message: UserMessage, event: object
+        self, message: UserMessage, event: Start
     ) -> tuple[AgentEvent, ...]: ...
 
 
-class ProviderRetryEnding(ABC):
-    """A retry end whose failed outcome asks it how exhaustion is reported."""
+class ProviderRetryEnding[Session: PayloadSession](ABC):
+    """A retry end whose failed outcome asks it how exhaustion is reported to Session."""
 
     __slots__ = ()
 
     @abstractmethod
-    def exhausted(self, session: PayloadSession) -> tuple[AgentEvent, ...]: ...
+    def exhausted(self, session: Session) -> tuple[AgentEvent, ...]: ...
 
 
 # A Pi payload field is omitted from the wire while it holds its default.
@@ -279,7 +286,9 @@ class ProviderRetryOutcome(PiPayload, DeclaredFamily, affix="ProviderRetry"):
     @abstractmethod
     def result(self, attempt: int, redact): ...
 
-    def apply(self, event: ProviderRetryEnding, session: PayloadSession) -> tuple[AgentEvent, ...]:
+    def apply[Session: PayloadSession](
+        self, event: ProviderRetryEnding[Session], session: Session
+    ) -> tuple[AgentEvent, ...]:
         self.finish_request(session)
         return ()
 
@@ -716,7 +725,9 @@ class UserMessage(ConversationPiMessage, ProjectedUserMessage[PiContent]):
         # An omitted input id matches an omitted prompt id, as it always has.
         return self.text == text and self.input_id.value_or(PiOmitted()) == native_id
 
-    async def apply_start(self, session: TurnPayloadSession, event):
+    async def apply_start[Native: AttestedChild, Output: PayloadOutput, Start](
+        self, session: TurnPayloadSession[Native, Output, Start], event: Start
+    ) -> tuple[AgentEvent, ...]:
         return await session.accept_user_message(self, event)
 
     def observe_start_abort(self, session, event):
@@ -1000,7 +1011,9 @@ class PiResponseData(ExternalNull, PiPayload, BackendQueryResponse, DeclaredFami
         """Only Pi's context inspection reply supplies native context sources."""
         raise ValueError(f"{type(self).__name__} is not Pi's native context")
 
-    def native_updates(self, session: PayloadSession) -> Iterable[AgentEvent]:
+    def native_updates[Native: AttestedChild, Output: PayloadOutput](
+        self, session: PayloadSession[Native, Output]
+    ) -> Iterable[AgentEvent]:
         return ()
 
     def cleared_inputs(self, requested: tuple[InputId, ...]) -> tuple[InputId, ...]:
@@ -1164,7 +1177,9 @@ class StateData(NativeSessionSnapshot, PiResponseData):
         PiField[ReportedFlag | PiOmitted], WireName("isCompacting")
     ] = PiOmitted()
 
-    def native_updates(self, session: PayloadSession) -> Iterable[AgentEvent]:
+    def native_updates[Native: AttestedChild, Output: PayloadOutput](
+        self, session: PayloadSession[Native, Output]
+    ) -> Iterable[AgentEvent]:
         session.native.attestation = session.native.attestation.observe(self)
         session.active_session_file = self.session_file.text_or(session.active_session_file)
         self.model.context_window.observe_size(session.usage)
@@ -1190,7 +1205,9 @@ class SessionStatsData(NativeSessionSnapshot, PiResponseData):
         PiField[ReportedContextUsage | PiOmitted], WireName("contextUsage")
     ] = PiOmitted()
 
-    def native_updates(self, session: PayloadSession) -> Iterable[AgentEvent]:
+    def native_updates[Native: AttestedChild, Output: PayloadOutput](
+        self, session: PayloadSession[Native, Output]
+    ) -> Iterable[AgentEvent]:
         for context in self.context_usage.present():
             context.tokens.confirm(session.usage)
             for _ in session.native.attestation.certain():

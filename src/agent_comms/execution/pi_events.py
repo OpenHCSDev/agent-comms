@@ -316,7 +316,9 @@ class RetryEnd(PiEvent, declared_name=None):
 
 
 @dataclass(frozen=True, kw_only=True)
-class AutoRetryEnd(RetryEnd, NativePiEvent, ProviderRetryEnding, ends=ProviderRetryPhase):
+class AutoRetryEnd(
+    RetryEnd, NativePiEvent, ProviderRetryEnding["TurnSession"], ends=ProviderRetryPhase
+):
     outcome: Annotated[ProviderRetryOutcome, WireName("success")]
 
     async def apply(self, session: TurnSession) -> AsyncIterator[events.AgentEvent]:
