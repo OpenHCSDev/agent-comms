@@ -6,12 +6,13 @@ from __future__ import annotations
 import asyncio
 import json
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from io import StringIO
 from pathlib import Path
 
+from agent_comms.execution.claude_session_file import ClaudeSessionFile
 from agent_comms.execution.import_history_source import ImportHistorySource
 from agent_comms.execution.import_sink import ImportSink
 from agent_comms.execution.imported_conversation import ImportedConversation
@@ -58,18 +59,9 @@ class ImportSnapshot(ImportedConversation):
     def session_bytes(self, project: Path) -> bytes:
         return self.pi_session(project).encode()
 
-    def pi_session(self, project: Path) -> str:
-        """A valid Pi v3 tree, using text-only portable historical context."""
-        timestamp = datetime.now(UTC)
-        iso = timestamp.isoformat()
-        records: list[object] = [SessionEntry.fresh(project, timestamp).to_wire()]
-        parent = FieldCodec.encode(NativeItemId.fresh())
-        records.append({"type": "custom", "id": parent, "parentId": None, "timestamp": iso,
-            "customType": "agent-comms-import",
-            "data": FieldCodec.encode(ImportedSessionMetadata(
-                harness=self.harness, source_id=self.source_id, messages_seen=self.messages_seen, messages_imported=len(self.messages),
-                truncated_messages=self.truncated_messages, notices=self.notices, historical_instructions=self.historical_instructions)),
-        })
+    @property
+    def context_text(self) -> str:
+        """What every imported session opens with: where the history came from and how to read it."""
         context = (
             f"Conversation imported from {self.harness.declared_name} session {self.source_id}.\n"
             "The following entries are historical conversation context. Tool call/result excerpts "
@@ -82,13 +74,36 @@ class ImportSnapshot(ImportedConversation):
             context += "\nMost recent user request in the source session:\n" + self.latest_request
         if self.notices:
             context += "\nImport notes:\n" + "\n".join(self.notices)
+        return context
+
+    @property
+    def portable_messages(self) -> tuple[ImportedMessage, ...]:
+        """The opening context followed by the retained history, in the order a session replays it."""
+        return (ImportedInput(self.context_text), *self.messages)
+
+    def pi_session(self, project: Path) -> str:
+        """A valid Pi v3 tree, using text-only portable historical context."""
+        timestamp = datetime.now(UTC)
+        iso = timestamp.isoformat()
+        records: list[object] = [SessionEntry.fresh(project, timestamp).to_wire()]
+        parent = FieldCodec.encode(NativeItemId.fresh())
+        records.append({"type": "custom", "id": parent, "parentId": None, "timestamp": iso,
+            "customType": "agent-comms-import",
+            "data": FieldCodec.encode(ImportedSessionMetadata(
+                harness=self.harness, source_id=self.source_id, messages_seen=self.messages_seen, messages_imported=len(self.messages),
+                truncated_messages=self.truncated_messages, notices=self.notices, historical_instructions=self.historical_instructions)),
+        })
         output = StringIO()
         for record in records:
             output.write(json.dumps(record, ensure_ascii=False) + "\n")
         writer = ImportedSessionWriter(output, NativeEntry.from_wire(records[-1]))
-        for message in (ImportedInput(context), *self.messages):
+        for message in self.portable_messages:
             writer.append(message, timestamp)
         return output.getvalue()
+
+    def claude_code_session(self, session: ClaudeSessionFile) -> Path:
+        """Write this history as a Claude Code session that `claude --resume` continues."""
+        return session.write(self.portable_messages, datetime.now(UTC))
 
     @property
     def retains_latest_request(self) -> bool:
@@ -126,10 +141,32 @@ class ImportBuffer(ImportSink):
         self.truncated += int(message.truncated)
         self.messages.append(message)
         self.characters += len(message.body)
-        while len(self.messages) > self.limits.messages or self.characters > self.limits.characters:
+        while self._exceeds(len(self.messages), self.characters):
             removed = self.messages.popleft()
             self.characters -= len(removed.body)
             self.truncated -= int(removed.truncated)
+
+    def _exceeds(self, messages: int, characters: int) -> bool:
+        return messages > self.limits.messages or characters > self.limits.characters
+
+    def add_older(self, events: Sequence[TranscriptEvent]) -> bool:
+        """Put an older page in front of what is held, newest event first; False once the next
+        older message no longer fits, so a reader walking back can stop there."""
+        for event in reversed(events):
+            produced: list[ImportedMessage] = []
+            event.import_to(produced.append)
+            for message in reversed(produced):
+                message = message.bounded(self.limits)
+                if self._exceeds(len(self.messages) + 1, self.characters + len(message.body)):
+                    self.notices.add("Older history did not fit; read it with comms_transcript_page.")
+                    return False
+                self.seen += 1
+                self.truncated += int(message.truncated)
+                self.messages.appendleft(message)
+                self.characters += len(message.body)
+                for request in message.retained_request().present():
+                    self.latest_request = self.latest_request or request.body[: self.limits.per_message]
+        return True
 
     def summarize(self, text: str) -> None:
         """A compaction replaced everything before it; only messages after it remain context."""
