@@ -729,10 +729,14 @@ class ChannelTarget(NamedTarget):
         self, sender: str, message: Message, snapshot: RegistrySnapshot,
         require_channel: Callable[[str], Channel],
     ) -> tuple[NamedTarget, Message, list[str]]:
+        """The channel's members, and every thread the body @-names: a mention reaches its
+        thread whether or not that thread follows the channel."""
         channel = require_channel(self.name)
+        mentioned = {mention.thread for mention in snapshot.mentions(message.body)}
         names = [recipient.name for thread in snapshot.channel_audience()
                  for recipient in thread.channel_recipients()
-                 if recipient.name != sender and channel.admits(recipient)]
+                 if recipient.name != sender
+                 and (channel.admits(recipient) or recipient.name in mentioned)]
         return self, message, names
 
     def display_scope(
