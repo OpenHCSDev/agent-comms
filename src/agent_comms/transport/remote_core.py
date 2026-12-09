@@ -233,7 +233,7 @@ class CoreHTTPError(urllib.error.HTTPError, CoreCallFailed):
     It pickles with its own constructor arguments, so a helper worker's failure is rebuilt as
     itself rather than as the bare OSError that `carried` falls back to for urllib's HTTPError."""
 
-    def __reduce__(self):
+    def __reduce__(self) -> tuple[type[CoreHTTPError], tuple[object, ...]]:
         return type(self), (self.url, self.code, self.msg, self.hdrs, None)
 
 
