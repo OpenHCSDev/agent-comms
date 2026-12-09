@@ -9,13 +9,13 @@ import pytest
 from yarl import URL
 
 from agent_comms.registry.service_sender import ServiceSender
-from agent_comms.transport.connector import (
+from agent_comms.transport.connector_caller import CALLER
+from agent_comms.transport.connector_server import (
     ApprovalAudience,
     ApprovalSender,
     PublicAudience,
     TailnetAudience,
 )
-from agent_comms.transport.connector_caller import CALLER
 from agent_comms.transport.connector_store import (
     AuthorizationQuery,
     ConnectorGrants,

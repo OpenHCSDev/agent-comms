@@ -27,19 +27,19 @@ from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope, ThreadSettingsScope
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.scoped_rule_deal import ScopedRuleDeal
+from agent_comms.registry.scoped_rule_deal import CommsScopedRuleDeal
 from agent_comms.registry.threads import Thread
 from agent_comms.team.meant_voice import BusVoice
 from agent_comms.execution.native_arguments import ModelProvider, NativeArguments
 from agent_comms.team.deal_delivery import DealDelivery
 from agent_comms.team.rule_deal import (
     DealRecord,
-    AuditDue,
     DealTrigger,
     DealtRuleGate,
     Redeals,
     Voice,
 )
+from agent_comms.team.rule_deal_audit import AuditDue
 from agent_comms.transport.native_tool_call import NativeToolCall
 from agent_comms.transport.tool_denial import SelectedToolDenied
 from agent_comms_hooks.skill import DeckReader, RulesOnly
@@ -74,7 +74,7 @@ class PiRuleGate(DealtRuleGate):
 
 
 @dataclass(frozen=True)
-class PiThreadGate(ScopedRuleDeal, PiRuleGate, BusVoice):
+class PiThreadGate(CommsScopedRuleDeal, PiRuleGate, BusVoice):
     """A thread's deal seated on its bus: publish the owner's question and format receipts.
 
     Successful audit edits settle answers through the shared RuleDeal owner.
@@ -101,9 +101,6 @@ class PiThreadGate(ScopedRuleDeal, PiRuleGate, BusVoice):
     def delivery(self) -> DealDelivery:
         """The gate mode owns the same launch member the native child holds."""
         return self.current().mode.delivery(SYSTEM_PROMPT)
-
-    def rule_settings_root(self) -> Path | None:
-        return self.comms.root
 
     def rule_settings_scope(self) -> AgentSettingsScope:
         return ThreadSettingsScope(self.thread.project_path.name, self.thread.name)

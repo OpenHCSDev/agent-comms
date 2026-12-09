@@ -47,6 +47,13 @@ class ScopedRuleDeal(RuleDeal):
         )
 
 
+class CommsScopedRuleDeal(ScopedRuleDeal):
+    """A scoped rule deal seated on a ``Comms`` instance whose root owns its settings."""
+
+    def rule_settings_root(self) -> Path | None:
+        return self.comms.root
+
+
 def _read_json_mapping(path: Path) -> dict[str, object]:
     if not path.is_file():
         return {}

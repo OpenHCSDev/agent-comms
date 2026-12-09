@@ -157,7 +157,7 @@ class ChannelScope(WireExportScope):
         channel = require_channel(self.channel)
         channel.require_routable()
         history = channel.history_scope(ChannelDisplayScope)
-        predicate, parameters = history.index_predicate
+        predicate, parameters = history.condition
         return ResolvedExportScope(self, predicate, parameters)
 
 
@@ -181,7 +181,7 @@ class DmScope(WireExportScope):
         canonical = DmScope((first.thread.name, second.thread.name))
         first_names, second_names = first.names, second.names
 
-        predicate, parameters = DMDisplayScope(first_names, second_names).index_predicate
+        predicate, parameters = DMDisplayScope(first_names, second_names).condition
         return ResolvedExportScope(canonical, predicate, parameters)
 
 

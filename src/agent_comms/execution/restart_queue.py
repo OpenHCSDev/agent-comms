@@ -32,7 +32,7 @@ from agent_comms.execution.owner_restart import OwnerRestartRequest, StoppedOwne
 from agent_comms.execution.restart_refusals import RestartRefusal
 from agent_comms.execution.restart_scope import OwnersNamed
 from agent_comms.messaging.watched import ChangeSignal, FileSource
-from agent_comms.nominal.declared_family import DeclaredFamily
+from agent_comms.nominal.declared_family import DeclaredFamily, UntaggedRecords
 from agent_comms.nominal.field_codec import FieldCodec, RecordMember, RestartId, WireOmitDefault
 from agent_comms.nominal.lifecycle_capability import Active, LifecycleCapability, Pending
 from agent_comms.registry.thread_identity import (
@@ -187,7 +187,7 @@ class RestartRows(StoreRows):
 
 
 @dataclass(frozen=True)
-class QueuedRestart(RecordMember, RestartRows, TypedTable):
+class QueuedRestart(UntaggedRecords, RecordMember, RestartRows, TypedTable):
     id: Annotated[RestartId, FrozenColumn(primary_key=True)]
     selection: Annotated[OwnerRestartSelection, FrozenColumn()]
     target: Annotated[RestartTarget, FrozenColumn()]
@@ -206,11 +206,6 @@ class QueuedRestart(RecordMember, RestartRows, TypedTable):
         Index(("active", "owner_birth", "id")),
         Index(("pending", "id")),
     )
-
-    @classmethod
-    def decodes_tagged_records(cls) -> bool:
-        """The public restart record keeps its original plain-field wire shape."""
-        return False
 
     @property
     def name(self) -> str:

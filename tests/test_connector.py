@@ -68,10 +68,7 @@ from agent_comms.storage.maintenance_barrier import (
 from agent_comms.storage.store_files import ExclusiveLock, StoreGuard, _store_lock
 from agent_comms.team.standing_rules import ServicePassFailing
 from agent_comms.transport.connector import (
-    ApprovalAudience,
     AreaTool,
-    ApprovalLink,
-    Connector,
     ConnectorSendTool,
     ConnectorVerb,
     GrantUiVerb,
@@ -111,6 +108,11 @@ from agent_comms.transport.connector_routes import (
     BoundedRoute,
     LongLivedRoute,
     RunningRequest,
+)
+from agent_comms.transport.connector_server import (
+    ApprovalAudience,
+    ApprovalLink,
+    Connector,
 )
 from agent_comms.transport.connector_store import (
     CODE_SECONDS,

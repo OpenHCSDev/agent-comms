@@ -158,7 +158,7 @@ class ReadLedger(MarksTranscriptRead, SingleFileStore, Sealed, ThreadOwnedState,
     ) -> int:
         """Find the first unread scoped seq; never decode the intervening history."""
         through = max((*sequences, *previous.exceptions, previous.high_water))
-        predicate, parameters = scope.index_predicate
+        predicate, parameters = scope.condition
         missing = source.scoped_page(
             f"({predicate}) AND seq NOT IN (SELECT value FROM json_each(?))",
             (*parameters, json.dumps((*sequences, *previous.exceptions))),

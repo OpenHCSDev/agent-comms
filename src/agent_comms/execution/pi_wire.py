@@ -17,6 +17,7 @@ from agent_comms.execution.pi_counts import NonnegativePiCount, TotalPiCount, Un
 from agent_comms.execution.turn_failure_reads import ModelFailureDiagnostic
 from agent_comms.execution.turn_item import PiRequestKey, UsageChargeId
 from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
+from agent_comms.nominal.json_schema import JsonNumber
 from agent_comms.nominal.field_codec import (
     ExternalField,
     FieldCodec,
@@ -246,17 +247,13 @@ class AnonymousRequest(PiOmitted):
 PiRequestId = RequestId | AnonymousRequest
 
 
-class CostAmount(ValidatedScalar):
+class CostAmount(JsonNumber, ValidatedScalar):
     @classmethod
     def decode(cls, value: object) -> float:
         amount = FieldCodec.decode(float, value)
         if amount < 0:
             raise MalformedRecord("Pi cost must be a finite nonnegative number.")
         return amount
-
-    @classmethod
-    def schema(cls) -> dict[str, object]:
-        return FieldCodec.value_schema(float)
 
 
 PiCostAmount = Annotated[float, CostAmount]

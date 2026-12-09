@@ -46,7 +46,6 @@ from agent_comms.team.deal_delivery import (
     ReadSpan,
 )
 from agent_comms.team.rule_deal import (
-    AuditDue,
     CompactedDeal,
     CompactionDeal,
     DealTrigger,
@@ -57,6 +56,7 @@ from agent_comms.team.rule_deal import (
     TupleDealDeliveryAction,
     UnstampedCompactionDeal,
 )
+from agent_comms.team.rule_deal_audit import AuditDue
 from agent_comms_hooks.shell_commands import EmergencyHookStop
 from agent_comms_hooks.skill import DeckReader
 

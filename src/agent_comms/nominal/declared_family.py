@@ -474,3 +474,13 @@ def verified_module_name(module_name: str) -> str:
         raise ModuleNotFoundError(f"No module named {module_name!r}", name=module_name)
     return spec.name
 
+
+class UntaggedRecords:
+    """Mixin for a declared family whose wire shape omits the family discriminator tag."""
+
+    __slots__ = ()
+
+    @classmethod
+    def decodes_tagged_records(cls) -> bool:
+        return False
+

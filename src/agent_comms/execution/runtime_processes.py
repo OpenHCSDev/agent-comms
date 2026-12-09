@@ -76,8 +76,26 @@ class RuntimeReference(DeclaredFamily, affix="Reference"):
         return ForeignReference()
 
 
+class HoldsNoPaths:
+    """Holds no build paths."""
+
+    __slots__ = ()
+
+    def held(self) -> frozenset[Path]:
+        return frozenset()
+
+
+class NothingUnread:
+    """Leaves nothing unread."""
+
+    __slots__ = ()
+
+    def unread(self) -> tuple[str, ...]:
+        return ()
+
+
 @dataclass(frozen=True)
-class BuildReference(RuntimeReference):
+class BuildReference(NothingUnread, RuntimeReference):
     """A path inside one build, which therefore names it."""
 
     path: Path
@@ -85,15 +103,12 @@ class BuildReference(RuntimeReference):
     def held(self) -> frozenset[Path]:
         return frozenset((self.path,))
 
-    def unread(self) -> tuple[str, ...]:
-        return ()
-
     def describes(self) -> str:
         return str(self.path)
 
 
 @dataclass(frozen=True)
-class PointerReference(RuntimeReference):
+class PointerReference(HoldsNoPaths, RuntimeReference):
     """A path through the installation's moving pointer, which names no build.
 
     `current` named whichever runtime was published when the process reached for it, and
@@ -103,9 +118,6 @@ class PointerReference(RuntimeReference):
 
     path: Path
 
-    def held(self) -> frozenset[Path]:
-        return frozenset()
-
     def unread(self) -> tuple[str, ...]:
         return (f"{self.path} names the installation's pointer rather than a build",)
 
@@ -114,14 +126,8 @@ class PointerReference(RuntimeReference):
 
 
 @dataclass(frozen=True)
-class HoldsNothing:
+class HoldsNothing(HoldsNoPaths, NothingUnread):
     """Holds no build paths and leaves nothing unread."""
-
-    def held(self) -> frozenset[Path]:
-        return frozenset()
-
-    def unread(self) -> tuple[str, ...]:
-        return ()
 
 
 @dataclass(frozen=True)
@@ -255,7 +261,7 @@ class RuntimeProcess(ProcessIdentity, LaunchRuntime, declared_name=None):
 
 
 @dataclass(frozen=True)
-class UnretiredRuntimeProcess(RuntimeProcessOutcome):
+class UnretiredRuntimeProcess(NothingUnread, RuntimeProcessOutcome):
     process: RuntimeProcess
 
     def line(self) -> str:
@@ -268,9 +274,6 @@ class UnretiredRuntimeProcess(RuntimeProcessOutcome):
         """What this process was invoked with — not what its inherited PATH would have
         found, which on one machine listed 47 runtimes for a single process."""
         return frozenset((self.process.interpreter,))
-
-    def unread(self) -> tuple[str, ...]:
-        return ()
 
 
 class RuntimeProcessScope:

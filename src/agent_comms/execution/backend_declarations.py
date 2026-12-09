@@ -79,10 +79,6 @@ class PiNativeBackendDeclaration(
     def start_rule_deal(cls, comms: object, thread) -> None:
         cls.served().start_rule_deal(comms, thread)
 
-    @classmethod
-    def thread_rule_gate(cls, comms: object, thread) -> object | None:
-        return cls.served().thread_rule_gate(comms, thread)
-
 
 @dataclass(frozen=True)
 class AntigravitySessionDeclaration(
@@ -164,10 +160,6 @@ class AntigravityAcpBackendDeclaration(
     def join_forking_caller(cls, thread, join_child: object) -> None:
         """Multiplexed Antigravity ACP sessions share the host MCP grant and act as their own thread."""
         del thread, join_child
-
-    @classmethod
-    def thread_rule_gate(cls, comms: object, thread) -> object | None:
-        return cls.served().thread_rule_gate(comms, thread)
 
 
 @dataclass(frozen=True)

@@ -25,7 +25,7 @@ class DisplayUnreadSelection(UnreadQuerySource):
                 scope.channel,
                 ReadCursor.rows(self.registry, {"viewer": self.seen.counted(scope, self.registry)}),
                 self.seen.lower_bound(scope, self.registry),
-                *scope.index_predicate,
+                *scope.condition,
                 names,
             )
             for scope in self.scopes

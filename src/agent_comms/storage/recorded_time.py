@@ -9,6 +9,7 @@ from math import isfinite
 from typing import ClassVar, Never
 
 from agent_comms.nominal.declared_family import DeclaredFamily
+from agent_comms.nominal.json_schema import JsonNumber
 from agent_comms.nominal.field_codec import (
     AcceptsNull,
     DisclosedRecord,
@@ -30,7 +31,7 @@ class Timestamped:
         return round(self.timestamp * EventMilliseconds.units_per_second)
 
 
-class RecordedEventSeconds(FieldRepresentation):
+class RecordedEventSeconds(JsonNumber, FieldRepresentation):
     """The recorded-time value of an existing numeric-seconds contract."""
 
     @classmethod
@@ -40,10 +41,6 @@ class RecordedEventSeconds(FieldRepresentation):
     @classmethod
     def encode(cls, value: object) -> float:
         return value.to_number(1)
-
-    @classmethod
-    def schema(cls) -> dict[str, object]:
-        return FieldCodec.value_schema(float)
 
 
 class NullableEventSeconds(AcceptsNull):

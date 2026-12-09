@@ -279,7 +279,7 @@ def test_new_view_predicate_needs_no_ledger_schema_or_dispatch_change(tmp_path):
 
     class AlternateMessages(AllChannelDisplayScope):
         @property
-        def index_predicate(self):
+        def condition(self):
             return "seq % 2 = 0", ()
 
     comms = prepared(tmp_path)

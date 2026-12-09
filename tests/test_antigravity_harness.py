@@ -28,6 +28,7 @@ from agent_comms.cli_bridges.antigravity_transcript import (
 )
 from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame, MonitorShown
 from agent_comms.execution.pi_counts import ReportedCount
+from agent_comms.transport.connector_server import Connector
 from agent_comms_hooks.antigravity import (
     ANTIGRAVITY_HOOK_NAME,
     _fast_path as agy_hook_fast_path,
@@ -77,7 +78,6 @@ from agent_comms.transcript.transcript_events import (
     ToolStartTranscript,
     UserTranscript,
 )
-from agent_comms.transport.connector import Connector
 from agent_comms.transport.connector_store import ConnectorStore, ReadServiceAccess
 
 

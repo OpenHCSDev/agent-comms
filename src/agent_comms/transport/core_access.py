@@ -13,10 +13,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import cast
 
-from metaclass_registry.mro_dispatch import MroDispatch, handles
+from metaclass_registry.mro_dispatch import handles
 
 from agent_comms.comms import Comms
-from agent_comms.transport.request import CoreAccess, ExternalReadRequest, ReadRequest, ToolRequest
+from agent_comms.transport.request import (
+    DispatchedCoreAccess,
+    ExternalReadRequest,
+    ReadRequest,
+    ToolRequest,
+)
 from agent_comms.transport.tool_caller import HumanCaller
 from agent_comms.transport.tool_request import ServedRequest
 from agent_comms.transport.tool_result import ToolResult
@@ -28,7 +33,7 @@ from agent_comms.ui_model.observation import (
 
 
 @dataclass(frozen=True)
-class LocalCoreAccess(CoreAccess, MroDispatch):
+class LocalCoreAccess(DispatchedCoreAccess):
     """Core in this process. The UI is the owner's, so it asks as the human caller, the same
     caller a remote UI grant composes on the server.
 
@@ -39,9 +44,6 @@ class LocalCoreAccess(CoreAccess, MroDispatch):
 
     comms: Comms
     reads: ObservationProcess
-
-    def call[R: ToolResult](self, request: ToolRequest[R]) -> R:
-        return cast(R, type(self).handler_for(type(request))(self, request))
 
     @handles(ExternalReadRequest)
     def apply_external_read[R: ToolResult](self, request: ExternalReadRequest[R]) -> R:

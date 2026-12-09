@@ -34,7 +34,6 @@ from agent_comms.transport.asked_questions import AskedQuestions, AskingCall
 from agent_comms_hooks import (
     Bash,
     ClaudeHook,
-    ClaudeHookProgram,
     ClaudeToolHook,
     HookOutput,
     ToolRefusedError,
@@ -49,7 +48,7 @@ from agent_comms_hooks.reread import ReminderProgram
 from agent_comms_hooks.session import SessionEnded
 from agent_comms_hooks.subagent_reuse import SubagentReuseGuard
 from agent_comms_hooks.skill import DeckStart, Prime
-from agent_comms_hooks.watch import HookAnswer, SessionHookProgram, SkillText
+from agent_comms_hooks.watch import HookAnswer, SkillText, UninstalledHookProgram
 
 
 @dataclass
@@ -71,15 +70,11 @@ class HookReply(HookAnswer, SessionReply, declared_name=HookAnswer.request):
 
 
 @dataclass(frozen=True)
-class HookRequest[Event: ClaudeHook](SessionRequest[HookReply], SessionHookProgram, declared_name=None):
+class HookRequest[Event: ClaudeHook](SessionRequest[HookReply], UninstalledHookProgram, declared_name=None):
     """The generic event declaration owns decoding; the request class owns its effect."""
 
     payload: dict[str, JsonValue]
     reply_timeout: ClassVar[float] = HookAnswer.timeout
-
-    @classmethod
-    def installation_members(cls) -> tuple[type[ClaudeHookProgram], ...]:
-        return ()
 
     @classmethod
     def event_type(cls) -> type[Event]:

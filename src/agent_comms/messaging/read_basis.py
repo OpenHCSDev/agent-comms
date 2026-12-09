@@ -959,7 +959,7 @@ class MessageDisplayScope(DeclaredFamily, ProjectionSource, affix="DisplayScope"
         self, source: BusReader, *, lower: int = 0, upper: int | None = None,
         descending: bool = False, limit: int = 100, kinds: tuple[Kind, ...] = (),
     ) -> tuple[ScopedMessage, ...]:
-        predicate, parameters = self.index_predicate
+        predicate, parameters = self.condition
         return source.scoped_page(predicate, parameters, lower=lower, upper=upper,
                                   descending=descending, limit=limit, kinds=kinds)
 
@@ -1012,15 +1012,9 @@ class MessageDisplayScope(DeclaredFamily, ProjectionSource, affix="DisplayScope"
     def intersection(
         self, other: MessageDisplayScope,
     ) -> tuple[str, tuple[object, ...]]:
-        predicate, parameters = self.index_predicate
-        other_predicate, other_parameters = other.index_predicate
+        predicate, parameters = self.condition
+        other_predicate, other_parameters = other.condition
         return f"({predicate}) AND ({other_predicate})", (*parameters, *other_parameters)
-
-    @property
-    def index_predicate(self) -> tuple[str, tuple]:
-        """Select this scope's members before applying the sequence limit; the bus query
-        boundary renders {field} selectors through the message input's declared tables."""
-        return self.condition
 
     @property
     @abstractmethod
@@ -1192,7 +1186,7 @@ class ChannelDisplayScope(TargetedDisplayScope, ChannelScopeFactory["ChannelDisp
         return (values[target] for target in self.targets if target in values)
 
     def activity(self, source: BusReader):
-        return source.target_activity(*self.index_predicate)
+        return source.target_activity(*self.condition)
 
     def lower_bound(self, cursor: ReadCursor, snapshot: RegistryProvenance) -> int:
         return min((cursor.for_conversation(ChannelConversation(target)).high_water

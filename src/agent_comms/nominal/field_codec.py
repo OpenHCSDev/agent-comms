@@ -63,7 +63,7 @@ from pydantic_core import core_schema
 from python_introspect import declared_field_label
 from typing_extensions import TypeAliasType, TypeForm
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from agent_comms.nominal.declared_family import DeclaredFamily, UntaggedRecords
 from agent_comms.nominal.json_schema import JsonScalar, JsonSchemaOwner
 from agent_comms.nominal.registration_inheritance import RegistrationInheritance
 from agent_comms.nominal.sealed import Sealed
@@ -2026,7 +2026,7 @@ class DeclaredError(DeclaredWireType):
         return error
 
 
-class SubclassUnion(DeclaredFamily, AcceptsNull, MemberUnion):
+class SubclassUnion(UntaggedRecords, DeclaredFamily, AcceptsNull, MemberUnion):
     """An untagged wire family; each union declares its own root with affix=""."""
 
     @classmethod
@@ -2034,10 +2034,6 @@ class SubclassUnion(DeclaredFamily, AcceptsNull, MemberUnion):
         cls, data: object, structural: DecoderPlan, wire_structure: DecoderPlan,
     ) -> bool:
         return wire_structure.fits_wire(data)
-
-    @classmethod
-    def decodes_tagged_records(cls) -> bool:
-        return False
 
     @classmethod
     def union_members(cls) -> tuple[type, ...]:
