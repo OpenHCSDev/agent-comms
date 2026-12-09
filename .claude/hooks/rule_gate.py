@@ -192,7 +192,7 @@ PYTHON_SEARCH_REFUSAL = (
     "`nra query symbol NAME .` (definition, callers, source with --source), "
     "`nra query calls A,B . --in PKG` (every call site), `nra query field NAME .` (reads and "
     "writes), `nra query mro CLASS .` (MRO, overrides, subclasses). Grep stays open for string "
-    "literals and non-Python files: drop the Python filter.")
+    "literals and non-Python files: name them (a path, `--include`, a glob or a type).")
 
 
 class PythonFilter:
@@ -200,9 +200,22 @@ class PythonFilter:
 
     type_flags: ClassVar[frozenset[str]] = frozenset({"-t", "--type", "--include"})
 
+    filter_flags: ClassVar[frozenset[str]] = frozenset({"-t", "--type", "--include", "-g", "--glob"})
+
     @staticmethod
     def names_python(token: str) -> bool:
         return token.endswith(".py") or token in ("py", "python") or token.endswith(("=py", "=python"))
+
+    @staticmethod
+    def holds_python(token: str) -> bool:
+        """A directory a recursive search walks into Python packages through: it, or a directory
+        below it, is a package (`__init__.py`). `grep -rn NAME src/` names no `.py`, yet searches
+        Python; a docs folder holding a stray script is not a package."""
+        roots = [Path(token)] if Path(token).is_absolute() else [Path(token), checkout() / token]
+        for root in roots:
+            if root.is_dir():
+                return next(root.rglob("__init__.py"), None) is not None
+        return False
 
 
 @dataclass(frozen=True)
@@ -218,8 +231,10 @@ class GrepCall(ToolCall):
                    str(arguments.get("type") or ""))
 
     def searches_python_text(self) -> bool:
-        return any(PythonFilter.names_python(token) for token in (self.path, self.glob, self.file_type)
-                   if token) and nra_command() is not None
+        named = any(PythonFilter.names_python(token) for token in (self.path, self.glob, self.file_type)
+                    if token)
+        unfiltered = not (self.glob or self.file_type) and PythonFilter.holds_python(self.path or ".")
+        return (named or unfiltered) and nra_command() is not None
 
 
 @dataclass(frozen=True)
@@ -294,14 +309,21 @@ class BashCall(ToolCall):
             tokens = shlex.split(line, posix=True)
         except ValueError:
             return False
-        searching = False
-        for previous, token in zip(["|", *tokens], tokens):
+        searching = into_python = filtered = False
+        for previous, token in zip(["|", *tokens, "|"], [*tokens, "|"]):
             if token in ("|", "&&", "||", ";"):
-                searching = False
+                if searching and into_python and not filtered:
+                    return nra_command() is not None
+                searching = into_python = filtered = False
             elif Path(token).name in self.searchers or (previous == "git" and token == "grep"):
                 searching = True
             elif searching and PythonFilter.names_python(token.strip("'\"*")):
                 return nra_command() is not None
+            elif searching and (previous in PythonFilter.filter_flags
+                                or token.startswith(("--include=", "--glob=", "--type="))):
+                filtered = True  # a filter naming other files: grep over docs or Markdown stays open
+            elif searching and not token.startswith("-") and PythonFilter.holds_python(token):
+                into_python = True
         return False
 
 
