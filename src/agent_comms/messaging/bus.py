@@ -13,7 +13,7 @@ from itertools import islice
 from pathlib import Path
 from typing import ClassVar, Self
 
-from agent_comms.errors import CommittedMessageError, RelationViolationError, UnclaimedError
+from agent_comms.errors import RelationViolationError, UnclaimedError
 from agent_comms.messaging.claim_registry_read import ClaimRegistryRead
 from agent_comms.registry.presence_reads import PresenceThread
 from agent_comms.registry.registry_names import RegistryNames
@@ -57,6 +57,7 @@ from agent_comms.messaging.messages import (
     Claimed,
     ClaimMessage,
     ClaimOperations,
+    CommittedMessageError,
     HeldResources,
     Message,
     MessageInput,

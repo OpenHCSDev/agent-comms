@@ -17,7 +17,6 @@ from agent_comms.comms import Comms, wire
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.errors import (
-    CommittedMessageError,
     RelationViolationError,
     UnregisteredThreadError,
 )
@@ -25,7 +24,7 @@ from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.initial_origin import HumanOrigin
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.messaging.messages import InfoKind, Message
+from agent_comms.messaging.messages import CommittedMessageError, InfoKind, Message
 from agent_comms.messaging.read_basis import NamedViewer
 from agent_comms.nominal.field_codec import PathText
 from agent_comms.projects.checkouts import Checkout

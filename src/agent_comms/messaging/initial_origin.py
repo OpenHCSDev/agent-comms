@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 
 
-from agent_comms.errors import CommittedMessageError, HumanSendRefusedError, RelationViolationError
+from agent_comms.errors import HumanSendRefusedError, RelationViolationError
 from agent_comms.messaging.message_directions import MessageDirections
 from agent_comms.messaging.message_reads import (
     DirectableMessage,
@@ -15,6 +15,7 @@ from agent_comms.messaging.message_reads import (
     PublishedRecord,
     RecordBuilder,
 )
+from agent_comms.messaging.messages import CommittedMessageError
 from agent_comms.nominal.field_codec import MessageId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_names import RegistryNames

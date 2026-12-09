@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from agent_comms.coordination.errors import DrainUnavailable, Refused
 from agent_comms_hooks import ToolRefusedError
-
-if TYPE_CHECKING:
-    from agent_comms.messaging.messages import BusRecord
-
 
 class RejectedEnforcementError(ValueError):
     """A checked standing-rule action was refused before it could apply."""
@@ -135,16 +131,6 @@ class HumanSendRefusedError(ToolRefusedError, HumanSendError):
     def __init__(self, cause: Exception) -> None:
         self.cause = cause
         super().__init__(f"Message was not sent: {cause}")
-
-
-class CommittedMessageError(RuntimeError):
-    """The message was sent; signalling or connection retirement then failed."""
-
-    def __init__(self, record: BusRecord) -> None:
-        self.record = record
-        super().__init__(
-            f"Message {record.seq}/{record.message_id} was sent, but write completion failed."
-        )
 
 
 class HumanClaimBlockedError(HumanSendError):
