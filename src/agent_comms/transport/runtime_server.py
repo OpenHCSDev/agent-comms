@@ -28,7 +28,13 @@ from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import CoordinationError, IdentityConflict, Refused
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
-from agent_comms.execution.controller import UNBOUND_CONTROLLER, Controller, SessionUpdateSink
+from agent_comms.execution.controller import (
+    UNBOUND_CONTROLLER,
+    Controller,
+    ControllerRuntime,
+    ControllerSeat,
+    SessionUpdateSink,
+)
 from agent_comms.execution.native_failures import NativeRequestFailure
 from agent_comms.execution.owner_protocol import (
     ClientLine,
@@ -56,8 +62,7 @@ from agent_comms.transport.runtime_request import (
 from agent_comms.transport.tool_result import DeclaredReply
 
 if TYPE_CHECKING:
-    from agent_comms.execution.acp import AcpSelectedWriteAuthority, CommsAgent
-    from agent_comms.execution.turn_runner import TurnRunner
+    from agent_comms.execution.acp import CommsAgent
 
 _LOG = logging.getLogger(__name__)
 
@@ -105,16 +110,16 @@ class SocketClient(Controller, AcpUpdateSink):
         self.token = secrets.token_hex(32)
         self.pending: dict[str, asyncio.Future[Answer]] = {}
 
-    def require_current(self, authority: AcpSelectedWriteAuthority, session_id: AcpSessionId) -> None:
-        if not authority.agent._runtime.is_controller(session_id, self):
+    def require_current(self, seat: ControllerSeat, session_id: AcpSessionId) -> None:
+        if not seat.controller_runtime.is_controller(session_id, self):
             raise IdentityConflict("Selected write controller disconnected")
 
     async def ask(
-        self, runner: TurnRunner, session_id: AcpSessionId, question: Question,
+        self, seat: ControllerSeat, session_id: AcpSessionId, question: Question,
     ) -> Answer:
-        return await runner.runtime.ask(session_id, self, question)
+        return await seat.controller_runtime.ask(session_id, self, question)
 
-    def departed(self, runtime: RuntimeServer, session_id: AcpSessionId) -> bool:
+    def departed(self, runtime: ControllerRuntime, session_id: AcpSessionId) -> bool:
         return not runtime.is_controller(session_id, self)
 
     async def send(self, line: OwnerLine) -> None:
@@ -199,7 +204,7 @@ class SessionClients(dict[AcpSessionId, set[SocketClient]]):
                 return
 
 
-class RuntimeServer(AcpUpdateSink):
+class RuntimeServer(AcpUpdateSink, ControllerRuntime):
     def __init__(self, agent: CommsAgent):
         self.agent = agent
         self.server: asyncio.Server | None = None

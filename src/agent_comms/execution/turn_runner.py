@@ -23,7 +23,7 @@ from agent_comms.execution.coordinated_runtime import SelectedExecution
 from agent_comms.execution.following_inputs import OwnerFollowingInputs
 from agent_comms.execution.pi_payloads import NativeContextData, StateData
 from agent_comms.execution.process_identity import NoProcess, ProcessState
-from agent_comms.execution.controller import Controller
+from agent_comms.execution.controller import Controller, ControllerSeat
 from agent_comms.execution.goal_scheduler import GoalScheduler
 from agent_comms.execution.image_input import ImageInput
 from agent_comms.execution.input_drain import (
@@ -164,7 +164,7 @@ class CompactionObservation(MroDispatch):
         await self.publish(self.phase.compaction_ended())
 
 
-class TurnRunner(OwnedTurnRunner):
+class TurnRunner(OwnedTurnRunner, ControllerSeat):
     """Own session turn locks/tasks and each session's agent backend."""
 
     def __init__(
