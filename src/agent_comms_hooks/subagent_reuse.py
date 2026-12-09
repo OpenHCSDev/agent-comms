@@ -7,7 +7,6 @@ from agent_comms_hooks.watch import SessionHookProgram
 class SubagentReuseGuard(SessionHookProgram, ClaudeToolHookProgram, PermissionHookProgram):
     """Refuses a new subagent while one of the same type sits idle and resumable."""
 
-    events = ("PreToolUse",)
     tool = "Agent"
 
 

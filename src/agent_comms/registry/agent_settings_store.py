@@ -6,25 +6,20 @@ consult this store without importing ``objectstate`` or ``rule_deal`` on light p
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import ClassVar, Protocol
+from typing import ClassVar
 
 from agent_comms.registry.agent_settings_wire import AgentSettingsDocument
-from agent_comms.registry.thread_owned_state import ThreadOwnedState
+from agent_comms.registry.thread_owned_state import DocumentThreadOwnedState
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import CarriedDocument
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
 
 
-class NamedThreadRecord(Protocol):
-    name: str
-
-
 @dataclass(frozen=True, slots=True)
 class AgentSettingsStore(
     SingleFileStore,
-    ThreadOwnedState,
+    DocumentThreadOwnedState,
     CarriedDocument[AgentSettingsDocument],
     DependentStateTier,
 ):
@@ -36,12 +31,6 @@ class AgentSettingsStore(
 
     def empty(self) -> AgentSettingsDocument:
         return AgentSettingsDocument()
-
-    def remove_threads(self, threads: Sequence[NamedThreadRecord]) -> None:
-        names = frozenset(thread.name for thread in threads)
-        self.update(
-            lambda document: DocumentChange.to(document.without_threads(names))
-        )
 
     def rename_thread(self, old_name: str, new_name: str) -> int:
         def change(document: AgentSettingsDocument) -> DocumentChange[AgentSettingsDocument, int]:

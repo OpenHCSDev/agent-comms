@@ -348,6 +348,8 @@ class ClaudeHookProgram(ABC):
 class PermissionHookProgram(ClaudeHookProgram):
     """Claude Code blocks a permission event only on its blocking exit code."""
 
+    events = ("PreToolUse",)
+
     @classmethod
     def failure_status(cls, status: int = 1) -> int:
         return 2
@@ -384,7 +386,6 @@ class BashRefusal(ClaudeToolHookProgram, PermissionHookProgram):
     """A program that refuses a Bash command before it runs, for every reason it finds;
     each member says only what it refuses and why."""
 
-    events = ("PreToolUse",)
     tool = Bash.__name__
     headline: ClassVar[str]
     advice: ClassVar[str] = ""

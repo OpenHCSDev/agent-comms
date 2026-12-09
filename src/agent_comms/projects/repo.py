@@ -25,7 +25,7 @@ from pydantic import (
 )
 
 from agent_comms.installer.native_build_inputs import CloneShape, GitLaunch
-from agent_comms.nominal.field_codec import FieldCodec, WireValue
+from agent_comms.nominal.field_codec import FieldCodec, PydanticWireValue
 from agent_comms.projects.git_errors import (
     FailedGitCommand,
     GitCommandError,
@@ -45,7 +45,7 @@ class RepositorySelection(ABC):
         """What a bus without a team becomes under this choice."""
 
 
-class Repo(GitLaunch, BaseModel, WireValue):
+class Repo(GitLaunch, BaseModel, PydanticWireValue):
     """A repository the fleet works on: its check checkout, its GitHub name and its source root."""
 
     model_config = ConfigDict(frozen=True)
@@ -68,9 +68,6 @@ class Repo(GitLaunch, BaseModel, WireValue):
         """Only explicit acquisition may contact a promisor remote for missing objects."""
         shape = CloneShape.of(Path(checkout))
         return super().command(checkout, *shape.read_options(cls.located(os.environ)), *args)
-
-    def to_wire(self) -> dict[str, object]:
-        return self.model_dump(mode="json")
 
     @classmethod
     def from_wire(cls, data: object) -> Self:

@@ -552,8 +552,19 @@ class AppliedTogether(TargetCommand[Answer], declared_name=None):
     def apply_together(cls, ctx: CliBus, commands: tuple[Self, ...]) -> tuple[Answer, ...]: ...
 
 
+class ShellAppliedCommand[Context, Result](Command[Context, Result]):
+    """A command whose ``apply`` delegates to ``apply_as(ShellAuthority(), ctx)``."""
+
+    @abstractmethod
+    def apply_as(self, authority: OwnerAuthority, ctx: Context) -> Result: ...
+
+    def apply(self, ctx: Context) -> Result:
+        """A command line runs this edit; it never stands for the owner."""
+        return self.apply_as(ShellAuthority(), ctx)
+
+
 @dataclass(frozen=True)
-class TargetEdit(Command[CliBus, TargetEditResult | Channel]):
+class TargetEdit(ShellAppliedCommand[CliBus, TargetEditResult | Channel]):
     """Accepted editor values use the declared field and current bound command."""
     declaration: type[TargetActionCommand]
     target: TargetSelection
@@ -561,10 +572,6 @@ class TargetEdit(Command[CliBus, TargetEditResult | Channel]):
     confirmed: bool = False
     channel: ChannelSelection = NoChannel()
     project: Checkout = field(kw_only=True)
-
-    def apply(self, ctx: CliBus) -> TargetEditResult | Channel:
-        """A command line runs this edit; it never stands for the owner."""
-        return self.apply_as(ShellAuthority(), ctx)
 
     def apply_as(self, authority: OwnerAuthority, ctx: CliBus) -> TargetEditResult | Channel:
         arguments = self.declaration.editor_arguments(self.arguments)

@@ -44,7 +44,12 @@ from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.registry.heartbeat_delivery import HeartbeatDelivery, OnHeartbeatDelivery
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import ThreadIncarnation
-from agent_comms.storage.locked_store import DurableFile, LockedStore, PatternFile
+from agent_comms.storage.locked_store import (
+    DurableFile,
+    EmptyTupleDocument,
+    LockedStore,
+    PatternFile,
+)
 from agent_comms.storage.recorded_time import EventTime, UnrecordedEventTime
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
 from agent_comms.storage.typed_table import TypedTable
@@ -585,7 +590,7 @@ class TeamUpdateNotice(TeamUpdate, declared_name="team_notice"):
 
 @dataclass(frozen=True, slots=True)
 class TeamUpdateStore(PatternFile, SingleFileStore, DurableFile,
-                      LockedStore[tuple[TeamUpdate, ...]], DependentStateTier,
+                      EmptyTupleDocument, LockedStore[tuple[TeamUpdate, ...]], DependentStateTier,
                       declared_name="team_update_store"):
     """Legacy per-recipient files retained only for their existing migration controls.
 
@@ -599,9 +604,6 @@ class TeamUpdateStore(PatternFile, SingleFileStore, DurableFile,
     @classmethod
     def for_team(cls, root: Path, recipient: ThreadIncarnation) -> Self:
         return cls(cls.path_in(root, lookup=str(recipient.require_recorded().lookup)))
-
-    def empty(self) -> tuple[TeamUpdate, ...]:
-        return ()
 
     @classmethod
     def record(cls, root: Path, packet: TeamUpdate) -> None:

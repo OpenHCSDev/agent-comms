@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 
 from agent_comms.cli_support.named import NamedCliCommand
 from agent_comms.cli_support.thread_bound import DirectThreadCliCommand
-from agent_comms.cli_verbs.cli_command import TargetActionCommand
+from agent_comms.cli_verbs.cli_command import ShellAppliedCommand, TargetActionCommand
 from agent_comms.cli_verbs.cli_commands import ThreadConfiguredResult
 from agent_comms.cli_verbs.model_context import ModelContextArguments
 from agent_comms.comms import Comms
@@ -15,7 +15,6 @@ from agent_comms.registry.threads import (
     ConfigurableThreadCommand,
     NextTurnConfiguration,
     OwnerAuthority,
-    ShellAuthority,
 )
 
 
@@ -26,6 +25,7 @@ class ConfigureCliCommand(
     NextTurnConfiguration,
     ConfigurableThreadCommand,
     DirectThreadCliCommand,
+    ShellAppliedCommand[Comms, ThreadConfiguredResult],
     TargetActionCommand[ThreadConfiguredResult],
     declared_name="configure",
 ):
@@ -39,10 +39,6 @@ class ConfigureCliCommand(
         with Comms.client(catalogs.route) as comms:
             selection = comms.threads.running_selection(self.name)
             return self.configured(replace(selection.thread, model=selection.model))
-
-    def apply(self, ctx: Comms) -> ThreadConfiguredResult:
-        """A command line configures; it never stands for the owner."""
-        return self.apply_as(ShellAuthority(), ctx)
 
     def apply_as(self, authority: OwnerAuthority, ctx: Comms) -> ThreadConfiguredResult:
         thread = ctx.registry.require(self.name)

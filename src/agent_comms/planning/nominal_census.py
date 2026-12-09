@@ -16,7 +16,7 @@ from nominal_refactor_advisor.ast_tools import ParsedModule
 from nominal_refactor_advisor.audit.findings import GodFunction
 from nominal_refactor_advisor.audit.source_measures import ForeignAbsenceProbe
 
-from agent_comms.planning.phase_evidence import Census, MainModule
+from agent_comms.planning.phase_evidence_ast import Census, MainModule
 from agent_comms.planning.plan_reading import PlanReadings
 
 

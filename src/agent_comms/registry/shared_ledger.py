@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import ClassVar, Self
 
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, JsonShapeFamily, JsonShapeMember
-from agent_comms.registry.thread_owned_state import ThreadOwnedState
-from agent_comms.registry.threads import Thread
+from agent_comms.registry.thread_owned_state import DocumentThreadOwnedState
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import CarriedDocument
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
@@ -102,7 +101,7 @@ class LedgerDocument(LedgerValue, CliResult):
 
 
 @dataclass(frozen=True, slots=True)
-class SharedLedger(SingleFileStore, ThreadOwnedState, CarriedDocument[LedgerDocument], DependentStateTier):
+class SharedLedger(SingleFileStore, DocumentThreadOwnedState, CarriedDocument[LedgerDocument], DependentStateTier):
     """One free-form JSON document; no in-memory mirror."""
 
     filename: ClassVar[str] = "ledger.json"
@@ -116,10 +115,6 @@ class SharedLedger(SingleFileStore, ThreadOwnedState, CarriedDocument[LedgerDocu
         changes = FieldCodec.decode(LedgerDocument, dict(updates))
         self.update(lambda document: DocumentChange.to(LedgerDocument(
             {**document.value, **changes.value, "last_updated_by": TextLedgerValue(author)})))
-
-    def remove_threads(self, threads: Sequence[Thread]) -> None:
-        names = frozenset(thread.name for thread in threads)
-        self.update(lambda document: DocumentChange.to(document.without_threads(names)))
 
     def rename_thread(self, old_name: str, new_name: str) -> int:
         """Replace exact structural references without touching free text."""

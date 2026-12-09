@@ -29,3 +29,11 @@ class JsonNumber(JsonScalar):
     __slots__ = ()
 
     json_type = "number"
+
+
+class JsonString(JsonScalar):
+    """A wire value whose JSON Schema type is ``string``."""
+
+    __slots__ = ()
+
+    json_type = "string"

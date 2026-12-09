@@ -4,7 +4,7 @@ from abc import (
     ABC,
     abstractmethod,
 )
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
@@ -22,11 +22,11 @@ from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingChoice
 from agent_comms.installer.harness_install import Harness, TmuxStartedHarness
 from agent_comms.nominal.field_codec import (
     Argument,
-    DecoderPlan,
-    ExternalField,
+    ExternalWireValue,
     FieldCodec,
+    StrWireStructure,
     SubclassUnion,
-    WireValue,
+    TextWireValue,
     boundary_decoder,
     compile_decoder,
 )
@@ -65,7 +65,7 @@ class ModelSelection(TextChoice):
         )
 
 
-class CliInboxSelection(ExternalField, WireValue, ModelSelection):
+class CliInboxSelection(StrWireStructure, ExternalWireValue, ModelSelection):
     """Selects external CLI-inbox execution instead of a native Pi provider/model."""
 
     __slots__ = ()
@@ -82,14 +82,6 @@ class CliInboxSelection(ExternalField, WireValue, ModelSelection):
 
     def texts(self) -> tuple[str, ...]:
         return (self.wire_value,)
-
-    @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
-        return compile_decoder(str)
-
-    @classmethod
-    def decode_external_value(cls, value: object, record: Mapping[str, object]) -> object:
-        return cls.from_wire(value)
 
     @classmethod
     def schema(cls) -> dict[str, JsonValue]:
@@ -118,7 +110,7 @@ class CliInboxSelection(ExternalField, WireValue, ModelSelection):
         return self.wire_value
 
 
-class NamedModel(RequiredTextChoice, ExternalField, WireValue, ModelSelection):
+class NamedModel(RequiredTextChoice, StrWireStructure, ExternalWireValue, TextWireValue, ModelSelection):
     """Atomic model name value object (not a nested config dataclass for ObjectState)."""
 
     __slots__ = ("text",)
@@ -154,23 +146,8 @@ class NamedModel(RequiredTextChoice, ExternalField, WireValue, ModelSelection):
         return SelectedModel.decode(self.text).provider
 
     @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
-        return compile_decoder(str)
-
-    @classmethod
-    def decode_external_value(cls, value: object, record: Mapping[str, object]) -> object:
-        return cls.from_wire(value)
-
-    @classmethod
-    def schema(cls) -> dict[str, JsonValue]:
-        return FieldCodec.value_schema(str)
-
-    @classmethod
     def argument_options(cls, argument: Argument) -> dict[str, object]:
         return compile_decoder(str).argument_options(argument)
-
-    def to_wire(self) -> str:
-        return self.text
 
     @classmethod
     def from_wire(cls, data: object) -> Self:

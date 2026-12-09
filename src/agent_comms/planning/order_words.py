@@ -9,7 +9,7 @@ from typing import (
     Self,
 )
 
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, WireValue
+from agent_comms.nominal.field_codec import MalformedRecord, TextWireValue
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.scoped_rule_deal import default_settings_root_if_present
 from agent_comms.registry.workspace_settings import TeamBoardSettings
@@ -17,7 +17,7 @@ from agent_comms_hooks import ToolRefusedError
 
 
 @dataclass(frozen=True)
-class OrderWords(WireValue):
+class OrderWords(TextWireValue):
     """Text the teammate writes; quoted, backticked, indented and path-like spans are someone else's words."""
 
     # A path/file match starts at a token boundary or immediately after a
@@ -36,19 +36,12 @@ class OrderWords(WireValue):
         if (refused := self.wording_refusal(self.text)) is not None:
             raise ToolRefusedError(refused)
 
-    def to_wire(self) -> str:
-        return self.text
-
     @classmethod
     def from_wire(cls, data: object) -> Self:
         if not isinstance(data, str):
             raise MalformedRecord(f"Expected {cls.__name__}, received {type(data).__name__}")
         with MalformedRecord.refusing(f"Invalid {cls.__name__}"):
             return cls(data)
-
-    @classmethod
-    def schema(cls) -> dict[str, object]:
-        return FieldCodec.value_schema(str)
 
     @classmethod
     def refused(cls, text: str) -> str | None:

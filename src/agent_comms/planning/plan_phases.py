@@ -8,6 +8,7 @@ from agent_comms.installer.probes.carry import Carry
 from agent_comms.nominal.field_codec import Id128, MessageId, NominalSpelling, NominalText
 from agent_comms.planning.orders import HeadReviewRecord, Todo
 from agent_comms.planning.phase_artifacts import RecordedArtifact
+from agent_comms.planning.phase_evidence_ast import QualifiedName
 from agent_comms.planning.plan_phase_base import (  # noqa: F401 — re-exported
     Id128NominalPlan,
     ModuleOwnershipPlan,
@@ -41,7 +42,6 @@ from agent_comms.planning.phase_evidence import (
     PatternAbsent,
     PatternPresent,
     PhaseEvidence,
-    QualifiedName,
     RestatedMembersAbsent,
 )
 from agent_comms.registry.registry_privacy import RegistryPrivacy
