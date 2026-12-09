@@ -206,7 +206,10 @@ jobs:
   install-rehearsal:
     name: install-rehearsal
     needs: [ready, base]
-    if: needs.base.outputs.combined == 'true' && needs.base.outputs.reused != 'true'
+    # A failed `base` leaves no selection, so the rehearsal runs rather than skipping grey.
+    if: >-
+      ${{ !cancelled() && needs.ready.result == 'success' && needs.base.outputs.reused != 'true'
+      && (needs.base.result != 'success' || needs.base.outputs.combined == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -252,7 +255,10 @@ jobs:
   client-imports:
     name: client-imports
     needs: [ready, base]
-    if: needs.base.outputs.reused != 'true'
+    # Runs even when `base` fails: on 2026-12-09 a failed `base` skipped this job grey on #5491,
+    # whose CommittedMessageError move then broke every install. Without a base the reach step
+    # diffs against nothing and runs the probe.
+    if: ${{ !cancelled() && needs.ready.result == 'success' && needs.base.outputs.reused != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
