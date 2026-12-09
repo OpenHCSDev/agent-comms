@@ -105,8 +105,9 @@ class ChannelRowModel:
     pinned: bool
     active_agents: int
     registered_agents: int
-    tag_phrase: str
-    """How the row names the tags behind the channel, from the channel's own class."""
+    archived_agents: int
+    tag_channels: tuple[str, ...]
+    """The tag channels behind this one, from the channel's own class; its first line lists them."""
     unread: UnreadPresentation
     working_agents: int
     members: tuple[str, ...]
@@ -120,19 +121,25 @@ class ChannelRowModel:
     def active(self) -> bool:
         return bool(self.working_agents)
 
+    @property
+    def stopped_agents(self) -> int:
+        """Threads with no live owner that are not archived."""
+        return self.registered_agents - self.active_agents - self.archived_agents
+
     def label(self) -> str:
-        """The row's first line: the channel's name, pinned or not."""
-        return f"{'* ' if self.pinned else ''}{self.name}"
+        """The row's first line: the channel's name and the tag channels behind it."""
+        return f"{'* ' if self.pinned else ''}{', '.join((self.name, *self.tag_channels))}"
 
     def summary(self) -> str:
-        """In-turn / online / total counts, followed by the channel's tags."""
-        return (f"{self.working_agents}/{self.active_agents}/{self.registered_agents} agents"
-                f"{self.tag_phrase}")
+        """In turn, online, stopped and total (archived included), each behind its symbol."""
+        return (f"⠿{self.working_agents} ⏻{self.active_agents} ⏼{self.stopped_agents}"
+                f" 🗃️{self.registered_agents}")
 
     def tooltip(self) -> str:
-        """The same facts in full words, for a reader who stopped to hover."""
-        return (f"{self.working_agents} in turn / {self.active_agents} online"
-                f" / {self.registered_agents} total{self.tag_phrase}")
+        """The same counts in words, for a reader who stopped to hover."""
+        return (f"{self.working_agents} in turn · {self.active_agents} online"
+                f" · {self.stopped_agents} stopped · {self.archived_agents} archived"
+                f" · {self.registered_agents} total")
 
     @classmethod
     def of(cls, view, snapshot: CoordinationSnapshot, working: frozenset[str]) -> ChannelRowModel:
@@ -142,7 +149,8 @@ class ChannelRowModel:
             channel.pinned,
             view.active_agents,
             view.registered_agents,
-            channel.tag_phrase(),
+            view.archived_agents,
+            channel.tag_channels(),
             UnreadPresentation.for_channel(snapshot, channel.name),
             sum(name in working for name in view.members),
             channel.drawn_members((name for name in view.members if name in snapshot.threads),
