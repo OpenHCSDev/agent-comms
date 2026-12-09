@@ -256,6 +256,10 @@ class SidebarObservation(ABC):
         """Who answers owner reads for `name` when this observation already holds its thread."""
         return None
 
+    def listed_channel_names(self) -> tuple[str, ...]:
+        """The channels the lists show, in order: none before a read."""
+        return ()
+
 
 @dataclass(frozen=True)
 class UnobservedThreadNames(ThreadNames):
@@ -343,6 +347,9 @@ class ObservedSidebar(SidebarObservation):
     def references_for(self, root):
         return self.snapshot.references.at(root)
 
+    def listed_channel_names(self) -> tuple[str, ...]:
+        return tuple(self.snapshot.listed_channels)
+
     def current_references(
         self, read: Callable[[], CurrentDisplayReferences]
     ) -> CurrentDisplayReferences:
@@ -375,6 +382,11 @@ class SidebarModel:
         channels = {name: ChannelRowModel.of(view, snapshot, working)
                     for name, view in snapshot.channels.items()}
         return channels, threads
+
+    def listed_channels(self) -> dict[str, ChannelRowModel]:
+        """The channel lists' rows, in order. ``channels.rows`` is the lookup by name, which
+        also holds every thread's own channel; the observed snapshot decides which are listed."""
+        return {name: self.channels.rows[name] for name in self.observation.listed_channel_names()}
 
     def clear(self, error: Exception) -> None:
         """Retain why the source is unreadable, not a successful empty catalog."""
