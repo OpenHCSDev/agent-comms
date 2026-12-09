@@ -242,6 +242,10 @@ class QueueScope(AttachmentScope):
     def accepts_request(self, projection: QueueProjection) -> bool:
         return True
 
+    def post_unidentified(self, sink, update: InputStartedUpdate) -> None:
+        """A start with no live queue posts as an unidentified input."""
+        sink.post_unidentified(update)
+
 
 @dataclass(frozen=True)
 class NoQueueScope(QueueScope):
@@ -274,6 +278,9 @@ class LiveQueueScope(QueueScope, LiveAttachmentScope):
 
     def accepts_request(self, projection: QueueProjection) -> bool:
         return projection.status == 'available'
+
+    def post_unidentified(self, sink, update: InputStartedUpdate) -> None:
+        pass
 
 
 @dataclass(frozen=True)
@@ -402,6 +409,9 @@ class InputStartedUpdate(SessionScopedUpdate, declared_name=None):
     def started_request(self, input_id: InputId) -> bool:
         return False
 
+    def post_unidentified(self, sink) -> None:
+        pass
+
 
 @dataclass(frozen=True)
 class IdentifiedInputStarted(InputStartedUpdate):
@@ -418,7 +428,8 @@ class IdentifiedInputStarted(InputStartedUpdate):
 
 @dataclass(frozen=True)
 class UnidentifiedInputStarted(InputStartedUpdate):
-    pass
+    def post_unidentified(self, sink) -> None:
+        self.scope.post_unidentified(sink, self)
 
 
 @dataclass(frozen=True)
