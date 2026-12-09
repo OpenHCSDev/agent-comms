@@ -37,16 +37,18 @@ from agent_comms.installer.runtime_resolution import RuntimeResolution
 from agent_comms.installer.target_tree import STEPS, TargetTree
 from agent_comms.installer.upgrade import (
     ExistingBusInstall,
+    PreparedMigration,
+    UnchangedInstall,
+    UnchangedRehearsal,
+    carried,
+)
+from agent_comms.installer.upgrade_phases import (
     OwnersStopped,
     PracticeBus,
-    PreparedMigration,
     RehearsalFiles,
     Stack,
     StepRun,
     TargetStack,
-    UnchangedInstall,
-    UnchangedRehearsal,
-    carried,
 )
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_store import RegistryStore

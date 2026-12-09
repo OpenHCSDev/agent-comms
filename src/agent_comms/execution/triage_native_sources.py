@@ -8,7 +8,8 @@ ordered like ``ExecutionAssignmentLink``. It contains no handling state.
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.execution.native_runtime_input import NativeRuntimeInput, NativeRuntimeTable
+from agent_comms.execution.native_input_record import NativeRuntimeTable
+from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
 from agent_comms.nominal.field_codec import AssignmentId, InputId
 from agent_comms.storage.typed_table import (

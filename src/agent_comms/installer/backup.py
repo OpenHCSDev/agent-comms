@@ -255,9 +255,6 @@ class StoreBackup:
     kept: ClassVar[int] = 2
     route_revision: FileObservation = field(default_factory=MissingFile, init=False)
 
-    def spill_directory(self, configured: Path) -> Path:
-        return self.path
-
     def files(self) -> dict[Path, str]:
         stored = FieldCodec.decode(dict[str, str],
                                    FieldCodec.parse((self.path / 'files.json').read_text()))

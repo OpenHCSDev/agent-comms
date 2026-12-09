@@ -28,10 +28,10 @@ from agent_comms.execution.native_input_record import (
     TextNativeColumn,
     UnrecordedNativeColumn,
 )
+from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_runtime_input import (
     CurrentNativeCursor,
     NativeRuntimeInput,
-    NativeRuntimeTable,
 )
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_publication import Delivered

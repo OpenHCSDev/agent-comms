@@ -22,10 +22,10 @@ from agent_comms.installer.runtime_resolution import (
     ResolvedLock,
     StackSources,
 )
-from agent_comms.projects.integration import CiRunner
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.orders import DraftListedPullRequest
 from agent_comms.projects.head_review import BaseSide, HeadSide
+from agent_comms.projects.integration_sources import CiRunner
 from agent_comms.projects.repository_name import RepositoryName
 from github_fixture import GitHubFixture
 from integration_source_fixture import MutualSources

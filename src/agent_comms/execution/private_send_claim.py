@@ -31,7 +31,7 @@ from agent_comms.execution.native_execution import PackagedNativeExecution
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.native_pi import NativeTurnResult
-from agent_comms.execution.native_runtime_input import NativeRuntimeTable
+from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.native_startup import NativeStartup
 from agent_comms.execution.owned_send import OwnedSend

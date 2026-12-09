@@ -58,11 +58,13 @@ from agent_comms.installer.upgrade import (
     FinishedInstall,
     LiveRun,
     ObservedInstall,
-    OwnersStopped,
     RehearsedUpgrade,
-    Stack,
     TargetTree,
     upgrade,
+)
+from agent_comms.installer.upgrade_phases import (
+    OwnersStopped,
+    Stack,
 )
 from agent_comms.nominal.field_codec import FieldCodec, PathText
 from agent_comms.projects.repo import Repo

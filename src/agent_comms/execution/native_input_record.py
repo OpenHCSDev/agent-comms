@@ -13,7 +13,12 @@ from typing import TYPE_CHECKING, Literal
 
 from agent_comms.coordination.assignment_states import AssignmentState, TriagePendingAssignment
 from agent_comms.coordination.contracts import validate_execution_id
-from agent_comms.coordination.errors import IdentityConflict, UnrecordedNativeContext
+from agent_comms.coordination.errors import (
+    IdentityConflict,
+    PublicationActivationBlocked,
+    UnrecordedNativeContext,
+)
+from agent_comms.coordination.private_runtime_schema import PrivateCoordinatorTable
 from agent_comms.coordination.session import NativeCapture
 from agent_comms.coordination.tables.assignments import ExecutionAssignmentLink, WakeAssignment
 from agent_comms.coordination.tables.executions import ExecutionRecord
@@ -499,7 +504,14 @@ class NativeInputRecord(OwnerRecord, ABC):
         )
 
 
-class NativeInputContext(NoDelete):
+class NativeRuntimeTable(PrivateCoordinatorTable):
+    """Capability identifying the native-runtime schema's declared tables."""
+
+    __slots__ = ()
+    schema_error = PublicationActivationBlocked
+
+
+class NativeInputContext(NativeRuntimeTable, NoDelete):
     """Decode the declared nullable SQL context group into its original state."""
 
     input_id: InputId | NativeColumn

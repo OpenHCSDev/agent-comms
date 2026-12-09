@@ -30,7 +30,8 @@ from agent_comms.execution.native_prompt_binding import (
     expected_prompt_matches_journal,
     native_request_digest,
 )
-from agent_comms.execution.native_runtime_input import NativeRuntimeInput, NativeRuntimeTable
+from agent_comms.execution.native_input_record import NativeRuntimeTable
+from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.native_session_files import NativeSessionFiles
 from agent_comms.execution.private_send_rules import (
     NativeClaimCheck,

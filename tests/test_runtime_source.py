@@ -27,7 +27,7 @@ from agent_comms.execution.owner_restart import OwnerRestartHandoff
 from agent_comms.execution.systemd_unit import AgentsSlice
 from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.refusals import OwnersNotRestarted, UpgradeRefused
-from agent_comms.installer.upgrade import OwnersStopped, Stack
+from agent_comms.installer.upgrade_phases import OwnersStopped, Stack
 from agent_comms.storage.maintenance_barrier import TargetRuntime
 
 

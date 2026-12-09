@@ -26,7 +26,8 @@ from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.input_root_authority import InputRootAuthority
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.registry.native_owner_registry import NativeOwnerRegistry
-from agent_comms.execution.native_runtime_input import NativeRuntimeInput, NativeRuntimeTable
+from agent_comms.execution.native_input_record import NativeRuntimeTable
+from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.private_nk_entrypoint import (
     PrivateNkLaunch,
     RootLaunch,

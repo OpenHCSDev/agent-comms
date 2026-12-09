@@ -11,7 +11,7 @@ import pytest
 from module_layers import MaterializedClients
 
 from agent_comms.comms import Comms
-from agent_comms.projects.integration import IntegrationCheckout, IntegrationRun
+from agent_comms.projects.integration import IntegrationRun
 from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
 from agent_comms.planning.orders import (
     DraftListedPullRequest,
@@ -24,6 +24,7 @@ from agent_comms.projects.head_review import (
     IntegrationSource,
     PullRequestHead,
 )
+from agent_comms.projects.integration_sources import IntegrationCheckout
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.storage.recorded_time import RecordedEventTime

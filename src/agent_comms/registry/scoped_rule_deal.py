@@ -14,7 +14,7 @@ from pathlib import Path
 from agent_comms.execution.native_arguments import ModelProvider
 from agent_comms.registry.agent_settings import AgentSettings, default_bus_root
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope, GlobalSettingsScope
-from agent_comms.team.rule_deal import DealRecord, OffDealMode, RuleDeal
+from agent_comms.team.rule_deal import DealRecord, RuleDeal
 from agent_comms_hooks import HookFamily
 from agent_comms_hooks.antigravity import ANTIGRAVITY_HOOK_NAME
 
@@ -64,9 +64,7 @@ def rule_gate_disabled_reasons(root: Path, home: Path | None = None) -> tuple[st
     if rule_gate.silence_off_alarm:
         return ()
 
-    reasons: list[str] = []
-    if rule_gate.mode is OffDealMode:
-        reasons.append("Global rule_gate.mode is off in Settings")
+    reasons: list[str] = list(rule_gate.mode.disabled_reason)
 
     stopped_families = HookFamily.stopped(resolved_home)
     if stopped_families:
