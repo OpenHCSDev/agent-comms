@@ -32,21 +32,23 @@ from agent_comms.installer.reporting import (
 from agent_comms.installer.request import InstallRequest
 from agent_comms.installer.target_tree import TargetTree
 from agent_comms.installer.upgrade import (
-    CarriedPass,
     CarriedRun,
     CreatedRun,
     FinishedInstall,
     FreshRehearsal,
     InstalledUpgrade,
-    RehearsalFiles,
     RetiredRun,
-    RuntimeWriter,
-    Stack,
-    StepRun,
     UnchangedRun,
     UnresumedUpgrade,
     Upgrade,
     upgrade,
+)
+from agent_comms.installer.upgrade_phases import (
+    CarriedPass,
+    RehearsalFiles,
+    RuntimeWriter,
+    Stack,
+    StepRun,
 )
 from agent_comms.messaging.channel_targets import CommsTag
 from agent_comms.nominal.field_codec import FieldCodec

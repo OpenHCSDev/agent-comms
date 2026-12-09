@@ -22,10 +22,10 @@ from agent_comms.execution.historical_native_inputs import HistoricalNativeInput
 from agent_comms.execution.native_entries import NativeEvidenceScope
 from agent_comms.execution.native_input_owner import ParticipantOwner, RegistryOwner
 from agent_comms.execution.native_input_record import NativeInputReference
+from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_runtime_input import (
     CurrentNativeCursor,
     NativeRuntimeInput,
-    NativeRuntimeTable,
 )
 from agent_comms.execution.registry_identity_rules import RunningTurnRegistryCheck
 from agent_comms.execution.proven_source_coverage import (

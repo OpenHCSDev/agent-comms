@@ -931,7 +931,7 @@ class PiResponseData(ExternalNull, PiPayload, BackendQueryResponse, DeclaredFami
 
     @classmethod
     def wire_member(cls, value):
-        return cls if cls is not PiResponseData else cls.member_named(value.get("kind"))
+        return cls.member_named(value.get("kind")) if cls.declared_name is None else cls
 
 
 @dataclass(frozen=True)

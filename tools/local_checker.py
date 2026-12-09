@@ -22,7 +22,8 @@ from agent_comms.projects import integration
 from agent_comms.cli_verbs.declared_verb import DeclaredVerb
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.declared_uv import DeclaredUv
-from agent_comms.projects.integration import (
+from agent_comms.nominal.field_codec import Argument, FieldCodec
+from agent_comms.projects.integration_sources import (
     CiEvent,
     CiRunner,
     IntegrationFailed,
@@ -30,7 +31,6 @@ from agent_comms.projects.integration import (
     PullRequestSources,
     TestedSources,
 )
-from agent_comms.nominal.field_codec import Argument, FieldCodec
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.storage_rules import StorageRule

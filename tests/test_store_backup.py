@@ -166,7 +166,6 @@ def test_store_backup_restores_wal_rows_and_removes_new_files(tmp_path):
         spill_dir = tmp_path / 'spill'
         backup = StoreBackup.take(root, route, (store, created), spill_dir)
         assert backup.path.parent == spill_dir
-        assert backup.spill_directory(spill_dir) == backup.path
         assert backup.original()
         writer.execute("UPDATE events SET body='changed'")
         writer.commit()

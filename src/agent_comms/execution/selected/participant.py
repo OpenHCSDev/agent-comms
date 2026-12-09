@@ -43,7 +43,7 @@ from agent_comms.execution.native_input_owner import (
     ParticipantOwner,
     RegistryOwner,
 )
-from agent_comms.execution.native_runtime_input import NativeRuntimeTable
+from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_turn_context import ContextObserved
 from agent_comms.execution.publication_measurements import PublicationMeasurements
 from agent_comms.execution.selected.owner_source import RegistryOwnerSource

@@ -17,7 +17,7 @@ from agent_comms.coordination.errors import (
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.execution.native_runtime_input import NativeRuntimeTable
+from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.transcript_sources import AssignedTranscriptSource, EarlierThan
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.channels import AnyChannel

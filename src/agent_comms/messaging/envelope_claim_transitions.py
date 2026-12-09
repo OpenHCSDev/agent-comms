@@ -43,19 +43,15 @@ from agent_comms_hooks import ToolRefusedError
 if TYPE_CHECKING:
     from agent_comms.coordination.tables.attempts import AttemptRecord
 
-if TYPE_CHECKING:
-    pass
-
-
-class ClaimTransitionError(ValueError):
+class ClaimTransitionError(ToolRefusedError):
     """An invalid request or unverified/corrupt projection input."""
 
 
-class FileClaimDenied(ClaimTransitionError, ToolRefusedError):
+class FileClaimDenied(ClaimTransitionError):
     """Invalid file input is both a claim error and an explicit tool refusal."""
 
 
-class ClaimConflict(ClaimTransitionError, ToolRefusedError):  # noqa: N818 - domain-specific losing result
+class ClaimConflict(ClaimTransitionError):  # noqa: N818 - domain-specific losing result
     """A synchronous losing transition; never queue or retry it automatically."""
 
     def __init__(self, existing: ClaimOwner):

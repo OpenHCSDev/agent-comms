@@ -18,7 +18,8 @@ from agent_comms.coordination.errors import IdentityConflict, PublicationActivat
 from agent_comms.execution.coordinated_runtime import SelectedExecution, SessionSetupFailed
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.execution.native_runtime_input import NativeRuntimeInput, NativeRuntimeTable
+from agent_comms.execution.native_input_record import NativeRuntimeTable
+from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.pi_vocabulary import HighThinkingLevel
 from agent_comms.execution.turn_context import TurnContext
 from agent_comms.messaging.channel_targets import CommandTarget

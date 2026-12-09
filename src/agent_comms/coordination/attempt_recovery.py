@@ -39,7 +39,8 @@ from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_record import FullNativeExecution, TriageNativeExecution
 from agent_comms.execution.native_prompt_binding import expected_prompt_matches_journal
-from agent_comms.execution.native_runtime_input import NativeRuntimeInput, NativeRuntimeTable
+from agent_comms.execution.native_input_record import NativeRuntimeTable
+from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.native_session_files import NativeSessionFiles
 from agent_comms.execution.pi_vocabulary import PendingStopReason, PiStopReason
 from agent_comms.execution.private_send_stage import TriageNativeSend

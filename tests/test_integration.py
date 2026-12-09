@@ -48,6 +48,16 @@ from agent_comms.projects.head_review import (
     PullRequestHead,
     ResolvedIntegrationSource,
 )
+from agent_comms.projects.integration_sources import (
+    CiEvent,
+    CiRunner,
+    IntegrationCheckout,
+    IntegrationFailed,
+    MergeGroupSources,
+    PullRequestSources,
+    TestedSources,
+    TestSelection,
+)
 from agent_comms.projects.merge_review import MergeHeadReview, PromotedHeadReview
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
@@ -94,7 +104,7 @@ def test_actual_ci_cli_uses_verified_carrier_not_synthetic_message_and_revalidat
                            "-m", "Synthetic PR/queue merge; no input metadata").strip()
     pair.core.git(pair.core.remote_path, "update-ref", f"refs/pull/{carrier.pr}/merge", tested)
     assert not pair.core.has_commit(tested)
-    checkout = integration.IntegrationCheckout.create(pair.core, tmp_path / "ci-checkout", tested)
+    checkout = IntegrationCheckout.create(pair.core, tmp_path / "ci-checkout", tested)
     assert pair.core.git(checkout.path, "rev-parse", "HEAD^{tree}").strip() == local.candidate_tree
     assert pair.core.git(checkout.path, "show", "-s", "--format=%P", "HEAD").split() == [local.baseline.commit, carrier.head]
     assert IntegrationInput.from_message(Repo.git(checkout.path, "show", "--no-patch", "--format=%B", "HEAD")) == ()
@@ -154,12 +164,12 @@ def test_a_stacked_merge_group_is_current_while_main_lies_under_its_base(tmp_pat
     source = SourceRepository.create(tmp_path / "source")
     source.git(source.checkout, "switch", "-c", "queue-ahead")
     ahead = source.commit_change("The group ahead", *source.write_files({Path("ahead.py"): "x = 1\n"}))
-    group = integration.MergeGroupSources(
+    group = MergeGroupSources(
         source, ahead, PullRequestHead(source.github, source.number, source.branch_commit),
-        runner=integration.CiRunner(root=tmp_path))
+        runner=CiRunner(root=tmp_path))
     assert group.main_is_current(source, ahead)
     # Exact equality, which every other repository's main and every other event still owes.
-    assert not integration.TestedSources.main_is_current(group, source, ahead)
+    assert not TestedSources.main_is_current(group, source, ahead)
     source.git(source.checkout, "switch", "main")
     source.commit_change("A hotfix past the queue", *source.write_files({Path("hotfix.py"): "y = 1\n"}))
     source.git(source.checkout, "push", "origin", "main")
@@ -178,18 +188,18 @@ def test_actual_ordinary_ci_cli_captures_main_once_and_never_steals_an_unlinked_
                            "-p", head, "-m", "Actual ordinary synthetic merge").strip()
     pair.core.git(pair.core.remote_path, "update-ref", f"refs/pull/{pair.core.number}/merge", tested)
     assert not pair.core.has_commit(tested)
-    checkout = integration.IntegrationCheckout.create(pair.core, tmp_path / "ordinary-ci", tested)
+    checkout = IntegrationCheckout.create(pair.core, tmp_path / "ordinary-ci", tested)
     assert pair.core.git(checkout.path, "rev-parse", "HEAD^{tree}").strip() == tree
     assert pair.core.git(checkout.path, "show", "-s", "--format=%P", "HEAD").split() == [baseline, head]
     # The local command's request is the one CI's workflow spells, and CI's code resolves it.
     request = LocalCheckerVerb.parse(["pr", str(pair.core.number)]).request(
         tmp_path, pair.core.github, tested)
     parser = argparse.ArgumentParser()
-    integration.CiEvent.add_arguments(parser)
-    assert integration.CiEvent.from_arguments(parser.parse_args(ci_event(
+    CiEvent.add_arguments(parser)
+    assert CiEvent.from_arguments(parser.parse_args(ci_event(
         tmp_path, pair.core.github, tested, "pull_request", request.document))) == request
     assert json.loads(request.document.read_text())["pull_request"]["head"]["sha"] == head
-    words = integration.CiEvent.to_arguments(request)
+    words = CiEvent.to_arguments(request)
     output = tmp_path / "ordinary-inputs"
     environment = {**os.environ, **ENVIRONMENT,
                    "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
@@ -221,8 +231,8 @@ def test_actual_ordinary_ci_cli_captures_main_once_and_never_steals_an_unlinked_
         "head_ref": f"refs/heads/gh-readonly-queue/main/pr-{pair.core.number}-{head}"}}))
     queued = subprocess.run((sys.executable, "-m", "agent_comms.projects.integration", "--check-merge-inputs",
                              str(tmp_path / "ordinary-queue"),
-                             *integration.CiEvent.to_arguments(
-                                 replace(request, event=integration.MergeGroupSources))),
+                             *CiEvent.to_arguments(
+                                 replace(request, event=MergeGroupSources))),
                             cwd=checkout.path, env=environment,
                             capture_output=True, text=True, timeout=120)
     assert queued.returncode == 0 and "combined=False" in queued.stdout, queued.stderr
@@ -246,7 +256,7 @@ def test_integration_checkout_refuses_commits_absent_from_its_own_origin(
         destination = tmp_path / f"unavailable-{index}"
         assert not source.has_commit(commit)
         with pytest.raises(UnavailableCommitError):
-            integration.IntegrationCheckout.create(source, destination, commit)
+            IntegrationCheckout.create(source, destination, commit)
         assert not destination.exists()
         assert source.git(source.checkout, "rev-parse", "HEAD", "HEAD^{tree}") == before
         assert source.git(source.remote_path, "show-ref") == published
@@ -270,7 +280,7 @@ def test_required_hosted_merge_gate_distinguishes_source_review_from_combined_pr
     tested = pair.core.git(pair.core.checkout, "commit-tree", local.candidate_tree,
                            "-p", local.baseline.commit, "-p", carrier.head,
                            "-m", "Actual queue/PR merge").strip()
-    checkout = integration.IntegrationCheckout.create(pair.core, tmp_path / "merge-gate", tested)
+    checkout = IntegrationCheckout.create(pair.core, tmp_path / "merge-gate", tested)
     documents = {
         "pull_request": {"number": carrier.pr, "pull_request": {"head": {"sha": carrier.head}}},
         "merge_group": {"merge_group": {"head_sha": tested, "base_sha": local.baseline.commit,
@@ -320,7 +330,7 @@ def test_resolved_companion_keeps_multiple_original_links_and_the_published_carr
     pair.link_companion("P4", peer, "Include the second existing companion source")
     member_heads = (PullRequestHead(pair.client.github, pair.client.number, pair.client.branch_commit),
                     PullRequestHead(peer.github, peer.number, peer_head))
-    resolved = integration.IntegrationCheckout.create(pair.client, tmp_path / "resolved-client", pair.client.main_commit)
+    resolved = IntegrationCheckout.create(pair.client, tmp_path / "resolved-client", pair.client.main_commit)
     resolved.combine_sources(pair.client.main_commit, member_heads)
     # The reviewed carrier may contain a resolved change; replaying member merges loses it.
     (resolved.path / "src/resolution.py").write_text("resolved = True\n")
@@ -464,15 +474,15 @@ def test_ci_event_refuses_unrelated_graph_and_carrier_without_materialization(
     pair = mutual_sources
     carrier = PullRequestHead(pair.core.github, pair.core.number, pair.core.branch_commit)
     # main is not a two-parent PR test graph, regardless of plausible event text.
-    with pytest.raises(integration.IntegrationFailed, match="two-parent"):
-        integration.PullRequestSources.resolve(pair.core, pair.core.main_commit,
+    with pytest.raises(IntegrationFailed, match="two-parent"):
+        PullRequestSources.resolve(pair.core, pair.core.main_commit,
             {"number": carrier.pr, "pull_request": {"head": {"sha": carrier.head}}},
-            runner=integration.CiRunner(root=tmp_path))
-    with pytest.raises(integration.IntegrationFailed, match="queued carrier"):
-        integration.MergeGroupSources.resolve(pair.core, pair.core.main_commit,
+            runner=CiRunner(root=tmp_path))
+    with pytest.raises(IntegrationFailed, match="queued carrier"):
+        MergeGroupSources.resolve(pair.core, pair.core.main_commit,
             {"merge_group": {"head_sha": pair.core.main_commit, "base_sha": pair.core.main_commit,
                              "head_ref": "refs/heads/not-a-GitHub-queue-reference"}},
-            runner=integration.CiRunner(root=tmp_path))
+            runner=CiRunner(root=tmp_path))
     assert not any(call[:2] == ("pr", "merge") for call in github_cli.calls())
 
 
@@ -498,7 +508,7 @@ def test_selection_uses_the_project_declaration_and_unions_existing_files(tmp_pa
     for path in (selected, ignored):
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / path).write_text("def test_ok(): pass\n")
-    selection = integration.TestSelection.read(tmp_path)
+    selection = TestSelection.read(tmp_path)
     assert selection.files(tmp_path, (selected, ignored, selected,
                                       Path("checks/spec_missing.py"))) == (str(selected),)
 
@@ -521,7 +531,7 @@ def test_selection_uses_pytest_defaults_without_loading_project_code(
     for path in (selected, ignored):
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / path).write_text("def test_ok(): pass\n")
-    assert integration.TestSelection.read(tmp_path).files(
+    assert TestSelection.read(tmp_path).files(
         tmp_path, (selected, ignored, selected),
     ) == (str(selected),)
 
@@ -550,7 +560,7 @@ def test_only_accepted_ready_members_are_selected(github_cli, tmp_path: Path):
     QualifiedHeadVerdict(VerdictReason("The source stage is reviewed while paired implementation remains incomplete")).post(
         source.github, qualified, "colleague", "source stage",
     )
-    run = integration.IntegrationRun(integration.IntegrationCheckout(source.checkout),
+    run = integration.IntegrationRun(IntegrationCheckout(source.checkout),
                                      tmp_path / "output", "ready-head selection")
     assert run.accepted_heads() == ()
     ReviewedHeadVerdict(VerdictReason("The declared class owns the reviewed behavior")).post(
@@ -683,7 +693,7 @@ def test_publication_recovery_refuses_changed_companion_without_recreating(
     stamp = "2026-10-24T00:00:00Z"
     pair.github.put(pair.client.github, DraftListedPullRequest(
         pair.client.number, "feature", changed, stamp, "main", reviewable_times=(stamp,)))
-    with pytest.raises(integration.IntegrationFailed):
+    with pytest.raises(IntegrationFailed):
         pair.publish(pair.output.with_name("changed-source-refusal"))
     assert pair.core.git(pair.checkout.path, "rev-parse", "HEAD").strip() == before
     assert sum(call[:2] == ("pr", "create") for call in pair.github.calls()) == 1
@@ -820,7 +830,7 @@ def test_explicit_recapture_rejects_invalid_preparation_before_integrating_main(
     before = pair.core.git(pair.checkout.path, "rev-parse", "HEAD").strip()
     output = pair.output.with_name("invalid-preparation")
     carrier = PullRequestHead.at(pair.core.github, pair.carrier_number)
-    with pytest.raises(integration.IntegrationFailed):
+    with pytest.raises(IntegrationFailed):
         integration.IntegrationRun(pair.checkout, output, "Refuse invalid preparation", failure).recapture(
             pair.context, problems, carrier=carrier.identity)
     assert pair.core.git(pair.checkout.path, "rev-parse", "HEAD").strip() == before
@@ -841,7 +851,7 @@ def test_explicit_recapture_refuses_a_different_actual_carrier_branch(
         foreign.pr, "another-carrier", before, stamp, "main", reviewable_times=(stamp,)))
     refs = pair.core.git(pair.core.remote_path, "show-ref")
     output = pair.output.with_name("different-carrier-refusal")
-    with pytest.raises(integration.IntegrationFailed):
+    with pytest.raises(IntegrationFailed):
         integration.IntegrationRun(pair.checkout, output, "Refuse a different real carrier").recapture(
             pair.context, ("P3",), carrier=foreign)
     assert pair.core.git(pair.checkout.path, "rev-parse", "HEAD").strip() == before
@@ -877,7 +887,7 @@ def test_prepared_attempt_without_discoverable_carrier_never_repeats_creation(
         pair.context, ("P3",))
     pair.core.git(pair.checkout.path, "commit", "--allow-empty", "-m", prepared.trailer)
     before = pair.core.git(pair.checkout.path, "rev-parse", "HEAD").strip()
-    with pytest.raises(integration.IntegrationFailed):
+    with pytest.raises(IntegrationFailed):
         pair.publish(pair.output.with_name("missing-carrier-refusal"))
     assert pair.core.git(pair.checkout.path, "rev-parse", "HEAD").strip() == before
     assert sum(call[:2] == ("pr", "create") for call in pair.github.calls()) == 0
@@ -932,7 +942,7 @@ def test_companion_only_capture_preserves_native_review_and_empty_test_selection
     with pytest.raises(ToolRefusedError, match="no accepted exact-head source review"):
         MergeHeadReview.require_combined(carrier, pair.context.repos)
     assert pair.checkout.test_files(inputs.local.baseline.commit, inputs.local.heads) == ()
-    with pytest.raises(integration.IntegrationFailed):
+    with pytest.raises(IntegrationFailed):
         integration.IntegrationRun(pair.checkout, pair.output, "An empty union cannot run a suite").test(
             inputs.local.baseline.commit, inputs.local.heads, TestLease.default_start, 1)
 
@@ -1027,8 +1037,8 @@ def test_common_runtime_contract_refuses_unsupported_external_dependency_migrati
 def test_main_checkout_is_refused_without_changes(tmp_path: Path):
     source = SourceRepository.create(tmp_path / "main-source")
     before = source.main_commit
-    with pytest.raises(integration.IntegrationFailed, match="isolated Git worktree"):
-        integration.IntegrationCheckout(source.checkout).require_editable()
+    with pytest.raises(IntegrationFailed, match="isolated Git worktree"):
+        IntegrationCheckout(source.checkout).require_editable()
     assert source.main_commit == before
 
 
@@ -1036,14 +1046,14 @@ def test_failure_does_not_guess_a_head_and_explicit_exclusion_keeps_the_remainde
     heads, tmp_path: Path,
 ):
     log = tmp_path / "failed.log"
-    with pytest.raises(integration.IntegrationFailed, match="No head is blamed"):
+    with pytest.raises(IntegrationFailed, match="No head is blamed"):
         integration.StopAfterFailure().remaining(heads, log)
     exclusion = integration.ExcludeAfterFailure(heads[0].pr)
     exclusion.require_heads(heads)
     assert exclusion.remaining(heads, log) == heads[1:]
-    with pytest.raises(integration.IntegrationFailed, match="leaves no heads"):
+    with pytest.raises(IntegrationFailed, match="leaves no heads"):
         exclusion.remaining(heads[:1], log)
-    with pytest.raises(integration.IntegrationFailed, match="not in"):
+    with pytest.raises(IntegrationFailed, match="not in"):
         integration.ExcludeAfterFailure(99).require_heads(heads)
 
 
@@ -1069,7 +1079,7 @@ def test_inherited_git_context_cannot_redirect_the_checkout_and_auth_is_preserve
 
 
 def test_success_finishes_without_entering_retry(heads, tmp_path: Path):
-    run = integration.IntegrationRun(integration.IntegrationCheckout(tmp_path / "tree"),
+    run = integration.IntegrationRun(IntegrationCheckout(tmp_path / "tree"),
                                      tmp_path / "output", "bounded completion")
     answer = integration.TestAttempt.from_process(
         subprocess.CompletedProcess(("pytest",), 0), tmp_path / "passed.log",
@@ -1084,5 +1094,5 @@ def test_success_finishes_without_entering_retry(heads, tmp_path: Path):
         subprocess.CompletedProcess(("timeout",), integration.TimedOutTestAttempt.exit_code),
         tmp_path / "timed-out.log",
     )
-    with pytest.raises(integration.IntegrationFailed, match="no automatic replay"):
+    with pytest.raises(IntegrationFailed, match="no automatic replay"):
         timed_out.finish(run, "a" * 40, heads)

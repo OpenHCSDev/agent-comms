@@ -17,7 +17,6 @@ from agent_comms.coordination.errors import (
     PublicationActivationBlocked,
     StaleFence,
 )
-from agent_comms.coordination.private_runtime_schema import PrivateCoordinatorTable
 from agent_comms.coordination.tables.executions import ExecutionRecord
 from agent_comms.coordination.tables.participants import OwnerGenerations, Participants
 from agent_comms.coordination.tables.responses import ResponseObligation
@@ -34,6 +33,7 @@ from agent_comms.execution.native_input_record import (
     NativeInputExecution,
     NativeInputPosition,
     NativeInputRecord,
+    NativeRuntimeTable,
     NativeStageStorage,
     RecordedNativePosition,
     TriageNativeExecution,
@@ -88,13 +88,6 @@ from agent_comms.storage.typed_table import (
 )
 from agent_comms.transport.tool_denial import SelectedToolDenied
 
-class NativeRuntimeTable(PrivateCoordinatorTable):
-    """Capability identifying the native-runtime schema's declared tables."""
-
-    __slots__ = ()
-    schema_error = PublicationActivationBlocked
-
-
 @dataclass(frozen=True)
 class NativeRuntimeInput(
     BumpsNotificationEvidenceRevision,
@@ -103,7 +96,6 @@ class NativeRuntimeInput(
     RequiredUpdateColumns,
     NativeInputRecord,
     NativeInputContext,
-    NativeRuntimeTable,
     WithoutRowid,
 ):
     @classmethod
@@ -474,7 +466,6 @@ class CurrentNativeCursor(
     MonotoneColumns,
     StableReferenceColumns,
     NativeInputContext,
-    NativeRuntimeTable,
     WithoutRowid,
 ):
     column_orders = (NonDecreasing(("covered_seq", "injected_seq", "owner_generation", "owner_claimed_generation")),)

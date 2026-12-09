@@ -27,9 +27,9 @@ from agent_comms.installer.runtime_resolution import (
     StackSources,
     VersionedPackage,
 )
-from agent_comms.installer.upgrade import Stack
-from agent_comms.projects.integration import CiRunner
+from agent_comms.installer.upgrade_phases import Stack
 from agent_comms.projects.head_review import BaseSide, HeadSide, IntegrationInput, Side
+from agent_comms.projects.integration_sources import CiRunner
 from agent_comms.projects.repo import Repo
 
 

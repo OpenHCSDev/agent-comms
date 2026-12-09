@@ -18,7 +18,7 @@ from agent_comms.installer.backup import bus_files
 from agent_comms.installer.interpreter_operation import InstallClock
 from agent_comms.installer.practice import PracticeCopy
 from agent_comms.installer.probes.harnesses import InstallResult
-from agent_comms.installer.upgrade import PracticeBus
+from agent_comms.installer.upgrade_phases import PracticeBus
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.nominal.field_codec import FieldCodec, TurnId

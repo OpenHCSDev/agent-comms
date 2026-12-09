@@ -38,7 +38,7 @@ from agent_comms.installer.backup import StoreBackup, bus_files
 from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.practice import PracticeCopy
 from agent_comms.installer.probes.carry import WriterOwnedOpeningProbe
-from agent_comms.installer.upgrade import Stack
+from agent_comms.installer.upgrade_phases import Stack
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_tables import MessageIdentitySource
 from agent_comms.messaging.messages import (

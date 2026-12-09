@@ -16,6 +16,7 @@ import pytest
 from aiohttp import ClientSession, web
 
 from agent_comms.comms import client_wire
+from agent_comms.installer.upgrade_phases import Stack
 from agent_comms.transport.connector import ConnectorVerb, SystemdSite
 from agent_comms.execution.child_process import (
     NoResidentManager,
@@ -44,7 +45,6 @@ from agent_comms.installer.backup import StoreBackup
 from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.harness_install import CodexHarness
 from agent_comms.installer.logs import InstallUnit
-from agent_comms.installer.upgrade import Stack
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.nominal.field_codec import Id128, RecordProblems

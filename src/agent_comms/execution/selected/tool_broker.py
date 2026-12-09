@@ -32,9 +32,9 @@ from agent_comms.execution.native_input_record import (
     FullNativeExecution,
     NativeInputIdentity,
 )
+from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_runtime_input import (
     NativeRuntimeInput,
-    NativeRuntimeTable,
     SelectedToolSlot,
 )
 from agent_comms.execution.selected.actions import SelectedAction
