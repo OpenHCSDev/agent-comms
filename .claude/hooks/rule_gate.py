@@ -407,6 +407,11 @@ def start_deal(event: HookEvent) -> str:
     event.dealt.touch()
     reading = Reading.dealt(event.store)
     reading.save()
+    if event.source in ("startup", "resume"):
+        # A fresh process has already loaded its system prompt, so it still owes every file changed since
+        # the carried copy (saved above). Re-carry for the next session: written only at install, a
+        # long-lived container dealt every later session the 2026-11-16 rules telling it to grep.
+        CarriedDeal().write()
     return reading.told(event.source) + CONNECT + Deck(event.session).deal()
 
 
