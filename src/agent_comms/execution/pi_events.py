@@ -317,7 +317,7 @@ class RetryEnd(PiEvent, declared_name=None):
 
 @dataclass(frozen=True, kw_only=True)
 class AutoRetryEnd(
-    RetryEnd, NativePiEvent, ProviderRetryEnding["TurnSession"], ends=ProviderRetryPhase
+    RetryEnd, NativePiEvent, ProviderRetryEnding, ends=ProviderRetryPhase
 ):
     outcome: Annotated[ProviderRetryOutcome, WireName("success")]
 
