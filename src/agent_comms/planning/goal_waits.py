@@ -48,9 +48,6 @@ class GoalWait(ABC):
         """Report an independent peer, otherwise enqueue its own wait."""
         ...
 
-    @abstractmethod
-    def allows_routed_input(self) -> bool: ...
-
     def matches_id(self, wait_id: GoalWaitId) -> bool:
         return False
 

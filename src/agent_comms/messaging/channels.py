@@ -112,10 +112,6 @@ class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThr
     @abstractmethod
     def members[Member: ChannelMemberSource](self, index: ChannelMemberIndex[Member]) -> tuple[Member, ...]: ...
 
-    @property
-    @abstractmethod
-    def exact(self) -> bool: ...
-
     def exact_tags(self) -> tuple[str, ...]:
         """The tag a tag command (rename, delete) acts on through this channel: none, unless
         the channel is exactly one tag."""
