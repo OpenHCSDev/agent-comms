@@ -14,8 +14,6 @@ import urllib.error
 import pytest
 from yarl import URL
 
-from agent_comms_hooks import CoreCallFailed
-from agent_comms.transport.request import CoreUnreachable
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.execution.child_process import LinuxPlatform, Platform
 from agent_comms.nominal.field_codec import RootId, UiGrantId
@@ -32,6 +30,7 @@ from agent_comms.transport.request import ConnectionDropped
 from agent_comms.transport.tools.channels import CommsChannelsTool
 from agent_comms.transport.tools.orders import CommsEmergencyReleaseTool
 from agent_comms.ui_model.observation_wire import WEBSOCKET_CONNECT_TIMEOUT
+from agent_comms_hooks import CoreCallFailed
 
 REPLY = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {
     "content": [{"type": "text", "text": "{}"}], "isError": False, "structuredContent": {"read": True}}}).encode()
@@ -99,12 +98,13 @@ def test_a_gateway_failure_defers_only_reads(call, deferred):
             return GatewayReply()
 
     connection = GatewayConnection(drops=0)
-    with pytest.raises(CoordinationReadUnavailable if deferred else CoreUnreachable) as failed:
+    with pytest.raises(CoordinationReadUnavailable if deferred else urllib.error.HTTPError) as failed:
         access_over(connection).post(call)
     assert connection.sent == 1
-    assert isinstance(failed.value.__cause__, urllib.error.HTTPError)
     assert isinstance(failed.value, CoreCallFailed)
-    if not deferred:
+    if deferred:
+        assert isinstance(failed.value.__cause__, urllib.error.HTTPError)
+    else:
         assert not isinstance(failed.value, CoordinationReadUnavailable)
 
 

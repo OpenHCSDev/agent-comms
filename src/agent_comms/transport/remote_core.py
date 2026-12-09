@@ -21,9 +21,8 @@ import aiohttp
 from pydantic import JsonValue
 from yarl import URL
 
-from agent_comms.execution.host_platform import RelayEnding
-from agent_comms.transport.sync_answer import AwaitsWork
 from agent_comms.coordination.errors import CoordinationReadUnavailable
+from agent_comms.execution.host_platform import RelayEnding
 from agent_comms.nominal.field_codec import FieldCodec, RpcCallId
 from agent_comms.transport.connector_profile import (
     OBSERVE_PATH,
@@ -49,6 +48,7 @@ from agent_comms.transport.request import (
     RequestPoster,
     ToolRequest,
 )
+from agent_comms.transport.sync_answer import AwaitsWork
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.observation_wire import (
     STREAM_CONNECT_TIMEOUT,
@@ -62,6 +62,7 @@ from agent_comms.ui_model.observation_wire import (
     RelayConnection,
     relay_frames,
 )
+from agent_comms_hooks import CoreCallFailed
 
 
 @dataclass(frozen=True)
@@ -226,6 +227,16 @@ class ConnectionEpoch:
                 self.value = target
 
 
+class CoreHTTPError(urllib.error.HTTPError, CoreCallFailed):
+    """Core's connector answered a call with an HTTP error status; still the HTTPError it was.
+
+    It pickles with its own constructor arguments, so a helper worker's failure is rebuilt as
+    itself rather than as the bare OSError that `carried` falls back to for urllib's HTTPError."""
+
+    def __reduce__(self):
+        return type(self), (self.url, self.code, self.msg, self.hdrs, None)
+
+
 class ThreadConnection(threading.local):
     """This thread's HTTPS connection to one connector, kept open between its calls; a closed,
     reset, or idle one reopens on its next request."""
@@ -291,9 +302,10 @@ class RemoteCoreAccess(
     def post[R: ToolResult](self, request: ToolRequest[R]) -> dict[str, JsonValue]:
         """One posted tools/call and its reply; a dropped connection is the request's to answer."""
         try:
-            return self.exchange(request)
-        except ConnectionDropped as dropped:
-            return request.dropped(self, dropped)
+            try:
+                return self.exchange(request)
+            except ConnectionDropped as dropped:
+                return request.dropped(self, dropped)
         except OSError as error:
             # This boundary knows the transport failed, not whether a tool ran.
             # The request owns that distinction; only reads can be deferred.
@@ -328,7 +340,7 @@ class RemoteCoreAccess(
         if response.headers.get("Content-Encoding") == "gzip":
             payload = gzip.decompress(payload)
         if response.status >= 400:
-            raise urllib.error.HTTPError(
+            raise CoreHTTPError(
                 str(self.endpoint.url), response.status, response.reason, response.headers,
                 io.BytesIO(payload))
         return payload

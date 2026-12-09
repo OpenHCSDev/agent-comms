@@ -22,13 +22,6 @@ from typing import ClassVar, Self, cast, final, get_type_hints
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms_hooks import CoreCallFailed
-from agent_comms.execution.acp_extension import (
-    GoalSnapshotReply,
-    TranscriptDraftUpdate,
-    TranscriptSnapshotUpdate,
-)
-from agent_comms.nominal.async_types import UnitFuture, UnitTask
 from agent_comms.coordination.errors import (
     CoordinationReadUnavailable,
     DeferredRead,
@@ -38,6 +31,11 @@ from agent_comms.coordination.errors import (
 )
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.acp_extension import (
+    GoalSnapshotReply,
+    TranscriptDraftUpdate,
+    TranscriptSnapshotUpdate,
+)
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.input_disposition import DeliveryOverview
 from agent_comms.execution.publication_measurements import WorkCpu
@@ -52,6 +50,7 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.notification_reads import NotificationRead
 from agent_comms.messaging.read_basis import DisplayCut, NoDisplaySelection
 from agent_comms.messaging.revision_views import BusSourceView
+from agent_comms.nominal.async_types import UnitFuture, UnitTask
 from agent_comms.nominal.class_fact import ClassFact
 from agent_comms.nominal.declared_family import DeclaredFamily, DeclaredFirstMembers
 from agent_comms.nominal.field_codec import (
@@ -102,6 +101,7 @@ from agent_comms.ui_model.sidebar import (
     WaitingSidebar,
 )
 from agent_comms.ui_model.status import ObservedThreadsContract, OpenThreadStatus, ThreadStatusModel
+from agent_comms_hooks import CoreCallFailed
 
 
 class ObservationServing(

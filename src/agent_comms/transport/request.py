@@ -13,7 +13,6 @@ from metaclass_registry.mro_dispatch import MroDispatch
 from pydantic import JsonValue
 from typing_extensions import TypeVarTuple
 
-from agent_comms_hooks import CoreCallFailed
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.errors import UnexposedToolError
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -34,6 +33,7 @@ from agent_comms.transport import served_tools
 from agent_comms.transport.progress import WireExportObserver
 from agent_comms.transport.tool_declaration import ToolDeclaration
 from agent_comms.transport.tool_result import ToolResult
+from agent_comms_hooks import CoreCallFailed
 
 
 class ServedToolDiscovery:
@@ -158,7 +158,7 @@ class ToolRequest[Result: ToolResult = ToolResult](
 
     def unavailable(self, error: OSError) -> dict[str, JsonValue]:
         """A failed transport does not establish whether a write ran."""
-        raise CoreUnreachable(str(error)) from error
+        raise error
 
     @classmethod
     def result_type(cls) -> type[Result]:
@@ -233,12 +233,8 @@ class ReadRequest[Result: ToolResult = ToolResult](ToolRequest[Result], declared
         return True
 
     def dropped(self, remote: RequestPoster, dropped: ConnectionDropped) -> dict[str, JsonValue]:
-        """A read changes nothing, so it is asked once more on a fresh connection; if that
-        fails too, the read is unavailable."""
-        try:
-            return remote.exchange(self)
-        except OSError as error:
-            return self.unavailable(error)
+        """A read changes nothing, so it is asked once more on a fresh connection."""
+        return remote.exchange(self)
 
     def unavailable(self, error: OSError) -> dict[str, JsonValue]:
         """The source answered no read; retain its last value until it recovers."""
@@ -288,10 +284,6 @@ class ThreadReadRequest[Result: ToolResult = ToolResult](ReadRequest[Result], de
 
 class ConnectionDropped(ConnectionError, CoreCallFailed):
     """The connection to Core dropped during a call: whether Core ran it is unknown."""
-
-
-class CoreUnreachable(ConnectionError, CoreCallFailed):
-    """The transport to Core failed before a call was answered; still the OSError it was."""
 
 
 class RequestPoster(ABC):
