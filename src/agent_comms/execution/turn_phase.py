@@ -247,7 +247,11 @@ class PublishingPhase(ClosingTurn, TurnPhase):
     label = "Finishing turn"
 
 
-class ModelWaitPhase(StallExempt, ActivityWord, TurnPhase):
+class ModelProgressPhase(StallExempt, TurnPhase, declared_name=None):
+    """A stall-exempt phase while the model is actively running."""
+
+
+class ModelWaitPhase(ActivityWord, ModelProgressPhase):
     pass
 
 
@@ -257,14 +261,10 @@ class ThinkingPhase(ModelWaitPhase):
     label = "Thinking"
 
 
-class ReplyingPhase(ModelWaitPhase):
+class ReplyingPhase(ModelProgressPhase):
     """Model is actively streaming its reply text."""
 
     label = "Replying"
-
-    @property
-    def activity_detail(self) -> str:
-        return self.summary
 
     def quiet_phase(self, *, background_tasks: tuple[str, ...]) -> TurnPhase:
         return BackgroundTaskWaitPhase(tasks=background_tasks)

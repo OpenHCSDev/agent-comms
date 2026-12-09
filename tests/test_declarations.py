@@ -444,7 +444,7 @@ def test_an_edit_that_removes_a_thread_retires_its_turn_row(tmp_path: Path) -> N
 
 
 def test_turn_retirement_preserves_renames_and_orders_removed_identities(tmp_path: Path, monkeypatch) -> None:
-    from agent_comms.registry.registry_document import ThreadRows
+    from agent_comms.registry.thread_rows import ThreadRows
 
     registry = Registration(RegistryFile.path_in(tmp_path))
     leased = []

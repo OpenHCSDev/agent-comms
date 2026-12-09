@@ -15,17 +15,14 @@ from agent_comms.registry.registry_document import RegistrySnapshot, ResolvedCha
 
 
 @dataclass(frozen=True, kw_only=True)
-class ArchiveChannelCliCommand(NamedCliCommand, MultiTargetActionCommand[Channel],
-                               declared_name="archive-channel"):
-    help = "Archive channel"
-    menu_label = "Archive"
+class ChannelArchiveToggleCommand(
+    NamedCliCommand,
+    MultiTargetActionCommand[Channel],
+    declared_name=None,
+):
     archived: Annotated[
         bool, TargetBound(), Argument(flags=("--archived",))
     ] = True
-
-    @classmethod
-    def catalog_declaration(cls) -> type[CliCommand]:
-        return ArchiveCliCommand
 
     @classmethod
     def channel_bindings(cls, comms: CliBus, resolved: ResolvedChannel, *, project: Checkout, snapshot: RegistrySnapshot, catalog: CatalogAccess) -> tuple[Self, ...]:
@@ -37,3 +34,13 @@ class ArchiveChannelCliCommand(NamedCliCommand, MultiTargetActionCommand[Channel
 
     def apply(self, ctx: CliBus) -> Channel:
         return ctx.channels.set_channel_archived(self.name, self.archived)
+
+
+@dataclass(frozen=True, kw_only=True)
+class ArchiveChannelCliCommand(ChannelArchiveToggleCommand, declared_name="archive-channel"):
+    help = "Archive channel"
+    menu_label = "Archive"
+
+    @classmethod
+    def catalog_declaration(cls) -> type[CliCommand]:
+        return ArchiveCliCommand

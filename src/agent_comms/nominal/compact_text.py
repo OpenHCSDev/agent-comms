@@ -51,6 +51,15 @@ class CompactText:
         return COMPACT_RENDERER.render_record(self)
 
 
+class NamedCompactText(CompactText):
+    """A compact-text value whose compact rendering is its declared ``name``."""
+
+    __slots__ = ()
+
+    def compact_text(self) -> str:
+        return self.name
+
+
 class _NullMemberCheck(MroDispatch):
     """MRO check for ``NullMember`` values without an explicit ``isinstance`` test."""
 

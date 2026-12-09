@@ -33,7 +33,7 @@ from agent_comms.execution import pi_events as pi
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_phase import (
     CompactionPhase,
-    ModelWaitPhase,
+    ModelProgressPhase,
     NativePhaseChanged,
     ToolRunningPhase,
 )
@@ -150,7 +150,7 @@ class DurableTurn(MroDispatch):
         if self.model_started:
             self.dispatch_sync(event.phase)
 
-    @handles(ModelWaitPhase)
+    @handles(ModelProgressPhase)
     def model(self, phase):
         self.advance(ModelRunningAttempt)
 

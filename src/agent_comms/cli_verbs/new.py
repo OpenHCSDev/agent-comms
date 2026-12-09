@@ -29,13 +29,11 @@ from agent_comms.registry.thread_settings import ThreadSettings
 
 
 @dataclass(frozen=True, kw_only=True)
-class NewThreadCliCommand(
+class CreateThreadCliCommand(
     ModelContextArguments, ThreadSettings, CreatesThread, NameArgument, CatalogSelection,
     TargetActionCommand[ThreadCreatedResult],
-    declared_name="new",
+    declared_name=None,
 ):
-    help = "Create a new pi thread"
-    menu_label = "New thread"
     spec_type: ClassVar[type[NewThreadSpec]] = NewThreadSpec
     task: Annotated[
         str, Multiline(), Argument(flags=("--task",))
@@ -57,15 +55,6 @@ class NewThreadCliCommand(
     model: FieldCodec.field_annotation(ThreadSettings, "model") = NativeThreadDefaults.model
     thinking_level: FieldCodec.field_annotation(ThreadSettings, "thinking_level") = NativeThreadDefaults.thinking_level
 
-    @classmethod
-    def project_bindings(cls, comms: CliBus, project: Checkout) -> tuple[Self, ...]:
-        defaults = (
-            AgentSettings.at(comms.root).thread_defaults_for(project.path)
-            if comms is not None
-            else NativeThreadDefaults()
-        )
-        return (cls(name='', project=project, **ThreadSettings.field_values(defaults)),)
-
     @property
     def project_path(self) -> Path:
         return self.project.path
@@ -83,3 +72,18 @@ class NewThreadCliCommand(
         })
         child = ctx.threads.create(spec)
         return ThreadCreatedResult(child.name, child.process_identity)
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewThreadCliCommand(CreateThreadCliCommand, declared_name="new"):
+    help = "Create a new pi thread"
+    menu_label = "New thread"
+
+    @classmethod
+    def project_bindings(cls, comms: CliBus, project: Checkout) -> tuple[Self, ...]:
+        defaults = (
+            AgentSettings.at(comms.root).thread_defaults_for(project.path)
+            if comms is not None
+            else NativeThreadDefaults()
+        )
+        return (cls(name='', project=project, **ThreadSettings.field_values(defaults)),)

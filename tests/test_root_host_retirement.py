@@ -16,8 +16,8 @@ from agent_comms.execution.root_runtime import (
 )
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.recorded_bus import RecordedBus
-from agent_comms.registry.registry_document import InvalidRegistryDocument
 from agent_comms.registry.registry_store import RegistryStore
+from agent_comms.registry.thread_rows import InvalidRegistryDocument
 from agent_comms.storage.file_observation import FileIdentity
 
 

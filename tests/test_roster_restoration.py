@@ -20,7 +20,7 @@ from agent_comms.execution.turn_lease import NoTurnRecord
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.nominal.field_codec import TurnId
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.registry_document import ThreadRows
+from agent_comms.registry.thread_rows import ThreadRows
 from agent_comms.registry.thread_status import (
     ArchivedThreadStatus,
     StoppedThreadStatus,

@@ -295,11 +295,11 @@ async def test_shared_acp_process_multiplexes_two_backends_and_streams_events(tm
             ev async for ev in backend.run_turn(thread, InputContent(text=text), _delivery())
         ]
 
-    # Run thread A FIRST so `process.alive` is already True when thread B starts with NoAcpSessionId()!
+    # Run thread A FIRST so `process.state.alive` is already True when thread B starts with NoAcpSessionId()!
     events_a = await collect(backend_a, thread_a, "alpha")
-    assert process.alive
+    assert process.state.alive
     events_b = await collect(backend_b, thread_b, "beta")
-    assert process.alive
+    assert process.state.alive
     # Also run both concurrently on the same shared ACP process.
     events_a2, events_b2 = await asyncio.gather(
         collect(backend_a, thread_a, "alpha-2"),
@@ -335,9 +335,9 @@ async def test_shared_acp_process_multiplexes_two_backends_and_streams_events(tm
 
     # Closing session A keeps the shared ACP process alive for session B; closing B shuts it down.
     await backend_a.close_idle()
-    assert process.alive
+    assert process.state.alive
     await backend_b.close_idle()
-    assert not process.alive
+    assert not process.state.alive
 
 
 def test_switch_to_native_and_attach_session_for_antigravity_thread(tmp_path: Path, comms) -> None:

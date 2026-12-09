@@ -9,7 +9,7 @@ from typing import Annotated, TYPE_CHECKING
 from agent_comms.messaging.page_traversal import LiveCursor, NewestCursor, PageCursor, PageTraversal
 from agent_comms.messaging.projection_source import ProducedRow, ProjectionSource
 from agent_comms.nominal.class_fact import ClassFact
-from agent_comms.nominal.compact_text import CompactText
+from agent_comms.nominal.compact_text import NamedCompactText
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     FieldRepresentation,
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, slots=True)
-class MessageReference(CompactText, TypedRow, ProjectionSource):
+class MessageReference(NamedCompactText, TypedRow, ProjectionSource):
 
     @ClassFact
     def writes(cls) -> tuple[type[ProducedRow], ...]:
@@ -45,9 +45,6 @@ class MessageReference(CompactText, TypedRow, ProjectionSource):
     def name(self) -> str:
         """How a reader names this message: its bus position, then its identity."""
         return f"{self.seq}-{self.message_id}"
-
-    def compact_text(self) -> str:
-        return self.name
 
     @classmethod
     def named(cls, name: str) -> MessageReference:

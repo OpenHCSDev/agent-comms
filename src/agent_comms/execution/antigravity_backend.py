@@ -58,7 +58,7 @@ from agent_comms.execution.backend_declarations import (
 from agent_comms.execution.backend_query import TurnInputContent
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.pi_counts import UnreportedCount
-from agent_comms.execution.process_identity import ProcessIdentity, ProcessState
+from agent_comms.execution.process_identity import ProcessState
 from agent_comms.execution.runtime_observations import (
     AgentInfo,
     ReportedNativeSessionPath,
@@ -228,7 +228,7 @@ class AntigravityAcpBackend(
 
     @property
     def runtime_process(self) -> ProcessState:
-        return self._process.process_identity
+        return self._process.state.identity
 
     def _remember_applied(self, state: AcpTurnStreamState) -> None:
         if state.current_model:
@@ -244,7 +244,7 @@ class AntigravityAcpBackend(
     ) -> tuple[AcpSessionId, bool, Path]:
         storage = AntigravitySessionStorage.from_db_path(Path(thread.writable_runtime.path))
         bound_sessions = self._bound_sessions()
-        if bound_sessions and self._process.alive:
+        if bound_sessions and self._process.state.alive:
             return bound_sessions[0], False, storage.db_path
         if storage.exists:
             descriptor = await self._process.resume_session(
@@ -293,7 +293,7 @@ class AntigravityAcpBackend(
             parent_thread=thread.name,
             incarnation=thread.incarnation,
             parent_transcript=parent_transcript,
-            host_process=self._process._state.require_identity(),
+            host_process=self._process.state.require_identity(),
         )
         observer.ensure_running()
         self._activity_observer = observer
@@ -348,7 +348,7 @@ class AntigravityAcpBackend(
                     thought_level=self._applied_thinking,
                 )
                 last_phase: TurnPhase = state.phase
-                yield NativePhaseChanged(last_phase, self._process._state.require_identity())
+                yield NativePhaseChanged(last_phase, self._process.state.require_identity())
                 live = await self._process.open_prompt(
                     session_id, content.acp_prompt_blocks()
                 )
@@ -376,7 +376,7 @@ class AntigravityAcpBackend(
                             if state.phase != last_phase:
                                 last_phase = state.phase
                                 yield NativePhaseChanged(
-                                    last_phase, self._process._state.require_identity()
+                                    last_phase, self._process.state.require_identity()
                                 )
                             continue
                         if inbox_task in done:
@@ -393,7 +393,7 @@ class AntigravityAcpBackend(
                             if state.phase != last_phase:
                                 last_phase = state.phase
                                 yield NativePhaseChanged(
-                                    last_phase, self._process._state.require_identity()
+                                    last_phase, self._process.state.require_identity()
                                 )
                             inbox_task = asyncio.create_task(delivery.inbox.get())
                         if frames_task in done:
@@ -411,7 +411,7 @@ class AntigravityAcpBackend(
                                 if state.phase != last_phase:
                                     last_phase = state.phase
                                     yield NativePhaseChanged(
-                                        last_phase, self._process._state.require_identity()
+                                        last_phase, self._process.state.require_identity()
                                     )
                             frames_task = asyncio.create_task(live.next_frames())
                 except asyncio.CancelledError:
@@ -424,7 +424,7 @@ class AntigravityAcpBackend(
                             with suppress(asyncio.CancelledError):
                                 await pending_task
                     live.close()
-                identity = self._process._state.require_identity()
+                identity = self._process.state.require_identity()
                 yield NativePhaseChanged(SettlingStatsPhase(), identity)
                 yield events.StreamSettled()
                 for event in AcpReply.read(state.full_text).done():

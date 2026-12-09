@@ -6,7 +6,7 @@ from agent_comms.messaging.bus_activity_index import BusActivityIndex
 from agent_comms.messaging.channels import RetiredTagChannel
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
-from agent_comms.registry.registry_document import StoredThreadRow
+from agent_comms.registry.thread_rows import StoredThreadRow
 from agent_comms.registry.threads import ExternalThread
 from conftest import installed_comms
 

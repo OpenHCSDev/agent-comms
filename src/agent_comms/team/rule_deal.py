@@ -140,6 +140,28 @@ class State(ABC):
     def state(self) -> ToolGateState:
         """What the gate answers now."""
 
+    def permits_source_read(self) -> bool:
+        """Whether a file outside the deal may be read now."""
+        return False
+
+    def unread_paths(self) -> tuple[Path, ...]:
+        """Dealt files currently owed by this state, in dealt order."""
+        return ()
+
+
+class PermitsDealtRead:
+    """A gate state that permits reading dealt files."""
+
+    def permits_read(self, path: Path) -> bool:
+        return True
+
+
+class PermitsSourceRead:
+    """A gate state that permits reading source files outside the deal."""
+
+    def permits_source_read(self) -> bool:
+        return True
+
 
 class ToolGateState(State):
     """What the gate answers one tool call, and what a session's events do to its deal."""
@@ -159,14 +181,6 @@ class ToolGateState(State):
         """Whether the gate owes nothing and allows ordinary tools."""
         return False
 
-    def permits_source_read(self) -> bool:
-        """Whether a file outside the deal may be read now."""
-        return False
-
-    def unread_paths(self) -> tuple[Path, ...]:
-        """Dealt files currently owed by this state, in dealt order."""
-        return ()
-
     def started(self, deal: Redeals) -> None:
         """A restart keeps the context it had, and the deal it still answers."""
         return
@@ -176,7 +190,7 @@ class ToolGateState(State):
         deal.refresh_due(usage)
 
 
-class Open(ToolGateState):
+class Open(PermitsDealtRead, PermitsSourceRead, ToolGateState):
     """Nothing is owed: the call runs."""
 
     def is_open(self) -> bool:
@@ -184,12 +198,6 @@ class Open(ToolGateState):
 
     def enforce(self, gate: ToolGate, tool: str) -> None:
         return
-
-    def permits_read(self, path: Path) -> bool:
-        return True
-
-    def permits_source_read(self) -> bool:
-        return True
 
 
 class Undealt(Open):
@@ -634,7 +642,7 @@ class UndealtRecord(DealRecord, UndealtRuleDeal):
 
 
 @dataclass(frozen=True)
-class Owed(State):
+class Owed(PermitsDealtRead, State):
     """One thing a deal still requires. A case says whether it is owed, the words a refusal
     carries, and which dealt files stay open meanwhile."""
 
@@ -669,10 +677,6 @@ class Owed(State):
     def state(self) -> ToolGateState:
         return Blocked(self)
 
-    def permits_source_read(self) -> bool:
-        """Code stays closed while something other than the audit is owed."""
-        return False
-
     def nudge(self, number: int) -> str:
         return self.nudges[min(number, len(self.nudges)) - 1].format(number=number)
 
@@ -700,13 +704,6 @@ class Owed(State):
             f"{tool} waits on {self.before}. {self.reason}",
             *((template,) if template else ()),
         ))
-
-    def permits_read(self, path: Path) -> bool:
-        """Reading a dealt file is the way through the gate."""
-        return True
-
-    def unread_paths(self) -> tuple[Path, ...]:
-        return ()
 
 
 @dataclass(frozen=True)
@@ -800,8 +797,12 @@ class Unread(Owed):
 
 
 @dataclass(frozen=True)
-class Unaudited(Owed):
-    """Everything is read and answered, and the audit still skips a rule or the owner's words."""
+class Unaudited(PermitsSourceRead, Owed):
+    """Everything is read and answered, and the audit still skips a rule or the owner's words.
+
+    Every dealt file is read, and the probes ask for lines of code: reading the code
+    is how they get answered. On 2026-11-09 two sub-agents spent 547k tokens refused,
+    because a fresh session must cite a line it was not allowed to read."""
 
     refusal: str
 
@@ -816,12 +817,6 @@ class Unaudited(Owed):
     @property
     def reason(self) -> str:
         return f"Reading is passive; {self.refusal}."
-
-    def permits_source_read(self) -> bool:
-        """Every dealt file is read, and the probes ask for lines of code: reading the code
-        is how they get answered. On 2026-11-09 two sub-agents spent 547k tokens refused,
-        because a fresh session must cite a line it was not allowed to read."""
-        return True
 
 
 @dataclass(frozen=True)

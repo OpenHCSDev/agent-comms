@@ -1880,17 +1880,47 @@ class EditingProgress(Moving, NoCommitProgress, FoundProgress):
         return (self.at,) if self.at < timestamp else ()
 
 
+class OwnsInstalledLine:
+    """An order state whose own ``line`` is final without consulting the current installed build."""
+
+    def installed_line(self, installed: InstalledBuild) -> str:
+        """The board's line, read against the build its one read resolved."""
+        return self.line
+
+
+class UnclosedByMerge:
+    """An order state that an observed PR merge does not close."""
+
+    def closed_by_merge(
+        self, todo: Todo, pulls: ProgressRead, checkout_base: Path
+    ) -> tuple[Todo, ...]:
+        return ()
+
+
 @dataclass(frozen=True, kw_only=True)
-class ProblemOrder(LifecycleCapability, DeclaredFamily, StorySource, affix="ProblemOrder"):
+class ProblemOrder(
+    LifecycleCapability,
+    DeclaredFamily,
+    StorySource,
+    affix="ProblemOrder",
+):
     """A problem's order state; an unassigned finding is not a fabricated order."""
 
     @property
     def line(self) -> str:
         return "No order"
 
-    def installed_line(self, installed: InstalledBuild) -> str:
-        """The board's line, read against the build its one read resolved."""
-        return self.line
+    @abstractmethod
+    def installed_line(self, installed: InstalledBuild) -> str: ...
+
+    @abstractmethod
+    def closed_by_merge(
+        self, todo: Todo, pulls: ProgressRead, checkout_base: Path
+    ) -> tuple[Todo, ...]: ...
+
+    def owed_claims(self) -> tuple[OrderClaim, ...]:
+        """Claims that still await the teammate's verdict."""
+        return ()
 
     def check_base(self, repo: Path) -> str:
         raise TodoError("This problem has no active checked order.")
@@ -1924,11 +1954,6 @@ class ProblemOrder(LifecycleCapability, DeclaredFamily, StorySource, affix="Prob
 
     def holds_head(self, request: PullRequestHead) -> bool:
         return False
-
-    def closed_by_merge(
-        self, todo: Todo, pulls: ProgressRead, checkout_base: Path
-    ) -> tuple[Todo, ...]:
-        return ()
 
     def reissued(self, at: float) -> PendingProblemOrder:
         """This order sent again at ``at`` to a new owner, its first-call window kept."""
@@ -1981,10 +2006,6 @@ class ProblemOrder(LifecycleCapability, DeclaredFamily, StorySource, affix="Prob
     def team_claims(self) -> tuple[OrderClaim, ...]:
         return ()
 
-    def owed_claims(self) -> tuple[OrderClaim, ...]:
-        """Claims that still await the teammate's verdict."""
-        return ()
-
     def closing_artifact(self) -> str:
         raise TodoError("Only a delivered order has closing evidence.")
 
@@ -2016,7 +2037,7 @@ class TransferableProblemOrder:
 
 
 @dataclass(frozen=True, kw_only=True)
-class UnorderedProblemOrder(TransferableProblemOrder, ProblemOrder):
+class UnorderedProblemOrder(OwnsInstalledLine, UnclosedByMerge, TransferableProblemOrder, ProblemOrder):
 
     def instructions(self, todo: Todo) -> str:
         return "\n".join((f"Problem: {todo.id}: {todo.text}",
@@ -2027,7 +2048,7 @@ class UnorderedProblemOrder(TransferableProblemOrder, ProblemOrder):
 
 
 @dataclass(frozen=True, kw_only=True)
-class FoldedProblemOrder(ProblemOrder):
+class FoldedProblemOrder(OwnsInstalledLine, UnclosedByMerge, ProblemOrder):
     original: ProblemOrder
     into: str
     why: str
@@ -2683,7 +2704,7 @@ class MergedProblemOrder(CommittedCheckSource, AwaitingInstallationProblemOrder)
 
 
 @dataclass(frozen=True, kw_only=True)
-class DeliverableProblemOrder(FreshMainCheck, OpenProblemOrder, declared_name=None):
+class DeliverableProblemOrder(OwnsInstalledLine, FreshMainCheck, OpenProblemOrder, declared_name=None):
     """Pending work and a holder's claim both await the teammate's delivery verdict."""
 
     def writes_source(self, todo: Todo, read: dict[str, OrderProgress]) -> bool:
@@ -2751,13 +2772,8 @@ class PendingProblemOrder(Pending, DeliverableProblemOrder):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ReopenedProblemOrder(PendingProblemOrder):
+class ReopenedProblemOrder(UnclosedByMerge, PendingProblemOrder):
     """Partial publications stay work until their requested review is recorded."""
-
-    def closed_by_merge(
-        self, todo: Todo, pulls: ProgressRead, checkout_base: Path,
-    ) -> tuple[Todo, ...]:
-        return ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -2833,7 +2849,7 @@ class OrderClaim:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ClaimedProblemOrder(BranchPointCheck, DeliverableProblemOrder):
+class ClaimedOrderBase(BranchPointCheck, DeliverableProblemOrder, declared_name=None):
     claim: OrderClaim
 
     @property
@@ -2880,15 +2896,18 @@ class ClaimedProblemOrder(BranchPointCheck, DeliverableProblemOrder):
             )
         return ()
 
-    def owed_claims(self) -> tuple[OrderClaim, ...]:
-        return (self.claim,)
-
     def under_review(self, record: OrderHeadReviewRecord) -> ReviewingProblemOrder:
         return self.copy_as(ReviewingProblemOrder, review=record)
 
 
 @dataclass(frozen=True, kw_only=True)
-class ReviewingProblemOrder(ClaimedProblemOrder):
+class ClaimedProblemOrder(ClaimedOrderBase):
+    def owed_claims(self) -> tuple[OrderClaim, ...]:
+        return (self.claim,)
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReviewingProblemOrder(ClaimedOrderBase):
     """A claim a named reviewer is reading at its exact head; nothing is owed until the verdict."""
 
     review: OrderHeadReviewRecord
@@ -2901,9 +2920,6 @@ class ReviewingProblemOrder(ClaimedProblemOrder):
     @property
     def work_commit(self) -> str:
         return self.review.request.head
-
-    def owed_claims(self) -> tuple[OrderClaim, ...]:
-        return ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -2988,12 +3004,8 @@ class MergedDeliveredProblemOrder(DeliveredProblemOrder, MergedProblemOrder):
 
 
 @dataclass(frozen=True, kw_only=True)
-class OwesNoInstall:
+class OwesNoInstall(OwnsInstalledLine):
     """An order that owes no installation: it reports its own line, closes as it is and waits on no build."""
-
-    def installed_line(self, installed: InstalledBuild) -> str:
-        """The order's own line is final: no installed build has a say in its words."""
-        return self.line
 
     def require_close(self) -> None:
         pass
@@ -3100,7 +3112,7 @@ class MeasuredReview:
 
 
 @dataclass(frozen=True, kw_only=True)
-class WithdrawnProblemOrder(CheckedProblemOrder):
+class WithdrawnProblemOrder(OwnsInstalledLine, CheckedProblemOrder):
     """An order the team retired with its reason, delivered or not; it strikes no one, and its
     history keeps whatever it delivered."""
 

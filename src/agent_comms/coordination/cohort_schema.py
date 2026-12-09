@@ -15,7 +15,12 @@ from agent_comms.coordination.schema import CoordinationFileTable, CoordinatorTa
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.tables.assignments import ExecutionAssignmentLink, WakeAssignment
 from agent_comms.coordination.tables.executions import ExecutionRecord
-from agent_comms.coordination.tables.participants import OwnerGenerations, OwnerRecord, Participants
+from agent_comms.coordination.tables.participants import (
+    OwnerGenerations,
+    OwnerRecord,
+    Participants,
+    RecipientParticipantTable,
+)
 from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.messaging.audience_manifest import MAX_AUDIENCE_BYTES
 from agent_comms.messaging.bus_publication import Delivered
@@ -289,7 +294,7 @@ class CohortDeliveries(
 
 
 @dataclass(frozen=True, kw_only=True)
-class AcceptanceFrontier(CohortTable, WithoutRowid):
+class AcceptanceFrontier(RecipientParticipantTable, CohortTable, WithoutRowid):
     """Addressed originals visited for acceptance, independent of native consumption."""
 
     page: ClassVar[int] = 101
@@ -319,16 +324,6 @@ class AcceptanceFrontier(CohortTable, WithoutRowid):
         )
         if self.through_seq > current:
             self.upsert(db)
-
-    @classmethod
-    def references(cls):
-        return (
-            ForeignKey(
-                columns=("recipient_lookup",),
-                target=Participants,
-                target_columns=("participant_lookup",),
-            ),
-        )
 
 
 @dataclass(frozen=True, kw_only=True)
