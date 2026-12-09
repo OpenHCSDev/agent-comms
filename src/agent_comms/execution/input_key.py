@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import re
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
@@ -18,8 +18,11 @@ from agent_comms.nominal.field_codec import (
     TurnId,
 )
 
-if TYPE_CHECKING:
-    from agent_comms.execution.acp_extension import InputStartedUpdate
+class IdentifiableUpdate(ABC):
+    """An input-started update a key can stamp with the ACP input it names."""
+
+    @abstractmethod
+    def identified(self, input_id: InputId) -> IdentifiableUpdate: ...
 
 
 class InputKey(DeclaredFamily):
@@ -53,7 +56,7 @@ class InputKey(DeclaredFamily):
     def public_text(self) -> str:
         return self.public_prefix() + self.text()
 
-    def identify(self, update: InputStartedUpdate) -> InputStartedUpdate:
+    def identify(self, update: IdentifiableUpdate) -> IdentifiableUpdate:
         return update
 
     def matches_recorded_owner(self, created_at: float) -> bool:
@@ -78,7 +81,7 @@ class AcpInputKey(InputKey):
     def public_prefix(cls) -> str:
         return ""
 
-    def identify(self, update: InputStartedUpdate) -> InputStartedUpdate:
+    def identify(self, update: IdentifiableUpdate) -> IdentifiableUpdate:
         return update.identified(self.input_id)
 
 

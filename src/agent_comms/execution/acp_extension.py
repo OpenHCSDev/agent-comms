@@ -18,6 +18,7 @@ from agent_comms.execution.acp_failure import (
 )
 from agent_comms.execution.agent_events import CompactionEvent
 from agent_comms.execution.input_attempt import InputAttempt
+from agent_comms.execution.input_key import IdentifiableUpdate
 from agent_comms.execution.session_updates import AgentCommsUpdate, UpdateBatch
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.context_reading import ContextReading
@@ -389,7 +390,7 @@ class QueueChangedUpdate(SessionScopedUpdate):
 
 
 @dataclass(frozen=True)
-class InputStartedUpdate(SessionScopedUpdate, declared_name=None):
+class InputStartedUpdate(SessionScopedUpdate, IdentifiableUpdate, declared_name=None):
     text: str | None
     scope: QueueScope
     revision: int | None

@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, BinaryIO, ClassVar, Final, TextIO
+from typing import Annotated, BinaryIO, ClassVar, Final, Literal, TextIO
 
 from agent_comms.coordination.errors import (
     ContendedRead,
@@ -53,8 +53,8 @@ from agent_comms_hooks.process_claim import (
     SharedFlock,
 )
 
-if TYPE_CHECKING:
-    from sqlite3 import _IsolationLevel
+IsolationLevel = Literal["DEFERRED", "EXCLUSIVE", "IMMEDIATE"] | None
+"""sqlite3's transaction modes; None leaves transactions to the caller."""
 
 DEFAULT_ISOLATION: Final = "DEFERRED"
 
@@ -549,7 +549,7 @@ class StoreContention(ABC):
 
     def writer(
         self, path: str | os.PathLike[str], *,
-        isolation_level: _IsolationLevel = DEFAULT_ISOLATION,
+        isolation_level: IsolationLevel = DEFAULT_ISOLATION,
         uri: bool = False, check_same_thread: bool = True,
     ) -> sqlite3.Connection:
         return sqlite3.connect(
@@ -586,7 +586,7 @@ class SqliteStore(StoreGuard, ABC):
     @abstractmethod
     def writer(
         cls, path: str | os.PathLike[str], contention: StoreContention = DEFAULT_STORE_CONTENTION,
-        *, isolation_level: _IsolationLevel = DEFAULT_ISOLATION,
+        *, isolation_level: IsolationLevel = DEFAULT_ISOLATION,
         uri: bool = False, check_same_thread: bool = True,
     ) -> sqlite3.Connection:
         """Open the file family's writer with its declared contention policy and options."""
@@ -594,7 +594,7 @@ class SqliteStore(StoreGuard, ABC):
     @classmethod
     @contextmanager
     def exclusive_writer(
-        cls, path: Path, *, isolation_level: _IsolationLevel = None, uri: bool = False,
+        cls, path: Path, *, isolation_level: IsolationLevel = None, uri: bool = False,
     ) -> Iterator[sqlite3.Connection]:
         """Serialize schema reconciliation and WAL truncation with other maintenance."""
         with (cls.write_guard(path),
