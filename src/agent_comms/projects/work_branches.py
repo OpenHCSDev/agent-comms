@@ -350,6 +350,7 @@ class WorkBranches:
                                    kw_only=True)
     main: ClassVar[str] = "main"
     timeout: ClassVar[float] = Repo.command_timeout
+    fetch_timeout: ClassVar[float] = 300.0
 
     _PULLS: ClassVar[str] = """
 query($owner: String!, $name: String!, $after: String) {
@@ -624,8 +625,8 @@ query($owner: String!, $name: String!, $after: String) {
         if published and not published[0].startswith(head):
             raise PullRequestMoved(
                 f"#{pr} is at {published[0][:9]}, not the {head[:9]} that was read; read its new head")
-        self._git("fetch", "-q", "--no-write-fetch-head", Repo.remote, *refs,
-                  ref if published else head)
+        Repo.git(self.checkout, "fetch", "-q", "--no-write-fetch-head", Repo.remote, *refs,
+                 ref if published else head, timeout=self.fetch_timeout)
 
     def reviewed_growth(self, pr: int, head: str, branch: str) -> SourceGrowth:
         """A pull request head against its declared base branch, so a request stacked on
