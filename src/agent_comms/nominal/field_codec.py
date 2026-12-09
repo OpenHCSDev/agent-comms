@@ -1921,6 +1921,24 @@ class PydanticWireValue(WireValue):
         return cast(BaseModel, self).model_dump(mode="json")
 
 
+class NullWireValue(WireValue):
+    """A wire value whose wire representation is JSON ``null``."""
+
+    __slots__ = ()
+
+    def to_wire(self) -> None:
+        return None
+
+
+class RecordWireValue(WireValue):
+    """A dataclass wire value whose wire representation is ``FieldCodec.encode_record(self)``."""
+
+    __slots__ = ()
+
+    def to_wire(self) -> dict[str, JsonValue]:
+        return FieldCodec.encode_record(self)
+
+
 class ExternalJsonShape[T](FieldRepresentation[T]):
     """Decode the external shape directly, without revalidating each subtree."""
 
@@ -2118,7 +2136,7 @@ class PresentMember:
         raise ValueError(reason)
 
 
-class NullMember(AcceptsNull, ExternalWireValue):
+class NullMember(AcceptsNull, ExternalWireValue, NullWireValue):
     """One declared empty member owns the JSON null representation."""
 
     def present(self) -> tuple[()]:
@@ -2138,9 +2156,6 @@ class NullMember(AcceptsNull, ExternalWireValue):
     def from_wire(cls, data: object) -> Self:
         FieldCodec.decode(type(None), data)
         return cls()
-
-    def to_wire(self) -> None:
-        return None
 
     @classmethod
     def schema(cls) -> dict[str, JsonValue]:
@@ -2183,7 +2198,7 @@ class RecordTag(MroDispatch):
         return {}
 
 
-class RecordMember(ExternalJsonShape, WireValue):
+class RecordMember(ExternalJsonShape, RecordWireValue):
     """A wire union's record case uses the declared record codec."""
 
     @classmethod
@@ -2205,9 +2220,6 @@ class RecordMember(ExternalJsonShape, WireValue):
     @classmethod
     def schema(cls) -> dict[str, JsonValue]:
         return FieldCodec.record_schema(cls)
-
-    def to_wire(self) -> dict[str, JsonValue]:
-        return FieldCodec.encode_record(self)
 
 
 class SharedRecordMember(RecordMember):

@@ -662,7 +662,7 @@ class AntigravityAcpProcess:
         self._command = tuple(command) if command else self.default_command()
         self._environment = dict(environment)
         self._rpc_timeout = rpc_timeout
-        self._state: AcpSubprocessState = StoppedAcpSubprocess()
+        self.state: AcpSubprocessState = StoppedAcpSubprocess()
         self._start_lock = Lock()
         self._write_lock = Lock()
         self._next_id = 0
@@ -671,21 +671,13 @@ class AntigravityAcpProcess:
         self._active_sessions: set[AcpSessionId] = set()
         self._initialized = False
 
-    @property
-    def alive(self) -> bool:
-        return self._state.alive
-
-    @property
-    def process_identity(self) -> ProcessState:
-        return self._state.identity
-
     def set_rpc_timeout(self, timeout: float) -> None:
         """Update the default JSON-RPC control timeout from scoped ExecutionSettings."""
         self._rpc_timeout = timeout
 
     async def ensure_started(self) -> None:
         async with self._start_lock:
-            if self.alive and self._initialized:
+            if self.state.alive and self._initialized:
                 return
             await self._stop_locked()
             env = self._environment if self._environment else dict(os.environ)
@@ -710,7 +702,7 @@ class AntigravityAcpProcess:
                 asyncio.create_task(self._read_loop(running), name="antigravity-acp-reader"),
                 asyncio.create_task(self._stderr_loop(running), name="antigravity-acp-stderr"),
             )
-            self._state = running
+            self.state = running
             await self._call_locked_unchecked(
                 "initialize",
                 {"protocolVersion": 1, "clientCapabilities": {}},
@@ -768,7 +760,7 @@ class AntigravityAcpProcess:
     async def _send_json(self, payload: Mapping[str, object]) -> None:
         encoded = (json.dumps(payload) + "\n").encode("utf-8")
         async with self._write_lock:
-            await self._state.write_line(encoded)
+            await self.state.write_line(encoded)
 
     async def _call_locked_unchecked(
         self,
@@ -910,21 +902,21 @@ class AntigravityAcpProcess:
             live.close()
 
     async def cancel(self, session_id: AcpSessionId) -> None:
-        if not self.alive:
+        if not self.state.alive:
             return
         await self.notify("session/cancel", {"sessionId": str(session_id)})
 
     async def close_session(self, session_id: AcpSessionId) -> None:
         self._active_sessions.discard(session_id)
-        if self.alive:
+        if self.state.alive:
             with suppress(AcpRpcError):
                 await self.call("session/close", {"sessionId": str(session_id)}, timeout=10.0)
         if not self._active_sessions:
             await self.shutdown()
 
     async def _stop_locked(self) -> None:
-        state = self._state
-        self._state = StoppedAcpSubprocess()
+        state = self.state
+        self.state = StoppedAcpSubprocess()
         self._initialized = False
         await state.terminate()
 

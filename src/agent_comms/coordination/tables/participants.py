@@ -51,6 +51,20 @@ class Participants(MonotoneColumns, GuardedColumns, NoDelete, CoordinatorRow):
     ]
     committed: bool
 
+
+class RecipientParticipantTable:
+    """A coordinator table whose ``recipient_lookup`` column references ``Participants``."""
+
+    @classmethod
+    def references(cls) -> tuple[ForeignKey, ...]:
+        return (
+            ForeignKey(
+                columns=("recipient_lookup",),
+                target=Participants,
+                target_columns=("participant_lookup",),
+            ),
+        )
+
 @dataclass(frozen=True, kw_only=True)
 class OwnerGenerations(
     CounterAdvance, NoDelete, ParticipantIdentity, CoordinatorRow

@@ -6,14 +6,16 @@ from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import (
-    InvalidRegistryDocument,
     RegistryDocument,
     RegistrySnapshot,
-    ThreadRows,
 )
 from agent_comms.registry.registry_store import UncachedRegistry
 from agent_comms.registry.registry_tables import RegistryCapture, RegistryNamedRow
 from agent_comms.registry.thread_identity import GenerationCounter
+from agent_comms.registry.thread_rows import (
+    InvalidRegistryDocument,
+    ThreadRows,
+)
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.row_mapping import RowMapping

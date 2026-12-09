@@ -9,13 +9,14 @@ from agent_comms.nominal.field_codec import (
     AcpSessionId,
     ExternalJsonShape,
     FieldCodec,
+    NullWireValue,
+    RecordWireValue,
     RootId,
-    WireValue,
 )
 from agent_comms.registry.thread_identity import ClaimScoped
 
 
-class AttachmentScope(AcceptsNull, ExternalJsonShape, WireValue):
+class AttachmentScope(AcceptsNull, ExternalJsonShape, NullWireValue):
     """One decoded attachment; JSON null is an absent attachment, not Python None."""
 
     @classmethod
@@ -33,9 +34,6 @@ class AttachmentScope(AcceptsNull, ExternalJsonShape, WireValue):
     @classmethod
     def schema(cls):
         return {"anyOf": [{"type": "null"}, FieldCodec.record_schema(cls.record_type())]}
-
-    def to_wire(self):
-        return None
 
     def for_session(self, session_id: AcpSessionId):
         return self
@@ -63,7 +61,7 @@ class AttachmentScope(AcceptsNull, ExternalJsonShape, WireValue):
 
 
 @dataclass(frozen=True)
-class LiveAttachmentScope(AttachmentScope, ClaimScoped):
+class LiveAttachmentScope(RecordWireValue, AttachmentScope, ClaimScoped):
     """Logical ACP attachment and executor evidence have separate identities.
 
     A dataclass, so every live scope inherits these two fields from here.
@@ -82,9 +80,6 @@ class LiveAttachmentScope(AttachmentScope, ClaimScoped):
     @property
     def claimed_generation(self):
         return self.claimed_identity.claimed_generation
-
-    def to_wire(self):
-        return FieldCodec.encode_record(self)
 
     def for_session(self, session_id: AcpSessionId):
         return replace(self, session_id=session_id)

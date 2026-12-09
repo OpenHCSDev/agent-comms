@@ -19,7 +19,7 @@ from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.coordination.schema import CoordinatorRow
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
-from agent_comms.coordination.tables.participants import Participants
+from agent_comms.coordination.tables.participants import RecipientParticipantTable
 from agent_comms.execution.input_origin import HarnessAttemptOrigin
 from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.messaging.message_reference import MessageReference
@@ -45,6 +45,7 @@ class HarnessDelivery(
     BumpsNotificationEvidenceRevision,
     RetainsChildren,
     NoDelete,
+    RecipientParticipantTable,
     CoordinatorRow,
     declared_name="harness_deliveries",
 ):
@@ -60,11 +61,6 @@ class HarnessDelivery(
     unique = (("bridge", "recipient_lookup", "seq"),)
     indexes = (Index(("recipient_lookup", "seq", "message_id"), unique=False, where=None),)
     """The inbox asks per delivered message whether any bridge attempted it for this recipient."""
-
-    @classmethod
-    def references(cls) -> tuple[ForeignKey, ...]:
-        return (ForeignKey(columns=("recipient_lookup",), target=Participants,
-                           target_columns=("participant_lookup",)),)
 
     @classmethod
     def retain_attempt(

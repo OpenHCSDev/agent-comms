@@ -6,7 +6,7 @@ import pytest
 from agent_comms.messaging.display_references import CurrentDisplayReferences
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
-from agent_comms.registry.registry_document import StoredThreadRow
+from agent_comms.registry.thread_rows import StoredThreadRow
 from agent_comms.registry.threads import ExternalThread
 from agent_comms.storage.locked_store import RegistryFile
 
