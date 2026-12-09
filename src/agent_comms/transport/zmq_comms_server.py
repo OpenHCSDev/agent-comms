@@ -53,6 +53,7 @@ from zmqruntime import (
 from zmqruntime.client import SubprocessEndpointProcess
 
 import agent_comms.transport.served_tools.served  # noqa: F401 - register served tools
+from agent_comms_hooks import CoreCallFailed
 from agent_comms.comms import Comms
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.installer.active_route import CommsRoute
@@ -421,6 +422,10 @@ class _ControlRequestSender(MroDispatch):
 _CONTROL_REQUEST_SENDER = _ControlRequestSender()
 
 
+class ZmqToolCallFailed(RuntimeError, CoreCallFailed):
+    """Core answered a tool call over ZMQ with a failure; still the RuntimeError it always was."""
+
+
 class CommsZMQClient(ZMQClient, CoreAccess):
     """Unified ``zmqruntime.ZMQClient`` + ``CoreAccess`` client for external CLIs and UIs."""
 
@@ -536,7 +541,7 @@ class CommsZMQClient(ZMQClient, CoreAccess):
             )
         )
         if not reply.get("ok"):
-            raise RuntimeError(f"Comms ZMQ tool call failed: {reply.get('error')}")
+            raise ZmqToolCallFailed(f"Comms ZMQ tool call failed: {reply.get('error')}")
         return cast(R, FieldCodec.decode(request.result_type(), reply["result"]))
 
     def shutdown_server(

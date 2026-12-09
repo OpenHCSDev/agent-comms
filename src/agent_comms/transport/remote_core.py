@@ -291,10 +291,9 @@ class RemoteCoreAccess(
     def post[R: ToolResult](self, request: ToolRequest[R]) -> dict[str, JsonValue]:
         """One posted tools/call and its reply; a dropped connection is the request's to answer."""
         try:
-            try:
-                return self.exchange(request)
-            except ConnectionDropped as dropped:
-                return request.dropped(self, dropped)
+            return self.exchange(request)
+        except ConnectionDropped as dropped:
+            return request.dropped(self, dropped)
         except OSError as error:
             # This boundary knows the transport failed, not whether a tool ran.
             # The request owns that distinction; only reads can be deferred.

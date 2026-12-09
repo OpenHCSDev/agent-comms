@@ -14,6 +14,8 @@ import urllib.error
 import pytest
 from yarl import URL
 
+from agent_comms_hooks import CoreCallFailed
+from agent_comms.transport.request import CoreUnreachable
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.execution.child_process import LinuxPlatform, Platform
 from agent_comms.nominal.field_codec import RootId, UiGrantId
@@ -97,12 +99,12 @@ def test_a_gateway_failure_defers_only_reads(call, deferred):
             return GatewayReply()
 
     connection = GatewayConnection(drops=0)
-    with pytest.raises(CoordinationReadUnavailable if deferred else urllib.error.HTTPError) as failed:
+    with pytest.raises(CoordinationReadUnavailable if deferred else CoreUnreachable) as failed:
         access_over(connection).post(call)
     assert connection.sent == 1
-    if deferred:
-        assert isinstance(failed.value.__cause__, urllib.error.HTTPError)
-    else:
+    assert isinstance(failed.value.__cause__, urllib.error.HTTPError)
+    assert isinstance(failed.value, CoreCallFailed)
+    if not deferred:
         assert not isinstance(failed.value, CoordinationReadUnavailable)
 
 
