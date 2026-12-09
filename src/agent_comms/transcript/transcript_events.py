@@ -255,7 +255,7 @@ class LiveTextTranscript(StreamingMerge, MarkdownTranscript):
         return replace(current, text=current.text[len(self.text):])
 
 
-class SilentTranscript:
+class SilentTranscript(RecordedTranscript, declared_name=None):
     routed = False
 
     def activity_items(self) -> tuple[TranscriptEvent, ...]:
