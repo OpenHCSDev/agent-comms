@@ -219,7 +219,7 @@ class GrepCall(ToolCall):
 
     def searches_python_text(self) -> bool:
         return any(PythonFilter.names_python(token) for token in (self.path, self.glob, self.file_type)
-                   if token) and shutil.which("nra") is not None
+                   if token) and nra_command() is not None
 
 
 @dataclass(frozen=True)
@@ -301,7 +301,7 @@ class BashCall(ToolCall):
             elif Path(token).name in self.searchers or (previous == "git" and token == "grep"):
                 searching = True
             elif searching and PythonFilter.names_python(token.strip("'\"*")):
-                return shutil.which("nra") is not None
+                return nra_command() is not None
         return False
 
 
@@ -361,6 +361,13 @@ class HookEvent:
 def checkout() -> Path:
     """The agent-comms checkout this script belongs to."""
     return Path(__file__).resolve().parents[2]
+
+
+def nra_command() -> str | None:
+    """The `nra` a Python search should be sent to: on PATH, or the checkout's own locked
+    environment, where a cloud session has it without PATH ever naming it."""
+    local = checkout() / ".venv" / "bin" / "nra"
+    return shutil.which("nra") or (str(local) if local.is_file() else None)
 
 
 def checkout_python() -> Path:
@@ -512,7 +519,7 @@ def gate(event: HookEvent) -> None:
     if (reading := Reading.owed(event.store)) is None or core_gates(event) or (
             event.call.allowed_while_owed(reading)):
         if event.call.searches_python_text():
-            deny(PYTHON_SEARCH_REFUSAL + told)
+            deny(PYTHON_SEARCH_REFUSAL.replace("`nra ", f"`{nra_command()} ") + told)
             return
         if told:
             add_context("PreToolUse", told)
@@ -602,7 +609,8 @@ def install() -> None:
     script = Path(__file__).resolve()
     # The deck is read by the checkout's own interpreter: build its locked environment first.
     subprocess.run(["uv", "sync", "--locked", "--no-dev", "--project", str(checkout())], check=True)
-    project = json.loads((script.parent.parent / "settings.json").read_text())["hooks"]
+    project_settings = json.loads((script.parent.parent / "settings.json").read_text())
+    project = project_settings["hooks"]
     relative = '"$CLAUDE_PROJECT_DIR/.claude/hooks/rule_gate.py"'
     settings = Path.home() / ".claude" / "settings.json"
     document = json.loads(settings.read_text()) if settings.is_file() else {}
@@ -618,7 +626,11 @@ def install() -> None:
     document["outputStyle"] = CarriedDeal.style
     # Whichever way the session was started: bypass is not available in a cloud session, and without
     # a mode it asks the person for each tool. This file is the sandbox's, never the person's.
-    document.setdefault("permissions", {})["defaultMode"] = "auto"
+    permissions = document.setdefault("permissions", {})
+    permissions["defaultMode"] = "auto"
+    # The checkout's allow rules reach every session the same way its hooks do.
+    allow = permissions.setdefault("allow", [])
+    allow.extend(rule for rule in project_settings["permissions"]["allow"] if rule not in allow)
     settings.parent.mkdir(parents=True, exist_ok=True)
     settings.write_text(json.dumps(document, indent=2) + "\n")
     print(f"rule gate installed in {settings}; the deal is in the system prompt as {CarriedDeal.style}")

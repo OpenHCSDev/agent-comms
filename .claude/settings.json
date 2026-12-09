@@ -3,7 +3,13 @@
     "BASH_DEFAULT_TIMEOUT_MS": "15000"
   },
   "permissions": {
-    "allow": ["mcp__claude-code-remote__add_repo"]
+    "allow": [
+      "mcp__claude-code-remote__add_repo",
+      "Bash(gh api -X GET repos/OpenHCSDev/*/pulls*)",
+      "Bash(gh api -X POST repos/OpenHCSDev/*/pulls *)",
+      "Bash(gh api -X PUT repos/OpenHCSDev/*/pulls/*/merge *)",
+      "Bash(gh api -X PUT repos/OpenHCSDev/*/pulls/*/ccr/auto_merge *)"
+    ]
   },
   "hooks": {
     "SessionStart": [
