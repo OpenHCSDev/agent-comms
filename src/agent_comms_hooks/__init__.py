@@ -204,11 +204,14 @@ class HookFamily:
 
     @classmethod
     def named(cls, name: str) -> type[HookFamily]:
-        for family in cls.__subclasses__():
-            if family.name == name:
-                return family
-        raise ValueError(f"No hook family is named {name!r}; the families are "
-                         + ", ".join(family.name for family in cls.__subclasses__()) + ".")
+        by_name = {family.name: family for family in cls.__subclasses__()}
+        try:
+            return by_name[name]
+        except KeyError:
+            raise ValueError(
+                f"No hook family is named {name!r}; the families are "
+                + ", ".join(by_name) + "."
+            ) from None
 
     @classmethod
     def stopped(cls, home: Path) -> frozenset[type[HookFamily]]:

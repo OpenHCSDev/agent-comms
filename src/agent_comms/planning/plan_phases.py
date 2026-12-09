@@ -87,9 +87,13 @@ class RemainingSlopPhase(PlanPhase, declared_name=None):
     plan = RemainingSlopPlan
 
 
+_SRC_WITHOUT_SKILLS: tuple[str, ...] = ("src", ":!src/agent_comms/skills/")
+_SRC_WITHOUT_FIELD_CODEC: tuple[str, ...] = ("src", ":!src/agent_comms/nominal/field_codec.py")
+
+
 class Id128NominalPhase(PlanPhase, declared_name=None):
     plan = Id128NominalPlan
-    paths: ClassVar[tuple[str, ...]] = ("src", ":!src/agent_comms/skills/")
+    paths: ClassVar[tuple[str, ...]] = _SRC_WITHOUT_SKILLS
 
     @classmethod
     def absent(cls, pattern: str) -> PatternAbsent:
@@ -557,7 +561,7 @@ class RedecodesDeletedPhase(Id128NominalPhase):
         (
             PatternAbsent(r"Id128Text\.(decode|from_text)\("),
             PatternAbsent(r"Annotated\[str, *(Id128Text|MessageIdText)\]"),
-            PatternAbsent(r"uuid4\(\)\.hex([^\[]|$)", ("src", ":!src/agent_comms/nominal/field_codec.py")),
+            PatternAbsent(r"uuid4\(\)\.hex([^\[]|$)", _SRC_WITHOUT_FIELD_CODEC),
             PatternAbsent(r"isinstance\(\w+, NominalText\)", ("src/agent_comms/nominal/field_codec.py",)),
         )
     )
@@ -762,7 +766,7 @@ class OwnedDispatchPhase(RemainingSlopPhase):
             PatternAbsent(r"class TurnInboxReceiver\b"),
             PatternAbsent(
                 r"""separators\s*=\s*\(\s*["'],["']\s*,\s*["']:["']\s*\)""",
-                ("src", ":!src/agent_comms/nominal/field_codec.py"),
+                _SRC_WITHOUT_FIELD_CODEC,
             ),
             FunctionDeclared("compact", ("src/agent_comms/nominal/field_codec.py",)),
         )
@@ -914,7 +918,7 @@ class ReadWriteMembersPhase(StoreGuardsPhase):
             ClassDeclared(SingleFileStore.__name__, ("src/agent_comms/storage/store_files.py",)),
             ClassDeclared(MultiFileStore.__name__, ("src/agent_comms/storage/store_files.py",)),
             PatternAbsent(r"(\.locked|_store_lock|_async_store_lock|ordered)\([^)]*(mode|contention)=",
-                          ("src", ":!src/agent_comms/skills/")),
+                          _SRC_WITHOUT_SKILLS),
             PatternAbsent(r"def locked\(", ("src", *StoreGuardsPhase.owners)),
         )
     )
@@ -925,7 +929,7 @@ class BoundedWaitPhase(StoreGuardsPhase):
 
     after = (ReadWriteMembersPhase,)
     evidence = PatternAbsent(r"UNBOUNDED[_]CONTENTION|Unbounded[C]ontention",
-                             ("src", ":!src/agent_comms/skills/"))
+                             _SRC_WITHOUT_SKILLS)
 
 
 class MaintenanceInWritePhase(StoreGuardsPhase):

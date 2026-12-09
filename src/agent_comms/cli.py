@@ -62,29 +62,25 @@ def discover_cli_verbs() -> dict[str, str]:
                             declared_name = kw.value.value
                         else:
                             declared_name = path.stem.replace("_", "-")
-                help_text: str | None = None
+                string_attrs: dict[str, str] = {}
                 for stmt in node.body:
-                    if isinstance(stmt, ast.Assign):
+                    if (
+                        isinstance(stmt, ast.Assign)
+                        and isinstance(stmt.value, ast.Constant)
+                        and isinstance(stmt.value.value, str)
+                    ):
                         for target in stmt.targets:
-                            if (
-                                isinstance(target, ast.Name)
-                                and isinstance(stmt.value, ast.Constant)
-                                and isinstance(stmt.value.value, str)
-                            ):
-                                if target.id == "help":
-                                    help_text = stmt.value.value
-                                elif target.id == "declared_name":
-                                    declared_name = stmt.value.value
+                            if isinstance(target, ast.Name):
+                                string_attrs[target.id] = stmt.value.value
                     elif (
                         isinstance(stmt, ast.AnnAssign)
                         and isinstance(stmt.target, ast.Name)
                         and isinstance(stmt.value, ast.Constant)
                         and isinstance(stmt.value.value, str)
                     ):
-                        if stmt.target.id == "help":
-                            help_text = stmt.value.value
-                        elif stmt.target.id == "declared_name":
-                            declared_name = stmt.value.value
+                        string_attrs[stmt.target.id] = stmt.value.value
+                help_text = string_attrs.get("help")
+                declared_name = string_attrs.get("declared_name", declared_name)
                 classes[node.name] = (
                     path.stem,
                     tuple(bases),
@@ -122,16 +118,24 @@ def discover_cli_verbs() -> dict[str, str]:
     return dict(sorted(verbs.items()))
 
 
+_TOP_LEVEL_OPTION_STEPS: dict[str, tuple[int, bool]] = {
+    "-h": (1, True),
+    "--help": (1, True),
+    "--root": (2, False),
+}
+
+
 def is_top_level_help(arguments: Sequence[str]) -> bool:
     idx = 0
     saw_help = False
     while idx < len(arguments):
         token = arguments[idx]
-        if token in ("-h", "--help"):
-            saw_help = True
-            idx += 1
-        elif token == "--root" and idx + 1 < len(arguments):
-            idx += 2
+        if (entry := _TOP_LEVEL_OPTION_STEPS.get(token)) is not None:
+            step, marks_help = entry
+            if idx + step > len(arguments):
+                return False
+            saw_help = saw_help or marks_help
+            idx += step
         elif token.startswith("--root="):
             idx += 1
         else:

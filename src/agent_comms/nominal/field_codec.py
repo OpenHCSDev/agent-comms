@@ -90,9 +90,9 @@ class SchemaDefinition:
         return f"#/$defs/{self.name}"
 
     def worth_sharing(self) -> bool:
-        body = len(json.dumps(self.schema, separators=(',', ':')))
-        reference = len(json.dumps({'$ref': self.reference}, separators=(',', ':')))
-        definition = len(json.dumps(self.encoded(), separators=(',', ':'))) + len(self.name) + 3
+        body = len(FieldCodec.compact(self.schema))
+        reference = len(FieldCodec.compact({'$ref': self.reference}))
+        definition = len(FieldCodec.compact(self.encoded())) + len(self.name) + 3
         return body * self.uses > definition + reference * self.uses
 
     def encoded(self) -> dict[str, JsonValue]:

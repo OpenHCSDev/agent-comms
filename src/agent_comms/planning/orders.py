@@ -2736,7 +2736,9 @@ class DeliverableProblemOrder(OwnsInstalledLine, FreshMainCheck, OpenProblemOrde
         except FailedGitCommand:
             return ()
         ran = self.check.at(main, self.check.directory, checkout_base)
-        if not self.check.result.distance(ran).is_zero:
+        try:
+            self.check.result.require(ran)
+        except (OrderCheckFailedError, ValueError):
             return ()
         source = PullRequestSource(todo, pulls, verified_commits=(main,))
         return tuple(self.run.after_merge(todo, merged)
@@ -6241,6 +6243,8 @@ class OwnerRequestStore(DurableStore):
         with self.snapshot() as db:
             return OwnerRequest.require(db, id=request)
 
+    _OPEN_REQUEST_ORDER: ClassVar[tuple[str, ...]] = ("created_at", "id")
+
     def open_requests(
         self, teammate: ThreadIncarnation, *, limit: int = -1, descending: bool = True,
     ) -> tuple[OwnerRequest, ...]:
@@ -6248,7 +6252,7 @@ class OwnerRequestStore(DurableStore):
             requests = (
                 request for request in OwnerRequest.stream(
                     db, state=OpenRequestState(),
-                    order_by=("created_at", "id"), descending=descending,
+                    order_by=self._OPEN_REQUEST_ORDER, descending=descending,
                 ) if teammate.acts_for(request.teammate)
             )
             return tuple(islice(requests, None if limit < 0 else limit))
@@ -6261,7 +6265,7 @@ class OwnerRequestStore(DurableStore):
         if found:
             with self.snapshot() as db:
                 for request in OwnerRequest.stream(
-                        db, state=OpenRequestState(), order_by=("created_at", "id"), descending=True):
+                        db, state=OpenRequestState(), order_by=self._OPEN_REQUEST_ORDER, descending=True):
                     for teammate, requests in found.items():
                         if teammate.acts_for(request.teammate):
                             requests.append(request)
@@ -6272,7 +6276,7 @@ class OwnerRequestStore(DurableStore):
         with self.snapshot() as db:
             return tuple(
                 request for request in OwnerRequest.stream(
-                    db, state=OpenRequestState(), order_by=("created_at", "id"), descending=True)
+                    db, state=OpenRequestState(), order_by=self._OPEN_REQUEST_ORDER, descending=True)
                 if any(teammate.acts_for(request.teammate) for teammate in teammates))
 
     def requesters(self) -> tuple[ThreadIncarnation, ...]:

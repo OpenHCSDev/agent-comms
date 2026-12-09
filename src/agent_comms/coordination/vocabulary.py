@@ -19,13 +19,6 @@ class CoordinatorVocabulary(DeclaredFamily, declared_name=None):
     coordinator schema reads them all from here, never from a list of families.
     """
 
-    _vocabularies: ClassVar[list[type[CoordinatorVocabulary]]] = []
-
-    def __init_subclass__(cls, **kwargs: str | None) -> None:
-        super().__init_subclass__(**kwargs)
-        if CoordinatorVocabulary in cls.__bases__:
-            CoordinatorVocabulary._vocabularies.append(cls)
-
     @classmethod
     @abstractmethod
     def sql_vocabulary(cls) -> dict[str, str]:
@@ -37,7 +30,7 @@ class CoordinatorVocabulary(DeclaredFamily, declared_name=None):
         return _merged(
             *(
                 vocabulary.members_with(vocabulary)
-                for vocabulary in CoordinatorVocabulary._vocabularies
+                for vocabulary in CoordinatorVocabulary.__subclasses__()
             )
         )
 
@@ -60,7 +53,7 @@ class CoordinatorVocabulary(DeclaredFamily, declared_name=None):
 def _merged(*members: tuple[type[DeclaredFamily], ...]) -> dict[str, str]:
     context: dict[str, str] = {}
     owners: dict[str, type[CoordinatorVocabulary]] = {}
-    for vocabulary in CoordinatorVocabulary._vocabularies:
+    for vocabulary in CoordinatorVocabulary.__subclasses__():
         for name, sql in vocabulary.sql_vocabulary().items():
             if name in owners:
                 raise TypeError(

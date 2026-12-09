@@ -10,7 +10,13 @@ from typing import Annotated
 
 from pydantic import Field, JsonValue, TypeAdapter
 
-from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire, TimestampedWire
+from agent_comms.cli_bridges.cli_protocol import (
+    Declared,
+    RecordUpdateWire,
+    SubagentProgressWire,
+    TaggedWire,
+    TimestampedWire,
+)
 from agent_comms.cli_bridges.runtime_updates import (
     ActiveItem,
     CatchUpReadingPhase,
@@ -49,6 +55,7 @@ from agent_comms.storage.recorded_time import EventTime
 from agent_comms.transcript.transcript_events import (
     AssistantTranscript,
     NarrationTranscript,
+    SpokenTextWire,
     ThinkingTranscript,
     TranscriptEvent,
 )
@@ -400,21 +407,16 @@ class TimedRecord(TimestampedWire):
     uuid: TranscriptRecordId
 
 
-class AssistantBlock(TaggedWire, affix="", declared_name=None):
+class AssistantBlock(
+    TaggedWire, RecordUpdateWire, SpokenTextWire, SubagentProgressWire, affix="", declared_name=None,
+):
 
     @classmethod
     def undeclared_tag(cls, tag: str) -> str:
         """Claude Code adds content-block tags; an unread one keeps its record readable."""
         return UnreadableBlock.tag()
 
-    def updates(self, record: TimedRecord, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
-        return ()
-
     def events(self, record: TimedRecord) -> tuple[TranscriptEvent, ...]:
-        return ()
-
-    def said(self) -> tuple[str, ...]:
-        """The words this block shows the reader; a tool call or hidden reasoning shows none."""
         return ()
 
     def answered(self) -> tuple[str, ...]:
@@ -423,10 +425,6 @@ class AssistantBlock(TaggedWire, affix="", declared_name=None):
 
     def tally(self, ledger: SessionLedger) -> None:
         ledger.said(self.said())
-
-    def subagent_progress(self, record: TimedRecord) -> tuple[SubagentProgress, ...]:
-        """Reasoning decides nothing: the text or call it precedes does."""
-        return ()
 
 
 class UnreadableBlock(AssistantBlock, declared_name='__undeclared__'):
@@ -438,14 +436,14 @@ class UnreadableBlock(AssistantBlock, declared_name='__undeclared__'):
     """
 
 
-class TextContent(WireModel):
+class ClaudeTextContent(WireModel):
     text: str
 
     def result_text(self) -> str:
         return self.text
 
 
-class AssistantText(AssistantBlock, TextContent, declared_name='text'):
+class AssistantText(AssistantBlock, ClaudeTextContent, declared_name='text'):
 
     def subagent_progress(self, record: TimedRecord) -> tuple[SubagentProgress, ...]:
         """Text with no call after it in its message is the answer."""

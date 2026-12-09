@@ -180,6 +180,106 @@ class QuotedWord(ShellWord):
         return TabStrippedHereDocument(self.value)
 
 
+class _LexerState:
+    """Behavior of one native shlex scanner state, decoded once at the state seam."""
+
+    _by_token: ClassVar[dict[str | None, _LexerState]] = {}
+
+    def __init_subclass__(cls, *, token: str | None = "", **kwargs: object) -> None:
+        super().__init_subclass__(**kwargs)
+        if token != "":
+            _LexerState._by_token[token] = cls()
+
+    @classmethod
+    def for_token(cls, value: str | None) -> _LexerState:
+        return cls._by_token.get(value, _DEFAULT_LEXER_STATE)
+
+    def join_continuations(self, lexer: ShellLexer) -> None:
+        start = lexer.tell()
+        end = lexer.continuation_end(start)
+        if end != start:
+            lexer.continuations.extend(range(start, end, 2))
+            lexer.seek(end)
+
+    def after_read(self, lexer: ShellLexer, character: str) -> None:
+        pass
+
+    def on_leave_whitespace(self, lexer: ShellLexer) -> None:
+        lexer.word_start = lexer.position - 1
+        lexer.check_substitution(
+            lexer.read_at(lexer.word_start, 1),
+            lexer.word_start + 1,
+        )
+
+    def on_leave_escape(self, lexer: ShellLexer) -> None:
+        pass
+
+    def on_exit(self, lexer: ShellLexer, incoming: _LexerState) -> None:
+        pass
+
+    def on_enter(self, lexer: ShellLexer) -> None:
+        pass
+
+
+class _LiteralLexerState(_LexerState):
+    """States where escaped backslashes and single-quoted text stay literal."""
+
+    def join_continuations(self, lexer: ShellLexer) -> None:
+        pass
+
+
+class _ExpansionAwareLexerState(_LexerState):
+    """States where each read character may start command substitution."""
+
+    def after_read(self, lexer: ShellLexer, character: str) -> None:
+        lexer.check_substitution(character, lexer.tell())
+
+
+class _IdleLexerState(_LexerState, token=None):
+    def on_leave_whitespace(self, lexer: ShellLexer) -> None:
+        pass
+
+
+class _WhitespaceLexerState(_IdleLexerState, token=' '):
+    def on_exit(self, lexer: ShellLexer, incoming: _LexerState) -> None:
+        incoming.on_leave_whitespace(lexer)
+
+
+class _WordLexerState(_ExpansionAwareLexerState, token='a'):
+    pass
+
+
+class _OperatorLexerState(_LexerState, token='c'):
+    def on_enter(self, lexer: ShellLexer) -> None:
+        lexer.word_type = Operator
+
+
+class _QuotedLexerState(_LexerState):
+    def on_enter(self, lexer: ShellLexer) -> None:
+        lexer.word_type = QuotedWord
+
+
+class _SingleQuoteLexerState(_LiteralLexerState, _QuotedLexerState, token="'"):
+    pass
+
+
+class _DoubleQuoteLexerState(_ExpansionAwareLexerState, _QuotedLexerState, token='"'):
+    def on_leave_escape(self, lexer: ShellLexer) -> None:
+        # shlex retains the escape before $/` inside double quotes; an inner
+        # -c must receive the actual shell text, not that retained backslash.
+        if lexer.token[-1:] in ('$', '`'):
+            lexer.token = lexer.token[:-2] + lexer.token[-1:]
+
+
+class _EscapeLexerState(_LiteralLexerState, token='\\'):
+    def on_exit(self, lexer: ShellLexer, incoming: _LexerState) -> None:
+        lexer.word_type = QuotedWord
+        incoming.on_leave_escape(lexer)
+
+
+_DEFAULT_LEXER_STATE = _LexerState()
+
+
 class ShellLexer(shlex.shlex, ShellText):
     """Retain shlex's own punctuation decision, before POSIX quote removal erases it.
 
@@ -190,6 +290,7 @@ class ShellLexer(shlex.shlex, ShellText):
     def __init__(self, command: str):
         ShellText.__init__(self, command)
         self._state: str | None = None
+        self._lexer_state: _LexerState = _LexerState.for_token(None)
         self.word_start = 0
         self.word_type: type[ShellWord] = ShellWord
         self.continuations: list[int] = []
@@ -208,17 +309,11 @@ class ShellLexer(shlex.shlex, ShellText):
     def read(self, size: int | None = -1) -> str:
         # Let native shlex see the joined input before it classifies words or
         # punctuation. Escaped backslashes and single-quoted text remain literal.
-        if self.state not in ("'", '\\'):
-            start = self.tell()
-            end = self.continuation_end(start)
-            if end != start:
-                self.continuations.extend(range(start, end, 2))
-                self.seek(end)
+        self._lexer_state.join_continuations(self)
         character = super().read(size)
         # Punctuation lookahead belongs to the next word, whose target is not
         # known yet. Its first character is checked on native word entry below.
-        if self.state in ('a', '"'):
-            self.check_substitution(character, self.tell())
+        self._lexer_state.after_read(self, character)
         return character
 
     def check_substitution(self, character: str, following: int) -> None:
@@ -234,21 +329,11 @@ class ShellLexer(shlex.shlex, ShellText):
 
     @state.setter
     def state(self, value: str | None) -> None:
-        if self._state == '\\':
-            self.word_type = QuotedWord
-            # shlex retains the escape before $/` inside double quotes; an inner
-            # -c must receive the actual shell text, not that retained backslash.
-            if value == '"' and self.token[-1:] in ('$', '`'):
-                self.token = self.token[:-2] + self.token[-1:]
-        if self._state == ' ' and value not in (' ', None):
-            self.word_start = self.position - 1
-            self.check_substitution(self.read_at(self.word_start, 1),
-                                    self.word_start + 1)
-        if value == 'c':
-            self.word_type = Operator
-        elif value in ("'", '"'):
-            self.word_type = QuotedWord
+        incoming = _LexerState.for_token(value)
+        self._lexer_state.on_exit(self, incoming)
+        incoming.on_enter(self)
         self._state = value
+        self._lexer_state = incoming
 
     @property
     def position(self) -> int:

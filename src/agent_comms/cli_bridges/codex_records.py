@@ -20,10 +20,15 @@ from pydantic import (
     model_validator,
 )
 
-from agent_comms.cli_bridges.cli_protocol import Declared, HistoryBoundaryRecord, HistoryRecord
-from agent_comms.cli_bridges.cli_protocol import OpenWire
-from agent_comms.cli_bridges.cli_protocol import TimestampedWire
-from agent_comms.cli_bridges.cli_protocol import WireHeader
+from agent_comms.cli_bridges.cli_protocol import (
+    Declared,
+    HistoryBoundaryRecord,
+    HistoryRecord,
+    OpenWire,
+    RequestTextWire,
+    TimestampedWire,
+    WireHeader,
+)
 from agent_comms.cli_bridges.codex_provenance import RolloutInstructionReader
 from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.cli_bridges.runtime_updates import HiddenItem
@@ -58,7 +63,7 @@ class RolloutItemHeader(WireHeader):
         return {'type': '/'.join(part for part in (value.get('type'), value.get('role')) if part)}
 
 
-class RolloutItem(OpenWire, affix=""):
+class RolloutItem(OpenWire, RequestTextWire, affix=""):
     header = RolloutItemHeader
 
     def updates(self, state: RolloutState, position: int, timestamp: float) -> tuple[RuntimeUpdate, ...]:
@@ -66,9 +71,6 @@ class RolloutItem(OpenWire, affix=""):
 
     def instructions(self) -> tuple[InstructionMessage, ...]:
         return ()
-
-    def request(self) -> str:
-        return ''
 
 
 class ForeignItem(RolloutItem, declared_name='foreign'):

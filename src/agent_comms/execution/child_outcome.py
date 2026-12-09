@@ -34,18 +34,10 @@ class CheckPrinted(DisclosedRecord, DeclaredFamily, affix="Printed"):
     @abstractmethod
     def require(self, expected: object) -> None: ...
 
-    @property
-    def is_zero(self) -> bool:
-        return False
-
 
 @dataclass(frozen=True)
 class CountPrinted(CheckPrinted):
     count: int
-
-    @property
-    def is_zero(self) -> bool:
-        return self.count == 0
 
     def distance(self, expected: int) -> CheckPrinted:
         return CountPrinted(abs(self.count - expected))
@@ -119,6 +111,9 @@ class ChildOutcome(DeclaredFamily, affix="Outcome"):
     @abstractmethod
     def successful(self) -> bool: ...
 
+    def require_success(self, failure: Callable[[], Exception]) -> None:
+        raise failure()
+
     @classmethod
     def from_returncode(cls, code: int) -> ChildOutcome:
         return SignaledOutcome(-code) if code < 0 else ExitedOutcome(code)
@@ -147,6 +142,10 @@ class ExitedOutcome(ExitCodeSummary, ChildOutcome):
     @property
     def successful(self) -> bool:
         return self.code == 0
+
+    def require_success(self, failure: Callable[[], Exception]) -> None:
+        if self.code:
+            raise failure()
 
 
 class InterruptedForkOutcome(ChildOutcome):
@@ -200,6 +199,9 @@ class ForcedStopOutcome(ChildOutcome):
     @property
     def successful(self) -> bool:
         return self.termination.successful
+
+    def require_success(self, failure: Callable[[], Exception]) -> None:
+        self.termination.require_success(failure)
 
     def report_forced(self, report: Callable[[str], None]) -> None:
         report(self.summary)

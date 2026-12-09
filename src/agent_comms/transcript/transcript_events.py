@@ -38,6 +38,14 @@ from agent_comms.messaging.routing import (
 )
 from agent_comms.nominal.compact_text import CompactText
 from agent_comms.nominal.declared_family import DeclaredFamily
+
+
+class SpokenTextWire:
+    """Wire records or messages that may carry visible assistant words; most carry none."""
+
+    def said(self) -> tuple[str, ...]:
+        """What the model said to its reader here; most records carry none."""
+        return ()
 from agent_comms.nominal.field_codec import (
     ActivityExclude,
     FieldCodec,
