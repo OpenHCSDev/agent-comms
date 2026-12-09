@@ -890,10 +890,6 @@ class PiContextUsage(PiPayload):
         PiField[PiCount], WireName("contextWindow")
     ] = UnreportedCount()
 
-    @property
-    def token_total(self) -> PiCount:
-        return self.tokens
-
 
 class SnapshotAttestation(ABC):
     """The identity-conflict contract a native snapshot can ask its attestation."""
@@ -1116,7 +1112,7 @@ class SessionStatsData(NativeSessionSnapshot, PiResponseData):
 
     def native_updates(self, session: NativeSession) -> Iterable[AgentEvent]:
         for context in self.context_usage.present():
-            context.token_total.confirm(session.usage)
+            context.tokens.confirm(session.usage)
             if not session.native.attestation.uncertain:
                 context.context_window.update_size(session.usage)
         yield session.context_info()

@@ -620,11 +620,6 @@ class RegistryStore(
         """The file every commit writes: its rows, presence, turns and namespace."""
         return (self.path,)
 
-    @property
-    def cut_paths(self) -> tuple[Path, ...]:
-        """The files one hold of the registry lock keeps consistent."""
-        return self.written
-
     def revision_unlocked(self) -> RegistryRowRevision:
         """The database instance and its committed counter."""
         return self.rows.revision()

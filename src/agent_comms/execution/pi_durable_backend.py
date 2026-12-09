@@ -16,7 +16,6 @@ from agent_comms.agent_events import Error
 from agent_comms.execution.agent_backend import (
     CompactionOutcome,
     ServedAgentBackend,
-    ServedRuntimeLocation,
 )
 from agent_comms.execution.backend_declarations import (
     DurableDatabaseDeclaration,
@@ -31,7 +30,7 @@ from agent_comms.execution.pi_commands import Compact, ExactResponse, PiCommand,
 from agent_comms.execution.pi_events import AutoRetryEnd, DurablePiEvent, RetryEnd
 from agent_comms.execution.pi_vocabulary import ThinkingLevelField
 from agent_comms.execution.pi_wire import PiOmitted
-from agent_comms.execution.native_transcript import NativeTranscriptLocation
+from agent_comms.execution.native_transcript import ServedNativeTranscriptLocation
 from agent_comms.execution.transcript_sources import TranscriptSource
 from agent_comms.nominal import field_codec
 from agent_comms.pi_payloads import PiResponseData
@@ -40,7 +39,7 @@ from agent_comms.transcript.external_transcript_rows import ExternalCut
 
 
 class DurableDatabase(
-    NativeTranscriptLocation, ServedRuntimeLocation, DurableDatabaseDeclaration, SessionFiles
+    ServedNativeTranscriptLocation, DurableDatabaseDeclaration, SessionFiles
 ):
     def history_source(self, root, incarnation):
         return DurableTranscript(self)
@@ -93,7 +92,7 @@ class DurableTranscript(TranscriptSource):
         while True:
             page = self.execute(self, Entries(128, cursor, minimum, maximum, order))
             for entry in page.items:
-                yield StoredRecord(entry.id - 1, entry.id, entry, True)
+                yield StoredRecord(entry.id - 1, entry.id, entry)
             cursor = page.cursor
             if cursor is None:
                 return

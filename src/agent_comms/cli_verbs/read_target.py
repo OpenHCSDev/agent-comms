@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from typing import Annotated, Self
 
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_verbs.cli_command import MultipleTargets, TargetActionCommand
+from agent_comms.cli_verbs.cli_command import MultiTargetActionCommand
 from agent_comms.cli_verbs.cli_commands import TargetReadResult
 from agent_comms.messaging.channel_targets import SurroundingChannel
 from agent_comms.nominal.field_codec import Argument, TargetBound
@@ -16,7 +16,7 @@ from agent_comms.registry.threads import Thread
 
 
 @dataclass(frozen=True, kw_only=True)
-class ReadTargetCliCommand(MultipleTargets, TargetActionCommand[TargetReadResult],
+class ReadTargetCliCommand(MultiTargetActionCommand[TargetReadResult],
                            declared_name="read-target"):
     help = "Mark view read"
     menu_label = "Mark read"

@@ -54,10 +54,21 @@ from agent_comms.team.rule_deal import (
     Owed,
     RuleGateSettings,
     StartedDeal,
+    TupleDealDeliveryAction,
     UnstampedCompactionDeal,
 )
 from agent_comms_hooks.shell_commands import EmergencyHookStop
 from agent_comms_hooks.skill import DeckReader
+
+@dataclass(frozen=True, slots=True)
+class _InjectedDealAction(TupleDealDeliveryAction):
+    gate: AntigravityRuleGate
+    trigger: DealTrigger
+    repos: tuple[Repo, ...]
+
+    def deliver_deal(self) -> tuple[str, ...]:
+        return self.gate._deliver_injected(self.trigger, self.repos)
+
 
 _CHECKPOINT_SUFFIX = ".agy-checkpoint.json"
 _GOAL_CURSOR_NAME = ".agy-goal-cursor.json"
@@ -473,18 +484,18 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate):
         self.deal(DeckReader, AuditDue(prompts, repos), trigger)
         return self._order_text(trigger, prompts)
 
-    def _deal_injected(self, trigger: DealTrigger, repos: tuple[Repo, ...]) -> tuple[str, ...]:
-        def deliver() -> tuple[str, ...]:
-            settings = RuleGateSettings.capture(self.current())
-            chunks, delivery = InjectedDelivery.render(
-                DeckReader.sources_for(settings), max_bytes=_MAX_INJECT_BYTES
-            )
-            self.active_delivery = delivery
-            prompts = self.owner_words()
-            self.deal(DeckReader, AuditDue(prompts, repos), trigger)
-            return (*chunks, self._order_text(trigger, prompts))
+    def _deliver_injected(self, trigger: DealTrigger, repos: tuple[Repo, ...]) -> tuple[str, ...]:
+        settings = RuleGateSettings.capture(self.current())
+        chunks, delivery = InjectedDelivery.render(
+            DeckReader.sources_for(settings), max_bytes=_MAX_INJECT_BYTES
+        )
+        self.active_delivery = delivery
+        prompts = self.owner_words()
+        self.deal(DeckReader, AuditDue(prompts, repos), trigger)
+        return (*chunks, self._order_text(trigger, prompts))
 
-        return trigger.deliver(self.current().mode, deliver, ())
+    def _deal_injected(self, trigger: DealTrigger, repos: tuple[Repo, ...]) -> tuple[str, ...]:
+        return trigger.deliver(self.current().mode, _InjectedDealAction(self, trigger, repos))
 
     def _inject_pending_unread(self) -> tuple[str, ...]:
         pending = self.state().unread_paths()

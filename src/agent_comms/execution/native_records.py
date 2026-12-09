@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Never
+from typing import ClassVar, Never
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.native_entries import (
@@ -18,22 +18,24 @@ from agent_comms.nominal.field_codec import MalformedRecord
 
 @dataclass(frozen=True)
 class NativeRecord(TranscriptRecord):
+    """An incomplete native transcript slice still being appended; carries no decoded entry."""
+
     start: int
     end: int
-    entry: RecordedEntry | None
-    complete: bool
+    complete: ClassVar[bool] = False
+    entry: ClassVar[RecordedEntry | None] = None
 
     @classmethod
-    def read(cls, start: int, end: int, raw: bytes):
+    def read(cls, start: int, end: int, raw: bytes) -> NativeRecord:
         # Only a record still being appended lacks its newline; a complete
         # record that does not decode is corrupt history and raises.
-        complete = raw.endswith(b"\n")
-        entry = NativeEntry.read(raw) if complete else None
-        return cls(start, end, entry, complete)
+        if raw.endswith(b"\n"):
+            return CompleteNativeRecord(start, end, NativeEntry.read(raw))
+        return cls(start, end)
 
     def project(self, projection):
         """A decoded record owns whether it can produce presentation events."""
-        return projection(self) if self.entry is not None else ()
+        return ()
 
     @property
     def size(self) -> int:
@@ -41,22 +43,18 @@ class NativeRecord(TranscriptRecord):
 
     @property
     def annotation_id(self) -> FreshNativeId | NoEntryId:
-        entry = self.entry
-        return entry.annotation_id if entry is not None else NoEntryId()
+        return NoEntryId()
 
     @property
     def events(self):
-        return self.project(lambda original: original.entry.events(TranscriptProjection(position=original.start)))
+        return ()
 
     @property
     def input_reported(self) -> bool:
-        return any(message.input_id.is_reported()
-                   for message in self.project(lambda original: original.entry.messages))
+        return False
 
     def require_entry(self) -> RecordedEntry:
-        if not self.complete or self.entry is None:
-            raise MalformedRecord("Native publication has incomplete evidence")
-        return self.entry
+        raise MalformedRecord("Native publication has incomplete evidence")
 
     def is_final_publication(self) -> bool:
         entry = self.require_entry()
@@ -66,17 +64,43 @@ class NativeRecord(TranscriptRecord):
         return False
 
 
+@dataclass(frozen=True)
+class CompleteNativeRecord(NativeRecord):
+    """A newline-terminated, decoded native transcript record."""
+
+    entry: RecordedEntry
+    complete: ClassVar[bool] = True
+
+    def project(self, projection):
+        return projection(self)
+
+    @property
+    def annotation_id(self) -> FreshNativeId | NoEntryId:
+        return self.entry.annotation_id
+
+    @property
+    def events(self):
+        return self.entry.events(TranscriptProjection(position=self.start))
+
+    @property
+    def input_reported(self) -> bool:
+        return any(message.input_id.is_reported() for message in self.entry.messages)
+
+    def require_entry(self) -> RecordedEntry:
+        return self.entry
+
+
 class NoNativeInput(NativeRecord):
     """A parent chain that reached its root without an input record."""
 
     def __init__(self) -> None:
-        super().__init__(0, 0, None, False)
+        super().__init__(0, 0)
 
     def require_entry(self) -> Never:
         raise RelationViolationError("Native publication has no tracked input ancestry")
 
 
-class StoredRecord(NativeRecord):
+class StoredRecord(CompleteNativeRecord):
     @property
     def size(self):
         return sum(event.text_size for event in self.events)

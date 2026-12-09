@@ -4,6 +4,7 @@ import asyncio
 from abc import abstractmethod
 from contextlib import AbstractAsyncContextManager
 
+from agent_comms.nominal.async_types import UnitFuture
 from agent_comms.config_options import ConfigOptions
 from agent_comms.execution.session_reads import OwnedObservation, SessionIdentity
 from agent_comms.execution.session_tasks import TurnTask
@@ -33,7 +34,7 @@ class OwnedSessionLifetime(OwnedObservation, SessionTaskOwner):
     owner: OwnerIdentity
     turn_lock: asyncio.Lock
     retirement_lock: asyncio.Lock
-    retired: asyncio.Future[None]
+    retired: UnitFuture
 
     @abstractmethod
     def own_turn_task(self) -> AbstractAsyncContextManager[None]: ...

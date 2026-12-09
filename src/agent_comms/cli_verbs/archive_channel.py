@@ -5,7 +5,7 @@ from typing import Annotated, Self
 
 from agent_comms.cli_support.named import NamedCliCommand
 from agent_comms.cli_verbs.archive import ArchiveCliCommand
-from agent_comms.cli_verbs.cli_command import MultipleTargets, TargetActionCommand
+from agent_comms.cli_verbs.cli_command import MultiTargetActionCommand
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.messaging.channels import Channel
 from agent_comms.nominal.field_codec import Argument, TargetBound
@@ -15,7 +15,7 @@ from agent_comms.registry.registry_document import RegistrySnapshot, ResolvedCha
 
 
 @dataclass(frozen=True, kw_only=True)
-class ArchiveChannelCliCommand(MultipleTargets, NamedCliCommand, TargetActionCommand[Channel],
+class ArchiveChannelCliCommand(NamedCliCommand, MultiTargetActionCommand[Channel],
                                declared_name="archive-channel"):
     help = "Archive channel"
     menu_label = "Archive"

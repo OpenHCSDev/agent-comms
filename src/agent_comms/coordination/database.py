@@ -31,11 +31,6 @@ from agent_comms.storage.typed_table import (
 class StoreFile(DeclaredFamily):
     """One decoded file state, with the consumer's result inside its read lifetime."""
 
-    @property
-    def failure_reason(self) -> str:
-        """Public reason spelling; an invalid file's diagnostic details stay private."""
-        return self.declared_name
-
     @contextmanager
     def observing(self, consumer, *arguments):
         yield from self._capture(consumer, *arguments)

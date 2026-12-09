@@ -34,6 +34,7 @@ from typing import (
 
 from pydantic import Field, InstanceOf, PlainSerializer, PlainValidator, model_validator
 
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.cli_bridges.cli_arguments import CliArguments
 from agent_comms.cli_bridges.cli_protocol import CoreError, TaggedWire
 from agent_comms.cli_bridges.delivery_route import (
@@ -1634,7 +1635,7 @@ class MonitorRoute(TranscriptConfirmsDelivery, DeliveryRoute):
         return asyncio.Condition()
 
     @cached_property
-    def owed(self) -> set[asyncio.Task[None]]:
+    def owed(self) -> set[UnitTask]:
         """The reminders still running for messages this route showed."""
         return set()
 

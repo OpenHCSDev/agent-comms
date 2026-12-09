@@ -219,7 +219,7 @@ class ReissuedOrderGoalAction(OrderGoalAction):
 
 
 @dataclass(frozen=True, kw_only=True)
-class FiledProblem:
+class FiledProblem(ProblemOrder):
     """The repository a problem is filed in and its authored text."""
 
     repo: RepositoryName
@@ -227,7 +227,7 @@ class FiledProblem:
 
 
 @dataclass(frozen=True, kw_only=True)
-class CreateProblemGoalAction(FiledProblem, ProblemOrderGoalAction):
+class CreateProblemGoalAction(ProblemOrderGoalAction, FiledProblem):
     def reserve(self, ctx: GoalActionContext, generation: GoalId) -> None:
         ctx.goals.todos.create(self.problem, self.repo, self.text,
             creator=self.sender_teammate(ctx), owner=ctx.thread,

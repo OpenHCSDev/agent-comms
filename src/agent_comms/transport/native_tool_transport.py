@@ -16,6 +16,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Generic, TypeVar
 
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.async_retirement import join_retirement
@@ -247,7 +248,7 @@ class ToolListener:
             raise
 
     @cached_property
-    def _retirement(self) -> asyncio.Task[None]:
+    def _retirement(self) -> UnitTask:
         return asyncio.create_task(self._resources.aclose())
 
     async def close(self) -> None:

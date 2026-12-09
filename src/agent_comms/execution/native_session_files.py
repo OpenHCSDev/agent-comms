@@ -15,6 +15,7 @@ from functools import partial
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
+from agent_comms.nominal.async_types import UnitFuture
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import ProcessPlatform, ProcessIdentity
 from agent_comms.execution.native_arguments import SelectedModel
@@ -152,7 +153,7 @@ class NativeTranscriptFiles(SessionFiles):
                 acquisition.add_done_callback(partial(self._close_input_writer, descriptor))
 
     @staticmethod
-    def _close_input_writer(descriptor: int, acquisition: asyncio.Future[None]) -> None:
+    def _close_input_writer(descriptor: int, acquisition: UnitFuture) -> None:
         try:
             acquisition.exception()
         finally:

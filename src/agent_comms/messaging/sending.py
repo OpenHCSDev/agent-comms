@@ -322,7 +322,7 @@ class Messaging(BusMessaging, InputUserIdentity[Thread], PresenceMessageSender):
                     lease, source, boundary.registry, target, privacy=boundary.privacy,
                 ))
         references.extend(source_turn.external_answers(
-            NativeCapture(self.bus), ExternalTranscript(self.root, owner.incarnation),
+            partial(NativeCapture, self.bus), ExternalTranscript(self.root, owner.incarnation),
             CommandTarget.named(target),
         ))
         return tuple(dict.fromkeys(references))
