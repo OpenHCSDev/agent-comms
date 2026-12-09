@@ -6,7 +6,8 @@ from typing import Annotated, ClassVar
 
 from pydantic import JsonValue
 from toad.key_modes import KeyMode, Standard, VimNormal
-from toad.preferences import SavedSettings, ToadSettings, UiSettings
+from toad.preferences import SavedSettings
+from toad.settings_schema import ToadSettings, UiSettings
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.installer.probes.carry import Carried, Carry
