@@ -449,13 +449,17 @@ class ServedCommsOwnerRequestTool(
         thread = snapshot.require(self.owner.name)
         if thread.incarnation != self.owner:
             raise ValueError("Selected thread incarnation changed")
-        exchange = partial(OwnerConnection.exchange_at, comms.root, thread, self.request)
-        answer = thread.answering_binding(thread.owner_binding(snapshot)).select_answer(
-            unowned=exchange,
-            native=exchange,
-            held=partial(ServedRuntimeRequest.serving(self.request).held_by_bus, comms, thread),
-        )
-        return OwnerAnswered(FieldCodec.decode(JsonValue, answer()))
+        binding = thread.answering_binding(thread.owner_binding(snapshot))
+        return OwnerAnswered(FieldCodec.decode(JsonValue, binding.answer(self, comms, thread)))
+
+    def answer_unowned(self, comms: Comms, thread) -> object:
+        return OwnerConnection.exchange_at(comms.root, thread, self.request)
+
+    def answer_native(self, comms: Comms, thread) -> object:
+        return OwnerConnection.exchange_at(comms.root, thread, self.request)
+
+    def answer_held(self, comms: Comms, thread) -> object:
+        return ServedRuntimeRequest.serving(self.request).held_by_bus(comms, thread)
 
 
 class ServedCommsMoveThreadProjectTool(

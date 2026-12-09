@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from agent_comms.cli_verbs.reply_output import ReplyOutput
-from agent_comms.cli_verbs.cli_verb import BusOpener, CliBus, CliCommand
+from agent_comms.cli_verbs.cli_verb import RootCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.registry.registry_store import RegistryStore
@@ -24,16 +24,9 @@ class BusReadBack(CliResult):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ReadBackCliCommand(CliCommand[BusReadBack], declared_name="read-back"):
+class ReadBackCliCommand(RootCliCommand[BusReadBack], declared_name="read-back"):
     help = ("Count the threads this bus's registry holds; the installer reads a bus back "
             "with it before and after its carries")
 
     def answer(self, root: Path) -> BusReadBack:
         return BusReadBack(len(RegistryStore.at(root).snapshot().threads))
-
-    def apply(self, ctx: CliBus) -> BusReadBack:
-        return self.answer(ctx.root)
-
-    def execute(self, route: CommsRoute, output: ReplyOutput, open_bus: BusOpener) -> int:
-        """Before its carries, the installer reads only the existing registry."""
-        return self.answer(route.root).write(output)

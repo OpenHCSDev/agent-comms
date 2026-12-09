@@ -55,8 +55,8 @@ class Controller(ABC):
     ) -> Answer:
         """The person's answer; a question nobody answers is cancelled."""
 
-    @abstractmethod
-    def departed(self, runtime: RuntimeServer, session_id: AcpSessionId) -> bool: ...
+    def departed(self, runtime: RuntimeServer, session_id: AcpSessionId) -> bool:
+        return False
 
 
 class UncontrolledController(Controller):
@@ -76,9 +76,6 @@ class UnboundController(UncontrolledController):
 
     def require_current(self, authority: AcpSelectedWriteAuthority, session_id: AcpSessionId) -> None:
         raise IdentityConflict("Selected write ACP controller changed")
-
-    def departed(self, runtime: RuntimeServer, session_id: AcpSessionId) -> bool:
-        return False
 
 
 class NoController(UncontrolledController, SessionUpdateSink):

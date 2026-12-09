@@ -69,14 +69,6 @@ class AgentSettingsScope(ABC):
         del project, thread
         return False
 
-    def build_layer[Layer](
-        self,
-        *,
-        for_global: Callable[[], Layer],
-        for_scoped: Callable[[], Layer],
-    ) -> Layer:
-        return for_scoped()
-
     @classmethod
     @boundary_decoder
     def parse(cls, scope_id: str) -> AgentSettingsScope:
@@ -122,14 +114,6 @@ class GlobalSettingsScope(AgentSettingsScope):
     def matches_thread(self, project: str, thread: str) -> bool:
         del project, thread
         return True
-
-    def build_layer[Layer](
-        self,
-        *,
-        for_global: Callable[[], Layer],
-        for_scoped: Callable[[], Layer],
-    ) -> Layer:
-        return for_global()
 
 
 @dataclass(frozen=True, slots=True)

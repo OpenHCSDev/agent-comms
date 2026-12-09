@@ -74,9 +74,7 @@ class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThr
     archived: bool = False
     any_mode: bool = False
 
-    def select_history_result[Result](self, *, channel: Result, everything: Result) -> Result:
-        del everything
-        return channel
+    includes_all_channels: ClassVar[bool] = False
 
     def __post_init__(self) -> None:
         name = ChannelTarget.normalize_name(self.name)
@@ -96,8 +94,9 @@ class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThr
     @abstractmethod
     def validate_declaration(self) -> None: ...
 
-    @abstractmethod
-    def matches(self, tags: frozenset[str]) -> bool: ...
+    def matches(self, tags: frozenset[str]) -> bool:
+        """Whether ``tags`` match this channel; channels without tag matching match none."""
+        return False
 
     def admits(self, thread: TaggedThreadSource) -> bool:
         """Whether ``thread`` is a member: by its tags, unless the kind says otherwise."""
@@ -298,9 +297,7 @@ class NonRoutableChannel:
 
 
 class AnyChannel(NonRoutableChannel, BuiltinChannelView):
-    def select_history_result[Result](self, *, channel: Result, everything: Result) -> Result:
-        del channel
-        return everything
+    includes_all_channels: ClassVar[bool] = True
 
     @classmethod
     def history_scope[Scope](cls, scopes: type[ChannelScopeFactory[Scope]]) -> Scope:
@@ -416,10 +413,6 @@ class PersonalChannel(MembershipChannel, TagChannelIdentity):
     def members[Member: ChannelMemberSource](self, index: ChannelMemberIndex[Member]) -> tuple[Member, ...]:
         return index[self.name]
 
-    def matches(self, tags: frozenset[str]) -> bool:
-        """No tag makes a thread a member of another thread's own channel."""
-        return False
-
     def admits(self, thread: TaggedThreadSource) -> bool:
         return self.name in thread.channel_tags()
 
@@ -446,9 +439,6 @@ class RetiredTagChannel(ReadOnlyChannel, TagChannelIdentity):
 
     def members[Member: ChannelMemberSource](self, index: ChannelMemberIndex[Member]) -> tuple[Member, ...]:
         return ()
-
-    def matches(self, tags: frozenset[str]) -> bool:
-        return False
 
 
 class ViewMatch(DeclaredFamily, affix="Match"):

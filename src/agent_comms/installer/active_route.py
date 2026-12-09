@@ -365,19 +365,20 @@ class RouteFile(ABC):
                       publish: Callable[[], None], directory: int) -> str:
         return f"replaced {path}; old route kept at {self.replace(path, publish, directory)}"
 
-    def outgoing_writer[Writer](self, outgoing: Writer, unposted: Writer) -> Writer:
+    def outgoing_writer[Writer](self, plan, root: Path, installed) -> Writer:
         """Who posts install reports before install routes to its bus: the outgoing runtime,
         which borrows this file like every client."""
-        return outgoing
+        return plan.borrowed_writer(root, installed)
 
 
 class ReplaceableRoute(RouteFile):
     """Selects no bus: install and the repair both replace it."""
 
-    def outgoing_writer[Writer](self, outgoing: Writer, unposted: Writer) -> Writer:
+    def outgoing_writer[Writer](self, plan, root: Path, installed) -> Writer:
         """Every borrower of the default root refuses this file, the outgoing runtime
         included, so nothing posts until install's route step replaces it."""
-        return unposted
+        del root, installed
+        return plan.unposted_writer()
 
 
 class AbsentRoute(RouteFile):

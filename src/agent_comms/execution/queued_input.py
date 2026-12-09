@@ -420,8 +420,20 @@ class InputReservation(Generic[ReservedQueuedInput]):
         return self._rollback.pop_all()
 
 
+class NonClearableQueuedInput(QueuedInput):
+    """A queued input that user-queue clearing cannot withdraw and turn end never restores."""
+
+    __slots__ = ()
+
+    def after_clear(self) -> Self:
+        return self
+
+    def restore_after_turn(self) -> tuple[QueuedInput, ...]:
+        return ()
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
-class BusDeliveredInput(QueuedInput):
+class BusDeliveredInput(NonClearableQueuedInput):
     """A bus message handed to its recipient's running turn as a following steer."""
 
     bus_key: InputKey
@@ -461,12 +473,6 @@ class BusDeliveredInput(QueuedInput):
         )
         for item in unplaced:
             await item.not_started(inputs)
-
-    def after_clear(self) -> Self:
-        return self  # Clearing the user's queue cannot withdraw a bus message.
-
-    def restore_after_turn(self) -> tuple[QueuedInput, ...]:
-        return ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -747,7 +753,7 @@ class DeliveredInput(BusDeliveredInput):
         await self.settle(inputs, self.assignment.lifecycle.mode.initial_state())
 
 
-class InitialInput(QueuedInput):
+class InitialInput(NonClearableQueuedInput):
     @classmethod
     def require_capacity(cls, inputs: InputDrain, sources: tuple[TurnInputSource, ...]) -> None:
         """A new original is not a following input in the live native queue."""
@@ -793,9 +799,3 @@ class InitialInput(QueuedInput):
 
     def is_live(self, inputs: InputDrain, session_id: AcpSessionId) -> bool:
         return inputs.state(session_id).queued.get(self.input_id) is self
-
-    def after_clear(self) -> InitialInput:
-        return self  # Clearing follow-ups cannot withdraw the original dispatch.
-
-    def restore_after_turn(self) -> tuple[QueuedInput, ...]:
-        return ()  # Its original terminal disposition owns cancellation/UNKNOWN.

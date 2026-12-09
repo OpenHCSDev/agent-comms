@@ -323,9 +323,6 @@ class SdkSessionConnection(AgentSideConnection, SessionClient):
                 AcpQuestionAsker(self, AcpSessionIdText.encode(session_id)))
         return CancelledAnswer()
 
-    def departed(self, runtime: RuntimeServer, session_id: AcpSessionId) -> bool:
-        return False
-
 
 class CommsAgent(SessionEffects, InputEffects, TurnEffects):
     """ACP agent bound to one Comms wire.

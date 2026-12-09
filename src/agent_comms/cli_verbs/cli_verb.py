@@ -12,6 +12,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from inspect import iscoroutinefunction, signature
+from pathlib import Path
 from types import get_original_bases
 from typing import Generic, TypeVar, cast, get_args, get_origin
 
@@ -94,3 +95,18 @@ class CliCommand(
         the bus opens overrides this."""
         with open_bus(route) as comms:
             return self.run(comms, output)
+
+
+@dataclass(frozen=True, kw_only=True)
+class RootCliCommand(CliCommand[Answer], Generic[Answer]):
+    """A CLI command that reads or updates files directly under the bus root without opening a live bus."""
+
+    @abstractmethod
+    def answer(self, root: Path) -> Answer:
+        """This operation's result from the files declared under the root."""
+
+    def apply(self, ctx: CliBus) -> Answer:
+        return self.answer(ctx.root)
+
+    def execute(self, route: CommsRoute, output: ReplyOutput, open_bus: BusOpener) -> int:
+        return self.answer(route.root).write(output)

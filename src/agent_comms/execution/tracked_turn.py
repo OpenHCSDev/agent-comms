@@ -139,16 +139,20 @@ class CompletedTrackedTerminal(TrackedTerminal):
         return self.text
 
 
+class ToolRoundPreservingTerminal(TrackedTerminal):
+    """A tracked terminal whose state stays unchanged across tool rounds."""
+
+    def tool_round(self) -> TrackedTerminal:
+        return self
+
+
 @dataclass(frozen=True)
-class AnsweredTrackedTerminal(TrackedTerminal):
+class AnsweredTrackedTerminal(ToolRoundPreservingTerminal):
     """The turn answered, then took a later input; that answer stands unless the model writes another."""
 
     text: str
 
     def empty_answer(self) -> TrackedTerminal:
-        return self
-
-    def tool_round(self):
         return self
 
     def later_input(self, parts):
@@ -174,11 +178,9 @@ class UnansweredTrackedTerminal:
 class NotificationTrackedTerminal(
     UnansweredTrackedTerminal,
     NotificationIgnoringTerminal,
+    ToolRoundPreservingTerminal,
 ):
     """Notice handling cannot answer or revise the original requested task."""
-
-    def tool_round(self):
-        return self
 
 
 class NotifiedTrackedTerminal(NotificationTrackedTerminal, AnsweredTrackedTerminal):

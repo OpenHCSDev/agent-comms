@@ -502,13 +502,18 @@ class ObjectErrorValue(NestedErrorValue):
 
 
 @dataclass(frozen=True)
-class EncodedErrorValue(ErrorValue):
+class WrappedErrorValue(ErrorValue, declared_name=None):
+    """An error value wrapping another error value whose detail it forwards."""
+
     value: ErrorValue
 
     @property
     def detail(self) -> str:
         return self.value.detail
 
+
+@dataclass(frozen=True)
+class EncodedErrorValue(WrappedErrorValue):
     def encoded_reason(self, original: str) -> ErrorValue:
         return EncodedErrorValue(self)
 
@@ -517,13 +522,8 @@ class EncodedErrorValue(ErrorValue):
 
 
 @dataclass(frozen=True)
-class DeclaredInputErrorValue(ErrorValue):
-    value: ErrorValue
+class DeclaredInputErrorValue(WrappedErrorValue):
     attempt: type[InputAttempt]
-
-    @property
-    def detail(self) -> str:
-        return self.value.detail
 
     def failure(self, code, message, *, diagnostics=()) -> ACPFailure:
         return replace(self.value.failure(code, message, diagnostics=diagnostics),
@@ -534,13 +534,8 @@ class DeclaredInputErrorValue(ErrorValue):
 
 
 @dataclass(frozen=True)
-class DiagnosticErrorValue(ErrorValue):
-    value: ErrorValue
+class DiagnosticErrorValue(WrappedErrorValue):
     diagnostics: tuple[PiDiagnostic, ...]
-
-    @property
-    def detail(self) -> str:
-        return self.value.detail
 
     def failure(self, code, message, *, diagnostics=()) -> ACPFailure:
         return self.value.failure(code, message, diagnostics=self.diagnostics)

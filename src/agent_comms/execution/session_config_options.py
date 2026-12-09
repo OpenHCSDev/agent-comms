@@ -174,7 +174,10 @@ class SessionConfigOptions(
             choice.apply_for, HumanCaller(), self.comms.threads.for_running_owner(), thread,
             NextTurnConfiguration(model=choice),
         ))
-        picked.left_native_runtime(lambda: self.runtime.background(self._retire_after_switch()))
+        picked.left_native_runtime(self)
+
+    def schedule_retire_after_switch(self) -> None:
+        self.runtime.background(self._retire_after_switch())
 
     async def _retire_after_switch(self) -> None:
         await asyncio.sleep(0)

@@ -104,8 +104,9 @@ async def _compact_started(runner, session_id, thread_name, instructions):
                 owner.thread, instructions.strip() if instructions else None,
             )
         finally:
-            completion = outcome.completion_event(
-                events.CompactionEnd, events.CompactionAbort, ManualCompactionReason)
+            completion = (
+                events.CompactionEnd if outcome.succeeded else events.CompactionAbort
+            )(reason=ManualCompactionReason)
             await consumer.dispatch(completion)
         await completion.transcript_changed(partial(
             runner.runtime.publish_metadata,

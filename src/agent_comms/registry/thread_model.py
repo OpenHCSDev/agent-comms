@@ -46,8 +46,8 @@ class ModelSelection(TextChoice):
         del memo
         return self
 
-    @abstractmethod
-    def native(self, arguments: NativeArguments) -> NativeArguments: ...
+    def native(self, arguments: NativeArguments) -> NativeArguments:
+        return arguments
 
     def provider_name(self) -> str | None:
         """Normalized provider identifier for a provider-qualified model, or ``None``."""
@@ -82,9 +82,6 @@ class CliInboxSelection(ExternalField, WireValue, ModelSelection):
 
     def texts(self) -> tuple[str, ...]:
         return (self.wire_value,)
-
-    def native(self, arguments: NativeArguments) -> NativeArguments:
-        return arguments
 
     @classmethod
     def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
@@ -151,9 +148,6 @@ class NamedModel(RequiredTextChoice, ExternalField, WireValue, ModelSelection):
     def __str__(self) -> str:
         return self.text
 
-    def native(self, arguments: NativeArguments) -> NativeArguments:
-        return arguments.with_model(self.text)
-
     def provider_name(self) -> str | None:
         if "/" not in self.text:
             return None
@@ -217,9 +211,6 @@ class HarnessSelection(NamedModel):
     def model_id(self) -> str:
         return self.text.partition(TmuxStartedHarness.pick_separator)[2]
 
-    def native(self, arguments: NativeArguments) -> NativeArguments:
-        return arguments
-
     def provider_name(self) -> str | None:
         """The harness is the provider: a pick within it switches its session, and a pick
         across to another harness or a native provider forks, as any native pick does."""
@@ -240,9 +231,6 @@ class UnselectedModel(AbsentText, ModelSelection):
 
     def __str__(self) -> str:
         return ""
-
-    def native(self, arguments: NativeArguments) -> NativeArguments:
-        return arguments
 
 
 class ThreadModel(SubclassUnion, ModelSelection, affix="Model"):
@@ -271,19 +259,19 @@ class ThreadModel(SubclassUnion, ModelSelection, affix="Model"):
         """The model a launch argument names, replacing this one."""
         return DeclaredModel(text)
 
-    @abstractmethod
     def applied(self, previous: ThreadModel) -> ThreadModel:
         """An undeclared model takes the previous or observed one; a declared one keeps itself."""
+        return self
 
-    @abstractmethod
-    def set_model[Command](self, command: Callable[..., Command]) -> Command: ...
+    def set_model[Command](self, command: Callable[..., Command]) -> Command:
+        return command()
 
     @abstractmethod
     def require_reported(self) -> DeclaredModel:
         """A native runtime's configuration report must name its model."""
 
-    @abstractmethod
-    def qualified_by(self, provider: ProviderChoice) -> ThreadModel: ...
+    def qualified_by(self, provider: ProviderChoice) -> ThreadModel:
+        return self
 
     def create_thread[Spec, Management, Created](
         self, spec: Spec, management: Management,
@@ -334,12 +322,12 @@ class NativeModelText(NamedModel):
         if HarnessSelection.names_harness(self.text):
             raise ValueError(f"{self.text!r} selects a CLI harness, not a native model.")
 
+    def native(self, arguments: NativeArguments) -> NativeArguments:
+        return arguments.with_model(self.text)
+
 
 class DeclaredModel(NativeModelText, ThreadModel):
     __slots__ = ()
-
-    def applied(self, previous: ThreadModel) -> DeclaredModel:
-        return self
 
     def set_model[Command](self, command: Callable[..., Command]) -> Command:
         selected = SelectedModel.decode(self.text)
@@ -357,17 +345,8 @@ class CliInboxThreadModel(CliInboxSelection, ThreadModel):
 
     __slots__ = ()
 
-    def applied(self, previous: ThreadModel) -> CliInboxThreadModel:
-        return self
-
-    def set_model[Command](self, command: Callable[..., Command]) -> Command:
-        return command()
-
     def require_reported(self) -> DeclaredModel:
         raise NativePiUnavailable("CLI inbox thread has no native Pi model")
-
-    def qualified_by(self, provider: ProviderChoice) -> CliInboxThreadModel:
-        return self
 
     def on_cli_inbox(self) -> ThreadModel:
         return self
@@ -425,14 +404,8 @@ class UndeclaredModel(UnselectedModel, ThreadModel):
     def applied(self, previous: ThreadModel) -> ThreadModel:
         return previous
 
-    def set_model[Command](self, command: Callable[..., Command]) -> Command:
-        return command()
-
     def require_reported(self) -> DeclaredModel:
         raise NativePiUnavailable("Native configuration did not report a model")
-
-    def qualified_by(self, provider: ProviderChoice) -> UndeclaredModel:
-        return self
 
 
 class _AcceptsThreadModel(MroDispatch):

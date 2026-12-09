@@ -65,6 +65,13 @@ class UnwrittenRuntimeLocation(ExternalTranscriptLocation, declared_name=None):
     def last_written(self) -> float:
         return 0.0
 
+    def arguments(self):
+        return {}
+
+    @property
+    def read_key(self) -> str | None:
+        return None
+
 
 @dataclass(frozen=True)
 class UnstartedRuntime(UnwrittenRuntimeLocation):
@@ -87,9 +94,6 @@ class UnstartedRuntime(UnwrittenRuntimeLocation):
     def new_location(self, root, worktree):
         return self.owner.new_location(root, worktree)
 
-    def arguments(self):
-        return {}
-
     def select_session(self, directory, execution, source_reads, *, participant):
         location = participant.comms.registry.claim_fresh_session(participant)
         return location.select_session(
@@ -98,7 +102,3 @@ class UnstartedRuntime(UnwrittenRuntimeLocation):
 
     def storage_files(self):
         return ()
-
-    @property
-    def read_key(self) -> str | None:
-        return None

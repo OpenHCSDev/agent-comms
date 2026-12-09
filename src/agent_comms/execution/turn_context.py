@@ -1028,7 +1028,7 @@ class PeerState:
 
     @classmethod
     def from_owner(cls, owner: ContextOwner, relation: PeerRelation, goals) -> PeerState:
-        goal = relation.relevance.context_goal(owner.goal.active, NoGoal)
+        goal = owner.goal.active() if relation.relevance.shows_goal else NoGoal()
         return cls(
             owner.name,
             relation.relevance,
@@ -1348,9 +1348,7 @@ class TurnContext(DeclaredReply, GoalContextSource[ContextOwner, GoalWorkSource,
     segments: tuple[ContextSegment, ...]
 
     def with_goal(self, owner: ContextOwner, goals: GoalWorkSource) -> TurnContext:
-        return owner.goal.active().add_context(
-            self, partial(self.prepend_goal, owner, goals=goals),
-        )
+        return owner.goal.active().add_context(self, owner, goals)
 
     def prepend_goal(self, owner: ContextOwner, goal: Goal, goals: GoalWorkSource) -> TurnContext:
         return self.prepend(GoalSegment.capture(owner, goal, goals))

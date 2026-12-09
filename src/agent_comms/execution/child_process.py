@@ -671,7 +671,7 @@ class NoCountYetPrinted(NoIntegerPrinted):
 
 class ChildOutcome(DeclaredFamily, affix="Outcome"):
 
-    def report_shutdown(self, report_timeout: Callable[[], None]) -> None:
+    def report_shutdown(self, output, failure) -> None:
         pass
 
     def report_forced(self, report: Callable[[str], None]) -> None:
@@ -755,8 +755,8 @@ class SignaledOutcome(UnsuccessfulChildOutcome, InterruptedForkOutcome):
 class TimedOutOutcome(UnsuccessfulChildOutcome, InterruptedForkOutcome):
     termination: ChildOutcome
 
-    def report_shutdown(self, report_timeout: Callable[[], None]) -> None:
-        report_timeout()
+    def report_shutdown(self, output, failure) -> None:
+        output.record_failure(failure)
 
     @property
     def summary(self) -> str:

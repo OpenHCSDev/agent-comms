@@ -269,9 +269,7 @@ class RuntimeLocation(DeclaredFamily, TranscriptRuntime, affix='Runtime'):
 class CompactionOutcome(DeclaredFamily, DeclaredReply, TurnOutcome, affix="Compaction"):
     """The result of one requested compaction."""
 
-    def completion_event[T](self, end: Callable[..., T], abort: Callable[..., T],
-                            reason: type[CompactionReason]) -> T:
-        return abort(reason=reason)
+    succeeded: ClassVar[bool] = False
 
 
 @dataclass(frozen=True)
@@ -280,10 +278,7 @@ class PlacedCompaction(CompactionOutcome):
 
     summary: str
     tokens_before: PiCount
-
-    def completion_event[T](self, end: Callable[..., T], abort: Callable[..., T],
-                            reason: type[CompactionReason]) -> T:
-        return end(reason=reason)
+    succeeded: ClassVar[bool] = True
 
 
 @dataclass(frozen=True)

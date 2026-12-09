@@ -242,10 +242,6 @@ class QueueScope(AttachmentScope):
     def accepts_request(self, projection: QueueProjection) -> bool:
         return True
 
-    def when_unidentified(self, action: Callable[[], None]) -> None:
-        """A start with no live queue is posted as an unidentified input."""
-        action()
-
 
 @dataclass(frozen=True)
 class NoQueueScope(QueueScope):
@@ -278,9 +274,6 @@ class LiveQueueScope(QueueScope, LiveAttachmentScope):
 
     def accepts_request(self, projection: QueueProjection) -> bool:
         return projection.status == 'available'
-
-    def when_unidentified(self, action: Callable[[], None]) -> None:
-        pass
 
 
 @dataclass(frozen=True)
@@ -409,9 +402,6 @@ class InputStartedUpdate(SessionScopedUpdate, declared_name=None):
     def started_request(self, input_id: InputId) -> bool:
         return False
 
-    def when_unidentified(self, action: Callable[[], None]) -> None:
-        pass
-
 
 @dataclass(frozen=True)
 class IdentifiedInputStarted(InputStartedUpdate):
@@ -428,8 +418,7 @@ class IdentifiedInputStarted(InputStartedUpdate):
 
 @dataclass(frozen=True)
 class UnidentifiedInputStarted(InputStartedUpdate):
-    def when_unidentified(self, action: Callable[[], None]) -> None:
-        self.scope.when_unidentified(action)
+    pass
 
 
 @dataclass(frozen=True)

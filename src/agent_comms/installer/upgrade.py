@@ -896,12 +896,19 @@ class Install[Rehearsed: Rehearsal](ABC):
     installer: InstallerChoice
     spill_dir: Path
 
-    @staticmethod
-    def initial_writer(root: Path, installed: Stack) -> RootWriter:
+    @classmethod
+    def initial_writer(cls, root: Path, installed: Stack) -> RootWriter:
         """The outgoing runtime posts until the target's runtime takes the bus over, unless
         the route file refuses it as a borrower; install's own route step replaces that file."""
-        return RouteFile.read(active_route_path()).outgoing_writer(
-            RuntimeWriter(root, installed), UnpostedWriter())
+        return RouteFile.read(active_route_path()).outgoing_writer(cls, root, installed)
+
+    @staticmethod
+    def borrowed_writer(root: Path, installed: Stack) -> RootWriter:
+        return RuntimeWriter(root, installed)
+
+    @staticmethod
+    def unposted_writer() -> RootWriter:
+        return UnpostedWriter()
 
     def backed_up(self, files: tuple[Path, ...]) -> tuple[StoreBackup, RouteFileSelection]:
         with StoresAndRouteBackupPhase().running(self.staged.commands.clock):

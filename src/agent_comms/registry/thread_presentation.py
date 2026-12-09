@@ -168,17 +168,17 @@ class ThreadPresentationStatus(DeclaredFamily, affix="ThreadPresentationStatus")
     def without_work(self) -> ThreadPresentationStatus:
         return IdleThreadPresentationStatus(details=self.details)
 
-    def with_disconnection[T](self, ordinary: T, disconnected: Callable[[], T]) -> T:
+    def with_disconnection[T](self, ordinary: T, status: SessionDisconnected) -> T:
         """A failed viewer connection normally supplies the displayed state."""
-        return disconnected()
+        return ordinary.apply_disconnection(status)
 
     def include_as_working(self, name):
         """Report whether this thread status counts as working in sidebar aggregation."""
         return ()
 
-    def through_forks[A](self, activity: A, working: Callable[[], A]) -> A:
+    def through_forks[A](self, activity: A, forks: tuple[str, ...]) -> A:
         """An idle thread whose forks still work reads as working through them."""
-        return working()
+        return activity.working_through_forks(forks)
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,7 +190,7 @@ class IdleThreadPresentationStatus(ThreadPresentationStatus):
 class InactiveThreadPresentationStatus(IdleThreadPresentationStatus):
     """An inactive owner's state is not replaced by a failed viewer connection."""
 
-    def with_disconnection[T](self, ordinary: T, disconnected: Callable[[], T]) -> T:
+    def with_disconnection[T](self, ordinary: T, status: SessionDisconnected) -> T:
         return ordinary
 
     def without_work(self) -> ThreadPresentationStatus:
@@ -224,7 +224,7 @@ class WorkingThreadPresentationStatus(ThreadPresentationStatus):
     def include_as_working(self, name):
         return (name,)
 
-    def through_forks[A](self, activity: A, working: Callable[[], A]) -> A:
+    def through_forks[A](self, activity: A, forks: tuple[str, ...]) -> A:
         """A thread already working keeps its own activity."""
         return activity
 
@@ -280,14 +280,11 @@ class ThreadOwnerBinding(
 ):
     """A projection of the registry lease, never an alternative owner store."""
 
-    def select_answer[Result](
-        self, *, unowned: Callable[[], Result], native: Callable[[], Result],
-        held: Callable[[], Result],
-    ) -> Callable[[], Result]:
+    def answer[Result](self, responder, *args) -> Result:
         """Who answers an owner read or request for this binding, chosen without probing
         again: a live native runtime, the bus for an owner whose state the bus holds, or
         nobody (the native owner is not running)."""
-        return unowned
+        return responder.answer_unowned(*args)
 
     def replaces(self, original: LiveThreadOwnerBinding) -> bool:
         return False
@@ -325,11 +322,8 @@ class BusHeldThreadOwnerBinding(ThreadOwnerBinding, declared_name=None):
     always decoded ("unavailable" for a CLI), and a client that predates this member keeps
     reading every presentation (the codec refuses an unknown member)."""
 
-    def select_answer[Result](
-        self, *, unowned: Callable[[], Result], native: Callable[[], Result],
-        held: Callable[[], Result],
-    ) -> Callable[[], Result]:
-        return held
+    def answer[Result](self, responder, *args) -> Result:
+        return responder.answer_held(*args)
 
 
 @dataclass(frozen=True, slots=True)
@@ -337,11 +331,8 @@ class LiveThreadOwnerBinding(ThreadOwnerBinding):
     owner: OwnerIdentity
     process: ProcessIdentity
 
-    def select_answer[Result](
-        self, *, unowned: Callable[[], Result], native: Callable[[], Result],
-        held: Callable[[], Result],
-    ) -> Callable[[], Result]:
-        return native
+    def answer[Result](self, responder, *args) -> Result:
+        return responder.answer_native(*args)
 
     def native_presentation(self, ordinary: ThreadPresentation) -> ThreadPresentation:
         return ordinary

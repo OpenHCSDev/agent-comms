@@ -67,9 +67,11 @@ class ThreadRowModel(ThreadReferenceIdentity):
     active: bool
 
     def disconnected(self, status: SessionDisconnected) -> ThreadRowModel:
+        return self.status.with_disconnection(self, status)
+
+    def apply_disconnection(self, status: SessionDisconnected) -> ThreadRowModel:
         shown = status.presentation(self.title)
-        return self.status.with_disconnection(
-            self, lambda: replace(self, label=shown.label, summary=shown.summary, status=status))
+        return replace(self, label=shown.label, summary=shown.summary, status=status)
 
     def tooltip(self, *, pinned: bool = False, pending_detail: str | None = None) -> str:
         """The thread's hover tooltip: name, current detail, unread detail, pin, model texts.

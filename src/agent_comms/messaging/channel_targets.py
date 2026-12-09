@@ -109,6 +109,9 @@ class ChannelSelection(SubclassUnion, affix="Channel"):
 class SurroundingChannel(ChannelSelection, declared_name=None):
     """The one channel a command line names around its targets, or none: null or the name."""
 
+    def channels_for(self, target: str) -> tuple[SurroundingChannel, ...]:
+        return (self,)
+
     def names_for_binding(self) -> tuple[str, ...]:
         return ()
 
@@ -122,16 +125,10 @@ class NoChannel(NullMember, SurroundingChannel):
     def requires_catalog(self) -> bool:
         return False
 
-    def channels_for(self, target: str) -> tuple[SurroundingChannel, ...]:
-        return (self,)
-
 
 @dataclass(frozen=True)
 class OneChannel(SingleFieldValue, SurroundingChannel):
     name: str
-
-    def channels_for(self, target: str) -> tuple[SurroundingChannel, ...]:
-        return (self,)
 
     def names_for_binding(self) -> tuple[str, ...]:
         return (self.name,)
@@ -304,9 +301,9 @@ class NamedTarget(CommandTarget):
         """Direct targets never settle unanswered origins as Not answering."""
         return ()
 
-    def progress_reply_role[Role](self, *, conversation: Role, notice: Role) -> Role:
+    def progress_reply_role[Role](self, progress_roles) -> Role:
         """Mid-turn DM progress stays a non-waking notice so peers do not wake prematurely."""
-        return notice
+        return progress_roles.dm_progress_role()
 
     @abstractmethod
     def display_history(self, views: HistoryViews, project: Checkout) -> ConversationHistoryView:
@@ -621,10 +618,10 @@ class ChannelTarget(NamedTarget):
         """Channel targets settle unanswered wake origins as Not answering when a turn completes."""
         return (origin,)
 
-    def progress_reply_role[Role](self, *, conversation: Role, notice: Role) -> Role:
+    def progress_reply_role[Role](self, progress_roles) -> Role:
         """Channel progress stays a conversation message: unmentioned agent posts remain
         non-waking while explicit @mentions wake their targets and carry read receipts."""
-        return conversation
+        return progress_roles.channel_progress_role()
 
     sigil = "#"
     route: ClassVar[ReplyRoute] = ChannelReply()
@@ -679,8 +676,8 @@ class ChannelTarget(NamedTarget):
                        everything: type[HistoryPageResult], messages: tuple[Message, ...],
                        has_older: bool) -> HistoryPageResult:
         del direct
-        result_type = require_channel(self.name).select_history_result(
-            channel=channel, everything=everything,
+        result_type = (
+            everything if require_channel(self.name).includes_all_channels else channel
         )
         return result_type.for_target(self.name, messages, has_older)
 
