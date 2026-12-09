@@ -143,11 +143,16 @@ class ChannelRowModel:
 
     def summary(self, phase: float = 0.0) -> str:
         """In turn, online, stopped and total (archived included), each behind its symbol;
-        `phase` (0 to 1) is how far the spinner has turned, from the clock its row runs on."""
+        `phase` (0 to 1) is how far the spinner has turned, from the clock its row runs on.
+
+        The card box carries no U+FE0F: with it Textual counts two cells and wcwidth
+        terminals (st) count one, so every row holding it drew one cell left of where the
+        app thinks and each resize repaint left ghost cells. Bare, both count one; the
+        glyph still draws wide, so the space keeps it off the digit."""
         frames = self.turn_spinner
         spinner = frames[int(phase * len(frames)) % len(frames) if self.active else 0]
         return (f"{spinner}{self.working_agents} ⏻{self.active_agents} ⏼{self.stopped_agents}"
-                f" 🗃️ {self.registered_agents}")  # the card box draws two cells wide: its digit needs its own
+                f" 🗃 {self.registered_agents}")
 
     def tooltip(self) -> str:
         """The same counts in words, for a reader who stopped to hover."""
