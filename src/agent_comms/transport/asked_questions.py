@@ -135,9 +135,10 @@ class AskedQuestion(PresentMember, StoredQuestion):
     def settled(self, state: QuestionState) -> StoredQuestion:
         return replace(self, state=state)
 
-    def open(self) -> bool:
-        """Still waiting for the person, with someone still waiting for the answer."""
-        return self.state.waiting and Platform.current().matches(self.waiter)
+    def waiter_alive(self) -> bool:
+        """Someone is still waiting for the answer. Whether the person still owes one is
+        the state's: only an open question has `waiting_entries`."""
+        return Platform.current().matches(self.waiter)
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,7 +197,7 @@ class AskedQuestions:
             for pending in asked.state.waiting_entries(asked):
                 if pending.thread != thread:
                     continue
-                if pending.open():
+                if pending.waiter_alive():
                     shown.append(pending)
                 else:
                     self.withdraw(pending)
@@ -261,7 +262,7 @@ class AskedQuestions:
                 )
                 if not current:
                     break
-                if time.time() >= deadline or not current[0].open():
+                if time.time() >= deadline or not current[0].waiter_alive():
                     self.withdraw(asked)
                     break
                 changes.block_until_change(deadline - time.time())
