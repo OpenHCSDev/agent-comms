@@ -602,7 +602,8 @@ def install() -> None:
     script = Path(__file__).resolve()
     # The deck is read by the checkout's own interpreter: build its locked environment first.
     subprocess.run(["uv", "sync", "--locked", "--no-dev", "--project", str(checkout())], check=True)
-    project = json.loads((script.parent.parent / "settings.json").read_text())["hooks"]
+    project_settings = json.loads((script.parent.parent / "settings.json").read_text())
+    project = project_settings["hooks"]
     relative = '"$CLAUDE_PROJECT_DIR/.claude/hooks/rule_gate.py"'
     settings = Path.home() / ".claude" / "settings.json"
     document = json.loads(settings.read_text()) if settings.is_file() else {}
@@ -618,7 +619,11 @@ def install() -> None:
     document["outputStyle"] = CarriedDeal.style
     # Whichever way the session was started: bypass is not available in a cloud session, and without
     # a mode it asks the person for each tool. This file is the sandbox's, never the person's.
-    document.setdefault("permissions", {})["defaultMode"] = "auto"
+    permissions = document.setdefault("permissions", {})
+    permissions["defaultMode"] = "auto"
+    # The checkout's allow rules reach every session the same way its hooks do.
+    allow = permissions.setdefault("allow", [])
+    allow.extend(rule for rule in project_settings["permissions"]["allow"] if rule not in allow)
     settings.parent.mkdir(parents=True, exist_ok=True)
     settings.write_text(json.dumps(document, indent=2) + "\n")
     print(f"rule gate installed in {settings}; the deal is in the system prompt as {CarriedDeal.style}")
