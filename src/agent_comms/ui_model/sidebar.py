@@ -133,7 +133,7 @@ class ChannelRowModel:
     def summary(self) -> str:
         """In turn, online, stopped and total (archived included), each behind its symbol."""
         return (f"⠿{self.working_agents} ⏻{self.active_agents} ⏼{self.stopped_agents}"
-                f" 🗃️{self.registered_agents}")
+                f" 🗃️ {self.registered_agents}")  # the card box draws two cells wide: its digit needs its own
 
     def tooltip(self) -> str:
         """The same counts in words, for a reader who stopped to hover."""
