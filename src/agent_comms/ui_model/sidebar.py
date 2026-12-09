@@ -8,8 +8,9 @@ meaning (unread kinds, activity, labels) itself.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from functools import cached_property
 from typing import ClassVar, NoReturn
 
 from agent_comms.messaging.channel_targets import ChannelTarget, PersonalChannelTarget
@@ -118,6 +119,11 @@ class ChannelRowModel:
     needs no separate CommsChannelTool round trip."""
     member_times: tuple[tuple[str, float], ...] = ()
     """Each member's time on the channel's sort clock: what its row's age counts from."""
+
+    @cached_property
+    def member_since(self) -> Mapping[str, float]:
+        """Each listed member's time on the sort clock, looked up once per row."""
+        return dict(self.member_times)
 
     @property
     def active(self) -> bool:
