@@ -150,10 +150,7 @@ class IntegrationCheckout(SourceCheckout):
 
     def include(self, head: PullRequestHead) -> None:
         """Fetch exactly the captured member; Git, not a patch heuristic, combines it."""
-        Repo.git(self.path, "fetch", "origin", f"refs/pull/{head.pr}/head", timeout=300)
-        fetched = Repo.git(self.path, "rev-parse", "FETCH_HEAD").strip()
-        if fetched != head.head:
-            raise IntegrationFailed(f"#{head.pr} moved while fetching; capture its new head")
+        WorkBranches(self.path).fetch_pull_request(head.pr, head.head)
         self.merge_revision(head.head)
 
     def merge_revision(self, commit: str) -> None:
