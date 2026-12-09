@@ -19,6 +19,8 @@ class ImportLimits:
 
 
 TRUNCATED = "\n[Import excerpt truncated]"
+HISTORICAL_MODEL = "historical-context"
+"""The model an imported reply claims, in every format: no model produced it in this session."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,15 +49,28 @@ class ImportedMessage(ABC):
     def retained_request(self) -> ImportedRequest | NoRetainedRequest:
         return NoRetainedRequest()
 
+    @property
+    def text_content(self) -> list[dict[str, str]]:
+        return [{"type": "text", "text": self.body}]
+
     @abstractmethod
     def pi_message(self, timestamp: int) -> dict[str, object]: ...
+
+    @abstractmethod
+    def claude_code_message(self) -> dict[str, object]:
+        """The `message` field of this event's Claude Code session entry."""
 
 
 class ImportedInput(ImportedMessage):
     """Text the source session's model received: tool calls, results and context."""
 
+    claude_code_entry_type = "user"
+
     def pi_message(self, timestamp: int) -> dict[str, object]:
-        return {"role": "user", "content": [{"type": "text", "text": self.body}], "timestamp": timestamp}
+        return {"role": "user", "content": self.text_content, "timestamp": timestamp}
+
+    def claude_code_message(self) -> dict[str, object]:
+        return {"role": "user", "content": self.text_content}
 
 
 class ImportedRequest(PresentMember, ImportedInput):
@@ -71,10 +86,19 @@ class ImportedRequest(PresentMember, ImportedInput):
 
 
 class ImportedReply(ImportedMessage):
+    claude_code_entry_type = "assistant"
+
     def pi_message(self, timestamp: int) -> dict[str, object]:
         zero = {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}
         return {
-            "role": "assistant", "content": [{"type": "text", "text": self.body}], "timestamp": timestamp,
-            "api": "openai-responses", "provider": "imported", "model": "historical-context", "stopReason": "stop",
+            "role": "assistant", "content": self.text_content, "timestamp": timestamp,
+            "api": "openai-responses", "provider": "imported", "model": HISTORICAL_MODEL, "stopReason": "stop",
             "usage": {**zero, "totalTokens": 0, "cost": {**zero, "total": 0}},
+        }
+
+    def claude_code_message(self) -> dict[str, object]:
+        return {
+            "type": "message", "role": "assistant", "model": HISTORICAL_MODEL,
+            "content": self.text_content, "stop_reason": "end_turn", "stop_sequence": None,
+            "usage": {"input_tokens": 0, "output_tokens": 0},
         }

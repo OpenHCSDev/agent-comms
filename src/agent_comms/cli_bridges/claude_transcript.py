@@ -35,6 +35,7 @@ from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, SessionFacts
 from agent_comms.team.team_comms import TeamComms
 from agent_comms.cli_bridges.session_ledger import SessionLedger
 from agent_comms.cli_bridges.wire_models import WireModel, WireReference
+from agent_comms.execution.claude_session_file import ClaudeProjects
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_files import MessageFile, MessageFileContent
 from agent_comms.messaging.message_reference import MessageReference
@@ -434,7 +435,7 @@ class RunningClaude(ClaudeTranscript, OnlineHistory):
     def __init__(self, thread: str) -> None:
         """Claude writes a session again under another project directory when it restarts
         in a new working directory; the one it is writing now is the newest."""
-        matches = tuple((Path.home() / '.claude/projects').glob(f'*/{thread}.jsonl'))
+        matches = tuple(ClaudeProjects.root().glob(f'*/{thread}.jsonl'))
         if not matches:
             raise ValueError(f'No Claude transcript for {thread}')
         super().__init__(max(matches, key=lambda path: path.stat().st_mtime), NamedSession(thread))
