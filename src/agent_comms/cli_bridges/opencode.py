@@ -329,7 +329,8 @@ class Attach(Watch[OpenCodeBridge]):
     def from_arguments(cls, arguments: argparse.Namespace) -> Self:
         # The plugin that starts this has no root to pass; a process's root never comes from its
         # environment, so a bare attach reads the installation's published bus.
-        arguments.root = str(vars(arguments).get('root') or ActiveRoute.published_launch().path)
+        if "root" not in vars(arguments) or not arguments.root:
+            arguments.root = str(ActiveRoute.published_launch().path)
         return super().from_arguments(arguments)
 
 

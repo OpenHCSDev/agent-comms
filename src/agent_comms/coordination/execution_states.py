@@ -61,6 +61,10 @@ class ExecutionState(BlocksFinalResponse, CoordinatorVocabulary, LifecycleState,
     def is_retry(self) -> bool:
         return False
 
+    @property
+    def has_attempt_ordinal(self) -> bool:
+        return self.current_attempt_ordinal is not None
+
     def prepare_start(self, store, snapshot):
         return snapshot
 
@@ -246,7 +250,7 @@ class DeferredExecution(StartsAttempt, InterruptedExecution):
             raise CoordinationError("post-attempt deferral requires retry budget")
 
     def validate_snapshot(self, snapshot, authorized):
-        if snapshot.attempt is not None and not authorized:
+        if snapshot.has_attempt and not authorized:
             raise CoordinationError("post-attempt deferral requires authorized retry")
 
     def can_retry(self, *, authorized: bool, attempt, is_current: bool) -> bool:
@@ -265,5 +269,5 @@ class FailedExecution(Failed, Terminal, InterruptedExecution):
     def validate_snapshot(self, snapshot, authorized):
         if bool(snapshot.publication_evidence):
             raise CoordinationError("failed execution cannot erase a publication acknowledgement")
-        if snapshot.attempt is not None and authorized:
+        if snapshot.has_attempt and authorized:
             raise CoordinationError("authorized retry cannot settle failed")

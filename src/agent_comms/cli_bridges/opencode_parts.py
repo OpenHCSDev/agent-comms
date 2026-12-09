@@ -46,9 +46,13 @@ class MessageTime(WireModel):
     created: int | float
     completed: int | float | None = None
 
+    @property
+    def is_completed(self) -> bool:
+        return self.completed is not None
+
     async def snapshot_when_completed(self, info, stream) -> tuple[RuntimeUpdate, ...]:
         """Fetch and snapshot the OpenCode message once this timestamp records completion."""
-        if self.completed is None:
+        if not self.is_completed:
             return ()
         saved = await stream.connection.message(info.id)
         return stream.snapshot(saved)
@@ -119,7 +123,7 @@ class Part(TaggedWire, affix=""):
         return False
 
     def finished(self, message: MessageInfo) -> bool:
-        return message.time.completed is not None
+        return message.time.is_completed
 
     @abstractmethod
     def present(self, message: AssistantMessage) -> tuple[RuntimeUpdate, ...]: ...

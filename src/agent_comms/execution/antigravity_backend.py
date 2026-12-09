@@ -14,7 +14,7 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import suppress
 from pathlib import Path
-from typing import ClassVar, Self
+from typing import ClassVar, Protocol, Self
 
 from agent_comms import agent_events as events
 from agent_comms.cli_bridges.antigravity_rule_gate import AntigravityRuleGate
@@ -127,6 +127,10 @@ def _selected_model_name(*, provider: object = "", model_id: object = "") -> str
     return str(model_id)
 
 
+class AcpBackendRunner(Protocol):
+    comms: Comms | None
+
+
 class AntigravityAcpBackend(
     ServedAgentBackend, AntigravityAcpBackendDeclaration
 ):
@@ -201,10 +205,9 @@ class AntigravityAcpBackend(
         return self._acp_session.selected(empty, lambda sid: (sid,))
 
     @classmethod
-    def for_worker(cls, runner: object, session_id: AcpSessionId) -> Self:
+    def for_worker(cls, runner: AcpBackendRunner, session_id: AcpSessionId) -> Self:
         del session_id
-        comms = runner.comms if hasattr(runner, "comms") else None
-        return cls(AntigravityAcpPool.for_runner(runner), comms=comms)
+        return cls(AntigravityAcpPool.for_runner(runner), comms=runner.comms)
 
     @classmethod
     def new_location(cls, root: Path, worktree: Path) -> AntigravitySession:

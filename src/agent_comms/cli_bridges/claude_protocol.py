@@ -158,6 +158,10 @@ class ClaudeRecord(TaggedWire, HistoryRecord, affix=""):
     def tally(self, ledger: SessionLedger) -> None:
         """What this record adds to the session's ledger; most records add nothing."""
 
+    def version_updates(self, state: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
+        """Version update emitted by this record when it carries a Claude version."""
+        return () if self.version is None else state.version_reported(self.version)
+
 
 class ImageContent(WireModel):
     def result_text(self) -> str:

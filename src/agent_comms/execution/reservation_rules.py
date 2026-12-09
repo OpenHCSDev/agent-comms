@@ -19,7 +19,7 @@ class RuleCheck:
 
     def require_valid(self) -> None:
         for cls in type(self).__mro__:
-            for declaration in cls.__dict__.get('_reservation_rules', ()):
+            for declaration in ReservationRule.rules_for(cls):
                 rule = declaration()
                 if rule.violated(self):
                     raise ReservationViolationError(rule, self)
@@ -28,12 +28,17 @@ class RuleCheck:
 class ReservationRule(DeclaredFamily, affix="Rule"):
     check_type: ClassVar[type[RuleCheck]]
     explanation: ClassVar[str]
+    _rules_by_check: ClassVar[dict[type[RuleCheck], tuple[type[ReservationRule], ...]]] = {}
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)
         if 'check_type' in vars(cls):
-            own = cls.check_type.__dict__.get('_reservation_rules', ())
-            cls.check_type._reservation_rules = own + (cls,)
+            own = ReservationRule._rules_by_check.get(cls.check_type, ())
+            ReservationRule._rules_by_check[cls.check_type] = own + (cls,)
+
+    @classmethod
+    def rules_for(cls, check_type: type) -> tuple[type[ReservationRule], ...]:
+        return cls._rules_by_check.get(check_type, ())
 
     def explanation_for(self, check: RuleCheck | None) -> str:
         """The declared sentence, unless this rule reads the check to say what changed."""

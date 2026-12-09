@@ -248,7 +248,7 @@ def test_new_thread_and_fork_specs_select_antigravity_backend(tmp_path: Path, co
 @pytest.mark.asyncio
 async def test_shared_acp_process_multiplexes_two_backends_and_streams_events(tmp_path: Path) -> None:
     class _FakeRunner:
-        pass
+        comms = None
 
     runner = _FakeRunner()
     process = AntigravityAcpPool.for_runner(
@@ -1774,7 +1774,7 @@ for raw in sys.stdin:
     monkeypatch.setattr(AntigravityAcpBackend, "REPLY_QUIET_SECONDS", 0.08)
 
     class _FakeRunner:
-        pass
+        comms = None
 
     runner = _FakeRunner()
     process = AntigravityAcpPool.for_runner(

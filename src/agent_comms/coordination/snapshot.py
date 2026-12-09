@@ -181,11 +181,15 @@ class RecoverySnapshot:
         ):
             raise CoordinationError("snapshot claims disagree with execution disposition")
 
+    @property
+    def has_attempt(self) -> bool:
+        return self.attempt is not None
+
     def validate_attempt_identity(self) -> None:
         execution = self.execution
         execution_id = execution.execution_id
         attempt = self.attempt
-        if (execution.lifecycle.current_attempt_ordinal is None) != (attempt is None):
+        if execution.lifecycle.has_attempt_ordinal != self.has_attempt:
             raise CoordinationError("snapshot attempt does not match execution reference")
         if attempt is not None and (
             (attempt.execution_id, attempt.attempt_ordinal, attempt.owner_lookup)

@@ -6,13 +6,15 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Annotated
 
+from metaclass_registry.mro_dispatch import MroDispatch, handles
+
 from agent_comms.planning.goal_wait_target import GoalWaitTarget
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.errors import UnregisteredThreadError
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.turn_lease import TurnCompletion, TurnLease
 from agent_comms.input_attempt import StoredInput, UnresolvedInput
-from agent_comms.execution.input_key import InputKey, InputKeyText
+from agent_comms.execution.input_key import BusInputKey, InputKey, InputKeyText
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.published_bus import PublishedBus
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -35,6 +37,26 @@ class OwnerInputWithoutBusSequenceExclusion(InputExclusion):
 
 class NotADirectReplyFromDeclaredDependenciesExclusion(InputExclusion):
     """A bus input that is not a direct reply from the declared dependencies."""
+
+
+class _IneligibleExclusionReason(MroDispatch):
+    """Map an ineligible unresolved input's key class to its standby exclusion reason."""
+
+    def for_key(self, key: InputKey) -> type[InputExclusion]:
+        return self.handler_for(type(key))(self, key)
+
+    @handles(BusInputKey)
+    def _bus(self, key: BusInputKey) -> type[InputExclusion]:
+        del key
+        return NotADirectReplyFromDeclaredDependenciesExclusion
+
+    @handles(InputKey)
+    def _other(self, key: InputKey) -> type[InputExclusion]:
+        del key
+        return OwnerInputWithoutBusSequenceExclusion
+
+
+_INELIGIBLE_EXCLUSION_REASON = _IneligibleExclusionReason()
 
 
 @dataclass(frozen=True)
@@ -170,9 +192,8 @@ class GoalInputReview(GoalWaitReview):
         excluded: list[ExcludedInput] = []
         for row in self.unknown:
             if row.key not in self.eligible_keys:
-                excluded.append(ExcludedInput.excluded(row, reason=(
-                    OwnerInputWithoutBusSequenceExclusion if row.sequence is None
-                    else NotADirectReplyFromDeclaredDependenciesExclusion)))
+                excluded.append(ExcludedInput.excluded(
+                    row, reason=_INELIGIBLE_EXCLUSION_REASON.for_key(row.key)))
             elif row.reviewed_for_goal(self.goal_id):
                 reviewed.append(UnresolvedInput.of(row))
             else:

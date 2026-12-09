@@ -268,8 +268,7 @@ class NativePiRpcLaunch:
         arguments += ("--session-dir", str(session.directory))
         arguments += session.launch_arguments(NoThinkingOverride)
         arguments += session.proof_arguments(root)
-        if session.path is not None:
-            arguments += ("--session", str(session.path))
+        arguments += session.session_arguments()
         return cls._build(
             package, arguments, cwd, environment, session, configuration, runtime, root, delivery
         )

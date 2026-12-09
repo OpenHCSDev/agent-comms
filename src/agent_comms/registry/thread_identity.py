@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Annotated, ClassVar, Self, TypeVar
 from agent_comms.errors import RelationViolationError, RetiredThreadError
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.messaging.message_clock_source import SenderClockSource
-from agent_comms.messaging.projection_source import ProducedRow, ProjectionSource
+from agent_comms.messaging.projection_source import ActivityDisplayOutputs, ProjectionSource
 from agent_comms.messaging.response_message_source import SenderReplyRole
 from agent_comms.messaging.response_policy import (
     CollectivePolicy,
@@ -623,19 +623,13 @@ class GenerationCounter(ProjectionSource):
 
 class ThreadRole(
     DeclaredFamily,
+    ActivityDisplayOutputs,
     ProjectionSource,
     SenderClockSource,
     SenderReplyRole[ResponsePolicy],
     affix='ThreadRole',
 ):
     """Whether a thread executes turns is the member's type; its wire name is its spelling."""
-
-    @ClassFact
-    def writes(cls) -> tuple[type[ProducedRow], ...]:
-        from agent_comms.messaging.bus_activity_index import BusActivityIndex
-        from agent_comms.messaging.bus_display_index import BusDisplayIndex
-        return (BusActivityIndex, BusDisplayIndex)
-
 
     origin_label: ClassVar[str]
 

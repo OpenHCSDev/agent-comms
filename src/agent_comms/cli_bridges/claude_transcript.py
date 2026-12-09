@@ -100,8 +100,7 @@ class ClaudeJsonLines(PositionedJsonLines[ClaudeRecord]):
                        raw: bytes) -> Iterator[RuntimeUpdate]:
         if (located := state.located(record.cwd)) is not None:
             yield located
-        version_updates = () if record.version is None else state.version_reported(record.version)
-        for update in (*version_updates, *record.updates(state)):
+        for update in (*record.version_updates(state), *record.updates(state)):
             yield from update.during(state.phase)
 
 

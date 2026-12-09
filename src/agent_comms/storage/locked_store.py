@@ -268,7 +268,7 @@ class RootFile:
     """A declared bus-file location, independent of its value or I/O constructor."""
 
     __slots__ = ()
-    filename: ClassVar[str]
+    filename: ClassVar[str | None] = None
     root_directory: ClassVar[str] = "."
 
     def __init_subclass__(cls, **kwargs: object) -> None:
@@ -426,11 +426,11 @@ class RootFile:
         """Each declaring owner and its directory, once across composed capabilities."""
         cls.load_declarations()
         for family in cls.families():
-            filename = getattr(family, "filename", None)
+            filename = family.filename
             if filename is not None and any(
                 base is not cls
                 and issubclass(base, cls)
-                and getattr(base, "filename", None) == filename
+                and base.filename == filename
                 for base in family.__mro__[1:]
             ):
                 continue
@@ -439,7 +439,7 @@ class RootFile:
     @classmethod
     def root_declaration(cls, root: Path) -> tuple[tuple[type[Self], Path], ...]:
         """A bus-relative declaration contributes its location to the bus inventory."""
-        return ((cls, cls.directory_in(root)),) if hasattr(cls, "filename") else ()
+        return ((cls, cls.directory_in(root)),) if cls.filename is not None else ()
 
     @classmethod
     def existing_in(cls, root: Path) -> dict[Path, type[Self]]:

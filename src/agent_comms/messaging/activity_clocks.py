@@ -8,21 +8,13 @@ from typing import Self
 
 from agent_comms.messaging.display_sources import SentClocks
 from agent_comms.messaging.message_clock_source import MessageClockSource
-from agent_comms.messaging.projection_source import ProducedRow, ProjectionSource
-from agent_comms.nominal.class_fact import ClassFact
+from agent_comms.messaging.projection_source import ActivityDisplayOutputs, ProjectionSource
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.storage.typed_table import TypedRow
 
 
 @dataclass(frozen=True, slots=True)
-class ChannelActivity(TypedRow, ProjectionSource):
-
-    @ClassFact
-    def writes(cls) -> tuple[type[ProducedRow], ...]:
-        from agent_comms.messaging.bus_activity_index import BusActivityIndex
-        from agent_comms.messaging.bus_display_index import BusDisplayIndex
-        return (BusActivityIndex, BusDisplayIndex)
-
+class ChannelActivity(TypedRow, ActivityDisplayOutputs, ProjectionSource):
     last_message: float = 0
     last_user_input: float = 0
 
