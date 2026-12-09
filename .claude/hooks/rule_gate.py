@@ -219,7 +219,7 @@ class GrepCall(ToolCall):
 
     def searches_python_text(self) -> bool:
         return any(PythonFilter.names_python(token) for token in (self.path, self.glob, self.file_type)
-                   if token) and shutil.which("nra") is not None
+                   if token) and nra_command() is not None
 
 
 @dataclass(frozen=True)
@@ -301,7 +301,7 @@ class BashCall(ToolCall):
             elif Path(token).name in self.searchers or (previous == "git" and token == "grep"):
                 searching = True
             elif searching and PythonFilter.names_python(token.strip("'\"*")):
-                return shutil.which("nra") is not None
+                return nra_command() is not None
         return False
 
 
@@ -361,6 +361,13 @@ class HookEvent:
 def checkout() -> Path:
     """The agent-comms checkout this script belongs to."""
     return Path(__file__).resolve().parents[2]
+
+
+def nra_command() -> str | None:
+    """The `nra` a Python search should be sent to: on PATH, or the checkout's own locked
+    environment, where a cloud session has it without PATH ever naming it."""
+    local = checkout() / ".venv" / "bin" / "nra"
+    return shutil.which("nra") or (str(local) if local.is_file() else None)
 
 
 def checkout_python() -> Path:
@@ -512,7 +519,7 @@ def gate(event: HookEvent) -> None:
     if (reading := Reading.owed(event.store)) is None or core_gates(event) or (
             event.call.allowed_while_owed(reading)):
         if event.call.searches_python_text():
-            deny(PYTHON_SEARCH_REFUSAL + told)
+            deny(PYTHON_SEARCH_REFUSAL.replace("`nra ", f"`{nra_command()} ") + told)
             return
         if told:
             add_context("PreToolUse", told)
