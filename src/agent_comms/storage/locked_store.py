@@ -519,6 +519,15 @@ class RootFile:
         )
 
 
+class EmptyTupleDocument:
+    """Mixin for a JSON document whose absent state is an empty tuple."""
+
+    __slots__ = ()
+
+    def empty(self) -> tuple[()]:
+        return ()
+
+
 class JsonDocument(RootFile, ABC, Generic[T]):
     """Declared JSON codec and atomic file I/O; LockedStore owns transactions."""
 

@@ -47,7 +47,7 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.planning.goal_mutation import GoalContextSource
 from agent_comms.planning.goal_work import GoalWorkSource
-from agent_comms.planning.goals import Goal, NoGoal
+from agent_comms.planning.goals import Goal
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.peer_relation import PeerRelation
 from agent_comms.registry.peer_relevance import AlwaysListed, PeerRelevance
@@ -1028,12 +1028,11 @@ class PeerState:
 
     @classmethod
     def from_owner(cls, owner: ContextOwner, relation: PeerRelation, goals) -> PeerState:
-        goal = owner.goal.active() if relation.relevance.shows_goal else NoGoal()
         return cls(
             owner.name,
             relation.relevance,
             relation.note,
-            goal.instructions_for(goals, owner.incarnation),
+            relation.relevance.projected_goal_instructions(owner, goals),
         )
 
 

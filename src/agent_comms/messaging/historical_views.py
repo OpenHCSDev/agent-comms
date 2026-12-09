@@ -68,7 +68,7 @@ from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.thread_identity import UnrecordedThreadIncarnation
 from agent_comms.registry.threads import Thread, ThreadProvenance
 from agent_comms.storage.file_observation import FileObservation, FileRevision
-from agent_comms.storage.locked_store import DocumentChange, RootFile
+from agent_comms.storage.locked_store import DocumentChange, EmptyTupleDocument, RootFile
 from agent_comms.storage.maintenance_barrier import CarriedDocument
 from agent_comms.storage.private_path import PrivateDirectoryRole
 from agent_comms.storage.store_files import SingleFileStore, SourceTier, StoreOwner
@@ -284,15 +284,12 @@ class DMDisplayHistory(ConversationHistoryView, DMHistory):
         )
 
 
-class HistoryArchive(SingleFileStore, CarriedDocument[tuple[HistorySource, ...]], SourceTier):
+class HistoryArchive(EmptyTupleDocument, SingleFileStore, CarriedDocument[tuple[HistorySource, ...]], SourceTier):
     """Ordered immutable source snapshots; never a delivery/launch authority."""
 
     filename = "history_sources.json"
 
     record_type = tuple[HistorySource, ...]
-
-    def empty(self) -> tuple[HistorySource, ...]:
-        return ()
 
     @classmethod
     def files_in(cls, root: Path) -> frozenset[Path]:

@@ -64,7 +64,7 @@ from python_introspect import declared_field_label
 from typing_extensions import TypeAliasType, TypeForm
 
 from agent_comms.nominal.declared_family import DeclaredFamily, UntaggedRecords
-from agent_comms.nominal.json_schema import JsonScalar, JsonSchemaOwner
+from agent_comms.nominal.json_schema import JsonScalar, JsonSchemaOwner, JsonString
 from agent_comms.nominal.registration_inheritance import RegistrationInheritance
 from agent_comms.nominal.sealed import Sealed
 
@@ -1882,6 +1882,45 @@ class WireValue(WireForm):
         return cls.from_wire(value)
 
 
+class StrWireStructure[V](FieldRepresentation[V]):
+    """A representation whose external wire structure is a plain string."""
+
+    __slots__ = ()
+
+    @classmethod
+    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
+        return compile_decoder(str)
+
+
+class ExternalWireValue(ExternalField, WireValue):
+    """An external field whose decoding delegates directly to ``from_wire``."""
+
+    __slots__ = ()
+
+    @classmethod
+    def decode_external_value(cls, value: object, record: Mapping[str, object]) -> Self:
+        return cls.from_wire(value)
+
+
+class TextWireValue(JsonString, WireValue):
+    """A string-backed wire value exposing its ``text`` attribute directly on the wire."""
+
+    __slots__ = ()
+    text: str
+
+    def to_wire(self) -> str:
+        return self.text
+
+
+class PydanticWireValue(WireValue):
+    """A Pydantic model that serializes to JSON-compatible wire data via ``model_dump``."""
+
+    __slots__ = ()
+
+    def to_wire(self) -> JsonValue:
+        return cast(BaseModel, self).model_dump(mode="json")
+
+
 class ExternalJsonShape[T](FieldRepresentation[T]):
     """Decode the external shape directly, without revalidating each subtree."""
 
@@ -2079,7 +2118,7 @@ class PresentMember:
         raise ValueError(reason)
 
 
-class NullMember(ExternalField, AcceptsNull, WireValue):
+class NullMember(AcceptsNull, ExternalWireValue):
     """One declared empty member owns the JSON null representation."""
 
     def present(self) -> tuple[()]:
@@ -2094,10 +2133,6 @@ class NullMember(ExternalField, AcceptsNull, WireValue):
     @classmethod
     def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
         return compile_decoder(type(None))
-
-    @classmethod
-    def decode_external_value(cls, value: object, record: Mapping[str, object]) -> object:
-        return cls.from_wire(value)
 
     @classmethod
     def from_wire(cls, data: object) -> Self:
@@ -2353,7 +2388,7 @@ class JsonShapeFamily(AcceptsNull, ExternalJsonShape, SingleValueEncoding):
         return FieldCodec.alternatives_schema("anyOf", alternatives)
 
 
-class TextRepresentation[V](FieldRepresentation[V]):
+class TextRepresentation[V](StrWireStructure[V]):
     """External text scalars share strict decoding at the canonical boundary.
 
     Its schema names the representation, so text with no declared spelling never shares a stored
@@ -2361,10 +2396,6 @@ class TextRepresentation[V](FieldRepresentation[V]):
     """
 
     decoder = _TextRepresentedDecoder
-
-    @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
-        return compile_decoder(str)
 
     @classmethod
     def sql_checks(cls, column: str, quote: Callable[[object], str]) -> tuple[str, ...]:

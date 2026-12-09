@@ -506,16 +506,22 @@ class NoVerbDisposes:
         return False
 
 
-@dataclass(frozen=True)
-class RetiredStandingRule(NoVerbDisposes, DefaultExternalName, StandingRule):
-    """The rule a delivered heartbeat notice names after its declaration was deleted. Its line
-    is history: it scans nothing, is never urgent, and no verb disposes of it, so it is never
-    on the board. Deleting a rule therefore never makes a stored notice undecodable."""
+class NonScanningRule:
+    """Mixin for a standing rule member that never emits findings during observed scans."""
+
+    __slots__ = ()
 
     @classmethod
     def scan_observed(cls, comms: BusContext,
                       observed: Sequence[ObservedTeammate], frame: HeartbeatFrame) -> tuple[Self, ...]:
         return ()
+
+
+@dataclass(frozen=True)
+class RetiredStandingRule(NonScanningRule, NoVerbDisposes, DefaultExternalName, StandingRule):
+    """The rule a delivered heartbeat notice names after its declaration was deleted. Its line
+    is history: it scans nothing, is never urgent, and no verb disposes of it, so it is never
+    on the board. Deleting a rule therefore never makes a stored notice undecodable."""
 
     def line(self) -> str:
         return "A standing rule deleted since this notice was recorded."

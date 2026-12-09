@@ -90,9 +90,9 @@ from agent_comms.messaging.routing import Routing
 from agent_comms.messaging.send_result import CorrectionResult, CorrectionUnreported
 from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
-    ExternalField,
     ExternalNull,
     ExternalNullMember,
+    ExternalWireValue,
     FieldCodec,
     InputId,
     MalformedRecord,
@@ -711,7 +711,7 @@ class UnknownMessage(UnknownPayload, PiMessage):
 
 
 @dataclass(frozen=True)
-class StreamedMessage(ExternalField, WireValue, MeasuredTokens):
+class StreamedMessage(ExternalWireValue, MeasuredTokens):
     """The message a stream is still writing: which member Pi is writing, whether it has
     stopped, and the token total it reports so far.
 
@@ -728,10 +728,6 @@ class StreamedMessage(ExternalField, WireValue, MeasuredTokens):
     @property
     def update_context(self) -> bool:
         return self.member.update_context
-
-    @classmethod
-    def decode_external_value(cls, value: object, record: Mapping[str, object]) -> Self:
-        return cls.from_wire(value)
 
     @classmethod
     def from_wire(cls, data: object) -> Self:

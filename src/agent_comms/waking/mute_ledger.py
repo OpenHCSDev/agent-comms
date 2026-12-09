@@ -12,7 +12,12 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.nominal.field_codec import ThreadLookup
-from agent_comms.storage.locked_store import DocumentChange, DurableFile, LockedStore
+from agent_comms.storage.locked_store import (
+    DocumentChange,
+    DurableFile,
+    EmptyTupleDocument,
+    LockedStore,
+)
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
 
 
@@ -28,15 +33,12 @@ class Mute:
 
 
 @dataclass(frozen=True, slots=True)
-class MuteLedger(SingleFileStore, DurableFile, LockedStore[tuple[Mute, ...]], DependentStateTier,
+class MuteLedger(EmptyTupleDocument, SingleFileStore, DurableFile, LockedStore[tuple[Mute, ...]], DependentStateTier,
                  declared_name="mute_ledger"):
     """Every member's active wake mute; the declarations supply the stored shape via FieldCodec."""
 
     filename: ClassVar[str] = "mutes.json"
     record_type = tuple[Mute, ...]
-
-    def empty(self) -> tuple[Mute, ...]:
-        return ()
 
     def muted(self, now: float) -> frozenset[ThreadLookup]:
         """The lookups whose wake is suppressed right now; expired mutes fall out by time alone."""

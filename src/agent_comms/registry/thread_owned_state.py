@@ -8,6 +8,7 @@ from collections.abc import (
 from typing import TYPE_CHECKING
 
 from agent_comms.errors import RelationViolationError
+from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.store_files import StoreOwner
 
 if TYPE_CHECKING:
@@ -41,3 +42,13 @@ class ThreadOwnedState(StoreOwner):
             raise RelationViolationError(
                 f"Thread deletion does not consult declared owners: {', '.join(missing)}"
             )
+
+
+class DocumentThreadOwnedState(ThreadOwnedState):
+    """A document-backed thread-owned store whose document owns ``without_threads``."""
+
+    __slots__ = ()
+
+    def remove_threads(self, threads: Sequence[Thread]) -> None:
+        names = frozenset(thread.name for thread in threads)
+        self.update(lambda document: DocumentChange.to(document.without_threads(names)))

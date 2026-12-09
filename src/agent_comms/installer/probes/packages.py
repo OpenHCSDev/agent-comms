@@ -17,7 +17,7 @@ from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.build_artifact import BuildArtifact
 from agent_comms.installer.interpreter_operation import TargetProbe
 from agent_comms.installer.runtime_preparation import RuntimePreparation
-from agent_comms.nominal.field_codec import Sha256Text, WireValue
+from agent_comms.nominal.field_codec import PydanticWireValue, Sha256Text
 from agent_comms.storage.file_observation import FileRevision
 
 
@@ -171,15 +171,12 @@ class RegistryRecord(RootModel[None], WheelSource):
         return PackagePin(version)
 
 
-class PackageRecord(BaseModel, WireValue):
+class PackageRecord(BaseModel, PydanticWireValue):
     version: str
     source: GitRecord | ArchiveRecord | RegistryRecord
 
     def pin(self) -> PackagePin:
         return self.source.pin(self.version)
-
-    def to_wire(self) -> JsonValue:
-        return self.model_dump(mode="json")
 
     @classmethod
     def from_wire(cls, data: object) -> Self:

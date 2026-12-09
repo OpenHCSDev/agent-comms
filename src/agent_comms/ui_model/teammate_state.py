@@ -41,6 +41,7 @@ from agent_comms.team.heartbeat_subjects import HeartbeatSubject, TeammateSubjec
 from agent_comms.team.standing_rules import (
     FamilyScan,
     HeartbeatFrame,
+    NonScanningRule,
     NoVerbDisposes,
     ObservedTeammate,
     TeammateEvidence,
@@ -227,7 +228,7 @@ class NeedsTeamAttention(UrgentPresentation):
 
 
 @dataclass(frozen=True)
-class TeammateState(UndatedStandingRule, FamilyScan, ObservedTeammate, declared_name=None):
+class TeammateState(NonScanningRule, UndatedStandingRule, FamilyScan, ObservedTeammate, declared_name=None):
     unit: ThreadIncarnation
     orders: tuple[str, ...]
     presence: ThreadStatus
@@ -240,13 +241,6 @@ class TeammateState(UndatedStandingRule, FamilyScan, ObservedTeammate, declared_
     @classmethod
     def worst_first(cls) -> tuple[type[TeammateState], ...]:
         return TeammateState.members_with(TeammateState)
-
-    @classmethod
-    def scan_observed(
-        cls, comms: BusContext, observed: Sequence[TeammateState], frame: HeartbeatFrame
-    ) -> tuple[Self, ...]:
-        # States are already read; ordinary scans consume them rather than emit them again.
-        return ()
 
     @classmethod
     def read(cls, source: TeammateObservation) -> TeammateState:

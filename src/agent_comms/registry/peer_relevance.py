@@ -8,7 +8,6 @@ ask a member what it ``grants``; they never name or compare members.
 
 from abc import ABC
 from collections.abc import Sequence
-from typing import ClassVar
 
 from agent_comms.nominal.declared_family import DeclaredFamily
 
@@ -28,13 +27,17 @@ class AlwaysListed(RelevanceCapability):
 class GoalProjection:
     """Hidden goals are the default; GoalShown supplies the one differing behavior."""
 
-    shows_goal: ClassVar[bool] = False
+    @classmethod
+    def projected_goal_instructions(cls, owner, goals) -> tuple[str, ...]:
+        return ()
 
 
 class GoalShown(RelevanceCapability, GoalProjection):
     """The peer list says what the peer is working on now."""
 
-    shows_goal: ClassVar[bool] = True
+    @classmethod
+    def projected_goal_instructions(cls, owner, goals) -> tuple[str, ...]:
+        return owner.goal.active().instructions_for(goals, owner.incarnation)
 
 
 class Prioritized(RelevanceCapability):

@@ -7,7 +7,6 @@ from agent_comms_hooks.watch import SessionHookProgram
 
 
 class ReadGateProgram(SessionHookProgram, PermissionHookProgram):
-    events = ("PreToolUse",)
     family = GateHooks
 
     @classmethod
