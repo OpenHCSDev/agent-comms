@@ -20,11 +20,7 @@ class WatchdogSessionRead[Watchdog, Stats](NativeSessionCallbacks):
     __slots__ = ()
     watchdog: Watchdog
     stats: Stats
-    started_input: bool
     started_during_abort: list[events.InputStarted]
-
-    @abstractmethod
-    def finish_request(self) -> None: ...
 
     @abstractmethod
     def ensure_input_forwarding(self) -> None: ...
