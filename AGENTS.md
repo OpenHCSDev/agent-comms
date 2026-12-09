@@ -53,5 +53,12 @@ never here. This file holds only facts about this host and this setup.
 
 ## Tools
 
+- A cloud session (claude.ai/code) has a shell on ts-gaming: the bus connector's
+  `run_background` runs a command there and reports its exit and log tail to the thread
+  (`background_status` reads it early). Host work (installs, APK builds, `tailscale serve`,
+  anything under `/home/ts`) goes through it; "I can't reach the host" is never true there.
+- The APK recipe is `/home/ts/.cache/agent-scratch/apk-latest/build_and_serve_only.sh`:
+  it builds Toad main against the installed runtime and serves it tailnet-only at
+  `https://ts-gaming.tail553874.ts.net:8444/toadcomms-latest.apk`. Install first.
 - A goal the backend marked BLOCKED is retried with `comms_goal` status `retry` once its
   owner, a teammate or Tristan authorizes it.
