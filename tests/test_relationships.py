@@ -10,7 +10,7 @@ from agent_comms.messaging.display_order import LastActivityThreadSort
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.relationship_store import SortableRelationshipGroup
+from agent_comms.registry.relationship_store import SortableRelationshipGroup, UnavailableEntry
 from agent_comms.registry.relationships import (
     ChildrenRelationshipGroup,
     CollaboratingRelationshipGroup,
@@ -189,7 +189,7 @@ def test_deleted_peer_survives_unrelated_edit_and_explicit_remove(tmp_path):
 
     missing = collaboration_rows(comms)[0]
     assert missing.target == "peer", "Deleted identity must remain copyable"
-    assert missing.available is False and missing.person is None
+    assert type(missing) is UnavailableEntry
     assert missing.detail == original.note
     assert comms.relationships.collaborations("owner") == (original,)
 
@@ -234,7 +234,7 @@ def test_reused_peer_name_does_not_rebind_or_overwrite_historical_work(tmp_path)
     )
 
     row = collaboration_rows(comms)[0]
-    assert row.target == "peer" and row.person is None and not row.available
+    assert row.target == "peer" and type(row) is UnavailableEntry
     for action in ("add", "update"):
         with pytest.raises(ValueError):
             comms.relationships.edit(
@@ -323,7 +323,7 @@ def test_retained_alias_contact_without_projected_person_is_unavailable(tmp_path
     unavailable = collaboration_rows(comms)[0]
     assert unavailable.target == "renamed-peer"
     assert unavailable.sources == ("explicit", "goal_mention")
-    assert not unavailable.available and unavailable.person is None
+    assert type(unavailable) is UnavailableEntry
     assert "Retained explicit contact" in unavailable.detail
 
 
@@ -348,7 +348,7 @@ def test_new_group_supplies_snapshot_choices_defaults_and_persistence(tmp_path):
         selected = replace(snapshot, groups=(group,))
         assert selected.current_entry(InboundRelationshipGroup, earlier) is None
         assert selected.current_entry(
-            SortedInboundRelationshipGroup, replace(earlier, kind="channel")
+            SortedInboundRelationshipGroup, replace(earlier, target="#peer")
         ) is None
         reused = replace(earlier.person, thread=replace(
             earlier.person.thread, created_at=earlier.person.thread.created_at + 1
@@ -357,7 +357,7 @@ def test_new_group_supplies_snapshot_choices_defaults_and_persistence(tmp_path):
             SortedInboundRelationshipGroup, replace(earlier, person=reused)
         ) is None
         unavailable = replace(selected, groups=(replace(
-            group, entries={earlier.target: replace(earlier, available=False)}
+            group, entries={earlier.target: UnavailableEntry(earlier.target)}
         ),))
         assert unavailable.current_entry(SortedInboundRelationshipGroup, earlier) is None
         assert all(group.order is None for group in snapshot.groups if not group.selectable())

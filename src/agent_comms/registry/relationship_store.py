@@ -60,12 +60,11 @@ class MutualThreadRelation(ABC):
     def entry_goal_contacts(self) -> tuple[GoalDerivedContact, ...]:
         return ()
 
-    def entry(self, identity: ThreadIncarnation, person: ThreadView | None,
-              available: bool, current: RelationshipEntry | None) -> RelationshipEntry:
-        return RelationshipEntry(
-            identity.name, "thread", person if available else None,
+    def merged(self, entry: RelationshipEntry, current: RelationshipEntry | None) -> RelationshipEntry:
+        """This relation's note, source and goal contacts added to the row already kept for its thread."""
+        return replace(
+            entry,
             detail=f"{current.detail}\n{self.note}" if current and current.detail else self.note,
-            available=available,
             sources=(*current.sources, self.source) if current else (self.source,),
             goal_contacts=(*current.goal_contacts, *self.entry_goal_contacts())
                           if current else self.entry_goal_contacts(),
@@ -189,33 +188,95 @@ class GoalDerivedContact(MutualThreadRelation):
         return RecordedThreadIncarnation(self.peer, self.peer_created_at)
 
 
+class RelationshipEntryPresenter[T](ABC):
+    """What a frontend does with each kind of relationship row."""
+
+    @abstractmethod
+    def person(self, entry: PersonEntry, person: ThreadView) -> T: ...
+
+    @abstractmethod
+    def named(self, entry: NamedEntry) -> T: ...
+
+    @abstractmethod
+    def unavailable(self, entry: UnavailableEntry) -> T: ...
+
+
 @dataclass(frozen=True, slots=True)
-class RelationshipEntry:
+class RelationshipEntry(DeclaredFamily, affix="Entry"):
+    """One row in a thread's relationship groups; the member is what is known about its target."""
+
     target: str
-    kind: str
-    person: ThreadView | None = None
     sequence: int = 0
     timestamp: float = 0
     detail: str = ""
-    available: bool = True
     sources: tuple[str, ...] = ()
     goal_contacts: tuple[GoalDerivedContact, ...] = ()
+    available: ClassVar[bool] = True
 
-    @property
-    def identity(self) -> tuple[str, str]:
-        return self.kind, self.target
+    @abstractmethod
+    def present[T](self, presenter: RelationshipEntryPresenter[T]) -> T: ...
 
     def revalidates(self, earlier: RelationshipEntry) -> bool:
-        """A fresh navigation target must retain its identity and incarnation."""
-        if not self.available or self.identity != earlier.identity:
-            return False
-        return earlier.person_matches(self)
+        """A fresh navigation target must name the same target and keep its thread incarnation."""
+        return self.available and self.target == earlier.target and earlier.kept_by(self)
 
-    def person_matches(self, owner: RelationshipEntry) -> bool:
-        """Check that a current relationship entry preserves the earlier person incarnation."""
-        if self.person is None:
-            return True
-        return owner.person is not None and owner.person.thread.incarnation == self.person.thread.incarnation
+    def kept_by(self, current: RelationshipEntry) -> bool:
+        """Whether ``current`` still shows what this earlier row showed."""
+        return True
+
+    def holds(self, incarnation: ThreadIncarnation) -> bool:
+        return False
+
+    def names_thread_in(self, names: frozenset[str]) -> bool:
+        return False
+
+    def sort_key(self, order: type[ThreadSort], sent: dict[str, float]) -> tuple[float, float, str]:
+        return order.key(self.target, 0, 0, 0)
+
+
+@dataclass(frozen=True, slots=True)
+class PersonEntry(RelationshipEntry):
+    """A live thread, shown as that thread's own row."""
+
+    person: ThreadView = field(kw_only=True)
+
+    def present[T](self, presenter: RelationshipEntryPresenter[T]) -> T:
+        return presenter.person(self, self.person)
+
+    def kept_by(self, current: RelationshipEntry) -> bool:
+        return current.holds(self.person.thread.incarnation)
+
+    def holds(self, incarnation: ThreadIncarnation) -> bool:
+        return self.person.thread.incarnation == incarnation
+
+    def names_thread_in(self, names: frozenset[str]) -> bool:
+        return self.person.thread.name in names
+
+    def sort_key(self, order: type[ThreadSort], sent: dict[str, float]) -> tuple[float, float, str]:
+        return order.key(
+            self.target,
+            self.person.thread.created_at,
+            self.person.activity.timestamp,
+            sent.get(self.target, 0),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class NamedEntry(RelationshipEntry):
+    """A target known only by name: a channel, or a thread this snapshot has no view of."""
+
+    def present[T](self, presenter: RelationshipEntryPresenter[T]) -> T:
+        return presenter.named(self)
+
+
+@dataclass(frozen=True, slots=True)
+class UnavailableEntry(RelationshipEntry):
+    """A thread the relation names that no longer exists in that incarnation."""
+
+    available = False
+
+    def present[T](self, presenter: RelationshipEntryPresenter[T]) -> T:
+        return presenter.unavailable(self)
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,13 +326,7 @@ class SortableRelationshipGroup(RelationshipGroup):
         order = cls.selected_order(context)
 
         def key(item: RelationshipEntry) -> tuple[float, float, str]:
-            person = item.person
-            return order.key(
-                item.target,
-                person.thread.created_at if person else 0,
-                person.activity.timestamp if person else 0,
-                context.sent.get(item.target, 0) if person else 0,
-            )
+            return item.sort_key(order, context.sent)
 
         return cls({entry.target: entry for entry in sorted(cls.supply(context), key=key)}, order)
 
@@ -344,12 +399,21 @@ class RelationshipContext:
 
     def entry(self, name: str, *, message: Message | None = None,
               detail: str = "") -> RelationshipEntry:
-        target = CommandTarget.named(name)
-        name = target.canonical_name(self.registry.canonical_name)
-        return RelationshipEntry(
-            name, target.kind, self.people.get(name),
-            message.seq if message else 0, message.timestamp if message else 0, detail,
-        )
+        name = CommandTarget.named(name).canonical_name(self.registry.canonical_name)
+        sequence = message.seq if message else 0
+        timestamp = message.timestamp if message else 0
+        if name in self.people:
+            return PersonEntry(name, sequence, timestamp, detail, person=self.people[name])
+        return NamedEntry(name, sequence, timestamp, detail)
+
+    def thread_entry(self, identity: ThreadIncarnation, *, timestamp: float = 0, detail: str = "",
+                     sources: tuple[str, ...] = ()) -> RelationshipEntry:
+        """A row for one thread incarnation: its view while it exists, else unavailable."""
+        person = self.people.get(identity.name)
+        if person is not None and person.thread.incarnation == identity:
+            return PersonEntry(identity.name, timestamp=timestamp, detail=detail,
+                               sources=sources, person=person)
+        return UnavailableEntry(identity.name, timestamp=timestamp, detail=detail, sources=sources)
 
 
 @dataclass(frozen=True, slots=True)
