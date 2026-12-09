@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.14.*"
 
 [[package]]
@@ -728,8 +728,8 @@ wheels = [
 
 [[package]]
 name = "metaclass-registry"
-version = "0.5.1"
-source = { git = "https://github.com/OpenHCSDev/metaclass-registry?rev=main#26b53d7c9bb7989747753365d4a5a1f27b8030ba" }
+version = "0.5.2"
+source = { git = "https://github.com/OpenHCSDev/metaclass-registry?rev=main#3c140a1171a31293a8e27eb166ad99500657036c" }
 
 [[package]]
 name = "msgspec"
@@ -864,9 +864,10 @@ wheels = [
 [[package]]
 name = "nominal-refactor-advisor"
 version = "0.1.0"
-source = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?rev=main#d78fac0223a207b6da35a475bab61b9dd34914bc" }
+source = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?rev=main#cc3af64b78abfcce9ad50dca71e018592f16c067" }
 dependencies = [
     { name = "metaclass-registry" },
+    { name = "ruff" },
     { name = "tree-sitter" },
     { name = "tree-sitter-python" },
     { name = "typing-extensions" },
@@ -1051,8 +1052,8 @@ wheels = [
 
 [[package]]
 name = "polystore"
-version = "0.6.4"
-source = { git = "https://github.com/OpenHCSDev/polystore?rev=main#23eb6d45e2a7191c15d8e0657bbc5a47a9572d25" }
+version = "0.6.6"
+source = { git = "https://github.com/OpenHCSDev/polystore?rev=main#31509d88d5f3d78dfa308322983d339d084081f7" }
 dependencies = [
     { name = "arraybridge" },
     { name = "imageio" },
@@ -1321,8 +1322,8 @@ wheels = [
 
 [[package]]
 name = "python-introspect"
-version = "0.4.1"
-source = { git = "https://github.com/OpenHCSDev/python-introspect?rev=main#84da049c44c4188cb792a18ae74721369bf4f809" }
+version = "0.4.4"
+source = { git = "https://github.com/OpenHCSDev/python-introspect?rev=main#44ea4e6491b75b43a9bb154b17daab6389e0d601" }
 dependencies = [
     { name = "annotated-types" },
     { name = "metaclass-registry" },
