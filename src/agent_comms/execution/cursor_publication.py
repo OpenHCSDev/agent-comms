@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from acp.schema import SessionInfoUpdate
 
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.acp_extension import (
     CursorAdvancedUpdate,
     CursorEnvelope,
@@ -24,7 +25,7 @@ from agent_comms.acp_extension import (
 from agent_comms.comms import Comms
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
-from agent_comms.coordination.errors import DeferredRead
+from agent_comms.coordination.errors import DeferredRead, DeferredRetry
 from agent_comms.execution.cursor_owner import CommittedCursorOwner, CursorOwner, CursorState
 from agent_comms.execution.native_entries import NativeEvidenceScope
 from agent_comms.execution.publication_measurements import PublicationMeasurements
@@ -44,14 +45,14 @@ class CursorRetry(ABC):
     """Whether a deferred cursor read has its own retry in flight."""
 
     @abstractmethod
-    def armed(self, start: Callable[[], asyncio.Task[None]]) -> CursorRetry: ...
+    def armed(self, start: Callable[[], UnitTask]) -> CursorRetry: ...
 
     @abstractmethod
     def consumed(self) -> CursorRetry: ...
 
 
 class NoCursorRetry(CursorRetry):
-    def armed(self, start: Callable[[], asyncio.Task[None]]) -> CursorRetry:
+    def armed(self, start: Callable[[], UnitTask]) -> CursorRetry:
         return PendingCursorRetry(start())
 
     def consumed(self) -> CursorRetry:
@@ -60,9 +61,9 @@ class NoCursorRetry(CursorRetry):
 
 @dataclass(frozen=True)
 class PendingCursorRetry(CursorRetry):
-    task: asyncio.Task[None]
+    task: UnitTask
 
-    def armed(self, start: Callable[[], asyncio.Task[None]]) -> CursorRetry:
+    def armed(self, start: Callable[[], UnitTask]) -> CursorRetry:
         # A live retry already covers this deferral; a finished one, or the retry
         # deferring again from inside itself, starts the next bounded read.
         if self.task.done() or self.task is asyncio.current_task():
@@ -73,6 +74,24 @@ class PendingCursorRetry(CursorRetry):
         if self.task is not asyncio.current_task():
             self.task.cancel()
         return NoCursorRetry()
+
+
+@dataclass(frozen=True, slots=True)
+class _CursorRetryRequest(DeferredRetry):
+    publisher: CursorPublication
+    delivery: CursorDelivery
+    session_id: AcpSessionId
+    thread_name: str
+    advance: bool
+
+    def arm_retry(self) -> None:
+        self.delivery.retry = self.delivery.retry.armed(
+            lambda: self.publisher.runtime.background(
+                self.publisher.publish(
+                    self.session_id, self.thread_name, advance=self.advance
+                )
+            )
+        )
 
 
 @dataclass
@@ -298,9 +317,7 @@ class CursorPublication(CursorMetadataRead[CursorAdvancedUpdate]):
             # requires another read when the lock clears, without input replay.
             if selected_status is not None:
                 delivery.published = None
-            delivery.retry = deferred.retried(delivery.retry, lambda: delivery.retry.armed(
-                lambda: self.runtime.background(
-                    self.publish(session_id, thread_name, advance=advance))))
+            deferred.on_deferred(_CursorRetryRequest(self, delivery, session_id, thread_name, advance))
             return
         delivery.retry = delivery.retry.consumed()
         delivery.advanced = advance

@@ -12,6 +12,7 @@ from typing import ClassVar, cast
 
 from acp.schema import PromptResponse
 
+from agent_comms.nominal.async_types import UnitFuture, UnitTask
 from agent_comms.acp_extension import (
     InputDeliveryChangedUpdate,
     LiveQueueScope,
@@ -765,7 +766,7 @@ class InputObservation(BusSessionsRuntime, ABC):
         return state.turn_open() or state.turn_task.busy
 
     def _retire_observer(self, session_id: AcpSessionId, state: DrainedSession,
-                         task: asyncio.Task[None]) -> None:
+                         task: UnitTask) -> None:
         """Any death but a cancel is recorded as a stopped drain, so the board sees a deaf
         owner, not an idle one. The task's owner reads what ended it; the loop itself names no
         error it does not expect (plans/REMAINING-SLOP-PLAN.md, broad except)."""
@@ -1327,10 +1328,10 @@ class OwnerSession(DrainedSession, OwnedSessionLifetime):
     configuration: ConfigOptions = field(kw_only=True)
     owner: OwnerIdentity = field(kw_only=True)
     stop: OwnerStop = field(kw_only=True)
-    auth_observer: asyncio.Task[None] = field(kw_only=True)
+    auth_observer: UnitTask = field(kw_only=True)
     retirement_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    retired: asyncio.Future[None] = field(default_factory=asyncio.Future)
-    _observations: set[asyncio.Future[None]] = field(default_factory=set, init=False, repr=False)
+    retired: UnitFuture = field(default_factory=asyncio.Future)
+    _observations: set[UnitFuture] = field(default_factory=set, init=False, repr=False)
 
     def owned(self) -> OwnerSession:
         return self

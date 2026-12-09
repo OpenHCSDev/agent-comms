@@ -77,4 +77,4 @@ class SendRefusal(CoordinatorRow):
 
     @classmethod
     def invalid_store(cls, store, *arguments):
-        raise RelationViolationError(f"Send refusal outcomes unavailable: {store.failure_reason}")
+        raise RelationViolationError(f"Send refusal outcomes unavailable: {store.declared_name}")

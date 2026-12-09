@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from agent_comms import agent_events as events
+from agent_comms.nominal.async_types import UnitFuture
 from agent_comms.execution.agent_backend import InputStartListener
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.backend_query import TurnInputContent
@@ -102,8 +103,8 @@ class TurnInbox(asyncio.Queue[TurnInboxItem]):
 
     # CPython owns these queue hooks; its public typeshed stub omits them.
     _queue: deque[TurnInboxItem]
-    _getters: deque[asyncio.Future[None]]
-    _wakeup_next: Callable[[deque[asyncio.Future[None]]], None]
+    _getters: deque[UnitFuture]
+    _wakeup_next: Callable[[deque[UnitFuture]], None]
 
     def __init__(self) -> None:
         super().__init__()

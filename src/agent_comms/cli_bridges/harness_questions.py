@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import ClassVar, Self
 
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.questions import (
@@ -110,7 +111,7 @@ class QuestionsOnBus[Reply](HarnessQuestions[Reply]):
     thread: Callable[[], ThreadIncarnation]
     deliver: Callable[[Reply], Awaitable[None]]
     failed: Callable[[str], Awaitable[None]]
-    waiting: dict[str | int, asyncio.Task[None]] = field(default_factory=dict)
+    waiting: dict[str | int, UnitTask] = field(default_factory=dict)
 
     async def __aenter__(self) -> Self:
         return self

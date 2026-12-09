@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+
+from agent_comms.nominal.async_types import UnitTask
 from dataclasses import dataclass
 
 from aiohttp import web
@@ -17,7 +19,7 @@ class OpenViewer:
     """
 
     viewer: web.WebSocketResponse
-    handler: asyncio.Task[None]
+    handler: UnitTask
     """The request handler serving this socket."""
 
     def watching(self, thread: str) -> bool:

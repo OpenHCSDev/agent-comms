@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import ClassVar
 from urllib.parse import unquote, urlparse
 
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.cli_bridges.antigravity_protocol import (
     AntigravityRecord,
     AntigravitySession,
@@ -433,8 +434,8 @@ class AntigravityActivityObserver(RecentAntigravityWindow):
     _active_tasks: dict[str, str] = field(default_factory=dict)
     """Antigravity task_id -> `BackgroundRunRecord` run_id currently active."""
     _subagents: dict[str, FollowedAntigravitySubagent] = field(default_factory=dict)
-    _subagent_tasks: dict[str, asyncio.Task[None]] = field(default_factory=dict)
-    _watch_task: asyncio.Task[None] | None = None
+    _subagent_tasks: dict[str, UnitTask] = field(default_factory=dict)
+    _watch_task: UnitTask | None = None
     _closed: bool = False
 
     @property

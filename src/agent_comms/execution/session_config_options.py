@@ -15,6 +15,7 @@ from acp.schema import (
     SetSessionConfigOptionResponse,
 )
 
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.comms import Comms
 from agent_comms.config_options import ConfigOptions, ConfigurationChanges
 from agent_comms.coordination.work import CoordinationWork
@@ -60,7 +61,7 @@ class SessionConfigOptions(
         self.catalog_publish_lock = asyncio.Lock()
         self.publications: dict[AcpSessionId, ConfigOptionUpdate] = {}
         self._observed_owners: dict[AcpSessionId, OwnedObservation] = {}
-        self._tasks: set[asyncio.Task[None]] = set()
+        self._tasks: set[UnitTask] = set()
         self.observer = self.runtime.background(self._observe_configuration())
         # The stored settings each session's owner last saw, to notice a change.
         # The model and thinking level each running turn currently uses.
@@ -207,7 +208,7 @@ class SessionConfigOptions(
         await self.effects.turns.goals.sync_goal_execution(session_id)
         await self.use_stored_settings(session_id, name)
 
-    def start_menu(self, session_id: AcpSessionId, client: SessionUpdateSink) -> asyncio.Task[None]:
+    def start_menu(self, session_id: AcpSessionId, client: SessionUpdateSink) -> UnitTask:
         """Retain initial publication until it finishes or its consumer retires."""
         owner = self.effects.inputs.state(session_id).owned()
         self._observed_owners[session_id] = owner
@@ -227,7 +228,7 @@ class SessionConfigOptions(
         finally:
             await self.retire_observations((task,))
 
-    async def retire_observations(self, tasks: Iterable[asyncio.Task[None]]) -> None:
+    async def retire_observations(self, tasks: Iterable[UnitTask]) -> None:
         pending = tuple(tasks)
         for task in pending:
             task.cancel()

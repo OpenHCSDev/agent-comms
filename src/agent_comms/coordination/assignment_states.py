@@ -341,6 +341,12 @@ class ChangedNotification(AssignmentState, declared_name=None):
         )
 
 
+class PreengagementChangedNotification(
+    ChangedNotification, PreengagementTarget, declared_name=None
+):
+    """A changed notification state reachable before engagement."""
+
+
 class BoundedTriageAssignment(AssignmentState, declared_name=None):
     """An assignment state whose wake mode is BoundedTriageWake."""
 
@@ -384,8 +390,7 @@ class FullPendingAssignment(PendingNotification, AssignmentState):
 
 
 class IgnoredAssignment(
-    ChangedNotification,
-    PreengagementTarget,
+    PreengagementChangedNotification,
     Terminal,
     BoundedTriageAssignment,
 ):
@@ -504,7 +509,7 @@ class CompletedAssignment(Complete, Terminal, BoundAssignment):
 
 @dataclass(frozen=True)
 class InterruptedAssignment(
-    ChangedNotification, PreengagementTarget, AssignmentDecision
+    PreengagementChangedNotification, AssignmentDecision
 ):
     decision: PendingDecision | Engagement
 
@@ -541,7 +546,7 @@ class DeferredAssignment(
 
 @dataclass(frozen=True)
 class DeliveredAssignment(
-    ChangedNotification, PreengagementTarget, Terminal, AssignmentDecision
+    PreengagementChangedNotification, Terminal, AssignmentDecision
 ):
     """The recipient's running turn took this message as one of its inputs.
 

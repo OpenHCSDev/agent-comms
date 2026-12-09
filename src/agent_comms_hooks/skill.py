@@ -45,6 +45,7 @@ from agent_comms.team.rule_deal import (
     DealTrigger,
     PrimedDeal,
     StartedDeal,
+    TupleDealDeliveryAction,
     UnstampedCompactionDeal,
 )
 from agent_comms.team.rule_file import RuleFile
@@ -237,6 +238,18 @@ class DealtDeck(TranscriptWords):
         return self.stem.with_suffix(reader.deck_suffix)
 
 
+@dataclass(frozen=True, slots=True)
+class _StartDealAction(TupleDealDeliveryAction):
+    start: DeckStart
+    reader: DeckReader
+    trigger: DealTrigger
+    comms: Comms
+    snapshot: RegistrySnapshot
+
+    def deliver_deal(self) -> tuple[str, ...]:
+        return self.start.dealt(self.reader, self.trigger, self.comms, self.snapshot)
+
+
 class StartReason(DeclaredFamily):
     """Why Claude Code started the session; a member declares Claude Code's own spelling."""
 
@@ -245,7 +258,7 @@ class StartReason(DeclaredFamily):
         """The context is gone: the deck is dealt from its start and every file is read again."""
         trigger = self.trigger(start)
         return trigger.deliver(
-            start.current().mode, lambda: start.dealt(reader, trigger, comms, snapshot), (),
+            start.current().mode, _StartDealAction(start, reader, trigger, comms, snapshot),
         )
 
     def trigger(self, start: DeckStart) -> DealTrigger:
@@ -280,7 +293,9 @@ class Resume(StartReason, declared_name="resume"):
 
     def deal(self, start: DeckStart, reader: DeckReader, comms: Comms,
              snapshot: RegistrySnapshot) -> tuple[str, ...]:
-        return start.current().resume(lambda: start.dealt(reader, self.trigger(start), comms, snapshot), ())
+        return start.current().resume_deal(
+            _StartDealAction(start, reader, self.trigger(start), comms, snapshot)
+        )
 
 
 class SessionSource(str):

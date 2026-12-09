@@ -1125,7 +1125,7 @@ class CheckoutHistory:
     def graph_request(self) -> tuple[GitGraphSource, tuple[str, ...]]:
         # Capture sources before Git walks; a later cut never rereads this one's policy.
         revision = (
-            self.source_revision.graph_revision(self.checkout)
+            self.source_revision.graph
             if self.source_revision is not None
             else None
         )

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import GoalAttemptError, GoalRefused, RelationViolationError
@@ -278,7 +279,7 @@ class GoalScheduler:
 
     def observe_root(
         self, document: RegistryDocument, owners: Iterable[OwnerSession], paths: frozenset[Path],
-    ) -> tuple[asyncio.Task[None], ...]:
+    ) -> tuple[UnitTask, ...]:
         """Request independent publications without holding up the root's inbox wake.
 
         The original OwnerSession admits and joins publication before retirement;

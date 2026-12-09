@@ -44,6 +44,7 @@ from aiohttp.typedefs import Handler
 from aiohttp.web_urldispatcher import AbstractResource, ResourceRoute, SystemRoute
 from yarl import URL
 
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.cli_bridges.claude_transcript import WATCH_REPLACED
 from agent_comms.cli_bridges.inbox_watch import InboxWatch, OpenWatch, WatchRoute, WatchTickets
 from agent_comms.cli_bridges.open_viewer import OpenObservation, OpenViewer
@@ -655,7 +656,7 @@ class Connector(ConnectorService, McpServer):
     )
     git_children: GitChildren = field(default_factory=GitChildren, init=False, repr=False, compare=False)
 
-    watch_tasks: set[asyncio.Task[None]] = field(
+    watch_tasks: set[UnitTask] = field(
         default_factory=set, init=False, repr=False, compare=False,
     )
     open_viewers: list[OpenViewer] = field(

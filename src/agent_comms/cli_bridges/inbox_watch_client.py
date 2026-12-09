@@ -37,6 +37,7 @@ from aiohttp import (
 from aiohttp.helpers import get_env_proxy_for_url
 from yarl import URL
 
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.cli_bridges.antigravity_live import AntigravitySessionSupervisor
 from agent_comms.cli_bridges.antigravity_transcript import (
     AntigravityTranscript,
@@ -248,7 +249,7 @@ class AntigravityFollowedTranscript(LocalFileTranscriptRoute, RecentAntigravityW
                     journal.record_task_output(path.stem, text)
 
     async def sent(self, socket: ClientWebSocketResponse) -> None:
-        tasks: list[asyncio.Task[None]] = []
+        tasks: list[UnitTask] = []
         if self.supervisor.active:
             tasks.append(asyncio.create_task(self.supervisor.run(socket)))
         if CloudAntigravityJournal.for_journal_path(self.source) is not None:

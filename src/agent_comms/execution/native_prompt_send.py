@@ -19,6 +19,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager, ExitStack
 from typing import TYPE_CHECKING
 
+from agent_comms.nominal.async_types import UnitFuture
 from agent_comms.cli_bridges.fd_readiness import ready
 from agent_comms.coordination.errors import CoordinationError
 from agent_comms.errors import RelationViolationError
@@ -172,7 +173,7 @@ async def send_fenced_prompt(
         os.close(fd)
         raise PromptSendNotWritten("Native stdin must be nonblocking; no prompt sent")
     loop = asyncio.get_running_loop()
-    done: asyncio.Future[None] = loop.create_future()
+    done: UnitFuture = loop.create_future()
     cancelled = threading.Event()
     write_timeout = min(timeout, _MAX_SEND_SECONDS)
 

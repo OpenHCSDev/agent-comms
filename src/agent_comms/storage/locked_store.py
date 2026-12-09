@@ -1426,7 +1426,7 @@ class RegistryFile(RollbackRetained, PublishedSQLiteFile, GoalWakeFile):
         registry = RegistryStore(source)
         with registry.guarded_read():
             # The rows copy as a SQLite backup, which carries their WAL.
-            copied = frozenset(path for path in registry.cut_paths if path.exists())
+            copied = frozenset(path for path in registry.written if path.exists())
             target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             if source in copied:
                 cls.copy_file(source, target)

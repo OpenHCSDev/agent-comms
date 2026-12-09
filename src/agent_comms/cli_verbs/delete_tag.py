@@ -6,7 +6,7 @@ from typing import Annotated, Self
 
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.cli_support.exact_tag import ExactTagCliCommand
-from agent_comms.cli_verbs.cli_command import MultipleTargets, TargetActionCommand
+from agent_comms.cli_verbs.cli_command import MultiTargetActionCommand
 from agent_comms.messaging.tag_edits import (
     KeepThreadsTagDisposition,
     TagChangeResult,
@@ -16,7 +16,7 @@ from agent_comms.nominal.field_codec import Argument, TargetBound
 
 
 @dataclass(frozen=True, kw_only=True)
-class DeleteTagCliCommand(MultipleTargets, ExactTagCliCommand, TargetActionCommand[TagChangeResult],
+class DeleteTagCliCommand(ExactTagCliCommand, MultiTargetActionCommand[TagChangeResult],
                           declared_name="delete-tag"):
     help = "Remove tag, archive tagged threads, or delete tagged threads"
     menu_label = "Delete tag"

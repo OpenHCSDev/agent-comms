@@ -593,6 +593,13 @@ class MultipleTargets:
         pass
 
 
+@dataclass(frozen=True, kw_only=True)
+class MultiTargetActionCommand[Result: TargetEditResult | Channel = TargetEditResult | Channel](
+    MultipleTargets, TargetActionCommand[Result], declared_name=None,
+):
+    """A target action command accepting a multi-target selection batch."""
+
+
 class PinMenuLabel(MultipleTargets):
     """Shared short verb-first label for channel and thread pin actions: Pin or Unpin."""
 

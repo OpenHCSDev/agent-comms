@@ -569,6 +569,37 @@ class RequiredRuleCheckPolicy(RuleCheckPolicy):
         return f"Before any other action, answer every rule in the audit at {audit}."
 
 
+class DealDeliveryAction[Said](ABC):
+    """What a deal policy invokes when it chooses to deal, or returns when keeping current state."""
+
+    @abstractmethod
+    def deliver_deal(self) -> Said: ...
+
+    @abstractmethod
+    def kept_deal(self) -> Said: ...
+
+
+class TupleDealDeliveryAction(DealDeliveryAction[tuple[str, ...]]):
+    """A hook deal delivery action whose kept-state answer is no injected messages."""
+
+    def kept_deal(self) -> tuple[str, ...]:
+        return ()
+
+
+@dataclass(frozen=True, slots=True)
+class _ReplaceDealAction(DealDeliveryAction[None]):
+    rule_deal: RuleDeal
+    dealt: type[DealtSources]
+    due: AuditDue
+    trigger: DealTrigger
+
+    def deliver_deal(self) -> None:
+        self.rule_deal.replace_deal(self.dealt, self.due, self.trigger)
+
+    def kept_deal(self) -> None:
+        return None
+
+
 class DealMode(DeclaredFamily, affix="DealMode"):
     """Session gate policy, retained with the deal and shared by every backend."""
 
@@ -581,18 +612,18 @@ class DealMode(DeclaredFamily, affix="DealMode"):
         return Open()
 
     @classmethod
-    def startup[Said](cls, action: Callable[[], Said], kept: Said) -> Said:
+    def run_startup[Said](cls, action: DealDeliveryAction[Said]) -> Said:
         """Off mode never deals automatically at startup."""
-        return kept
+        return action.kept_deal()
 
     @classmethod
-    def compaction[Said](cls, action: Callable[[], Said], kept: Said) -> Said:
+    def run_compaction[Said](cls, action: DealDeliveryAction[Said]) -> Said:
         """Lost-context reading is independent of periodic refreshes."""
-        return kept
+        return action.kept_deal()
 
     @classmethod
-    def refresh[Said](cls, action: Callable[[], Said], kept: Said) -> Said:
-        return kept
+    def run_refresh[Said](cls, action: DealDeliveryAction[Said]) -> Said:
+        return action.kept_deal()
 
 
 class OffDealMode(DealMode):
@@ -607,8 +638,8 @@ class StartupDealMode(DealMode):
     """Enforce first-start and explicit deals, but never interrupt for automatic redeals."""
 
     @classmethod
-    def startup[Said](cls, action: Callable[[], Said], kept: Said) -> Said:
-        return action()
+    def run_startup[Said](cls, action: DealDeliveryAction[Said]) -> Said:
+        return action.deliver_deal()
 
     @classmethod
     def answer(cls, deal: RuleDeal, record: DealRecord, opened: OpenedReads) -> ToolGateState:
@@ -620,16 +651,16 @@ class CompactionDealMode(StartupDealMode):
     """Read on startup and after lost context, never at mid-session thresholds."""
 
     @classmethod
-    def compaction[Said](cls, action: Callable[[], Said], kept: Said) -> Said:
-        return action()
+    def run_compaction[Said](cls, action: DealDeliveryAction[Said]) -> Said:
+        return action.deliver_deal()
 
 
 class FullDealMode(CompactionDealMode):
     """Enforce the gate and redeal on compaction and context thresholds."""
 
     @classmethod
-    def refresh[Said](cls, action: Callable[[], Said], kept: Said) -> Said:
-        return action()
+    def run_refresh[Said](cls, action: DealDeliveryAction[Said]) -> Said:
+        return action.deliver_deal()
 
 
 class DealTrigger(DeclaredFamily, affix="Deal"):
@@ -637,9 +668,9 @@ class DealTrigger(DeclaredFamily, affix="Deal"):
     memory of compacting, so a deal that does not say why looks unprovoked: claude-code called
     real compactions a gate bug at least four times (rules/spine.md)."""
 
-    def deliver[Said](self, mode: type[DealMode], action: Callable[[], Said], kept: Said) -> Said:
+    def deliver[Said](self, mode: type[DealMode], action: DealDeliveryAction[Said]) -> Said:
         """First starts and explicit requests are not automatic interruptions."""
-        return action()
+        return action.deliver_deal()
 
     @abstractmethod
     def reason(self) -> str:
@@ -654,8 +685,8 @@ class DealTrigger(DeclaredFamily, affix="Deal"):
 class StartedDeal(DealTrigger):
     """A first start: nothing read before is in front of the session."""
 
-    def deliver[Said](self, mode: type[DealMode], action: Callable[[], Said], kept: Said) -> Said:
-        return mode.startup(action, kept)
+    def deliver[Said](self, mode: type[DealMode], action: DealDeliveryAction[Said]) -> Said:
+        return mode.run_startup(action)
 
     def reason(self) -> str:
         return "Dealt because this session just started: nothing you read before is in front of you."
@@ -664,8 +695,8 @@ class StartedDeal(DealTrigger):
 class CompactionDeal(DealTrigger):
     """A compaction replaced the context with a summary; a member says when."""
 
-    def deliver[Said](self, mode: type[DealMode], action: Callable[[], Said], kept: Said) -> Said:
-        return mode.compaction(action, kept)
+    def deliver[Said](self, mode: type[DealMode], action: DealDeliveryAction[Said]) -> Said:
+        return mode.run_compaction(action)
 
     @abstractmethod
     def moment(self) -> str:
@@ -723,8 +754,8 @@ class PrimedDeal(DealTrigger):
 class RefreshDeal(DealTrigger):
     """A declared share of the context window filled before any compaction."""
 
-    def deliver[Said](self, mode: type[DealMode], action: Callable[[], Said], kept: Said) -> Said:
-        return mode.refresh(action, kept)
+    def deliver[Said](self, mode: type[DealMode], action: DealDeliveryAction[Said]) -> Said:
+        return mode.run_refresh(action)
 
     used: int
     """The percent of the context window used when the refresh came due."""
@@ -818,10 +849,10 @@ class DealRecord(RuleGateSettings, DealPromptRecord):
         ))))
         return kept
 
-    def resume[Said](self, deal: Callable[[], Said], kept: Said) -> Said:
+    def resume_deal[Said](self, action: DealDeliveryAction[Said]) -> Said:
         """A resume keeps the context it had, and the deal it still answers: its reads and
         audit stay."""
-        return kept
+        return action.kept_deal()
 
     def answer(self, deal: RuleDeal, opened: OpenedReads) -> ToolGateState:
         """The first requirement still owed holds the gate; with none owed it is open."""
@@ -873,9 +904,9 @@ class UndealtRecord(DealRecord, UndealtRuleDeal):
         """Nothing was dealt, so nothing comes back."""
         return ()
 
-    def resume[Said](self, deal: Callable[[], Said], kept: Said) -> Said:
+    def resume_deal[Said](self, action: DealDeliveryAction[Said]) -> Said:
         """A session never dealt is dealt at its first start, whatever started it."""
-        return deal()
+        return action.deliver_deal()
 
     @property
     def paths(self) -> tuple[Path, ...]:
@@ -1253,7 +1284,7 @@ class RuleDeal(State, DealtCalls):
 
     def deal(self, dealt: type[DealtSources], due: AuditDue, trigger: DealTrigger) -> None:
         with self.write_guard(self.record):
-            trigger.deliver(self.current().mode, lambda: self.replace_deal(dealt, due, trigger), None)
+            trigger.deliver(self.current().mode, _ReplaceDealAction(self, dealt, due, trigger))
 
     def replace_deal(self, dealt: type[DealtSources], due: AuditDue,
                      trigger: DealTrigger) -> None:

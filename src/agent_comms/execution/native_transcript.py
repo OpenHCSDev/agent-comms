@@ -20,6 +20,7 @@ from sqlite3 import Connection
 from agent_comms.coordination.errors import TranscriptChanged
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.agent_backend import ServedRuntimeLocation
 from agent_comms.execution.native_entries import (
     MessageEntry,
     NativeEntry,
@@ -342,6 +343,12 @@ class NativeTranscriptLocation:
 
     def native_cut(self, key: str) -> SessionCut:
         return NativeTranscript(Path(key)).cut()
+
+
+class ServedNativeTranscriptLocation(
+    NativeTranscriptLocation, ServedRuntimeLocation, declared_name=None
+):
+    """A served runtime location backed by a native Pi transcript store."""
 
 
 class DraftPublication:

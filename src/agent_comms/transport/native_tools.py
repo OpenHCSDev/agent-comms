@@ -47,6 +47,7 @@ from agent_comms.transport.tool_declaration import (
     ReadAction,
     ReplacementEdit,
     SearchAction,
+    ToolAction,
     ToolDeclaration,
     one_line,
 )
@@ -181,7 +182,7 @@ class McpToolCall(NamedArgumentsCall, declared_name=None):
 
 
 @dataclass(frozen=True, kw_only=True)
-class PathTool:
+class PathTool(ToolAction):
     path: str
 
     def reads(self) -> str:

@@ -1,6 +1,7 @@
 """Shared durable coordination errors, independent of record store_files."""
 
 import sqlite3
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from copyreg import __newobj__
@@ -90,12 +91,18 @@ class ResponseNotDispatched(CoordinationError):
     """A frozen response has no durable permission for its first append."""
 
 
+class DeferredRetry(ABC):
+    """A reader whose deferred read may schedule one bounded retry on contention."""
+
+    @abstractmethod
+    def arm_retry(self) -> None: ...
+
+
 class DeferredRead(ObserverRefusal):  # noqa: N818 - capability, not an outcome
     """A read refused only for now, for currentness or contention; retrying may answer it."""
 
-    def retried[T](self, unchanged: T, retry: Callable[[], T]) -> T:
+    def on_deferred(self, target: DeferredRetry) -> None:
         """A currentness deferral waited for nothing, so its reader is not re-run on its own."""
-        return unchanged
 
 
 class ContendedRead(DeferredRead):  # noqa: N818 - capability, not an outcome
@@ -103,8 +110,8 @@ class ContendedRead(DeferredRead):  # noqa: N818 - capability, not an outcome
     can answer once that writer finishes, so retrying it is one bounded read, never a spin;
     a currentness deferral (StaleRevision) carries no such wait and is not one."""
 
-    def retried[T](self, unchanged: T, retry: Callable[[], T]) -> T:
-        return retry()
+    def on_deferred(self, target: DeferredRetry) -> None:
+        target.arm_retry()
 
 
 class ReportedDeferredRead(ReportedError, DeferredRead):  # noqa: N818 - reported capability

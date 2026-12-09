@@ -627,7 +627,7 @@ class NotificationAssignment(NotificationSource):
         privacy: RegistryPrivacy,
         root: Path | None = None,
     ) -> NoReturn:
-        raise ValueError(f"Channel notification status unavailable: {store.failure_reason}")
+        raise ValueError(f"Channel notification status unavailable: {store.declared_name}")
 
     def recipient(self) -> FrozenRecipient:
         return FrozenRecipient(self.assignment.recipient_lookup, self.assignment.recipient)
@@ -711,7 +711,7 @@ class NotificationAssignmentBatch:
         _privacy: RegistryPrivacy,
         _root: Path,
     ) -> NoReturn:
-        raise ValueError(f"Channel notification status unavailable: {store.failure_reason}")
+        raise ValueError(f"Channel notification status unavailable: {store.declared_name}")
 
     def detached(self, source: AssignmentSource) -> NotificationAssignmentBatch:
         """Add every non-coordinator evidence family through one exact union read."""
@@ -790,7 +790,7 @@ class NotificationEvidenceRevisionRead:
         store: InvalidStore,
         _schema_source: RegistryPrivacy | RegistryStore,
     ) -> NoReturn:
-        raise ValueError(f"Notification evidence unavailable: {store.failure_reason}")
+        raise ValueError(f"Notification evidence unavailable: {store.declared_name}")
 
 
 @dataclass(frozen=True)

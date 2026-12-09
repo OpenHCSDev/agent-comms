@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NoReturn, Self
 
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.child_outcome import ChildOutcome
 from agent_comms.execution.child_process import AttachedChild
@@ -91,7 +92,7 @@ class InputForwarder(ABC):
 
     @property
     @abstractmethod
-    def tasks(self) -> tuple[asyncio.Task[None], ...]: ...
+    def tasks(self) -> tuple[UnitTask, ...]: ...
 
     @abstractmethod
     def start(self, operation: Callable[[], Coroutine[None, None, None]]) -> InputForwarder: ...
@@ -105,7 +106,7 @@ class InputForwarder(ABC):
 
 class NoInputForwarder(InputForwarder):
     @property
-    def tasks(self) -> tuple[asyncio.Task[None], ...]:
+    def tasks(self) -> tuple[UnitTask, ...]:
         return ()
 
     def start(self, operation: Callable[[], Coroutine[None, None, None]]) -> InputForwarder:
@@ -120,10 +121,10 @@ class NoInputForwarder(InputForwarder):
 
 @dataclass(frozen=True)
 class RunningInputForwarder(InputForwarder):
-    task: asyncio.Task[None]
+    task: UnitTask
 
     @property
-    def tasks(self) -> tuple[asyncio.Task[None], ...]:
+    def tasks(self) -> tuple[UnitTask, ...]:
         return (self.task,)
 
     def start(self, operation: Callable[[], Coroutine[None, None, None]]) -> InputForwarder:

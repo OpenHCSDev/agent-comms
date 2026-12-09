@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from acp.schema import SessionNotification
 
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.acp_extension import decode_updates
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import Refused
@@ -89,9 +90,9 @@ class RuntimeProxy(RuntimeConnection):
         self.session_id = session_id
         self.agent = agent
         self.writer: asyncio.StreamWriter | None = None
-        self.task: asyncio.Task[None] | None = None
+        self.task: UnitTask | None = None
         self._controller_token: str | NoControllerToken = NoControllerToken()
-        self._question_tasks: dict[str, asyncio.Task[None]] = {}
+        self._question_tasks: dict[str, UnitTask] = {}
 
     @property
     def controller_token(self) -> str | NoControllerToken:

@@ -223,7 +223,7 @@ async def test_teammate_state_family_uses_real_records(
         (state,) = (state for state in states if state.unit.name == teammate)
         assert isinstance(state, member)
         assert state.unit == comms.registry.require(teammate).incarnation
-        assert state.default_action and state.unit.name in state.line()
+        assert state.action and state.unit.name in state.line()
         assert not any(
             isinstance(state, sibling)
             for sibling in TeammateState.worst_first()

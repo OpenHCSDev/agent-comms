@@ -22,6 +22,7 @@ from typing import ClassVar, Self, cast, final, get_type_hints
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
+from agent_comms.nominal.async_types import UnitFuture, UnitTask
 from agent_comms.acp_extension import (
     GoalSnapshotReply,
     TranscriptDraftUpdate,
@@ -1306,7 +1307,6 @@ class ViewerEnd(EncodedConnection):
     receives = ServiceResult
 
 
-type _ReceiveTask = asyncio.Task[None]
 
 
 class ObservationProcess(AbstractAsyncContextManager, MroDispatch):
@@ -1351,7 +1351,7 @@ class ObservationProcess(AbstractAsyncContextManager, MroDispatch):
         self._reader.push_async_callback(self.stop_receiving, receiving)
 
     def receive_ended(
-        self, failed: Callable[[Exception], None], receiving: _ReceiveTask,
+        self, failed: Callable[[Exception], None], receiving: UnitTask,
     ) -> None:
         if not receiving.cancelled():
             self.dispatch_sync(receiving.exception(), failed)
@@ -1369,7 +1369,7 @@ class ObservationProcess(AbstractAsyncContextManager, MroDispatch):
         ObserverReadFailed(error).settle(self)
         raise error
 
-    async def stop_receiving(self, receiving: _ReceiveTask) -> None:
+    async def stop_receiving(self, receiving: UnitTask) -> None:
         receiving.cancel()
         await asyncio.gather(receiving, return_exceptions=True)
 
@@ -1476,7 +1476,7 @@ class ObservationProcess(AbstractAsyncContextManager, MroDispatch):
         """Wait until one packet can be received by the worker."""
         loop = asyncio.get_running_loop()
         descriptor = self.connection.fileno()
-        ready: asyncio.Future[None] = loop.create_future()
+        ready: UnitFuture = loop.create_future()
 
         def available() -> None:
             loop.remove_reader(descriptor)
@@ -1521,7 +1521,7 @@ class ObservationProcess(AbstractAsyncContextManager, MroDispatch):
             failed(error)
 
     @cached_property
-    def closing(self) -> _ReceiveTask:
+    def closing(self) -> UnitTask:
         return asyncio.create_task(self.retire())
 
     async def retire(self) -> None:

@@ -324,10 +324,6 @@ class TeammateState(UndatedStandingRule, FamilyScan, ObservedTeammate, declared_
     def attention(cls) -> bool:
         return False
 
-    @property
-    def default_action(self) -> str:
-        return self.action
-
     def subjects(self) -> tuple[HeartbeatSubject, ...]:
         return (TeammateSubject(self.unit),)
 
@@ -335,7 +331,7 @@ class TeammateState(UndatedStandingRule, FamilyScan, ObservedTeammate, declared_
         return " ".join(self.orders)
 
     def line(self) -> str:
-        return f"{self.unit.name} {self.detail()}. {self.question} -> {self.default_action}"
+        return f"{self.unit.name} {self.detail()}. {self.question} -> {self.action}"
 
 
 class ConditionalState(TeammateState, declared_name=None):

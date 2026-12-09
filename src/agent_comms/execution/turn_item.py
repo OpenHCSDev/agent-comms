@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import re
 from abc import abstractmethod
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import (
     TYPE_CHECKING,
@@ -41,7 +43,8 @@ class SourceTurn(SubclassUnion, affix="SourceTurn"):
     """A source-named turn, never a guess from the newest transcript row."""
 
     def external_answers(
-        self, capture: NativeCapture, transcript: ExternalTranscript, route: NamedTarget,
+        self, open_capture: Callable[[], AbstractContextManager[NativeCapture]],
+        transcript: ExternalTranscript, route: NamedTarget,
     ) -> tuple[MessageReference, ...]:
         """An absent source opens neither the registry nor the external transcript."""
         return ()
@@ -66,9 +69,10 @@ class NamedSourceTurn(RecordMember, SourceTurn):
         return self.id
 
     def external_answers(
-        self, capture: NativeCapture, transcript: ExternalTranscript, route: NamedTarget,
+        self, open_capture: Callable[[], AbstractContextManager[NativeCapture]],
+        transcript: ExternalTranscript, route: NamedTarget,
     ) -> tuple[MessageReference, ...]:
-        with capture as boundary, boundary.reading() as source:
+        with open_capture() as boundary, boundary.reading() as source:
             return source.answering(transcript.opening_for(self.id), route, boundary.registry)
 
 

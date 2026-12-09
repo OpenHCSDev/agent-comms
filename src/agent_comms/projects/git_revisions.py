@@ -148,7 +148,3 @@ class GitHistoryRevision(GitSourceRevision):
     def same_heads(self, other: Self) -> bool:
         # An attached worktree's reported commit moves with its branch ref.
         return self.ref_sources == other.ref_sources and self.head_sources == other.head_sources
-
-    def graph_revision(self, checkout: Checkout) -> GitGraphRevision:
-        """Select the exact captured files a lazy graph command can still consult."""
-        return self.graph
