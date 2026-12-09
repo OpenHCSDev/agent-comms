@@ -60,8 +60,12 @@ class OrphansHolds:
         pass
 
 
+class _GoalDisplay(GoalDisplay["GoalDeclaration", "Goal"]):
+    """Shared display specialization for goal declarations and unavailable snapshots."""
+
+
 @dataclass(frozen=True)
-class GoalUnavailable(GoalDisplay["GoalDeclaration", "Goal"]):
+class GoalUnavailable(_GoalDisplay):
     last_confirmed: GoalDeclaration
 
     @property
@@ -410,7 +414,7 @@ class GoalPeerChange:
 
 
 class GoalDeclaration(
-    GoalDisplay["GoalDeclaration", "Goal"], SubclassUnion,
+    _GoalDisplay, SubclassUnion,
     RegistrationInheritance["GoalDeclaration"], GoalObservation,
 ):
     """The recorded goal state, including a thread with no goal."""

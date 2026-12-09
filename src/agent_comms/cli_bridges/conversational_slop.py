@@ -335,6 +335,10 @@ class HallucinatedSectionVerifier(SlopVerifier):
     PAPER4_TOP: ClassVar[frozenset[str]] = frozenset(
         {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"},
     )
+    PAPER_TOP_SECTIONS: ClassVar[dict[str, frozenset[str]]] = {
+        "1": PAPER1_TOP,
+        "4": PAPER4_TOP,
+    }
 
     PATTERN: ClassVar[re.Pattern] = re.compile(
         r"\b(?P<paper>[Pp]aper\s*(?P<pnum>[14]))?\s*§\s*(?P<section>\d+(?:\.\d+)?)",
@@ -348,9 +352,7 @@ class HallucinatedSectionVerifier(SlopVerifier):
             top = section.split(".")[0]
             # Default to paper1 when no paper is named (team rules' implicit default).
             paper = match.group("pnum") or "1"
-            if paper == "1" and top not in cls.PAPER1_TOP:
-                hits.append(match.group(0))
-            elif paper == "4" and top not in cls.PAPER4_TOP:
+            if top not in cls.PAPER_TOP_SECTIONS[paper]:
                 hits.append(match.group(0))
         if hits:
             return VerifierResult.fail(f"section citations outside paper range: {hits}")

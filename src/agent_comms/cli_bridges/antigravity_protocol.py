@@ -13,7 +13,12 @@ from pydantic import Field, JsonValue
 
 from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
 from agent_comms.cli_bridges.claude_session_state import ClaudeToolDraft, TimedWords
-from agent_comms.cli_bridges.cli_protocol import HistoryBoundaryRecord, HistoryRecord, TaggedWire
+from agent_comms.cli_bridges.cli_protocol import (
+    CompactionAwareWire,
+    HistoryBoundaryRecord,
+    HistoryRecord,
+    TaggedWire,
+)
 from agent_comms.cli_bridges.runtime_updates import (
     ActiveItem,
     AllTurnsEnded,
@@ -144,7 +149,7 @@ class AntigravitySession:
         return (RuntimeInfoObserved(observation),)
 
 
-class AntigravityRecord(TaggedWire, HistoryRecord, affix=""):
+class AntigravityRecord(TaggedWire, CompactionAwareWire, HistoryRecord, affix=""):
     """One line of Antigravity's `transcript.jsonl`."""
 
     step_index: int = 0
@@ -166,10 +171,6 @@ class AntigravityRecord(TaggedWire, HistoryRecord, affix=""):
 
     def updates(self, session: AntigravitySession) -> tuple[RuntimeUpdate, ...]:
         del session
-        return ()
-
-    def compacted_at(self) -> tuple[tuple[int, str], ...]:
-        """Step index and timestamp when this record marks a compaction boundary."""
         return ()
 
     def subagent_disk_finished(self) -> bool | None:

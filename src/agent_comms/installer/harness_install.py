@@ -488,6 +488,9 @@ class TmuxStartedHarness(InstalledHarness):
             subprocess.run((*cls.tmux, "kill-session", "-t", cls.target(thread)), check=True)
 
 
+_AUTH_LOGIN_ARGUMENTS: tuple[str, ...] = ("auth", "login")
+
+
 @dataclass(frozen=True)
 class ClaudeCodeHarness(ClaudeCodeModelListing, TmuxStartedHarness, ConnectorClientHarness):
     """Claude Code reads the bus through a Monitor on `agent-comms-claude-bridge watch`;
@@ -498,7 +501,7 @@ class ClaudeCodeHarness(ClaudeCodeModelListing, TmuxStartedHarness, ConnectorCli
     bus_threads: ClassVar[tuple[str, ...]] = ("claude-code",)
     title: ClassVar[str] = "Claude Code"
     settings: ClassVar[type[CliModelSettings]] = ClaudeCodeModelSettings
-    login_arguments: ClassVar[tuple[str, ...]] = ("auth", "login")
+    login_arguments: ClassVar[tuple[str, ...]] = _AUTH_LOGIN_ARGUMENTS
 
     @classmethod
     def launch(cls, thread: str, model: str) -> tuple[str, ...]:
@@ -665,7 +668,7 @@ class OpenCodeHarness(AcpModelListing, TmuxStartedHarness, declared_name="openco
     skills_dir: ClassVar[str] = ".config/opencode/skills"
     title: ClassVar[str] = "OpenCode"
     settings: ClassVar[type[CliModelSettings]] = OpenCodeModelSettings
-    login_arguments: ClassVar[tuple[str, ...]] = ("auth", "login")
+    login_arguments: ClassVar[tuple[str, ...]] = _AUTH_LOGIN_ARGUMENTS
 
     @classmethod
     def launch(cls, thread: str, model: str) -> tuple[str, ...]:

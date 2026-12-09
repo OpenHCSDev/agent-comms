@@ -385,7 +385,16 @@ class Column(FieldDirective):
 
     @property
     def generated_sql(self) -> str:
-        return "" if self.writable else f" GENERATED ALWAYS AS ({self.generated}) STORED"
+        return "" if self.generated is None else f" GENERATED ALWAYS AS ({self.generated}) STORED"
+
+    def require_generated(self) -> None:
+        if self.generated is None:
+            raise TypeError("A generated column declares its SQL expression")
+
+    def select_sql(self, table: type[TypedTable], field_name: str) -> str:
+        if self.generated is not None:
+            return table._sql(self.generated)
+        return table._column_list((field_name,))
 
 
 class FrozenColumn(Column):
@@ -410,8 +419,7 @@ class Generated:
     column: Column
 
     def __post_init__(self) -> None:
-        if self.column.writable:
-            raise TypeError("A generated column declares its SQL expression")
+        self.column.require_generated()
 
     def __get__(self, instance: object, owner: type) -> NoReturn:
         raise AttributeError("SQLite computes this column for queries; no record carries it")
@@ -705,8 +713,7 @@ class TypedRow(SqlProjection):
     @classmethod
     def _select_list(cls, table: type[TypedTable]) -> str:
         return ", ".join(
-            (table._sql(item.column.generated) if not item.column.writable
-             else table._column_list((item.name,))) + f" AS {_identifier(item.wire_name)}"
+            f"{item.column.select_sql(table, item.name)} AS {_identifier(item.wire_name)}"
             for item in cls._fields)
 
     @classmethod

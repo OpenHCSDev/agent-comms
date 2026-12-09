@@ -78,13 +78,6 @@ class WireClass(ClientImport):
 class CrossesRuntimes:
     """A declaration sent to an outgoing runtime registers its own source contract."""
 
-    _members: ClassVar[list[type[CrossesRuntimes]]] = []
-
-    def __init_subclass__(cls, **options: object) -> None:
-        super().__init_subclass__(**options)
-        if not inspect.isabstract(cls):
-            CrossesRuntimes._members.append(cls)
-
     @classmethod
     def outgoing_wire(cls) -> tuple[type[CrossesRuntimes], ...]:
         return (cls,)
@@ -97,9 +90,28 @@ class CrossesRuntimes:
         )
 
     @classmethod
+    def _concrete_subclasses(cls) -> tuple[type[CrossesRuntimes], ...]:
+        found: list[type[CrossesRuntimes]] = []
+        seen: set[type[CrossesRuntimes]] = set()
+        pending = list(cls.__subclasses__())
+        while pending:
+            member = pending.pop(0)
+            if member in seen:
+                continue
+            seen.add(member)
+            if not inspect.isabstract(member):
+                found.append(member)
+            pending.extend(member.__subclasses__())
+        return tuple(found)
+
+    @classmethod
     def declarations(cls) -> tuple[WireClass, ...]:
         cls._discover()
-        return tuple(WireClass.of(wire) for member in cls._members for wire in member.outgoing_wire())
+        return tuple(
+            WireClass.of(wire)
+            for member in cls._concrete_subclasses()
+            for wire in member.outgoing_wire()
+        )
 
     @classmethod
     def drift_sources(cls, sources: Mapping[str, str]) -> tuple[str, ...]:

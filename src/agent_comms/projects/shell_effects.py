@@ -289,12 +289,15 @@ class ForbidsCommands(ShellProgram):
         return super().effects(args, cwd) + selected
 
 
+_HELP_FLAGS: frozenset[str] = frozenset({'--help', '-h'})
+
+
 class AllocatesOnCommands(ShellProgram):
     prefixes: ClassVar[tuple[tuple[str, ...], ...]] = ((),)
 
     def effects(self, args: list[str], cwd: Path) -> tuple[StorageEffect, ...]:
         selected = (AllocateStorageEffect(),) if (
-            {'--help', '-h'}.isdisjoint(args) and self.matches(args, self.prefixes)
+            _HELP_FLAGS.isdisjoint(args) and self.matches(args, self.prefixes)
         ) else ()
         return super().effects(args, cwd) + selected
 
@@ -307,7 +310,7 @@ class MeasuredCommands(ShellProgram):
 
     @classmethod
     def measured(cls, args: list[str], names: frozenset[str]) -> tuple[StorageEffect, ...]:
-        if not {'--help', '-h'}.isdisjoint(args):
+        if not _HELP_FLAGS.isdisjoint(args):
             return ()
         return (cls.effect(),) if any(
             cls.matches((name, *args), cls.commands) for name in names

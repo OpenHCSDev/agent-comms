@@ -103,8 +103,7 @@ class PiHelper(DeclaredFamily, affix="Helper"):
             env=environment,
             runtime=request.launch_runtime,
         )
-        if not outcome.outcome.successful:
-            raise cls.failure(request, outcome)
+        outcome.outcome.require_success(lambda: cls.failure(request, outcome))
         if len(outcome.stdout) > cls.output_bound:
             raise PiHelperError(
                 f"{cls.declared_name} wrote {len(outcome.stdout)} bytes; bound is {cls.output_bound}"

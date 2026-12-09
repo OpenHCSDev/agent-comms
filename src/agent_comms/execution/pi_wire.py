@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import TYPE_CHECKING, Annotated, ClassVar, Literal, Self
+from typing import TYPE_CHECKING, Annotated, ClassVar, Literal, Never, Self
 
 from pydantic import JsonValue
 
@@ -48,6 +48,32 @@ if TYPE_CHECKING:
     from agent_comms.execution.pi_events import Response
     from agent_comms.execution.provider_records import PiContent
     from agent_comms.execution.turn_phase import TurnPhase
+
+
+class EvidenceBearingPiPayload:
+    """Pi payloads that may preserve tracked evidence and unread-reply state; defaults are inert."""
+
+    def preserve_evidence(self, raw: Mapping[str, object]) -> Self:
+        return self
+
+    @property
+    def unread_reply(self) -> bool:
+        return False
+
+
+class FinalReplyPiPayload:
+    """Pi payloads that may carry a final assistant reply; most do not."""
+
+    @property
+    def final_reply(self) -> bool:
+        return False
+
+
+class StorageRefusalPiPayload:
+    """Pi payloads that may carry storage refusal tool details; most carry none."""
+
+    def storage_refusals(self) -> tuple[Never, ...]:
+        return ()
 
 
 class PiPayload(ExternalField):

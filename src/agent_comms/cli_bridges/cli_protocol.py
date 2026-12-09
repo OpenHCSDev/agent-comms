@@ -31,16 +31,62 @@ from agent_comms.storage.maintenance_barrier import MaintenanceHeldError
 from agent_comms.storage.recorded_time import UnrecordedTimeError
 
 
-class HistoryRecord(ABC):
+class CompactionAwareWire:
+    """Wire records that may mark a compaction boundary; most records mark none."""
+
+    def compacted_at(self) -> tuple[Never, ...]:
+        return ()
+
+
+class DeliveryAwareWire:
+    """Wire records that may carry bus message delivery evidence; most carry none."""
+
+    def delivered(self) -> tuple[Never, ...]:
+        return ()
+
+
+class TurnEndingWire:
+    """Wire records that may end a turn; most records do not."""
+
+    def ends_turn(self) -> bool:
+        return False
+
+
+class RequestTextWire:
+    """Wire records that may carry a prompt request text; most carry none."""
+
+    def request(self) -> str:
+        """The prompt this record carries, read without the session around it."""
+        return ''
+
+
+class SubagentProgressWire:
+    """Wire content blocks that may decide a subagent's progress; most decide nothing."""
+
+    def subagent_progress(self, record: object) -> tuple[Never, ...]:
+        return ()
+
+
+class SessionUpdateWire:
+    """Wire records that may emit session-level runtime updates; most emit none."""
+
+    def updates(self, session: object) -> tuple[Never, ...]:
+        return ()
+
+
+class RecordUpdateWire:
+    """Wire blocks or payloads that may emit record-scoped runtime updates; most emit none."""
+
+    def updates(self, record: object, session: object) -> tuple[Never, ...]:
+        return ()
+
+
+class HistoryRecord(RequestTextWire, ABC):
     """One stored line of a harness session, as JsonLines reads it."""
 
     def begins_history(self) -> bool:
         """Whether the harness replaced everything before this record (compaction)."""
         return False
-
-    def request(self) -> str:
-        """The prompt this record carries, read without the session around it."""
-        return ''
 
     def owner_words(self) -> tuple[str, ...]:
         """What the person typed in this record; most records carry none."""

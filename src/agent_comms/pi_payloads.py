@@ -40,6 +40,8 @@ from agent_comms.execution.pi_vocabulary import (
     UnreportedStopReason,
 )
 from agent_comms.execution.pi_wire import (
+    EvidenceBearingPiPayload,
+    FinalReplyPiPayload,
     McpCallPolicy,
     McpServerState,
     Opaque,
@@ -51,6 +53,7 @@ from agent_comms.execution.pi_wire import (
     PiReported,
     PiUsage,
     ReportedInputId,
+    StorageRefusalPiPayload,
     TaggedPayload,
     UnknownPayload,
 )
@@ -88,6 +91,7 @@ from agent_comms.execution.turn_item import CompactionChargeId, ProviderResponse
 from agent_comms.execution.turn_phase import FailedPhase, TurnPhase
 from agent_comms.messaging.routing import Routing
 from agent_comms.messaging.send_result import CorrectionResult, CorrectionUnreported
+from agent_comms.transcript.transcript_events import SpokenTextWire
 from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     ExternalNull,
@@ -452,7 +456,17 @@ class MeasuredTokens:
 
 
 @dataclass(frozen=True)
-class PiMessage(WithheldAnnotations, ExternalNull, OpenPayload, MeasuredTokens, affix="Message"):
+class PiMessage(
+    WithheldAnnotations,
+    ExternalNull,
+    OpenPayload,
+    EvidenceBearingPiPayload,
+    FinalReplyPiPayload,
+    SpokenTextWire,
+    StorageRefusalPiPayload,
+    MeasuredTokens,
+    affix="Message",
+):
     @property
     def parts(self) -> tuple[PiContent, ...]:
         return self.content.message_parts
@@ -468,26 +482,12 @@ class PiMessage(WithheldAnnotations, ExternalNull, OpenPayload, MeasuredTokens, 
     def committed_outputs(self) -> tuple[NativeOutputScope, ...]:
         return ()
 
-    def storage_refusals(self) -> tuple[tuple[str, StorageDenialToolDetails], ...]:
-        return ()
-
-    def said(self) -> tuple[str, ...]:
-        """What the model said to its reader in this message; most messages carry none."""
-        return ()
-
-    @property
-    def unread_reply(self) -> bool:
-        return False
-
     def transcript_events(self, context, timestamp: float):
         return []
 
     wire_tag = "role"
     part_separator: ClassVar[str] = ""
 
-    @property
-    def final_reply(self) -> bool:
-        return False
     content: ReportedText | ReportedParts | PiOmitted = PiOmitted()
     usage: Annotated[PiField[PiUsage], WireNullDefault()] = UnreportedUsage()
     input_id: Annotated[PiField[ReportedInputId | PiOmitted], WireName("inputId")] = PiOmitted()
@@ -528,9 +528,6 @@ class PiMessage(WithheldAnnotations, ExternalNull, OpenPayload, MeasuredTokens, 
 
     def is_user_message(self) -> bool:
         return False
-
-    def preserve_evidence(self, raw: Mapping[str, object]) -> Self:
-        return self
 
     @property
     def text(self) -> str:
@@ -1233,7 +1230,9 @@ class NativeEditDetails(PiPayload):
 
 
 @dataclass(frozen=True)
-class NativeToolDetails(ExternalNull, TaggedPayload, DeclaredFamily, affix="ToolDetails"):
+class NativeToolDetails(
+    ExternalNull, TaggedPayload, StorageRefusalPiPayload, DeclaredFamily, affix="ToolDetails",
+):
     """Decode the original owned result once; other extension details stay opaque."""
     wire_tag = "agentCommsKind"
 
@@ -1257,9 +1256,6 @@ class NativeToolDetails(ExternalNull, TaggedPayload, DeclaredFamily, affix="Tool
 
     def published_goal(self, permission: TurnGoalPermission) -> None:
         pass
-
-    def storage_refusals(self) -> tuple[StorageDenialToolDetails, ...]:
-        return ()
 
 
 @dataclass(frozen=True)

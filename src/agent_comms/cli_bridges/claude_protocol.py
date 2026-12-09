@@ -26,16 +26,22 @@ from agent_comms.cli_bridges.claude_session_state import (
     StartedTask,
     SubagentNotice,
     SubagentProgress,
-    TextContent,
+    ClaudeTextContent,
     TimedRecord,
     TimedWords,
 )
 from agent_comms.cli_bridges.claude_system_events import SystemEvent
 from agent_comms.cli_bridges.cli_protocol import (
+    CompactionAwareWire,
     Declared,
+    DeliveryAwareWire,
     HistoryRecord,
     OpenWire,
+    RecordUpdateWire,
+    SessionUpdateWire,
+    SubagentProgressWire,
     TaggedWire,
+    TurnEndingWire,
     WireHeader,
 )
 from agent_comms.cli_bridges.runtime_updates import (
@@ -62,7 +68,7 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.registry.thread_identity import OfferedTools, ToolName
 from agent_comms.registry.thread_text import ThreadText
-from agent_comms.transcript.transcript_events import UserTranscript
+from agent_comms.transcript.transcript_events import SpokenTextWire, UserTranscript
 
 
 class SubagentStop(SubagentNotice):
@@ -108,30 +114,21 @@ class PromptedSubagent(OwedProgress):
         return f"it was prompted {(now - self.at) / 60:.0f} min ago and has made no tool call since"
 
 
-class ClaudeRecord(TaggedWire, HistoryRecord, affix=""):
+class ClaudeRecord(
+    TaggedWire,
+    CompactionAwareWire,
+    DeliveryAwareWire,
+    TurnEndingWire,
+    SpokenTextWire,
+    SessionUpdateWire,
+    HistoryRecord,
+    affix="",
+):
     cwd: str = ''
     version: str | None = None
 
-    def updates(self, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
-        return ()
-
-    def compacted_at(self) -> tuple[float, ...]:
-        """When this record says the context compacted: nothing, unless it is the boundary."""
-        return ()
-
-    def ends_turn(self) -> bool:
-        return False
-
     def opening_position(self, following: int) -> int:
         return following
-
-    def delivered(self) -> tuple[MessageReference, ...]:
-        """The bus messages this record put in front of the model; most records carry none."""
-        return ()
-
-    def said(self) -> tuple[str, ...]:
-        """What the model said to its reader in this record; most records carry none."""
-        return ()
 
     def subagent_progress(self) -> tuple[SubagentProgress, ...]:
         """Where this record says its agent stands; metadata and notices say nothing."""
@@ -210,7 +207,7 @@ class ResultPart(TaggedWire, affix=""):
     def result_text(self) -> str: ...
 
 
-class ResultText(TextContent, ResultPart, declared_name='text'):
+class ResultText(ClaudeTextContent, ResultPart, declared_name='text'):
     pass
 
 
@@ -374,10 +371,7 @@ class Originated(WireModel):
         return self.origin.parent_words(text) if (text := self.prompt_text()) else ()
 
 
-class UserBlock(TaggedWire, affix=""):
-
-    def ends_turn(self) -> bool:
-        return False
+class UserBlock(TaggedWire, TurnEndingWire, SubagentProgressWire, affix=""):
 
     def tally(self, ledger: SessionLedger) -> None:
         """A prompt's words are not the session's."""
@@ -388,12 +382,8 @@ class UserBlock(TaggedWire, affix=""):
     def prompt_text(self) -> str:
         return ''
 
-    def subagent_progress(self, record: TimedRecord) -> tuple[SubagentProgress, ...]:
-        """A tool result or an image decides nothing: the call before it does."""
-        return ()
 
-
-class UserText(UserBlock, TextContent, declared_name='text'):
+class UserText(UserBlock, ClaudeTextContent, declared_name='text'):
 
     def prompt_text(self) -> str:
         return self.text
@@ -424,7 +414,7 @@ class ContentBlocks(WireModel):
         return [{'type': 'text', 'text': value}] if isinstance(value, str) else value
 
 
-class TaskEnvelope(WireModel, ABC):
+class TaskEnvelope(DeliveryAwareWire, WireModel, ABC):
     @classmethod
     def from_text(cls, text: str) -> TaskEnvelope:
         if not text.startswith('<task-notification>'):
@@ -446,10 +436,6 @@ class TaskEnvelope(WireModel, ABC):
 
     def updates(self, record: TimedRecord, source_turn: SourceTurn) -> tuple[RuntimeUpdate, ...]:
         """What this notification shows live; only a watch's event shows anything."""
-        return ()
-
-    def delivered(self) -> tuple[MessageReference, ...]:
-        """The bus messages this notification put in front of the model."""
         return ()
 
     def notices(self, at: float) -> tuple[SubagentNotice, ...]:
@@ -592,19 +578,17 @@ class ClaudeUserHeader(WireHeader):
         return self.origin.user_record_type(self)
 
 
-class UserRecord(
+class UserEnvelopeRecord(
     ConversationClaudeRecord,
     Originated,
     PromptRecord,
-    declared_name='user',
+    declared_name=None,
 ):
+    """Shared user-envelope wire shape for normal prompts and Claude compact summaries."""
+
     message: UserMessage
     tool_use_result: StartedTask = Field(default_factory=NoTaskStarted, alias='toolUseResult')
     """Claude Code's own record of a tool's result, decoded once at the wire boundary."""
-
-    @classmethod
-    def refine_tag(cls, value: Mapping[str, object]) -> str:
-        return ClaudeUserHeader.model_validate(value).record_type().tag()
 
     @field_validator('tool_use_result', mode='before')
     @classmethod
@@ -625,6 +609,15 @@ class UserRecord(
     def subagent_notices(self) -> tuple[SubagentNotice, ...]:
         return self.notices_at(self.timestamp)
 
+    def prompt_text(self) -> str:
+        return self.message.text()
+
+
+class UserRecord(UserEnvelopeRecord, declared_name='user'):
+    @classmethod
+    def refine_tag(cls, value: Mapping[str, object]) -> str:
+        return ClaudeUserHeader.model_validate(value).record_type().tag()
+
     def parent_inputs(self) -> tuple[TimedWords, ...]:
         return tuple(TimedWords(text, self.timestamp) for text in self.parent_words())
 
@@ -634,22 +627,12 @@ class UserRecord(
     def request(self) -> str:
         return self.origin.request(self.message.text())
 
-    def prompt_text(self) -> str:
-        return self.message.text()
 
-
-class CompactSummary(UserRecord, declared_name='compact-summary'):
+class CompactSummary(UserEnvelopeRecord, declared_name='compact-summary'):
     """Claude's summary of the conversation before its latest compaction."""
 
     def opened_updates(self, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
         return (TurnStarted(), Summarized(self.message.text()))
-
-    def request(self) -> str:
-        return ''
-
-    def parent_inputs(self) -> tuple[TimedWords, ...]:
-        """A summary of the conversation, written by Claude Code, is no one's message."""
-        return ()
 
 
 class TaskRecord(ClaudeRecord, TimedRecord, declared_name=None):
@@ -718,17 +701,10 @@ class DataFlowRecords(MetadataRecord, declared_name="data-flow-records"):
     """The harness's own record of which tools moved data; no model input or turn boundary."""
 
 
-class AttachmentPayload(OpenWire, affix=""):
-
-    @abstractmethod
-    def updates(self, record: TimedRecord, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]: ...
+class AttachmentPayload(OpenWire, DeliveryAwareWire, RecordUpdateWire, affix=""):
 
     def owner_words(self) -> tuple[str, ...]:
         """What the person typed in this attachment; only a queued prompt carries any."""
-        return ()
-
-    def delivered(self) -> tuple[MessageReference, ...]:
-        """The bus messages this attachment carried; only a queued prompt carries any."""
         return ()
 
     def notices_at(self, at: float) -> tuple[SubagentNotice, ...]:
@@ -758,9 +734,7 @@ class QueuedCommand(Originated, AttachmentPayload, declared_name='queued_command
 
 
 class ForeignAttachment(AttachmentPayload, declared_name='foreign'):
-
-    def updates(self, record: TimedRecord, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
-        return ()
+    """An attachment tag this build does not model."""
 
 
 class Attachment(ClaudeRecord, TimedRecord, declared_name='attachment'):

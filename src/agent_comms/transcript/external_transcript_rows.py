@@ -223,6 +223,9 @@ class ExternalTranscriptRows(StoreRows):
     """The tables of ExternalTranscript; each row declares itself one."""
 
 
+_THREAD_SEQ_COLUMNS: tuple[str, ...] = ("thread", "seq")
+
+
 @dataclass(frozen=True)
 class ExternalTurn(ExternalTranscriptRows, TypedTable):
     """One external turn's opening deliveries, retained after its completion."""
@@ -232,7 +235,7 @@ class ExternalTurn(ExternalTranscriptRows, TypedTable):
     turn_id: NativeTurnId
     replies: ReplyWindow
     unique = (("thread", "turn_id"),)
-    indexes = (Index(("thread", "seq")), Index(("thread", "replies")))
+    indexes = (Index(_THREAD_SEQ_COLUMNS), Index(("thread", "replies")))
 
     @classmethod
     def opened(cls, connection: Connection, thread: ThreadLookup, turn_id: NativeTurnId) -> ExternalTurn:
@@ -268,7 +271,7 @@ class ExternalTurnInput(ExternalTranscriptRows, TypedTable):
 class ExternalItemRow(ExternalTranscriptRows, ExternalPageRow, TypedTable):
     """A stable item position; older pages prepend without moving saved cursors."""
 
-    unique = (("thread", "seq"),)
+    unique = (_THREAD_SEQ_COLUMNS,)
     indexes = (Index(("thread", "turn_id", "seq")),)
 
     def events_in(self, connection) -> tuple[TranscriptEvent, ...]:

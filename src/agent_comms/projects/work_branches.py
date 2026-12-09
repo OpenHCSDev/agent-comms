@@ -515,12 +515,14 @@ query($owner: String!, $name: String!, $after: String) {
             "rev-list", "--no-merges", head, *(f"^{base}" for base in excluded), "--",
         ).splitlines())
 
+    _PATCH_ID_COMMAND: ClassVar[tuple[str, ...]] = ('patch-id', '--stable')
+
     def prepare_whole_patch_ids(self, base: str, head: str) -> frozenset[str]:
         """One stable fingerprint of the entire immutable diff, including multi-commit squash."""
         output = Repo.acquire_pipeline(self.checkout,
             ('diff', '--full-index', '--no-color', '--no-renames', '--no-ext-diff',
              '--no-textconv', base, head),
-            ('patch-id', '--stable'), timeout=self.timeout, input='')
+            self._PATCH_ID_COMMAND, timeout=self.timeout, input='')
         return frozenset(line.split()[0] for line in output.splitlines())
 
     def prepare_patch_ids(self, commits: tuple[str, ...]) -> dict[str, frozenset[str]]:
@@ -530,7 +532,7 @@ query($owner: String!, $name: String!, $after: String) {
             fingerprints = Repo.acquire_pipeline(self.checkout,
                 ('diff-tree', '--stdin', '--root', '-r', '-p', '--full-index', '--no-color',
                  '--no-renames', '--no-ext-diff', '--no-textconv'),
-                ('patch-id', '--stable'), timeout=self.timeout,
+                self._PATCH_ID_COMMAND, timeout=self.timeout,
                 input=''.join(f'{commit}\n' for commit in commits))
             for line in fingerprints.splitlines():
                 patch, commit = line.split()

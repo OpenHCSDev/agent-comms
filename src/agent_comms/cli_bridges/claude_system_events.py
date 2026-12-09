@@ -7,7 +7,14 @@ import logging
 from pydantic import Field
 
 from agent_comms.cli_bridges.claude_session_state import ClaudeSession, TimedRecord
-from agent_comms.cli_bridges.cli_protocol import BeginsHistory, TaggedWire, WireHeader
+from agent_comms.cli_bridges.cli_protocol import (
+    BeginsHistory,
+    CompactionAwareWire,
+    SessionUpdateWire,
+    TaggedWire,
+    TurnEndingWire,
+    WireHeader,
+)
 from agent_comms.cli_bridges.runtime_updates import AllTurnsEnded, RuntimeUpdate
 from agent_comms.transcript.transcript_events import NoticeTranscript
 
@@ -16,7 +23,9 @@ class SubtypeHeader(WireHeader):
     type: str = Field(alias='subtype')
 
 
-class SystemEvent(TaggedWire, affix=""):
+class SystemEvent(
+    TaggedWire, CompactionAwareWire, TurnEndingWire, SessionUpdateWire, affix="",
+):
     header = SubtypeHeader
 
     @classmethod
@@ -26,17 +35,8 @@ class SystemEvent(TaggedWire, affix=""):
         logging.info('Claude Code wrote system subtype %r, which this build does not model', tag)
         return UnmodelledSystemEvent.tag()
 
-    def ends_turn(self) -> bool:
-        return False
-
-    def updates(self, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
-        return ()
-
     def begins_history(self) -> bool:
         return False
-
-    def compacted_at(self) -> tuple[float, ...]:
-        return ()
 
 
 class BridgeStatus(SystemEvent, declared_name='bridge_status'):

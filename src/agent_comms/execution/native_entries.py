@@ -38,6 +38,8 @@ from agent_comms.execution.native_session_reopen import (
 )
 from agent_comms.execution.pi_vocabulary import PendingStopReason, ThinkingLevel
 from agent_comms.execution.pi_wire import (
+    EvidenceBearingPiPayload,
+    FinalReplyPiPayload,
     Opaque,
     PiField,
     PiOmitted,
@@ -105,7 +107,7 @@ class NoEntryId(NullMember):
 
 
 @dataclass(frozen=True, kw_only=True)
-class RecordedEntry(TranscriptEventsEntry, PiPayload):
+class RecordedEntry(TranscriptEventsEntry, FinalReplyPiPayload, PiPayload):
     """Shared source identity and projection; each journal declares its own clock."""
 
     id: str | NoEntryId = NoEntryId()
@@ -116,10 +118,6 @@ class RecordedEntry(TranscriptEventsEntry, PiPayload):
     def assistant_message(self) -> bool:
         return False
     messages: ClassVar[tuple[PiMessage, ...]] = ()
-
-    @property
-    def final_reply(self) -> bool:
-        return False
 
     @property
     def annotation_id(self) -> FreshNativeId | NoEntryId:
@@ -171,7 +169,7 @@ class RecordedEntry(TranscriptEventsEntry, PiPayload):
 
 
 @dataclass(frozen=True, kw_only=True)
-class NativeEntry(TaggedPayload, RecordedEntry, DeclaredFamily, affix="Entry"):
+class NativeEntry(TaggedPayload, EvidenceBearingPiPayload, RecordedEntry, DeclaredFamily, affix="Entry"):
     wire_tag = "type"
     id: FreshNativeId | NoEntryId = NoEntryId()
     parent_id: Annotated[FreshNativeId | RootEntry, WireName("parentId")] = RootEntry()
@@ -180,9 +178,6 @@ class NativeEntry(TaggedPayload, RecordedEntry, DeclaredFamily, affix="Entry"):
     @property
     def original_id(self) -> str:
         return str(self.id.require_present())
-
-    def routing_in(self, routes: _SessionRoutes) -> Routing:
-        return self.id.routing_in(routes)
 
     def events(self, context: TranscriptProjection) -> list[TranscriptEvent]:
         """Every part of a native record shares its original journal clock."""
@@ -223,10 +218,6 @@ class NativeEntry(TaggedPayload, RecordedEntry, DeclaredFamily, affix="Entry"):
         """Strict tracked-input boundary, separate from tolerant display decoding."""
         return cls.from_wire(raw).preserve_evidence(raw)
 
-    def preserve_evidence(self, raw: dict) -> NativeEntry:
-        """Non-message members have no tracked message content to corroborate."""
-        return self
-
     @classmethod
     def input_evidence(cls, raw: dict) -> tuple[NativeEntry, ...]:
         """Non-input entries do not contribute a tracked input proof."""
@@ -247,10 +238,6 @@ class NativeEntry(TaggedPayload, RecordedEntry, DeclaredFamily, affix="Entry"):
     @property
     def input_id(self) -> ReportedInputId | PiOmitted:
         return PiOmitted()
-
-    @property
-    def unread_reply(self) -> bool:
-        return False
 
 
 @dataclass
@@ -634,10 +621,6 @@ class NativeEvidenceScope(ExitStack):
 class SessionEntry(NativeEntry):
     id: PiSessionId
 
-    def routing_in(self, routes: _SessionRoutes) -> Routing:
-        """A session header is not an entry and holds no turn annotation."""
-        return NoTurnRouting()
-
     @property
     def child_parent(self) -> object:
         return FieldCodec.encode(self.parent_id)
@@ -668,7 +651,15 @@ class SessionEntry(NativeEntry):
 
 
 @dataclass(frozen=True, kw_only=True)
-class MessageEntry(TrackedInputEntry, NativeEntry):
+class RoutedNativeEntry(NativeEntry, declared_name=None):
+    """A native journal entry whose entry id carries turn-routing annotations."""
+
+    def routing_in(self, routes: _SessionRoutes) -> Routing:
+        return self.id.routing_in(routes)
+
+
+@dataclass(frozen=True, kw_only=True)
+class MessageEntry(TrackedInputEntry, RoutedNativeEntry):
     def preserve_evidence(self, raw: dict) -> MessageEntry:
         message = raw[FieldCodec.record_key(type(self), "message")]
         # Opaque display roles must not hide a tracked ID from proof readers.
@@ -748,7 +739,7 @@ class MessageEntry(TrackedInputEntry, NativeEntry):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CompactionEntry(NativeEntry):
+class CompactionEntry(RoutedNativeEntry):
     """Pi's compaction entry: the summary that replaced the history before firstKeptEntryId."""
 
     summary: str = ""
@@ -772,7 +763,7 @@ class StoredEntry(RecordedEntry):
         ))
 
 
-class CustomEntry(NativeEntry):
+class CustomEntry(RoutedNativeEntry):
     """External custom records select their declared payload once at ingress."""
 
     @classmethod
@@ -793,12 +784,12 @@ class ImportedMetadataEntry(CustomEntry):
 
 
 @dataclass(frozen=True, kw_only=True)
-class UnknownEntry(Opaque, NativeEntry):
+class UnknownEntry(Opaque, RoutedNativeEntry):
     pass
 
 
 @dataclass(frozen=True, kw_only=True)
-class ModelChangeEntry(NativeEntry):
+class ModelChangeEntry(RoutedNativeEntry):
     provider: str
     model_id: Annotated[str, WireName("modelId")]
 
@@ -809,7 +800,7 @@ class ModelChangeEntry(NativeEntry):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ThinkingLevelChangeEntry(NativeEntry):
+class ThinkingLevelChangeEntry(RoutedNativeEntry):
     thinking_level: Annotated[type[ThinkingLevel], WireName("thinkingLevel")]
 
 

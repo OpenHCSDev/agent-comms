@@ -36,7 +36,7 @@ from pydantic import Field, InstanceOf, PlainSerializer, PlainValidator, model_v
 
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.cli_bridges.cli_arguments import CliArguments
-from agent_comms.cli_bridges.cli_protocol import CoreError, TaggedWire
+from agent_comms.cli_bridges.cli_protocol import CoreError, DeliveryAwareWire, TaggedWire
 from agent_comms.cli_bridges.delivery_route import (
     DeliveryRoute,
     HarnessDeliveryRecords,
@@ -1254,15 +1254,11 @@ class DirectDeliveryBridge(TranscriptBridge[BridgeOptions]):
 """A message reference on our wire lines, in the one spelling FieldCodec gives it."""
 
 
-class MonitorFrame(TaggedWire, affix=""):
+class MonitorFrame(TaggedWire, DeliveryAwareWire, affix=""):
     """Our line protocol inside the harness's task-notification envelope."""
     async def confirm(
         self, bridge: TranscriptConfirmsDelivery, record: ObservedMonitor,
     ) -> tuple[MessageReference, ...]:
-        return ()
-
-    def delivered(self) -> tuple[MessageReference, ...]:
-        """The bus messages this frame put in front of the model; only a message carries one."""
         return ()
 
     def continued(
