@@ -246,7 +246,7 @@ class RegistryPresence[StatusMap: Mapping[str, ThreadStatus]](
 
     def receiving(self, name: str) -> bool:
         """Whether a message sent now is read now; an unregistered name reads nothing."""
-        return name in self.threads and self.status(name).is_receiving()
+        return name in self.threads and bool(self.status(name).receiving_items(name))
 
     def stopped(self, names: Iterable[str]) -> frozenset[str]:
         """The registered threads among ``names`` that read nothing sent now; a channel or an
@@ -614,8 +614,8 @@ class RegistryDocument(RegistryPresence[MutableMapping[str, ThreadStatus]]):
                 earlier_raw, decoded = earlier
                 if not isinstance(raw, dict):
                     raise MalformedRecord("registry document must be an object")
-                plans = tuple(plan for plan in FieldCodec.field_plans(cls)
-                              if plan.declared.init and plan.records)
+                plans = tuple(plan for plan in FieldCodec.recorded_field_plans(cls)
+                              if plan.declared.init)
                 defaults = {plan.key: FieldCodec.encode(plan.default()) for plan in plans}
                 narrowed = {**raw, **{
                     plan.key: ThreadSlice.of(plan).wire_changes(

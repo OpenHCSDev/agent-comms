@@ -154,8 +154,7 @@ class TargetCommand(
         # still requires its original current binding. Resolve aliases through
         # the acquired namespace rather than reserving a special actor spelling.
         available_targets = tuple(item for item in selected if item.available(snapshot))
-        catalog = (comms.channels.catalog.read()
-                   if channel.requires_catalog() or any(item.needs_channel_state for item in selected) else NoCatalog())
+        catalog = channel.read_catalog(comms.channels, selected, NoCatalog)
         resolved_targets = tuple((name, name.resolve(snapshot, comms.bus.require_channel)) for name in available_targets)
         grouped: dict[type[TargetCommand], dict[TargetCommand, None]] = {}
         for member in target.command_members(cls):
@@ -244,8 +243,7 @@ class TargetCommand(
             channel.require_unbound()
             channel = NoChannel()
         snapshot = comms.registry.snapshot()
-        catalog = (comms.channels.catalog.read()
-                   if channel.requires_catalog() or any(item.needs_channel_state for item in target.targets) else NoCatalog())
+        catalog = channel.read_catalog(comms.channels, target.targets, NoCatalog)
         return target.run(cls, comms, arguments, authority=authority, confirmed=confirmed, channel=channel,
                              project=project,
                              snapshot=snapshot, catalog=catalog)
@@ -520,8 +518,7 @@ class TargetBatch(TaggedRecordMember, TargetSelection):
         for (bound_command, (position, name, context)), command in zip(planned.items(), edited, strict=True):
             try:
                 current = comms.registry.snapshot()
-                current_catalog = (comms.channels.catalog.read()
-                                   if context.requires_catalog() or name.needs_channel_state else NoCatalog())
+                current_catalog = context.read_catalog(comms.channels, (name,), NoCatalog)
                 if bound_command not in type(bound_command).bindings(
                         name.resolve(current, comms.bus.require_channel), comms, context,
                         project=project, snapshot=current, catalog=current_catalog):

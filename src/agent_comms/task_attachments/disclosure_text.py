@@ -338,7 +338,7 @@ class RecordText(StructuredText):
     @cached_property
     def fields(self) -> tuple[FieldPlan, ...]:
         """Identity-only summaries never remove original detail children."""
-        return tuple(plan for plan in FieldCodec.field_plans(type(self.value)) if plan.records)
+        return FieldCodec.recorded_field_plans(type(self.value))
 
     @cached_property
     def _field_values(self) -> dict[str, DisclosureText]:

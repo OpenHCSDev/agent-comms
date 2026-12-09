@@ -172,8 +172,10 @@ def observe_target(
         msg = delivered.message
         if msg.seq > latest_bus_seq:
             latest_bus_seq = msg.seq
-        if msg.type.is_conversation_message():
-            sent_messages.append((msg.seq, msg.target, msg.body[:120].replace("\n", " ")))
+        sent_messages.extend(
+            (active.seq, active.target, active.body[:120].replace("\n", " "))
+            for active in msg.type.conversation_items(msg)
+        )
 
     observed_activity = snapshot.observed_activity(comms.views.agents, (target.name,))
     activity = observed_activity.activity.get(target.name)

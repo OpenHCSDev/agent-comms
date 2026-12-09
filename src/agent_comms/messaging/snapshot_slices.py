@@ -67,8 +67,8 @@ class ThreadSlice[Value](ABC):
     @classmethod
     def required[Document: type](cls, document: Document) -> Document:
         """Refuse, at class definition, a document field without a slice kind."""
-        for plan in FieldCodec.field_plans(document):
-            if plan.declared.init and plan.records:
+        for plan in FieldCodec.recorded_field_plans(document):
+            if plan.declared.init:
                 cls.of(plan)
         return document
 

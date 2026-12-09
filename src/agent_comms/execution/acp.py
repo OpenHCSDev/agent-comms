@@ -279,7 +279,9 @@ class DrainPass(AcceptsDeliveries):
     def run(self, store: Coordination) -> DrainFound:
         snapshot = self.comms.registry.snapshot()
         owner = snapshot.require(self.thread_name)
-        if self.wakes_disabled or snapshot.status(self.thread_name).is_stopped():
+        if self.wakes_disabled:
+            return HeldDrain()
+        for _ in snapshot.status(self.thread_name).stopped_items(owner):
             return HeldDrain()
         if not owner.process_identity.runs_here():
             raise IdentityConflict("private N/K ACP recipient is not this process owner")
@@ -516,17 +518,17 @@ class CommsAgent(SessionEffects, InputEffects, TurnEffects):
                 {"reason": "Send images to an agent thread, not as a coordination relay."}
             )
         turn_source = await self.turns.active_backend_turn(session_id)
-        if (turn_source.turn.is_open()
-                and not text.lstrip().startswith((*NamedTarget.sigils(), RELAY_PREFIX))):
-            return await self.inputs.accept_followup(
-                turn_source.session_id,
-                owner=turn_source.owner,
-                presentation_session_id=session_id,
-                text=text,
-                display_text=display_text,
-                request=command,
-                images=images,
-            )
+        for _ in turn_source.turn.open_turns():
+            if not text.lstrip().startswith((*NamedTarget.sigils(), RELAY_PREFIX)):
+                return await self.inputs.accept_followup(
+                    turn_source.session_id,
+                    owner=turn_source.owner,
+                    presentation_session_id=session_id,
+                    text=text,
+                    display_text=display_text,
+                    request=command,
+                    images=images,
+                )
         execution_session_id = turn_source.session_id
         self.inputs.ensure_live_drain(execution_session_id)
         async with self.inputs.state(execution_session_id).turn_lock:

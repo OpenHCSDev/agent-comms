@@ -755,8 +755,10 @@ class FieldPlan(ViewColumn):
     declared: Field
     _annotation: object
     directives: ClassVar[tuple[type[ValueDirective], ...]] = ()
-    records: ClassVar[bool] = True
     _plans: ClassVar[list[type[FieldPlan]]] = []
+
+    def recorded(self) -> tuple[FieldPlan, ...]:
+        return (self,)
 
     def __init_subclass__(cls):
         super().__init_subclass__()
@@ -983,7 +985,9 @@ class TransientFieldPlan(DeclaredFieldPlan):
     """A process-local field never enters a record or compiles a wire decoder."""
 
     directives = (WireTransient,)
-    records = False
+
+    def recorded(self) -> tuple[FieldPlan, ...]:
+        return ()
 
 
 class NullDefaultFieldPlan(DeclaredFieldPlan):
@@ -3554,7 +3558,12 @@ class FieldCodec(MroDispatch, Sealed):
             cls._field_plan(item, hints[item.name])(declared=item, _annotation=hints[item.name])
             for item in fields(record)
         )
-        declared = tuple(plan for plan in declarations if plan.declared.init and plan.records)
+        declared = tuple(
+            recorded
+            for plan in declarations
+            for recorded in plan.recorded()
+            if recorded.declared.init
+        )
         if any(not isinstance(plan.key, str) or not plan.key for plan in declared):
             raise TypeError("Wire field names must be nonempty strings.")
         entries = tuple(
@@ -3592,11 +3601,16 @@ class FieldCodec(MroDispatch, Sealed):
         return selected.pop()
 
     @classmethod
+    def recorded_field_plans(cls, record: type) -> tuple[FieldPlan, ...]:
+        """Declared field plans that belong to the stored/wire record."""
+        return tuple(recorded for plan in cls.field_plans(record) for recorded in plan.recorded())
+
+    @classmethod
     def view_columns(cls, declaration: type, view: type[ViewExclusion]) -> tuple[ViewColumn, ...]:
         """One column source for native tables and plain-text views."""
         return (
-            *(plan for plan in cls.field_plans(declaration)
-              if plan.records and not plan.excluded_in(view)),
+            *(plan for plan in cls.recorded_field_plans(declaration)
+              if not plan.excluded_in(view)),
             *cls.projections(declaration, view).values(),
         )
 

@@ -27,7 +27,9 @@ class ChannelActivityCliCommand(NamedCliCommand, TargetActionCommand[Channel],
 
     @classmethod
     def channel_bindings(cls, comms: CliBus, resolved: ResolvedChannel, *, project: Checkout, snapshot: RegistrySnapshot, catalog: CatalogAccess) -> tuple[Self, ...]:
-        return (cls(name=resolved.channel.name, enabled=not resolved.channel.any_mode),) if resolved.channel.exact else ()
+        return resolved.channel.exact_bindings(
+            cls(name=resolved.channel.name, enabled=not resolved.channel.any_mode),
+        )
 
     def apply(self, ctx: CliBus) -> Channel:
         return ctx.channels.set_channel_any_mode(self.name, self.enabled)

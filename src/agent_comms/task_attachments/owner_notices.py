@@ -116,7 +116,16 @@ class ShadowWakeNotice(OwnerNotice, declared_name="shadow_wake"):
     trigger: str = ""
     skill_redealt: bool = False
 
-    allows_automatic_reply: ClassVar[bool] = False
+    def automatic_reply_items(self) -> tuple[TaskAttachment, ...]:
+        return ()
+
+    def format_reply_route(self, route) -> str:
+        del route
+        return ""
+
+    def automatic_reply_targets(self, message) -> tuple[str, ...]:
+        del message
+        return ()
 
     def category(self, spoken: type[MessageCategory]) -> type[MessageCategory]:
         del spoken

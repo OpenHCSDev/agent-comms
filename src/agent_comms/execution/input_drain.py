@@ -1095,11 +1095,11 @@ class InputObservation(BusSessionsRuntime, ABC):
 class DrainTurn(ABC):
     """The drained turn owns its inbox lifetime and captured original together."""
 
-    def is_open(self) -> bool:
-        return False
+    def open_turns(self) -> tuple[AwaitingDrainTurn, ...]:
+        return ()
 
-    def has_source(self) -> bool:
-        return False
+    def started_turns(self) -> tuple[StartedDrainTurn, ...]:
+        return ()
     @property
     def keys(self) -> tuple[str, ...]:
         return ()
@@ -1154,8 +1154,8 @@ class NoDrainTurn(UnstartedDrainTurn):
 class AwaitingDrainTurn(UnstartedDrainTurn):
     inbox: TurnInbox
 
-    def is_open(self) -> bool:
-        return True
+    def open_turns(self) -> tuple[AwaitingDrainTurn, ...]:
+        return (self,)
 
     def opened(self) -> DrainTurn:
         return self
@@ -1182,8 +1182,8 @@ class AwaitingDrainTurn(UnstartedDrainTurn):
 class StartedDrainTurn(AwaitingDrainTurn):
     source: OriginalTurnInput
 
-    def has_source(self) -> bool:
-        return True
+    def started_turns(self) -> tuple[StartedDrainTurn, ...]:
+        return (self,)
 
     @property
     def keys(self) -> tuple[str, ...]:
@@ -1292,7 +1292,7 @@ class DrainedSession(SessionTaskOwner, InputEventState):
         self.observation_ready.clear()
 
     def turn_open(self) -> bool:
-        return self.turn.is_open()
+        return bool(self.turn.open_turns())
 
     def observing(self) -> bool:
         return self.observer.busy
@@ -1551,15 +1551,17 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
         """Derive delivery notices from existing owner queues; never create new authority."""
         entry = (await self._own_entry(session_id)).entry
         owner = entry.thread
-        if not owner.process_identity.runs_here() or not entry.status.is_running():
+        if not owner.process_identity.runs_here():
             return UNOBSERVED_DELIVERY_SCOPE
-        keys = set(self.input_keys(session_id))
-        keys.update(
-            key
-            for turn in self.state(session_id).pending_turns
-            for key in turn.origin.bus_keys(owner)
-        )
-        return OwnerQueueInputDeliveryScope(frozenset(keys))
+        for _ in entry.status.running_items(owner):
+            keys = set(self.input_keys(session_id))
+            keys.update(
+                key
+                for turn in self.state(session_id).pending_turns
+                for key in turn.origin.bus_keys(owner)
+            )
+            return OwnerQueueInputDeliveryScope(frozenset(keys))
+        return UNOBSERVED_DELIVERY_SCOPE
 
     async def drain_inbox(self, session_id: AcpSessionId) -> None:
         """Hand this session's undelivered messages to a turn. What it did reaches the
@@ -1645,33 +1647,31 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
         return tuple(
             message
             for message in waking
-            if not document.lookup(message.bus_key(owner)).is_stored()
+            for _ in document.lookup(message.bus_key(owner)).unstored_items()
         )
 
     async def _steer_direct_inbox(self, session_id: AcpSessionId, thread: Thread) -> None:
         turn = (await self.effects.turns.active_backend_turn(session_id)).turn
-        if not turn.has_source():
-            return
+        for _ in turn.started_turns():
+            def capture_pending() -> tuple[tuple[Thread, tuple[Message, ...]], ...]:
+                if self.comms.owners.maintenance.read().turn_pending:
+                    return ()
+                snapshot = self.comms.registry.snapshot()
+                owner = snapshot.require(thread.name)
+                for _ in snapshot.status(owner.name).stopped_items(owner):
+                    return ()
+                inbox = self.comms.bus.untaken_at(
+                    owner.name, snapshot, after=TakenInputStart())
+                messages = tuple(sorted(inbox.page.messages, key=lambda item: item.seq))
+                if not messages:
+                    return ()
+                waking = self._partition_direct_inbox(owner, messages, inbox.displayed, snapshot.aliases)
+                if not waking:
+                    return ()
+                return ((owner, waking),)
 
-        def capture_pending() -> tuple[tuple[Thread, tuple[Message, ...]], ...]:
-            if self.comms.owners.maintenance.read().turn_pending:
-                return ()
-            snapshot = self.comms.registry.snapshot()
-            owner = snapshot.require(thread.name)
-            if snapshot.status(owner.name).is_stopped():
-                return ()
-            inbox = self.comms.bus.untaken_at(
-                owner.name, snapshot, after=TakenInputStart())
-            messages = tuple(sorted(inbox.page.messages, key=lambda item: item.seq))
-            if not messages:
-                return ()
-            waking = self._partition_direct_inbox(owner, messages, inbox.displayed, snapshot.aliases)
-            if not waking:
-                return ()
-            return ((owner, waking),)
-
-        for owner, waking in await Coordination.run_worker(capture_pending):
-            await DirectDeliveredInput.deliver_direct(self, session_id, owner, waking)
+            for owner, waking in await Coordination.run_worker(capture_pending):
+                await DirectDeliveredInput.deliver_direct(self, session_id, owner, waking)
 
     async def drain_direct_inbox(self, session_id: AcpSessionId, thread: Thread) -> None:
         root_id = self.comms.owners.require_private_launch().wire_root_id
@@ -1693,7 +1693,7 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
                 return ()
             snapshot = self.comms.registry.snapshot()
             owner = snapshot.require(thread.name)
-            if snapshot.status(owner.name).is_stopped():
+            for _ in snapshot.status(owner.name).stopped_items(owner):
                 return ()
             inbox = self.comms.bus.untaken_at(
                 owner.name, snapshot, after=TakenInputStart())
@@ -1827,31 +1827,30 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
         session_id, inbox = following.session_id, following.inbox
         state = self.state(session_id)
         turn = state.retire_turn(inbox)
-        if not turn.is_open():
-            return
-        self.sessions.config.settings_in_use.pop(session_id, None)
-        while not inbox.empty():
-            inbox.get_nowait()
-        try:
-            await turn.finish_original(self)
-        finally:
+        for retired in turn.open_turns():
+            self.sessions.config.settings_in_use.pop(session_id, None)
+            while not inbox.empty():
+                inbox.get_nowait()
             try:
-                await following.pass_on_unread()
+                await retired.finish_original(self)
             finally:
-                # Retire only after the old lease ended and live, unwritten
-                # acceptances had their handoff. UNKNOWN rows never grant it.
-                state.following = {}
-                remaining, state.queued = state.queued, {}
-                for item in remaining.values():
-                    await item.not_started(self)
-                if remaining:
-                    state.restored.update(
-                        {
-                            key: restored
-                            for key, item in remaining.items()
-                            for restored in item.restore_after_turn()
-                        }
-                    )
-        await self.emit_input_delivery_changed(session_id)
+                try:
+                    await following.pass_on_unread()
+                finally:
+                    # Retire only after the old lease ended and live, unwritten
+                    # acceptances had their handoff. UNKNOWN rows never grant it.
+                    state.following = {}
+                    remaining, state.queued = state.queued, {}
+                    for item in remaining.values():
+                        await item.not_started(self)
+                    if remaining:
+                        state.restored.update(
+                            {
+                                key: restored
+                                for key, item in remaining.items()
+                                for restored in item.restore_after_turn()
+                            }
+                        )
+            await self.emit_input_delivery_changed(session_id)
         if remaining:
             await self.emit_queue_state(session_id)

@@ -95,7 +95,7 @@ class OrdinaryRunningRule(ReservationRule):
     explanation = "The ordinary owner is no longer running."
 
     def violated(self, check: OrdinaryOwnerCheck) -> bool:
-        return not check.registry.status(check.canonical).is_running()
+        return not check.registry.status(check.canonical).running_items(check.canonical)
 
 
 class OrdinaryClaimRule(ReservationRule):
@@ -391,8 +391,7 @@ class RoutedInput(TurnInputSource):
 
 class RoutedOriginalInput(OriginalTurnInput, RoutedInput):
     def consume_wait(self, comms: Comms, canonical: str, wait: GoalWait) -> bool:
-        if not wait.allows_routed_input():
-            comms.goals.recover_replied_goal_wait(canonical)
+        wait.recover_for_routed_input(comms.goals, canonical)
         return True
 
 

@@ -832,11 +832,11 @@ class UserThreadRole(NonExecutingThreadRole):
         return True
 
     @classmethod
-    def hears_each_reply(cls) -> bool:
+    def live_reply_targets(cls, origin) -> tuple[str, ...]:
         """A person steering a session that is hours into one turn cannot tell whether it
         read them if its words reach them only when the turn ends (2026-11-21: an hour of
         answers stayed in the session while their sender wrote "you're dodging me")."""
-        return True
+        return (origin.exact_reply_target,)
 
     @classmethod
     def steered_guidance(cls, auto_guidance: str, explicit_guidance: str) -> str:

@@ -53,8 +53,15 @@ class ChannelMemberIndex[Member: ChannelMemberSource](dict[str, tuple[Member, ..
 class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThreadOrder[type[ThreadSort]], SortedChannel[ChannelSortView[type[ChannelSort]], type[ChannelSort]], affix="Channel"):
     """A captured channel presentation with behavior supplied by its declaration."""
 
-    listed: ClassVar[bool] = True
-    """Whether the channel lists show it at the top; every channel has a row either way."""
+    def listed_entry[V](self, name: str, value: V) -> tuple[tuple[str, V], ...]:
+        """Channel-list entry for this channel; personal channels omit themselves."""
+        return ((name, value),)
+
+    def require_exact(self, error: Exception) -> None:
+        raise error
+
+    def exact_bindings[T](self, command: T) -> tuple[T, ...]:
+        return ()
 
     def tag_phrase(self) -> str:
         """How the channel's row names the tags behind it; a channel behind no tag shows all."""
@@ -83,8 +90,8 @@ class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThr
             object.__setattr__(self, "parent", ChannelTarget.normalize_name(self.parent))
         if not isinstance(self.order, type) or self.order not in ThreadSort.members_with(ThreadSort):
             raise ValueError("Channel ordering must be a declared ThreadSort.")
-        if self.any_mode and not self.exact:
-            raise ValueError("Only exact tag channels can include member activity.")
+        if self.any_mode:
+            self.require_exact(ValueError("Only exact tag channels can include member activity."))
         if self.parent is not None:
             ChannelTarget(self.parent).validate()
         if self.parent == name:
@@ -173,7 +180,9 @@ class Channels(dict[str, Channel]):
 
     def listed(self) -> Channels:
         """The channels a channel list shows at the top, each thread's own left out."""
-        return Channels((name, channel) for name, channel in self.items() if channel.listed)
+        return Channels(
+            entry for name, channel in self.items() for entry in channel.listed_entry(name, channel)
+        )
 
     def visible(self, visibility: RosterVisibility) -> Iterator[Channel]:
         return (channel for channel in self.values() if visibility.archived or not channel.archived)
@@ -253,8 +262,6 @@ class BuiltinChannelView(PredicateChannel, MembershipChannel, declared_name=None
             raise ValueError("Built-in channels cannot have tag filters.")
         if self.parent is not None or self.archived:
             raise ValueError("Built-in channels cannot be grouped or archived.")
-
-    exact = False
 
     @classmethod
     def matches(cls, tags: frozenset[str]) -> bool:
@@ -341,10 +348,6 @@ class SavedViewChannel(ReadOnlyChannel, PredicateChannel, Channel):
         return self.view.predicate.matches(tags)
 
     @property
-    def exact(self) -> bool:
-        return False
-
-    @property
     def history_targets(self) -> frozenset[str]:
         return self.view.history_targets
 
@@ -361,9 +364,11 @@ class TagChannelIdentity(GroupedChannel, Channel):
         if self.tags != frozenset({ChannelTarget.bare_name(self.name)}):
             raise ValueError("A routable channel must be its exact tag.")
 
-    @property
-    def exact(self) -> bool:
-        return True
+    def require_exact(self, error: Exception) -> None:
+        pass
+
+    def exact_bindings[T](self, command: T) -> tuple[T, ...]:
+        return (command,)
 
     @property
     def history_targets(self) -> frozenset[str]:
@@ -395,7 +400,8 @@ class PersonalChannel(MembershipChannel, TagChannelIdentity):
     and the person. Resolved from the owner, never stored, and gone with it; it is listed only
     in its owner's branch."""
 
-    listed = False
+    def listed_entry[V](self, name: str, value: V) -> tuple[tuple[str, V], ...]:
+        return ()
 
     def tag_phrase(self) -> str:
         """No tag is behind a thread's own channel; its address is how it holds its members."""

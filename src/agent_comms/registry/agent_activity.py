@@ -89,12 +89,12 @@ class ActivityAnswers(ABC):
 
     def is_live(self, incarnation: ThreadIncarnation, snapshot: ActivityRegistryRead) -> bool:
         """The registered presence owns liveness for this exact incarnation."""
-        return incarnation.current(snapshot) and self.presence(incarnation, snapshot).is_running()
+        return incarnation.current(snapshot) and bool(self.presence(incarnation, snapshot).running_items(incarnation))
 
     def answers_later(self, incarnation: ThreadIncarnation, snapshot: ActivityRegistryRead) -> bool:
         """Whether a wait on this exact incarnation is answered once it reads its inbox."""
         return (incarnation.current(snapshot)
-                and self.presence(incarnation, snapshot).answers_later)
+                and bool(self.presence(incarnation, snapshot).answering_later_items(incarnation)))
 
     @staticmethod
     def presence(incarnation: ThreadIncarnation, snapshot: ActivityRegistryRead) -> ThreadStatus:

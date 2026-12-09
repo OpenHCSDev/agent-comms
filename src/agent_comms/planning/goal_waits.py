@@ -97,8 +97,8 @@ class NoGoalWait(GoalWait):
     ) -> bool:
         return agents.answers_later(peer.incarnation, snapshot)
 
-    def allows_routed_input(self) -> bool:
-        return True
+    def recover_for_routed_input(self, goals, canonical: str) -> None:
+        pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,8 +145,8 @@ class RecordedGoalWait(GoalWait):
         pending.append(peer.name)
         return False
 
-    def allows_routed_input(self) -> bool:
-        return False
+    def recover_for_routed_input(self, goals, canonical: str) -> None:
+        goals.recover_replied_goal_wait(canonical)
 
     def matches_id(self, wait_id: GoalWaitId) -> bool:
         return self.wait_id == wait_id

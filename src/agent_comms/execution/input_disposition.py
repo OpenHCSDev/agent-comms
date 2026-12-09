@@ -85,8 +85,8 @@ class InputDocument(OriginalInputs, InputLookup[InputAttempt]):
     rows: dict[InputKey, StoredInput] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if any(not row.is_stored() or key != row.key for key, row in self.rows.items()):
-            raise ValueError("Input document key differs from its attempt")
+        for key, row in self.rows.items():
+            row.require_stored_key(key)
 
     def lookup(self, key: InputKey | None) -> InputAttempt:
         return self.rows.get(key, MissingInput())
@@ -133,8 +133,9 @@ class InputDocument(OriginalInputs, InputLookup[InputAttempt]):
 
     def shared_state(self, keys: tuple[InputKey, ...]) -> type[InputAttempt] | None:
         """Project only a complete, homogeneous durable observation."""
-        states = {type(self.lookup(key)) for key in keys}
-        if len(states) == 1 and all(self.lookup(key).is_stored() for key in keys):
+        stored = tuple(row for key in keys for row in self.lookup(key).stored_items())
+        states = {type(row) for row in stored}
+        if len(stored) == len(keys) and len(states) == 1:
             return states.pop()
         return None
 

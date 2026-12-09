@@ -187,16 +187,18 @@ class SelectedParticipant(
             reason_code=GivenReasonCode("session-acquisition-failed"),
         )
 
+    def advance_for_retry(self) -> None:
+        participant = self.store.participants.advance_generation(
+            self.lookup,
+            expected_generation=self.identity.generation,
+        ).value
+        self.identity = ParticipantOwner(
+            self.owner.thread, participant.owner_identity.generation
+        )
+
     async def prepare_attempt(self, snapshot: RecoverySnapshot) -> None:
         """Acquire the strictly newer coordinator owner required by a retry."""
-        if snapshot.execution.lifecycle.is_retry():
-            participant = self.store.participants.advance_generation(
-                self.lookup,
-                expected_generation=self.identity.generation,
-            ).value
-            self.identity = ParticipantOwner(
-                self.owner.thread, participant.owner_identity.generation
-            )
+        snapshot.execution.lifecycle.prepare_retry_participant(self)
         await self.require_current()
 
     async def require_current(self) -> None:

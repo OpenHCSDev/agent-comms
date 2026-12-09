@@ -22,6 +22,7 @@ from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.agent_backend import ServedRuntimeLocation
 from agent_comms.execution.native_entries import (
+    _EndSourceImport,
     MessageEntry,
     NativeEntry,
     RootEntry,
@@ -123,11 +124,11 @@ class NativeTranscript(ReadsNativeInputs, TranscriptSource):
         with self.path.open("rb") as stream:
             SessionEntry.read(stream.readline())
             sources = []
-            for raw in stream:
-                entry = NativeEntry.read(raw)
-                if entry.ends_source_import():
-                    break
-                sources.extend(entry.imported_sources())
+            try:
+                for raw in stream:
+                    NativeEntry.read(raw).collect_imported_sources(sources)
+            except _EndSourceImport:
+                pass
         if FileRevision.from_stat(self.path.stat()) != revision:
             raise ValueError("Imported context saved source changed while reading")
         return tuple(sources)

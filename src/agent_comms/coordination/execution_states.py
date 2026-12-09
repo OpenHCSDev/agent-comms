@@ -58,8 +58,11 @@ class ExecutionState(BlocksFinalResponse, CoordinatorVocabulary, LifecycleState,
             ),
         )
 
-    def is_retry(self) -> bool:
-        return False
+    def resume_assignments(self, store, snapshot) -> None:
+        pass
+
+    def prepare_retry_participant(self, participant) -> None:
+        pass
 
     @property
     def has_attempt_ordinal(self) -> bool:
@@ -230,8 +233,11 @@ class InterruptedExecution(AttemptReference, ExecutionState):
 
 
 class DeferredExecution(StartsAttempt, InterruptedExecution):
-    def is_retry(self) -> bool:
-        return True
+    def resume_assignments(self, store, snapshot) -> None:
+        store.reengage_assignments(snapshot)
+
+    def prepare_retry_participant(self, participant) -> None:
+        participant.advance_for_retry()
 
     def require_retry_start(self, snapshot: RecoverySnapshot) -> None:
         snapshot.previous_attempt.require_retry(snapshot)

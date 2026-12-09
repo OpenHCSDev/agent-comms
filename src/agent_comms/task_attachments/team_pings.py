@@ -396,7 +396,7 @@ class TeamPings(PingLines):
     ) -> tuple[Ping, ...]:
         """The observation's one action-bearing ping projection."""
         return (
-            *(TeammatePing.capture(state) for state in states if state.attention()),
+            *(TeammatePing.capture(active) for state in states for active in state.attention_items()),
             *(RulePing.capture_actions(rule) for rule in rules),
         )
 
@@ -635,9 +635,13 @@ class AlarmGroup(ViewHeading, affix="Alarms"):
                 opened: tuple[Ping, ...], new: tuple[Ping, ...]) -> tuple[Ping, ...]: ...
 
     @classmethod
-    def needs_disposal(cls) -> bool:
+    def disposal_sections(cls, section: AlarmSection) -> tuple[AlarmSection, ...]:
         """The heartbeat prints these above the unit tables; the rest follow them."""
-        return True
+        return (section,)
+
+    @classmethod
+    def retained_sections(cls, section: AlarmSection) -> tuple[AlarmSection, ...]:
+        return ()
 
     @classmethod
     @abstractmethod
@@ -691,8 +695,12 @@ class RetainedAlarmGroup(AlarmGroup, declared_name=None):
     """An alarm group that does not require disposal."""
 
     @classmethod
-    def needs_disposal(cls) -> bool:
-        return False
+    def disposal_sections(cls, section: AlarmSection) -> tuple[AlarmSection, ...]:
+        return ()
+
+    @classmethod
+    def retained_sections(cls, section: AlarmSection) -> tuple[AlarmSection, ...]:
+        return (section,)
 
 
 class WatchingAlarms(RetainedAlarmGroup, MainAlarms):

@@ -767,10 +767,11 @@ class MessageUpdate(AcceptsPrompt, NativePiEvent, DurablePiEvent):
     usage: Annotated[PiUsage, WireOmitDefault(), WireNullDefault()] = UnreportedUsage()
 
     async def apply(self, session: TurnSession) -> AsyncIterator[events.AgentEvent]:
-        if self.message.update_context and not session.native.attestation.uncertain:
-            tokens = self.message.measured_tokens.otherwise(self.usage.total_tokens)
-            for event in tokens.provisional(session):
-                yield event
+        if self.message.update_context:
+            for _ in session.native.attestation.certain():
+                tokens = self.message.measured_tokens.otherwise(self.usage.total_tokens)
+                for event in tokens.provisional(session):
+                    yield event
 
         for event in await self.assistant_message_event.emit(session):
             yield event

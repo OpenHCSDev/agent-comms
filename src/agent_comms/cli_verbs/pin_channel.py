@@ -28,7 +28,9 @@ class PinChannelCliCommand(PinMenuLabel, NamedCliCommand, TargetActionCommand[Ch
 
     @classmethod
     def channel_bindings(cls, comms: CliBus, resolved: ResolvedChannel, *, project: Checkout, snapshot: RegistrySnapshot, catalog: CatalogAccess) -> tuple[Self, ...]:
-        return (cls(name=resolved.channel.name, pinned=not resolved.channel.pinned),) if resolved.channel.exact else ()
+        return resolved.channel.exact_bindings(
+            cls(name=resolved.channel.name, pinned=not resolved.channel.pinned),
+        )
 
     def apply(self, ctx: CliBus) -> Channel:
         return ctx.channels.set_channel_pinned(self.name, self.pinned)

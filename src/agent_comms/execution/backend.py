@@ -330,7 +330,7 @@ class NativeSession(UsageSession, MroDispatch, WatchdogSessionRead[ProgressWatch
 
     @property
     def awaiting_native_attestation(self):
-        return not self.native.attestation.observed
+        return not self.native.attestation.observed_items()
 
     async def consume_native_event(self, event):
         """Observe one decoded event through the shared native lifecycle owner."""
@@ -475,7 +475,7 @@ class NativeSession(UsageSession, MroDispatch, WatchdogSessionRead[ProgressWatch
                             except AttestationError as error:
                                 await error.refuse(self)
                                 break
-                            if self.native.attestation.observed:
+                            for _ in self.native.attestation.observed_items():
                                 self.inputs.queue.begin(self.prompt_type())
                                 self.ensure_input_forwarding()
                         async for event in self.payload.consume(self):

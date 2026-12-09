@@ -96,8 +96,8 @@ class MetadataChange(ThreadChange):
 class ChannelSelection(SubclassUnion, affix="Channel"):
     """Decoded menu context; its members cross a boundary by shape: none is null, one
     surrounding channel is its name, and per-target channels are their mapping."""
-    def requires_catalog(self) -> bool:
-        return True
+    def read_catalog(self, channels, targets, fallback):
+        return channels.catalog.read()
 
     @abstractmethod
     def channels_for(self, target: str) -> tuple[SurroundingChannel, ...]: ...
@@ -122,8 +122,8 @@ class SurroundingChannel(ChannelSelection, declared_name=None):
 
 @dataclass(frozen=True)
 class NoChannel(NullMember, SurroundingChannel):
-    def requires_catalog(self) -> bool:
-        return False
+    def read_catalog(self, channels, targets, fallback):
+        return channels.catalog.read() if any(item.needs_channel_state for item in targets) else fallback()
 
 
 @dataclass(frozen=True)
@@ -488,8 +488,9 @@ class ThreadTarget(NamedTarget):
         return snapshot.resolve_thread(self.selected_name(snapshot))
 
     def validate(self, message: Message) -> None:
-        if message.sender == self.name and message.type.is_conversation_message():
-            raise RelationViolationError(f"Thread {message.sender!r} cannot message itself.")
+        message.type.require_not_self_directed(
+            message.sender, self.name, f"Thread {message.sender!r} cannot message itself.",
+        )
         self.require_name(self.name, f"Message target {self.name!r} is not a thread name or #channel.")
 
     @staticmethod
@@ -510,8 +511,10 @@ class ThreadTarget(NamedTarget):
         target = self.selected_name(snapshot)
         if target not in snapshot.threads:
             raise UnregisteredThreadError(f"Target {self.name!r} is not a registered thread.")
-        if target == snapshot.canonical_name(message.sender) and message.type.is_conversation_message():
-            raise RelationViolationError(f"Thread {target!r} cannot message itself.")
+        message.type.require_not_self_directed(
+            snapshot.canonical_name(message.sender), target,
+            f"Thread {target!r} cannot message itself.",
+        )
 
     def initial_delivery(
         self, sender: str, message: Message, snapshot: RegistrySnapshot,
@@ -520,8 +523,7 @@ class ThreadTarget(NamedTarget):
         target = self.selected_name(snapshot)
         recipient = snapshot.require(target)
         recipient.require_reachable(snapshot.status(target))
-        if target == sender and message.type.is_conversation_message():
-            raise RelationViolationError("A thread cannot message itself.")
+        message.type.require_not_self_directed(sender, target, "A thread cannot message itself.")
         message, names = recipient.role.initial_delivery(message, target)
         return ThreadTarget(target), message, names
 

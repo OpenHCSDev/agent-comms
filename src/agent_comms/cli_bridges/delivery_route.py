@@ -56,9 +56,9 @@ class IncomingFrame(ABC):
     @property
     def route(self) -> str:
         """The reply line, under a message whose sender hears each reply (a person)."""
-        if not self.reply_route or not self.message.task.allows_automatic_reply:
+        if not self.reply_route:
             return ''
-        return self.message.sender_role.format_reply_route(self)
+        return self.message.task.format_reply_route(self)
 
     OWED_PREFIX: ClassVar[str] = 'Comms owed · '
     """How a reminder starts: no header (`HEADER_PREFIX`), so a transcript reads it as text
@@ -206,20 +206,29 @@ class DeliveryRoute(HarnessDeliveryRecords, DeliversInput[Message]):
     async def report_failure(self, text: str) -> None:
         self.log(text)
 
-    async def accept(self, message: Message) -> None:
-        """Before its durable begin the message is held, never skipped: a store busy while the
-        begin is still being acquired waits and reacquires for the same message. After the
-        begin, the attempt is exactly as stored; contention leaves it uncertain, never re-sent."""
-        conversation = message.type.is_conversation_message()
-        outcome = UnconfirmedOutcome if conversation else FilteredOutcome
-
+    async def _begin_attempt(self, message: Message, outcome: type[Outcome]) -> bool:
         async def begin() -> bool:
             # A detached reader creates no attempt for a message it has not reached.
             await self.prepare_delivery()
             return await self.coordinator_write(self.attempt(message, outcome).begin)
 
-        if not await self.once_available(f'Message {message.message_id}', begin):
+        return await self.once_available(f'Message {message.message_id}', begin)
+
+    async def accept_conversation(self, message: Message) -> None:
+        if not await self._begin_attempt(message, UnconfirmedOutcome):
             return
         with self.uncertain_on_contention(message.message_id):
-            result = await message.task.delivered_by(self, message) if conversation else outcome
+            result = await message.task.delivered_by(self, message)
             await self.finish(self.attempt(message, result), partial(replace, outcome=result))
+
+    async def accept_filtered(self, message: Message) -> None:
+        if not await self._begin_attempt(message, FilteredOutcome):
+            return
+        with self.uncertain_on_contention(message.message_id):
+            await self.finish(self.attempt(message, FilteredOutcome), partial(replace, outcome=FilteredOutcome))
+
+    async def accept(self, message: Message) -> None:
+        """Before its durable begin the message is held, never skipped: a store busy while the
+        begin is still being acquired waits and reacquires for the same message. After the
+        begin, the attempt is exactly as stored; contention leaves it uncertain, never re-sent."""
+        await message.type.accept_in_route(self, message)

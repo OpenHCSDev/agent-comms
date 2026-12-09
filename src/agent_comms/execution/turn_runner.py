@@ -107,18 +107,17 @@ class ProjectResumeCheck(BackgroundWake, OwnerTurnScheduleCheck):
             self.require_valid()
         except ReservationViolationError:
             return
-        if not entry.status.answers_later:
-            return
-        if entry.thread.owes_project_resume:
-            resume = ScheduledTurn.resuming_in_project(entry.thread.worktree)
-        elif entry.thread.owes_install_resume:
-            resume = entry.thread.install_resume.scheduled_turn()
-        else:
-            return
-        pending = inputs.state(session_id).pending_turns
-        if resume not in pending:
-            pending.append(resume)
-        WakeScheduleCheck.schedule_for(session_id, inputs)
+        for _ in entry.status.answering_later_items(entry):
+            if entry.thread.owes_project_resume:
+                resume = ScheduledTurn.resuming_in_project(entry.thread.worktree)
+            elif entry.thread.owes_install_resume:
+                resume = entry.thread.install_resume.scheduled_turn()
+            else:
+                return
+            pending = inputs.state(session_id).pending_turns
+            if resume not in pending:
+                pending.append(resume)
+            WakeScheduleCheck.schedule_for(session_id, inputs)
 
 
 class OccupiedOwnerTurnRule(ReservationRule):

@@ -474,25 +474,24 @@ class DirectDeliveredInput(BusDeliveredInput):
             ))
             for message in accepted:
                 key = message.bus_key(owner)
-                if document.lookup(key).is_stored():
-                    continue
-                prompt = ScheduledTurn.steered(message, aliases=snapshot.aliases).prompt
-                row = ReservedInput(
-                    key, message.seq, canonical, context.claimed_identity.claimed_generation,
-                    message.target, prompt,
-                    origin=WireInputOrigin(cut.privacy.namespace, message.reference),
-                )
-                with ExitStack() as ownership:
-                    inputs.dispositions.reserve_originals(row, ownership=ownership)
-                    reserved.append((
-                        cls(
-                            text=prompt, echo=False, context=context,
-                            input_id=InputId.mint(), prompt=prompt,
-                            bus_key=key, message=message,
-                        ),
-                        InputContent(text=prompt),
-                    ))
-                    ownership.pop_all()
+                for _ in document.lookup(key).unstored_items():
+                    prompt = ScheduledTurn.steered(message, aliases=snapshot.aliases).prompt
+                    row = ReservedInput(
+                        key, message.seq, canonical, context.claimed_identity.claimed_generation,
+                        message.target, prompt,
+                        origin=WireInputOrigin(cut.privacy.namespace, message.reference),
+                    )
+                    with ExitStack() as ownership:
+                        inputs.dispositions.reserve_originals(row, ownership=ownership)
+                        reserved.append((
+                            cls(
+                                text=prompt, echo=False, context=context,
+                                input_id=InputId.mint(), prompt=prompt,
+                                bus_key=key, message=message,
+                            ),
+                            InputContent(text=prompt),
+                        ))
+                        ownership.pop_all()
 
     @classmethod
     async def deliver_direct(
@@ -503,25 +502,25 @@ class DirectDeliveredInput(BusDeliveredInput):
         if not messages:
             return 0
         turn = (await inputs.effects.turns.active_backend_turn(session_id)).turn
-        if not turn.has_source():
-            return 0
-        inbox = turn.require_inbox()
-        reserved: list[tuple[BusDeliveredInput, InputContent]] = []
-        placed_count = 0
-        async with AsyncExitStack() as rollback:
-            rollback.push_async_callback(cls._restore_unplaced, inputs, session_id, reserved)
-            async with inputs.queue_lock:
-                sources = tuple(inputs.state(session_id).following.values())
-                await Coordination.run_worker(partial(
-                    cls.reserve_direct, inputs, owner.name, messages, sources, reserved,
-                ))
-                for item, content in reserved:
-                    try:
-                        item.place(inputs, session_id, inbox, content)
-                        placed_count += 1
-                    except InputHandoffRefused:
-                        break
-        return placed_count
+        for started in turn.started_turns():
+            inbox = started.inbox
+            reserved: list[tuple[BusDeliveredInput, InputContent]] = []
+            placed_count = 0
+            async with AsyncExitStack() as rollback:
+                rollback.push_async_callback(cls._restore_unplaced, inputs, session_id, reserved)
+                async with inputs.queue_lock:
+                    sources = tuple(inputs.state(session_id).following.values())
+                    await Coordination.run_worker(partial(
+                        cls.reserve_direct, inputs, owner.name, messages, sources, reserved,
+                    ))
+                    for item, content in reserved:
+                        try:
+                            item.place(inputs, session_id, inbox, content)
+                            placed_count += 1
+                        except InputHandoffRefused:
+                            break
+            return placed_count
+        return 0
 
     async def started(self, inputs: InputDrain) -> None:
         """Delivery acknowledgement is recorded durably by TurnProgress.input_started."""
@@ -571,33 +570,32 @@ class DeliveredInput(BusDeliveredInput):
                 for source, assignment in accepted:
                     message = source.message
                     key = message.bus_key(owner)
-                    if document.lookup(key).is_stored():
-                        continue
-                    rendered = TurnContext.render_segments(
-                        (MessageDelivery(source, assignment, owner, files).segment(),)
-                    )
-                    row = ReservedInput(
-                        key, message.seq, canonical, context.claimed_identity.claimed_generation,
-                        message.target,
-                        ScheduledTurn.incoming(message, aliases=snapshot.aliases).prompt,
-                        origin=WireInputOrigin(root_id, message.reference),
-                    )
-                    with ExitStack() as ownership:
-                        inputs.dispositions.reserve_originals(row, ownership=ownership)
-                        paused = store.assignments.transition_preengagement(
-                            assignment.assignment_id, DeferredAssignment,
-                            expected_revision=assignment.revision,
-                        ).value
-                        ownership.callback(store.assignments.restore_unbound_delivery, paused)
-                        reserved.append((
-                            cls(
-                                text=row.source_text, echo=False, context=context,
-                                input_id=InputId.mint(), prompt=rendered.text,
-                                bus_key=key, message=message, assignment=paused,
-                            ),
-                            InputContent(text=rendered.text, contributions=rendered.contributions),
-                        ))
-                        ownership.pop_all()
+                    for _ in document.lookup(key).unstored_items():
+                        rendered = TurnContext.render_segments(
+                            (MessageDelivery(source, assignment, owner, files).segment(),)
+                        )
+                        row = ReservedInput(
+                            key, message.seq, canonical, context.claimed_identity.claimed_generation,
+                            message.target,
+                            ScheduledTurn.incoming(message, aliases=snapshot.aliases).prompt,
+                            origin=WireInputOrigin(root_id, message.reference),
+                        )
+                        with ExitStack() as ownership:
+                            inputs.dispositions.reserve_originals(row, ownership=ownership)
+                            paused = store.assignments.transition_preengagement(
+                                assignment.assignment_id, DeferredAssignment,
+                                expected_revision=assignment.revision,
+                            ).value
+                            ownership.callback(store.assignments.restore_unbound_delivery, paused)
+                            reserved.append((
+                                cls(
+                                    text=row.source_text, echo=False, context=context,
+                                    input_id=InputId.mint(), prompt=rendered.text,
+                                    bus_key=key, message=message, assignment=paused,
+                                ),
+                                InputContent(text=rendered.text, contributions=rendered.contributions),
+                            ))
+                            ownership.pop_all()
 
     @classmethod
     async def recover_interrupted(
@@ -670,9 +668,9 @@ class DeliveredInput(BusDeliveredInput):
         """
         turn = (await inputs.effects.turns.active_backend_turn(session_id)).turn
         # Only the started member owns both the inbox and its original input.
-        if not turn.has_source():
+        inbox = next((started.inbox for started in turn.started_turns()), None)
+        if inbox is None:
             return
-        inbox = turn.require_inbox()
         store_path = CoordinationStore.path_in(inputs.comms.root)
         lookup = owner.incarnation.lookup
 

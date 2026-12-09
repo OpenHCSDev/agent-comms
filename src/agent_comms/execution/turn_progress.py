@@ -141,9 +141,9 @@ class TurnProgress(AgentEventConsumer[Comms]):
     def progress_reply_targets(self) -> tuple[str, ...]:
         """Reply targets whose sender role hears intermediate progress (humans, never agent peers)."""
         return tuple(dict.fromkeys(
-            origin.exact_reply_target
+            target
             for origin in self._live_reply_origins
-            if origin.sender_role.hears_each_reply()
+            for target in origin.sender_role.live_reply_targets(origin)
         ))
 
     @handles(ContextObserved)

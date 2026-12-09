@@ -120,6 +120,9 @@ class RunState(DeclaredFamily, LifecycleState, affix="State"):
         """Whether the run has not ended: a view lists running runs first."""
         return False
 
+    def running_entries(self, run: BackgroundRun) -> tuple[BackgroundRun, ...]:
+        return ()
+
     def watched(self, store: BackgroundRunStore, run: BackgroundRun) -> None:
         """Only a running run has an end to wait for."""
 
@@ -150,6 +153,9 @@ class RunningState(RunState):
 
     def still_running(self) -> bool:
         return True
+
+    def running_entries(self, run: BackgroundRun) -> tuple[BackgroundRun, ...]:
+        return (run,)
 
     @property
     def summary(self) -> str:
@@ -619,8 +625,10 @@ class BackgroundRunStore:
     def live_for_thread(self, thread: ThreadIncarnation) -> tuple[BackgroundRun, ...]:
         """Only running runs for `thread`, reading exclusively the active directory."""
         return tuple(
-            run for run in self.active_runs()
-            if run.thread == thread and run.state.still_running()
+            active
+            for run in self.active_runs()
+            if run.thread == thread
+            for active in run.state.running_entries(run)
         )
 
     def for_thread(self, thread: ThreadIncarnation) -> tuple[BackgroundRun, ...]:
