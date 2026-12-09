@@ -24,6 +24,7 @@ from agent_comms.execution.process_identity import ProcessIdentity, ResidentMemo
 from agent_comms.execution.root_runtime import RootRuntimeStore
 from agent_comms.execution.turn_bound import LastTurns
 from agent_comms.execution.turn_digests import (
+    InputAnswerRead,
     OrderEditCountRead,
     OrderEditCountReadings,
     TurnDigestRead,
@@ -100,6 +101,7 @@ from agent_comms.team.heartbeat_subjects import (
 from agent_comms.team.team_service import TeamService
 from agent_comms.transcript.transcript_events import TurnDigest
 from agent_comms.transport.bus_context import BusContext
+from agent_comms.transport.bus_contracts import TeamBusContext
 
 
 class TeammateEvidence(ABC):
@@ -998,7 +1000,7 @@ class OwedAnswer(IndependentStandingRule, FamilyScan, declared_name=None):
         return cls.read_scan(comms, (owner,), comms.goals.held_orders())
 
     @classmethod
-    def read_scan(cls, comms: BusContext, owners: tuple[ThreadIncarnation, ...],
+    def read_scan(cls, comms: TeamBusContext, owners: tuple[ThreadIncarnation, ...],
                   scan: HeldOrders) -> tuple[Self, ...]:
         owners = tuple(dict.fromkeys(owners))
         if not owners:
@@ -1025,7 +1027,7 @@ class OwedAnswer(IndependentStandingRule, FamilyScan, declared_name=None):
                 references = questions.setdefault(answerer, {})
                 references.update(dict.fromkeys(rule.session_questions()))
         answered = {
-            answerer: comms.transcripts.answered_inputs(readers[answerer], tuple(references), cut.privacy)
+            answerer: InputAnswerRead(comms.root, readers[answerer], tuple(references), cut.privacy).read()
             for answerer, references in questions.items()
         }
         return tuple(rule for rule in opened if rule.undecided(comms.goals.todos)

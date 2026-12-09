@@ -53,7 +53,6 @@ from agent_comms.execution.transcript_sources import (
 )
 from agent_comms.execution.turn_bound import TurnBound
 from agent_comms.execution.turn_digests import (
-    InputAnswerRead,
     ThreadTurns,
     TurnDigestRead,
 )
@@ -311,12 +310,6 @@ class Transcripts(TurnPublicationRecorder, TranscriptSourceOwner, BusTranscripts
         if current != source:
             raise ReloadRequired("Transcript witness belongs to another recorded source")
         return current.provenance
-
-    def answered_inputs(
-        self, thread: Thread, references: tuple[MessageReference, ...], privacy: RegistryPrivacy,
-    ) -> frozenset[MessageReference]:
-        """The same source family owns bounded answer evidence for native and external turns."""
-        return InputAnswerRead(self.root, thread, references, privacy).read()
 
     def bind_page_read(
         self,
