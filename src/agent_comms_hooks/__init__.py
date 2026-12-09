@@ -27,8 +27,9 @@ class CoreCallFailed(Exception):  # noqa: N818 - capability, not an outcome
     """A Core call failed in a way its caller reports: refused, unavailable, or failed in Core.
 
     Every declared failure a `CoreAccess.call` can raise carries this as one more parent, so a
-    frontend catches exactly these and lets a programming error in its own code fail loud. It
-    is declared here, beside ToolRefusedError, because this package is the lowest layer."""
+    frontend catches exactly these and lets a programming error in its own code fail loud. The
+    one declared error left out is ObserverSameLoop, the caller's own programming error. It is
+    declared here, beside ToolRefusedError, because this package is the lowest layer."""
 
 
 class ToolRefusedError(ValueError, CoreCallFailed):
