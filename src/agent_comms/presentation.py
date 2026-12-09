@@ -257,6 +257,8 @@ class ChannelView(ToolResult, ChannelSortView[type[ChannelSort]]):
     active_agents: Annotated[int, WireExclude()] = 0
     registered_agents: Annotated[int, WireExclude()] = 0
     archived_agents: Annotated[int, WireExclude()] = 0
+    member_times: Annotated[tuple[tuple[str, float], ...], WireExclude()] = ()
+    """Each listed member's time on the channel's own sort clock (created, activity or sent)."""
 
     @classmethod
     def roster(cls, snapshot: RegistrySnapshot, channels: Iterable[Channel],
@@ -306,11 +308,13 @@ class ChannelView(ToolResult, ChannelSortView[type[ChannelSort]]):
                 people[thread.name] = thread
             for _ in status.items_with(ActiveThreadPresence, thread):
                 active_agents += 1
+
+        def clocks(name: str) -> tuple[float, float, float]:
+            return (people[name].created_at,
+                    activity[name].timestamp if name in activity else 0, sent.get(name, 0))
+
         members = tuple(sorted(people, key=lambda name: (
-            name not in pins,
-            channel.order.key(name, people[name].created_at,
-                              activity[name].timestamp if name in activity else 0,
-                              sent.get(name, 0)),
+            name not in pins, channel.order.key(name, *clocks(name)),
         )))
         return cls(
             channel, members,
@@ -318,6 +322,7 @@ class ChannelView(ToolResult, ChannelSortView[type[ChannelSort]]):
                 max((activity[name].timestamp for name in members if name in activity), default=0)),
             history.last_user_input, pins & frozenset(members),
             active_agents, len(registered), archived_agents,
+            tuple((name, channel.order.timestamp(*clocks(name))) for name in members),
         )
 
 

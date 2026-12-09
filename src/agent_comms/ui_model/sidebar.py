@@ -116,6 +116,8 @@ class ChannelRowModel:
     read_only: bool = False
     """Whether the channel refuses human messages; carried here so opening a listed channel
     needs no separate CommsChannelTool round trip."""
+    member_times: tuple[tuple[str, float], ...] = ()
+    """Each member's time on the channel's sort clock: what its row's age counts from."""
 
     @property
     def active(self) -> bool:
@@ -164,6 +166,7 @@ class ChannelRowModel:
             frozenset(view.pinned_members),
             channel.order,
             channel.read_only,
+            view.member_times,
         )
 
 
