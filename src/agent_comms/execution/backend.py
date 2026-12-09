@@ -17,10 +17,14 @@ from __future__ import annotations
 
 from agent_comms.execution.agent_backend import NO_INPUT_START_LISTENER, InputStartListener
 from agent_comms.execution.failure_source import UnrecordedFailureSource
-from agent_comms.execution.pi_counts import UsageAccount, UsageSession
-from agent_comms.execution.pi_payloads import AssistantMessage, UserMessage
+from agent_comms.execution.pi_counts import UsageAccount
+from agent_comms.execution.pi_payloads import (
+    AssistantMessage,
+    PayloadSession,
+    TurnPayloadSession,
+    UserMessage,
+)
 from agent_comms.execution.runtime_observations import ContextInfo
-from agent_comms.execution.stats_callbacks import WatchdogSessionRead
 
 import asyncio
 import json
@@ -60,6 +64,7 @@ from agent_comms.execution.native_pi import NativePiRpcLaunch, read_tracked_inpu
 from agent_comms.execution.native_session_callbacks import (
     NativeSessionCallbacks,
     PromptSessionCallbacks,
+    SessionOutputCallbacks,
 )
 from agent_comms.execution.native_session_files import NativeSessionFiles
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
@@ -76,6 +81,7 @@ from agent_comms.execution.request_progress import (
 )
 from agent_comms.execution.send_outcome import NO_SEND_BOUNDARY, SendBoundary
 from agent_comms.execution.session_retention import NativeSessionRetention
+from agent_comms.execution.stats_callbacks import WatchdogSessionRead
 from agent_comms.execution.turn_context import InputContributionCoordinates
 from agent_comms.execution.turn_failure import (
     BackendDidNotExit,
@@ -227,7 +233,11 @@ async def stream_agent_events(
                 yield event
 
 
-class NativeSession(UsageSession, MroDispatch, WatchdogSessionRead[ProgressWatchdog, StatsRequest]):
+class NativeSession(
+    WatchdogSessionRead[ProgressWatchdog, StatsRequest],
+    PayloadSession[PiSessionChild, SessionOutputCallbacks],
+    MroDispatch,
+):
     """Shared child acquisition, attestation, observation and retirement."""
 
     active: ClassVar[dict[asyncio.Task[Any], NativeSession]] = {}
@@ -696,7 +706,11 @@ class TrackedInputContext:
             await self.command.context_committed(turn, proof, source_reads)
 
 
-class TurnSession(NativeSession, PromptSessionCallbacks):
+class TurnSession(
+    NativeSession,
+    TurnPayloadSession[PiSessionChild, SessionOutputCallbacks, pi.MessageStart],
+    PromptSessionCallbacks,
+):
     """A native input adds its declared tools and constructs its connected command."""
 
     prompt_type = UnwrittenPrompt

@@ -2,7 +2,6 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
 from asyncio import Event
-from pathlib import Path
 
 from agent_comms.execution import agent_events as events
 from agent_comms.execution import pi_commands as commands
@@ -12,13 +11,13 @@ from agent_comms.execution.native_child import NativeChildState, PiSessionChild
 from agent_comms.execution.native_pi import NativePiRpcLaunch
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.native_startup import NativeStartup
+from agent_comms.execution.pi_payloads import NativeSessionFacts, PayloadOutput
 from agent_comms.execution.session_retention import NativeSessionRetention
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.pi_wire import PiDiagnostic
 from agent_comms.execution.send_outcome import SendBoundary
 from agent_comms.execution.turn_failure_reads import (
     TerminalInputsRead,
-    TerminalOutputRead,
     TerminalPromptRead,
     TerminalSessionRead,
 )
@@ -33,7 +32,7 @@ class SessionInputsCallbacks(TerminalInputsRead):
     def settled(self) -> bool: ...
 
 
-class SessionOutputCallbacks(TerminalOutputRead):
+class SessionOutputCallbacks(PayloadOutput):
     __slots__ = ()
     sensitive: bool
 
@@ -68,7 +67,7 @@ class SessionStatsCallbacks(ABC):
     async def request(self, session: NativeSessionCallbacks) -> None: ...
 
 
-class NativeSessionCallbacks(TerminalSessionRead):
+class NativeSessionCallbacks(TerminalSessionRead, NativeSessionFacts):
     __slots__ = ()
     inputs: SessionInputsCallbacks
     output: SessionOutputCallbacks
@@ -82,7 +81,6 @@ class NativeSessionCallbacks(TerminalSessionRead):
     send_boundary: SendBoundary
     rejected_commands: list[events.InputRefused]
     rejected_signal: Event
-    active_session_file: Path
 
     @abstractmethod
     def grant_prompt(self) -> None: ...

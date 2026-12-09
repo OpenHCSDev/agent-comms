@@ -21,6 +21,7 @@ from agent_comms.execution.pi_payloads import (
     PiMessage,
     PiResponseData,
     PiToolResult,
+    ProviderRetryEnding,
     ProviderRetryOutcome,
     ReportedCompaction,
     ReportedFlag,
@@ -315,7 +316,9 @@ class RetryEnd(PiEvent, declared_name=None):
 
 
 @dataclass(frozen=True, kw_only=True)
-class AutoRetryEnd(RetryEnd, NativePiEvent, ends=ProviderRetryPhase):
+class AutoRetryEnd(
+    RetryEnd, NativePiEvent, ProviderRetryEnding, ends=ProviderRetryPhase
+):
     outcome: Annotated[ProviderRetryOutcome, WireName("success")]
 
     async def apply(self, session: TurnSession) -> AsyncIterator[events.AgentEvent]:
