@@ -13,7 +13,7 @@ from formbridge.key_declarations import DownKey, LeftKey, NavigationKey, RightKe
 from pydantic import JsonValue
 from toad.key_modes import KeyMode
 from toad.keymap import KeyInvocationId, Keymap, KeyRemap
-from toad.preferences import ToadSettings, UiSettings
+from toad.settings_schema import ToadSettings, UiSettings
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.nominal.declared_family import DeclaredFamily
