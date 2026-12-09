@@ -5,7 +5,9 @@ A fresh, cleared or compacted session reads both papers and every rule before an
 call. One script owns the whole gate so its pieces cannot drift:
 
   rule_gate.py deal    SessionStart: write this session's reading list and show it
-  rule_gate.py gate    PreToolUse:   while reading is owed, allow only Reads of listed files
+  rule_gate.py gate    PreToolUse:   while reading is owed, allow only Reads of listed files;
+                                     once open, refuse text search over Python where `nra query`
+                                     answers the structure (rules/trace.md)
   rule_gate.py record  PostToolUse:  a successful Read marks the lines it returned
   rule_gate.py remind  PostToolUse:  once the gate is open, every Nth tool call carries the next
                                      slice of the deck resident teammates are dealt
@@ -29,6 +31,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import shlex
+from collections.abc import Iterator
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -174,6 +180,47 @@ class ToolCall:
     def too_long_in_foreground(self) -> bool:
         return False
 
+    def searches_python_text(self) -> bool:
+        """Whether this call reads Python structure as characters. rules/trace.md: `nra query`
+        answers it with inheritance, callers and registrations; on 2026-12-09 every unit on #model
+        skipped that rule for grep and shipped one-site fixes of whole-class bugs."""
+        return False
+
+
+PYTHON_SEARCH_REFUSAL = (
+    "Searching Python as text needs `nra query` instead (rules/trace.md; Tristan, 2026-12-09): "
+    "`nra query symbol NAME .` (definition, callers, source with --source), "
+    "`nra query calls A,B . --in PKG` (every call site), `nra query field NAME .` (reads and "
+    "writes), `nra query mro CLASS .` (MRO, overrides, subclasses). Grep stays open for string "
+    "literals and non-Python files: drop the Python filter.")
+
+
+class PythonFilter:
+    """The spellings by which a search names Python files: a `.py` path or glob, or a py type."""
+
+    type_flags: ClassVar[frozenset[str]] = frozenset({"-t", "--type", "--include"})
+
+    @staticmethod
+    def names_python(token: str) -> bool:
+        return token.endswith(".py") or token in ("py", "python") or token.endswith(("=py", "=python"))
+
+
+@dataclass(frozen=True)
+class GrepCall(ToolCall):
+    path: str
+    glob: str
+    file_type: str
+    tool = "Grep"
+
+    @classmethod
+    def decode(cls, arguments: dict, response: object) -> GrepCall:
+        return cls(str(arguments.get("path") or ""), str(arguments.get("glob") or ""),
+                   str(arguments.get("type") or ""))
+
+    def searches_python_text(self) -> bool:
+        return any(PythonFilter.names_python(token) for token in (self.path, self.glob, self.file_type)
+                   if token) and shutil.which("nra") is not None
+
 
 @dataclass(frozen=True)
 class ReadCall(ToolCall):
@@ -221,6 +268,41 @@ class BashCall(ToolCall):
 
     def too_long_in_foreground(self) -> bool:
         return not self.background and self.timeout_ms > self.foreground_limit_ms
+
+    searchers: ClassVar[frozenset[str]] = frozenset({"grep", "egrep", "rg", "ag", "ack"})
+
+    def searches_python_text(self) -> bool:
+        """A grep-family program (or `git grep`) in any pipeline stage given a Python filter."""
+        return any(self.line_searches_python(line) for line in self.command_lines())
+
+    heredoc: ClassVar[re.Pattern[str]] = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
+
+    def command_lines(self) -> Iterator[str]:
+        """The command's lines with heredoc bodies dropped: a body is data (a commit message,
+        a script fed to an interpreter), not a command."""
+        terminator = None
+        for line in self.command.splitlines():
+            if terminator is not None:
+                terminator = None if line.strip() == terminator else terminator
+                continue
+            if found := self.heredoc.search(line):
+                terminator = found.group(1)
+            yield line
+
+    def line_searches_python(self, line: str) -> bool:
+        try:
+            tokens = shlex.split(line, posix=True)
+        except ValueError:
+            return False
+        searching = False
+        for previous, token in zip(["|", *tokens], tokens):
+            if token in ("|", "&&", "||", ";"):
+                searching = False
+            elif Path(token).name in self.searchers or (previous == "git" and token == "grep"):
+                searching = True
+            elif searching and PythonFilter.names_python(token.strip("'\"*")):
+                return shutil.which("nra") is not None
+        return False
 
 
 class OtherCall(ToolCall):
@@ -429,6 +511,9 @@ def gate(event: HookEvent) -> None:
         told = start_deal(event)
     if (reading := Reading.owed(event.store)) is None or core_gates(event) or (
             event.call.allowed_while_owed(reading)):
+        if event.call.searches_python_text():
+            deny(PYTHON_SEARCH_REFUSAL + told)
+            return
         if told:
             add_context("PreToolUse", told)
         return
