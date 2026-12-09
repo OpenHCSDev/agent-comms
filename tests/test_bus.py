@@ -17,7 +17,6 @@ import fixture_git
 from agent_comms.coordination.response_acknowledgement import canonical_publication_key
 from agent_comms.coordination.tables.publications import PublicationIntents
 from agent_comms.errors import (
-    CommittedMessageError,
     HumanSendRefusedError,
     RelationViolationError,
     UnclaimedError,
@@ -47,6 +46,7 @@ from agent_comms.messaging.messages import (
     Claimed,
     ClaimHistoryKind,
     ClaimNoticeKind,
+    CommittedMessageError,
     ConversationActivity,
     HandoffKind,
     InfoKind,

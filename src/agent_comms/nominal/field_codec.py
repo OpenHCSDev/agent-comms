@@ -34,7 +34,6 @@ from functools import cache, cached_property, lru_cache, partial, reduce
 from operator import or_
 from pathlib import Path
 from typing import (
-    TYPE_CHECKING,
     Annotated,
     ClassVar,
     Literal,
@@ -68,8 +67,11 @@ from agent_comms.nominal.json_schema import JsonScalar, JsonSchemaOwner, JsonStr
 from agent_comms.nominal.registration_inheritance import RegistrationInheritance
 from agent_comms.nominal.sealed import Sealed
 
-if TYPE_CHECKING:
-    from _typeshed import DataclassInstance
+
+class DataclassInstance(Protocol):
+    """Any dataclass instance: the field table ``dataclasses`` stamps on every one."""
+
+    __dataclass_fields__: ClassVar[dict[str, Field[object]]]
 
 
 T = TypeVar("T")

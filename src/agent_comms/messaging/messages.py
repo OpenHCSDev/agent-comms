@@ -1349,6 +1349,16 @@ class BusRecord(CarriesEnvelope, DeclaredFamily, affix="Record"):
         cls.tables()
 
 
+class CommittedMessageError(RuntimeError):
+    """The message was sent; signalling or connection retirement then failed."""
+
+    def __init__(self, record: BusRecord) -> None:
+        self.record = record
+        super().__init__(
+            f"Message {record.seq}/{record.message_id} was sent, but write completion failed."
+        )
+
+
 @dataclass(frozen=True)
 class StoredWireMessage:
     """One public envelope as its stored wire text, read on a held SQLite snapshot."""

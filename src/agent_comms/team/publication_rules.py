@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Self
+from typing import Annotated, Self
 
 from agent_comms.comms import Comms
 from agent_comms.nominal.field_codec import PathText
@@ -22,11 +23,6 @@ from agent_comms.team.standing_rules import (
     UndatedStandingRule,
 )
 from agent_comms.ui_model.teammate_state import TeammateState
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
-
-
 
 @dataclass(frozen=True)
 class UnpushedBranch(HeldOrderBranchRule):

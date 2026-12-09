@@ -13,6 +13,7 @@ from agent_comms.coordination.execution_states import (
     CompletedExecution,
     DeferredExecution,
     ExecutionState,
+    OrdinalTransitions,
     PendingExecution,
 )
 from agent_comms.coordination.schema import CoordinatorTable
@@ -45,7 +46,6 @@ from agent_comms.storage.typed_table import (
     NonDecreasing,
     NonDecreasingWhenPresent,
     NonIncreasing,
-    OrdinalTransitions,
     RequiredColumn,
     RequiredUpdateColumns,
     RowMutation,

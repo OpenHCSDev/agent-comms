@@ -14,7 +14,7 @@ from agent_comms.coordination.errors import (
     StaleFence,
     StaleRevision,
 )
-from agent_comms.coordination.execution_states import ExecutionState
+from agent_comms.coordination.execution_states import ExecutionState, OrdinalTransitions
 from agent_comms.coordination.reason_codes import ReasonCode
 from agent_comms.coordination.schema import CoordinatorRow
 from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
@@ -54,7 +54,6 @@ from agent_comms.storage.typed_table import (
     NoDelete,
     NonDecreasing,
     NonIncreasing,
-    OrdinalTransitions,
     RetainsChildren,
     TextStorage,
 )

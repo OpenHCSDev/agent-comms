@@ -17,7 +17,6 @@ from agent_comms.comms import wire
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.service_passes import ServicePassStore
 from agent_comms.errors import (
-    CommittedMessageError,
     HumanSendRefusedError,
     RelationViolationError,
     ThreadNotVisibleError,
@@ -42,6 +41,7 @@ from agent_comms.messaging.initial_origin import HumanOrigin
 from agent_comms.messaging.message_page import MessagePageRequest
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import (
+    CommittedMessageError,
     ConversationRole,
     InfoKind,
     Message,

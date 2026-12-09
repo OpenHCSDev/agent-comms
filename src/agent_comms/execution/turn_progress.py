@@ -11,7 +11,7 @@ from agent_comms.execution import agent_events as events
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.acp_extension import LiveQueueScope, TranscriptChangedUpdate
-from agent_comms.execution.acp_failure import FailedNativeTurnOutcome, NativeTurnOutcome
+from agent_comms.execution.acp_failure import NativeTurnOutcome
 from agent_comms.execution.agent_event_updates import RoutedTurnEventConsumer, TurnEventConsumer
 from agent_comms.execution.diagnostics import record_terminal_failure
 from agent_comms.execution.native_turn_context import ContextObserved
@@ -297,9 +297,9 @@ class TurnProgress(AgentEventConsumer[Comms]):
                     text="Backend reported success without assistant output or tool activity.",
                 )
         event = self.turn.terminal.reported(event)
-        event = event.resolve(self.terminal_error, partial(
-            FailedNativeTurnOutcome.resolve, document=document, original=self.original,
-        ))
+        event = event.resolve(
+            self.terminal_error, partial(self.original.failed_outcome, document=document),
+        )
         # Retain the resolved outcome before transport publication. If delivery
         # throws, failure handling must not classify or resolve it a second time.
         self.turn.terminal = event

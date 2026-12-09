@@ -68,7 +68,13 @@ from agent_comms.execution.coordinated_runtime import SelectedExecution
 from agent_comms.execution.process_identity import ProcessName
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
 from agent_comms.execution.acp_questions import AcpQuestionAsker
-from agent_comms.execution.controller import Controller, NoController, SessionUpdateSink
+from agent_comms.execution.controller import (
+    Controller,
+    ControllerSeat,
+    NoController,
+    SessionController,
+    SessionUpdateSink,
+)
 from agent_comms.execution.cursor_owner import CursorOwner
 from agent_comms.execution.cursor_publication import CursorPublication
 from agent_comms.execution.drain_failures import drain_failures
@@ -141,7 +147,7 @@ class AcpSelectedWriteAuthority(BoundSelectedWriteAuthority):
         if bound is None or bound[0] != operation_id:
             raise IdentityConflict("Selected write original controller is no longer bound")
         controller = bound[1]
-        controller.require_current(self, self.session_id)
+        controller.require_current(self.agent, self.session_id)
 
     @contextmanager
     def writing(
@@ -313,20 +319,20 @@ class SdkSessionConnection(AgentSideConnection, SessionClient):
         return True
 
 
-    def require_current(self, authority: AcpSelectedWriteAuthority, session_id: AcpSessionId) -> None:
-        if self is not authority.agent.sessions.client:
+    def require_current(self, seat: ControllerSeat, session_id: AcpSessionId) -> None:
+        if self is not seat.current_client:
             raise IdentityConflict("Selected write ACP controller changed")
 
     async def ask(
-        self, runner: TurnRunner, session_id: AcpSessionId, question: Question,
+        self, seat: ControllerSeat, session_id: AcpSessionId, question: Question,
     ) -> Answer:
-        if self is runner.sessions.client:
+        if self is seat.current_client:
             return await question.ask(
                 AcpQuestionAsker(self, AcpSessionIdText.encode(session_id)))
         return CancelledAnswer()
 
 
-class CommsAgent(SessionEffects, InputEffects, TurnEffects):
+class CommsAgent(SessionEffects, InputEffects, TurnEffects, ControllerSeat):
     """ACP agent bound to one Comms wire.
 
     Session -> thread. Coding prompts run the configured backend; targeted
@@ -334,6 +340,17 @@ class CommsAgent(SessionEffects, InputEffects, TurnEffects):
     """
 
     session_lifecycle_class = SessionLifecycle
+
+    @property
+    def current_client(self) -> SessionController:
+        return self.sessions.client
+
+    @property
+    def controller_runtime(self) -> RuntimeServer:
+        return self._runtime
+
+    def binds(self, session_id: AcpSessionId, name: object) -> bool:
+        return self.sessions.binds(session_id, name)
 
     def __init__(
         self,

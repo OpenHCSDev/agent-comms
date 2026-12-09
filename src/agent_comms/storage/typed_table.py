@@ -31,7 +31,6 @@ from symtable import symtable
 from tempfile import TemporaryDirectory
 from textwrap import dedent
 from typing import (
-    TYPE_CHECKING,
     Annotated,
     ClassVar,
     Literal,
@@ -95,9 +94,6 @@ from agent_comms.storage.store_files import (
     StoreGuard,
     StoreLockFile,
 )
-
-if TYPE_CHECKING:
-    from agent_comms.coordination.execution_states import ExecutionState
 
 RelatedRow = TypeVar("RelatedRow", bound="TypedRow")
 
@@ -1998,31 +1994,6 @@ class LifecycleTransitions(MutationCapability):
         return (RowMutation.UPDATE.abort_trigger(
             row, columns=("lifecycle",), when=f"{previous} != {following} AND NOT ({edges})",
             suffix="_edges", message="Lifecycle transition is not declared"),)
-
-
-class OrdinalTransitions(MutationCapability):
-    """Python and SQLite consume each state's same ordinal-rule declaration."""
-
-    ordinal_column: ClassVar[str] = "current_attempt_ordinal"
-
-    @classmethod
-    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        (state,) = row._fields_named(("lifecycle",))
-        (ordinal,) = row._fields_named((row.ordinal_column,))
-        family = cast("type[ExecutionState]", state.lifecycle_family)
-        violations = []
-        for member in family.members_with(family):
-            rule = member.ordinal_rule
-            expected = f"NULLIF(COALESCE({ordinal.reference('OLD')}, 0) + {rule.increment}, 0)"
-            allowed = ",".join(sql_literal(previous.declared_name)
-                               for previous in family.members_with(rule.predecessors))
-            violations.append(
-                f"({state.discriminator('NEW')} = {sql_literal(member.declared_name)} AND "
-                f"({state.discriminator('OLD')} NOT IN ({allowed}) OR "
-                f"{ordinal.reference('NEW')} IS NOT ({expected})))")
-        return (RowMutation.UPDATE.abort_trigger(
-            row, when=" OR ".join(violations), suffix="_ordinal",
-            message="Attempt ordinal violates lifecycle rule"),)
 
 
 class LifecycleChanges(MutationCapability):

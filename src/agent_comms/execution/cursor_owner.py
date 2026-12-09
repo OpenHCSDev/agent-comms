@@ -6,7 +6,8 @@ import sqlite3
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import TYPE_CHECKING, Self
+from sqlite3 import Connection
+from typing import Self
 
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
@@ -39,11 +40,6 @@ from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.nominal.field_codec import InputId, RootId, ThreadLookup
 from agent_comms.registry.thread_identity import GenerationCounter
 from agent_comms.registry.threads import NativeThread
-
-if TYPE_CHECKING:
-    from sqlite3 import Connection
-
-
 
 class ObservedRuntimeInput(ABC):
     """An optional stored native runtime input matched against a cursor owner."""

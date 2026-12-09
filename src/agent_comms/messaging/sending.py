@@ -19,7 +19,6 @@ from agent_comms.coordination.session import NativeCapture, NativeCoordinationSe
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.errors import (
-    CommittedMessageError,
     RelationViolationError,
     TodoError,
     UnreceivedAnswerError,
@@ -44,6 +43,7 @@ from agent_comms.messaging.message_files import CarriedFiles, FileUpload, Messag
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.message_send_reads import PresenceMessageSender
 from agent_comms.messaging.messages import (
+    CommittedMessageError,
     ConversationRole,
     InfoKind,
     Message,
