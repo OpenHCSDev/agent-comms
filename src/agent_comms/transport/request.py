@@ -33,6 +33,7 @@ from agent_comms.transport import served_tools
 from agent_comms.transport.progress import WireExportObserver
 from agent_comms.transport.tool_declaration import ToolDeclaration
 from agent_comms.transport.tool_result import ToolResult
+from agent_comms_hooks import CoreCallFailed
 
 
 class ServedToolDiscovery:
@@ -281,7 +282,7 @@ class ThreadReadRequest[Result: ToolResult = ToolResult](ReadRequest[Result], de
     thread: Annotated[str, *tool_field("Thread to read; omit to read your own")] = ""
 
 
-class ConnectionDropped(ConnectionError):
+class ConnectionDropped(ConnectionError, CoreCallFailed):
     """The connection to Core dropped during a call: whether Core ran it is unknown."""
 
 

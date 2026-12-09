@@ -23,7 +23,16 @@ from typing import ClassVar, NoReturn, Self, get_type_hints
 from agent_comms_hooks.antigravity import ANTIGRAVITY_HOOK_NAME
 
 
-class ToolRefusedError(ValueError):
+class CoreCallFailed(Exception):  # noqa: N818 - capability, not an outcome
+    """A Core call failed in a way its caller reports: refused, unavailable, or failed in Core.
+
+    Every declared failure a `CoreAccess.call` can raise carries this as one more parent, so a
+    frontend catches exactly these and lets a programming error in its own code fail loud. The
+    one declared error left out is ObserverSameLoop, the caller's own programming error. It is
+    declared here, beside ToolRefusedError, because this package is the lowest layer."""
+
+
+class ToolRefusedError(ValueError, CoreCallFailed):
     """An intentional refusal safe to return as a tool answer, not a transport failure."""
 
 

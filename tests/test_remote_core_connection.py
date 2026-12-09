@@ -30,6 +30,7 @@ from agent_comms.transport.request import ConnectionDropped
 from agent_comms.transport.tools.channels import CommsChannelsTool
 from agent_comms.transport.tools.orders import CommsEmergencyReleaseTool
 from agent_comms.ui_model.observation_wire import WEBSOCKET_CONNECT_TIMEOUT
+from agent_comms_hooks import CoreCallFailed
 
 REPLY = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {
     "content": [{"type": "text", "text": "{}"}], "isError": False, "structuredContent": {"read": True}}}).encode()
@@ -100,6 +101,7 @@ def test_a_gateway_failure_defers_only_reads(call, deferred):
     with pytest.raises(CoordinationReadUnavailable if deferred else urllib.error.HTTPError) as failed:
         access_over(connection).post(call)
     assert connection.sent == 1
+    assert isinstance(failed.value, CoreCallFailed)
     if deferred:
         assert isinstance(failed.value.__cause__, urllib.error.HTTPError)
     else:

@@ -10,6 +10,7 @@ from typing import ClassVar, Never, Self
 from pydantic import JsonValue
 
 from agent_comms.nominal.field_codec import DeclaredError, FieldCodec, ReportedError
+from agent_comms_hooks import CoreCallFailed
 
 
 class DrainDeferred(Exception):  # noqa: N818 - capability, not an outcome
@@ -20,8 +21,9 @@ class ObserverRefusal(Exception):  # noqa: N818 - capability, not an outcome
     """A failure an observation read reports to its asker instead of ending the observer."""
 
 
-class DrainUnavailable(DrainDeferred):
-    """A failure meaning the drain's store or coordinator is unavailable right now."""
+class DrainUnavailable(DrainDeferred, CoreCallFailed):
+    """A failure meaning the drain's store or coordinator is unavailable right now: a Core call
+    that met it reports it to its caller."""
 
 
 class CommandFailure(ObserverRefusal, DrainUnavailable):  # noqa: N818 - capability, not an outcome

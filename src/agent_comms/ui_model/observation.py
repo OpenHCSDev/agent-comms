@@ -22,12 +22,6 @@ from typing import ClassVar, Self, cast, final, get_type_hints
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms.execution.acp_extension import (
-    GoalSnapshotReply,
-    TranscriptDraftUpdate,
-    TranscriptSnapshotUpdate,
-)
-from agent_comms.nominal.async_types import UnitFuture, UnitTask
 from agent_comms.coordination.errors import (
     CoordinationReadUnavailable,
     DeferredRead,
@@ -37,6 +31,11 @@ from agent_comms.coordination.errors import (
 )
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.acp_extension import (
+    GoalSnapshotReply,
+    TranscriptDraftUpdate,
+    TranscriptSnapshotUpdate,
+)
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.input_disposition import DeliveryOverview
 from agent_comms.execution.publication_measurements import WorkCpu
@@ -51,6 +50,7 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.notification_reads import NotificationRead
 from agent_comms.messaging.read_basis import DisplayCut, NoDisplaySelection
 from agent_comms.messaging.revision_views import BusSourceView
+from agent_comms.nominal.async_types import UnitFuture, UnitTask
 from agent_comms.nominal.class_fact import ClassFact
 from agent_comms.nominal.declared_family import DeclaredFamily, DeclaredFirstMembers
 from agent_comms.nominal.field_codec import (
@@ -101,6 +101,7 @@ from agent_comms.ui_model.sidebar import (
     WaitingSidebar,
 )
 from agent_comms.ui_model.status import ObservedThreadsContract, OpenThreadStatus, ThreadStatusModel
+from agent_comms_hooks import CoreCallFailed
 
 
 class ObservationServing(
@@ -165,7 +166,7 @@ class ObservationStep:
 
 
 @final
-class ObserverUnattached(RuntimeError, DeclaredError):  # noqa: N818 - nominal reader state
+class ObserverUnattached(RuntimeError, DeclaredError, CoreCallFailed):  # noqa: N818 - nominal reader state
     """A read was handed to an observation process whose reader is not attached yet.
 
     Attachment is what names the loop that delivers answers, so there is nobody to answer on
@@ -174,7 +175,7 @@ class ObserverUnattached(RuntimeError, DeclaredError):  # noqa: N818 - nominal r
 
 
 @final
-class UnencodableReply(TypeError, DeclaredError, ObserverRefusal):  # noqa: N818 - nominal reply state
+class UnencodableReply(TypeError, DeclaredError, ObserverRefusal, CoreCallFailed):  # noqa: N818 - nominal reply state
     """A read's answer does not fit the type it declares, so it cannot cross to the UI.
 
     It is that read's failure, raised to the caller that asked it with the read and the
@@ -188,12 +189,13 @@ class ObserverSameLoop(RuntimeError, DeclaredError):  # noqa: N818 - nominal cal
     """The delivery loop asked itself for a read and would wait for its own answer.
 
     Every caller today reaches this through a worker thread. A caller on the loop is refused by
-    name rather than left waiting, because the wait would never end.
+    name rather than left waiting, because the wait would never end. It is the caller's own
+    programming error, so it is deliberately not a CoreCallFailed: a frontend lets it fail loud.
     """
 
 
 @final
-class UnreadableHistory(ValueError, DeclaredError):  # noqa: N818 - nominal stored-read state
+class UnreadableHistory(ValueError, DeclaredError, CoreCallFailed):  # noqa: N818 - nominal stored-read state
     """A strict stored-data read failed, not the observer or the whole UI.
 
     The reader runtime is known; the writer version is not inferred from a
