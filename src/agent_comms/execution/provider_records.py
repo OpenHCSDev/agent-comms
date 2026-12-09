@@ -162,15 +162,15 @@ class TextContent(ToolRoundAllowedContent):
         return PiOmitted()
 
     def user_transcript(self, position: int, timestamp: float):
-        return [UserTranscript(self.text, position=position, timestamp=timestamp)]
+        return [UserTranscript.at(self.text, position, timestamp)]
 
     def assistant_transcript(self, position: int, timestamp: float):
         parsed = ParsedThinking.parse(self.text)
         events: list[ThinkingTranscript | AssistantTranscript] = []
         if parsed.thinking:
-            events.append(ThinkingTranscript(parsed.thinking, position=position, timestamp=timestamp))
+            events.append(ThinkingTranscript.at(parsed.thinking, position, timestamp))
         if parsed.visible or not events:
-            events.append(AssistantTranscript(parsed.visible, position=position, timestamp=timestamp))
+            events.append(AssistantTranscript.at(parsed.visible, position, timestamp))
         return events
 
     text: str = field()
@@ -187,7 +187,7 @@ class TextContent(ToolRoundAllowedContent):
 @dataclass(frozen=True)
 class ThinkingContent(ToolRoundAllowedContent):
     def assistant_transcript(self, position: int, timestamp: float):
-        return [ThinkingTranscript(self.thinking, position=position, timestamp=timestamp)]
+        return [ThinkingTranscript.at(self.thinking, position, timestamp)]
 
     thinking: str = ""
     thinking_signature: Annotated[
@@ -220,7 +220,7 @@ class ToolCallContent(ToolRoundAllowedContent, declared_name="toolCall"):
 @dataclass(frozen=True)
 class ImageContent(PiContent):
     def user_transcript(self, position: int, timestamp: float):
-        return [UserTranscript(f"[Image attachment: {self.mime_type or 'image'}]", position=position, timestamp=timestamp)]
+        return [UserTranscript.at(f"[Image attachment: {self.mime_type or 'image'}]", position, timestamp)]
 
     data: str
     mime_type: Annotated[PiField[str], WireName("mimeType")] = None

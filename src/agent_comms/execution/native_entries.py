@@ -755,7 +755,7 @@ class CompactionEntry(NativeEntry):
 
     def _events(self, context: TranscriptProjection, timestamp: float) -> list[TranscriptEvent]:
         text = self.summary.strip()
-        return [NoticeTranscript(f"## Context compacted\n\n{text}", position=context.position, timestamp=timestamp)] if text else []
+        return [NoticeTranscript.at(f"## Context compacted\n\n{text}", context.position, timestamp)] if text else []
 
 
 @dataclass(frozen=True, kw_only=True)

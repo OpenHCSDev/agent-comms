@@ -169,7 +169,7 @@ class ExternalTurnTranscriptSink(TurnTranscriptSink):
         self.transcript.finish(
             turn_id=self.turn_id,
             item_id=item_id,
-            events=(ThinkingTranscript(text, position=item_id, timestamp=started_at),),
+            events=(ThinkingTranscript.at(text, item_id, started_at),),
         )
 
     def _flush_thinking(self) -> None:
@@ -180,7 +180,7 @@ class ExternalTurnTranscriptSink(TurnTranscriptSink):
         self.transcript.draft(
             turn_id=self.turn_id,
             item_id=item_id,
-            events=(AssistantTranscript(body, position=item_id, timestamp=started_at),),
+            events=(AssistantTranscript.at(body, item_id, started_at),),
         )
 
     def _record_tool_start(self, event: events.ToolStart) -> None:
@@ -292,7 +292,7 @@ class ExternalTurnTranscriptSink(TurnTranscriptSink):
         published: tuple[MessageReference, ...],
     ) -> None:
         self._ensure_opened()
-        event = AssistantTranscript(body, position=item_id, timestamp=started_at)
+        event = AssistantTranscript.at(body, item_id, started_at)
         if published:
             event = event.with_publications(published)
         self.transcript.finish(

@@ -196,7 +196,7 @@ class MessageFileRow(MessageFilesRows, WithoutRowid):
 
     @classmethod
     def references(cls) -> tuple[ForeignKey, ...]:
-        return (ForeignKey(columns=("sha256",), target=FileContentRow, target_columns=("sha256",)),)
+        return (ForeignKey.same(FileContentRow, "sha256"),)
 
     @property
     def file(self) -> MessageFile:

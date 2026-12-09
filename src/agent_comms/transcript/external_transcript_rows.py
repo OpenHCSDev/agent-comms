@@ -261,8 +261,7 @@ class ExternalTurnInput(ExternalTranscriptRows, TypedTable):
 
     @classmethod
     def references(cls) -> tuple[ForeignKey, ...]:
-        return (ForeignKey(columns=("thread", "turn_id"), target=ExternalTurn,
-                           target_columns=("thread", "turn_id")),)
+        return (ForeignKey.same(ExternalTurn, "thread", "turn_id"),)
 
 
 @dataclass(frozen=True)
@@ -325,7 +324,7 @@ class ExternalEventRow(ExternalTranscriptRows, TypedTable):
     )
 
     foreign_keys = (
-        ForeignKey(columns=("thread", "seq"), target=ExternalItemRow, target_columns=("thread", "seq"), on_delete="CASCADE"),
+        ForeignKey.same(ExternalItemRow, "thread", "seq", on_delete="CASCADE"),
     )
     indexes = (
         Index(("thread", "kind", "tool", "timestamp", "call_id")),

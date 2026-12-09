@@ -287,6 +287,13 @@ class InstalledHarness(Harness):
     def bin(name: str) -> Path:
         return Path(sys.executable).parent / name
 
+    def installed_command(self, name: str) -> str:
+        """A command published into this home's bin directory, falling back to PATH."""
+        installed = self.commands(self.home) / name
+        if installed.exists():
+            return str(installed)
+        return shutil.which(name) or str(installed)
+
     def links(self) -> dict[Path, Path]:
         skill_roots = (
             Path(str(files(agent_comms) / "skills")),
@@ -306,6 +313,27 @@ class InstalledHarness(Harness):
 
 class ConnectorClientHarness(InstalledHarness):
     """A harness whose MCP client can reach the connector as its bus threads."""
+
+    nra_mcp_server: ClassVar[str] = "nra"
+    nra_mcp_command: ClassVar[str] = "nra-mcp"
+
+    @property
+    @abstractmethod
+    def mcp_config(self) -> Path: ...
+
+    def nra_mcp_entry(self) -> dict[str, object]:
+        return {"command": self.installed_command(self.nra_mcp_command)}
+
+    def register_nra_mcp(self) -> Path:
+        """Register the warm `nra-mcp` stdio server beside `comms` in this harness's MCP config."""
+        entry = self.nra_mcp_entry()
+
+        def add_nra(document: dict) -> None:
+            servers = document.setdefault("mcpServers", {})
+            servers[self.nra_mcp_server] = entry
+
+        merge_json(self.mcp_config, add_nra)
+        return self.mcp_config
 
     @abstractmethod
     def connector_registered(self) -> bool: ...
@@ -514,6 +542,13 @@ class ClaudeCodeHarness(ClaudeCodeModelListing, TmuxStartedHarness, ConnectorCli
         (name,) = {point.name for point in scripts if point.value == program.entrypoint()}
         return name
 
+    @property
+    def mcp_config(self) -> Path:
+        return self.home / ".claude.json"
+
+    def nra_mcp_entry(self) -> dict[str, object]:
+        return {"type": "stdio", **super().nra_mcp_entry(), "args": []}
+
     def configure(self) -> tuple[Path, ...]:
         settings = self.home / ".claude/settings.json"
         scripts = entry_points(group="console_scripts")
@@ -534,7 +569,7 @@ class ClaudeCodeHarness(ClaudeCodeModelListing, TmuxStartedHarness, ConnectorCli
                     events.setdefault(event, []).append(program.entry(self.command(program, scripts)))
 
         merge_json(settings, reconcile_hooks)
-        return (settings, self.home / ".claude.json")
+        return (settings, self.register_nra_mcp())
 
 
 @dataclass(frozen=True)
@@ -581,20 +616,14 @@ class AntigravityHarness(AcpModelListing, NativeProviderHarness, ConnectorClient
 
         merge_json(self.mcp_config, add_comms)
 
-    def _hook_command(self) -> str:
-        installed = self.commands(self.home) / "agent-comms-antigravity-hook"
-        if installed.exists():
-            return str(installed)
-        return shutil.which("agent-comms-antigravity-hook") or str(installed)
-
     def configure(self) -> tuple[Path, ...]:
-        command = self._hook_command()
+        command = self.installed_command("agent-comms-antigravity-hook")
 
         def reconcile_hooks(document: dict) -> None:
             document[ANTIGRAVITY_HOOK_NAME] = antigravity_hook_entry(command)
 
         merge_json(self.hooks_config, reconcile_hooks)
-        return (self.hooks_config,)
+        return (self.hooks_config, self.register_nra_mcp())
 
 
 @dataclass(frozen=True)

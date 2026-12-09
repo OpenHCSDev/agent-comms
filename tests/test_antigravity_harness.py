@@ -749,7 +749,9 @@ def test_antigravity_harness_installs_hooks_and_gate_stop_uses_agent_settings(
     hooks_path.write_text(json.dumps({"user-hook": {"PreInvocation": []}}), encoding="utf-8")
 
     configured = harness.configure()
-    assert configured == (hooks_path,)
+    assert configured == (hooks_path, harness.mcp_config)
+    saved_mcp = json.loads(harness.mcp_config.read_text(encoding="utf-8"))
+    assert saved_mcp["mcpServers"]["nra"]["command"].endswith("nra-mcp")
     saved = json.loads(hooks_path.read_text(encoding="utf-8"))
     assert "user-hook" in saved
     gate_entry = saved[ANTIGRAVITY_HOOK_NAME]
