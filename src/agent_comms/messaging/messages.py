@@ -238,7 +238,7 @@ class ClaimOperations(BusDerivedTables):
 
     @classmethod
     def references(cls) -> tuple[ForeignKey, ...]:
-        return (ForeignKey(columns=("seq",), target=Claimed.table, target_columns=("seq",)),)
+        return (ForeignKey.same(Claimed.table, "seq"),)
 
     @classmethod
     def used(cls, db: sqlite3.Connection, operation_id: ClaimId) -> bool:
@@ -254,7 +254,7 @@ class HeldResources(ClaimProducer, BusDerivedTables):
 
     @classmethod
     def references(cls) -> tuple[ForeignKey, ...]:
-        return (ForeignKey(columns=("claim_seq",), target=Claimed.table, target_columns=("seq",)),)
+        return (ForeignKey.mapping(Claimed.table, ("claim_seq", "seq")),)
 
     @classmethod
     def owner_for(cls, db: sqlite3.Connection, resource: str) -> ResourceClaim:

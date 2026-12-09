@@ -458,7 +458,7 @@ class FailedTurnEvidence(GoalLedgerTable, TypedTable, GoalFailureEvidence["Faile
 
     @classmethod
     def references(cls) -> tuple[ForeignKey, ...]:
-        return (ForeignKey(columns=("attempt_id",), target=AttemptRecord, target_columns=("attempt_id",)),)
+        return (ForeignKey.same(AttemptRecord, "attempt_id"),)
 
 
 @dataclass(frozen=True)

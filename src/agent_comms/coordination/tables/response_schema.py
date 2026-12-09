@@ -30,8 +30,7 @@ class PublicationAppendDispatches(ResponseTable, WithoutRowid):
 
     @classmethod
     def references(cls):
-        return (ForeignKey(columns=("execution_id", "exact_target"), target=PublicationIntents,
-                          target_columns=("execution_id", "exact_target")),)
+        return (ForeignKey.same(PublicationIntents, "execution_id", "exact_target"),)
 
     def matches(self, wire_root_id: RootId, fence: OwnerFence, exact_target: str) -> bool:
         return self.matches_attempt(

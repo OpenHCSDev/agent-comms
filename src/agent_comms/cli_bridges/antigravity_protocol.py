@@ -356,7 +356,7 @@ class GenericStepRecord(StepContentRecord, declared_name="GENERIC"):
                 FinishedItem(
                     turn_id=turn_id,
                     item_id=err_id,
-                    events=(NoticeTranscript(body, position=self.position, timestamp=ts),),
+                    events=(NoticeTranscript.at(body, self.position, ts),),
                 ),
             )
         return observations

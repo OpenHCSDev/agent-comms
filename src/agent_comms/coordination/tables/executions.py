@@ -266,7 +266,7 @@ class CurrentExecutions(
     @classmethod
     def references(cls):
         return (
-            ForeignKey(columns=("owner_lookup",), target=Participants, target_columns=("participant_lookup",)),
+            Participants.reference("owner_lookup"),
             ForeignKey(
                 columns=_ACTIVE_ATTEMPT_COLUMNS,
                 target=ExecutionRecord,
@@ -494,7 +494,7 @@ class ExecutionRecord(
         from agent_comms.coordination.tables.assignments import ExecutionAssignmentLink
 
         return (
-            ForeignKey(columns=("owner_lookup",), target=Participants, target_columns=("participant_lookup",)),
+            Participants.reference("owner_lookup"),
             ForeignKey(
                 columns=(
                     "execution_id",
@@ -512,16 +512,16 @@ class ExecutionRecord(
                 target_columns=_OWNER_EXECUTION_COLUMNS,
                 deferred=True,
             ),
-            ForeignKey(
-                columns=("wire_execution_id", "wire_claim_ordinal"),
-                target=ExecutionAssignmentLink,
-                target_columns=("execution_id", "ordinal"),
+            ForeignKey.mapping(
+                ExecutionAssignmentLink,
+                ("wire_execution_id", "execution_id"),
+                ("wire_claim_ordinal", "ordinal"),
                 deferred=True,
             ),
-            ForeignKey(
-                columns=("deferred_replay_id", "deferred_replay_required"),
-                target=ReplayAssessments,
-                target_columns=("execution_id", "retry_authorized"),
+            ForeignKey.mapping(
+                ReplayAssessments,
+                ("deferred_replay_id", "execution_id"),
+                ("deferred_replay_required", "retry_authorized"),
                 deferred=True,
             ),
         )
@@ -533,7 +533,7 @@ class ExecutionReference:
     @classmethod
     def references(cls) -> tuple[ForeignKey, ...]:
         return (
-            ForeignKey(columns=("execution_id",), target=ExecutionRecord, target_columns=("execution_id",), on_delete="RESTRICT"),
+            ForeignKey.same(ExecutionRecord, "execution_id", on_delete="RESTRICT"),
         )
 
 

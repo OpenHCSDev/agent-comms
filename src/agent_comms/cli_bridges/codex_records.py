@@ -91,7 +91,7 @@ class MessageItem(RolloutItem, declared_name=None):
 class UserMessageItem(MessageItem, declared_name='message/user'):
 
     def updates(self, state: RolloutState, position: int, timestamp: float) -> tuple[RuntimeUpdate, ...]:
-        return (HiddenItem((UserTranscript(self.text, position=position, timestamp=timestamp),)),)
+        return (HiddenItem((UserTranscript.at(self.text, position, timestamp),)),)
 
     def request(self) -> str:
         return self.text
@@ -100,7 +100,7 @@ class UserMessageItem(MessageItem, declared_name='message/user'):
 class AssistantMessageItem(MessageItem, declared_name='message/assistant'):
 
     def updates(self, state: RolloutState, position: int, timestamp: float) -> tuple[RuntimeUpdate, ...]:
-        return (HiddenItem((AssistantTranscript(self.text, position=position, timestamp=timestamp),)),)
+        return (HiddenItem((AssistantTranscript.at(self.text, position, timestamp),)),)
 
 
 class InstructionMessage(MessageItem, declared_name=None):

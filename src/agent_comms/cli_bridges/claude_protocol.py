@@ -288,7 +288,7 @@ class Prompting(PromptOrigin, declared_name=None):
 
     def absorbed(self, record: TimedRecord, text: str,
                  session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
-        return (HiddenItem((UserTranscript(text, timestamp=record.timestamp, position=record.position),)),)
+        return (HiddenItem((UserTranscript.at(text, record.position, record.timestamp),)),)
 
 
 class AgentPrompt(Prompting, declared_name=None):
@@ -308,7 +308,7 @@ class HumanPrompt(Prompting, declared_name='human'):
     def absorbed(self, record: TimedRecord, text: str,
                  session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
         return session.finished(
-            record.uuid, (UserTranscript(text, timestamp=record.timestamp, position=record.position),))
+            record.uuid, (UserTranscript.at(text, record.position, record.timestamp),))
 
 
 class TaskNotification(PromptOrigin, declared_name='task-notification'):

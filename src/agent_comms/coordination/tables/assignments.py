@@ -81,6 +81,10 @@ class WakeAssignment(
 
     column_orders = (NonDecreasing(('updated_at_ms',)),)
 
+    @classmethod
+    def reference(cls, column: str = "assignment_id") -> ForeignKey:
+        return ForeignKey.mapping(cls, (column, "assignment_id"))
+
     @property
     def recipient_identity(self):
         return FrozenRecipient(self.recipient_lookup, self.recipient)
@@ -279,24 +283,11 @@ class WakeAssignment(
     @classmethod
     def references(cls):
         return (
-            ForeignKey(columns=("recipient_lookup",), target=Participants, target_columns=("participant_lookup",)),
-            ForeignKey(columns=("execution_id",), target=ExecutionRecord, target_columns=("execution_id",)),
-            ForeignKey(
-                columns=("execution_id", "exact_target"), target=ResponseObligation,
-                target_columns=("execution_id", "exact_target"), deferred=True,
-            ),
-            ForeignKey(
-                columns=("execution_id", "assignment_id"),
-                target=ExecutionAssignmentLink,
-                target_columns=("execution_id", "assignment_id"),
-                deferred=True,
-            ),
-            ForeignKey(
-                columns=("execution_id", "claim_status_kind"),
-                target=ExecutionRecord,
-                target_columns=("execution_id", "claim_status_kind"),
-                deferred=True,
-            ),
+            ForeignKey.mapping(Participants, ("recipient_lookup", "participant_lookup")),
+            ForeignKey.same(ExecutionRecord, "execution_id"),
+            ForeignKey.same(ResponseObligation, "execution_id", "exact_target", deferred=True),
+            ForeignKey.same(ExecutionAssignmentLink, "execution_id", "assignment_id", deferred=True),
+            ForeignKey.same(ExecutionRecord, "execution_id", "claim_status_kind", deferred=True),
         )
 
 @dataclass(frozen=True, slots=True)
@@ -328,8 +319,6 @@ class ExecutionAssignmentLink(
     @classmethod
     def references(cls):
         return (
-            ForeignKey(columns=("execution_id",), target=ExecutionRecord, target_columns=("execution_id",), on_delete="RESTRICT"),
-            ForeignKey(
-                columns=("assignment_id", "execution_id"), target=WakeAssignment, target_columns=("assignment_id", "execution_id")
-            ),
+            ForeignKey.same(ExecutionRecord, "execution_id", on_delete="RESTRICT"),
+            ForeignKey.same(WakeAssignment, "assignment_id", "execution_id"),
         )

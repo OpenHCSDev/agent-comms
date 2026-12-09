@@ -210,9 +210,7 @@ class HarnessObservedPart(ImmutableRows, HarnessMessageKey, declared_name="harne
 
     @classmethod
     def references(cls) -> tuple[ForeignKey, ...]:
-        return (ForeignKey(columns=_HARNESS_DELIVERY_KEY_COLUMNS,
-                           target=HarnessDelivery,
-                           target_columns=_HARNESS_DELIVERY_KEY_COLUMNS),)
+        return (ForeignKey.same(HarnessDelivery, *_HARNESS_DELIVERY_KEY_COLUMNS),)
 
     def identity(self) -> tuple[type[HarnessSession], ThreadLookup, MessageId, int]:
         return self.bridge, self.recipient_lookup, self.message_id, self.number

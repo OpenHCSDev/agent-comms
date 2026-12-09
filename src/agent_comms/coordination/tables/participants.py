@@ -52,19 +52,17 @@ class Participants(MonotoneColumns, GuardedColumns, NoDelete, CoordinatorRow):
     ]
     committed: bool
 
+    @classmethod
+    def reference(cls, column: str = "participant_lookup") -> ForeignKey:
+        return ForeignKey.mapping(cls, (column, "participant_lookup"))
+
 
 class RecipientParticipantTable:
     """A coordinator table whose ``recipient_lookup`` column references ``Participants``."""
 
     @classmethod
     def references(cls) -> tuple[ForeignKey, ...]:
-        return (
-            ForeignKey(
-                columns=("recipient_lookup",),
-                target=Participants,
-                target_columns=("participant_lookup",),
-            ),
-        )
+        return (Participants.reference("recipient_lookup"),)
 
 @dataclass(frozen=True, kw_only=True)
 class OwnerGenerations(
@@ -96,7 +94,7 @@ class OwnerGenerations(
 
     @classmethod
     def references(cls):
-        return (ForeignKey(columns=("owner_lookup",), target=Participants, target_columns=("participant_lookup",)),)
+        return (ForeignKey.mapping(Participants, ("owner_lookup", "participant_lookup")),)
 
     @property
     def lookup(self) -> ThreadLookup:

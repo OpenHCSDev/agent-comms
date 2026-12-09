@@ -127,11 +127,12 @@ class PublicationIntents(
     @classmethod
     def references(cls):
         return (
-            ForeignKey(columns=("execution_id",), target=ExecutionRecord, target_columns=("execution_id",), on_delete="RESTRICT"),
-            ForeignKey(
-                columns=("execution_id", "exact_target", "obligation_intent_required"),
-                target=ResponseObligation,
-                target_columns=("execution_id", "exact_target", "intent_settled"),
+            ForeignKey.same(ExecutionRecord, "execution_id", on_delete="RESTRICT"),
+            ForeignKey.mapping(
+                ResponseObligation,
+                ("execution_id", "execution_id"),
+                ("exact_target", "exact_target"),
+                ("obligation_intent_required", "intent_settled"),
                 deferred=True,
             ),
         )
@@ -199,15 +200,12 @@ class PublicationEvidence(
     @classmethod
     def references(cls):
         return (
-            ForeignKey(
-                columns=("execution_id", "exact_target"),
-                target=PublicationIntents,
-                target_columns=("execution_id", "exact_target"),
-            ),
-            ForeignKey(
-                columns=("execution_id", "exact_target", "obligation_publication_required"),
-                target=ResponseObligation,
-                target_columns=("execution_id", "exact_target", "publication_settled"),
+            ForeignKey.same(PublicationIntents, "execution_id", "exact_target"),
+            ForeignKey.mapping(
+                ResponseObligation,
+                ("execution_id", "execution_id"),
+                ("exact_target", "exact_target"),
+                ("obligation_publication_required", "publication_settled"),
                 deferred=True,
             ),
         )

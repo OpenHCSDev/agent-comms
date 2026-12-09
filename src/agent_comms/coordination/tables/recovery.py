@@ -58,8 +58,10 @@ class RecoveryAudit(ImmutableRows, ExecutionReference, CoordinatorRow):
     @classmethod
     def references(cls) -> tuple[ForeignKey, ...]:
         return super().references() + (
-            ForeignKey(
-                columns=("execution_id", "attempt"), target=AttemptRecord, target_columns=("execution_id", "attempt_ordinal")
+            ForeignKey.mapping(
+                AttemptRecord,
+                ("execution_id", "execution_id"),
+                ("attempt", "attempt_ordinal"),
             ),
         )
 

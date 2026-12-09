@@ -617,7 +617,7 @@ class AssistantMessage(PublicInstructionAnnotations, ConversationPiMessage):
 
     def transcript_events(self, context, timestamp: float):
         if notice := self.error_notice:
-            return [NoticeTranscript(f"[agent error] {notice}", position=context.position, timestamp=timestamp)]
+            return [NoticeTranscript.at(f"[agent error] {notice}", context.position, timestamp)]
         events = []
         for part in self.parts:
             for event in part.assistant_transcript(context.position, timestamp):

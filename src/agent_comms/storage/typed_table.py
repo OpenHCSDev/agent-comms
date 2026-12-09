@@ -493,6 +493,42 @@ class ForeignKey(TableReference):
     deferred: bool = False
     on_delete: str | None = None
 
+    @classmethod
+    def same(
+        cls,
+        target: type[TypedTable],
+        *columns: str,
+        deferred: bool = False,
+        on_delete: str | None = None,
+    ) -> ForeignKey:
+        """Reference ``target`` on identically named column(s)."""
+        return cls(
+            columns=columns,
+            target=target,
+            target_columns=columns,
+            deferred=deferred,
+            on_delete=on_delete,
+        )
+
+    @classmethod
+    def mapping(
+        cls,
+        target: type[TypedTable],
+        *pairs: tuple[str, str],
+        deferred: bool = False,
+        on_delete: str | None = None,
+    ) -> ForeignKey:
+        """Reference ``target`` via ``(child_column, parent_column)`` pairs."""
+        columns = tuple(child for child, _ in pairs)
+        target_columns = tuple(parent for _, parent in pairs)
+        return cls(
+            columns=columns,
+            target=target,
+            target_columns=target_columns,
+            deferred=deferred,
+            on_delete=on_delete,
+        )
+
     def sql(self, owner: type[TypedTable]) -> str:
         if len(self.columns) != len(self.target_columns):
             raise ValueError("Foreign key column counts differ")

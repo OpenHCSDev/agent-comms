@@ -198,11 +198,9 @@ class ClaimBatchMembers(GuardedInserts, ImmutableRows, CohortTable, WithoutRowid
     @classmethod
     def references(cls):
         return (
-            ForeignKey(columns=("claim_id",), target=WakeAssignment, target_columns=("assignment_id",)),
-            ForeignKey(columns=("recipient_lookup",), target=Participants, target_columns=("participant_lookup",)),
-            ForeignKey(
-                columns=("wire_root_id", "wire_seq"), target=ClaimBatchAcknowledgements, target_columns=("wire_root_id", "wire_seq")
-            ),
+            WakeAssignment.reference("claim_id"),
+            Participants.reference("recipient_lookup"),
+            ForeignKey.same(ClaimBatchAcknowledgements, "wire_root_id", "wire_seq"),
         )
 
 
@@ -285,11 +283,9 @@ class CohortDeliveries(
     @classmethod
     def references(cls):
         return (
-            ForeignKey(columns=("recipient_lookup",), target=Participants, target_columns=("participant_lookup",)),
-            ForeignKey(columns=("claim_id",), target=WakeAssignment, target_columns=("assignment_id",)),
-            ForeignKey(
-                columns=("wire_root_id", "wire_seq"), target=ClaimBatchAcknowledgements, target_columns=("wire_root_id", "wire_seq")
-            ),
+            Participants.reference("recipient_lookup"),
+            WakeAssignment.reference("claim_id"),
+            ForeignKey.same(ClaimBatchAcknowledgements, "wire_root_id", "wire_seq"),
         )
 
 
@@ -386,13 +382,9 @@ class AwarenessClaimGenerations(
     @classmethod
     def references(cls):
         return (
-            ForeignKey(columns=("claim_id",), target=WakeAssignment, target_columns=("assignment_id",)),
-            ForeignKey(columns=("owner_lookup",), target=Participants, target_columns=("participant_lookup",)),
-            ForeignKey(
-                columns=_CLAIM_MEMBER_COLUMNS,
-                target=ClaimBatchMembers,
-                target_columns=_CLAIM_MEMBER_COLUMNS,
-            ),
+            WakeAssignment.reference("claim_id"),
+            Participants.reference("owner_lookup"),
+            ForeignKey.same(ClaimBatchMembers, *_CLAIM_MEMBER_COLUMNS),
         )
 
 

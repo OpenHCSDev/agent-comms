@@ -86,8 +86,8 @@ class AttemptRecord(
     PreviousAttempt,
     declared_name="attempts",
 ):
-    counter_reference = ForeignKey(
-        columns=("owner_lookup", "owner_generation"), target=OwnerGenerations, target_columns=("owner_lookup", "generation")
+    counter_reference = ForeignKey.mapping(
+        OwnerGenerations, ("owner_lookup", "owner_lookup"), ("owner_generation", "generation")
     )
     column_orders = (
         NonDecreasing(("updated_at_ms", "last_progress_at_ms", "backend_done", "process_dead")),
@@ -272,12 +272,14 @@ class AttemptRecord(
         from agent_comms.coordination.tables.executions import ExecutionRecord
 
         return (
-            ForeignKey(columns=("execution_id",), target=ExecutionRecord, target_columns=("execution_id",)),
-            ForeignKey(columns=("owner_lookup",), target=Participants, target_columns=("participant_lookup",)),
-            ForeignKey(
-                columns=("execution_id", "attempt_ordinal", "owner_lookup", "active_required_status"),
-                target=ExecutionRecord,
-                target_columns=("execution_id", "current_attempt_ordinal", "owner_lookup", "status"),
+            ForeignKey.same(ExecutionRecord, "execution_id"),
+            ForeignKey.mapping(Participants, ("owner_lookup", "participant_lookup")),
+            ForeignKey.mapping(
+                ExecutionRecord,
+                ("execution_id", "execution_id"),
+                ("attempt_ordinal", "current_attempt_ordinal"),
+                ("owner_lookup", "owner_lookup"),
+                ("active_required_status", "status"),
                 deferred=True,
             ),
         )

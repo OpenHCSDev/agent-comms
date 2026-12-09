@@ -6,7 +6,7 @@ import json
 from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Self
 from urllib.parse import quote
 
 from pydantic import JsonValue
@@ -198,6 +198,10 @@ class TextSizedTranscriptEvent(TranscriptEvent, declared_name=None):
 
 class TextTranscript(TextSizedTranscriptEvent):
     text: str
+
+    @classmethod
+    def at(cls, text: str, position: int | NativeItemId, timestamp: float) -> Self:
+        return cls(text, position=position, timestamp=timestamp)
 
     def activity_items(self) -> tuple[TranscriptEvent, ...]:
         return (self,)
