@@ -20,6 +20,7 @@ from typing import (
 
 from agent_comms.execution import input_attempt
 from agent_comms.comms import Comms
+from agent_comms.coordination.errors import Refused
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.acp_extension import (
     InputStartedUpdate,
@@ -27,10 +28,13 @@ from agent_comms.execution.acp_extension import (
     QueueScope,
     UnidentifiedInputStarted,
 )
+from agent_comms.execution.acp_failure import ACPFailure, FailedNativeTurnOutcome, RequestFailure
+from agent_comms.execution.agent_events import Done, Error
 from agent_comms.execution.channel_input_batch import InputBatch, SingleInputBatch
 from agent_comms.execution.controller import Controller
 from agent_comms.execution.input_attempt import InputAlreadyCleared, MissingInput
-from agent_comms.execution.input_disposition import InputDispositions
+from agent_comms.execution.failure_source import UnrecordedFailureSource
+from agent_comms.execution.input_disposition import InputDispositions, InputDocument
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.ordinary_turn_rules import (
     UnboundOrdinaryInputRule,
@@ -318,6 +322,22 @@ class NoInputDependency(InputDependency):
 
 @dataclass(frozen=True, kw_only=True)
 class OriginalTurnInput(TurnInputSource):
+
+    def failed_outcome(
+        self, terminal: Done, error: Error | None, document: InputDocument,
+    ) -> FailedNativeTurnOutcome:
+        """The failed outcome of a turn this input started, read from its own document."""
+        failure = replace(
+            ACPFailure.from_detail(Refused.INTERNAL_ERROR, terminal.text or "Backend failed",
+                                  diagnostics=error.diagnostics if error is not None else ()),
+            input_state=self.failure_state(document),
+            retry_result=terminal.retry_result,
+        )
+        return FailedNativeTurnOutcome(
+            request=RequestFailure(failure, False),
+            source=error.source if error is not None else UnrecordedFailureSource(),
+            failed_input_text=self.failed_input_text(document),
+        )
     prompt: str
     original_display: DisplayText | NoDisplayText
     origins: tuple[Message, ...]

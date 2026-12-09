@@ -10,7 +10,9 @@ import re
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Annotated, ClassVar, Literal, NoReturn
+from typing import Annotated, ClassVar, Literal, NoReturn
+
+from acp import RequestError
 
 from agent_comms.coordination.errors import Refused
 from agent_comms.execution.controller import SessionUpdateSink
@@ -33,13 +35,6 @@ from agent_comms.nominal.field_codec import (
     WireName,
     WireOmitDefault,
 )
-
-if TYPE_CHECKING:
-    from acp import RequestError
-
-    from agent_comms.execution.agent_events import Done, Error
-    from agent_comms.execution.turn_input_source import OriginalTurnInput
-
 
 class DeliveryFailure(DeliveryPresentation, DeclaredFamily, affix="Failure"):
     @property
@@ -258,23 +253,6 @@ class FailedNativeTurnOutcome(NativeTurnOutcome):
     request: RequestFailure
     source: FailureSource = UnrecordedFailureSource()
     failed_input_text: str | None = None
-
-    @classmethod
-    def resolve(
-        cls, terminal: Done, error: Error | None,
-        document: InputDocument, original: OriginalTurnInput,
-    ) -> FailedNativeTurnOutcome:
-        failure = replace(
-            ACPFailure.from_detail(Refused.INTERNAL_ERROR, terminal.text or "Backend failed",
-                                  diagnostics=error.diagnostics if error is not None else ()),
-            input_state=original.failure_state(document),
-            retry_result=terminal.retry_result,
-        )
-        return cls(
-            request=RequestFailure(failure, False),
-            source=error.source if error is not None else UnrecordedFailureSource(),
-            failed_input_text=original.failed_input_text(document),
-        )
 
     async def publish(self, client: SessionUpdateSink, session_id: str) -> NativeTurnOutcome:
         failure = self.request.failure
