@@ -18,7 +18,13 @@ from typing import ClassVar
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import FieldCodec, NullMember, WireExclude, WireTransient
+from agent_comms.nominal.field_codec import (
+    FieldCodec,
+    NullMember,
+    WireExclude,
+    WireTransient,
+    WireValue,
+)
 
 _NOISE_KEYS: frozenset[str] = frozenset({"agentCommsKind", "agent_comms_kind"})
 _TRIVIAL_KINDS: frozenset[str] = frozenset({
@@ -93,8 +99,41 @@ class _RecordTagLookup(MroDispatch):
         return {}
 
 
+class _TypeNameLookup(MroDispatch):
+    """Read a type's declared name via MRO dispatch without probing attributes."""
+
+    def name_of(self, value: type) -> str:
+        return self.handler_for(value)(self, value)
+
+    @handles(DeclaredFamily)
+    def _declared(self, value: type[DeclaredFamily]) -> str:
+        return value.compact_name()
+
+    @handles(object)
+    def _other(self, value: type) -> str:
+        return value.__name__
+
+
+class _NonDataclassRenderer(MroDispatch):
+    """Render non-dataclass objects passed to ``render_record`` via MRO dispatch."""
+
+    def render(self, renderer: CompactRenderer, value: object) -> str:
+        return self.handler_for(type(value))(self, renderer, value)
+
+    @handles(WireValue)
+    def _wire_value(self, renderer: CompactRenderer, value: WireValue) -> str:
+        return renderer.render(value.to_wire())
+
+    @handles(object)
+    def _other(self, renderer: CompactRenderer, value: object) -> str:
+        del renderer
+        return str(value)
+
+
 _NULL_MEMBER_CHECK = _NullMemberCheck()
 _RECORD_TAG_LOOKUP = _RecordTagLookup()
+_TYPE_NAME_LOOKUP = _TypeNameLookup()
+_NON_DATACLASS_RENDERER = _NonDataclassRenderer()
 
 
 def _is_empty(value: object) -> bool:
@@ -131,10 +170,7 @@ class CompactRenderer(MroDispatch):
         """Render a dataclass or declared reply by walking its live fields so nested
         ``CompactText`` children format through their own ``compact_text()`` methods."""
         if not dataclasses.is_dataclass(record) or isinstance(record, type):
-            to_wire = getattr(record, "to_wire", None)
-            if callable(to_wire):
-                return self.render(to_wire())
-            return str(record)
+            return _NON_DATACLASS_RENDERER.render(self, record)
         plans = {plan.name: plan for plan in FieldCodec.field_plans(type(record))}
         lines: list[str] = []
         for tag_key, tag_value in _RECORD_TAG_LOOKUP.tags_of(record).items():
@@ -194,7 +230,7 @@ class CompactRenderer(MroDispatch):
 
     @handles(type)
     def _type(self, value: type) -> str:
-        return str(getattr(value, "declared_name", None) or value.__name__)
+        return _TYPE_NAME_LOOKUP.name_of(value)
 
     @handles(dict, Mapping)
     def _mapping(self, value: Mapping[object, object]) -> str:

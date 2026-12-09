@@ -220,6 +220,11 @@ class DeclaredFamily(FamilyMember, metaclass=FamilyMeta):
         return cls.declared_name.replace("_", " ").replace("-", " ").title()
 
     @classmethod
+    def compact_name(cls) -> str:
+        """Compact name for model-facing formatting: declared name, or class name if unnamed."""
+        return cls.declared_name or cls.__name__
+
+    @classmethod
     def validate_selection(cls, members: Iterable[type[DeclaredFamily]]) -> None:
         """Named declarations use the registry's existing duplicate-name check."""
 

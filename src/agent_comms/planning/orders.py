@@ -2607,8 +2607,8 @@ class AwaitingInstallationProblemOrder(OpenProblemOrder, declared_name=None):
 
 
 @dataclass(frozen=True, kw_only=True)
-class MergedProblemOrder(CommittedCheckSource, AwaitingInstallationProblemOrder):
-    """The checked order installed by a merge, with its actual merge identity."""
+class MergedOrderBase(CommittedCheckSource, AwaitingInstallationProblemOrder, declared_name=None):
+    """Shared merge identity and installation-line behavior for merged orders."""
     sha: str
 
     @property
@@ -2617,12 +2617,6 @@ class MergedProblemOrder(CommittedCheckSource, AwaitingInstallationProblemOrder)
 
     def superseded_links(self, order: CheckedProblemOrder) -> tuple[MergedLink, ...]:
         return self.publication_links(order)
-
-    def require_checked(self, problem: str) -> None:
-        for recorded in self.check.recorded(self.check_commit, self.check.directory):
-            self.check.result.require(recorded)
-            return
-        super().require_checked(problem)
 
     def check_base(self, repo: Path) -> str:
         return f'{self.sha}^1'
@@ -2926,7 +2920,18 @@ class ReviewingProblemOrder(ClaimedOrderBase):
 
 
 @dataclass(frozen=True, kw_only=True)
-class DeliveredProblemOrder(AwaitingInstallationProblemOrder):
+class MergedProblemOrder(MergedOrderBase):
+    """The checked order installed by a merge, with its actual merge identity."""
+
+    def require_checked(self, problem: str) -> None:
+        for recorded in self.check.recorded(self.check_commit, self.check.directory):
+            self.check.result.require(recorded)
+            return
+        super().require_checked(problem)
+
+
+@dataclass(frozen=True, kw_only=True)
+class DeliveredOrderBase(AwaitingInstallationProblemOrder, declared_name=None):
     delivery: OrderDelivery
 
     @property
@@ -2964,13 +2969,6 @@ class DeliveredProblemOrder(AwaitingInstallationProblemOrder):
     def delivered(self, delivery):
         return replace(self, delivery=self.delivery.reproved(delivery))
 
-    def observed_merges(
-        self, repo: Repo, source: PullRequestSource
-    ) -> tuple[MergedProblemOrder, ...]:
-        return super().observed_merges(repo, replace(
-            source, verified_commits=(*source.verified_commits, *self.delivery.merged_commits(repo)),
-        ))
-
     def closing_artifact(self) -> str:
         return self.delivery.closing_artifact()
 
@@ -2994,12 +2992,22 @@ class DeliveredProblemOrder(AwaitingInstallationProblemOrder):
 
 
 @dataclass(frozen=True, kw_only=True)
-class MergedDeliveredProblemOrder(DeliveredProblemOrder, MergedProblemOrder):
+class DeliveredProblemOrder(DeliveredOrderBase):
+    def observed_merges(
+        self, repo: Repo, source: PullRequestSource
+    ) -> tuple[MergedProblemOrder, ...]:
+        return super().observed_merges(repo, replace(
+            source, verified_commits=(*source.verified_commits, *self.delivery.merged_commits(repo)),
+        ))
+
+
+@dataclass(frozen=True, kw_only=True)
+class MergedDeliveredProblemOrder(DeliveredProblemOrder, MergedOrderBase):
     """The observed merge keeps its already checked delivery."""
 
     # Installation follows the observed merge and current build, not a pre-merge delivery proof.
-    installation_commits = MergedProblemOrder.installation_commits
-    installation_build = MergedProblemOrder.installation_build
+    installation_commits = MergedOrderBase.installation_commits
+    installation_build = MergedOrderBase.installation_build
 
     @property
     def installed_type(self) -> type[InstalledMergedDeliveredProblemOrder]:
@@ -3018,7 +3026,7 @@ class OwesNoInstall(OwnsInstalledLine):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ReportedProblemOrder(OwesNoInstall, DeliveredProblemOrder):
+class ReportedProblemOrder(OwesNoInstall, DeliveredOrderBase):
     """A triage answer is complete when returned, with no fictitious installation."""
 
     delivery: ReportDelivery

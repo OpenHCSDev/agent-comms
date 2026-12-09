@@ -86,6 +86,9 @@ class SelectedSession:
     def proof_arguments(self, root: Path) -> tuple[str, ...]:
         return ()
 
+    def session_arguments(self) -> tuple[str, ...]:
+        return ()
+
     @classmethod
     @boundary_decoder
     def for_launch(
@@ -134,6 +137,9 @@ class SavedSelectedSession(SelectedSession):
         proof = self.files(root).input_proof
         self.files(root).prepare_private_directory(proof.parent)
         return NativeInputProofArgument(str(proof)).argv
+
+    def session_arguments(self) -> tuple[str, ...]:
+        return ("--session", str(self.identity.path))
 
     def continued(self, context) -> SelectedSession:
         self.require_context(context)

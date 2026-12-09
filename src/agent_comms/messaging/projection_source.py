@@ -5,6 +5,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import ClassVar
 
+from agent_comms.nominal.class_fact import ClassFact
+
 
 class ProducedRow(ABC):
     """Rows rebuilt when the source of a class producing them changes."""
@@ -73,3 +75,40 @@ class ProjectionSource(ProjectionOutputs):
             resolved |= unresolved
             writing += [owner for owner in unresolved if table in owner.writes]
         return {writer for owner in writing for writer in ProjectionSource._declarations[owner]}
+
+
+class DeclaredProjectionOutputs(ProjectionOutputs):
+    """An output capability whose direct subclasses count as whole writers of its outputs."""
+
+    __slots__ = ()
+
+    @classmethod
+    def shares_outputs_with(cls, writer: type[ProjectionOutputs]) -> bool:
+        return cls in writer.__bases__
+
+    @classmethod
+    def produces_whole(cls) -> bool:
+        return "writes" in vars(cls) or any("writes" in vars(base) for base in cls.__bases__)
+
+
+class AwaitingAnswerOutputs(DeclaredProjectionOutputs):
+    """Shared output declaration for writers of ``AwaitingAnswerSource``."""
+
+    __slots__ = ()
+
+    @ClassFact
+    def writes(cls) -> tuple[type[ProducedRow], ...]:
+        from agent_comms.messaging.bus_tables import AwaitingAnswerSource
+        return (AwaitingAnswerSource,)
+
+
+class ActivityDisplayOutputs(DeclaredProjectionOutputs):
+    """Shared output declaration for writers of bus activity and display indices."""
+
+    __slots__ = ()
+
+    @ClassFact
+    def writes(cls) -> tuple[type[ProducedRow], ...]:
+        from agent_comms.messaging.bus_activity_index import BusActivityIndex
+        from agent_comms.messaging.bus_display_index import BusDisplayIndex
+        return (BusActivityIndex, BusDisplayIndex)

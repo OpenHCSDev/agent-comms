@@ -47,6 +47,9 @@ class InputKey(DeclaredFamily):
         if sequence is not None:
             raise ValueError("Input key cannot have a bus sequence")
 
+    def require_bus_input(self) -> None:
+        raise ValueError("Review only this recipient's exact unresolved bus input keys.")
+
     def public_text(self) -> str:
         return self.public_prefix() + self.text()
 
@@ -92,6 +95,9 @@ class BusInputKey(InputKey):
     def require_sequence(self, sequence: int | None) -> None:
         if sequence != self.sequence or self.sequence <= 0:
             raise ValueError("Bus input key and sequence disagree")
+
+    def require_bus_input(self) -> None:
+        """Bus inputs carry a bus sequence and may be reviewed for standby."""
 
 
 @dataclass(frozen=True)

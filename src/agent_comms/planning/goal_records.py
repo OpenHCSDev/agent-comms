@@ -57,8 +57,10 @@ class RecordedGoalInputReview(GoalInputReview, PreparedStandbyReview):
         reviewed_keys = tuple(
             key for key in dict.fromkeys(reviewed_inputs) if key not in delivered
         )
-        if any(key not in unknown or unknown[key].sequence is None for key in reviewed_keys):
-            raise ValueError("Review only this recipient's exact unresolved bus input keys.")
+        for key in reviewed_keys:
+            if key not in unknown:
+                raise ValueError("Review only this recipient's exact unresolved bus input keys.")
+            key.require_bus_input()
         if not set(reviewed_keys) <= self.eligible_keys:
             raise ValueError("Review only direct inputs from these declared dependencies.")
         pending = next(

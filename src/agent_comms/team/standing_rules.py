@@ -205,8 +205,9 @@ class ClearingVerb(DeclaredVerb, declared_name=None):
     def __init_subclass__(cls, **options: object) -> None:
         """A verb names the owed answers it clears; each rule's hint is rendered from them."""
         super().__init_subclass__()
-        for rule in vars(cls).get("clears", ()):
-            rule.cleared_by(cls)
+        if "clears" in vars(cls):
+            for rule in cls.clears:
+                rule.cleared_by(cls)
 
     @classmethod
     def source_review_hint(cls) -> bool:
@@ -346,10 +347,14 @@ class StandingRule(
         """A teammate verb can dispose of this rule only through its declared subjects."""
         return cls.team_disposes() and bool(subjects)
 
+    _declared_clearing_verbs: ClassVar[dict[type[StandingRule], tuple[type[ClearingVerb], ...]]] = {}
+
     @classmethod
     def cleared_by(cls, verb: type[ClearingVerb]) -> None:
         """A verb declaring that it clears this rule joins the action its line prints."""
-        cls.clearing_verbs = (*vars(cls).get("clearing_verbs", ()), verb)
+        updated = (*StandingRule._declared_clearing_verbs.get(cls, ()), verb)
+        StandingRule._declared_clearing_verbs[cls] = updated
+        cls.clearing_verbs = updated
 
     def command_values(self) -> Mapping[str, str]:
         """The verb arguments this line knows, by argument name."""
@@ -365,9 +370,12 @@ class StandingRule(
 
     def clearing_actions(self) -> tuple[type[ClearingVerb], ...]:
         """The declared actions applicable to this rule, before presentation compacts them."""
-        verbs = dict.fromkeys(member for parent in type(self).__mro__
-                              for family in vars(parent).get("clearing_verbs", ())
-                              for member in family.members_with(family))
+        verbs = dict.fromkeys(
+            member
+            for parent in type(self).__mro__
+            for family in StandingRule._declared_clearing_verbs.get(parent, ())
+            for member in family.members_with(family)
+        )
         return tuple(verb for verb in verbs if self.review_allowed(verb))
 
     def action_offers(
