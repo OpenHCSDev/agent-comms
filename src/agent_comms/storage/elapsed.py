@@ -97,7 +97,7 @@ class Elapsed:
     def changes_at(self) -> float:
         """The clock reading at which its wording next changes."""
         ladder = ElapsedUnit.ladder()
-        higher = ladder[ladder.index(self.unit) + 1:]
+        higher = ladder[ladder.index(self.unit) + 1 :]
         step = self.unit.seconds or higher[0].seconds
         following = self.at + (self.amount + 1) * step
         return min((following, *(self.at + rung.seconds for rung in higher)))
