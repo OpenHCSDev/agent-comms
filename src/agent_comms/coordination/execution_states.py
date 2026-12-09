@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, cast
 
 from agent_comms.coordination.assignment_states import (
     AssignmentState,
@@ -22,6 +22,39 @@ from agent_comms.coordination.recovery_states import DeferredRecovery, FailedRec
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Active, Complete, Failed, Successful, Terminal
+from agent_comms.storage.typed_table import (
+    MutationCapability,
+    RowMutation,
+    SQLiteSchemaObject,
+    TypedTable,
+    sql_literal,
+)
+
+
+class OrdinalTransitions(MutationCapability):
+    """Python and SQLite consume each state's same ordinal-rule declaration."""
+
+    ordinal_column: ClassVar[str] = "current_attempt_ordinal"
+
+    @classmethod
+    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
+        (state,) = row._fields_named(("lifecycle",))
+        (ordinal,) = row._fields_named((row.ordinal_column,))
+        family = cast(type[ExecutionState], state.lifecycle_family)
+        violations = []
+        for member in family.members_with(family):
+            rule = member.ordinal_rule
+            expected = f"NULLIF(COALESCE({ordinal.reference('OLD')}, 0) + {rule.increment}, 0)"
+            allowed = ",".join(sql_literal(previous.declared_name)
+                               for previous in family.members_with(rule.predecessors))
+            violations.append(
+                f"({state.discriminator('NEW')} = {sql_literal(member.declared_name)} AND "
+                f"({state.discriminator('OLD')} NOT IN ({allowed}) OR "
+                f"{ordinal.reference('NEW')} IS NOT ({expected})))")
+        return (RowMutation.UPDATE.abort_trigger(
+            row, when=" OR ".join(violations), suffix="_ordinal",
+            message="Attempt ordinal violates lifecycle rule"),)
+
 
 if TYPE_CHECKING:
     from agent_comms.coordination.snapshot import RecoverySnapshot
