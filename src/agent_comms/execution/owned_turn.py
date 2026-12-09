@@ -230,7 +230,7 @@ class OwnedTurn(ProgressTurn):
             *(
                 origin.exact_reply_target
                 for origin in self.origins
-                if origin.task.allows_automatic_reply
+                if origin.task.automatic_reply_items()
             ),
         )))
 
