@@ -78,6 +78,10 @@ class GoalWait(ABC):
         """Release a blocked wait if this wait state prevents routed input."""
         return ()
 
+    def allows_routed_input(self) -> bool:
+        """Whether routed input may start a turn under this wait: a recorded wait holds it."""
+        return False
+
 
 @dataclass(frozen=True, slots=True)
 class NoGoalWait(GoalWait):
@@ -96,6 +100,9 @@ class NoGoalWait(GoalWait):
 
     def recover_for_routed_input(self, goals, canonical: str) -> None:
         pass
+
+    def allows_routed_input(self) -> bool:
+        return True
 
 
 @dataclass(frozen=True, slots=True)

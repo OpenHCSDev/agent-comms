@@ -270,7 +270,7 @@ class MessagingOutput(ThreadOutput):
 class ReplyingThreadOutput(MessagingOutput):
     """What a session says replies to the deliveries of its turn: its last finished assistant
     item to all of them, and every earlier one, as soon as it is finished, to the senders who
-    hear each reply (`ThreadRole.hears_each_reply`: a person)."""
+    hear each reply (`SenderReplyRole.live_reply_targets`: a person)."""
 
     pending: dict[TurnItem, FinishedItem] = field(default_factory=dict)
     # Sent is sent: staging shares this one map, so a refused batch never sends a reply again.
@@ -295,7 +295,7 @@ class ReplyingThreadOutput(MessagingOutput):
                 item = self.pending.pop(previous)
                 if not self.transcript.landed(item.turn_id, item.item_id):
                     item = self.replied(item, self.reply_targets(
-                        item.turn_id, lambda message: message.sender_role.hears_each_reply()))
+                        item.turn_id, lambda message: bool(message.sender_role.live_reply_targets(message))))
                 super().publish_item(item)
 
     def reply_targets(
