@@ -37,7 +37,7 @@ from agent_comms.storage.native_changes import ChangedSources, FileSource
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
 from agent_comms.transport.branch_files import AskedQuestionFile
 from agent_comms.transport.bus_context import BusContext
-from agent_comms_hooks import ToolRefusedError
+from agent_comms_hooks import ClaudeToolHook, ToolRefusedError
 
 
 class QuestionSettledError(ToolRefusedError):
@@ -99,6 +99,10 @@ class AskingCall:
 
     tool: str
     tool_input: dict[str, JsonValue]
+
+    @classmethod
+    def for_hook(cls, event: ClaudeToolHook) -> AskingCall:
+        return cls(tool=event.tool_name, tool_input=event.tool_input)
 
 
 class StoredQuestion(DeclaredFamily, affix="Question"):

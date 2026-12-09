@@ -59,6 +59,10 @@ class CatalogChoice:
     def editor_value(self) -> str:
         return self.value if self.value is not None else ""
 
+    @classmethod
+    def titled(cls, value: str) -> CatalogChoice:
+        return cls(name=value.title(), value=value)
+
 
 class ModelListingFailed(RuntimeError):
     """A CLI gave no model list: it failed, refused, or did not answer in time."""
@@ -375,7 +379,7 @@ class CodexModelWire(AcpWireModel):
         )
         standard = ServiceTier.default()
         tiers = (
-            CatalogChoice(name=standard.value.title(), value=standard.value),
+            CatalogChoice.titled(standard.value),
             *(
                 CatalogChoice(
                     name=tier.name or tier.id, value=tier.id, description=tier.description

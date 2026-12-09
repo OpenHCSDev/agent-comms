@@ -14,9 +14,9 @@ from agent_comms.coordination.assignment_states import (
     FailedAssignment,
 )
 from agent_comms.coordination.errors import (
+    BlocksFinalResponse,
     IdentityConflict,
     CoordinationError,
-    ResponseClaimBlocked,
 )
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
 from agent_comms.nominal.lifecycle import LifecycleState
@@ -45,7 +45,7 @@ class AdvancedOrdinal(OrdinalRule):
 
 
 @dataclass(frozen=True)
-class ExecutionState(CoordinatorVocabulary, LifecycleState, affix="Execution"):
+class ExecutionState(BlocksFinalResponse, CoordinatorVocabulary, LifecycleState, affix="Execution"):
     @classmethod
     def sql_vocabulary(cls) -> dict[str, str]:
         return dict(
@@ -91,9 +91,6 @@ class ExecutionState(CoordinatorVocabulary, LifecycleState, affix="Execution"):
     @classmethod
     @abstractmethod
     def assignment_state(cls) -> type[AssignmentState]: ...
-
-    def require_final_response(self) -> None:
-        raise ResponseClaimBlocked()
 
     def validate_budget(self, maximum: int) -> None:
         ordinal = self.current_attempt_ordinal

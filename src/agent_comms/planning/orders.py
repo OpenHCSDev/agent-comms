@@ -663,15 +663,21 @@ class PullRequestOrders(OrderLinks):
 
 
 @dataclass(frozen=True)
-class PullRequest(HeadReviewStatus, OrderLinks, DisclosedRecord, DeclaredFamily, affix="PullRequest"):
+class PullRequestIdentity(HeadReviewStatus):
+    """The forge identity shared by listed and linked PR views."""
+
     number: int
     branch: str
     head: str
+    queued: bool = field(default=False, kw_only=True)
+
+
+@dataclass(frozen=True)
+class PullRequest(PullRequestIdentity, OrderLinks, DisclosedRecord, DeclaredFamily, affix="PullRequest"):
     updated_at: float = 0.0
     orders: tuple[OrderId, ...] = ()
     base: str = field(default=WorkBranches.main, kw_only=True)
     problems: tuple[str, ...] = field(default=(), kw_only=True)
-    queued: bool = field(default=False, kw_only=True)
 
     def as_ready(self) -> tuple[PullRequest, ...]:
         return (self,)
@@ -759,24 +765,20 @@ class MergedPullRequest(PullRequest):
 
 
 @dataclass(frozen=True)
-class ListedPullRequest(HeadReviewStatus, DeclaredFamily, affix="ListedPullRequest"):
+class ListedPullRequest(PullRequestIdentity, DeclaredFamily, affix="ListedPullRequest"):
     """The external query row; conversion lives here, never in its consumers."""
-    number: int
-    branch: str
-    head: str
     updated: str
     base: str
     reviewable_times: tuple[str, ...] = field(kw_only=True)
     armed_times: tuple[str, ...] = field(default=(), kw_only=True)
     merge_blocks: tuple[MergeBlock, ...] = field(default=(), kw_only=True)
     required_times: tuple[str, ...] = field(default=(), kw_only=True)
-    queued: bool = field(default=False, kw_only=True)
 
     def retained_assignments(self, assignment: Assignment) -> tuple[Assignment, ...]:
         """Open work and merged work awaiting acceptance stay with their recorded holder."""
         return (assignment,)
 
-    def as_unmerged(self) -> tuple[UnmergedListedPullRequest, ...]:
+    def as_unmerged(self) -> tuple[OpenListedPullRequest, ...]:
         return ()
 
     def stuck(self) -> tuple[MergeBlock, ...]:
@@ -820,11 +822,19 @@ class ListedPullRequest(HeadReviewStatus, DeclaredFamily, affix="ListedPullReque
         return UnmergedPullRequest.from_listed(self, problems, orders)
 
 
-class UnmergedListedPullRequest(ListedPullRequest):
-    """An open request, selected by its declared member rather than a state string."""
+class OpenListedPullRequest(ListedPullRequest, declared_name=None):
+    """Any open pull request, ready or draft, selected together by `as_unmerged`."""
 
-    def as_unmerged(self) -> tuple[UnmergedListedPullRequest, ...]:
+    def as_unmerged(self) -> tuple[OpenListedPullRequest, ...]:
         return (self,)
+
+    @classmethod
+    def picked(cls, row: ListedPullRequest) -> tuple[OpenListedPullRequest, ...]:
+        return row.as_unmerged()
+
+
+class UnmergedListedPullRequest(OpenListedPullRequest):
+    """An open request, selected by its declared member rather than a state string."""
 
     def stuck(self) -> tuple[MergeBlock, ...]:
         if not self.armed_times:
@@ -832,12 +842,8 @@ class UnmergedListedPullRequest(ListedPullRequest):
         blocks = self.merge_blocks or (WaitingMergeBlock(max((*self.required_times, *self.armed_times))),)
         return tuple(block for block in blocks if block.since <= time.time())
 
-    @classmethod
-    def picked(cls, row: ListedPullRequest) -> tuple[UnmergedListedPullRequest, ...]:
-        return row.as_unmerged()
 
-
-class DraftListedPullRequest(UnmergedListedPullRequest):
+class DraftListedPullRequest(OpenListedPullRequest):
     """An open draft is selectable but never due for review."""
 
     def review_due(self, now: float, seconds: float) -> tuple[float, ...]:
@@ -845,9 +851,6 @@ class DraftListedPullRequest(UnmergedListedPullRequest):
 
     def landing(self) -> bool:
         return False
-
-    def stuck(self) -> tuple[MergeBlock, ...]:
-        return ()
 
     def parsed(self, problems: tuple[str, ...], orders: tuple[OrderId, ...]) -> DraftPullRequest:
         return DraftPullRequest.from_listed(self, problems, orders)

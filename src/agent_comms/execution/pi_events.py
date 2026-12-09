@@ -12,14 +12,12 @@ from pydantic import JsonValue
 from agent_comms import agent_events as events
 from agent_comms.execution.agent_backend import ConvertedEvent, UnconvertedEvent
 from agent_comms.execution.questions import (
-    AllowOnceOption,
     ChoiceRequest,
     FormQuestion,
     PermissionOptionId,
     PermissionQuestion,
     Question,
     QuestionOption,
-    RejectOnceOption,
     TextField,
 )
 from agent_comms.execution.failure_source import UnrecordedFailureSource
@@ -641,8 +639,8 @@ class ConfirmUiRequest(PermissionUiRequest):
 
     def permission_options(self) -> tuple[QuestionOption, ...]:
         return (
-            QuestionOption(id=self.allow, label="Allow once", kind=AllowOnceOption()),
-            QuestionOption(id=self.deny, label="Deny", kind=RejectOnceOption()),
+            QuestionOption.allow_once(self.allow),
+            QuestionOption.reject_once(self.deny),
         )
 
     def choice(self, option_id: PermissionOptionId) -> ExtensionUiChoice:
@@ -672,12 +670,10 @@ class SelectUiRequest(PermissionUiRequest):
     def permission_options(self) -> tuple[QuestionOption, ...]:
         return (
             *(
-                QuestionOption(
-                    id=PermissionOptionId(key), label=f"Choose {value}", kind=AllowOnceOption(),
-                )
+                QuestionOption.allow_once(PermissionOptionId(key), f"Choose {value}")
                 for key, value in self.choices().items()
             ),
-            QuestionOption(id=self.deny, label="Cancel", kind=RejectOnceOption()),
+            QuestionOption.reject_once(self.deny, "Cancel"),
         )
 
     def choice(self, option_id: PermissionOptionId) -> ExtensionUiChoice:

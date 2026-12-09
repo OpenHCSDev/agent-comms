@@ -13,13 +13,11 @@ from agent_comms.nominal.async_types import UnitTask
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.questions import (
-    AllowOnceOption,
     ChoiceRequest,
     PermissionOptionId,
     PermissionQuestion,
     Question,
     QuestionOption,
-    RejectOnceOption,
 )
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.asked_questions import AskedQuestions, AskingCall
@@ -72,8 +70,10 @@ class OnceOrReject[Reply](AsksPerson[Reply]):
     def question(self) -> Question:
         return PermissionQuestion(
             title=self.title, body=self.body, call_id=str(self.key),
-            options=(QuestionOption(id=self.allow, label='Allow once', kind=AllowOnceOption()),
-                     QuestionOption(id=self.reject, label='Reject', kind=RejectOnceOption())),
+            options=(
+                QuestionOption.allow_once(self.allow),
+                QuestionOption.reject_once(self.reject, "Reject"),
+            ),
         )
 
     def choice(self, option_id: PermissionOptionId) -> Reply:

@@ -144,7 +144,8 @@ class ReminderRequest(
     def run_hook(self, event: ReminderCall, comms: Comms, binding: Binding) -> None:
         AskedQuestions(comms).withdraw_call(
             partial(binding.recipient, comms),
-            AskingCall(tool=event.tool_name, tool_input=event.tool_input))
+            AskingCall.for_hook(event),
+        )
         event.warn(*event.take(comms, binding, event.completed()))
 
 

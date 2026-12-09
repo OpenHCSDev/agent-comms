@@ -8,6 +8,8 @@ from typing import Final
 from agent_comms.coordination import tables
 from agent_comms.coordination.errors import SchemaVersionError
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
+from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.nominal.field_codec import MessageId
 from agent_comms.storage.typed_table import DurableTables, SharedFileTables, TypedTable
 
 COORDINATION_SNAPSHOT_VERSION: Final = 3
@@ -46,3 +48,13 @@ class CoordinatorRow(CoordinatorTable, TypedTable, declared_name=None):
     def _sql(cls, expression: str) -> str:
         """Render state vocabulary wherever the row renders a SQL expression."""
         return super()._sql(expression).format(**CoordinatorVocabulary.schema_context())
+
+
+class SequencedMessageReference:
+    """A coordinator row whose sequence and message id identify one delivered bus message."""
+
+    __slots__ = ()
+
+    @property
+    def reference(self) -> MessageReference:
+        return MessageReference(self.seq, self.message_id)

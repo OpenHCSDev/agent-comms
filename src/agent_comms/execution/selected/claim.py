@@ -93,10 +93,7 @@ def _verify_selected_wake_state(
         snapshot = store.get(claim_scope.execution_id)
         if assignment.require_engaged_binding() != claim_scope.binding:
             raise IdentityConflict("Wake assignment binding changed")
-        expected_owner = OwnerGenerations(
-            owner_lookup=claim_scope.recipient_lookup,
-            generation=claim_scope.participant_generation,
-        )
+        expected_owner = OwnerGenerations.for_wake_claim(claim_scope)
         if not participant.committed or participant.owner_identity != expected_owner:
             raise IdentityConflict("Wake participant generation changed")
         try:

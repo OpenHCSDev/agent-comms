@@ -95,10 +95,7 @@ class ConversationReply(WireModel):
     state: ConversationStatePayload = Field(default_factory=ConversationStatePayload)
 
     def run_state(self) -> type[AntigravityRunState]:
-        try:
-            return AntigravityRunState.member_named(self.state.run_state)
-        except KeyError:
-            return UnknownRunState
+        return AntigravityRunState.member_or_default(self.state.run_state, UnknownRunState)
 
 
 class RunStateProbe(ABC):

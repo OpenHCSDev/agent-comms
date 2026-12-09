@@ -543,6 +543,9 @@ class Item(TaggedWire, affix=""):
     def accumulator(self, started_at: EventTime) -> DraftAccumulator:
         return DraftAccumulator(started_at)
 
+    def notice(self, text: str, timestamp: float) -> tuple[TranscriptEvent, ...]:
+        return (NoticeTranscript(text, position=self.id, timestamp=timestamp),)
+
     @property
     def phase(self) -> TurnPhase:
         return ModelWaitPhase(self.doing)
@@ -806,7 +809,7 @@ class CompactionItem(Item):
         return CompactionPhase()
 
     def events(self, timestamp: float) -> tuple[TranscriptEvent, ...]:
-        return (NoticeTranscript('Context compacted.', position=self.id, timestamp=timestamp),)
+        return self.notice('Context compacted.', timestamp)
 
 
 class HookPromptItem(NoTranscript, Item):
@@ -818,7 +821,7 @@ class ReviewBody(WireModel):
     review: str
 
     def events(self, timestamp: float) -> tuple[TranscriptEvent, ...]:
-        return (NoticeTranscript(self.review, position=self.id, timestamp=timestamp),)
+        return self.notice(self.review, timestamp)
 
 
 class EnteredReviewItem(ReviewBody, Item):
@@ -834,7 +837,7 @@ class SleepItem(ToolCallItem, Item):
     durationMs: int
 
     def events(self, timestamp: float) -> tuple[TranscriptEvent, ...]:
-        return (NoticeTranscript(f'Waited ({self.durationMs} ms requested).', position=self.id, timestamp=timestamp),)
+        return self.notice(f'Waited ({self.durationMs} ms requested).', timestamp)
 
     @property
     def phase(self) -> TurnPhase:
@@ -846,7 +849,7 @@ class ImageViewItem(Item):
     path: str
 
     def events(self, timestamp: float) -> tuple[TranscriptEvent, ...]:
-        return (NoticeTranscript(f'Image: {self.path}', position=self.id, timestamp=timestamp),)
+        return self.notice(f'Image: {self.path}', timestamp)
 
 
 class ImageGenerationItem(Item):
@@ -856,8 +859,10 @@ class ImageGenerationItem(Item):
     savedPath: str | None = None
 
     def events(self, timestamp: float) -> tuple[TranscriptEvent, ...]:
-        return (NoticeTranscript(f'Image generation: {self.status}' +
-                                 (f' — {self.savedPath}' if self.savedPath else ''), position=self.id, timestamp=timestamp),)
+        return self.notice(
+            f'Image generation: {self.status}' + (f' — {self.savedPath}' if self.savedPath else ''),
+            timestamp,
+        )
 
 
 class WebSearchItem(ToolCallItem, Item):
@@ -868,7 +873,7 @@ class WebSearchItem(ToolCallItem, Item):
 
     def events(self, timestamp: float) -> tuple[TranscriptEvent, ...]:
         # Search status carries no success flag. Do not invent a successful end.
-        return (NoticeTranscript(f'Web search: {self.query}', position=self.id, timestamp=timestamp),)
+        return self.notice(f'Web search: {self.query}', timestamp)
 
     @property
     def phase(self) -> TurnPhase:
@@ -962,9 +967,13 @@ class AgentToolItem(Item):
     agentsStates: dict[str, AgentState]
 
     def events(self, timestamp: float) -> tuple[TranscriptEvent, ...]:
-        return (NoticeTranscript(f'{self.tool}: {self.status}\n' + '\n'.join(
-            f'{name}: {state.status}' + (f' — {state.message}' if state.message else '')
-            for name, state in self.agentsStates.items()), position=self.id, timestamp=timestamp),)
+        return self.notice(
+            f'{self.tool}: {self.status}\n' + '\n'.join(
+                f'{name}: {state.status}' + (f' — {state.message}' if state.message else '')
+                for name, state in self.agentsStates.items()
+            ),
+            timestamp,
+        )
 
 
 class AgentActivityItem(Item):
@@ -974,7 +983,7 @@ class AgentActivityItem(Item):
     kind: str
 
     def events(self, timestamp: float) -> tuple[TranscriptEvent, ...]:
-        return (NoticeTranscript(f'{self.agentPath}: {self.kind}', position=self.id, timestamp=timestamp),)
+        return self.notice(f'{self.agentPath}: {self.kind}', timestamp)
 
 
 # The existing registration owner derives this wire grammar from declarations.

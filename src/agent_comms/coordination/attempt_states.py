@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.coordination.errors import (
+    BlocksFinalResponse,
     IdentityConflict,
     CoordinationError,
     RecoveryBlocked,
@@ -34,7 +35,7 @@ from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Failed, Terminal
 
 @dataclass(frozen=True)
-class AttemptState(CoordinatorVocabulary, LifecycleState, affix="Attempt"):
+class AttemptState(BlocksFinalResponse, CoordinatorVocabulary, LifecycleState, affix="Attempt"):
     @classmethod
     def sql_vocabulary(cls) -> dict[str, str]:
         return dict(
@@ -97,9 +98,6 @@ class AttemptState(CoordinatorVocabulary, LifecycleState, affix="Attempt"):
     def tool_claim_open(self) -> bool:
         return self.allows_tool_claim() and not (self.backend_done or self.process_dead)
 
-    def require_final_response(self) -> None:
-        raise ResponseClaimBlocked()
-
     @property
     def publication_ready(self) -> bool:
         return False
@@ -139,9 +137,6 @@ class TerminalAttempt(Terminal, AttemptState):
 
     @abstractmethod
     def disposition(self, snapshot, attempt): ...
-
-    def preserves_check(self) -> bool:
-        return False
 
     @property
     def lease_expires_at_ms(self):
@@ -308,7 +303,16 @@ class ProviderUnavailableAttempt(RetryableFailureAttempt):
     pass
 
 
-class SucceededAttempt(TerminalAttempt):
+class ClearsCheck:
+    """A terminal attempt with a definite outcome clears any retained check."""
+
+    __slots__ = ()
+
+    def preserves_check(self) -> bool:
+        return False
+
+
+class SucceededAttempt(ClearsCheck, TerminalAttempt):
     @property
     def release_wording(self) -> str:
         return "Released files after a completed turn"
@@ -341,16 +345,13 @@ class RetryPredecessor:
         return super().disposition(snapshot, attempt)
 
 
-class AttemptFailedAttempt(RetryPredecessor, UnsuccessfulTerminal):
+class AttemptFailedAttempt(ClearsCheck, RetryPredecessor, UnsuccessfulTerminal):
     @property
     def release_wording(self) -> str:
         return "Released files after a failed turn"
 
 
 class UnknownOutcomeAttempt(UnsuccessfulTerminal):
-    def preserves_check(self) -> bool:
-        return True
-
     @property
     def release_wording(self) -> str:
         return "Released files after a turn with unknown outcome; read them before editing"

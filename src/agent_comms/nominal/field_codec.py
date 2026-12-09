@@ -1547,8 +1547,20 @@ class _TextEditorDecoder[T](ValueDecoder[T]):
         return value
 
 
+class _StructuralComparison:
+    """Delegate comparison to the underlying structural decoder rather than wire text."""
+
+    __slots__ = ()
+
+    def compared(self, value: object) -> object:
+        return self.structural.represented_comparison(self, value)
+
+    def compile_comparison(self, compiled: set[object]) -> None:
+        self.structural.compile_represented_comparison(compiled)
+
+
 @dataclass(frozen=True, slots=True)
-class _RepresentedDecoder[T](ValueDecoder[T]):
+class _BaseRepresentedDecoder[T](ValueDecoder[T]):
     """A declared representation capability; null without one decodes structurally."""
 
     representation: type[FieldRepresentation[T]]
@@ -1599,18 +1611,18 @@ class _RepresentedDecoder[T](ValueDecoder[T]):
     def encode_shared(self, value: T, encoding: ValueEncoding) -> object:
         return None if value is None else self.representation.encode_shared(value, encoding)
 
-    def compared(self, value: T) -> object:
-        return self.structural.represented_comparison(self, value)
-
-    def compile_comparison(self, compiled: set[object]) -> None:
-        self.structural.compile_represented_comparison(compiled)
-
     def accepts_value(self, value: object) -> bool:
         return self.structural.accepts_value(value)
 
     @boundary_decoder
     def decode(self, data: object) -> T:
         return self.representation.decode_field(data, self.structural)
+
+
+class _RepresentedDecoder[T](_StructuralComparison, _BaseRepresentedDecoder[T]):
+    """A declared representation whose structure owns comparison semantics."""
+
+    __slots__ = ()
 
 
 class _TextRepresentedDecoder[T](_RepresentedDecoder[T], _TextEditorDecoder[T]):
@@ -1637,8 +1649,8 @@ class _SingleFieldDecoder[T](_RepresentedDecoder[T]):
 
 
 @dataclass(frozen=True, slots=True)
-class _NominalTextDecoder[T: str](_TextRepresentedDecoder[T]):
-    """The field owns the decoded kind; its inherited spelling owns wire text."""
+class _NominalTextDecoder[T: str](_BaseRepresentedDecoder[T], _TextEditorDecoder[T]):
+    """The field owns the decoded kind; its inherited spelling owns wire text and comparison."""
 
     structural: _ScalarDecoder[T, type[T]]
 
@@ -1651,12 +1663,6 @@ class _NominalTextDecoder[T: str](_TextRepresentedDecoder[T]):
         if not isinstance(value, target):
             raise MalformedRecord(f"Expected {target}, received {type(value).__name__}")
         return encoded
-
-    def compared(self, value: T) -> object:
-        return self.encode(value)
-
-    def compile_comparison(self, compiled: set[object]) -> None:
-        """Nominal text compares its encoding."""
 
 
 class FieldRepresentation[T](MroDispatch, ABC, JsonSchemaOwner):
@@ -4587,8 +4593,7 @@ class _RecordDecoder[T](_SharedValueEncoder[T], _ContextDecoder[T]):
 
 
 @dataclass(frozen=True, slots=True)
-class _EnumDecoder(_ChoiceDecoder[Enum]):
-    origins = (Enum,)
+class _BaseEnumDecoder(ValueDecoder[Enum]):
     target: type[Enum]
     value_plan: ValueDecoder[object]
 
@@ -4608,17 +4613,16 @@ class _EnumDecoder(_ChoiceDecoder[Enum]):
             return self.target(data)
 
 
-class _IntFlagDecoder(_EnumDecoder):
+class _EnumDecoder(_ChoiceDecoder[Enum], _BaseEnumDecoder):
+    __slots__ = ()
+    origins = (Enum,)
+
+
+class _IntFlagDecoder(_BaseEnumDecoder):
     """Declared flags support combinations beyond their individually named values."""
 
     __slots__ = ()
     origins = (IntFlag,)
-
-    def select_editor[Editor](self, unrestricted: Editor, choices: Editor) -> Editor:
-        return unrestricted
-
-    def sql_checks(self, column: str, quote: Callable[[object], str]) -> tuple[str, ...]:
-        return ()
 
 
 @overload

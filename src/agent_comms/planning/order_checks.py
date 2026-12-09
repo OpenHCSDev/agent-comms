@@ -172,7 +172,7 @@ class OrderCheck(CheckCommand):
                 run = SpawnedProcess.run(
                     ("bash", "-c", self.command), cwd=tree, timeout=self.timeout,
                     env=dict(os.environ),
-                    stdio=ConfiguredChildStdio(stdout=subprocess.PIPE, stderr=subprocess.PIPE),
+                    stdio=ConfiguredChildStdio.captured(),
                 )
             finally:
                 checkout.retire()
