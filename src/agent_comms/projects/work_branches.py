@@ -36,6 +36,7 @@ from agent_comms.projects.git_errors import GitCommandError, SourceReadFailure
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.registry.registry_document import RegistrySnapshot
+from agent_comms_hooks import ToolRefusedError
 
 
 class ClosedPullRequestsContract(ABC):
@@ -52,6 +53,10 @@ class ClosedPullRequestsContract(ABC):
 
 class WorkBranchError(ValueError, SourceReadFailure):
     """The checkout or the forge could not answer."""
+
+
+class PullRequestMoved(ToolRefusedError):
+    """GitHub's pull ref names a commit other than the head that was read."""
 
 
 class CommitBase(DeclaredFamily):
@@ -345,6 +350,7 @@ class WorkBranches:
                                    kw_only=True)
     main: ClassVar[str] = "main"
     timeout: ClassVar[float] = Repo.command_timeout
+    fetch_timeout: ClassVar[float] = 300.0
 
     _PULLS: ClassVar[str] = """
 query($owner: String!, $name: String!, $after: String) {
@@ -608,11 +614,24 @@ query($owner: String!, $name: String!, $after: String) {
         return frozenset(path for path in self._git(
             "diff", "--name-only", "-z", "--no-renames", base, head).split("\0") if path)
 
+    def fetch_pull_request(self, pr: int, head: str, *refs: str) -> None:
+        """Bring a pull request's head commit, and ``refs`` beside it, into this checkout
+        without touching FETCH_HEAD. GitHub's pull ref names the head, except in the minutes
+        after a pull request opens, before GitHub publishes that ref; then the head commit
+        is fetched by itself. A published ref naming another commit refuses: the pull
+        request moved after its head was read."""
+        ref = f"refs/pull/{pr}/head"
+        published = self._git("ls-remote", Repo.remote, ref).split()
+        if published and not published[0].startswith(head):
+            raise PullRequestMoved(
+                f"#{pr} is at {published[0][:9]}, not the {head[:9]} that was read; read its new head")
+        Repo.git(self.checkout, "fetch", "-q", "--no-write-fetch-head", Repo.remote, *refs,
+                 ref if published else head, timeout=self.fetch_timeout)
+
     def reviewed_growth(self, pr: int, head: str, branch: str) -> SourceGrowth:
         """A pull request head against its declared base branch, so a request stacked on
-        another is charged only its own lines; fetched without touching FETCH_HEAD."""
-        self._git("fetch", "-q", "--no-write-fetch-head", Repo.remote,
-                  branch, f"refs/pull/{pr}/head")
+        another is charged only its own lines."""
+        self.fetch_pull_request(pr, head, branch)
         base = self._git("merge-base", f"refs/remotes/{Repo.remote}/{branch}", head).strip()
         return SourceGrowth.capture(self.checkout, base, head, self.changed(base, head),
                                     timeout=self.timeout)

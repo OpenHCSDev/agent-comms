@@ -752,7 +752,7 @@ class MergedPullRequest(PullRequest):
 
     def delivery(self, repo: Path, evidence: DeliveryEvidence) -> CommitDelivery:
         """GitHub owns which pushed head produced the checked merge, for every merge style."""
-        Repo.git(repo, "fetch", "-q", Repo.remote, self.base, f"refs/pull/{self.number}/head")
+        WorkBranches(repo).fetch_pull_request(self.number, self.head, self.base)
         return CommitDelivery(commit=self.merge, delivered_commit=self.head, evidence=evidence)
 
     def delivery_merges(self, delivery: CommitDelivery) -> DeliveryMerge | None:
@@ -2860,7 +2860,7 @@ class ClaimedOrderBase(BranchPointCheck, DeliverableProblemOrder, declared_name=
         return self.claim.head
 
     def check_base(self, repo: Path) -> str:
-        Repo.git(repo, "fetch", "-q", Repo.remote, f"refs/pull/{self.claim.pull_request.number}/head")
+        WorkBranches(repo).fetch_pull_request(self.claim.pull_request.number, self.claim.head)
         return super().check_base(repo)
 
     def team_claims(self) -> tuple[OrderClaim, ...]:
