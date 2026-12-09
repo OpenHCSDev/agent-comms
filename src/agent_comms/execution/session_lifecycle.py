@@ -7,7 +7,6 @@ import os
 from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import partial
-from pathlib import Path
 from typing import cast
 
 from acp.schema import (
@@ -36,7 +35,7 @@ from agent_comms.execution.acp_extension import CoordinationChangedUpdate, GoalC
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.execution.process_identity import ProcessIdentity
-from agent_comms.execution.controller import NO_CONTROLLER, NoController
+from agent_comms.execution.controller import NO_CONTROLLER, SessionController
 from agent_comms.execution.input_key import InputKey, InputKeyText
 from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.owner_protocol import IncompatibleOwner, IncompatibleOwnerError
@@ -45,7 +44,7 @@ from agent_comms.execution.runtime_observations import NativeMetadataObservation
 from agent_comms.execution.session_config_options import SessionConfigOptions
 from agent_comms.execution.session_effects import SessionEffects
 from agent_comms.execution.session_owner_reads import OwnedSessionLifetime
-from agent_comms.execution.session_reads import SessionClient, SessionConfigurationSource
+from agent_comms.execution.session_reads import SessionConfigurationSource
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.turn_input_source import NoTurnAcceptance
 from agent_comms.nominal.field_codec import (
@@ -103,7 +102,7 @@ class SessionLifecycle(SessionConfigurationSource[RuntimeProxy | IncompatibleOwn
         self.comms = comms
         self.runtime, self.effects = runtime, effects
         self.published: dict[AcpSessionId, PublishedSession] = {}
-        self.client: SessionClient | NoController = NO_CONTROLLER
+        self.client: SessionController = NO_CONTROLLER
         self.proxies: dict[AcpSessionId, RuntimeProxy | IncompatibleOwner] = {}
         self._attachment_lock = asyncio.Lock()
         self._identity_lock = asyncio.Lock()

@@ -48,7 +48,11 @@ class ControllerSeat(ABC):
 
     @property
     @abstractmethod
-    def current_client(self) -> Controller: ...
+    def current_client(self) -> SessionController: ...
+
+    @abstractmethod
+    def binds(self, session_id: AcpSessionId, name: object) -> bool:
+        """Whether the session is still bound to the named thread."""
 
     @property
     @abstractmethod
@@ -95,7 +99,11 @@ class UnboundController(UncontrolledController):
         raise IdentityConflict("Selected write ACP controller changed")
 
 
-class NoController(UncontrolledController, SessionUpdateSink):
+class SessionController(Controller, SessionUpdateSink):
+    """What a session holds as its client: a controller that also takes the session's updates."""
+
+
+class NoController(UncontrolledController, SessionController):
     """No controller and no attached ACP client: autonomous, channel and goal turns,
     owner-socket prompts without a live subscriber, and a session before its client
     connects. Nobody accepts its updates or answers a permission for it."""

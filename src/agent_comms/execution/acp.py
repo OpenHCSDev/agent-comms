@@ -68,7 +68,13 @@ from agent_comms.execution.coordinated_runtime import SelectedExecution
 from agent_comms.execution.process_identity import ProcessName
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
 from agent_comms.execution.acp_questions import AcpQuestionAsker
-from agent_comms.execution.controller import Controller, ControllerSeat, NoController, SessionUpdateSink
+from agent_comms.execution.controller import (
+    Controller,
+    ControllerSeat,
+    NoController,
+    SessionController,
+    SessionUpdateSink,
+)
 from agent_comms.execution.cursor_owner import CursorOwner
 from agent_comms.execution.cursor_publication import CursorPublication
 from agent_comms.execution.drain_failures import drain_failures
@@ -336,12 +342,15 @@ class CommsAgent(SessionEffects, InputEffects, TurnEffects, ControllerSeat):
     session_lifecycle_class = SessionLifecycle
 
     @property
-    def current_client(self) -> Controller:
+    def current_client(self) -> SessionController:
         return self.sessions.client
 
     @property
     def controller_runtime(self) -> RuntimeServer:
         return self._runtime
+
+    def binds(self, session_id: AcpSessionId, name: object) -> bool:
+        return self.sessions.binds(session_id, name)
 
     def __init__(
         self,

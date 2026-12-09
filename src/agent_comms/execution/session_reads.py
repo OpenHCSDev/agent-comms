@@ -12,7 +12,7 @@ from acp.schema import (
 )
 from pydantic import JsonValue
 
-from agent_comms.execution.controller import Controller
+from agent_comms.execution.controller import SessionController
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.transport.acp_update_sink import AcpUpdateSink
 
@@ -42,7 +42,7 @@ class OwnedObservation(SessionIdentity):
     async def observe_live(self, observe: Callable[[], Awaitable[object]]) -> None: ...
 
 
-class SessionClient(Controller, AcpUpdateSink):
+class SessionClient(SessionController, AcpUpdateSink):
     """The attached client keeps its controller, update and permission operations."""
 
     @abstractmethod

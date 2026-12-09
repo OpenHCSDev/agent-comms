@@ -18,7 +18,6 @@ from agent_comms.coordination.errors import Refused
 from agent_comms.execution.controller import SessionUpdateSink
 from agent_comms.execution.failure_source import FailureSource, UnrecordedFailureSource
 from agent_comms.execution.input_attempt import InputAttempt
-from agent_comms.execution.input_disposition import InputDocument
 from agent_comms.execution.pi_wire import PiDiagnostic
 from agent_comms.execution.session_updates import AgentCommsUpdate
 from agent_comms.execution.text_route_update import TextRouteUpdate
