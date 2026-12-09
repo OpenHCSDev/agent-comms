@@ -246,5 +246,14 @@ class ResponseClaimBlocked(RecoveryBlocked):
         super().__init__("response requires final model/death evidence and exact wire route")
 
 
+class BlocksFinalResponse:
+    """A lifecycle state that refuses final response publication by default."""
+
+    __slots__ = ()
+
+    def require_final_response(self) -> None:
+        raise ResponseClaimBlocked()
+
+
 class PublicationActivationBlocked(CoordinationError):  # noqa: N818 - nominal outcome name
     """No bus-owned idempotent append acknowledgement is available in this slice."""

@@ -176,6 +176,10 @@ class WakeScheduleCheck(SchedulesWake, BackgroundWake):
     current owner and active goal are read only after acquiring the turn lock.
     """
 
+    @classmethod
+    def schedule_for(cls, session_id: AcpSessionId, inputs: InputDrain) -> None:
+        cls(session_id=session_id, inputs=inputs).schedule()
+
     async def run(self) -> WakeOutcome:
         inputs, session_id = self.inputs, self.session_id
         while inputs.state(session_id).pending_turns:
@@ -1589,7 +1593,7 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
     async def drain_private_inbox(self, session_id: AcpSessionId) -> None:
         private_root = self.comms.owners.require_private_launch().wire_root_id
         await self._drain_if_changed(session_id, private_root, PrivateHandover())
-        WakeScheduleCheck(session_id=session_id, inputs=self).schedule()
+        WakeScheduleCheck.schedule_for(session_id, self)
 
     def _partition_direct_inbox(
         self,
@@ -1681,7 +1685,7 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
             return
         state = self.state(session_id)
         if state.pending_turns:
-            WakeScheduleCheck(session_id=session_id, inputs=self).schedule()
+            WakeScheduleCheck.schedule_for(session_id, self)
             return
 
         def capture() -> tuple[ScheduledTurn, ...]:
@@ -1706,7 +1710,7 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
         if not turns:
             return
         state.pending_turns.extend(turns)
-        WakeScheduleCheck(session_id=session_id, inputs=self).schedule()
+        WakeScheduleCheck.schedule_for(session_id, self)
 
     async def drain_owned_inbox(self, session_id: AcpSessionId) -> None:
         # The revision read below checks this root against the bus marker and

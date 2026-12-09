@@ -9,14 +9,14 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Annotated, Self
 
 from agent_comms.cli_bridges.delivery_outcome import Outcome, UnconfirmedOutcome
 from agent_comms.cli_bridges.harness_delivery_states import MonitorEvidence, UnrecordedMonitor
 from agent_comms.coordination.assignment_store import AssignmentStore
 from agent_comms.coordination.errors import IdentityConflict
-from agent_comms.coordination.schema import CoordinatorRow
+from agent_comms.coordination.schema import CoordinatorRow, SequencedMessageReference
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
 from agent_comms.coordination.tables.participants import RecipientParticipantTable
@@ -41,19 +41,38 @@ from agent_comms.storage.typed_table import (
 _HARNESS_DELIVERY_KEY_COLUMNS: tuple[str, ...] = ("bridge", "recipient_lookup", "message_id")
 
 @dataclass(frozen=True, slots=True)
-class HarnessDelivery(
-    BumpsNotificationEvidenceRevision,
-    RetainsChildren,
-    NoDelete,
-    RecipientParticipantTable,
-    CoordinatorRow,
-    declared_name="harness_deliveries",
-):
-    """One original attempt to put a bus message into a recipient's harness session."""
+class HarnessMessageKey(CoordinatorRow, declared_name=None):
+    """Primary-key identity of a message attempted in one bridge session for one recipient."""
 
     bridge: Annotated[type[HarnessSession], FrozenColumn(primary_key=True)]
     recipient_lookup: Annotated[ThreadLookup, FrozenColumn(primary_key=True)]
     message_id: Annotated[MessageId, FrozenColumn(primary_key=True)]
+
+    @classmethod
+    def key_mapping(
+        cls, bridge: type[HarnessSession], recipient_lookup: ThreadLookup, message_id: MessageId
+    ) -> dict[str, object]:
+        return dict(
+            zip(
+                (entry.name for entry in fields(HarnessMessageKey)),
+                (bridge, recipient_lookup, message_id),
+                strict=True,
+            )
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class HarnessDelivery(
+    BumpsNotificationEvidenceRevision,
+    RetainsChildren,
+    NoDelete,
+    SequencedMessageReference,
+    RecipientParticipantTable,
+    HarnessMessageKey,
+    declared_name="harness_deliveries",
+):
+    """One original attempt to put a bus message into a recipient's harness session."""
+
     seq: Annotated[int, FrozenColumn(check="seq > 0")]
     outcome: Annotated[type[Outcome], Column(index=True)]
     monitor: MonitorEvidence = field(default_factory=UnrecordedMonitor)
@@ -68,8 +87,7 @@ class HarnessDelivery(
         attempt: HarnessAttemptOrigin,
     ) -> int:
         """Keep the original keyed attempt and reject a different full message reference."""
-        key = {"bridge": attempt.bridge, "recipient_lookup": recipient,
-               "message_id": attempt.reference.message_id}
+        key = cls.key_mapping(attempt.bridge, recipient, attempt.reference.message_id)
         changed = original.retain_keys(cls, (key,))
         retained = cls.require(original.destination, table_source=LOCAL_TABLE_SOURCE, **key)
         if retained.reference != attempt.reference:
@@ -91,10 +109,6 @@ class HarnessDelivery(
                 {"assignment_id": claim.assignment_id} for claim in claims
             ))
         return changed
-
-    @property
-    def reference(self) -> MessageReference:
-        return MessageReference(self.seq, self.message_id)
 
     def identity(self) -> tuple[type[HarnessSession], ThreadLookup, MessageId]:
         return self.bridge, self.recipient_lookup, self.message_id
@@ -185,12 +199,9 @@ class HarnessDelivery(
 
 
 @dataclass(frozen=True, slots=True)
-class HarnessObservedPart(ImmutableRows, CoordinatorRow, declared_name="harness_observed_parts"):
+class HarnessObservedPart(ImmutableRows, HarnessMessageKey, declared_name="harness_observed_parts"):
     """One part of an attempted message as the harness transcript showed it."""
 
-    bridge: Annotated[type[HarnessSession], FrozenColumn(primary_key=True)]
-    recipient_lookup: Annotated[ThreadLookup, FrozenColumn(primary_key=True)]
-    message_id: Annotated[MessageId, FrozenColumn(primary_key=True)]
     number: Annotated[int, FrozenColumn(primary_key=True, check="number > 0")]
     sender: str
     body: str

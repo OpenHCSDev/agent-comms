@@ -16,7 +16,6 @@ from pydantic import JsonValue
 
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.questions import (
-    AllowOnceOption,
     ChoiceField,
     ChoiceRequest,
     FormField,
@@ -26,7 +25,6 @@ from agent_comms.execution.questions import (
     PermissionQuestion,
     Question,
     QuestionOption,
-    RejectOnceOption,
 )
 from agent_comms.transport.asked_questions import AskingCall
 from agent_comms_hooks import ClaudeToolHook
@@ -50,7 +48,7 @@ class PromptedCall(ClaudeToolHook, ChoiceRequest[None]):
         ).decode(record, **context)
 
     def call(self) -> AskingCall:
-        return AskingCall(tool=self.tool_name, tool_input=self.tool_input)
+        return AskingCall.for_hook(self)
 
     def question(self) -> Question:
         """The whole input the tool would run with, so the person sees what they allow."""
@@ -59,8 +57,8 @@ class PromptedCall(ClaudeToolHook, ChoiceRequest[None]):
             body=json.dumps(self.tool_input, indent=2, ensure_ascii=False),
             call_id=f"claude-{self.session_id}",
             options=(
-                QuestionOption(id=self.allow, label="Allow once", kind=AllowOnceOption()),
-                QuestionOption(id=self.deny, label="Deny", kind=RejectOnceOption()),
+                QuestionOption.allow_once(self.allow),
+                QuestionOption.reject_once(self.deny),
             ),
         )
 

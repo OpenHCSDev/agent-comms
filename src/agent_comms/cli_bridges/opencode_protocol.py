@@ -51,6 +51,14 @@ class Toast(WireModel):
     variant: Literal['info', 'success', 'warning', 'error']
     title: str = 'Comms'
 
+    @classmethod
+    def success(cls, message: str) -> Toast:
+        return cls(message=message, variant='success')
+
+    @classmethod
+    def error(cls, message: str) -> Toast:
+        return cls(message=message, variant='error')
+
 
 class Revert(WireModel):
     """The message a user reverted to; it and everything after it were undone. A session

@@ -301,8 +301,7 @@ class SelectedParticipant(
             raise StaleFence("selected owner stopped or busy before native turn") from error
         lease = thread.require_turn_lease()
         try:
-            current = RegistryOwner(thread=thread, claimed_generation=generation)
-            current.require_registry(comms.registry)
+            current = RegistryOwner.verified(comms.registry, thread, generation)
             current.require_active_turn()
             yield current
         finally:
@@ -439,8 +438,7 @@ class ClaimPass(DrainRecipient):
                 thread, generation = self.comms.registry.live_owner_with_claim(self.thread_name)
             except (RelationViolationError, ValueError) as error:
                 raise StaleFence("recipient registry identity stopped or changed") from error
-            owner = RegistryOwner(thread=thread, claimed_generation=generation)
-            owner.require_registry(self.comms.registry)
+            owner = RegistryOwner.verified(self.comms.registry, thread, generation)
             lookup = thread.incarnation.lookup
         with measured.operation("sent_sources"):
             sent_owner, sent_sources = MessageNotification.sent_sources(

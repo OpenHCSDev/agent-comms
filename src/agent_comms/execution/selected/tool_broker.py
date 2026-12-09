@@ -276,10 +276,7 @@ def _require_sent_full_input(
         raise SelectedToolDenied("Selected tool source was not included in this native input")
     expected = NativeInputIdentity(
         input_id, FullNativeExecution(claim_scope.execution_id, claim_scope.attempt_ordinal),
-        OwnerGenerations(
-            owner_lookup=claim_scope.recipient_lookup,
-            generation=claim_scope.participant_generation,
-        ),
+        OwnerGenerations.for_wake_claim(claim_scope),
     )
     if row.identity != expected:
         raise SelectedToolDenied("Selected tool does not match the exact sent FULL input")

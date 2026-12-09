@@ -171,11 +171,7 @@ class GoalScheduler:
             name,
             EditGoalAction(
                 text=text,
-                expect=GoalPrecondition(
-                    goal_id=OneGoal(goal_id),
-                    expected_checkpoint=goal.captured,
-                    expected_owner=ProcessIdentity.capture(os.getpid()),
-                ),
+                expect=GoalPrecondition.for_current_owner(goal_id, goal),
             ),
             actor=OwnerInvocable,
         ))
@@ -194,11 +190,7 @@ class GoalScheduler:
             updated = await CoordinationWork.run_worker(lambda: self.comms.goals.update_goal(
                 name,
                 action(
-                    expect=GoalPrecondition(
-                        goal_id=OneGoal(goal_id),
-                        expected_checkpoint=goal.captured,
-                        expected_owner=ProcessIdentity.capture(os.getpid()),
-                    )
+                    expect=GoalPrecondition.for_current_owner(goal_id, goal),
                 ),
                 actor=OwnerInvocable,
             ))
@@ -219,11 +211,7 @@ class GoalScheduler:
         resumed = await CoordinationWork.run_worker(lambda: self.comms.goals.update_goal(
             name,
             RetryGoalAction(
-                expect=GoalPrecondition(
-                    goal_id=OneGoal(goal_id),
-                    expected_checkpoint=goal.captured,
-                    expected_owner=ProcessIdentity.capture(os.getpid()),
-                )
+                expect=GoalPrecondition.for_current_owner(goal_id, goal),
             ),
             actor=OwnerInvocable,
         ))

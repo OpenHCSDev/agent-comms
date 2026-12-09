@@ -118,7 +118,7 @@ class ProjectResumeCheck(BackgroundWake, OwnerTurnScheduleCheck):
         pending = inputs.state(session_id).pending_turns
         if resume not in pending:
             pending.append(resume)
-        WakeScheduleCheck(session_id=session_id, inputs=inputs).schedule()
+        WakeScheduleCheck.schedule_for(session_id, inputs)
 
 
 class OccupiedOwnerTurnRule(ReservationRule):

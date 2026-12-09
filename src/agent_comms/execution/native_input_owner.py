@@ -83,6 +83,14 @@ class RegistryOwner:
         return turn
 
     @classmethod
+    def verified(
+        cls, registry: Registration, thread: NativeThread, claimed_generation: int
+    ) -> RegistryOwner:
+        owner = cls(thread=thread, claimed_generation=claimed_generation)
+        owner.require_registry(registry)
+        return owner
+
+    @classmethod
     def capture(cls, snapshot: RegistrySnapshot, name: str, reason: str) -> RegistryOwner:
         try:
             thread = snapshot.require_member(name, NativeThread)

@@ -3,6 +3,7 @@
 
 from abc import abstractmethod
 from dataclasses import dataclass, field, replace
+import os
 from typing import Annotated
 
 from agent_comms.errors import RelationViolationError
@@ -130,6 +131,14 @@ class GoalPrecondition:
     expected_checkpoint: Annotated[
         GoalCheckpoint, field_codec.WireOmitDefault()
     ] = UnobservedGoalCheckpoint()
+
+    @classmethod
+    def for_current_owner(cls, goal_id: GoalId, goal: Goal) -> GoalPrecondition:
+        return cls(
+            goal_id=OneGoal(goal_id),
+            expected_checkpoint=goal.captured,
+            expected_owner=ProcessIdentity.capture(os.getpid()),
+        )
 
     def check(self, ctx: GoalActionContext) -> None:
         thread, goal = ctx.thread, ctx.thread.goal

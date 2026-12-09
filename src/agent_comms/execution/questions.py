@@ -114,6 +114,14 @@ class QuestionOption:
     label: str
     kind: OptionKind
 
+    @classmethod
+    def allow_once(cls, option_id: PermissionOptionId, label: str = "Allow once") -> QuestionOption:
+        return cls(id=option_id, label=label, kind=AllowOnceOption())
+
+    @classmethod
+    def reject_once(cls, option_id: PermissionOptionId, label: str = "Deny") -> QuestionOption:
+        return cls(id=option_id, label=label, kind=RejectOnceOption())
+
 
 class FormField(DeclaredFamily, affix="Field"):
     """One field of a form, rendered as the JSON Schema property elicitation carries."""

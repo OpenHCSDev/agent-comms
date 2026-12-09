@@ -72,7 +72,9 @@ class ResponseContext:
             return VerifierResult(passed=True)
         char_budget = int(self.token_budget * cls.CHARS_PER_TOKEN)
         if len(response) > char_budget:
-            return VerifierResult(passed=False, detail=f'length {len(response)} > budget {char_budget} chars (~{self.token_budget} tokens)')
+            return VerifierResult.fail(
+                f'length {len(response)} > budget {char_budget} chars (~{self.token_budget} tokens)'
+            )
         return VerifierResult(passed=True)
 
 
@@ -82,6 +84,10 @@ class VerifierResult:
 
     passed: bool
     detail: str = ""                         # what fired, empty on pass
+
+    @classmethod
+    def fail(cls, detail: str) -> VerifierResult:
+        return cls(passed=False, detail=detail)
 
 
 @dataclass(frozen=True)
@@ -298,10 +304,7 @@ class HallucinatedTheoremVerifier(SlopVerifier):
             if full not in cls.KNOWN:
                 hits.append(match.group(0))
         if hits:
-            return VerifierResult(
-                passed=False,
-                detail=f"citations not in paper1/paper4 catalog: {hits}",
-            )
+            return VerifierResult.fail(f"citations not in paper1/paper4 catalog: {hits}")
         return VerifierResult(passed=True)
 
 
@@ -350,10 +353,7 @@ class HallucinatedSectionVerifier(SlopVerifier):
             elif paper == "4" and top not in cls.PAPER4_TOP:
                 hits.append(match.group(0))
         if hits:
-            return VerifierResult(
-                passed=False,
-                detail=f"section citations outside paper range: {hits}",
-            )
+            return VerifierResult.fail(f"section citations outside paper range: {hits}")
         return VerifierResult(passed=True)
 
 
@@ -369,7 +369,7 @@ class ForbiddenPhraseVerifier(SlopVerifier):
     def check(cls, response: str, context: ResponseContext) -> VerifierResult:
         hits = [phrase for phrase in context.forbid_phrases if phrase in response]
         if hits:
-            return VerifierResult(passed=False, detail=f"forbidden phrases present: {hits}")
+            return VerifierResult.fail(f"forbidden phrases present: {hits}")
         return VerifierResult(passed=True)
 
 

@@ -87,6 +87,10 @@ class ConfiguredChildStdio(ChildStdio):
     def __init__(self, **provided: Unpack[StdioOptions]) -> None:
         self.provided = provided
 
+    @classmethod
+    def captured(cls) -> ConfiguredChildStdio:
+        return cls(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
     @property
     def streams(self) -> StdioOptions:
         return self.provided
@@ -296,7 +300,7 @@ class GitLaunch(Executable):
         """The binary's own version report; its stamp keys this immutable answer."""
         probe = GitLaunch.completed(
             (str(program), "--version"),
-            stdio=ConfiguredChildStdio(stdout=subprocess.PIPE, stderr=subprocess.PIPE),
+            stdio=ConfiguredChildStdio.captured(),
             env={name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
             | {"LC_ALL": "C"}, timeout=10,
         )
@@ -322,7 +326,7 @@ class GitLaunch(Executable):
         """Git declares local selectors; the binary's stamp keys this immutable answer."""
         command = (str(program), "rev-parse", "--local-env-vars")
         probe = GitLaunch.completed(
-            command, stdio=ConfiguredChildStdio(stdout=subprocess.PIPE, stderr=subprocess.PIPE),
+            command, stdio=ConfiguredChildStdio.captured(),
             env={name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
             | {"LC_ALL": "C"}, timeout=10,
         )

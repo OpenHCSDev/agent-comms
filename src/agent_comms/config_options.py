@@ -270,7 +270,7 @@ class ServiceTierConfigOption(ServiceTierSetting, SessionConfigOption):
 
 
     async def discover(self, thread: CatalogSelection) -> list[CatalogChoice]:
-        return [CatalogChoice(name=tier.value.title(), value=tier.value) for tier in ServiceTier]
+        return [CatalogChoice.titled(tier.value) for tier in ServiceTier]
 
     async def apply(
         self, owner: ConfigurationChanges[ConfigOptions], thread: Thread, value: str

@@ -8,6 +8,7 @@ from typing import Annotated
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.coordination.schema import CoordinatorRow
 from agent_comms.execution.participant_identity import ParticipantIdentity
+from agent_comms.messaging.envelope_claim_transitions import WakeClaim
 from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.storage.typed_table import (
     Column,
@@ -74,6 +75,13 @@ class OwnerGenerations(
 
     owner_lookup: Annotated[ThreadLookup, FrozenColumn(primary_key=True)]
     generation: Annotated[int, Column(check="generation > 0")]
+
+    @classmethod
+    def for_wake_claim(cls, claim_scope: WakeClaim) -> OwnerGenerations:
+        return cls(
+            owner_lookup=claim_scope.recipient_lookup,
+            generation=claim_scope.participant_generation,
+        )
 
     def within(self, current: OwnerGenerations) -> bool:
         """The same participant at this generation or an earlier, retried one."""
