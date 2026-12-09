@@ -90,9 +90,9 @@ class InboxStart(SubclassUnion, affix="Start"):
     def references(self) -> tuple[MessageReference, ...]:
         """The references the read must load to check its starting point."""
 
-    @abstractmethod
     def cursor(self) -> int:
         """The exclusive bus sequence the read starts after."""
+        return 0
 
     def traversal(self) -> PageTraversal:
         """Unread messages are taken in delivery order, oldest first after the start."""
@@ -130,9 +130,6 @@ class NoMessageReferences:
 class StreamBeginning(NoMessageReferences, InboxStart, declared_name=None):
     """Before the first message, there is no reference and the sequence is zero."""
 
-    def cursor(self) -> int:
-        return 0
-
 
 class BridgePosition(InboxStart, declared_name=None):
     """The binding and journal own delivery position; human reads do not."""
@@ -166,9 +163,6 @@ class NewestUnreadStart(NoMessageReferences, RecordMember, InboxStart):
     """A glance at the inbox: the newest unread page, paging older from there."""
 
     before: PageCursor = NewestCursor()
-
-    def cursor(self) -> int:
-        return 0
 
     def traversal(self) -> PageTraversal:
         return self.before.older()

@@ -16,8 +16,8 @@ class GoalExecutionDisplay[Subject](ABC):
 
 class GoalDisplay[Snapshot, Subject](ABC):
     @property
-    @abstractmethod
-    def can_control(self) -> bool: ...
+    def can_control(self) -> bool:
+        return False
 
     @property
     @abstractmethod
@@ -33,5 +33,5 @@ class GoalDisplay[Snapshot, Subject](ABC):
     def details_heading(self, execution: GoalExecutionDisplay[Subject]) -> str:
         return self.heading(execution)
 
-    @abstractmethod
-    def standby(self, execution: GoalExecutionDisplay[Subject]) -> bool: ...
+    def standby(self, execution: GoalExecutionDisplay[Subject]) -> bool:
+        return False

@@ -21,8 +21,7 @@ class HeartbeatDuty(ABC):
     def actionable[Line](self, lines: tuple[Line, ...]) -> tuple[Line, ...]:
         """The observed lines Core enforces this pass."""
 
-    @abstractmethod
-    def publish(self, send: Callable[[], object]) -> None:
+    def send_packet(self, packet, comms, text, **kwargs) -> None:
         """Send one teammate's packet, or keep it recorded and unsent."""
 
 
@@ -32,8 +31,8 @@ class OwedHeartbeat(HeartbeatDuty):
     def actionable[Line](self, lines: tuple[Line, ...]) -> tuple[Line, ...]:
         return lines
 
-    def publish(self, send: Callable[[], object]) -> None:
-        send()
+    def send_packet(self, packet, comms, text, **kwargs) -> None:
+        packet.send(comms, text, **kwargs)
 
 
 class UnownedHeartbeat(HeartbeatDuty):
@@ -41,9 +40,6 @@ class UnownedHeartbeat(HeartbeatDuty):
 
     def actionable[Line](self, lines: tuple[Line, ...]) -> tuple[Line, ...]:
         return ()
-
-    def publish(self, send: Callable[[], object]) -> None:
-        return
 
 
 class TeamService:

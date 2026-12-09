@@ -374,14 +374,11 @@ class TeamHeartbeatEffects(TeamService):
                     if delivery.packet.should_publish(
                         facts, announced[recipient]
                     ):
-                        duty.publish(
-                            lambda delivery=delivery, hud=hud, facts=facts: (
-                                delivery.packet.send(
-                                    comms,
-                                    hud.hud_text(now),
-                                    publication=facts,
-                                )
-                            )
+                        duty.send_packet(
+                            delivery.packet,
+                            comms,
+                            hud.hud_text(now),
+                            publication=facts,
                         )
                     completed.append(recipient)
                 comms.goals.todos.record_merges(observed.merges(comms))
@@ -493,14 +490,13 @@ class TeamHeartbeat(
                 comms.root, tuple(changed_huds), retained_board
             )
             for update, sections in publications:
-                duty.publish(
-                    lambda update=update, sections=sections: update.send(
-                        comms,
-                        (
-                            HudUnavailableGroup.heading(),
-                            *TeamHud.alarm_text(sections, now),
-                        ),
-                    )
+                duty.send_packet(
+                    update,
+                    comms,
+                    (
+                        HudUnavailableGroup.heading(),
+                        *TeamHud.alarm_text(sections, now),
+                    ),
                 )
         self.finish_pass()
         self.edit_count_readings.retain_prepared()

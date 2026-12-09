@@ -240,9 +240,7 @@ class TurnProgress(AgentEventConsumer[Comms]):
                     self.thread_name,
                     target,
                     progress,
-                    role=CommandTarget.named(target).progress_reply_role(
-                        conversation=ConversationRole(), notice=NoticeRole(),
-                    ),
+                    role=CommandTarget.named(target).progress_reply_role(self),
                 ) for target in self._publishable_progress_targets(progress))
                 self.reply_parts.clear()
         if progress:
@@ -250,6 +248,14 @@ class TurnProgress(AgentEventConsumer[Comms]):
                 progress, tuple(result.message.reference for result in results)
             )
         return results
+
+    @staticmethod
+    def dm_progress_role() -> NoticeRole:
+        return NoticeRole()
+
+    @staticmethod
+    def channel_progress_role() -> ConversationRole:
+        return ConversationRole()
 
     @handles(events.Error)
     async def error(self, event: events.Error) -> object:

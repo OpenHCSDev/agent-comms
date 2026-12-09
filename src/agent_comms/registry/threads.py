@@ -1191,7 +1191,7 @@ class Thread(
             self.running_model(info.model, default), self.process_identity,
             status.display_label(), self.backend)
 
-    def left_native_runtime(self, close: Callable[[], None]) -> None:
+    def left_native_runtime(self, options) -> None:
         """After its owner's own pick: a thread still on its native runtime keeps it."""
 
     def apply_chosen_model(
@@ -1332,9 +1332,9 @@ class ExternalThread(Thread):
             status.display_label(), self.offered.version_label(),
             info.cli_session, info.cli_directory)
 
-    def left_native_runtime(self, close: Callable[[], None]) -> None:
+    def left_native_runtime(self, options) -> None:
         """A thread its owner just moved onto a CLI inbox no longer runs on that runtime."""
-        close()
+        options.schedule_retire_after_switch()
 
     def apply_chosen_model(
         self, threads: ThreadConfigurationTarget, configuration: NextTurnConfiguration,

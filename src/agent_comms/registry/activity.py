@@ -286,8 +286,10 @@ class ActivityData:
     def through_forks(self, forks: tuple[str, ...]) -> Self:
         """This thread while ``forks`` still work inside its turns: an idle thread is working
         through them, and a working one keeps its own activity."""
-        return self.state.presentation_status.through_forks(self, partial(
-            self.with_status, ActivityState.WORKING, f"Subagents working: {', '.join(forks)}"))
+        return self.state.presentation_status.through_forks(self, forks)
+
+    def working_through_forks(self, forks: tuple[str, ...]) -> Self:
+        return self.with_status(ActivityState.WORKING, f"Subagents working: {', '.join(forks)}")
 
     def presentation(self, title: str) -> ThreadPresentation:
         """Present ordinary activity; acquired observations add their own diagnostics."""

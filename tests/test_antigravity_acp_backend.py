@@ -1307,21 +1307,12 @@ for raw in sys.stdin:
 def test_progress_reply_role_preserves_channel_mentions_and_keeps_dm_notice() -> None:
     """Channel committed progress stays ConversationRole (so @mentions wake peers and receipts
     resolve); DM committed progress stays NoticeRole so mid-turn lines never wake DM peers."""
+    from agent_comms.execution.turn_progress import TurnProgress
     from agent_comms.messaging.channel_targets import CommandTarget
     from agent_comms.messaging.messages import ConversationRole, NoticeRole
 
-    assert isinstance(
-        CommandTarget.named("#model").progress_reply_role(
-            conversation=ConversationRole(), notice=NoticeRole()
-        ),
-        ConversationRole,
-    )
-    assert isinstance(
-        CommandTarget.named("peer").progress_reply_role(
-            conversation=ConversationRole(), notice=NoticeRole()
-        ),
-        NoticeRole,
-    )
+    assert isinstance(CommandTarget.named("#model").progress_reply_role(TurnProgress), ConversationRole)
+    assert isinstance(CommandTarget.named("peer").progress_reply_role(TurnProgress), NoticeRole)
 
 
 def test_explicit_receipt_choices_separate_read_answering_answered_and_not_answering(

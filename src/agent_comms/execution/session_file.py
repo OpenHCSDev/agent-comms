@@ -28,8 +28,8 @@ class SessionFile(SubclassUnion, affix="SessionFile"):
     @abstractmethod
     def location(self, backend: type[AgentBackend]) -> RuntimeLocation: ...
 
-    @abstractmethod
-    def writable_location(self, backend: type[AgentBackend]) -> RuntimeLocation: ...
+    def writable_location(self, backend: type[AgentBackend]) -> RuntimeLocation:
+        return self.location(backend)
 
     @abstractmethod
     def applied(self, previous: SessionFile) -> SessionFile: ...
@@ -68,9 +68,6 @@ class RegistrySessionLocation(RecordMember, SessionFile, declared_name=None):
 
     def location(self, backend: type[AgentBackend]) -> RuntimeLocation:
         raise RelationViolationError(f"Saved session {self.path} must be bound by its registry")
-
-    def writable_location(self, backend: type[AgentBackend]) -> RuntimeLocation:
-        return self.location(backend)
 
     def applied(self, previous: SessionFile) -> SessionFile:
         return self
@@ -181,9 +178,6 @@ class NoSessionFile(NullMember, SessionFile):
 
     def location(self, backend: type[AgentBackend]) -> RuntimeLocation:
         return backend.unstarted_location(UnstartedRuntime)
-
-    def writable_location(self, backend: type[AgentBackend]) -> RuntimeLocation:
-        return self.location(backend)
 
     def applied(self, previous: SessionFile) -> SessionFile:
         return previous

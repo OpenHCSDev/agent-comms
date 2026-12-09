@@ -65,17 +65,10 @@ class GoalUnavailable(GoalDisplay["GoalDeclaration", "Goal"]):
     last_confirmed: GoalDeclaration
 
     @property
-    def can_control(self) -> bool:
-        return False
-
-    @property
     def snapshot(self) -> GoalDeclaration:
         return self.last_confirmed
 
     visible: ClassVar[bool] = True
-
-    def standby(self, execution: GoalExecutionDisplay[Goal]) -> bool:
-        return False
 
     def heading(self, execution: GoalExecutionDisplay[Goal]) -> str:
         return self.last_confirmed.unavailable_heading
@@ -449,10 +442,10 @@ class GoalDeclaration(
         self, scope: Scope, scoped: Callable[[GoalRevision], Scope],
     ) -> Scope: ...
 
-    @abstractmethod
     def add_context[Context](
-        self, context: Context, prepend_goal: Callable[[Goal], Context],
-    ) -> Context: ...
+        self, context: Context, owner, goals,
+    ) -> Context:
+        return context
 
     @abstractmethod
     def peer_change_values(self) -> GoalPeerChange: ...
@@ -532,10 +525,6 @@ class GoalDeclaration(
     def active(self) -> GoalDeclaration:
         return self
 
-    def reports_turn(self, turn: ReportedTurnState) -> bool:
-        del turn
-        return False
-
     def accepts_observation(self, goal_id: GoalId, minimum_revision: int) -> bool:
         return False
 
@@ -596,24 +585,12 @@ class NoGoal(CompactText, OrphansHolds, NullMember, GoalDeclaration):
     ) -> Scope:
         return scope
 
-    def add_context[Context](
-        self, context: Context, prepend_goal: Callable[[Goal], Context],
-    ) -> Context:
-        return context
-
     def peer_change_values(self) -> GoalPeerChange:
         return GoalPeerChange(goal=self, state=self, progress="")
-
-    @property
-    def can_control(self) -> bool:
-        return False
 
     visible: ClassVar[bool] = False
     objective: ClassVar[str] = ""
     progress: ClassVar[str] = ""
-
-    def standby(self, execution: GoalExecutionDisplay[Goal]) -> bool:
-        return False
 
     def heading(self, execution: GoalExecutionDisplay[Goal]) -> str:
         return "No current goal"
@@ -682,10 +659,13 @@ class Goal(CompactText, RecordMember, GoalDeclaration):
         return bool(self.progress)
 
     def following_permission(self) -> GoalPermission:
-        return self.state.choose_following_permission(
-            active=lambda: ContinuationGoalPermission(self.id),
-            inactive=lambda: OwnerGoalPermission(self.authority),
-        )
+        return self.state.following_permission(self)
+
+    def owner_permission(self) -> GoalPermission:
+        return OwnerGoalPermission(self.authority)
+
+    def continuation_permission(self) -> GoalPermission:
+        return ContinuationGoalPermission(self.id)
 
     @property
     def authority(self) -> GoalAuthority:
@@ -697,9 +677,9 @@ class Goal(CompactText, RecordMember, GoalDeclaration):
         return scoped(self.revision_key)
 
     def add_context[Context](
-        self, context: Context, prepend_goal: Callable[[Goal], Context],
+        self, context: Context, owner, goals,
     ) -> Context:
-        return prepend_goal(self)
+        return context.prepend_goal(owner, self, goals)
 
     def peer_change_values(self) -> GoalPeerChange:
         return GoalPeerChange(goal=self.revision_key, state=type(self.state), progress=self.progress)

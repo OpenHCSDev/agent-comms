@@ -106,14 +106,8 @@ class GoalState(DeclaredFamily, LifecycleState, affix="Goal"):
         """A running turn keeps its authority only while the state it was granted stands."""
         return self == captured
 
-    def choose_following_permission[Permission](
-        self,
-        *,
-        active: Callable[[], Permission],
-        inactive: Callable[[], Permission],
-    ) -> Permission:
-        del active
-        return inactive()
+    def following_permission[Permission](self, goal) -> Permission:
+        return goal.owner_permission()
 
     def held_stop(self, text: str) -> tuple[str, ...]:
         """Why the owner's session may not end its turn yet: only an active goal holds it."""
@@ -168,14 +162,8 @@ class ActiveGoal(Active, OpenGoal):
     def continues_unassigned_turn(self) -> bool:
         return True
 
-    def choose_following_permission[Permission](
-        self,
-        *,
-        active: Callable[[], Permission],
-        inactive: Callable[[], Permission],
-    ) -> Permission:
-        del inactive
-        return active()
+    def following_permission[Permission](self, goal) -> Permission:
+        return goal.continuation_permission()
 
     def held_stop(self, text: str) -> tuple[str, ...]:
         return (f"Your goal is still active: {text}\n"

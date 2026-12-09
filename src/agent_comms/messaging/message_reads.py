@@ -15,10 +15,12 @@ from agent_comms.nominal.field_codec import MessageId, ThreadLookup
 
 class MessageReferenceRead(ABC):
     __slots__ = ()
+    seq: int
+    message_id: MessageId
 
     @property
-    @abstractmethod
-    def reference(self) -> MessageReference: ...
+    def reference(self) -> MessageReference:
+        return MessageReference(self.seq, self.message_id)
 
 
 class ScopedMessage(MessageReferenceRead):

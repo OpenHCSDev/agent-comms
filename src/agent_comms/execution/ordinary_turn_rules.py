@@ -5,49 +5,44 @@ from __future__ import annotations
 from agent_comms.execution.reservation_rules import ReservationRule, RuleCheck
 
 
+class UnconditionalViolationRule(ReservationRule, declared_name=None):
+    """An ordinary-turn check whose presence itself records the authority violation."""
+
+    def violated(self, check: RuleCheck) -> bool:
+        return True
+
+
 class MissingTurnOwnerCheck(RuleCheck):
     pass
 
 
-class MissingTurnOwnerRule(ReservationRule):
+class MissingTurnOwnerRule(UnconditionalViolationRule):
     check_type = MissingTurnOwnerCheck
     explanation = "The ordinary turn's registered owner no longer exists."
-
-    def violated(self, check: MissingTurnOwnerCheck) -> bool:
-        return True
 
 
 class MissingAcceptedInputCheck(RuleCheck):
     pass
 
 
-class MissingAcceptedInputRule(ReservationRule):
+class MissingAcceptedInputRule(UnconditionalViolationRule):
     check_type = MissingAcceptedInputCheck
     explanation = "The accepted live input acknowledgement is missing."
-
-    def violated(self, check: MissingAcceptedInputCheck) -> bool:
-        return True
 
 
 class UnboundOrdinaryInputCheck(RuleCheck):
     pass
 
 
-class UnboundOrdinaryInputRule(ReservationRule):
+class UnboundOrdinaryInputRule(UnconditionalViolationRule):
     check_type = UnboundOrdinaryInputCheck
     explanation = "The durable input binding refused the exact native input."
-
-    def violated(self, check: UnboundOrdinaryInputCheck) -> bool:
-        return True
 
 
 class UnconsumedDependencyCheck(RuleCheck):
     pass
 
 
-class UnconsumedDependencyRule(ReservationRule):
+class UnconsumedDependencyRule(UnconditionalViolationRule):
     check_type = UnconsumedDependencyCheck
     explanation = "The dependency wait changed before its durable consumption."
-
-    def violated(self, check: UnconsumedDependencyCheck) -> bool:
-        return True

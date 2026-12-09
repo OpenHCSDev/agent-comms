@@ -50,17 +50,10 @@ class CliInboxRuntime(UnwrittenRuntimeLocation):
         native = NewThreadBackend.selected()
         return (native, native.new_location(root, worktree).read_key)
 
-    def arguments(self):
-        return {}
-
     def storage_files(self):
         if not self.path:
             return ()
         return NewThreadBackend.selected().location_type(self.path).storage_files()
-
-    @property
-    def read_key(self) -> str | None:
-        return None
 
 
 class CliInboxBackend(Forks, ExplicitlyRegisteredBackend):

@@ -192,24 +192,24 @@ class NonFollowupTurnPhase(NoFollowupTurnPhase, TurnPhase, declared_name=None):
     """A turn phase that does not accept follow-up prompts."""
 
 
-class IdlePhase(ActivityWord, NonFollowupTurnPhase):
+class IdleTurnPhase(ActivityWord, NonFollowupTurnPhase, declared_name=None):
+    """An idle non-followup phase that cannot be cancelled."""
+
     busy = False
+    activity_state = ActivityState.IDLE
 
     def can_cancel(self) -> bool:
         return False
-    activity_state = ActivityState.IDLE
+
+
+class IdlePhase(IdleTurnPhase):
     label = "Ready"
 
     def phase_effects(self, agents: AgentActivity, lease: TurnLeaseFence) -> None:
         agents.finish_turn(lease)
 
 
-class TranscriptAbsentPhase(ActivityWord, NonFollowupTurnPhase):
-    busy = False
-
-    def can_cancel(self) -> bool:
-        return False
-    activity_state = ActivityState.IDLE
+class TranscriptAbsentPhase(IdleTurnPhase):
     label = "Connected"
 
 

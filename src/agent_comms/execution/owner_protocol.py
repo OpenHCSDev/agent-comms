@@ -45,10 +45,8 @@ class SocketLine(DeclaredFamily, affix=""):
 
 
 @dataclass(frozen=True, kw_only=True)
-class OwnerLine(SocketLine):
+class OwnerLine(SocketLine, declared_name=None):
     """A line the owner writes to an attached client."""
-
-    declared_name = None  # a direction, not a line
 
     def announced(self, thread: str) -> None:
         """The first subscription line; only this Core's announcement passes."""
@@ -193,10 +191,8 @@ class OwnerFailure(OwnerLine):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ClientLine(SocketLine):
+class ClientLine(SocketLine, declared_name=None):
     """A line an attached client writes back to the owner."""
-
-    declared_name = None  # a direction, not a line
 
     def apply_to(self, client: SocketClient) -> None:
         raise MalformedRecord(f"The client sent {self.declared_name} to the owner.")

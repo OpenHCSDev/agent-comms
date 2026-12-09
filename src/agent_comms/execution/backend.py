@@ -585,10 +585,10 @@ class NativeSession(MroDispatch, WatchdogSessionRead[ProgressWatchdog, StatsRequ
             retention.retain(self.native, self.native_session)
         if not self.native_session.child_state.retained:
             outcome = await self.native.shutdown(graceful=True)
-            outcome.report_shutdown(partial(
-                self.output.record_failure,
+            outcome.report_shutdown(
+                self.output,
                 BackendDidNotExit("agent backend did not exit"),
-            ))
+            )
             outcome.report_stopped(partial(
                 self.output.record_failure,
                 NativeChildSignaled(f"Pi RPC child {outcome.summary}"),

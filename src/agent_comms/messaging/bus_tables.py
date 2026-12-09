@@ -500,9 +500,5 @@ class RecipientReply(AnsweredSource, SentSource, MessageReference, Timestamped, 
     timestamp: float
 
     @property
-    def reference(self) -> MessageReference:
-        return MessageReference(self.seq, self.message_id)
-
-    @property
     def original_reference(self) -> MessageReference:
         return MessageReference(self.original, self.original_message_id)

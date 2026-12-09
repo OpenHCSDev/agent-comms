@@ -9,9 +9,8 @@ from __future__ import annotations
 
 import asyncio
 from abc import abstractmethod
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from functools import partial
 from typing import cast
 
 from agent_comms.coordination.errors import StaleFence
@@ -55,17 +54,28 @@ class OwnerScopedRead[Result: ToolResult = ToolResult](
         ).identity
         thread = self.require_recipient(cut.snapshot, owner)
         binding = thread.answering_binding(thread.owner_binding(cut.snapshot))
-        read = binding.select_answer(
-            unowned=partial(self.retained_answer, self.unavailable, comms, owner, cut),
-            native=partial(self.live_answer, comms, owner),
-            held=partial(self.retained_answer, self.held, comms, owner, cut),
-        )
-        result = await read()
+        result = await binding.answer(self, comms, owner, cut)
         current = await CoordinationWork.run_worker(comms.registry.snapshot)
         if not ObservedPath.at(comms.root).same_file(root):
             raise OwnerIdentityChangedError("Wire root changed during the read.")
         self.require_recipient(current, owner)
         return result
+
+    def answer_unowned(
+        self, comms: BusContext, owner: ThreadIncarnation, cut: RegistryCut,
+    ) -> Awaitable[Result]:
+        return self.retained_answer(self.unavailable, comms, owner, cut)
+
+    def answer_native(
+        self, comms: BusContext, owner: ThreadIncarnation, cut: RegistryCut,
+    ) -> Awaitable[Result]:
+        del cut
+        return self.live_answer(comms, owner)
+
+    def answer_held(
+        self, comms: BusContext, owner: ThreadIncarnation, cut: RegistryCut,
+    ) -> Awaitable[Result]:
+        return self.retained_answer(self.held, comms, owner, cut)
 
     async def retained_answer(
         self, answer: Callable[[BusContext, ThreadIncarnation], Result], comms: BusContext,
