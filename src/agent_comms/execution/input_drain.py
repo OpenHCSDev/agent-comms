@@ -41,6 +41,7 @@ from agent_comms.execution.drain_failures import (
 )
 from agent_comms.execution.following_input_contracts import FollowingInputRetirement
 from agent_comms.execution.image_input import ImageInput
+from agent_comms.execution.input_disposition import InputDispositions, InputDocument
 from agent_comms.execution.input_effects import InputEffects
 from agent_comms.execution.input_event_source import InputEventSource, InputEventState
 from agent_comms.execution.input_key import InputKey
@@ -88,7 +89,6 @@ from agent_comms.input_attempt import (
     InputDeliveryScope,
     OwnerQueueInputDeliveryScope,
 )
-from agent_comms.input_disposition import InputDispositions, InputDocument
 from agent_comms.messaging.agent_inbox import TakenInputStart
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.messages import Message

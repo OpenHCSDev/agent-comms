@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Annotated, ClassVar
+from typing import Annotated, ClassVar
 
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.context_reading import (
@@ -25,8 +25,18 @@ from agent_comms.nominal.field_codec import (
     boundary_decoder,
 )
 
-if TYPE_CHECKING:
-    from agent_comms.execution.backend import TurnSession
+
+class UsageSession(ABC):
+    """Session contract observed when Pi counts settle or report provisional context usage."""
+
+    usage: UsageAccount
+
+    @property
+    @abstractmethod
+    def accepts_output(self) -> bool: ...
+
+    @abstractmethod
+    def context_info(self) -> AgentEvent: ...
 
 
 class PiCountWire(AcceptsNull):
@@ -109,13 +119,13 @@ class PiCount(AcceptsNull, ExternalJsonShape, WireValue):
     def added(self, count: int) -> PiCount:
         return ReportedCount(count)
 
-    def provisional(self, session: TurnSession) -> Iterator[AgentEvent]:
+    def provisional(self, session: UsageSession) -> Iterator[AgentEvent]:
         return iter(())
 
     def confirm(self, account: UsageAccount) -> None:
         """Only a reported total confirms the context usage."""
 
-    def settle(self, session: TurnSession) -> Iterator[AgentEvent]:
+    def settle(self, session: UsageSession) -> Iterator[AgentEvent]:
         if session.usage.provisional:
             session.usage.rollback()
             yield session.context_info()
@@ -184,11 +194,11 @@ class ReportedCount(PresentMember, PiCount):
     def confirm(self, account: UsageAccount) -> None:
         account.confirm(self)
 
-    def provisional(self, session: TurnSession) -> Iterator[AgentEvent]:
+    def provisional(self, session: UsageSession) -> Iterator[AgentEvent]:
         session.usage.observe(self)
         yield session.context_info()
 
-    def settle(self, session: TurnSession) -> Iterator[AgentEvent]:
+    def settle(self, session: UsageSession) -> Iterator[AgentEvent]:
         if not session.accepts_output:
             yield from super().settle(session)
             return

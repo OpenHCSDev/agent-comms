@@ -34,37 +34,6 @@ def require_bounded(value: str, field: str, maximum: int) -> None:
         raise ValueError(f"{field} exceeds {maximum} characters")
 
 
-class OptionalBoundedText(ABC):
-    """An optional non-empty bounded text value validated at a coordination contract."""
-
-    def require_optional_nonempty(self, field: str, maximum: int) -> None:
-        pass
-
-    @classmethod
-    def from_optional(cls, value: str | None) -> OptionalBoundedText:
-        return AbsentOptionalBoundedText() if value is None else HeldOptionalBoundedText(value)
-
-
-@dataclass(frozen=True)
-class AbsentOptionalBoundedText(OptionalBoundedText):
-    """Absent `OptionalBoundedText` carrying no value."""
-
-
-@dataclass(frozen=True)
-class HeldOptionalBoundedText(OptionalBoundedText):
-    """Held `OptionalBoundedText` carrying its present value."""
-
-    value: str
-
-    def require_optional_nonempty(self, field: str, maximum: int) -> None:
-        require_nonempty(self.value, field)
-        require_bounded(self.value, field, maximum)
-
-
-def require_optional_nonempty(value: OptionalBoundedText, field: str, maximum: int) -> None:
-    value.require_optional_nonempty(field, maximum)
-
-
 def validate_execution_id(execution_id: str) -> None:
     require_nonempty(execution_id, "execution_id")
     require_bounded(execution_id, "execution_id", MAX_IDENTIFIER_CHARS)

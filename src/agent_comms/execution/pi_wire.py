@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Annotated, ClassVar, Literal, Self
 from pydantic import JsonValue
 
 from agent_comms.execution.native_failure_reads import NativeResponseErrorRead
+from agent_comms.execution.pi_counts import NonnegativePiCount, TotalPiCount, UnreportedCount
 from agent_comms.execution.turn_failure_reads import ModelFailureDiagnostic
 from agent_comms.execution.turn_item import PiRequestKey, UsageChargeId
 from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
@@ -30,7 +31,6 @@ from agent_comms.nominal.field_codec import (
     WireOmitDefault,
     boundary_decoder,
 )
-from agent_comms.pi_counts import NonnegativePiCount, TotalPiCount, UnreportedCount
 
 
 @dataclass(frozen=True, slots=True)

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Annotated
 
 from python_introspect.choices import LabelledChoices
 
+from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     AcceptsNull,
@@ -17,7 +18,6 @@ from agent_comms.nominal.field_codec import (
     FieldCodec,
 )
 from agent_comms.nominal.lifecycle_capability import Failed, LifecycleCapability, Successful
-from agent_comms.pi_counts import PiCount, UnreportedCount
 
 if TYPE_CHECKING:
     import sqlite3

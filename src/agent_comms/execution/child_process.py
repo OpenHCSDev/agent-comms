@@ -7,25 +7,19 @@ identity is captured before releasing the exec gate, including for short jobs.
 from __future__ import annotations
 
 import asyncio
-import ctypes
 import fcntl
 import json
 import math
 import multiprocessing
 import os
 import pwd
-import re
-import select
-import shutil
 import signal
-import socket
 import stat
 import subprocess
 import sys
 import termios
 import threading
 import time
-import inspect
 from abc import (
     ABC,
     abstractmethod,
@@ -34,7 +28,6 @@ from collections.abc import (
     Callable,
     Generator,
     Iterable,
-    Iterator,
     Mapping,
 )
 from concurrent.futures import (
@@ -52,35 +45,30 @@ from contextlib import (
 )
 from contextvars import copy_context
 from dataclasses import dataclass
-from functools import (
-    cache,
-    cached_property,
-    partial,
-)
-from io import BufferedReader
+from functools import partial
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import (
     IO,
-    Annotated,
     Any,
     ClassVar,
     NoReturn,
-    Self,
 )
 
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.child_outcome import (
+    ChildOutcome,
+    DetachedExitOutcome,
+    FailedToStartOutcome,
+    ForcedStopOutcome,
+    TimedOutOutcome,
+)
 from agent_comms.execution.host_platform import (
-    AndroidHostFilesystem,
     CurrentPlatform,
-    HostFilesystem,
-    LinuxHostFilesystem,
     RelayEnding as RelayEnding,
 )
 from agent_comms.execution.async_retirement import (
     AsyncWork,
     ChildRetirementCancelled,
-    ChildRetirementError,
     ChildRetirementFailed,
     join_retirement,
 )
@@ -111,24 +99,15 @@ from agent_comms.installer.native_build_inputs import (
     ChildStdio,
     ConfiguredChildStdio,
     DetachedChildStdio,
-    GitAcquisitionCancelled,
     GitLaunch,
-    GitOpening,
     StdioOptions,
 )
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
-    DisclosedRecord,
     FieldCodec,
-    FieldDirective,
     Id128,
-    NullMember,
-    RecordMember,
-    SubclassUnion,
-    WireRequired,
 )
 from agent_comms.nominal.sealed import Sealed
-from agent_comms.registry.thread_identity import ThreadIncarnation, ThreadRole
 
 
 
@@ -585,184 +564,6 @@ class ChildLaunch:
         self.close()
 
 
-class OrderCheckFailedError(ValueError):
-    """A completed order check did not prove its expected result."""
-
-
-class CheckPrinted(DisclosedRecord, DeclaredFamily, affix="Printed"):
-    """The count printed by a child, or the absence of an integer."""
-
-    @staticmethod
-    def decoded(stdout: bytes) -> CheckPrinted:
-        counts = re.findall(r"\d+", stdout.decode(errors="replace"))
-        return CountPrinted(int(counts[-1])) if counts else NoIntegerPrinted()
-
-    @abstractmethod
-    def unproven(self, command: str, expected: int) -> tuple[str, ...]: ...
-
-    @abstractmethod
-    def distance(self, expected: int) -> CheckPrinted: ...
-
-    @abstractmethod
-    def plus(self, amount: int) -> CheckPrinted: ...
-
-    @abstractmethod
-    def require(self, expected: object) -> None: ...
-
-    @property
-    def is_zero(self) -> bool:
-        return False
-
-
-@dataclass(frozen=True)
-class CountPrinted(CheckPrinted):
-    count: int
-
-    @property
-    def is_zero(self) -> bool:
-        return self.count == 0
-
-    def distance(self, expected: int) -> CheckPrinted:
-        return CountPrinted(abs(self.count - expected))
-
-    def plus(self, amount: int) -> CheckPrinted:
-        return CountPrinted(self.count + amount)
-
-    def require(self, expected: object) -> None:
-        if self.count:
-            raise OrderCheckFailedError(f"The order check is {self.count} away from {expected}.")
-
-    def unproven(self, command: str, expected: int) -> tuple[str, ...]:
-        return ((f"Check already prints {self.count} before any work: `{command}` proves nothing; "
-                 "write a check that fails now",) if self.count == expected else ())
-
-
-@dataclass(frozen=True)
-class NoIntegerPrinted(CheckPrinted):
-    def distance(self, expected: int) -> CheckPrinted:
-        return self
-
-    def plus(self, amount: int) -> CheckPrinted:
-        return self
-
-    def require(self, expected: object) -> None:
-        raise OrderCheckFailedError(
-            f"The order check cannot prove {expected}: it printed no integer.")
-
-    def progress(self, command: str) -> str:
-        return f"; check prints no integer: {command}"
-
-    def unproven(self, command: str, expected: int) -> tuple[str, ...]:
-        return ("the check printed no integer; use grep -c PATTERN FILE or ... | wc -l",)
-
-
-class NoCountYetPrinted(NoIntegerPrinted):
-    """An unfinished child contributes no count, including digits in partial stdout."""
-
-    def require(self, expected: object) -> None:
-        raise ValueError(f"The order check has no count yet; cannot prove {expected}.")
-
-    def unproven(self, command: str, expected: int) -> tuple[str, ...]:
-        return (f"the check has no count yet: `{command}` did not finish",)
-
-    def progress(self, command: str) -> str:
-        return "; no count yet"
-
-
-class ChildOutcome(DeclaredFamily, affix="Outcome"):
-
-    def report_shutdown(self, output, failure) -> None:
-        pass
-
-    def report_forced(self, report: Callable[[str], None]) -> None:
-        pass
-
-    def report_stopped(self, report: Callable[[], None], stop_exits: frozenset[int]) -> None:
-        """Only a signal, or a program's declared stop exit, ends a child as stopped."""
-
-    def fork_failure(self, interrupted_consequence: Callable[[], str]) -> str:
-        return ""
-
-    def printed_count(self, stdout: bytes) -> CheckPrinted:
-        return NoCountYetPrinted()
-
-    @property
-    @abstractmethod
-    def summary(self) -> str: ...
-
-    @property
-    @abstractmethod
-    def successful(self) -> bool: ...
-
-    @classmethod
-    def from_returncode(cls, code: int) -> ChildOutcome:
-        return SignaledOutcome(-code) if code < 0 else ExitedOutcome(code)
-
-
-@dataclass(frozen=True)
-class ExitCodeSummary:
-    """A process exit outcome carrying its integer exit code and summary."""
-
-    code: int
-
-    @property
-    def summary(self) -> str:
-        return f"exited with code {self.code}"
-
-
-@dataclass(frozen=True)
-class ExitedOutcome(ExitCodeSummary, ChildOutcome):
-    def printed_count(self, stdout: bytes) -> CheckPrinted:
-        return CheckPrinted.decoded(stdout)
-
-    def report_stopped(self, report: Callable[[], None], stop_exits: frozenset[int]) -> None:
-        if self.code in stop_exits:
-            report()
-
-    @property
-    def successful(self) -> bool:
-        return self.code == 0
-
-
-class InterruptedForkOutcome(ChildOutcome):
-    """A killed helper may leave its native writer locks behind."""
-
-    def fork_failure(self, interrupted_consequence: Callable[[], str]) -> str:
-        return interrupted_consequence()
-
-
-class UnsuccessfulChildOutcome(ChildOutcome, declared_name=None):
-    """A child process outcome that did not exit cleanly with code zero."""
-
-    @property
-    def successful(self) -> bool:
-        return False
-
-
-@dataclass(frozen=True)
-class SignaledOutcome(UnsuccessfulChildOutcome, InterruptedForkOutcome):
-    signal_number: int
-
-    def report_stopped(self, report: Callable[[], None], stop_exits: frozenset[int]) -> None:
-        report()
-
-    @property
-    def summary(self) -> str:
-        return f"stopped by {signal.Signals(self.signal_number).name}"
-
-
-@dataclass(frozen=True)
-class TimedOutOutcome(UnsuccessfulChildOutcome, InterruptedForkOutcome):
-    termination: ChildOutcome
-
-    def report_shutdown(self, output, failure) -> None:
-        output.record_failure(failure)
-
-    @property
-    def summary(self) -> str:
-        return f"timed out; {self.termination.summary}"
-
-
 class _StopStage(ABC):
     """One phase of retiring a process group: graceful termination, then forced kill."""
 
@@ -832,32 +633,6 @@ class _ForcedStop(_StopStage):
 
 _GRACEFUL_STOP = _GracefulStop()
 _FORCED_STOP = _ForcedStop()
-
-
-@dataclass(frozen=True)
-class ForcedStopOutcome(ChildOutcome):
-    """At least one member required the forced stage, even if leader exited."""
-    termination: ChildOutcome
-
-    @property
-    def summary(self) -> str:
-        return self.termination.summary
-
-    @property
-    def successful(self) -> bool:
-        return self.termination.successful
-
-    def report_forced(self, report: Callable[[str], None]) -> None:
-        report(self.summary)
-
-
-@dataclass(frozen=True)
-class FailedToStartOutcome(UnsuccessfulChildOutcome):
-    error: str
-
-    @property
-    def summary(self) -> str:
-        return f"failed to start: {self.error}"
 
 
 @dataclass(frozen=True)
@@ -1627,123 +1402,6 @@ class SpawnedProcess(SynchronousProcess):
         self.close()
 
 
-class GitChildPermission:
-    """An entered business operation retains its child launches through shutdown."""
-
-    def require_open(self, closing: threading.Event) -> None:
-        pass
-
-    def stopping(self, child: SpawnedProcess) -> tuple[SpawnedProcess, ...]:
-        return ()
-
-    def completed(self) -> None:
-        pass
-
-
-class CancellableGitChild(GitChildPermission):
-    """This exchange belongs to a declared observation or publication acquisition."""
-
-    def __init__(self) -> None:
-        self.cancelled = threading.Event()
-
-    def require_open(self, closing: threading.Event) -> None:
-        if closing.is_set():
-            raise GitAcquisitionCancelled("Connector closed acquisition launches")
-
-    def stopping(self, child: SpawnedProcess) -> tuple[SpawnedProcess, ...]:
-        self.cancelled.set()
-        return (child,)
-
-    def completed(self) -> None:
-        if self.cancelled.is_set():
-            raise GitAcquisitionCancelled("Connector stopped this acquisition")
-
-
-class GitChildren:
-    """One connector's actual gated children, registered with their operation's permission."""
-
-    def __init__(self) -> None:
-        self.lock = threading.Lock()
-        self.closing = threading.Event()
-        self.active: dict[SpawnedProcess, GitChildPermission] = {}
-
-    def enter_phase(self) -> None:
-        with self.lock:
-            if self.closing.is_set():
-                raise GitAcquisitionCancelled("Connector closed new phases")
-
-    def register(self, child: SpawnedProcess, permission: GitChildPermission) -> None:
-        with self.lock:
-            permission.require_open(self.closing)
-            self.active[child] = permission
-
-    def retire(self, child: SpawnedProcess) -> None:
-        # Never hold the launch lock while signalling, waiting, draining or closing streams.
-        child.stop_sync(deadline=time.monotonic() + 2 * STOP_GRACE_SECONDS)
-        child.close_streams()
-        with self.lock:
-            del self.active[child]
-
-    @cached_property
-    def _shutdown_task(self) -> asyncio.Task[tuple[ChildOutcome, ...]]:
-        with self.lock:
-            self.closing.set()
-            stops = tuple((permitted, nullcontext)
-                          for child, permission in self.active.items()
-                          for permitted in permission.stopping(child))
-        return asyncio.create_task(asyncio.to_thread(
-            SynchronousProcess.stop_together, stops,
-            deadline=time.monotonic() + 2 * STOP_GRACE_SECONDS))
-
-    def start_shutdown(self) -> asyncio.Task[tuple[ChildOutcome, ...]]:
-        return self._shutdown_task
-
-
-class OwnedGitOpening(GitOpening):
-    """Core's constructor capability; permission stays with the entered operation."""
-
-    permission: type[GitChildPermission] = GitChildPermission
-
-    def __init__(self, children: GitChildren) -> None:
-        self.children = children
-
-    def enter_phase(self) -> None:
-        self.children.enter_phase()
-
-    @contextmanager
-    def acquiring(self) -> Iterator[None]:
-        self.children.enter_phase()
-        with AcquisitionGitOpening(self.children).bound():
-            yield
-            self.children.enter_phase()
-
-    @contextmanager
-    def opening(
-        self, command: tuple[str, ...], *, env: Mapping[str, str], stdio: ChildStdio,
-    ) -> Iterator[subprocess.Popen[bytes]]:
-        permission = self.permission()
-        try:
-            with self.children.lock:
-                permission.require_open(self.children.closing)
-            with ExitStack() as cleanup:
-                with SpawnedProcess.launching(
-                    command, env=env, stdio=stdio,
-                ) as child:
-                    self.children.register(child, permission)
-                    cleanup.callback(self.children.retire, child)
-                yield child.process
-        except ChildRetirementError:
-            raise  # Failed physical retirement must never be relabelled cancellation.
-        except BaseException:
-            permission.completed()
-            raise
-        permission.completed()
-
-
-class AcquisitionGitOpening(OwnedGitOpening):
-    permission = CancellableGitChild
-
-
 class HandedOffProcess(ObservedProcess, SpawnedProcess):
     """Keep launch streams, while observed-process behavior owns resident retirement."""
 
@@ -1802,15 +1460,6 @@ class ForkedProcessPool(ExitStack, ProcessPoolExecutor, ParentLifeline):
         self, fn: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs,
     ) -> Future[T]:
         return super().submit(self._work, partial(fn, *args, **kwargs))
-
-
-@dataclass(frozen=True)
-class DetachedExitOutcome(UnsuccessfulChildOutcome):
-    """Exit observed; a non-parent cannot claim an exit code."""
-
-    @property
-    def summary(self) -> str:
-        return "exited; status unavailable"
 
 
 class ChildCommand(DeclaredFamily, affix="Command"):

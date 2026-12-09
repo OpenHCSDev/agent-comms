@@ -11,7 +11,7 @@ import pytest
 from agent_comms.comms import Comms
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import ProcessIdentity
-from agent_comms.execution.queued_input import ExpectedInputOwner, QueuedInput
+from agent_comms.execution.queued_input import QueuedInput
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 
@@ -26,7 +26,7 @@ def leased(comms: Comms) -> Comms:
 
 def test_a_queued_input_held_for_the_current_lease_resolves_its_owner(leased: Comms) -> None:
     snapshot = leased.registry.snapshot()
-    expected = ExpectedInputOwner.from_optional(snapshot.owner_identity("worker"))
+    expected = snapshot.owner_identity("worker")
 
     name, owner = QueuedInput.owner_in(snapshot, "worker", expected)
 
@@ -41,5 +41,5 @@ def test_a_queued_input_held_for_an_earlier_lease_is_refused(leased: Comms) -> N
     stale = replace(current, generation=current.generation - 1)
 
     with pytest.raises(RelationViolationError, match="Owner lease changed"):
-        QueuedInput.owner_in(snapshot, "worker", ExpectedInputOwner.from_optional(stale))
+        QueuedInput.owner_in(snapshot, "worker", stale)
     assert not snapshot.require("worker").owned_by(stale, current.generation, ProcessIdentity.capture(os.getpid()))

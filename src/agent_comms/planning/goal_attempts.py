@@ -16,6 +16,7 @@ from typing import Annotated, ClassVar, Self, TypeVar
 from agent_comms import errors
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.goal_turn_permit import GoalTurnPermit
+from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 from agent_comms.execution.pi_wire import PiUsage
 from agent_comms.execution.reservation_rules import ReservationRule, RuleCheck
 from agent_comms.execution.turn_failure import TurnFailure
@@ -32,7 +33,6 @@ from agent_comms.nominal.field_codec import (
     TurnId,
 )
 from agent_comms.nominal.lifecycle_capability import Failed
-from agent_comms.pi_counts import PiCount, UnreportedCount
 from agent_comms.planning.attempt_resolution import (
     AttemptResolution,
     DecidedResolution,

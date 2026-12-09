@@ -9,6 +9,7 @@ from nominal_refactor_advisor import audit
 
 from agent_comms.cli_bridges.claude_protocol import ClaudeRecord
 from agent_comms.execution.channel_coding_tools import CodingToolRequest
+from agent_comms.execution.input_disposition import DeliveryOverview
 from agent_comms.execution.input_key import BusInputKey
 from agent_comms.input_attempt import (
     HistoricalInput,
@@ -16,7 +17,6 @@ from agent_comms.input_attempt import (
     UnobservedInputDeliveryScope,
     UnresolvedInput,
 )
-from agent_comms.input_disposition import DeliveryOverview
 from agent_comms.installer.native_package import NativeSourceDeclaration
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_identity import UnobservedTools

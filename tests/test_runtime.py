@@ -23,6 +23,7 @@ from agent_comms.acp_extension import (
 )
 from agent_comms.comms import wire
 from agent_comms.coordination.coordinator import Coordination
+from agent_comms.execution.input_disposition import InputDispositions, InputDocument
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_key import BusInputKey
 from agent_comms.execution.launch_root import LaunchRoot
@@ -37,7 +38,6 @@ from agent_comms.execution.owner_protocol import (
 from agent_comms.execution.runtime import RuntimeConnection, present_session
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.session_updates import encode_updates
-from agent_comms.input_disposition import InputDispositions, InputDocument
 from agent_comms.messaging.owner_scoped_read import OwnerReadRuntimeRequest
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, RootId
 from agent_comms.projects.checkouts import Checkout

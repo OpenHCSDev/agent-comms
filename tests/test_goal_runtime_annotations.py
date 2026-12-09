@@ -18,11 +18,11 @@ from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.acp import SdkSessionConnection
 from agent_comms.acp_extension import LiveQueueScope, PromptRequest, QueueScope
 from agent_comms.acp_tool_action import AcpToolAction
-from agent_comms.agent_event_updates import AcpEventConsumer
 from agent_comms.cli_bridges.history import History
 from agent_comms.comms import Comms
 from agent_comms.config_options import ConfigOption, ConfigOptions, SessionConfigOption
 from agent_comms.display_order import ChannelSort, ThreadSort
+from agent_comms.execution.agent_event_updates import AcpEventConsumer
 from agent_comms.execution.agent_runtime import PublishesTranscript, ReadsHistory
 from agent_comms.execution.channel_input_batch import InputBatch
 from agent_comms.execution.context_assembly import ContextAssembly
@@ -32,6 +32,8 @@ from agent_comms.execution.delivers_input import DeliversInput
 from agent_comms.execution.following_inputs import FollowingInputs, OwnerFollowingInputs
 from agent_comms.execution.goal_scheduler import GoalScheduler
 from agent_comms.execution.goal_turn_permit import GoalTurnPermit
+from agent_comms.execution.importing import ImportBuffer, ImportSnapshot
+from agent_comms.execution.input_disposition import InputDispositions, InputDocument
 from agent_comms.execution.input_drain import InputDrain
 from agent_comms.execution.native_entries import ImportedSessionWriter
 from agent_comms.execution.private_send_claim import PrivateSendClaim
@@ -41,6 +43,7 @@ from agent_comms.execution.runtime_observations import (
     RuntimeInfoObservation,
 )
 from agent_comms.execution.session_lifecycle import AttachedSessionLifecycle, SessionLifecycle
+from agent_comms.registry.thread_text import ThreadText
 from agent_comms.execution.session_updates import AgentCommsUpdate
 from agent_comms.execution.context_provenance import Provenance
 from agent_comms.execution.turn_context import CoordinationSegment, PeerState, TurnContext
@@ -55,9 +58,7 @@ from agent_comms.execution.turn_progress import TurnProgress
 from agent_comms.execution.turn_runner import TurnRunner
 from agent_comms.cli_bridges.delivery_outcome import Outcome
 from agent_comms.execution.harness_session import HarnessSession
-from agent_comms.importing import ImportBuffer, ImportSnapshot
 from agent_comms.input_attempt import InputAttempt, StoredInput
-from agent_comms.input_disposition import InputDispositions, InputDocument
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.input_origin import InputProvenance
 from agent_comms.messaging.messages import ClaimNoticeKind, Message, MessageInput
@@ -341,7 +342,7 @@ def test_dependency_reply_reads_its_original_sender_identity() -> None:
     "agent_comms.planning.goal_execution",
     "agent_comms.planning.goal_events",
     'agent_comms.planning.goal_management',
-    "agent_comms.agent_event_updates",
+    "agent_comms.execution.agent_event_updates",
     'agent_comms.execution.goal_scheduler',
     SessionConfigOptions.__module__,
     "agent_comms.execution.session_reads",
@@ -463,7 +464,7 @@ def test_original_import_factory_callbacks_use_actual_source_capabilities() -> N
     assert get_type_hints(source.history)["return"] == AsyncIterator[RuntimeUpdate]
     original_value = get_type_hints(ImportedSessionWriter.preparing)["snapshot"]
     assert issubclass(ImportSnapshot, original_value)
-    assert get_type_hints(ImportBuffer.describe)["facts"] is SessionFacts
+    assert get_type_hints(ImportBuffer.describe)["title"] is ThreadText
     assert get_args(get_type_hints(ImportBuffer.add)["events"]) == (TranscriptEvent,)
     assert get_type_hints(PublishesTranscript.transcript)["return"] == AsyncIterator[RuntimeUpdate]
     delivery = get_type_hints(DeliversInput.deliver)

@@ -1,7 +1,7 @@
 """Client-facing wire results and import directory choices for thread operations.
 
 Serving and registry mutation live in agent_comms.registry.thread_management and
-agent_comms.importing so remote clients decode these records without importing bridges
+agent_comms.execution.importing so remote clients decode these records without importing bridges
 or store writers.
 """
 

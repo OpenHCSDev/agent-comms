@@ -10,6 +10,7 @@ import pytest
 
 from agent_comms.comms import wire
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
+from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.context_reading import ContextUsage, UnmeasuredContext
 from agent_comms.execution.launch_runtime import CallingThreadUnavailable
@@ -19,7 +20,6 @@ from agent_comms.execution.runtime_observations import AgentInfo, ContextUsageOb
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.messaging.messages import HandoffKind, InfoKind, Message
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, TurnId
-from agent_comms.pi_counts import PiCount
 from agent_comms.planning.goals import Goal
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration

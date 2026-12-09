@@ -11,12 +11,13 @@ from pathlib import Path
 from typing import NoReturn, Self
 
 from agent_comms.execution.async_retirement import join_retirement
-from agent_comms.execution.child_process import AttachedChild, ChildOutcome
+from agent_comms.execution.child_outcome import ChildOutcome
+from agent_comms.execution.child_process import AttachedChild
 from agent_comms.execution.process_identity import NoProcess, ProcessState
 from agent_comms.execution.launch_runtime import INHERITED_ENVIRONMENT
 from agent_comms.execution.native_attestation import NativeAttestation, PendingAttestation
 from agent_comms.execution.native_failures import NativePiUnavailable, NativeRequestFailure
-from agent_comms.execution.native_pi import NativePiRpcLaunch, RequestedSessionFile
+from agent_comms.execution.native_pi import NativePiRpcLaunch
 from agent_comms.execution.native_prompt_send import send_fenced_prompt
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.native_turn_context import PublishedContext
@@ -460,7 +461,7 @@ class RetainedNative(ChildNative):
             original, authentication = self.child.key
             candidate = original.retained_managed(command, arguments,
                 root=root, owner=owner, directory=directory, worktree=worktree, delivery=delivery,
-                environment=environment, session_file=RequestedSessionFile.from_optional(session_file))
+                environment=environment, session_file=session_file)
             if candidate is not None and (candidate, candidate.configuration.auth_revision()) == (
                 original, authentication
             ):

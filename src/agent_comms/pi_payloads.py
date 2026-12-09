@@ -26,6 +26,12 @@ from agent_comms.execution.native_session_reopen import (
     NoSessionRetention,
     PiSessionId,
 )
+from agent_comms.execution.pi_counts import (
+    NonnegativePiCount,
+    PiCount,
+    TotalPiCount,
+    UnreportedCount,
+)
 from agent_comms.execution.pi_vocabulary import (
     NoThinkingOverride,
     PiStopReason,
@@ -101,7 +107,6 @@ from agent_comms.nominal.field_codec import (
     WireValue,
 )
 from agent_comms.nominal.lifecycle_capability import Successful
-from agent_comms.pi_counts import NonnegativePiCount, PiCount, TotalPiCount, UnreportedCount
 from agent_comms.planning.goals import GoalDeclaration
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel

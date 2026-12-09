@@ -5,7 +5,11 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from agent_comms.input_disposition import InputDispositionRow, InputDispositions, InputDocument
+from agent_comms.execution.input_disposition import (
+    InputDispositionRow,
+    InputDispositions,
+    InputDocument,
+)
 
 
 def stored_inputs(root: Path) -> InputDocument:

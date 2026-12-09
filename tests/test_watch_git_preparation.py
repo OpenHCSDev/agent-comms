@@ -27,13 +27,15 @@ from agent_comms.execution.async_retirement import (
     join_retirement,
 )
 from agent_comms.execution.child_process import (
-    GitChildPermission,
-    GitChildren,
     ObservedProcess,
-    OwnedGitOpening,
     ReadWork,
     SpawnedProcess,
     SynchronousProcess,
+)
+from agent_comms.execution.git_child import (
+    GitChildPermission,
+    GitChildren,
+    OwnedGitOpening,
 )
 from agent_comms.execution.watch_passes import Watch
 from agent_comms.installer.native_build_inputs import (

@@ -12,12 +12,12 @@ from metaclass_registry.mro_dispatch import MroDispatch, handles
 from pydantic import JsonValue
 
 from agent_comms import agent_events as events
-from agent_comms.agent_event_updates import AcpEventConsumer, TurnEventConsumer
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution import pi_events as pi
 from agent_comms.execution.agent_backend import AgentBackend
+from agent_comms.execution.agent_event_updates import AcpEventConsumer, TurnEventConsumer
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.coordinated_runtime import SelectedExecution
 from agent_comms.execution.following_inputs import OwnerFollowingInputs

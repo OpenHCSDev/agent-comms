@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 from agent_comms.execution.runtime_info_projection import RuntimeInfoProjection
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 
@@ -20,7 +21,6 @@ from agent_comms.nominal.field_codec import (
     WireOmitDefault,
     WireRequired,
 )
-from agent_comms.pi_counts import PiCount, UnreportedCount
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.registry.thread_owned_state import ThreadOwnedState
 from agent_comms.storage.locked_store import DocumentChange

@@ -14,10 +14,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from agent_comms.execution.child_process import (
+from agent_comms.execution.child_process import SpawnedProcess
+from agent_comms.execution.git_child import (
     GitChildren,
     OwnedGitOpening,
-    SpawnedProcess,
 )
 from agent_comms.installer.native_build_inputs import ConfiguredChildStdio, GitLaunch, GitOpening
 

@@ -7,6 +7,7 @@ from agent_comms.comms import wire
 from agent_comms.execution import restart_queue
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_arguments import GivenBinary
+from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.restart_queue import PendingRestart, RestartedRestart
 from agent_comms.execution.restart_scope import OwnersNamed
 from agent_comms.execution.runtime_observations import AgentInfo, ContextUsageObservation
@@ -14,7 +15,6 @@ from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.messaging.routing import NoTurnRouting
 from agent_comms.nominal.field_codec import FieldCodec, TurnId
 from agent_comms.nominal.lifecycle_capability import Active
-from agent_comms.pi_counts import PiCount
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.threads import NativeThread

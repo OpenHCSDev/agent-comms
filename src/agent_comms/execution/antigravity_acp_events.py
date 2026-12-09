@@ -15,6 +15,7 @@ from agent_comms import agent_events as events
 from agent_comms.cli_bridges.wire_models import DeclaredWireFamily
 from agent_comms.execution.agent_backend import ConvertedEvent, UnconvertedEvent
 from agent_comms.execution.agent_event import AgentEvent
+from agent_comms.execution.pi_counts import ReportedCount, UnreportedCount
 from agent_comms.execution.runtime_observations import ContextInfo
 from agent_comms.execution.turn_failure import ModelRequestFailed
 from agent_comms.execution.turn_phase import (
@@ -31,7 +32,6 @@ from agent_comms.installer.model_listing import (
 )
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import ToolCallId
-from agent_comms.pi_counts import ReportedCount, UnreportedCount
 
 
 class AcpLeafContent(AcpWireModel):

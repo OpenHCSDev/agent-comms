@@ -9,6 +9,7 @@ from functools import partial
 from typing import Annotated
 
 from agent_comms.cli_verbs.cli_result import PresenceExcludedReply
+from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.process_identity import NoProcess, ProcessState
 from agent_comms.execution.runtime_info import RuntimeInfo
 from agent_comms.messaging.pending_count_source import PendingCountSource
@@ -21,7 +22,6 @@ from agent_comms.nominal.field_codec import (
     WireOmitDefault,
     projected,
 )
-from agent_comms.pi_counts import PiCount
 from agent_comms.planning.goal_execution import GoalExecution
 from agent_comms.planning.goal_execution_snapshot import GoalExecutionSnapshot
 from agent_comms.planning.goal_snapshots import GoalSnapshots

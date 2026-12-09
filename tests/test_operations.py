@@ -11,6 +11,7 @@ from pydantic import JsonValue
 
 from agent_comms.comms import Comms, wire
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
+from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.pi_native_backend import PiSessionFile
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.context_reading import ContextUsage
@@ -27,7 +28,6 @@ from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.messages import QuestionKind
 from agent_comms.messaging.read_basis import NamedViewer
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.pi_counts import PiCount
 from agent_comms.registry.thread_views import CountedInbox, CountedRead, UncountedRead
 from agent_comms.projects.checkouts import (
     Checkout,

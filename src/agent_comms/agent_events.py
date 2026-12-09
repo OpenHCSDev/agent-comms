@@ -28,6 +28,7 @@ from agent_comms.execution.failure_source import (
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_output import NativeOutputLocation, NativeRecordLocation
 from agent_comms.execution.context_sizes import ContextSizes
+from agent_comms.execution.pi_counts import PiCount, ReportedCount, UnreportedCount
 from agent_comms.execution.pi_vocabulary import (
     CompactionReason,
     LiveEditCompactionReason,
@@ -50,7 +51,6 @@ from agent_comms.input_attempt import InputAttempt
 from agent_comms.execution.input_event_source import InputEventSource
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, ToolCallId, TurnId
-from agent_comms.pi_counts import PiCount, ReportedCount, UnreportedCount
 from agent_comms.transcript.transcript_events import SentTranscript
 from agent_comms.transport.tool_declaration import OtherAction, ToolAction, ToolDeclaration
 

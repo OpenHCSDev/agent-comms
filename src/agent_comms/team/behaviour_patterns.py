@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar
 
-from agent_comms.execution.child_process import CountPrinted, NoIntegerPrinted
+from agent_comms.execution.child_outcome import CountPrinted, NoIntegerPrinted
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.planning.order_words import PlainText
 from agent_comms.planning.orders import Todo, TodoStore, VoidStrikeTodo

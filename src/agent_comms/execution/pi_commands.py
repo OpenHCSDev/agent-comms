@@ -23,7 +23,6 @@ from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_proof import NativeContextProof, NativeInputCommit
 from agent_comms.execution.native_pi import NativePiRpcLaunch
 from agent_comms.execution.session_revision import SessionRevision
-from agent_comms.registry.thread_settings import SettingRequest
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.pi_wire import PiOmitted, PiRequestId, RequestId
 from agent_comms.execution.provider_records import ReportedText
@@ -384,7 +383,7 @@ class InterruptSteering(PiCommand):
     ] = PiOmitted()
 
 
-class SettingCommand(SettingRequest, CatalogQuery):
+class SettingCommand(CatalogQuery):
     response_payload = EmptyData
 
     @property

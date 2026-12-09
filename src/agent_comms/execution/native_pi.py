@@ -136,32 +136,6 @@ class NativeTurnResult:
     context: NativeContextProof
 
 
-class RequestedSessionFile(ABC):
-    """An optional requested session file path compared against a retained managed launch."""
-
-    def resolved_path(self):
-        pass
-
-    @classmethod
-    def from_optional(cls, value: str | None) -> RequestedSessionFile:
-        return AbsentRequestedSessionFile() if value is None else HeldRequestedSessionFile(value)
-
-
-@dataclass(frozen=True)
-class AbsentRequestedSessionFile(RequestedSessionFile):
-    """Absent `RequestedSessionFile` carrying no value."""
-
-
-@dataclass(frozen=True)
-class HeldRequestedSessionFile(RequestedSessionFile):
-    """Held `RequestedSessionFile` carrying its present value."""
-
-    value: str
-
-    def resolved_path(self):
-        return Path(self.value).absolute()
-
-
 @dataclass(frozen=True, slots=True)
 class NativePiRpcLaunch:
     """Verified native Pi subprocess launch, not an authorization to send input."""
@@ -303,7 +277,7 @@ class NativePiRpcLaunch:
     def retained_managed(
         self, command: str, arguments: tuple[str, ...], *, worktree: Path, root: Path,
         directory: Path, owner: ParticipantIdentity, delivery: DealDelivery,
-        environment: dict[str, str] | None, session_file: RequestedSessionFile,
+        environment: dict[str, str] | None, session_file: str | None,
     ) -> NativePiRpcLaunch | None:
         """Derive a candidate from this acquired immutable launch, not a path cache.
 
@@ -312,8 +286,9 @@ class NativePiRpcLaunch:
         A different package or selected file needs its own fresh acquisition.
         """
         self._command_selection(command, self.runtime, self.package)
-        saved = session_file.resolved_path()
-        if ((saved, directory) != (self.session.path, self.session.directory)
+        if not session_file:
+            return None
+        if ((Path(session_file).absolute(), directory) != (self.session.path, self.session.directory)
                 or self.session.files(root).owner.lookup != owner.lookup):
             return None
         agent_dir = self.session.directory / NativeAgentSettings.directory_name

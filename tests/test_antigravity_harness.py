@@ -27,6 +27,7 @@ from agent_comms.cli_bridges.antigravity_transcript import (
     RunningAntigravity,
 )
 from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame, MonitorShown
+from agent_comms.execution.pi_counts import ReportedCount
 from agent_comms_hooks.antigravity import (
     ANTIGRAVITY_HOOK_NAME,
     _fast_path as agy_hook_fast_path,
@@ -65,7 +66,6 @@ from agent_comms.installer.harness_install import (
     ConnectorClientHarness,
     Harness,
 )
-from agent_comms.pi_counts import ReportedCount
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ActivityState
 from agent_comms.registry.thread_text import AnySession

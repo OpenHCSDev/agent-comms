@@ -23,12 +23,12 @@ from agent_comms.errors import (
     ThreadNotVisibleError,
     TodoError,
 )
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_arguments import GivenBinary
 from agent_comms.execution.turn_digests import OrderEditCountRead
-from agent_comms.input_disposition import InputDispositions
 from agent_comms.installer.backup import StoreBackup
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.bus_publication import AgentOrigin

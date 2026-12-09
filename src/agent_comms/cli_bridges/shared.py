@@ -90,7 +90,6 @@ from agent_comms.coordination.assignment_store import AssignmentStore
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
-from agent_comms.execution.agent_runtime import ExternalRuntime
 from agent_comms.execution.child_process import OutlivesLauncherLifetime, Platform, SpawnedProcess
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime, RunningSource
@@ -966,7 +965,6 @@ class BridgeLog(io.TextIOBase):
 @dataclass(eq=False, repr=False)
 class CliBridge(
     DeliveryRoute,
-    ExternalRuntime,
     HarnessSession,
     Generic[BridgeOptions],
     declared_name=None,

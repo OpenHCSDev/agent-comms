@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import agent_comms.input_attempt as input_attempt
-import agent_comms.input_disposition as input_disposition
+import agent_comms.execution.input_disposition as input_disposition
 import agent_comms.registry.registry_store as registry_store
 from agent_comms.execution.context_provenance import Provenance
 from agent_comms.execution.input_publication_read import InputPublicationRead

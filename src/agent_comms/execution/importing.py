@@ -12,8 +12,8 @@ from datetime import UTC, datetime
 from io import StringIO
 from pathlib import Path
 
-from agent_comms.cli_bridges.runtime_updates import SessionFacts
 from agent_comms.execution.import_history_source import ImportHistorySource
+from agent_comms.execution.import_sink import ImportSink
 from agent_comms.execution.imported_conversation import ImportedConversation
 from agent_comms.execution.imported_messages import (
     ImportedInput,
@@ -98,7 +98,7 @@ class ImportSnapshot(ImportedConversation):
 
 
 @dataclass
-class ImportBuffer:
+class ImportBuffer(ImportSink):
     """The newest messages that fit the limits, plus what the source said about itself."""
 
     limits: ImportLimits
@@ -137,10 +137,10 @@ class ImportBuffer:
         self.messages.clear()
         self.characters = self.truncated = 0
 
-    def describe(self, facts: SessionFacts) -> None:
-        self.source_id = facts.source_id or self.source_id
-        self.project = facts.project or self.project
-        self.title = facts.title.applied(self.title)
+    def describe(self, *, source_id: str, project: str, title: ThreadText) -> None:
+        self.source_id = source_id or self.source_id
+        self.project = project or self.project
+        self.title = title.applied(self.title)
 
     def snapshot(self, harness: type[Harness]) -> ImportSnapshot:
         if not self.messages and not self.summary:

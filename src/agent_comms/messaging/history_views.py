@@ -16,8 +16,8 @@ from agent_comms.cli_verbs.cli_result import PresenceExcludedReply
 from agent_comms.context_segments.retained import RetainedSegment
 from agent_comms.coordination.errors import DeferredRead, StaleRevision
 from agent_comms.errors import UnknownChannelError
+from agent_comms.execution.input_disposition import InputDispositions, ScopedInputDispositions
 from agent_comms.execution.transcript_sources import TranscriptCursor
-from agent_comms.input_disposition import InputDispositions, ScopedInputDispositions
 from agent_comms.messaging.activity_clocks import ChannelActivity
 from agent_comms.messaging.channel_management import ChannelManagement
 from agent_comms.messaging.channel_targets import (

@@ -15,6 +15,7 @@ from agent_comms.execution.acp_failure import (
     RequestFailedUpdate,
     RequestFailure,
 )
+from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.pi_events import MessageEnd
 from agent_comms.execution.pi_rpc import PiRpcChannel
 from agent_comms.execution.pi_vocabulary import ErrorStopReason
@@ -29,7 +30,6 @@ from agent_comms.execution.turn_failure import (
     RetryableProviderFailure,
 )
 from agent_comms.input_attempt import StartedInput
-from agent_comms.pi_counts import PiCount
 from agent_comms.pi_payloads import (
     AfterMessageStreamStartStage,
     RequestBytes,

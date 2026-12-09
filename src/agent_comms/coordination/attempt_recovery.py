@@ -33,6 +33,7 @@ from agent_comms.coordination.tables.attempts import AttemptRecord
 from agent_comms.coordination.tables.executions import CurrentExecutions
 from agent_comms.coordination.tables.recovery import RecoveryAudit
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.native_failures import NativePiUnavailable
@@ -42,7 +43,6 @@ from agent_comms.execution.native_runtime_input import NativeRuntimeInput, Nativ
 from agent_comms.execution.native_session_files import NativeSessionFiles
 from agent_comms.execution.pi_vocabulary import PendingStopReason, PiStopReason
 from agent_comms.execution.private_send_stage import TriageNativeSend
-from agent_comms.input_disposition import InputDispositions
 from agent_comms.nominal.field_codec import MalformedRecord, ScratchName, ThreadLookup
 from agent_comms.nominal.lifecycle_capability import Deferred
 from agent_comms.registry.owner_release import OwnerRelease, OwnerReleaseEvidence

@@ -24,8 +24,8 @@ from pathlib import Path
 from typing import ClassVar, Self
 
 from agent_comms.coordination.errors import CommandFailure
+from agent_comms.execution.child_outcome import ExitCodeSummary
 from agent_comms.execution.child_process import (
-    ExitCodeSummary,
     OutlivesLauncherLifetime,
     Platform,
     SpawnedProcess,

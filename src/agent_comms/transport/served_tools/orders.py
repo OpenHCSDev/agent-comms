@@ -12,10 +12,10 @@ from agent_comms.acp_extension import (
 )
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.input_disposition import DeliveryOverview
 from agent_comms.execution.turn_bound import LastTurns
 from agent_comms.execution.turn_digests import OrderEditsRead, UnavailableOrderEdits
 from agent_comms.input_attempt import UNOBSERVED_DELIVERY_SCOPE
-from agent_comms.input_disposition import DeliveryOverview
 from agent_comms.messaging.bus_read import CapturesTranscriptPage, UiRead
 from agent_comms.messaging.channel_targets import CommsTag
 from agent_comms.messaging.read_basis import ReadAuthority

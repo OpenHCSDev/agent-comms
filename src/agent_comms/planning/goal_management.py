@@ -24,6 +24,7 @@ from agent_comms.errors import (
     UnregisteredThreadError,
     UnresolvedAttemptError,
 )
+from agent_comms.execution.input_disposition import DeliveryOverview
 from agent_comms.execution.native_input_owner import GoalLaunchOwner
 from agent_comms.execution.turn_lease import StoredTurnRecord, TurnDeclaration, TurnRecord
 from agent_comms.input_attempt import (
@@ -31,7 +32,6 @@ from agent_comms.input_attempt import (
     InputDeliveryScope,
     UnresolvedInputReference,
 )
-from agent_comms.input_disposition import DeliveryOverview
 from agent_comms.messaging.message_directions import MessageDirections
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.field_codec import GoalId

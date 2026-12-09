@@ -13,16 +13,18 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, ClassVar
 
-from agent_comms.execution.child_process import (
-    BoundedRun,
+from agent_comms.execution.child_outcome import (
     CheckPrinted,
     ChildOutcome,
-    ChildResult,
     CountPrinted,
     ExitedOutcome,
     SignaledOutcome,
-    SpawnedProcess,
     TimedOutOutcome,
+)
+from agent_comms.execution.child_process import (
+    BoundedRun,
+    ChildResult,
+    SpawnedProcess,
 )
 from agent_comms.installer.native_build_inputs import ConfiguredChildStdio
 from agent_comms.nominal.declared_family import DeclaredFamily

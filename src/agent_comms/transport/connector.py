@@ -49,16 +49,18 @@ from agent_comms.cli_bridges.inbox_watch import InboxWatch, OpenWatch, WatchRout
 from agent_comms.cli_bridges.open_viewer import OpenObservation, OpenViewer
 from agent_comms.cli_verbs.declared_verb import DeclaredVerb
 from agent_comms.comms import Comms, client_wire, wire
+from agent_comms.execution.git_child import (
+    GitChildren,
+    OwnedGitOpening,
+)
 from agent_comms.registry.threads import ExternalThread
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.service_passes import ServicePassStore
 from agent_comms.errors import UnexposedToolError
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.child_process import (
-    GitChildren,
     HelperStart,
     OutlivesLauncherLifetime,
-    OwnedGitOpening,
     Platform,
     SpawnedProcess,
 )

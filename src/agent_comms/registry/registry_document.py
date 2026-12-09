@@ -117,7 +117,7 @@ from agent_comms.registry.thread_status import (
     ThreadStatus,
 )
 from agent_comms.registry.thread_text import ForkedParent, NoParent
-from agent_comms.registry.threads import PreviousThreadRegistration, Thread, ThreadWorkState
+from agent_comms.registry.threads import Thread, ThreadWorkState
 from agent_comms.registry.user_thread_lookup import FoundUserThread, NoUserThread, UserThreadLookup
 from agent_comms.storage.row_mapping import ReadOnlyRows, RowKeys, RowMapping
 from agent_comms.transport.tool_result import ToolResult
@@ -995,7 +995,7 @@ class RegistryDocument(RegistryPresence[MutableMapping[str, ThreadStatus]]):
 
     def prepare_declaration(self, thread: Thread, status: ThreadStatus) -> RegistrationChange:
         canonical = self.canonical_name(thread.name)
-        requested = thread.for_registration(canonical, PreviousThreadRegistration.from_optional(self.threads.get(canonical)))
+        requested = thread.for_registration(canonical, self.threads.get(canonical))
         change = self.prepare_registration(requested, status, new_owner=False)
         return change.declared(requested)
 

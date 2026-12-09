@@ -15,6 +15,7 @@ from typing import IO, BinaryIO, Self
 import pytest
 from pydantic import JsonValue
 from agent_comms.cli_support.cli_runtime import CliInvocation
+from agent_comms.execution.importing import ImportBuffer, ImportSnapshot
 from transcript_record_fixture import transcript_record
 
 from agent_comms.cli_bridges.claude_transcript import ClaudeTranscript
@@ -57,7 +58,6 @@ from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.context_provenance import FileProvenance
 from agent_comms.execution.context_provenance import HistoricalInstructionProvenance
-from agent_comms.importing import ImportBuffer, ImportSnapshot
 from agent_comms.registry.thread_results import ThreadImported
 from agent_comms.installer.harness_install import (
     ClaudeCodeHarness,

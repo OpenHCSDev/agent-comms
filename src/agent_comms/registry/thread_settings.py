@@ -1,5 +1,4 @@
 """The actual stored session fields and their configuration roles."""
-from abc import ABC
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Annotated
@@ -22,10 +21,6 @@ from agent_comms.registry.thread_model import ThreadModelField, UndeclaredModel
 
 class ConfigurationSlot(Catalog):
     """The role whose catalog and writer compose this stored field."""
-
-
-class SettingRequest(ABC):
-    """Runtime setting command implemented by Pi RPC SettingCommand."""
 
 
 class ContextEditPolicy(StrEnum):

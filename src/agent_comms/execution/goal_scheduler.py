@@ -7,10 +7,10 @@ from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
-from agent_comms.agent_event_updates import AcpEventConsumer
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import GoalAttemptError, GoalRefused, RelationViolationError
+from agent_comms.execution.agent_event_updates import AcpEventConsumer
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_drain import InputDrain, OwnerSession, WakeScheduleCheck

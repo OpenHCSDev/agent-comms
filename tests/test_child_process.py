@@ -17,22 +17,24 @@ import pytest
 
 import agent_comms
 from agent_comms.execution.async_retirement import ChildRetirementFailed
-from agent_comms.execution.child_process import (
-    AttachedChild,
-    BoundedRun,
+from agent_comms.execution.child_outcome import (
     ChildOutcome,
     DetachedExitOutcome,
-    DiesWithLauncherLifetime,
     ExitedOutcome,
     FailedToStartOutcome,
     ForcedStopOutcome,
+    TimedOutOutcome,
+)
+from agent_comms.execution.child_process import (
+    AttachedChild,
+    BoundedRun,
+    DiesWithLauncherLifetime,
     ObservedProcess,
     ParentLifeline,
     Platform,
     ResidentManager,
     SpawnedProcess,
     SynchronousProcess,
-    TimedOutOutcome,
 )
 from agent_comms.execution.process_identity import (
     STOP_GRACE_SECONDS,

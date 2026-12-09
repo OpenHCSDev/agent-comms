@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from agent_comms.cli_bridges.cli_protocol import WatchLine
+from agent_comms.execution.import_sink import ImportSink
 from agent_comms.execution.provider_records import ProviderDiagnosticError
 from agent_comms.execution.runtime_observations import CliSessionObservation, RuntimeInfoObservation
 from agent_comms.execution.transcript_sources import ExternalTranscript
@@ -43,7 +44,6 @@ from agent_comms.transcript.transcript_events import (
 if TYPE_CHECKING:
     from agent_comms.cli_bridges.shared import TranscriptBridge
     from agent_comms.comms import Comms
-    from agent_comms.importing import ImportBuffer
 
 
 @dataclass
@@ -425,7 +425,7 @@ class RuntimeUpdate(ABC):
         """Even an invisible item owns a source position and its page continuation."""
         return FinishedItem(turn_id=turn_id, item_id=item_id, events=())
 
-    def add_to(self, history: ImportBuffer) -> None:  # noqa: B027 - default hook
+    def add_to(self, history: ImportSink) -> None:  # noqa: B027 - default hook
         """What this update adds to an imported conversation; activity adds nothing."""
 
     @staticmethod
@@ -516,7 +516,7 @@ class ActiveItem(TurnItem, StatusUpdate):
 class EventRecordingRuntimeUpdate(RuntimeUpdate):
     """A runtime update that adds its events directly to an import buffer."""
 
-    def add_to(self, history: ImportBuffer) -> None:
+    def add_to(self, history: ImportSink) -> None:
         history.add(self.events)
 
 
@@ -565,7 +565,7 @@ class PublishedPage(RuntimeUpdate):
     def write(self, transcript: ExternalTranscript, records: tuple[FinishedItem, ...]) -> None:
         transcript.publish_page(records, self.earlier)
 
-    def add_to(self, history: ImportBuffer) -> None:
+    def add_to(self, history: ImportSink) -> None:
         for item in self.items:
             item.update.add_to(history)
 
@@ -606,7 +606,7 @@ class Summarized(UnpublishedRuntimeUpdate):
 
     text: str
 
-    def add_to(self, history: ImportBuffer) -> None:
+    def add_to(self, history: ImportSink) -> None:
         history.summarize(self.text)
 
 
@@ -620,8 +620,8 @@ class SessionFacts(RuntimeUpdate):
     project: str = ""
     title: ThreadText = NoThreadText()
 
-    def add_to(self, history: ImportBuffer) -> None:
-        history.describe(self)
+    def add_to(self, history: ImportSink) -> None:
+        history.describe(source_id=self.source_id, project=self.project, title=self.title)
 
     def publish(self, output: ThreadOutput) -> None:
         output.agents.observe_runtime_info(
@@ -636,7 +636,7 @@ class EarlierRequest(UnpublishedRuntimeUpdate):
 
     find: Callable[[], str] = field(compare=False)
 
-    def add_to(self, history: ImportBuffer) -> None:
+    def add_to(self, history: ImportSink) -> None:
         if not history.latest_request:
             history.latest_request = self.find()[: history.limits.per_message]
 
@@ -647,7 +647,7 @@ class HistoryNotice(UnpublishedRuntimeUpdate):
 
     text: str
 
-    def add_to(self, history: ImportBuffer) -> None:
+    def add_to(self, history: ImportSink) -> None:
         history.notices.add(self.text)
 
 

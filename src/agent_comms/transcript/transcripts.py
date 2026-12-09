@@ -26,6 +26,7 @@ from agent_comms.coordination.errors import (
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.agent_backend import RuntimeLocation, TurnPublicationRecorder
 from agent_comms.execution.history_view import HistoryView, OwnHistory
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.native_entries import NativeEvidenceScope
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.native_output import NativeRecordLocation
@@ -57,7 +58,6 @@ from agent_comms.execution.turn_digests import (
     TurnDigestRead,
 )
 from agent_comms.execution.turn_lease import TurnLeaseFence, TurnState
-from agent_comms.input_disposition import InputDispositions
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.history_source import HistorySource
