@@ -27,14 +27,14 @@ dependencies = [
     "aiohttp>=3.14",
     "agent-client-protocol>=0.8",
     "immutables",
-    "metaclass-registry @ git+https://github.com/OpenHCSDev/metaclass-registry@main",
-    "nominal-refactor-advisor @ git+https://github.com/OpenHCSDev/NominalRefactorAdvisor@main",
-    "objectstate @ git+https://github.com/OpenHCSDev/objectstate@main",
+    "metaclass-registry",
+    "nominal-refactor-advisor",
+    "objectstate",
     "packaging>=24",
-    "polystore @ git+https://github.com/OpenHCSDev/polystore@main",
+    "polystore",
     "pydantic>=2.13",
     "pytest>=7.0",
-    "python-introspect @ git+https://github.com/OpenHCSDev/python-introspect@main",
+    "python-introspect",
 ]
 
 [project.optional-dependencies]
@@ -118,6 +118,15 @@ include = [
 
 [tool.hatch.version]
 path = "src/agent_comms/__init__.py"
+
+[tool.uv.sources]
+# Our own siblings follow their main branch: `branch`, not a `@main` URL, which uv records as a
+# revision pin that no refresh moves (2026-12-09: NRA stayed at cc3af64b while main moved on).
+metaclass-registry = { git = "https://github.com/OpenHCSDev/metaclass-registry", branch = "main" }
+nominal-refactor-advisor = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor", branch = "main" }
+objectstate = { git = "https://github.com/OpenHCSDev/objectstate", branch = "main" }
+polystore = { git = "https://github.com/OpenHCSDev/polystore", branch = "main" }
+python-introspect = { git = "https://github.com/OpenHCSDev/python-introspect", branch = "main" }
 
 [tool.uv]
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true } }]
