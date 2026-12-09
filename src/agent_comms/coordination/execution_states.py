@@ -18,6 +18,7 @@ from agent_comms.coordination.errors import (
     IdentityConflict,
     CoordinationError,
 )
+from agent_comms.coordination.recovery_states import DeferredRecovery, FailedRecovery, RecoveryCondition
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Active, Complete, Failed, Successful, Terminal
@@ -63,6 +64,10 @@ class ExecutionState(BlocksFinalResponse, CoordinatorVocabulary, LifecycleState,
 
     def prepare_retry_participant(self, participant) -> None:
         pass
+
+    def settled_recovery(self) -> type[RecoveryCondition]:
+        """The recovery audit a settled attempt in this state records: a failure, unless retried."""
+        return FailedRecovery
 
     @property
     def has_attempt_ordinal(self) -> bool:
@@ -238,6 +243,9 @@ class DeferredExecution(StartsAttempt, InterruptedExecution):
 
     def prepare_retry_participant(self, participant) -> None:
         participant.advance_for_retry()
+
+    def settled_recovery(self) -> type[RecoveryCondition]:
+        return DeferredRecovery
 
     def require_retry_start(self, snapshot: RecoverySnapshot) -> None:
         snapshot.previous_attempt.require_retry(snapshot)

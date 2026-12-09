@@ -24,7 +24,6 @@ from agent_comms.coordination.errors import (
     UnrecordedNativeContext,
 )
 from agent_comms.coordination.reason_codes import GivenReasonCode, NoDetail
-from agent_comms.coordination.recovery_states import DeferredRecovery, FailedRecovery
 from agent_comms.coordination.response import ResponseDispatches
 from agent_comms.coordination.results import Applied
 from agent_comms.coordination.session import CoordinationCapture, NativeCapture
@@ -571,7 +570,7 @@ class RecoveryMonitorCapability:
                     store.session, outcome, evidence.reason_code, boundary
                 )
                 settled = store.get(execution_id)
-                kind = DeferredRecovery if settled.execution.lifecycle.is_retry() else FailedRecovery
+                kind = settled.execution.lifecycle.settled_recovery()
                 RecoveryAudit(
                     execution_id=execution_id,
                     kind=kind,
