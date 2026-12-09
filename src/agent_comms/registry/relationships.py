@@ -42,11 +42,13 @@ from agent_comms.registry.relationship_store import (
     MutualThreadRelation,
     RelationshipContext,
     RelationshipDocument,
+    NamedEntry,
     RelationshipEntry,
     RelationshipGroup,
     RelationshipStore,
     ShadowRelation,
     SortableRelationshipGroup,
+    UnavailableEntry,
 )
 from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.registry.thread_identity import ThreadIncarnation
@@ -142,9 +144,7 @@ class CollaboratingRelationshipGroup(SortableRelationshipGroup):
             identity = relation.counterpart(context.thread)
             if identity is None:
                 continue
-            person = context.people.get(identity.name)
-            available = person is not None and person.thread.incarnation == identity
-            entries[identity] = relation.entry(identity, person, available, entries.get(identity))
+            entries[identity] = relation.merged(context.thread_entry(identity), entries.get(identity))
         return tuple(entries.values())
 
 
@@ -159,16 +159,10 @@ class ShadowingRelationshipGroup(SortableRelationshipGroup):
         for shadow in context.shadows:
             if shadow.watcher_incarnation != context.thread.incarnation:
                 continue
-            identity = shadow.target_incarnation
-            person = context.people.get(identity.name)
-            available = person is not None and person.thread.incarnation == identity
-            entries.append(RelationshipEntry(
-                identity.name,
-                "thread",
-                person if available else None,
+            entries.append(context.thread_entry(
+                shadow.target_incarnation,
                 timestamp=shadow.created_at,
                 detail=shadow.detail(),
-                available=available,
                 sources=("shadow",),
             ))
         return tuple(entries)
@@ -185,16 +179,10 @@ class ShadowedByRelationshipGroup(SortableRelationshipGroup):
         for shadow in context.shadows:
             if shadow.target_incarnation != context.thread.incarnation:
                 continue
-            identity = shadow.watcher_incarnation
-            person = context.people.get(identity.name)
-            available = person is not None and person.thread.incarnation == identity
-            entries.append(RelationshipEntry(
-                identity.name,
-                "thread",
-                person if available else None,
+            entries.append(context.thread_entry(
+                shadow.watcher_incarnation,
                 timestamp=shadow.created_at,
                 detail=shadow.detail(),
-                available=available,
                 sources=("shadow",),
             ))
         return tuple(entries)
@@ -570,9 +558,8 @@ class ThreadRelationships:
         visible: dict[ThreadIncarnation, RelationshipEntry] = {}
         for relation in (*explicit, *contacts):
             identity = relation.counterpart(thread)
-            visible[identity] = relation.entry(
-                identity, None, identity.current(registry), visible.get(identity),
-            )
+            entry = NamedEntry(identity.name) if identity.current(registry) else UnavailableEntry(identity.name)
+            visible[identity] = relation.merged(entry, visible.get(identity))
         return Contacts(
             explicit,
             tuple(sorted(visible.values(), key=lambda row: (row.target, not row.available))),
