@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from agent_comms.agent_events import ProviderUsage
+from agent_comms.execution.agent_events import ProviderUsage
 from agent_comms.execution.backend import ObservedNativeCommit, PendingNativeCommit
 from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.native_failures import NativePiUnavailable
@@ -17,6 +17,18 @@ from agent_comms.execution.pi_events import (
     MessageUpdate,
     Response,
     UnknownPiEvent,
+)
+from agent_comms.execution.pi_payloads import (
+    AssistantMessage,
+    MissingData,
+    MissingToolResult,
+    PiMessage,
+    ProvidedToolResult,
+    ReportedModel,
+    StateData,
+    UnknownData,
+    UnreportedModel,
+    UnreportedUsage,
 )
 from agent_comms.execution.pi_rpc import PiRpcChannel
 from agent_comms.execution.pi_wire import PiPayload
@@ -34,18 +46,6 @@ from agent_comms.nominal.field_codec import (
     InputId,
     MalformedRecord,
     SingleExternalMember,
-)
-from agent_comms.pi_payloads import (
-    AssistantMessage,
-    MissingData,
-    MissingToolResult,
-    PiMessage,
-    ProvidedToolResult,
-    ReportedModel,
-    StateData,
-    UnknownData,
-    UnreportedModel,
-    UnreportedUsage,
 )
 from agent_comms.registry.thread_model import (
     DeclaredModel,

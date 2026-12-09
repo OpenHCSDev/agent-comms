@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.acp_extension import GoalSnapshotReply, TranscriptSnapshotUpdate
+from agent_comms.execution.acp_extension import GoalSnapshotReply, TranscriptSnapshotUpdate
 from agent_comms.execution.input_disposition import DeliveryOverview
 from agent_comms.execution.transcript_sources import (
     AtFrontier,

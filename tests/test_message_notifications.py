@@ -12,10 +12,13 @@ from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.human_read_cut import HumanReadCut
 from agent_comms.messaging.message_notification import MessageNotification
+from agent_comms.messaging.notification_assignment import (
+    NotificationAssignment,
+    NotificationSelection,
+)
 from agent_comms.messaging.notification_evidence import AllOutcomes
 from agent_comms.messaging.notification_reads import LiveNotificationRead
 from agent_comms.nominal.field_codec import TurnId
-from agent_comms.notification_assignment import NotificationAssignment, NotificationSelection
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ActivityState

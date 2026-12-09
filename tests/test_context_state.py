@@ -312,7 +312,7 @@ def test_importing_every_module_leaves_a_process_a_client():
 def test_a_turn_that_shrank_the_context_is_the_protocols_own_compaction(
         store, tmp_path, llama):
     """The model is its own compactor: the sizes its last two records state are the event."""
-    from agent_comms import agent_events as events
+    from agent_comms.execution import agent_events as events
     from agent_comms.execution.context_sizes import ContextSizes
     from agent_comms.execution.pi_vocabulary import LiveEditCompactionReason
 
@@ -332,7 +332,7 @@ def test_a_turn_that_shrank_the_context_is_the_protocols_own_compaction(
 
 
 def test_a_turn_that_grew_or_kept_the_context_observes_no_compaction(store, tmp_path, llama):
-    from agent_comms import agent_events as events
+    from agent_comms.execution import agent_events as events
 
     turn(store, tmp_path, llama, "a", ("user", "TASK"), context=100)
     turn(store, tmp_path, llama, "a", ("user", "TASK"), ("tool", "more"), context=250)
@@ -345,7 +345,7 @@ def test_a_turn_that_grew_or_kept_the_context_observes_no_compaction(store, tmp_
 
 
 def test_a_view_that_states_no_size_observes_no_compaction(store, tmp_path, llama):
-    from agent_comms import agent_events as events
+    from agent_comms.execution import agent_events as events
 
     turn(store, tmp_path, llama, "a", ("user", "TASK"), context=400)
     directory = tmp_path / "live" / "a"
@@ -360,7 +360,7 @@ def test_a_view_that_states_no_size_observes_no_compaction(store, tmp_path, llam
 
 
 def test_a_host_that_records_no_context_reports_no_compaction(tmp_path):
-    from agent_comms import agent_events as events
+    from agent_comms.execution import agent_events as events
     from agent_comms.execution.native_arguments import (
         ClientHost,
         ClmLocalProvider,

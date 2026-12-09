@@ -18,9 +18,10 @@ from agent_comms.execution.agent_backend import (
     PlacedCompaction,
     ThreadServingBackend,
 )
+from agent_comms.execution.input_attempt import NotSentInput, ReservedInput
 from bus_record_fixture import prepare_native_comms
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.comms import wire
 from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
 from agent_comms.execution.antigravity_acp import (
@@ -43,7 +44,6 @@ from agent_comms.execution.runtime_observations import AgentInfo, ContextInfo
 from agent_comms.execution.send_outcome import NO_SEND_BOUNDARY
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.turn_inbox import InputContent, TurnInbox
-from agent_comms.input_attempt import NotSentInput, ReservedInput
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 from agent_comms.projects.checkouts import Checkout, LaunchCheckout
 from agent_comms.registry.thread_management import ForkSpec, NewThreadSpec
@@ -1884,7 +1884,7 @@ def test_a_quota_banner_ends_the_turn_as_a_failure_not_a_reply(text: str, ok: bo
     """Antigravity writes its provider's quota banner as agent text. In #model on 2026-11-30
     three agents posted it as their answer to Tristan's message (seq 12843-12845). Only a
     text that is the banner fails; a reply that mentions the quota is posted."""
-    from agent_comms import agent_events as events
+    from agent_comms.execution import agent_events as events
     from agent_comms.execution.antigravity_acp_events import AcpReply
     from agent_comms.execution.turn_failure import ModelRequestFailed
 

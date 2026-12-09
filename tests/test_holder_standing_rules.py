@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.comms import wire
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.service_passes import ServicePassStore

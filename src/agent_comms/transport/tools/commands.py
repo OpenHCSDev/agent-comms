@@ -12,9 +12,9 @@ from dataclasses import dataclass
 from typing import Annotated, ClassVar
 
 from agent_comms.coordination.tables.refusals import SendRefusal
-from agent_comms.display_order import ChannelSort
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.messaging.channels import Channel, SavedView, ViewMatch
+from agent_comms.messaging.display_order import ChannelSort
 from agent_comms.messaging.history_result import HistoryPageResult
 from agent_comms.messaging.message_notification import MessageNotification
 from agent_comms.messaging.message_reference import MessageReference, NamedMessageReference

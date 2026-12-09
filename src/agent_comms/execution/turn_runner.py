@@ -11,7 +11,7 @@ from acp.schema import PromptResponse
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from pydantic import JsonValue
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
@@ -21,6 +21,7 @@ from agent_comms.execution.agent_event_updates import AcpEventConsumer, TurnEven
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.coordinated_runtime import SelectedExecution
 from agent_comms.execution.following_inputs import OwnerFollowingInputs
+from agent_comms.execution.pi_payloads import NativeContextData, StateData
 from agent_comms.execution.process_identity import NoProcess, ProcessState
 from agent_comms.execution.controller import Controller
 from agent_comms.execution.goal_scheduler import GoalScheduler
@@ -63,7 +64,6 @@ from agent_comms.messaging.messages import Message
 from agent_comms.messaging.routing import NoTurnRouting, Routing, ScheduledTurn
 from agent_comms.messaging.send_result import SendResult
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, TurnId
-from agent_comms.pi_payloads import NativeContextData, StateData
 from agent_comms.planning.goal_actions import GoalPrecondition, OwnerInvocable, PausedGoalAction
 from agent_comms.planning.goal_scope import OneGoal
 from agent_comms.registry.thread_identity import OwnerIdentity

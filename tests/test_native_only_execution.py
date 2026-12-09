@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 from acp.schema import TextContentBlock
 
-import agent_comms.agent_events as events
-from agent_comms.acp_extension import CoordinationChangedUpdate, decode_updates
+import agent_comms.execution.agent_events as events
 from agent_comms.comms import wire
 from agent_comms.execution.acp import CommsClient
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate, decode_updates
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread

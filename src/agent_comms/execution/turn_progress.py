@@ -7,10 +7,10 @@ from functools import partial
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms import agent_events as events
-from agent_comms.acp_extension import LiveQueueScope, TranscriptChangedUpdate
+from agent_comms.execution import agent_events as events
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.acp_extension import LiveQueueScope, TranscriptChangedUpdate
 from agent_comms.execution.acp_failure import FailedNativeTurnOutcome, NativeTurnOutcome
 from agent_comms.execution.agent_event_updates import RoutedTurnEventConsumer, TurnEventConsumer
 from agent_comms.execution.diagnostics import record_terminal_failure

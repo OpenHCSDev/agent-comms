@@ -18,8 +18,8 @@ from agent_comms.cli_bridges.harness_delivery_states import ObservedMonitor, Unr
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
+from agent_comms.execution.input_attempt import ReservedInput
 from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.input_attempt import ReservedInput
 from agent_comms.installer.practice import PracticeCopy
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.notification_evidence import AllOutcomes

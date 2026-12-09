@@ -12,8 +12,8 @@ from agent_comms.coordination.cohort import pending_sealed_assignments
 from agent_comms.coordination.cohort_foreground import AcceptsDeliveries
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
+from agent_comms.execution.input_attempt import NotSentInput
 from agent_comms.execution.queued_input import DeliveredInput
-from agent_comms.input_attempt import NotSentInput
 from agent_comms.nominal.field_codec import InputId, TurnId
 from agent_comms.storage.file_observation import FileRevision
 from conftest import publish_initial

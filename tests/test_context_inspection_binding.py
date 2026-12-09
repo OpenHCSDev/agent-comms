@@ -10,11 +10,11 @@ from agent_comms.cli_bridges.history import OfflineHistory
 from agent_comms.comms import wire
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
+from agent_comms.execution.pi_payloads import NativeContextData
 from agent_comms.execution.session_file import RegistrySessionLocation, SessionFile
 from agent_comms.installer.backup import StoreBackup
 from agent_comms.installer.harness_install import CodexHarness
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.pi_payloads import NativeContextData
 from agent_comms.registry.thread_text import AnySession
 from conftest import ui_core_read
 from agent_comms.transport.tools.sidebar import CommsContextInspectionTool, ContextInspectionRead

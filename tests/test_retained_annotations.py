@@ -7,11 +7,6 @@ import pytest
 from cutover.carry_annotation_failure_kinds import AnnotationFailureKinds
 
 from agent_comms.comms import wire
-from agent_comms.context_store import (
-    CapturedContext,
-    ContextManifestReference,
-    ContextStore,
-)
 from agent_comms.execution.context_prior import UNREAD_CONTEXT
 from agent_comms.coordination.coordinator import StandaloneCoordination
 from agent_comms.coordination.database import CoordinationStore, ReadableStore
@@ -19,6 +14,11 @@ from agent_comms.coordination.tables.annotations import AnnotationRequestsRow, S
 from agent_comms.coordination.working_memory_annotations import (
     PreviouslyRequestedAnnotation,
     WorkingMemoryAnnotations,
+)
+from agent_comms.execution.context_store import (
+    CapturedContext,
+    ContextManifestReference,
+    ContextStore,
 )
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.launch_runtime import LaunchRuntime

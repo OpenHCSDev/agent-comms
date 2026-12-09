@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.execution.acp_failure import (
     NoRetry,
     ProviderRetryResult,
@@ -18,9 +18,9 @@ from agent_comms.execution.native_session_callbacks import (
     NativeSessionCallbacks,
     SessionOutputCallbacks,
 )
+from agent_comms.execution.pi_payloads import AssistantMessage, NativeMessageFailureSource
 from agent_comms.execution.pi_wire import PiDiagnostic
 from agent_comms.execution.turn_failure import NoTurnFailure, TurnFailure
-from agent_comms.pi_payloads import AssistantMessage, NativeMessageFailureSource
 
 
 @dataclass

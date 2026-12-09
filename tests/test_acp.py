@@ -15,18 +15,18 @@ import pytest
 from acp import RequestError
 from acp.schema import TextContentBlock
 
-import agent_comms.agent_events as ae
+import agent_comms.execution.agent_events as ae
 import agent_comms.execution.backend as backend
-from agent_comms.config_options import ContextEditConfigOption, ServiceTierConfigOption
 from agent_comms.execution.acp import CommsAgent
-from agent_comms.acp_extension import (
+from agent_comms.comms import wire
+from agent_comms.coordination.errors import Refused
+from agent_comms.errors import UnregisteredThreadError
+from agent_comms.execution.acp_extension import (
     CoordinationChangedUpdate,
     TranscriptSnapshotUpdate,
     decode_updates,
 )
-from agent_comms.comms import wire
-from agent_comms.coordination.errors import Refused
-from agent_comms.errors import UnregisteredThreadError
+from agent_comms.execution.config_options import ContextEditConfigOption, ServiceTierConfigOption
 from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.context_reading import ContextUsage, UnmeasuredContext

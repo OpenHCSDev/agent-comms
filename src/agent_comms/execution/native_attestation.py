@@ -20,7 +20,7 @@ from agent_comms.execution.pi_wire import RequestId
 from agent_comms.execution.turn_failure import IdentityUncertain, InputIdUnavailable, TurnFailure
 from agent_comms.execution.turn_item import PiRequestKey
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.pi_payloads import NativeSessionSnapshot, SnapshotAttestation, StateData
+from agent_comms.execution.pi_payloads import NativeSessionSnapshot, SnapshotAttestation, StateData
 
 if TYPE_CHECKING:
     from agent_comms.execution.backend import TurnSession

@@ -12,12 +12,12 @@ from agent_comms.coordination.assignment_states import (
 )
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.tables.executions import NoPointedExecution
-from agent_comms.display_order import LastActivityThreadSort
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.turn_lease import NoTurnRecord
 from agent_comms.messaging.channel_targets import CommandTarget
+from agent_comms.messaging.display_order import LastActivityThreadSort
 from agent_comms.nominal.field_codec import TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_rows import ThreadRows

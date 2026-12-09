@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Annotated, Self
 
-from agent_comms import input_attempt
+from agent_comms.execution import input_attempt
 from agent_comms.cli_bridges.delivery_outcome import Outcome
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.delivers_input import DeliversInput

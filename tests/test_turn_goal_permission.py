@@ -4,12 +4,12 @@ from dataclasses import replace
 import pytest
 
 from agent_comms.execution.channel_coding_tools import OrdinaryGoalRule
+from agent_comms.execution.pi_payloads import ProvidedToolResult
 from agent_comms.execution.turn_goal_permission import (
     OwnerGoalPermission,
     TurnGoalPermission,
 )
 from agent_comms.nominal.field_codec import FieldCodec, GoalId
-from agent_comms.pi_payloads import ProvidedToolResult
 from agent_comms.planning.goal_states import (
     BlockedGoal,
     CompletedGoal,

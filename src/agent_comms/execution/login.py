@@ -7,7 +7,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 
-from agent_comms.config_options import ConfigOptions
+from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.execution.thread_launch import ThreadLaunch
 
 

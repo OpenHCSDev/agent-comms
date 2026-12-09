@@ -2,6 +2,12 @@
 import pytest
 
 from agent_comms.execution.acp_failure import ACPFailure
+from agent_comms.execution.input_attempt import (
+    BoundUnknownInput,
+    NotSentInput,
+    ReservedInput,
+    SentInput,
+)
 from agent_comms.execution.input_disposition import InputDispositions, InputDocument
 from agent_comms.execution.input_key import AcpInputKey
 from agent_comms.execution.turn_failure import (
@@ -11,7 +17,6 @@ from agent_comms.execution.turn_failure import (
     PromptSendFailed,
 )
 from agent_comms.execution.turn_output import TurnOutput
-from agent_comms.input_attempt import BoundUnknownInput, NotSentInput, ReservedInput, SentInput
 from agent_comms.nominal.field_codec import InputId, TurnId
 from stored_inputs import stored_inputs
 

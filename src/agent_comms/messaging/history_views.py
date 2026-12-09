@@ -48,6 +48,10 @@ from agent_comms.messaging.message_notification import (
 from agent_comms.messaging.message_page import NEWEST_PAGE, MessagePage, PageBounds
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
+from agent_comms.messaging.notification_assignment import (
+    NotificationAssignment,
+    NotificationSelection,
+)
 from agent_comms.messaging.notification_evidence import (
     FirstRecipient,
     OutcomeViewer,
@@ -59,7 +63,6 @@ from agent_comms.messaging.retained_task_facts import RetainedTaskFacts
 from agent_comms.messaging.revision_views import ActivityView
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
 from agent_comms.nominal.field_codec import WireForm
-from agent_comms.notification_assignment import NotificationAssignment, NotificationSelection
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_views import CountedRead, InboxRead, ThreadRecord, ThreadView
 from agent_comms.transport.bus_context import BusViews, ThreadPresentationBatch

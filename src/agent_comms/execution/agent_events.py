@@ -25,6 +25,7 @@ from agent_comms.execution.failure_source import (
     FailureSource,
     UnrecordedFailureSource,
 )
+from agent_comms.execution.input_attempt import InputAttempt
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_output import NativeOutputLocation, NativeRecordLocation
 from agent_comms.execution.context_sizes import ContextSizes
@@ -47,7 +48,6 @@ from agent_comms.execution.turn_failure import NoTurnFailure, TurnFailure
 from agent_comms.execution.turn_goal_account import OriginGoalSettlement, VerifiedGoalSettlement
 from agent_comms.execution.turn_item import UsageChargeId
 from agent_comms.execution.turn_terminal import FailedGoalTurn
-from agent_comms.input_attempt import InputAttempt
 from agent_comms.execution.input_event_source import InputEventSource
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, ToolCallId, TurnId

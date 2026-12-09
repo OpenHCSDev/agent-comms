@@ -19,7 +19,7 @@ from metaclass_registry.mro_dispatch import (
     handles,
 )
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.execution.native_startup import NativeStartupPolicy, SessionLoad
 from agent_comms.execution.turn_failure import InputMissing, ModelStalled, NativePreflightTimeout
 from agent_comms.execution.turn_phase import AcceptsPrompt, PromptAcceptancePhase, TurnPhase

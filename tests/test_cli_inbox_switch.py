@@ -11,22 +11,22 @@ from pathlib import Path
 import pytest
 
 from agent_comms.cli_verbs.fork import ForkCliCommand
-from agent_comms.config_options import (
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.cli_inbox_backend import CliInboxBackend, CliInboxRuntime
+from agent_comms.execution.config_options import (
     ConfigOptions,
     DiscoveredModels,
     ModelConfigOption,
 )
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.cli_inbox_backend import CliInboxBackend, CliInboxRuntime
 from agent_comms.execution.pi_counts import ReportedCount
 from agent_comms.execution.pi_durable_backend import PiDurableBackend
 from agent_comms.execution.pi_native_backend import PiNativeBackend
+from agent_comms.execution.pi_payloads import ModelsData, ReportedModel, ReportedText
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.installer.harness_install import InstalledHarness
 from agent_comms.installer.model_listing import CatalogChoice
-from agent_comms.pi_payloads import ModelsData, ReportedModel, ReportedText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import PeerIdentity
 from agent_comms.registry.thread_model import CliInboxSelection, CliInboxThreadModel

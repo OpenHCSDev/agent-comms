@@ -33,6 +33,12 @@ from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.history_source import HistoricalDisplay
 from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.notification_assignment import (
+    AssignmentActivity,
+    AssignmentActivityEvidence,
+    AssignmentContextEvidence,
+    NotShownContextEvidence,
+)
 from agent_comms.messaging.notification_evidence import AllOutcomes
 from agent_comms.messaging.notification_progress import (
     AnsweredProgress,
@@ -54,12 +60,6 @@ from agent_comms.messaging.notification_reads import RecordedNotificationRead
 from agent_comms.messaging.read_basis import ReadCursor
 from agent_comms.messaging.read_ledger import ReadLedger
 from agent_comms.nominal.field_codec import FieldCodec, InputId, MessageId, TurnId
-from agent_comms.notification_assignment import (
-    AssignmentActivity,
-    AssignmentActivityEvidence,
-    AssignmentContextEvidence,
-    NotShownContextEvidence,
-)
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ActivityState, ObservedActivity, ReadyDrainReadiness
 from agent_comms.registry.agent_activity import LiveRecipientActivity

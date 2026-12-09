@@ -14,6 +14,7 @@ from agent_comms.execution.child_process import Platform
 from agent_comms.execution.native_arguments import NativeInputProofArgument
 from agent_comms.execution.native_input_proof import NativeContextJournal
 from agent_comms.execution.native_transcript import NativeTranscript
+from agent_comms.execution.pi_payloads import UserMessage
 from agent_comms.execution.turn_inbox import (
     ClearQueuedInputs,
     InputContent,
@@ -25,7 +26,6 @@ from agent_comms.execution.turn_failure import QueuedInputMissing
 from agent_comms.execution.turn_watchdog import ModelWait
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.nominal.field_codec import InputId
-from agent_comms.pi_payloads import UserMessage
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.store_files import RegistryLocking

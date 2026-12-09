@@ -5,16 +5,17 @@ import os
 
 import pytest
 
-from agent_comms.agent_events import Chunk, Error, Thinking, ToolStart
 from agent_comms.execution.agent_backend import (
     FailedCompaction,
     NothingToCompaction,
     PlacedCompaction,
     StaleCompaction,
 )
+from agent_comms.execution.agent_events import Chunk, Error, Thinking, ToolStart
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_entries import NativeEntry, StoredEntry
 from agent_comms.execution.pi_counts import PiCount, UnreportedCount
+from agent_comms.execution.pi_payloads import PiContextUsage, ReportedContextUsage
 from agent_comms.execution.transcript_routes import TranscriptProjection
 from agent_comms.execution.launch_runtime import RestartEnvironment
 from agent_comms.execution.native_session_files import NativeModelConfiguration
@@ -33,7 +34,6 @@ from agent_comms.execution.provider_records import ReportedText
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.turn_item import PiRequestKey
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
-from agent_comms.pi_payloads import PiContextUsage, ReportedContextUsage
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.registry.thread_model import DeclaredModel

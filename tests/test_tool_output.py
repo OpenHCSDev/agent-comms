@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
+from agent_comms.execution.input_attempt import BoundUnknownInput
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey, BusInputKey
 from agent_comms.execution.reported_turn import ReportedTurn
-from agent_comms.input_attempt import BoundUnknownInput
 from agent_comms.messaging.message_page import PageBounds
 from agent_comms.nominal.field_codec import FieldCodec, InputId, TurnId
 from agent_comms.nominal.text_digest import TextDigest

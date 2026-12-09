@@ -18,10 +18,17 @@ from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_record import NativeRuntimeTable
+from agent_comms.execution.pi_payloads import PublishedMessageToolDetails
 from agent_comms.execution.transcript_sources import AssignedTranscriptSource, EarlierThan
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.channels import AnyChannel
 from agent_comms.messaging.messages import Message
+from agent_comms.messaging.notification_assignment import (
+    AssignmentActivityEvidence,
+    AssignmentSource,
+    NotificationAssignment,
+    NotificationSelection,
+)
 from agent_comms.messaging.notification_evidence import AllOutcomes, OwnerOutcomes
 from agent_comms.messaging.notification_progress import (
     PendingProgress,
@@ -32,13 +39,6 @@ from agent_comms.messaging.routing import MessageRoute, TurnRouting
 from agent_comms.messaging.sent_message import PublishedSentMessage
 from agent_comms.messaging.sent_reports import CapturedSentReports
 from agent_comms.nominal.field_codec import FieldCodec, ToolCallId
-from agent_comms.notification_assignment import (
-    AssignmentActivityEvidence,
-    AssignmentSource,
-    NotificationAssignment,
-    NotificationSelection,
-)
-from agent_comms.pi_payloads import PublishedMessageToolDetails
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import StoppedDrainDiagnostic
 from agent_comms.registry.registry_store import RegistryStore

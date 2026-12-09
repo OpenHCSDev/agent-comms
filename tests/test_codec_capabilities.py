@@ -16,6 +16,23 @@ from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.native_startup import NativeStartupPolicy
 from agent_comms.execution.pi_commands import PiCommand
 from agent_comms.execution.pi_events import PiEvent, Response
+from agent_comms.execution.pi_payloads import (
+    AbsentMessage,
+    ContentDelta,
+    MissingToolResult,
+    NativeToolDetails,
+    NoToolDetails,
+    PiContextUsage,
+    PiDelta,
+    PiMessage,
+    PiModel,
+    PiResponseData,
+    PiToolResult,
+    SessionSwitchData,
+    StateData,
+    UnknownData,
+    UnreportedModel,
+)
 from agent_comms.execution.pi_vocabulary import (
     CompactionReason,
     OverflowCompactionReason,
@@ -49,23 +66,6 @@ from agent_comms.nominal.field_codec import (
     FieldRepresentation,
     Id128Text,
     MalformedRecord,
-)
-from agent_comms.pi_payloads import (
-    AbsentMessage,
-    ContentDelta,
-    MissingToolResult,
-    NativeToolDetails,
-    NoToolDetails,
-    PiContextUsage,
-    PiDelta,
-    PiMessage,
-    PiModel,
-    PiResponseData,
-    PiToolResult,
-    SessionSwitchData,
-    StateData,
-    UnknownData,
-    UnreportedModel,
 )
 
 

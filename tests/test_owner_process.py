@@ -20,11 +20,11 @@ import agent_comms
 import agent_comms_hooks
 import fixture_git
 from agent_comms.comms import wire
-from agent_comms.config_options import ThinkingLevelConfigOption
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.acp import CommsClient
 from agent_comms.execution.child_process import SpawnedProcess
+from agent_comms.execution.config_options import ThinkingLevelConfigOption
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.launch_runtime import LaunchRuntime, RestartEnvironment

@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.cli_verbs.cli_command import PreparedTargetAction, TargetAction
 from agent_comms.cli_verbs.configure_rule_gate import ThreadRuleGateCliCommand
 from agent_comms.execution.context_reading import ContextUsage

@@ -6,9 +6,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agent_comms.acp_extension import TranscriptSnapshotUpdate
 from agent_comms.cli_verbs.register import RegisterCliCommand
 from agent_comms.coordination.errors import TranscriptChanged
+from agent_comms.execution.acp_extension import TranscriptSnapshotUpdate
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.transcript_sources import (
     AssignedSourceCursor,

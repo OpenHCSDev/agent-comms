@@ -9,7 +9,7 @@ from agent_comms.cli_verbs.cli_command import ShellAppliedCommand, TargetActionC
 from agent_comms.cli_verbs.cli_commands import ThreadConfiguredResult
 from agent_comms.cli_verbs.model_context import ModelContextArguments
 from agent_comms.comms import Comms
-from agent_comms.config_options import ConfigOptions
+from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.registry.thread_model import UndeclaredModel
 from agent_comms.registry.threads import (
     ConfigurableThreadCommand,

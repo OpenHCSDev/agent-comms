@@ -5,15 +5,16 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.acp_extension import GoalSnapshotReply, TranscriptSnapshotUpdate
 from agent_comms.comms import Comms
 from agent_comms.coordination.errors import ReloadRequired
+from agent_comms.execution.acp_extension import GoalSnapshotReply, TranscriptSnapshotUpdate
 from agent_comms.execution.transcript_sources import (
     EarlierThan,
     NativeTranscriptCursor,
 )
 from agent_comms.messaging.bus_read import BusRead, UiRead
 from agent_comms.messaging.history_views import HistoryViews
+from agent_comms.messaging.notification_assignment import NotificationAssignment
 from agent_comms.messaging.notification_read import NotificationsRead, UnreadableNotificationsRead
 from agent_comms.messaging.owner_scoped_read import OwnerScopedRead
 from agent_comms.messaging.message_notification import NotificationPass
@@ -46,7 +47,6 @@ from agent_comms.messaging.revision_views import (
     StoresView,
 )
 from agent_comms.nominal.field_codec import FieldCodec, MessageId, OrderId
-from agent_comms.notification_assignment import NotificationAssignment
 from agent_comms.presentation import NoRevision, WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_names import DeletedThread

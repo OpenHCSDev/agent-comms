@@ -13,7 +13,6 @@ from functools import partial
 
 from metaclass_registry.mro_dispatch import Handler, MroDispatch, Value, handles
 
-from agent_comms.agent_events import PromptAccepted
 from agent_comms.coordination.attempt_states import (
     AttemptFailedAttempt,
     CompactionAttempt,
@@ -30,6 +29,7 @@ from agent_comms.coordination.session import NativeCapture
 from agent_comms.coordination.tables.executions import ReplayAssessments
 from agent_comms.coordination.tables.replay_fact import ReplayFact
 from agent_comms.execution import pi_events as pi
+from agent_comms.execution.agent_events import PromptAccepted
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_phase import (
     CompactionPhase,

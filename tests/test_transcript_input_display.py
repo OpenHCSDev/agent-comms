@@ -5,8 +5,9 @@ import sqlite3
 import pytest
 
 from agent_comms.execution.acp import CommsAgent
-from agent_comms.acp_extension import TranscriptSnapshotUpdate, decode_updates
 from agent_comms.comms import wire
+from agent_comms.execution.acp_extension import TranscriptSnapshotUpdate, decode_updates
+from agent_comms.execution.pi_payloads import PiMessage, UserMessage
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.transcript_routes import (
     DisplayText,
@@ -17,7 +18,6 @@ from agent_comms.execution.transcript_routes import (
 )
 from agent_comms.execution.turn_item import FreshNativeIdText
 from agent_comms.nominal.field_codec import AcpSessionId
-from agent_comms.pi_payloads import PiMessage, UserMessage
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.acp_update_sink import AcpUpdateSink

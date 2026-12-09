@@ -9,7 +9,7 @@ import acp
 import pytest
 from acp.schema import ToolCallStart
 
-import agent_comms.agent_events as events
+import agent_comms.execution.agent_events as events
 from agent_comms.cli_bridges.codex_protocol import FileChange, UpdatedFile
 from agent_comms.cli_bridges.opencode_parts import ToolPart
 from agent_comms.cli_bridges.tool_calls import ToolCall

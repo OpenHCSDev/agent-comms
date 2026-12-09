@@ -19,8 +19,8 @@ from agent_comms.cli_bridges.claude_session_state import (
 )
 from agent_comms.cli_verbs.cli_command import TargetEdit
 from agent_comms.cli_verbs.configure import ConfigureCliCommand
-from agent_comms.config_options import DiscoveredModels, ModelConfigOption
 from agent_comms.execution.acp import CommsAgent
+from agent_comms.execution.config_options import DiscoveredModels, ModelConfigOption
 from agent_comms.execution.pi_native_backend import PiNativeBackend
 from agent_comms.execution.runtime_observations import CliSessionObservation
 from agent_comms.errors import RelationViolationError

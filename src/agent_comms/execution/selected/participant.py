@@ -14,7 +14,6 @@ from metaclass_registry.mro_dispatch import (
     handles,
 )
 
-from agent_comms.agent_events import CompactionEvent
 from agent_comms.comms import Comms
 from agent_comms.context_segments.wake import SelectedWakeSegment
 from agent_comms.coordination.cohort import (
@@ -36,6 +35,7 @@ from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.coordination.tables.executions import WireOrigin
 from agent_comms.coordination.tables.response_schema import ResponseTable
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.agent_events import CompactionEvent
 from agent_comms.execution.cursor_publication import CursorDelivery
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_attestation import ObservedAttestation
@@ -67,18 +67,18 @@ from agent_comms.messaging.message_notification import (
     SentMessageOutcome,
 )
 from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.notification_assignment import (
+    AssignmentSource,
+    NotificationAssignment,
+    NotificationAssignmentRead,
+    NotificationSelection,
+)
 from agent_comms.messaging.notification_evidence import OwnerOutcomes
 from agent_comms.messaging.publisher import ParticipantPublisher
 from agent_comms.nominal.field_codec import (
     RootId,
     ThreadLookup,
     TurnId,
-)
-from agent_comms.notification_assignment import (
-    AssignmentSource,
-    NotificationAssignment,
-    NotificationAssignmentRead,
-    NotificationSelection,
 )
 
 

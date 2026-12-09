@@ -6,10 +6,10 @@ from dataclasses import replace
 
 import pytest
 
-from agent_comms.acp_extension import LiveQueueScope
 from agent_comms.comms import wire
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.acp_extension import LiveQueueScope
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.queued_input import QueuedInputContext
 from agent_comms.execution.session_file import RegistrySessionLocation

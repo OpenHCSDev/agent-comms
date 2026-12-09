@@ -1,8 +1,12 @@
 from pathlib import Path
 
 from agent_comms.comms import client_wire
-from agent_comms.practice_fixture import (EmptyInboxScenario, FixtureRequest,
-                                          ReplacedTargetScenario, prepare)
+from agent_comms.installer.practice_fixture import (
+    EmptyInboxScenario,
+    FixtureRequest,
+    ReplacedTargetScenario,
+    prepare,
+)
 
 
 def request(tmp_path: Path) -> FixtureRequest:

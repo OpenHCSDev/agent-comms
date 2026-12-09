@@ -2,7 +2,7 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.execution.native_session_callbacks import NativeSessionCallbacks
 
 

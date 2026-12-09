@@ -11,12 +11,13 @@ from dataclasses import dataclass, field, replace
 from typing import Annotated, Callable, ClassVar, Self
 
 
-from agent_comms.agent_events import CompactionEvent
 from agent_comms.execution.acp_failure import (
     BackendDeliveryFailure,
     InputFailedUpdate,
     RequestFailedUpdate,
 )
+from agent_comms.execution.agent_events import CompactionEvent
+from agent_comms.execution.input_attempt import InputAttempt
 from agent_comms.execution.session_updates import AgentCommsUpdate, UpdateBatch
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.context_reading import ContextReading
@@ -31,7 +32,6 @@ from agent_comms.execution.transcript_sources import DraftFold, TranscriptCursor
 from agent_comms.execution.turn_context import ContextManifest
 from agent_comms.execution.turn_inbox import SendNow, TurnInbox
 from agent_comms.execution.turn_lease import TurnState
-from agent_comms.input_attempt import InputAttempt
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     AcpSessionId,

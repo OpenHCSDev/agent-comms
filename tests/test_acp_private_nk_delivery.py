@@ -11,10 +11,10 @@ from agent_comms.coordination.attempt_states import SucceededAttempt
 from agent_comms.coordination.owner_fence import prepare_fence_token
 from agent_comms.coordination.tables.executions import AcpOrigin
 from agent_comms.execution.acp import CommsAgent
-from agent_comms.acp_extension import CursorAdvancedUpdate, decode_updates
 from agent_comms.comms import wire
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import PublicationActivationBlocked
+from agent_comms.execution.acp_extension import CursorAdvancedUpdate, decode_updates
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout

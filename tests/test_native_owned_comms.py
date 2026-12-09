@@ -11,11 +11,11 @@ import pytest
 from agent_comms.comms import wire
 from agent_comms.execution.channel_coding_tools import CodingToolOwner, CodingToolSocket
 from agent_comms.execution.pi_events import ToolExecutionStart
+from agent_comms.execution.pi_payloads import AssistantMessage, ReportedParts
 from agent_comms.execution.provider_records import ReportedText, ToolCallContent
 from agent_comms.execution.turn_goal_permission import InactiveGoalPermission, TurnGoalPermission
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.pi_payloads import AssistantMessage, ReportedParts
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.storage_room import NoRoomNeeded

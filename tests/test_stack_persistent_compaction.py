@@ -12,7 +12,8 @@ import pytest
 from acp.schema import TextContentBlock
 
 from agent_comms.execution.acp import CommsClient
-from agent_comms.acp_extension import (
+from agent_comms.comms import wire
+from agent_comms.execution.acp_extension import (
     CompactionChangedUpdate,
     CompactionCommittedUpdate,
     CompactRequest,
@@ -20,8 +21,7 @@ from agent_comms.acp_extension import (
     decode_updates,
     encode_request,
 )
-from agent_comms.agent_events import CompactionEnd
-from agent_comms.comms import wire
+from agent_comms.execution.agent_events import CompactionEnd
 from agent_comms.execution.launch_runtime import RestartEnvironment
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
 from agent_comms.execution.pi_vocabulary import ManualCompactionReason

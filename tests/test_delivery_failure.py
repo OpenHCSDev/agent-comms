@@ -1,13 +1,13 @@
 import pytest
 
-from agent_comms.acp_extension import (
-    BackendDeliveryFailure,
-    ClaimBlockedFailure,
-    decode_updates,
-)
 from agent_comms.errors import (
     HumanClaimBlockedError,
     HumanSendRefusedError,
+)
+from agent_comms.execution.acp_extension import (
+    BackendDeliveryFailure,
+    ClaimBlockedFailure,
+    decode_updates,
 )
 from agent_comms.execution.acp_failure import InputFailedUpdate
 from agent_comms.execution.session_updates import encode_updates

@@ -6,7 +6,8 @@ from pathlib import Path
 import pytest
 from acp.schema import TextContentBlock
 
-from agent_comms.acp_extension import (
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.acp_extension import (
     AvailableQueueProjection,
     LiveQueueScope,
     NoQueueScope,
@@ -17,8 +18,8 @@ from agent_comms.acp_extension import (
     decode_request,
     encode_request,
 )
-from agent_comms.errors import RelationViolationError
 from agent_comms.execution.controller import NO_CONTROLLER, Controller
+from agent_comms.execution.input_attempt import ReservedInput
 from agent_comms.execution.questions import Answer, CancelledAnswer
 from agent_comms.execution.input_key import AcpInputKey
 from agent_comms.execution.input_origin import (
@@ -29,7 +30,6 @@ from agent_comms.execution.input_origin import (
 from agent_comms.execution.queued_input import QueuedInput
 from agent_comms.execution.context_provenance import WireProvenance
 from agent_comms.execution.turn_context import UserFollowupSegment
-from agent_comms.input_attempt import ReservedInput
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message, NoticeRole

@@ -20,7 +20,7 @@ from agent_comms.storage.maintenance_barrier import (
 )
 
 if TYPE_CHECKING:
-    from agent_comms.agent_events import Done
+    from agent_comms.execution.agent_events import Done
     from agent_comms.execution.owned_turn import TurnGoalAccount
     from agent_comms.execution.turn_progress import TurnProgress
 

@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from agent_comms.agent_events import ProviderUsage, ToolEnd
+from agent_comms.execution.agent_events import ProviderUsage, ToolEnd
 from agent_comms.execution.turn_input_source import OriginalTurnInput
 from agent_comms.execution.turn_lease import TurnLeaseFence
 from agent_comms.execution.turn_terminal import TurnTerminal

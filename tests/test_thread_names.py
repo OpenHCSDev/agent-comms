@@ -1,9 +1,9 @@
 """One registry answer turns wanted text into a free thread name."""
 import agent_comms.transport.runtime_requests as runtime
-from agent_comms.acp_extension import CoordinationChangedUpdate
-from agent_comms.context_store import BeforeContextManifest, ContextManifestCursor
-from agent_comms.display_order import ThreadSort
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.execution.context_prior import ContextStoreIdentity
+from agent_comms.execution.context_store import BeforeContextManifest, ContextManifestCursor
+from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.messaging.channels import Channel
 from agent_comms.messaging.historical_wire import (

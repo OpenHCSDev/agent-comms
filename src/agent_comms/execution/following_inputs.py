@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from functools import partial
 
-from agent_comms.acp_extension import LiveQueueScope
-from agent_comms.agent_events import InputRefused
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.acp_extension import LiveQueueScope
+from agent_comms.execution.agent_events import InputRefused
 from agent_comms.execution.following_input_contracts import (
     FollowingInputRetirement,
     FollowingTurnSource,

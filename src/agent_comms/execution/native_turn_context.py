@@ -7,6 +7,7 @@ from typing import Annotated
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.context_prior import UNREAD_CONTEXT, ContextPrior
+from agent_comms.execution.pi_payloads import PiResponseData, StrictFields
 from agent_comms.execution.turn_context import (
     ContextManifest,
     ContextSegment,
@@ -18,7 +19,6 @@ from agent_comms.execution.turn_context import (
     UnobservedDispatchRequest,
 )
 from agent_comms.nominal import field_codec
-from agent_comms.pi_payloads import PiResponseData, StrictFields
 from agent_comms.registry.thread_identity import OfferedTools
 
 

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.execution import pi_commands as commands
 from agent_comms.execution.failure_source import UnrecordedFailureSource
 from agent_comms.execution.native_failures import NativePiUnavailable

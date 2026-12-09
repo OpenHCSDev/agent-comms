@@ -46,7 +46,7 @@ class ConfigOption(DeclaredFamily, affix="ConfigOption"):
 
     @classmethod
     def _member_declarations(cls) -> tuple[type[Self], ...]:
-        import_module_preserving_root_logging("agent_comms.config_options")
+        import_module_preserving_root_logging("agent_comms.execution.config_options")
         return super()._member_declarations()
 
     @classmethod

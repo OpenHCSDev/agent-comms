@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from agent_comms.acp_extension import decode_updates
+from agent_comms.execution.acp_extension import decode_updates
 from agent_comms.execution.acp_failure import (
     BackendDeliveryFailure,
     FailedNativeTurnOutcome,

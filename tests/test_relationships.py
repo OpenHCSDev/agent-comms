@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from agent_comms.comms import wire
-from agent_comms.display_order import LastActivityThreadSort
+from agent_comms.messaging.display_order import LastActivityThreadSort
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.projects.checkouts import Checkout

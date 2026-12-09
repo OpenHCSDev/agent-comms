@@ -13,13 +13,13 @@ import pytest
 from acp.schema import SessionNotification, TextContentBlock
 
 from agent_comms.execution.acp import CommsClient
-from agent_comms.acp_extension import (
+from agent_comms.comms import wire
+from agent_comms.execution.acp_extension import (
     CursorAdvancedUpdate,
     TurnChangedUpdate,
     VerifiedCursorObservation,
     decode_updates,
 )
-from agent_comms.comms import wire
 from agent_comms.execution.launch_runtime import RestoredRuntime
 from agent_comms.execution.native_input_record import TriageNativeExecution
 from agent_comms.execution.owner_cutover import PreserveOwnerRuntime

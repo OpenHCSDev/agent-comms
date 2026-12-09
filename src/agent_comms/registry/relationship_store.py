@@ -5,8 +5,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, fields, replace
 from typing import Annotated, ClassVar, Literal
 
-from agent_comms.display_order import ThreadSort
 from agent_comms.messaging.channel_targets import CommandTarget
+from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.routing import DeliveryScope
 from agent_comms.nominal import field_codec

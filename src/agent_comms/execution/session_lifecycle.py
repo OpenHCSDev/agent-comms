@@ -28,13 +28,13 @@ from acp.schema import (
 )
 from pydantic import JsonValue
 
-from agent_comms.acp_extension import CoordinationChangedUpdate, GoalChangedUpdate
 from agent_comms.comms import Comms
-from agent_comms.config_options import ConfigOptions
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import Refused
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate, GoalChangedUpdate
 from agent_comms.execution.async_retirement import join_retirement
+from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.controller import NO_CONTROLLER, NoController
 from agent_comms.execution.input_key import InputKey, InputKeyText

@@ -8,9 +8,9 @@ from typing import Annotated, ClassVar, Self
 
 from pydantic import JsonValue
 
-from agent_comms.context_store import ContextStore
 from agent_comms.coordination.service_passes import ServiceReading
 from agent_comms.execution.agent_backend import RuntimeLocation
+from agent_comms.execution.context_store import ContextStore
 from agent_comms.execution.historical_native_inputs import HistoricalNativeAnswers
 from agent_comms.execution.transcript_sources import (
     CapturedTranscriptAppend,

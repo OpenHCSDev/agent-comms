@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 import pytest
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-import agent_comms.agent_events as events
+import agent_comms.execution.agent_events as events
 from agent_comms.execution.pending_requests import PendingRequests
 from agent_comms.execution.pi_commands import SetModel, SetThinkingLevel
 from agent_comms.execution.pi_events import Response

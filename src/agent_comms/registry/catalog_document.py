@@ -6,7 +6,6 @@ import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 
-from agent_comms.display_order import ChannelSort, CreatedThreadSort, NameChannelSort, ThreadSort
 from agent_comms.errors import RelationViolationError, UnknownChannelError
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.channel_targets import ChannelTarget, DeclaredTag, PersonalChannelTarget, Tag
@@ -20,6 +19,12 @@ from agent_comms.messaging.channels import (
     SavedViewChannel,
     TagChannel,
     ViewPredicate,
+)
+from agent_comms.messaging.display_order import (
+    ChannelSort,
+    CreatedThreadSort,
+    NameChannelSort,
+    ThreadSort,
 )
 
 

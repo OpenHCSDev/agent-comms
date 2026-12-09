@@ -18,7 +18,7 @@ from pathlib import Path
 
 from pydantic import JsonValue, TypeAdapter
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.cli_bridges.tool_calls import CliToolArguments, ToolCall
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.agent_backend import TurnTranscriptSink

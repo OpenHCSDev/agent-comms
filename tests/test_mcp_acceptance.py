@@ -27,14 +27,14 @@ from pathlib import Path
 import pytest
 from acp.schema import PromptRequest, TextContentBlock
 
-from agent_comms.acp_extension import (
+from agent_comms.cli_verbs.rule_gate import RuleGateCliCommand
+from agent_comms.comms import wire
+from agent_comms.coordination.coordinator import Coordination
+from agent_comms.execution.acp_extension import (
     McpClientAcknowledgementUpdate,
     TurnChangedUpdate,
     decode_updates,
 )
-from agent_comms.cli_verbs.rule_gate import RuleGateCliCommand
-from agent_comms.comms import wire
-from agent_comms.coordination.coordinator import Coordination
 from agent_comms.execution.child_process import SpawnedProcess
 from agent_comms.execution.controller import NO_CONTROLLER
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary

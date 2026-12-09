@@ -39,6 +39,7 @@ from agent_comms.execution.launch_runtime import LaunchRuntime, RestartEnvironme
 from agent_comms.execution.native_entries import MessageEntry, NativeEvidenceScope, SessionEntry
 from agent_comms.execution.native_session_reopen import PiSessionId
 from agent_comms.execution.pi_durable_backend import PiDurableBackend
+from agent_comms.execution.pi_payloads import PiMessage
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.installer.deal_prompt import DealPrompt
 from agent_comms.installer.logs import InstallLogs
@@ -67,7 +68,6 @@ from agent_comms.messaging.messages import (
 )
 from agent_comms.messaging.publisher import InitialWrites, ParticipantPublisher
 from agent_comms.nominal.field_codec import FieldCodec, RecordedTimestamp
-from agent_comms.pi_payloads import PiMessage
 from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_ledger import FailedTurnEvidence
 from agent_comms.projects.checkouts import Checkout

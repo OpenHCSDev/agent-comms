@@ -10,21 +10,20 @@ from typing import get_args, get_origin, get_type_hints
 
 import pytest
 
-from agent_comms import agent_events
+from agent_comms.execution import agent_events
 from agent_comms.cli_bridges.delivery_route import DeliveryRoute
 from agent_comms.cli_bridges.shared import CliBridge, LineMonitorBridge
 from agent_comms.execution.acp import AcpSelectedWriteAuthority
 from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.acp import SdkSessionConnection
-from agent_comms.acp_extension import LiveQueueScope, PromptRequest, QueueScope
-from agent_comms.acp_tool_action import AcpToolAction
 from agent_comms.cli_bridges.history import History
 from agent_comms.comms import Comms
-from agent_comms.config_options import ConfigOption, ConfigOptions, SessionConfigOption
-from agent_comms.display_order import ChannelSort, ThreadSort
+from agent_comms.execution.acp_extension import LiveQueueScope, PromptRequest, QueueScope
+from agent_comms.execution.acp_tool_action import AcpToolAction
 from agent_comms.execution.agent_event_updates import AcpEventConsumer
 from agent_comms.execution.agent_runtime import PublishesTranscript, ReadsHistory
 from agent_comms.execution.channel_input_batch import InputBatch
+from agent_comms.execution.config_options import ConfigOption, ConfigOptions, SessionConfigOption
 from agent_comms.execution.context_assembly import ContextAssembly
 from agent_comms.execution.context_owner import ContextOwner
 from agent_comms.execution.context_provenance_source import ContextProvenanceSource
@@ -33,6 +32,7 @@ from agent_comms.execution.following_inputs import FollowingInputs, OwnerFollowi
 from agent_comms.execution.goal_scheduler import GoalScheduler
 from agent_comms.execution.goal_turn_permit import GoalTurnPermit
 from agent_comms.execution.importing import ImportBuffer, ImportSnapshot
+from agent_comms.execution.input_attempt import InputAttempt, StoredInput
 from agent_comms.execution.input_disposition import InputDispositions, InputDocument
 from agent_comms.execution.input_drain import InputDrain
 from agent_comms.execution.native_entries import ImportedSessionWriter
@@ -43,6 +43,7 @@ from agent_comms.execution.runtime_observations import (
     RuntimeInfoObservation,
 )
 from agent_comms.execution.session_lifecycle import AttachedSessionLifecycle, SessionLifecycle
+from agent_comms.messaging.display_order import ChannelSort, ThreadSort
 from agent_comms.registry.thread_text import ThreadText
 from agent_comms.execution.session_updates import AgentCommsUpdate
 from agent_comms.execution.context_provenance import Provenance
@@ -58,7 +59,6 @@ from agent_comms.execution.turn_progress import TurnProgress
 from agent_comms.execution.turn_runner import TurnRunner
 from agent_comms.cli_bridges.delivery_outcome import Outcome
 from agent_comms.execution.harness_session import HarnessSession
-from agent_comms.input_attempt import InputAttempt, StoredInput
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.input_origin import InputProvenance
 from agent_comms.messaging.messages import ClaimNoticeKind, Message, MessageInput
@@ -346,7 +346,7 @@ def test_dependency_reply_reads_its_original_sender_identity() -> None:
     'agent_comms.execution.goal_scheduler',
     SessionConfigOptions.__module__,
     "agent_comms.execution.session_reads",
-    "agent_comms.acp_extension",
+    "agent_comms.execution.acp_extension",
     "agent_comms.execution.queue_publication",
     "agent_comms.execution.input_drain",
     "agent_comms.execution.following_input_contracts",
@@ -360,7 +360,7 @@ def test_dependency_reply_reads_its_original_sender_identity() -> None:
     CommsAgent.__module__,
     "agent_comms.planning.goal_waits",
     "agent_comms.transport.tools.goals",
-    "agent_comms.agent_events",
+    "agent_comms.execution.agent_events",
     "agent_comms.execution.input_event_source",
     "agent_comms.execution.runtime_info_source",
     "agent_comms.execution.turn_progress_reads",

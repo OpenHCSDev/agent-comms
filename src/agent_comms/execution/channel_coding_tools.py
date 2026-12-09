@@ -21,6 +21,7 @@ from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.execution.backend import TurnSession
 from agent_comms.execution.coding_child import CodingChild, CodingChildMode
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
+from agent_comms.execution.pi_payloads import PiToolResult, StorageDenialToolDetails
 from agent_comms.execution.reservation_rules import ReservationRule, RuleCheck
 from agent_comms.execution.selected.claim import (
     publish_selected_resource_claim,
@@ -33,7 +34,6 @@ from agent_comms.messaging.envelope_claim_transitions import ClaimOwner, FileCla
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import ClaimId, FieldCodec, InputId, MalformedRecord
 from agent_comms.nominal.lifecycle_capability import Executing
-from agent_comms.pi_payloads import PiToolResult, StorageDenialToolDetails
 from agent_comms.planning.goal_waits import GoalWait
 from agent_comms.planning.goals import GoalDeclaration
 from agent_comms.projects.storage_projection import StorageProjectionReadings

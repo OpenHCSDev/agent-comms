@@ -10,9 +10,10 @@ from typing import Annotated
 
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
-from agent_comms.context_store import LATEST_CONTEXT, ContextManifestCursor
 from agent_comms.coordination.errors import Refused
 from agent_comms.execution.context_provenance import Provenance, Sha256Digest
+from agent_comms.execution.context_store import LATEST_CONTEXT, ContextManifestCursor
+from agent_comms.execution.pi_payloads import NativeContextData
 from agent_comms.execution.turn_context import (
     ContextManifest,
     ContextSegment,
@@ -22,7 +23,6 @@ from agent_comms.execution.turn_context import (
     TurnContext,
 )
 from agent_comms.nominal.field_codec import Argument, FieldCodec
-from agent_comms.pi_payloads import NativeContextData
 from agent_comms.transport.owner_connection import OwnerConnection, socket_path
 
 

@@ -6,6 +6,13 @@ from agent_comms.execution.turn_lease import TurnCompletion, TurnLeaseFence
 from agent_comms.messaging.assignment_notice import AssignmentNotice
 from agent_comms.messaging.human_read_cut import HumanReadCut
 from agent_comms.messaging.message_reads import MessageDeliveryRead, MessageReferencesRead
+from agent_comms.messaging.notification_assignment import (
+    AssignmentSource,
+    NotificationAssignment,
+    NotificationAssignmentRead,
+    NotificationReadMark,
+    NotificationSelection,
+)
 from agent_comms.messaging.notification_contracts import NotificationEvidenceSource, RevisionChanges, RecipientActivityRead
 
 
@@ -39,13 +46,6 @@ from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger
 from agent_comms.messaging.revision_views import AssignmentEvidenceView, HumanReadEvidenceView
 from agent_comms.messaging.routing import Routing
 from agent_comms.nominal.field_codec import MessageId, TaggedRecordMember, TaggedUnion, ThreadLookup
-from agent_comms.notification_assignment import (
-    AssignmentSource,
-    NotificationAssignment,
-    NotificationAssignmentRead,
-    NotificationReadMark,
-    NotificationSelection,
-)
 from agent_comms.registry.thread_reads import CheckoutSelectionRule
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.namespace_reads import NamespaceRead

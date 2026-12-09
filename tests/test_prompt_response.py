@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from agent_comms import agent_events as events
-from agent_comms.agent_events import FollowingInputRefused, InputCleared
+from agent_comms.execution import agent_events as events
+from agent_comms.execution.agent_events import FollowingInputRefused, InputCleared
 from agent_comms.execution.image_input import ImageInput
 from agent_comms.execution.native_session_prepare import NativeSessionPreparation
 from agent_comms.execution.pi_commands import (

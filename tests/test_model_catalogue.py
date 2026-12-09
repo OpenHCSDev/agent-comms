@@ -12,6 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from agent_comms.execution.config_options import MODEL_LISTINGS
 from agent_comms.installer.harness_install import (
     AntigravityHarness,
     CodexHarness,
@@ -20,7 +21,6 @@ from agent_comms.installer.harness_install import (
 )
 import agent_comms
 from agent_comms.comms import wire
-from agent_comms.config_options import MODEL_LISTINGS
 from agent_comms.installer.model_listing import CliModels, ListingModels, UnlistedModels
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout

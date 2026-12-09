@@ -7,7 +7,6 @@ from dataclasses import replace
 
 import pytest
 
-from agent_comms.agent_events import PromptAccepted
 from agent_comms.coordination.durable_turn import DurableTurn
 from agent_comms.coordination.attempt_states import (
     AbortingAttempt,
@@ -37,6 +36,7 @@ from agent_comms.coordination.tables.executions import (
     NoPointedExecution,
     ReplayAssessments,
 )
+from agent_comms.execution.agent_events import PromptAccepted
 from agent_comms.execution.pi_vocabulary import PendingStopReason
 from agent_comms.nominal.field_codec import InputId
 from test_coordination_store import final_evidence, ready, started

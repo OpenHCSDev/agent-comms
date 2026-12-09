@@ -16,8 +16,8 @@ from typing import TYPE_CHECKING
 
 from acp.schema import SessionNotification
 
+from agent_comms.execution.acp_extension import decode_updates
 from agent_comms.nominal.async_types import UnitTask
-from agent_comms.acp_extension import decode_updates
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import Refused
 from agent_comms.execution.acp_questions import AcpQuestionAsker
