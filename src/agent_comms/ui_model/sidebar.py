@@ -10,7 +10,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import NoReturn
+from typing import ClassVar, NoReturn
 
 from agent_comms.messaging.channel_targets import ChannelTarget, PersonalChannelTarget
 from agent_comms.messaging.display_order import ChannelSort, NameChannelSort, ThreadSort
@@ -130,9 +130,15 @@ class ChannelRowModel:
         """The row's first line: the channel's name and the tag channels behind it."""
         return f"{'* ' if self.pinned else ''}{', '.join((self.name, *self.tag_channels))}"
 
-    def summary(self) -> str:
-        """In turn, online, stopped and total (archived included), each behind its symbol."""
-        return (f"⠿{self.working_agents} ⏻{self.active_agents} ⏼{self.stopped_agents}"
+    turn_spinner: ClassVar[str] = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+    """The in-turn count's spinner; it turns only while someone in the channel is in turn."""
+
+    def summary(self, phase: float = 0.0) -> str:
+        """In turn, online, stopped and total (archived included), each behind its symbol;
+        `phase` (0 to 1) is how far the spinner has turned, from the clock its row runs on."""
+        frames = self.turn_spinner
+        spinner = frames[int(phase * len(frames)) % len(frames) if self.active else 0]
+        return (f"{spinner}{self.working_agents} ⏻{self.active_agents} ⏼{self.stopped_agents}"
                 f" 🗃️ {self.registered_agents}")  # the card box draws two cells wide: its digit needs its own
 
     def tooltip(self) -> str:
