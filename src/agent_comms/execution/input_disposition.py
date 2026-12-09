@@ -15,18 +15,7 @@ from agent_comms.coordination.database import CoordinationStore, ReadableStore
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.channel_input_batch import SingleInputBatch
-from agent_comms.execution.input_key import InputKey, InputKeyText, TurnInputKey
-from agent_comms.execution.input_lookup import InputLookup
-from agent_comms.execution.input_origin import (
-    HarnessAttemptOrigin,
-    InputOrigin,
-    UnattributedInputOrigin,
-)
-from agent_comms.execution.native_input_proof import NativeContextProof
-from agent_comms.execution.original_inputs import OriginalInputs
-from agent_comms.execution.reported_turn import ReportedTurnState
-from agent_comms.execution.turn_lease import TurnLeaseFence
-from agent_comms.input_attempt import (
+from agent_comms.execution.input_attempt import (
     UNOBSERVED_DELIVERY_SCOPE,
     GoalInputDecision,
     HistoricalInput,
@@ -38,6 +27,17 @@ from agent_comms.input_attempt import (
     StoredInput,
     UnresolvedInput,
 )
+from agent_comms.execution.input_key import InputKey, InputKeyText, TurnInputKey
+from agent_comms.execution.input_lookup import InputLookup
+from agent_comms.execution.input_origin import (
+    HarnessAttemptOrigin,
+    InputOrigin,
+    UnattributedInputOrigin,
+)
+from agent_comms.execution.native_input_proof import NativeContextProof
+from agent_comms.execution.original_inputs import OriginalInputs
+from agent_comms.execution.reported_turn import ReportedTurnState
+from agent_comms.execution.turn_lease import TurnLeaseFence
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal import field_codec

@@ -22,12 +22,12 @@ from typing import ClassVar, Self, cast, final, get_type_hints
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms.nominal.async_types import UnitFuture, UnitTask
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     GoalSnapshotReply,
     TranscriptDraftUpdate,
     TranscriptSnapshotUpdate,
 )
+from agent_comms.nominal.async_types import UnitFuture, UnitTask
 from agent_comms.coordination.errors import (
     CoordinationReadUnavailable,
     DeferredRead,

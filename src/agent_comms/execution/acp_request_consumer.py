@@ -5,8 +5,9 @@ import re
 from acp.schema import PromptRequest, PromptResponse
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms import acp_extension
-from agent_comms.acp_extension import (
+from agent_comms.execution import acp_extension
+from agent_comms.coordination.errors import Refused
+from agent_comms.execution.acp_extension import (
     ClearQueueRequest,
     CompactRequest,
     SelectedWriteRequest,
@@ -14,7 +15,6 @@ from agent_comms.acp_extension import (
     decode_request,
     encode_request,
 )
-from agent_comms.coordination.errors import Refused
 from agent_comms.nominal.field_codec import AcpSessionId, MalformedRecord
 
 

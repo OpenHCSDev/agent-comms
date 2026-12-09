@@ -7,7 +7,7 @@ from contextlib import aclosing
 from functools import partial
 from pathlib import Path
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.backend import NativeSession
 from agent_comms.execution.native_child import NativeChildState, PiSessionChild
@@ -15,11 +15,11 @@ from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.native_startup import NativeStartup
 from agent_comms.execution.participant_identity import ParticipantIdentity
+from agent_comms.execution.pi_payloads import StateData
 from agent_comms.execution.prompt_state import PreparedSession
 from agent_comms.execution.runtime_observations import AgentInfo
 from agent_comms.execution.session_retention import NativeSessionRetention
 from agent_comms.installer.native_package import VerifiedNativePackage
-from agent_comms.pi_payloads import StateData
 from agent_comms.team.deal_delivery import DealDelivery
 
 

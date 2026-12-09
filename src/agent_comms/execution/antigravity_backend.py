@@ -16,7 +16,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import ClassVar, Protocol, Self
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.cli_bridges.antigravity_rule_gate import AntigravityRuleGate
 from agent_comms.cli_bridges.antigravity_subagents import (
     AntigravityActivityObserver,

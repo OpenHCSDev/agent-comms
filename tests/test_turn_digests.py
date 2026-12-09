@@ -22,7 +22,7 @@ from agent_comms.cli_bridges.runtime_updates import FinishedItem
 from agent_comms.cli_bridges.shared import Binding, Options, Serve, StoredBinding, Watch
 from agent_comms.comms import wire
 from agent_comms.context_segments.wake import SelectedWakeSegment
-from agent_comms.context_store import ContextEntry
+from agent_comms.execution.context_store import ContextEntry
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.native_session_reopen import PiSessionId
 from agent_comms.execution.session_file import RegistrySessionLocation

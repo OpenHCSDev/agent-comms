@@ -6,10 +6,10 @@ from dataclasses import replace
 import pytest
 
 from agent_comms.comms import wire
-from agent_comms.display_order import LastActivityThreadSort, LastUserInputChannelSort
 from agent_comms.messaging.bus import Bus, PublicRecord
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.channels import ActivityView, AnyOfMatch, ParticipantsView, ViewPredicate
+from agent_comms.messaging.display_order import LastActivityThreadSort, LastUserInputChannelSort
 from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.messages import InfoKind, Membership, Message
 from agent_comms.messaging.page_traversal import LiveCursor

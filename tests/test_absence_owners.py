@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.coordination.errors import RecoveryBlocked, StaleFence
 from agent_comms.coordination.tables.attempts import NoPreviousAttempt
 from agent_comms.errors import TodoError

@@ -11,6 +11,7 @@ from agent_comms.execution.native_entries import (
     NativeEntry,
     UnknownEntry,
 )
+from agent_comms.execution.pi_payloads import UserMessage
 from agent_comms.execution.transcript_routes import TranscriptProjection
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.native_session_reopen import PiSessionId
@@ -25,7 +26,6 @@ from agent_comms.nominal.field_codec import (
     MalformedRecord,
     ToolCallId,
 )
-from agent_comms.pi_payloads import UserMessage
 from agent_comms.transcript.transcript_events import (
     AssistantTranscript,
     NoticeTranscript,

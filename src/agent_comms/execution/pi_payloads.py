@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Annotated, ClassVar, Self
 
 from pydantic import JsonValue
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.execution.acp_failure import ExhaustedRetry, RecoveredRetry
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.backend_query import BackendQueryResponse

@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 
 from agent_comms.comms import wire
-from agent_comms.config_options import ConfigOptions
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_process import SpawnedProcess
+from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
 from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.session_file import RegistrySessionLocation

@@ -10,7 +10,6 @@ from pathlib import Path
 
 from pydantic import JsonValue
 
-from agent_comms.acp_extension import CoordinationChangedUpdate
 from agent_comms.cli_bridges.history import OfflineHistory
 from agent_comms.cli_verbs.archive import ArchiveCliCommand
 from agent_comms.cli_verbs.cli_command import PreparedTargetAction, TargetActionCommand
@@ -38,6 +37,7 @@ from agent_comms.comms import Comms
 from agent_comms.coordination.tables.refusals import SendRefusal
 from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
 from agent_comms.errors import SourceOutsideImport
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.execution.imported_session_metadata import ImportedSessionMetadata
 from agent_comms.execution.input_origin import HumanInputOrigin
 from agent_comms.execution.owner_lifecycle import OwnerStartResult

@@ -14,7 +14,6 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, ClassVar, Generic, Self, TypeVar
 
-from agent_comms.acp_extension import InputStartedUpdate, QueueItem, QueueScope
 from agent_comms.comms import Comms
 from agent_comms.context_segments.wake import MessageDelivery
 from agent_comms.coordination.assignment_states import DeferredAssignment, DeliveredAssignment
@@ -25,6 +24,8 @@ from agent_comms.coordination.errors import IdentityConflict, Refused, StaleRevi
 from agent_comms.coordination.session import ReadNativeCoordinationSession
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.acp_extension import InputStartedUpdate, QueueItem, QueueScope
+from agent_comms.execution.input_attempt import InputAttempt, ReservedInput
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.controller import NO_CONTROLLER, Controller
@@ -42,7 +43,6 @@ from agent_comms.execution.turn_input_source import (
     TurnAcceptance,
     TurnInputSource,
 )
-from agent_comms.input_attempt import InputAttempt, ReservedInput
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.messages import Message

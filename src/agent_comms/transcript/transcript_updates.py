@@ -7,9 +7,9 @@ from dataclasses import dataclass
 from functools import partial
 
 
-from agent_comms.acp_extension import TranscriptSnapshotUpdate, TurnChangedUpdate
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.acp_extension import TranscriptSnapshotUpdate, TurnChangedUpdate
 from agent_comms.execution.controller import SessionUpdateSink
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.turn_lease import TurnState

@@ -9,7 +9,7 @@ from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.nominal.async_types import UnitFuture
 from agent_comms.execution.agent_backend import InputStartListener
 from agent_comms.execution.agent_event import AgentEvent

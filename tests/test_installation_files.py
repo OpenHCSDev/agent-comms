@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.context_store import ContextStore
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.context_store import ContextStore
 from agent_comms.registry.threads import ThreadCatalogFile
 from agent_comms.storage.locked_store import (
     DeclaredFile,

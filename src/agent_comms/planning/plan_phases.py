@@ -262,7 +262,7 @@ class BusDeliveryReadersPhase(BusReaderPhase):
         OLD_LOG_READ,
         (
             "src/agent_comms/waking/wake_candidate_index.py",
-            "src/agent_comms/notification_assignment.py",
+            "src/agent_comms/messaging/notification_assignment.py",
             "src/agent_comms/messaging/read_ledger.py",
             "src/agent_comms/execution/cursor_publication.py",
             "src/agent_comms/planning/goal_waits.py",
@@ -743,7 +743,7 @@ class InstallerFileIdentityPhase(RemainingSlopPhase):
 class ContextRequestKeyPhase(RemainingSlopPhase):
     """4.2: context requests are keyed by the incarnation lookup, never the current name."""
 
-    evidence = PatternAbsent(r"\bthread_name\b", ("src/agent_comms/context_store.py",))
+    evidence = PatternAbsent(r"\bthread_name\b", ("src/agent_comms/execution/context_store.py",))
 
 
 class TurnStatePhase(RemainingSlopPhase):

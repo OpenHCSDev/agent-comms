@@ -8,7 +8,6 @@ from functools import partial
 
 from acp.schema import SessionInfoUpdate
 
-from agent_comms.acp_extension import ContextAnnotatedUpdate
 from agent_comms.comms import Comms
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
@@ -17,6 +16,7 @@ from agent_comms.coordination.working_memory_annotations import (
     PreviouslyRequestedAnnotation,
     WorkingMemoryAnnotations,
 )
+from agent_comms.execution.acp_extension import ContextAnnotatedUpdate
 from agent_comms.execution.annotation_disclosure import DisclosureWithheld
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.working_memory_disclosure import DisclosureState

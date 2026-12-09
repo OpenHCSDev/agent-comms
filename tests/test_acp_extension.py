@@ -2,7 +2,7 @@
 
 import pytest
 
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     AvailableQueueProjection,
     ClearQueueRequest,
     CommsRequest,
@@ -20,7 +20,6 @@ from agent_comms.acp_extension import (
     McpClientAcknowledgementUpdate,
     NativeOutputCommittedUpdate,
     NativeRoundCommittedUpdate,
-    NoQueueScope,
     PromptCancelledUpdate,
     QueueChangedUpdate,
     QueueItem,
@@ -40,13 +39,13 @@ from agent_comms.acp_extension import (
     decode_updates,
     encode_request,
 )
-from agent_comms.agent_events import CompactionStart
 from agent_comms.execution.acp_failure import (
     ACPFailure,
     BackendDeliveryFailure,
     InputFailedUpdate,
     RequestFailedUpdate,
 )
+from agent_comms.execution.agent_events import CompactionStart
 from agent_comms.execution.pi_native_backend import PiNativeBackend
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.context_reading import UnmeasuredContext

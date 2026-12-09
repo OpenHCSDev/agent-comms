@@ -10,12 +10,12 @@ import pytest
 from acp import RequestError
 from acp.schema import ImageContentBlock, PromptResponse, TextContentBlock
 
-from agent_comms.acp_extension import (
+from agent_comms.comms import wire
+from agent_comms.execution.acp_extension import (
     CompactionCommittedUpdate,
     CompactRequest,
     encode_request,
 )
-from agent_comms.comms import wire
 from agent_comms.execution.agent_backend import PlacedCompaction
 from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.session_updates import encode_updates

@@ -13,18 +13,18 @@ from typing import get_type_hints
 import pytest
 
 from agent_comms.context_segments.native_messages import TranscriptSegment
-from agent_comms.context_store import (
+from agent_comms.execution.context_prior import UNREAD_CONTEXT, ContextStoreIdentity
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.context_store import (
     CapturedContext,
     ContextEntry,
     ContextManifestReference,
-    RelationViolationError,
     ContextRequest,
     ContextSegmentVersion,
     ContextStore,
     ContextStoreInfo,
+    RelationViolationError,
 )
-from agent_comms.execution.context_prior import UNREAD_CONTEXT, ContextStoreIdentity
-from agent_comms.errors import RelationViolationError
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
 from agent_comms.execution.native_turn_context import (
     NativeContextManifestData,

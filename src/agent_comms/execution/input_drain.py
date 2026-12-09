@@ -12,8 +12,7 @@ from typing import ClassVar, cast
 
 from acp.schema import PromptResponse
 
-from agent_comms.nominal.async_types import UnitFuture, UnitTask
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     InputDeliveryChangedUpdate,
     LiveQueueScope,
     NoQueueScope,
@@ -21,8 +20,14 @@ from agent_comms.acp_extension import (
     QueueChangedUpdate,
     QueueScope,
 )
+from agent_comms.execution.config_options import ConfigOptions
+from agent_comms.execution.input_attempt import (
+    UNOBSERVED_DELIVERY_SCOPE,
+    InputDeliveryScope,
+    OwnerQueueInputDeliveryScope,
+)
+from agent_comms.nominal.async_types import UnitFuture, UnitTask
 from agent_comms.comms import Comms
-from agent_comms.config_options import ConfigOptions
 from agent_comms.coordination.cohort import next_sealed_assignment
 from agent_comms.coordination.cohort_schema import AcceptanceFrontier
 from agent_comms.coordination.coordinator import Coordination
@@ -85,11 +90,6 @@ from agent_comms.execution.turn_input_source import (
 )
 from agent_comms.execution.turn_outcome import TurnOutcome
 from agent_comms.execution.turn_terminal import OwnerStop
-from agent_comms.input_attempt import (
-    UNOBSERVED_DELIVERY_SCOPE,
-    InputDeliveryScope,
-    OwnerQueueInputDeliveryScope,
-)
 from agent_comms.messaging.agent_inbox import TakenInputStart
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.messages import Message

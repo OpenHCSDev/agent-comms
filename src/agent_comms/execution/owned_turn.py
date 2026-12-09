@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from agent_comms.execution.channel_input_batch import InputBatch
 from agent_comms.execution.following_inputs import OwnerFollowingInputs
+from agent_comms.execution.input_attempt import ReservedInput
 from agent_comms.execution.owned_turn_runner import OwnedTurnRunner
 from agent_comms.execution.context_provenance import TurnProvenance
 from agent_comms.execution.turn_context import (
@@ -27,7 +28,7 @@ from dataclasses import (
 from functools import partial
 from typing import TYPE_CHECKING, NoReturn
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import CoordinationError, Refused
@@ -64,7 +65,6 @@ from agent_comms.execution.turn_phase import CancellingPhase, PromptAcceptancePh
 from agent_comms.execution.turn_progress import TurnProgress
 from agent_comms.execution.turn_progress_reads import ProgressGoalAccount, ProgressTurn
 from agent_comms.execution.turn_terminal import EndedWithoutResult, TurnTerminal
-from agent_comms.input_attempt import ReservedInput
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.routing import (
     MessageRoute,

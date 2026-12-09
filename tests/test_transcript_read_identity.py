@@ -6,8 +6,8 @@ from contextlib import closing
 
 import pytest
 
-from agent_comms.acp_extension import TranscriptSnapshotUpdate
 from agent_comms.coordination.errors import StaleRevision
+from agent_comms.execution.acp_extension import TranscriptSnapshotUpdate
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.transcript_routes import NoDisplayText
 from agent_comms.projects.checkouts import Checkout

@@ -9,7 +9,6 @@ from typing import Annotated, ClassVar
 
 from pydantic import JsonValue
 
-from agent_comms.acp_extension import CoordinationChangedUpdate
 from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
 from agent_comms.cli_verbs.cli_command import (
     PreparedTargetAction,
@@ -17,14 +16,14 @@ from agent_comms.cli_verbs.cli_command import (
     TargetEdit,
 )
 from agent_comms.cli_verbs.cli_result import TargetEditResult
-from agent_comms.context_store import (
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate
+from agent_comms.execution.context_store import (
     LATEST_CONTEXT,
     CapturedContext,
     ContextManifestCursor,
     ContextManifestPage,
     ContextManifestReference,
 )
-from agent_comms.display_order import ChannelSort, ThreadSort
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.questions import Answer
 from agent_comms.execution.input_origin import HumanInputOrigin
@@ -40,6 +39,7 @@ from agent_comms.messaging.channel_targets import (
     NoChannel,
 )
 from agent_comms.messaging.channels import Channel
+from agent_comms.messaging.display_order import ChannelSort, ThreadSort
 from agent_comms.messaging.display_references import ReferenceNames
 from agent_comms.messaging.exporting import (
     WireExportFormat,

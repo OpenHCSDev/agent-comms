@@ -8,16 +8,16 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Self
 
-from agent_comms.acp_extension import (
-    CursorObservation,
-    EmptyCursorObservation,
-    VerifiedCursorObservation,
-)
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import IdentityConflict, StaleFence
 from agent_comms.coordination.session import NativeCapture
 from agent_comms.coordination.tables.participants import OwnerGenerations
+from agent_comms.execution.acp_extension import (
+    CursorObservation,
+    EmptyCursorObservation,
+    VerifiedCursorObservation,
+)
 from agent_comms.execution.historical_native_inputs import HistoricalNativeInput
 from agent_comms.execution.native_entries import NativeEvidenceScope
 from agent_comms.execution.native_input_owner import ParticipantOwner, RegistryOwner

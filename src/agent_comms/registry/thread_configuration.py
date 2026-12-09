@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from agent_comms.acp_extension import CoordinationChangedUpdate
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.registration import Registration

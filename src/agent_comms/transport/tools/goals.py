@@ -12,6 +12,7 @@ from typing import Annotated, ClassVar
 from pydantic import JsonValue
 
 from agent_comms.execution.input_key import InputKeyText
+from agent_comms.execution.pi_payloads import PublishedGoalToolDetails
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     GoalId,
@@ -23,7 +24,6 @@ from agent_comms.nominal.field_codec import (
     projected,
 )
 from agent_comms.nominal.lifecycle_capability import Active
-from agent_comms.pi_payloads import PublishedGoalToolDetails
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
     ClearGoalAction,

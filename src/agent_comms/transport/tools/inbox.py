@@ -16,7 +16,7 @@ from agent_comms.cli_bridges.harness_delivery_states import (
     ReadReceiptChoice,
 )
 from agent_comms.cli_bridges.history import RemoteWatchHistory
-from agent_comms.input_attempt import UnresolvedInputReference
+from agent_comms.execution.input_attempt import UnresolvedInputReference
 from agent_comms.messaging.agent_inbox import InboxWait, NoWait, TakenInputPosition, TakenInputStart
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.channels import AnyChannel

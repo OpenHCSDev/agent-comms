@@ -8,13 +8,13 @@ from functools import partial
 from acp.schema import PromptResponse
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms import agent_events as events
-from agent_comms.acp_extension import (
+from agent_comms.execution import agent_events as events
+from agent_comms.coordination.work import CoordinationWork
+from agent_comms.coordination.errors import Refused
+from agent_comms.execution.acp_extension import (
     CompactionCommittedUpdate,
     TranscriptChangedUpdate,
 )
-from agent_comms.coordination.work import CoordinationWork
-from agent_comms.coordination.errors import Refused
 from agent_comms.execution.agent_backend import (
     CompactionOutcome,
     FailedCompaction,

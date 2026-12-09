@@ -12,11 +12,11 @@ from typing import Annotated
 
 from pydantic import JsonValue
 
-from agent_comms.agent_events import Error
 from agent_comms.execution.agent_backend import (
     CompactionOutcome,
     ServedAgentBackend,
 )
+from agent_comms.execution.agent_events import Error
 from agent_comms.execution.backend_declarations import (
     DurableDatabaseDeclaration,
     PiDurableBackendDeclaration,
@@ -28,12 +28,12 @@ from agent_comms.execution.native_records import StoredRecord
 from agent_comms.execution.native_session_files import NativeModelConfiguration, SessionFiles
 from agent_comms.execution.pi_commands import Compact, ExactResponse, PiCommand, SetModel
 from agent_comms.execution.pi_events import AutoRetryEnd, DurablePiEvent, RetryEnd
+from agent_comms.execution.pi_payloads import PiResponseData
 from agent_comms.execution.pi_vocabulary import ThinkingLevelField
 from agent_comms.execution.pi_wire import PiOmitted
 from agent_comms.execution.native_transcript import ServedNativeTranscriptLocation
 from agent_comms.execution.transcript_sources import TranscriptSource
 from agent_comms.nominal import field_codec
-from agent_comms.pi_payloads import PiResponseData
 from agent_comms.storage.locked_store import SQLiteFile
 from agent_comms.transcript.external_transcript_rows import ExternalCut
 

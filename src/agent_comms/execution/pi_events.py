@@ -9,8 +9,25 @@ from typing import TYPE_CHECKING, Annotated, ClassVar
 
 from pydantic import JsonValue
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.execution.agent_backend import ConvertedEvent, UnconvertedEvent
+from agent_comms.execution.pi_payloads import (
+    AbsentMessage,
+    CompactionData,
+    MissingData,
+    MissingToolResult,
+    NoDelta,
+    PiDelta,
+    PiMessage,
+    PiResponseData,
+    PiToolResult,
+    ProviderRetryOutcome,
+    ReportedCompaction,
+    ReportedFlag,
+    SnapshotAttestation,
+    StreamedMessage,
+    UnreportedUsage,
+)
 from agent_comms.execution.questions import (
     ChoiceRequest,
     FormQuestion,
@@ -70,23 +87,6 @@ from agent_comms.nominal.field_codec import (
     WireNullDefault,
     WireOmitDefault,
     boundary_decoder,
-)
-from agent_comms.pi_payloads import (
-    AbsentMessage,
-    CompactionData,
-    MissingData,
-    MissingToolResult,
-    NoDelta,
-    PiDelta,
-    PiMessage,
-    PiResponseData,
-    PiToolResult,
-    ProviderRetryOutcome,
-    ReportedCompaction,
-    ReportedFlag,
-    SnapshotAttestation,
-    StreamedMessage,
-    UnreportedUsage,
 )
 from agent_comms.transport.tool_declaration import ToolDeclaration
 

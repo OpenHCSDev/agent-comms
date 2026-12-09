@@ -19,13 +19,13 @@ from acp.exceptions import RequestError
 from acp.schema import PromptResponse, SetSessionConfigOptionResponse
 from pydantic import BaseModel, JsonValue
 
-from agent_comms.acp_extension import GoalSnapshotReply, UpdateMetadata
 from agent_comms.comms import Comms
 from agent_comms.coordination.annotation_correction import CorrectsAnnotation
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import Refused
 from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.acp_extension import GoalSnapshotReply, UpdateMetadata
 from agent_comms.execution.acp_request_consumer import AcpRequestConsumer
 from agent_comms.execution.agent_event_updates import AcpEventConsumer
 from agent_comms.execution.controller import NO_CONTROLLER
@@ -36,10 +36,10 @@ from agent_comms.execution.owner_protocol import (
     OwnerFailure,
     OwnerReady,
 )
+from agent_comms.execution.pi_payloads import NativeContextData
 from agent_comms.execution.turn_context import ContextManifest, ContextSourceText
 from agent_comms.messaging.owner_scoped_read import OwnerReadRuntimeRequest, OwnerScopedRead
 from agent_comms.nominal.field_codec import FieldCodec, WireValue
-from agent_comms.pi_payloads import NativeContextData
 from agent_comms.planning.goal_actions import (
     EditGoalAction,
     GoalAction,

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-import agent_comms.agent_events as events
+import agent_comms.execution.agent_events as events
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import ReadableStore
 from agent_comms.coordination.errors import StaleFence

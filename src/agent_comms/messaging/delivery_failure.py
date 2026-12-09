@@ -2,8 +2,8 @@
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms.acp_extension import BackendDeliveryFailure, ClaimBlockedFailure
 from agent_comms.errors import HumanClaimBlockedError
+from agent_comms.execution.acp_extension import BackendDeliveryFailure, ClaimBlockedFailure
 
 
 class FailureDecoder(MroDispatch):

@@ -19,7 +19,7 @@ from agent_comms.nominal.field_codec import (
 )
 
 if TYPE_CHECKING:
-    from agent_comms.acp_extension import InputStartedUpdate
+    from agent_comms.execution.acp_extension import InputStartedUpdate
 
 
 class InputKey(DeclaredFamily):

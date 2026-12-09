@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from agent_comms.execution.config_options import ServiceTierConfigOption
 from agent_comms.registry.threads import ShellAuthority
 from agent_comms.cli_verbs.archive import ArchiveCliCommand
 from agent_comms.cli_verbs.cli_command import (
@@ -25,7 +26,6 @@ from agent_comms.cli_verbs.new import NewThreadCliCommand
 from agent_comms.cli_verbs.queue_restart import QueueRestartCliCommand
 from agent_comms.cli_verbs.restart import RestartCliCommand
 from agent_comms.cli_verbs.stop import StopCliCommand
-from agent_comms.config_options import ServiceTierConfigOption
 from agent_comms.execution.pi_vocabulary import ServiceTier
 from agent_comms.messaging.channel_targets import (
     CommandTarget,

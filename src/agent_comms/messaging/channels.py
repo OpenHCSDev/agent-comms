@@ -10,7 +10,6 @@ from dataclasses import dataclass, field
 from typing import Annotated, ClassVar
 
 from agent_comms.cli_verbs.cli_result import CliResult
-from agent_comms.display_order import ChannelSort, CreatedThreadSort, ThreadSort
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.activity_clocks import ChannelActivity
 from agent_comms.messaging.channel_sources import (
@@ -19,6 +18,7 @@ from agent_comms.messaging.channel_sources import (
     ChannelScopeFactory,
 )
 from agent_comms.messaging.channel_targets import ChannelTarget, PersonalChannelTarget, Tag
+from agent_comms.messaging.display_order import ChannelSort, CreatedThreadSort, ThreadSort
 from agent_comms.messaging.display_sources import ChannelSortView, SortedChannel, StoredThreadOrder
 from agent_comms.messaging.membership_transition import MembershipTransition
 from agent_comms.messaging.projection_source import ProjectionSource

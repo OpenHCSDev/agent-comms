@@ -11,7 +11,7 @@ from typing import ClassVar
 
 from pydantic import ConfigDict, Field, JsonValue
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.cli_bridges.wire_models import DeclaredWireFamily
 from agent_comms.execution.agent_backend import ConvertedEvent, UnconvertedEvent
 from agent_comms.execution.agent_event import AgentEvent

@@ -6,7 +6,6 @@ from dataclasses import replace
 import pytest
 
 from agent_comms.cli_bridges.runtime_updates import ThreadOutput
-from agent_comms.display_order import LastActivityThreadSort
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.pi_events import ToolExecutionStart
 from agent_comms.execution.provider_records import (
@@ -20,6 +19,7 @@ from agent_comms.execution.turn_phase import (
     ModelWaitPhase,
     ToolRunningPhase,
 )
+from agent_comms.messaging.display_order import LastActivityThreadSort
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     ToolCallId,

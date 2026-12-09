@@ -11,7 +11,7 @@ from dataclasses import fields
 
 import pytest
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.comms import Comms, wire
 from agent_comms.execution.acp_failure import NativeTurnError
 from agent_comms.execution.child_outcome import ChildOutcome

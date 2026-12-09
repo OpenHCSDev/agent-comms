@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from agent_comms.coordination.service_passes import ServiceFailureStore
+from agent_comms.messaging.display_order import ChannelSort, NameChannelSort
 from agent_comms.messaging.display_sources import ChannelSortView
+from agent_comms.messaging.notification_assignment import NotificationAssignment
 from agent_comms.messaging.notification_contracts import RevisionChanges
 
 from abc import ABC, abstractmethod
@@ -15,7 +17,6 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
 from agent_comms.coordination.errors import DMPaintedBoundChanged
-from agent_comms.display_order import ChannelSort, NameChannelSort
 from agent_comms.execution.external_transcript_file import ExternalTranscriptFile
 from agent_comms.messaging.activity_clocks import ChannelActivity
 from agent_comms.messaging.bus import BusSnapshot, DisplayUnread
@@ -64,7 +65,6 @@ from agent_comms.nominal.field_codec import (
     WireExclude,
     WireInline,
 )
-from agent_comms.notification_assignment import NotificationAssignment
 from agent_comms.planning.goal_execution_snapshot import GoalExecutionSnapshot
 from agent_comms.planning.goal_snapshots import GoalSnapshots
 from agent_comms.planning.todo_store_file import TodoStoreFile

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.acp_extension import decode_updates
+from agent_comms.execution.acp_extension import decode_updates
 from agent_comms.execution.acp_failure import (
     NativeTurnError,
     ProviderQuotaFailure,
@@ -14,8 +14,8 @@ from agent_comms.execution.acp_failure import (
 )
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
 from agent_comms.execution.pi_native_backend import PiNativeBackend
+from agent_comms.execution.pi_payloads import NativeMessageFailureSource
 from agent_comms.execution.turn_input_source import NoTurnAcceptance
-from agent_comms.pi_payloads import NativeMessageFailureSource
 from agent_comms.transport.acp_update_sink import AcpUpdateSink
 from delivery_owner_fixture import canonical_agent
 

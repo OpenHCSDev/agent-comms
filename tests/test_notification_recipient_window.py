@@ -18,6 +18,12 @@ from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.human_read_cut import HumanReadCut
 from agent_comms.messaging.message_notification import MessageNotification
+from agent_comms.messaging.notification_assignment import (
+    AssignmentSource,
+    NotificationAssignment,
+    NotificationAssignmentBatch,
+    NotificationSelection,
+)
 from agent_comms.messaging.notification_evidence import (
     AfterRecipient,
     AllOutcomes,
@@ -27,12 +33,6 @@ from agent_comms.messaging.notification_evidence import (
 from agent_comms.messaging.notification_progress import AnsweredResponse
 from agent_comms.messaging.notification_reads import LiveNotificationRead
 from agent_comms.messaging.read_ledger import ReadLedger
-from agent_comms.notification_assignment import (
-    AssignmentSource,
-    NotificationAssignment,
-    NotificationAssignmentBatch,
-    NotificationSelection,
-)
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.ui_model.observation import ReadNotifications

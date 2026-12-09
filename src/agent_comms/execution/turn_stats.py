@@ -12,7 +12,7 @@ from collections.abc import (
 )
 from dataclasses import dataclass
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.execution.pending_requests import PendingRequest
 from agent_comms.execution.pi_commands import GetSessionStats, GetState
 from agent_comms.execution.turn_failure import BackendFailed

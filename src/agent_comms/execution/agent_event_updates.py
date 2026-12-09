@@ -18,8 +18,9 @@ from acp.schema import (
 )
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms import agent_events as events
-from agent_comms.acp_extension import (
+from agent_comms.execution import agent_events as events
+from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.acp_extension import (
     CompactionChangedUpdate,
     GoalChangedUpdate,
     McpClientAcknowledgementUpdate,
@@ -28,8 +29,7 @@ from agent_comms.acp_extension import (
     PromptCancelledUpdate,
     TextNoticeUpdate,
 )
-from agent_comms.acp_tool_action import AcpToolAction
-from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.acp_tool_action import AcpToolAction
 from agent_comms.execution.context_reading import ContextUsage, UnsizedContext
 from agent_comms.execution.controller import SessionUpdateSink
 from agent_comms.execution.native_output import NativeRecordLocation

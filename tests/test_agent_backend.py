@@ -277,7 +277,7 @@ def test_cli_registry_reads_do_not_load_the_pi_runtime(tmp_path):
             "    'agent_comms.execution.pi_native_backend',\n"
             "    'agent_comms.execution.antigravity_backend',\n"
             "    'agent_comms.execution.pi_durable_backend',\n"
-            "    'agent_comms.pi_payloads',\n"
+            "    'agent_comms.execution.pi_payloads',\n"
             "    'agent_comms.execution.pi_events',\n"
             "    'agent_comms.execution.pi_commands',\n"
             "    'agent_comms.execution.native_entries',\n"

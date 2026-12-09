@@ -5,12 +5,12 @@ from collections import defaultdict
 from types import SimpleNamespace
 
 from agent_comms.execution.native_entries import NativeEntry
+from agent_comms.execution.pi_payloads import PiMessage
 from agent_comms.execution.selected.triage import (
     FullSelectedTriage,
     SelectedTriage,
 )
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.pi_payloads import PiMessage
 from agent_comms.team.tool_watch import emit, follow
 from agent_comms.transport.native_tools import NativeToolDeclaration
 

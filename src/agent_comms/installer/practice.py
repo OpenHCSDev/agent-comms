@@ -9,11 +9,11 @@ from dataclasses import dataclass, field
 from math import ceil
 from pathlib import Path
 
-from agent_comms.context_store import ContextManifestReference, ContextStore
 from agent_comms.coordination.database import CoordinationStore, ReadableStore
 from agent_comms.coordination.participant_store import ParticipantRows, ParticipantStore
 from agent_comms.coordination.tables.annotations import ContextSpanRows
 from agent_comms.coordination.tables.participants import Participants
+from agent_comms.execution.context_store import ContextManifestReference, ContextStore
 from agent_comms.execution.input_disposition import (
     InputDispositions,
     InputDocument,

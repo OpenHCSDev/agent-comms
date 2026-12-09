@@ -67,6 +67,10 @@ from agent_comms.messaging.message_notification import (
     NotificationWindow,
 )
 from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.notification_assignment import (
+    NotificationAssignmentRead,
+    NotificationSelection,
+)
 from agent_comms.messaging.notification_evidence import OwnerOutcomes
 from agent_comms.messaging.notification_source import NotificationSource
 from agent_comms.messaging.page_traversal import HistorySourceKey
@@ -83,7 +87,6 @@ from agent_comms.nominal.field_codec import (
     WireOmitDefault,
     projected,
 )
-from agent_comms.notification_assignment import NotificationAssignmentRead, NotificationSelection
 from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot

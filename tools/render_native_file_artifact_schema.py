@@ -4,8 +4,8 @@ import sys
 from pathlib import Path
 
 from agent_comms.execution.native_file_artifact import Utf8FileWriteArtifact
+from agent_comms.execution.pi_payloads import FileMutationToolDetails, NativeToolDetails
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.pi_payloads import FileMutationToolDetails, NativeToolDetails
 
 
 def main():

@@ -36,6 +36,7 @@ from agent_comms.execution.native_session_reopen import (
     NativeSessionIdentity,
     PiSessionId,
 )
+from agent_comms.execution.pi_payloads import PiMessage
 from agent_comms.execution.pi_vocabulary import PendingStopReason, ThinkingLevel
 from agent_comms.execution.pi_wire import (
     EvidenceBearingPiPayload,
@@ -71,7 +72,6 @@ from agent_comms.nominal.field_codec import (
     WireName,
     WireOmitDefault,
 )
-from agent_comms.pi_payloads import PiMessage
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.storage.locked_store import DurableFile
 from agent_comms.storage.recorded_time import GeneratedTimestamp

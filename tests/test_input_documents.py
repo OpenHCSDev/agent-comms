@@ -9,6 +9,16 @@ import pytest
 
 from agent_comms.comms import wire
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.input_attempt import (
+    BoundUnknownInput,
+    GoalInputDecision,
+    MissingInput,
+    NotSentInput,
+    ReservedInput,
+    StartedInput,
+    StoredInput,
+    UnresolvedInput,
+)
 from agent_comms.execution.input_disposition import InputDispositions, InputDocument
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_key import (
@@ -21,16 +31,6 @@ from agent_comms.execution.input_key import (
     TurnInputKey,
 )
 from agent_comms.execution.reported_turn import ReportedTurn
-from agent_comms.input_attempt import (
-    BoundUnknownInput,
-    GoalInputDecision,
-    MissingInput,
-    NotSentInput,
-    ReservedInput,
-    StartedInput,
-    StoredInput,
-    UnresolvedInput,
-)
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, InputId, TurnId
 from agent_comms.nominal.lifecycle_capability import Unresolved
 from agent_comms.nominal.text_digest import TextDigest

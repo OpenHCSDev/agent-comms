@@ -16,6 +16,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Generic, TypeVar
 
+from agent_comms.execution.pi_payloads import AssistantMessage
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.errors import RelationViolationError
@@ -24,7 +25,6 @@ from agent_comms.execution.pi_events import ToolExecutionEnd, ToolExecutionStart
 from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
 from agent_comms.nominal.field_codec import FieldCodec, InputId, MalformedRecord, Token256Text
 from agent_comms.nominal.lifecycle_capability import Complete
-from agent_comms.pi_payloads import AssistantMessage
 from agent_comms.storage.private_path import PrivateDirectoryRole, PrivateSocketRole
 from agent_comms.team.pi_rule_gate import PiRuleGate
 from agent_comms.transport.native_tool_call import (

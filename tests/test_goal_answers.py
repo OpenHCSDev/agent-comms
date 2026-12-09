@@ -9,7 +9,7 @@ from functools import partial
 
 import pytest
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.coordination.errors import Refused
 from agent_comms.errors import UnresolvedAttemptError
 from agent_comms.execution.process_identity import ProcessIdentity

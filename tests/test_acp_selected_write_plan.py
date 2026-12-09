@@ -13,17 +13,17 @@ from pathlib import Path
 import pytest
 
 from agent_comms.execution.acp import CommsAgent
-from agent_comms.acp_extension import (
-    SelectedWriteAcceptedUpdate,
-    SelectedWriteRequest,
-    decode_updates,
-    encode_request,
-)
 from agent_comms.comms import wire
 from agent_comms.coordination.assignment_states import TriagePendingAssignment
 from agent_comms.coordination.cohort import sealed_cohort_assignments
 from agent_comms.coordination.cohort_foreground import AcceptsDeliveries
 from agent_comms.coordination.coordinator import Coordination
+from agent_comms.execution.acp_extension import (
+    SelectedWriteAcceptedUpdate,
+    SelectedWriteRequest,
+    decode_updates,
+    encode_request,
+)
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput

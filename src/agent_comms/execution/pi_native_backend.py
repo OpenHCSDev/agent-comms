@@ -17,9 +17,8 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar, Self
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.comms import Comms
-from agent_comms.config_options import ConfigOptions
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution import backend
 from agent_comms.execution.agent_backend import (
@@ -36,6 +35,7 @@ from agent_comms.execution.backend_declarations import (
     PiNativeBackendDeclaration,
     PiSessionFileDeclaration,
 )
+from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.execution.fresh_private_session import create_fresh_private_session
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import NativeArguments
@@ -52,6 +52,7 @@ from agent_comms.execution.owned_turn import TurnDelivery
 from agent_comms.execution.persistent_pi_session import (
     PersistentPiSession as PersistentPiSession,
 )
+from agent_comms.execution.pi_payloads import PiResponseData, StateData
 from agent_comms.execution.runtime_observations import AgentInfo
 from agent_comms.execution.native_transcript import (
     NativeTranscript,
@@ -70,7 +71,6 @@ from agent_comms.execution.turn_inbox import InputContent
 from agent_comms.execution.turn_runner import TurnRunner
 from agent_comms.installer.active_route import resolve_comms_route
 from agent_comms.nominal.field_codec import AcpSessionId
-from agent_comms.pi_payloads import PiResponseData, StateData
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.registry.threads import Thread
 from agent_comms.team.pi_rule_gate import PiRedeal, PiRuleGate, PiThreadGate

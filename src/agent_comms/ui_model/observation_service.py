@@ -31,6 +31,7 @@ from agent_comms.execution.launch_root import started
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.messaging.history_views import SidebarCut
 from agent_comms.messaging.message_notification import NotificationPass, NotificationWindow
+from agent_comms.messaging.notification_assignment import NotificationAssignment
 from agent_comms.messaging.notification_read import (
     NotificationsRead,
     StaleNotificationsRead,
@@ -50,7 +51,6 @@ from agent_comms.messaging.revision_views import (
 from agent_comms.messaging.watched import FileSource
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import MessageId
-from agent_comms.notification_assignment import NotificationAssignment
 from agent_comms.planning.goal_presentation import GoalExecutionControls
 from agent_comms.planning.goal_waits import GoalWaits
 from agent_comms.presentation import (

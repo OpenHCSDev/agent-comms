@@ -18,6 +18,7 @@ from agent_comms.execution.native_turn_context import (
     SentSegment,
 )
 from agent_comms.execution.pi_commands import AgentCommsInspectContextSegment
+from agent_comms.execution.pi_payloads import NativeContextData
 from agent_comms.execution.runtime import RuntimeConnection
 from agent_comms.execution.session_file import NoSessionFile
 from agent_comms.execution.context_provenance import (
@@ -43,7 +44,6 @@ from agent_comms.execution.turn_context import (
 )
 from agent_comms.execution.turn_item import PiRequestKey
 from agent_comms.nominal.field_codec import FieldCodec, TurnId
-from agent_comms.pi_payloads import NativeContextData
 from agent_comms.registry.thread_identity import (
     RecordedThreadIncarnation,
     ReportedTools,

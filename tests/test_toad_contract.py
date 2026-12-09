@@ -5,14 +5,14 @@ import pytest
 from acp.schema import NewSessionResponse
 
 from agent_comms.execution.acp import CommsAgent
-from agent_comms.acp_extension import CoordinationChangedUpdate, decode_updates
-from agent_comms.agent_events import Chunk
 from agent_comms.comms import wire
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate, decode_updates
 from agent_comms.execution.agent_event_updates import (
     AcpEventConsumer,
     Routed,
     RoutedTurnEventConsumer,
 )
+from agent_comms.execution.agent_events import Chunk
 from agent_comms.execution.native_arguments import GivenBinary
 from agent_comms.execution.text_route_update import TextRouteUpdate
 from agent_comms.messaging.routing import MessageRoute

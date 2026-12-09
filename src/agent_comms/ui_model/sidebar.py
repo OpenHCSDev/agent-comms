@@ -12,8 +12,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import NoReturn
 
-from agent_comms.display_order import ChannelSort, NameChannelSort, ThreadSort
 from agent_comms.messaging.channel_targets import ChannelTarget, PersonalChannelTarget
+from agent_comms.messaging.display_order import ChannelSort, NameChannelSort, ThreadSort
 from agent_comms.messaging.display_references import (
     ChannelReference,
     ChannelReferenceReader,

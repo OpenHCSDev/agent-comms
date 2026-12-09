@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import agent_comms.agent_events as ae
+import agent_comms.execution.agent_events as ae
 import agent_comms.execution.backend as backend
 from agent_comms.execution.native_attestation import AttestationError, PendingAttestation
 from agent_comms.execution.pi_rpc import PiRpcChannel

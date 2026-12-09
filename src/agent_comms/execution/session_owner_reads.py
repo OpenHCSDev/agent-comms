@@ -4,8 +4,8 @@ import asyncio
 from abc import abstractmethod
 from contextlib import AbstractAsyncContextManager
 
+from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.nominal.async_types import UnitFuture
-from agent_comms.config_options import ConfigOptions
 from agent_comms.execution.session_reads import OwnedObservation, SessionIdentity
 from agent_comms.execution.session_tasks import TurnTask
 from agent_comms.registry.thread_identity import OwnerIdentity

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Annotated, ClassVar
 
 from pydantic import JsonValue
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.execution.backend_query import BackendQuery
 from agent_comms.execution.child_process import BoundedRun
 from agent_comms.execution.failure_source import UnrecordedFailureSource
@@ -22,6 +22,20 @@ from agent_comms.execution.native_entries import NativeEvidenceScope
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_proof import NativeContextProof, NativeInputCommit
 from agent_comms.execution.native_pi import NativePiRpcLaunch
+from agent_comms.execution.pi_payloads import (
+    CompactionData,
+    EmptyData,
+    ModelsData,
+    NativeContextData,
+    PiResponseData,
+    QueueClearedData,
+    SessionStatsData,
+    SessionSwitchData,
+    StateData,
+    SteeringInterruptData,
+    ThinkingLevelsData,
+    UnknownData,
+)
 from agent_comms.execution.session_revision import SessionRevision
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.pi_wire import PiOmitted, PiRequestId, RequestId
@@ -40,20 +54,6 @@ from agent_comms.nominal.field_codec import (
     WireName,
     WireOmitDefault,
     WireTransient,
-)
-from agent_comms.pi_payloads import (
-    CompactionData,
-    EmptyData,
-    ModelsData,
-    NativeContextData,
-    PiResponseData,
-    QueueClearedData,
-    SteeringInterruptData,
-    SessionStatsData,
-    SessionSwitchData,
-    StateData,
-    ThinkingLevelsData,
-    UnknownData,
 )
 from agent_comms.transport.native_tool_mode import OwnerToolConnection
 

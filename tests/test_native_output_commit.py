@@ -4,12 +4,12 @@ from dataclasses import replace
 
 import pytest
 
-from agent_comms.acp_extension import (
+from agent_comms.coordination.errors import TranscriptChanged
+from agent_comms.execution.acp_extension import (
     NativeOutputCommittedUpdate,
     NativeRoundCommittedUpdate,
 )
-from agent_comms.agent_events import NativeRoundCommitted
-from agent_comms.coordination.errors import TranscriptChanged
+from agent_comms.execution.agent_events import NativeRoundCommitted
 from agent_comms.execution.native_output import AssistantOutput, ToolOutput
 from agent_comms.execution.pi_events import NativeOutputCommitted, PiEvent
 from agent_comms.execution.session_file import RegistrySessionLocation

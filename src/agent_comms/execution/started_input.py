@@ -11,10 +11,10 @@ from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.nominal.lifecycle_capability import Unresolved
 
 if TYPE_CHECKING:
-    from agent_comms.acp_extension import InputStartedUpdate, QueueScope
+    from agent_comms.execution.acp_extension import InputStartedUpdate, QueueScope
+    from agent_comms.execution.input_attempt import StartedInput as StartedRow
     from agent_comms.execution.input_drain import InputDrain
     from agent_comms.execution.turn_input_source import TurnInputSource
-    from agent_comms.input_attempt import StartedInput as StartedRow
 
 
 class StartedInput:

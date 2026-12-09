@@ -15,9 +15,9 @@ from acp.schema import (
     SetSessionConfigOptionResponse,
 )
 
+from agent_comms.execution.config_options import ConfigOptions, ConfigurationChanges
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.comms import Comms
-from agent_comms.config_options import ConfigOptions, ConfigurationChanges
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import IdentityConflict, Refused
 from agent_comms.execution.agent_backend import ThreadSettingApplier

@@ -16,12 +16,12 @@ from typing import TYPE_CHECKING
 
 from acp.schema import SessionInfoUpdate
 
-from agent_comms.nominal.async_types import UnitTask
-from agent_comms.acp_extension import (
+from agent_comms.execution.acp_extension import (
     CursorAdvancedUpdate,
     CursorEnvelope,
     UnavailableCursorObservation,
 )
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.comms import Comms
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore

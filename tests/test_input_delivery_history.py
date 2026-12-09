@@ -7,25 +7,25 @@ from pathlib import Path
 import pytest
 from acp.schema import TextContentBlock
 
-from agent_comms.acp_extension import (
+from agent_comms.comms import Comms, wire
+from agent_comms.coordination.errors import ReloadRequired, StaleFence
+from agent_comms.errors import RelationViolationError
+from agent_comms.execution.acp_extension import (
     GoalSnapshotReply,
     QueuePromptRequest,
     TurnChangedUpdate,
     UpdateMetadata,
     encode_request,
 )
-from agent_comms.comms import Comms, wire
-from agent_comms.coordination.errors import ReloadRequired, StaleFence
-from agent_comms.errors import RelationViolationError
-from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
-from agent_comms.execution.input_key import AcpInputKey, BusInputKey
-from agent_comms.execution.reported_turn import ReportedTurn
-from agent_comms.input_attempt import (
+from agent_comms.execution.input_attempt import (
     OwnerQueueInputDeliveryScope,
     UnobservedInputDeliveryScope,
     UnresolvedInputReference,
 )
+from agent_comms.execution.input_disposition import InputDispositions
+from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
+from agent_comms.execution.input_key import AcpInputKey, BusInputKey
+from agent_comms.execution.reported_turn import ReportedTurn
 from agent_comms.messaging.owner_scoped_read import (
     OwnerScopedRead,
 )

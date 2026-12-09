@@ -15,11 +15,11 @@ from uuid import uuid4
 
 import pytest
 
-import agent_comms.agent_events as ae
+import agent_comms.execution.agent_events as ae
 import agent_comms.execution.backend as backend
 from agent_comms.execution.acp import CommsAgent
-from agent_comms.acp_extension import CompactionChangedUpdate, decode_updates
 from agent_comms.comms import wire
+from agent_comms.execution.acp_extension import CompactionChangedUpdate, decode_updates
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.launch_runtime import RestartEnvironment
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary

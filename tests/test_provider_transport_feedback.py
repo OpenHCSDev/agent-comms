@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from acp import RequestError
 
-from agent_comms.acp_extension import decode_updates
+from agent_comms.execution.acp_extension import decode_updates
 from agent_comms.execution.acp_failure import (
     ACPFailure,
     ProviderConnectionFailure,
@@ -15,8 +15,14 @@ from agent_comms.execution.acp_failure import (
     RequestFailedUpdate,
     RequestFailure,
 )
+from agent_comms.execution.input_attempt import StartedInput
 from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.pi_events import MessageEnd
+from agent_comms.execution.pi_payloads import (
+    AfterMessageStreamStartStage,
+    RequestBytes,
+    UnrecognizedTransportStage,
+)
 from agent_comms.execution.pi_rpc import PiRpcChannel
 from agent_comms.execution.pi_vocabulary import ErrorStopReason
 from agent_comms.execution.provider_records import (
@@ -28,12 +34,6 @@ from agent_comms.execution.turn_failure import (
     ModelRequestFailed,
     ProviderTransportFailed,
     RetryableProviderFailure,
-)
-from agent_comms.input_attempt import StartedInput
-from agent_comms.pi_payloads import (
-    AfterMessageStreamStartStage,
-    RequestBytes,
-    UnrecognizedTransportStage,
 )
 
 FIXTURE = Path(__file__).with_name("fixtures") / "native_provider_transport_1011.json"

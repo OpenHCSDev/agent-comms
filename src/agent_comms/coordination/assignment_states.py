@@ -58,7 +58,7 @@ if TYPE_CHECKING:
     )
     from agent_comms.execution.native_input_record import TriageNativeExecution
     from agent_comms.messaging.message_notification import MessageNotification
-    from agent_comms.notification_assignment import AssignmentActivity
+    from agent_comms.messaging.notification_assignment import AssignmentActivity
 
 
 class UnengagedDefaults:

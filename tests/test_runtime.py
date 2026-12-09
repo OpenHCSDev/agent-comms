@@ -13,7 +13,9 @@ from acp.schema import (
     SessionInfoUpdate,
 )
 
-from agent_comms.acp_extension import (
+from agent_comms.comms import wire
+from agent_comms.coordination.coordinator import Coordination
+from agent_comms.execution.acp_extension import (
     CoordinationChangedUpdate,
     CursorAdvancedUpdate,
     CursorEnvelope,
@@ -21,8 +23,6 @@ from agent_comms.acp_extension import (
     TranscriptSnapshotUpdate,
     decode_updates,
 )
-from agent_comms.comms import wire
-from agent_comms.coordination.coordinator import Coordination
 from agent_comms.execution.input_disposition import InputDispositions, InputDocument
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_key import BusInputKey

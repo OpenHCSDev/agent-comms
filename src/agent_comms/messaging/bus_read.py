@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 
-from agent_comms.acp_extension import TranscriptSnapshotUpdate
+from agent_comms.execution.acp_extension import TranscriptSnapshotUpdate
 from agent_comms.messaging.read_basis import NoDisplaySelection, ReadAuthority
 from agent_comms.transcript.transcript_wire import CapturedTranscriptRead
 from agent_comms.transport.bus_context import BusContext

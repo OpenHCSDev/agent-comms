@@ -2,11 +2,11 @@ import asyncio
 
 import pytest
 
-from agent_comms.acp_extension import TranscriptSnapshotUpdate, decode_updates
 from agent_comms.cli_bridges.runtime_updates import EarlierItems, FinishedItem
 from agent_comms.comms import wire
 from agent_comms.coordination.errors import StaleRevision
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.acp_extension import TranscriptSnapshotUpdate, decode_updates
 from agent_comms.execution.native_transcript import TurnDraftPublication
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.session_updates import encode_updates

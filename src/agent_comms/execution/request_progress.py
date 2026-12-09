@@ -6,11 +6,11 @@ from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from agent_comms.execution.pi_counts import PiCount, UnreportedCount
+from agent_comms.execution.pi_payloads import PiModel, UnreportedModel
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.pi_wire import PiPayload
 from agent_comms.execution.turn_item import NativeTurnIdText
 from agent_comms.nominal import field_codec
-from agent_comms.pi_payloads import PiModel, UnreportedModel
 
 
 @dataclass(frozen=True, slots=True)

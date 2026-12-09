@@ -25,6 +25,7 @@ from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.coordination.tables.assignments import WakeAssignment
+from agent_comms.execution.acp_extension import SelectedWriteAcceptedUpdate, SelectedWriteSource
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.messaging.envelope_claim_transitions import ExistingFileClaim
 from agent_comms.messaging.message_reference import MessageReference
@@ -52,7 +53,6 @@ from agent_comms.storage.private_path import (
     PrivateDirectoryRole,
     PrivateFileRole,
 )
-from agent_comms.acp_extension import SelectedWriteAcceptedUpdate, SelectedWriteSource
 from agent_comms.storage.store_files import AtomicFile
 
 _MAX_BYTES = 1024 * 1024

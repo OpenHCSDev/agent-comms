@@ -9,7 +9,7 @@ from dataclasses import replace
 
 import pytest
 
-from agent_comms import agent_events as events
+from agent_comms.execution import agent_events as events
 from agent_comms.cli_bridges.hook_read_gate import ReadInput
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.fresh_private_session import create_fresh_private_session

@@ -7,8 +7,8 @@ import pytest
 from acp.schema import SessionNotification
 
 from agent_comms.coordination.errors import Refused
+from agent_comms.execution.input_attempt import StartedInput
 from agent_comms.execution.input_key import AcpInputKey
-from agent_comms.input_attempt import StartedInput
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, InputId
 from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_generation import (
