@@ -608,7 +608,16 @@ def install() -> None:
     .claude/settings.json with the script's path made absolute, so that file stays the owner."""
     script = Path(__file__).resolve()
     # The deck is read by the checkout's own interpreter: build its locked environment first.
-    subprocess.run(["uv", "sync", "--locked", "--no-dev", "--project", str(checkout())], check=True)
+    sync = ["uv", "sync", "--locked", "--no-dev", "--project", str(checkout())]
+    subprocess.run(sync, check=True)
+    # Our own siblings follow main here as the installer's resolve step makes them: refresh them to
+    # their branch heads, so a session never runs the NRA or polystore the lock last saw.
+    refresh = subprocess.run(
+        [str(checkout_python()), "-I", "-m", "agent_comms.installer.refresh_arguments",
+         str(checkout() / "uv.lock")], check=True, capture_output=True, text=True).stdout.split()
+    if refresh:
+        subprocess.run(["uv", "lock", "--project", str(checkout()), *refresh], check=True)
+        subprocess.run(sync, check=True)
     project_settings = json.loads((script.parent.parent / "settings.json").read_text())
     project = project_settings["hooks"]
     relative = '"$CLAUDE_PROJECT_DIR/.claude/hooks/rule_gate.py"'
