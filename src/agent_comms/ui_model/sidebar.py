@@ -112,8 +112,6 @@ class ChannelRowModel:
     members: tuple[str, ...]
     pinned_members: frozenset[str]
     order: type[ThreadSort]
-    listed: bool
-    """Shown in the channel lists; a thread's own channel is shown only under its owner."""
     read_only: bool = False
     """Whether the channel refuses human messages; carried here so opening a listed channel
     needs no separate CommsChannelTool round trip."""
@@ -151,7 +149,6 @@ class ChannelRowModel:
                                   snapshot.nested),
             frozenset(view.pinned_members),
             channel.order,
-            channel.listed,
             channel.read_only,
         )
 
@@ -378,11 +375,6 @@ class SidebarModel:
         channels = {name: ChannelRowModel.of(view, snapshot, working)
                     for name, view in snapshot.channels.items()}
         return channels, threads
-
-    def listed_channels(self) -> dict[str, ChannelRowModel]:
-        """The channel lists' rows, in order. ``channels.rows`` is the lookup by name, which
-        also holds every thread's own channel; anything listing channels iterates this."""
-        return {name: row for name, row in self.channels.rows.items() if row.listed}
 
     def clear(self, error: Exception) -> None:
         """Retain why the source is unreadable, not a successful empty catalog."""
