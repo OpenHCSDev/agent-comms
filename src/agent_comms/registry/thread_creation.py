@@ -12,6 +12,7 @@ from metaclass_registry.mro_dispatch import handles
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.nominal.field_codec import FieldCodec, FieldRepresentation, WireValue
+from agent_comms.nominal.json_schema import JsonNumber
 
 
 class CreationIdentityCollisionError(RelationViolationError):
@@ -19,7 +20,7 @@ class CreationIdentityCollisionError(RelationViolationError):
         super().__init__("Registry creation identities collide.")
 
 
-class CreationTime(float, WireValue):
+class CreationTime(float, JsonNumber, WireValue):
     @abstractmethod
     def distinct_from(self, used: Set[float]) -> CreationTime: ...
 
@@ -29,10 +30,6 @@ class CreationTime(float, WireValue):
     @classmethod
     def from_wire(cls, value: object) -> CreationTime:
         return RecordedCreationTime(FieldCodec.decode(float, value))
-
-    @classmethod
-    def schema(cls) -> dict[str, object]:
-        return FieldCodec.value_schema(float)
 
 
 class ThreadCreationSource(ABC):

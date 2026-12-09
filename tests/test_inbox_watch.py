@@ -51,7 +51,6 @@ from agent_comms.cli_bridges.inbox_watch_client import (
 )
 from agent_comms.cli_bridges.shared import ForeignMonitorFrame, MonitorReadFile
 from agent_comms.comms import Comms
-from agent_comms.transport.connector import Connector
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.execution.launch_runtime import InstalledSource, LaunchRuntime
 from agent_comms.messaging.agent_inbox import TakenInputStart
@@ -67,6 +66,7 @@ from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier, MaintenanceOperator
 from agent_comms.transport.connector_caller import GrantRefusedError
+from agent_comms.transport.connector_server import Connector
 from agent_comms.transport.connector_store import ConnectorStore
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tools.inbox import CommsInboxTool

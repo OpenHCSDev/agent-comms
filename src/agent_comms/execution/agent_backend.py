@@ -765,3 +765,7 @@ class DeclaredThreadServingBackend(DeclaredAgentBackend, declared_name=None):
         raise BackendDeclarationError(
             f"{type(self).__name__} is a declaration; instantiate via {type(self).runtime_module}"
         )
+
+    @classmethod
+    def thread_rule_gate(cls, comms: object, thread: Thread) -> object | None:
+        return cls.served().thread_rule_gate(comms, thread)

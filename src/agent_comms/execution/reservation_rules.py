@@ -44,3 +44,10 @@ class ReservationRule(DeclaredFamily, affix="Rule"):
 
     @abstractmethod
     def violated(self, check: RuleCheck) -> bool: ...
+
+
+class WorktreeMatchesRule(ReservationRule, declared_name=None):
+    """Violated when a check's captured owner worktree no longer matches."""
+
+    def violated(self, check: RuleCheck) -> bool:
+        return not check.worktree_matches()

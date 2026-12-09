@@ -7,15 +7,20 @@ from dataclasses import replace
 from functools import cached_property
 from multiprocessing.connection import Connection
 from threading import BoundedSemaphore, Lock
-from typing import ClassVar, Self, cast
+from typing import ClassVar, Self
 
-from metaclass_registry.mro_dispatch import MroDispatch, handles
+from metaclass_registry.mro_dispatch import handles
 
 from agent_comms.execution.child_process import Platform, WorkerStart
 from agent_comms.execution.process_identity import ProcessName
 from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.transport.remote_core import RemoteCoreAccess
-from agent_comms.transport.request import ExternalReadRequest, ReadRequest, ToolRequest
+from agent_comms.transport.request import (
+    DispatchedCoreAccess,
+    ExternalReadRequest,
+    ReadRequest,
+    ToolRequest,
+)
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.observation_wire import EncodedConnection
 
@@ -91,7 +96,7 @@ class ProcessViewerEnd(Connection):
         return self.process.decode(self.codec.decode, self.recv_bytes())
 
 
-class ProcessRemoteCoreAccess(RemoteCoreAccess, MroDispatch):
+class ProcessRemoteCoreAccess(DispatchedCoreAccess, RemoteCoreAccess):
     """Read capability selected by the request's nominal declaration.
 
     Writes and observed operations retain their original transport and progress
@@ -113,9 +118,6 @@ class ProcessRemoteCoreAccess(RemoteCoreAccess, MroDispatch):
         # Only declared profile fields cross spawn, never cached sockets, locks
         # or the live executor. A worker keeps this fresh profile between reads.
         return RemoteReadProcess(replace(self), self.helper_start)
-
-    def call[R: ToolResult](self, request: ToolRequest[R]) -> R:
-        return cast(R, type(self).handler_for(type(request))(self, request))
 
     @handles(ExternalReadRequest)
     def call_external_read[R: ToolResult](self, request: ExternalReadRequest[R]) -> R:

@@ -39,6 +39,7 @@ from agent_comms.execution.reservation_rules import (
     ReservationRule,
     ReservationViolationError,
     RuleCheck,
+    WorktreeMatchesRule,
 )
 from agent_comms.execution.send_outcome import DeferredSend, GrantedSend, RefusedSend, SendOutcome
 from agent_comms.execution.started_input import StartedInput
@@ -113,12 +114,9 @@ class OrdinaryProcessRule(ReservationRule):
         return check.current.process_identity != check.expected.process_identity
 
 
-class OrdinaryWorktreeRule(ReservationRule):
+class OrdinaryWorktreeRule(WorktreeMatchesRule):
     check_type = OrdinaryOwnerCheck
     explanation = "The ordinary owner's worktree changed."
-
-    def violated(self, check: OrdinaryOwnerCheck) -> bool:
-        return not check.worktree_matches()
 
 
 class OrdinaryTurnRule(ReservationRule):

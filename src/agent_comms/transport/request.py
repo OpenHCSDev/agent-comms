@@ -9,6 +9,7 @@ from dataclasses import dataclass, field, replace
 from types import get_original_bases
 from typing import Annotated, ClassVar, ParamSpec, Self, TypeVar, cast, get_args, get_origin
 
+from metaclass_registry.mro_dispatch import MroDispatch
 from pydantic import JsonValue
 from typing_extensions import TypeVarTuple
 
@@ -324,3 +325,10 @@ class CoreAccess(ABC):
         it declares; a Core across a connector (`RemoteCoreAccess`) answers from the tools that
         connector exposes to this caller."""
         return True
+
+
+class DispatchedCoreAccess(CoreAccess, MroDispatch):
+    """A Core access whose ``call`` dispatches by the request's nominal declaration."""
+
+    def call[R: ToolResult](self, request: ToolRequest[R]) -> R:
+        return cast(R, type(self).handler_for(type(request))(self, request))

@@ -308,11 +308,15 @@ class SessionHookProgram(ClaudeHookProgram):
             cls.failed(error)
 
 
-class SkillText(SessionHookProgram):
-    """Startup deals through the resident after launch, not through a parallel hook."""
-
-    events = ("SessionStart",)
+class UninstalledHookProgram(SessionHookProgram):
+    """A resident or superseded hook program that never installs a separate CLI entry."""
 
     @classmethod
     def installation_members(cls) -> tuple[type[ClaudeHookProgram], ...]:
         return ()
+
+
+class SkillText(UninstalledHookProgram):
+    """Startup deals through the resident after launch, not through a parallel hook."""
+
+    events = ("SessionStart",)

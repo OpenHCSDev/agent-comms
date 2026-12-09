@@ -326,11 +326,19 @@ class _LocalCheckoutActionExecutor:
         headline = clean_message.splitlines()[0]
         return CheckoutActionResult(summary=f"Committed {sha}: {headline}", commit=sha)
 
+    @staticmethod
+    def _checked_out_branch(top: Path, *, refusal: str) -> str:
+        try:
+            branch = Repo.git(top, "symbolic-ref", "--quiet", "--short", "HEAD").strip()
+        except GitCommandError as error:
+            raise ToolRefusedError(refusal) from error
+        if not branch:
+            raise ToolRefusedError(refusal)
+        return branch
+
     def push(self) -> CheckoutActionResult:
         top = self._git_top()
-        branch = Repo.git(top, "rev-parse", "--abbrev-ref", "HEAD").strip()
-        if branch == "HEAD":
-            raise ToolRefusedError("Cannot push a detached HEAD.")
+        branch = self._checked_out_branch(top, refusal="Cannot push a detached HEAD.")
         try:
             Repo.git(top, "push", "-u", "origin", branch, timeout=120)
         except GitCommandError as error:
@@ -340,8 +348,10 @@ class _LocalCheckoutActionExecutor:
 
     def create_pr(self, title: str, body: str) -> CheckoutActionResult:
         top = self._git_top()
-        branch = Repo.git(top, "rev-parse", "--abbrev-ref", "HEAD").strip()
-        if branch in ("HEAD", "main", "master"):
+        branch = self._checked_out_branch(
+            top, refusal="Cannot create a pull request from branch 'HEAD'."
+        )
+        if branch in ("main", "master"):
             raise ToolRefusedError(f"Cannot create a pull request from branch {branch!r}.")
         self.push()
         argv = ["gh", "pr", "create", "--head", branch]

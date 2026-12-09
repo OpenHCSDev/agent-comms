@@ -24,8 +24,9 @@ from agent_comms.cli_bridges.shared import Binding
 from agent_comms.comms import Comms
 from agent_comms.messaging.sending import Messaging
 from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.team.rule_deal import MeantStore, RuleDeal, SessionAudit
+from agent_comms.team.rule_deal import RuleDeal
 from agent_comms.team.idle_units import IdleExecutors
+from agent_comms.team.rule_deal_audit import MeantStore, SessionAudit
 from agent_comms_hooks import ClaudeTranscriptHook, HookRecord
 
 

@@ -29,7 +29,11 @@ from agent_comms.registry.agent_settings_wire import (
     GlobalSettingsScope,
     ThreadSettingsScope,
 )
-from agent_comms.registry.scoped_rule_deal import ScopedRuleDeal, default_settings_root_if_present
+from agent_comms.registry.scoped_rule_deal import (
+    CommsScopedRuleDeal,
+    ScopedRuleDeal,
+    default_settings_root_if_present,
+)
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.team.meant_voice import BusVoice
 from agent_comms.team.deal_delivery import ReadSpan
@@ -154,7 +158,7 @@ class TranscriptWords(ClaudeTranscriptHook, ScopedRuleDeal):
 
 
 @dataclass(frozen=True)
-class GatedCall(ClaudeToolHook, TranscriptWords, DealtRuleGate, BusVoice):
+class GatedCall(ClaudeToolHook, CommsScopedRuleDeal, TranscriptWords, DealtRuleGate, BusVoice):
     """One tool call of the session's own agent, judged before it runs and seen after it
     completes. Its deal lives beside the transcript, and a refusal is a PreToolUse denial."""
 
@@ -200,9 +204,6 @@ class GatedCall(ClaudeToolHook, TranscriptWords, DealtRuleGate, BusVoice):
 
     def speaker(self) -> str:
         return self.binding.owner.require_recorded().name
-
-    def rule_settings_root(self) -> Path | None:
-        return self.comms.root
 
     def rule_settings_scope(self) -> AgentSettingsScope:
         thread = self.comms.registry.snapshot().threads.get(self.speaker())

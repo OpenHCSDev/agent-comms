@@ -40,7 +40,8 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.storage_room import NoRoomNeeded
 from agent_comms.team.pi_rule_gate import PiRuleGate, RulesUnread
-from agent_comms.team.rule_deal import AuditDue, StartedDeal
+from agent_comms.team.rule_deal import StartedDeal
+from agent_comms.team.rule_deal_audit import AuditDue
 from agent_comms.transport.native_tool_call import DuplicateToolCallIdentity, SelectedToolBusy
 from agent_comms.transport.native_tool_mode import OwnerToolConnection
 from agent_comms.transport.native_tools import NativeToolDeclaration

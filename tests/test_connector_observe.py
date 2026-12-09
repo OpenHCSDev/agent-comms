@@ -9,10 +9,10 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from agent_comms.comms import Comms
 from agent_comms.execution.forkserver_helper import ForkserverHelper
-from agent_comms.transport.connector import Connector, ObservationRelay
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
+from agent_comms.transport.connector_server import Connector, ObservationRelay
 from agent_comms.transport.connector_store import ConnectorStore, UiReadAccess
 from agent_comms.ui_model.observation import (
     ObservationRequest,

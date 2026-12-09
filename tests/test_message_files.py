@@ -29,7 +29,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.locked_store import DurableFile, SQLiteFile
 from agent_comms.storage.typed_table import ReconciledFile
-from agent_comms.transport.connector import Connector
+from agent_comms.transport.connector_server import Connector
 from agent_comms.transport.connector_store import ConnectorStore, UiAccess
 from agent_comms.transport.mcp_wire import ToolsCallMessage, ToolsCallReply
 from agent_comms.transport.request import ToolCall, ToolRequest

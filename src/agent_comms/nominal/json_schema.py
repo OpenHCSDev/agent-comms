@@ -21,3 +21,11 @@ class JsonScalar(JsonSchemaOwner):
     @classmethod
     def schema(cls) -> dict[str, JsonValue]:
         return {"type": cls.json_type}
+
+
+class JsonNumber(JsonScalar):
+    """A wire value whose JSON Schema type is ``number``."""
+
+    __slots__ = ()
+
+    json_type = "number"

@@ -30,6 +30,20 @@ class InstallCause:
     main: str
 
 
+class LogFile:
+    """A named file inside an install unit's diagnostics directory."""
+
+    __slots__ = ("filename",)
+
+    def __init__(self, filename: str) -> None:
+        self.filename = filename
+
+    def __get__(self, instance: InstallUnit | None, owner: type[InstallUnit]) -> Path:
+        if instance is None:
+            return self  # type: ignore[return-value]
+        return instance.logs / self.filename
+
+
 @dataclass(frozen=True)
 class InstallUnit:
     """One install as a transient user unit, named by its diagnostics directory.
@@ -46,23 +60,15 @@ class InstallUnit:
     )
     """The caller's variables the install reads, each copied by the manager that runs it."""
 
+    result: ClassVar[LogFile] = LogFile("result.json")
+    errors: ClassVar[LogFile] = LogFile("stderr.log")
+    request: ClassVar[LogFile] = LogFile("request.json")
+    """The ``InstallRun`` the unit reads on its standard input, as every runtime's launcher
+    has sent it: the launcher is the installed runtime, older than the tree it starts."""
+
     @property
     def unit(self) -> str:
         return f"agent-comms-install-{self.identity}.service"
-
-    @property
-    def result(self) -> Path:
-        return self.logs / "result.json"
-
-    @property
-    def errors(self) -> Path:
-        return self.logs / "stderr.log"
-
-    @property
-    def request(self) -> Path:
-        """The ``InstallRun`` the unit reads on its standard input, as every runtime's launcher
-        has sent it: the launcher is the installed runtime, older than the tree it starts."""
-        return self.logs / "request.json"
 
     def start(self, tree: Path, command: tuple[str, ...], pythonpath: str, *,
               wait: bool) -> None:

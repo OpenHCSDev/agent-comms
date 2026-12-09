@@ -6,7 +6,7 @@ from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.rule_probes import FlinchProbe, HuntProbe, PriorProbe, Probe, ProbeContext
-from agent_comms.team.rule_deal import AuditDue, AuditDue as Due
+from agent_comms.team.rule_deal_audit import AuditDue, AuditDue as Due
 
 HIS = ("cam we use knheritsmce rather than a flag",)
 

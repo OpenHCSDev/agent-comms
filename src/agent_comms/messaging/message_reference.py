@@ -158,11 +158,18 @@ class FirstUnreadStart(NullMember, StreamBeginning):
     """The first unread message is selected by the user's read ledger."""
 
 
-@dataclass(frozen=True, slots=True)
-class NewestUnreadStart(NoMessageReferences, RecordMember, InboxStart):
-    """A glance at the inbox: the newest unread page, paging older from there."""
+class OlderFromCursor:
+    """Pages older from its ``before`` cursor."""
 
-    before: PageCursor = NewestCursor()
+    __slots__ = ()
+    before: PageCursor
 
     def traversal(self) -> PageTraversal:
         return self.before.older()
+
+
+@dataclass(frozen=True, slots=True)
+class NewestUnreadStart(OlderFromCursor, NoMessageReferences, RecordMember, InboxStart):
+    """A glance at the inbox: the newest unread page, paging older from there."""
+
+    before: PageCursor = NewestCursor()

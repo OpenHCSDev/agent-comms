@@ -472,7 +472,7 @@ class RouteCounts(ABC):
         if limit <= 0:
             raise ValueError("Unread delivery limit must be positive.")
         scope = delivery if scope is None else scope
-        predicate, values = scope.index_predicate
+        predicate, values = scope.condition
         rendered = MessageInput.render(predicate)
         return tuple(self._route_rows(UnseenDelivery, registry, {delivery.actor: delivery},
             {delivery.actor: seen}, after,

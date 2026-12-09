@@ -5,7 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from agent_comms.execution.process_identity import ProcessIdentity
-from agent_comms.execution.reservation_rules import ReservationRule, RuleCheck
+from agent_comms.execution.reservation_rules import (
+    ReservationRule,
+    RuleCheck,
+    WorktreeMatchesRule,
+)
 from agent_comms.execution.turn_goal_permission import GoalPermission
 from agent_comms.registry.threads import Thread
 
@@ -116,12 +120,9 @@ class RegistryRoleRule(ReservationRule):
         return check.actual.role != check.expected.role
 
 
-class RegistryWorktreeRule(ReservationRule):
+class RegistryWorktreeRule(WorktreeMatchesRule):
     check_type = RegistryIdentityCheck
     explanation = "The captured owner worktree changed."
-
-    def violated(self, check: RegistryIdentityCheck) -> bool:
-        return not check.worktree_matches()
 
 
 class RegistryModelRule(ReservationRule):

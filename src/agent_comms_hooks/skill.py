@@ -38,7 +38,6 @@ from agent_comms.team.deal_delivery import (
     SystemPromptDelivery,
 )
 from agent_comms.team.rule_deal import (
-    AuditDue,
     ClearedDeal,
     CompactedDeal,
     CompactionDeal,
@@ -48,6 +47,7 @@ from agent_comms.team.rule_deal import (
     TupleDealDeliveryAction,
     UnstampedCompactionDeal,
 )
+from agent_comms.team.rule_deal_audit import AuditDue
 from agent_comms.team.rule_file import RuleFile
 from agent_comms_hooks import ClaudeSubagentHook
 
