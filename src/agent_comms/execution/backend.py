@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from agent_comms.execution.agent_backend import NO_INPUT_START_LISTENER, InputStartListener
 from agent_comms.execution.failure_source import UnrecordedFailureSource
+from agent_comms.execution.pi_counts import UsageAccount, UsageSession
 from agent_comms.execution.runtime_observations import ContextInfo
 from agent_comms.execution.stats_callbacks import WatchdogSessionRead
 
@@ -102,7 +103,6 @@ from agent_comms.execution.turn_watchdog import (
 )
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.nominal.field_codec import InputId, MalformedRecord
-from agent_comms.pi_counts import UsageAccount
 from agent_comms.pi_payloads import AssistantMessage, UserMessage
 from agent_comms.team.deal_delivery import DealDelivery
 from agent_comms.transport.native_tool_mode import NativeToolMode
@@ -227,7 +227,7 @@ async def stream_agent_events(
                 yield event
 
 
-class NativeSession(MroDispatch, WatchdogSessionRead[ProgressWatchdog, StatsRequest]):
+class NativeSession(UsageSession, MroDispatch, WatchdogSessionRead[ProgressWatchdog, StatsRequest]):
     """Shared child acquisition, attestation, observation and retirement."""
 
     active: ClassVar[dict[asyncio.Task[Any], NativeSession]] = {}

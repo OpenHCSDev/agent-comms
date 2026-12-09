@@ -4,6 +4,7 @@
 
 import pytest
 
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.input_key import AcpInputKey
 from agent_comms.execution.native_session_files import NativeSessionFiles
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
@@ -13,7 +14,6 @@ from agent_comms.execution.session_revision import (
     SessionRevision,
     SessionRevisionUnavailable,
 )
-from agent_comms.input_disposition import InputDispositions
 from agent_comms.nominal.field_codec import FieldCodec, InputId, TurnId
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from stored_inputs import stored_inputs

@@ -24,9 +24,10 @@ from typing import Annotated, ClassVar, Self, cast, get_args, get_origin
 
 from agent_comms.coordination.session import NativeCapture
 from agent_comms.errors import MissingSourceLine, TodoError
+from agent_comms.execution.child_outcome import OrderCheckFailedError
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.workspace_settings import TeamBoardSettings
-from agent_comms.execution.child_process import ChildResult, OrderCheckFailedError
+from agent_comms.execution.child_process import ChildResult
 from agent_comms.installer.build_identity import (
     BuildIdentity,
     CommitInstallation,

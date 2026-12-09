@@ -14,8 +14,8 @@ from agent_comms.cli_bridges.codex_protocol import FileChange, UpdatedFile
 from agent_comms.cli_bridges.opencode_parts import ToolPart
 from agent_comms.cli_bridges.tool_calls import ToolCall
 from agent_comms.execution.acp import SdkSessionConnection
-from agent_comms.agent_event_updates import AcpEventConsumer
 from agent_comms.comms import wire
+from agent_comms.execution.agent_event_updates import AcpEventConsumer
 from agent_comms.execution.turn_item import NativeItemId
 from agent_comms.nominal.field_codec import (
     FieldCodec,

@@ -57,6 +57,7 @@ from agent_comms.execution.backend_declarations import (
 )
 from agent_comms.execution.backend_query import TurnInputContent
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.pi_counts import UnreportedCount
 from agent_comms.execution.process_identity import ProcessIdentity, ProcessState
 from agent_comms.execution.runtime_observations import (
     AgentInfo,
@@ -80,7 +81,6 @@ from agent_comms.nominal.field_codec import (
     NoAcpSessionId,
     TurnId,
 )
-from agent_comms.pi_counts import UnreportedCount
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
 from agent_comms.registry.thread_identity import ThreadIncarnation

@@ -8,8 +8,8 @@ from typing import Any
 
 import agent_comms.storage.store_files as store_files
 from agent_comms.comms import wire
+from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.runtime_observations import AgentInfo, ContextUsageObservation
-from agent_comms.pi_counts import PiCount
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ActivityState
 from agent_comms.registry.thread_model import DeclaredModel

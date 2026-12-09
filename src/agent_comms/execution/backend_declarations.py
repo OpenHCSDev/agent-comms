@@ -25,7 +25,6 @@ from agent_comms.execution.agent_backend import (
     DeclaredThreadServingBackend,
     ExplicitlyRegisteredBackend,
     Forks,
-    Interrupts,
     NewThreadBackend,
     OwnedInboxDrainer,
     RuntimeLocation,
@@ -68,7 +67,6 @@ class PiNativeBackendDeclaration(
     DeclaredThreadServingBackend,
     DeclaredForkingBackend,
     Forks,
-    Interrupts,
     NewThreadBackend,
     declared_name="pi_native",
 ):
@@ -105,7 +103,6 @@ class AntigravityAcpBackendDeclaration(
     DeclaredForkingBackend,
     ExplicitlyRegisteredBackend,
     Forks,
-    Interrupts,
     ThreadServingBackend,
     declared_name="antigravity_acp",
 ):

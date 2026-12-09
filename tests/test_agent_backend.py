@@ -39,7 +39,6 @@ from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.threads import (
     ExternalThread,
     NativeThread,
-    PreviousThreadRegistration,
     Thread,
 )
 from agent_comms.transport.serving.owner_launch import ServedReadNativeChildProcessRuntimeRequest
@@ -246,7 +245,7 @@ def test_thread_declares_its_backend_once_and_keeps_it_on_reregistration(*, thre
     assert FieldCodec.decode(Thread, {**encoded, "backend": "pi_native"}) == thread
     with pytest.raises(ValueError):
         FieldCodec.decode(Thread, {**encoded, "runtime": {"backend": "pi_durable", "location": None}})
-    assert thread.for_registration("owner", PreviousThreadRegistration.from_optional(thread)).backend is PiNativeBackend
+    assert thread.for_registration("owner", thread).backend is PiNativeBackend
 
     external = thread_registration.declare(
         ExternalThread("ext", frozenset(), Checkout(Path("/tmp/ext")))
@@ -257,7 +256,7 @@ def test_thread_declares_its_backend_once_and_keeps_it_on_reregistration(*, thre
     assert "backend" not in ext_encoded
     assert FieldCodec.decode(Thread, ext_encoded) == external
     assert FieldCodec.decode(Thread, {**ext_encoded, "backend": "cli_inbox"}) == external
-    assert external.for_registration("ext", PreviousThreadRegistration.from_optional(external)).backend is CliInboxBackend
+    assert external.for_registration("ext", external).backend is CliInboxBackend
 
 
 def test_cli_registry_reads_do_not_load_the_pi_runtime(tmp_path):

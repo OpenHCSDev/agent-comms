@@ -29,6 +29,7 @@ from agent_comms.comms import Comms
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.channel_input_batch import InputBatch, SingleInputBatch
 from agent_comms.execution.controller import Controller
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.ordinary_turn_rules import (
     UnboundOrdinaryInputRule,
@@ -45,7 +46,6 @@ from agent_comms.execution.transcript_routes import DisplayText, NoDisplayText, 
 from agent_comms.execution.turn_goal_permission import TurnGoalPermission
 from agent_comms.execution.turn_inbox import BusyInputPolicy, SteerInputPolicy
 from agent_comms.input_attempt import InputAlreadyCleared, MissingInput
-from agent_comms.input_disposition import InputDispositions
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.routing import NoTurnRouting, TurnRouting
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, TurnId

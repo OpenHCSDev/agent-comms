@@ -10,9 +10,9 @@ import pytest
 
 from agent_comms.coordination.errors import ReloadRequired
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.input_key import BusInputKey
 from agent_comms.input_attempt import UnobservedInputDeliveryScope
-from agent_comms.input_disposition import InputDispositions
 from agent_comms.installer.active_route import LocalRoute
 from agent_comms.messaging.owner_scoped_read import (
     OwnerScopedRead,

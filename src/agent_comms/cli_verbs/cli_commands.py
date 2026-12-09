@@ -43,34 +43,8 @@ def _tag_choice_text(value: str | None) -> str | None:
     return value
 
 
-class TagSet(ABC):
-    """An optional set of thread tags formatted for CLI output."""
-
-    def _tag_text(self) -> str | None:
-        pass
-
-    @classmethod
-    def from_optional(cls, value: frozenset[str] | None) -> TagSet:
-        return AbsentTagSet() if value is None else HeldTagSet(value)
-
-
-@dataclass(frozen=True)
-class AbsentTagSet(TagSet):
-    """Absent `TagSet` carrying no value."""
-
-
-@dataclass(frozen=True)
-class HeldTagSet(TagSet):
-    """Held `TagSet` carrying its present value."""
-
-    value: frozenset[str]
-
-    def _tag_text(self) -> str | None:
-        return ', '.join(sorted(self.value))
-
-
-def _tag_text(value: TagSet) -> str | None:
-    return value._tag_text()
+def _tag_text(value: frozenset[str]) -> str:
+    return ", ".join(sorted(value))
 
 
 def _shell_words(value: str) -> list[str]:

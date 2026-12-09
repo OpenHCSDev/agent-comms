@@ -22,8 +22,8 @@ from agent_comms.coordination.tables.executions import CurrentExecutions
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.coordination.tables.notification_evidence import NotificationEvidenceRevision
 from agent_comms.coordination.tables.publications import PublicationEvidence
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.input_key import InputKey
-from agent_comms.input_disposition import InputDispositions
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.frozen_recipient import FrozenRecipient

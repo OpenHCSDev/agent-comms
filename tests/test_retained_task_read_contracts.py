@@ -3,13 +3,13 @@
 from inspect import isabstract
 from typing import get_args, get_origin, get_type_hints
 
+from agent_comms.execution.input_disposition import InputDispositions, InputDocument
 from agent_comms.execution.input_lookup import InputLookup
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.bus import BusSnapshot
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.input_attempt import InputAttempt, StoredInput
-from agent_comms.input_disposition import InputDispositions, InputDocument
 from agent_comms.messaging.message_reads import (
     ConversationRead,
     MessageIdentityRead,

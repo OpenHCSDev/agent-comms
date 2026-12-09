@@ -31,6 +31,7 @@ from agent_comms.cli_bridges.shared import FailedReadObserved, ObservedMonitor, 
 from agent_comms.cli_bridges.tool_calls import CliToolArguments, ToolCall
 from agent_comms.cli_bridges.wire_models import WireModel
 from agent_comms.execution.host_platform import HostPlatform
+from agent_comms.execution.pi_counts import PiCount, PiCountWire
 from agent_comms.execution.runtime_observations import TranscriptModelUsage
 from agent_comms.execution.turn_item import (
     NamedSourceTurn,
@@ -42,7 +43,6 @@ from agent_comms.execution.turn_item import (
 from agent_comms.execution.turn_phase import ModelWaitPhase, ToolRunningPhase, TurnPhase
 from agent_comms.installer.harness_install import ClaudeCodeHarness
 from agent_comms.nominal.field_codec import ToolCallId, TranscriptRecordId
-from agent_comms.pi_counts import PiCount, PiCountWire
 from agent_comms.registry.thread_identity import OfferedTools, UnobservedTools
 from agent_comms.registry.thread_model import ThreadModel
 from agent_comms.storage.recorded_time import EventTime
@@ -218,36 +218,6 @@ class KnownTurn(ClaudeTurn):
         return (ActiveItem(self.id, NativeItemId(tool_id), ModelWaitPhase()),)
 
 
-class ReportedVersion(ABC):
-    """An optional Claude protocol version reported by the peer."""
-
-    @abstractmethod
-    def version_reported(self, owner: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
-        ...
-
-    @classmethod
-    def from_optional(cls, value: str | None) -> ReportedVersion:
-        return AbsentReportedVersion() if value is None else HeldReportedVersion(value)
-
-
-@dataclass(frozen=True)
-class AbsentReportedVersion(ReportedVersion):
-    """Absent `ReportedVersion` carrying no value."""
-
-    def version_reported(self, owner: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
-        return ()
-
-
-@dataclass(frozen=True)
-class HeldReportedVersion(ReportedVersion):
-    """Held `ReportedVersion` carrying its present value."""
-
-    value: str
-
-    def version_reported(self, owner: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
-        return tuple((update for offered in owner.offered_tools.on_version(self.value) for update in owner.offered(offered)))
-
-
 @dataclass
 class ClaudeSession:
     turn: ClaudeTurn = field(default_factory=UnknownTurn)
@@ -257,8 +227,8 @@ class ClaudeSession:
     offered_tools: OfferedTools = field(default_factory=UnobservedTools)
     answered_by: TranscriptModelUsage = field(default_factory=TranscriptModelUsage)
 
-    def version_reported(self, version: ReportedVersion) -> tuple[RuntimeUpdate, ...]:
-        return version.version_reported(self)
+    def version_reported(self, version: str) -> tuple[RuntimeUpdate, ...]:
+        return tuple((update for offered in self.offered_tools.on_version(version) for update in self.offered(offered)))
 
     def offered(self, offered: OfferedTools) -> tuple[RuntimeUpdate, ...]:
         self.offered_tools = offered

@@ -10,6 +10,7 @@ from agent_comms.execution.backend import ObservedNativeCommit, PendingNativeCom
 from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.pi_commands import GetState, PiCommand, Prompt
+from agent_comms.execution.pi_counts import PiCount, ReportedCount, UnreportedCount, UsageAccount
 from agent_comms.execution.pi_events import (
     AutoRetryEnd,
     MessageEnd,
@@ -26,7 +27,6 @@ from agent_comms.execution.provider_records import (
 from agent_comms.execution.tool_results import NoToolDiff
 from agent_comms.execution.tracked_turn import AnsweredTrackedTerminal, PendingTrackedTerminal
 from agent_comms.execution.turn_item import ProviderResponseId
-from agent_comms.pi_counts import UsageAccount
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     ExternalNullMember,
@@ -35,7 +35,6 @@ from agent_comms.nominal.field_codec import (
     MalformedRecord,
     SingleExternalMember,
 )
-from agent_comms.pi_counts import PiCount, ReportedCount, UnreportedCount
 from agent_comms.pi_payloads import (
     AssistantMessage,
     MissingData,

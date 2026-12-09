@@ -13,7 +13,6 @@ from agent_comms.acp_extension import (
     CompactionCommittedUpdate,
     TranscriptChangedUpdate,
 )
-from agent_comms.agent_event_updates import TurnEventConsumer
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import Refused
 from agent_comms.execution.agent_backend import (
@@ -23,6 +22,7 @@ from agent_comms.execution.agent_backend import (
     PlacedCompaction,
     StaleCompaction,
 )
+from agent_comms.execution.agent_event_updates import TurnEventConsumer
 from agent_comms.execution.pi_vocabulary import ManualCompactionReason
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.transcript_sources import UnreadTranscriptCursor

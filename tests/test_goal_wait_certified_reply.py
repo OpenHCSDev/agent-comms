@@ -3,9 +3,9 @@
 import os
 from dataclasses import replace
 
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_key import BusInputKey
-from agent_comms.input_disposition import InputDispositions
 from agent_comms.messaging.messages import NoticeRole
 from agent_comms.nominal.field_codec import FieldCodec, TurnId
 from agent_comms.planning.goal_actions import GoalPrecondition, SetGoalAction, StandbyGoalAction

@@ -9,9 +9,9 @@ from agent_comms.comms import wire
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.input_disposition import InputDispositionRow, InputDispositions
 from agent_comms.execution.input_key import BusInputKey
 from agent_comms.execution.transcript_sources import ExternalTranscript
-from agent_comms.input_disposition import InputDispositionRow, InputDispositions
 from agent_comms.registry.owner_release import OwnerReleaseStore
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.storage.maintenance_barrier import MaintenanceNotHeldError

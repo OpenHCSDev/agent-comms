@@ -13,7 +13,7 @@ from agent_comms.cli_bridges.delivery_outcome import PersistedOutcome
 from agent_comms.comms import Comms
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
-from agent_comms.input_disposition import InputDispositions
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.human_read_cut import HumanReadCut

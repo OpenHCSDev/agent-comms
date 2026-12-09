@@ -1,8 +1,8 @@
 import sys
 
 from agent_comms.comms import wire
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.queued_input import QueuedInput
-from agent_comms.input_disposition import InputDispositions
 from agent_comms.messaging.retained_task_facts import InputTaskFact
 from agent_comms.planning.goals import Goal
 from test_acp_queue_contract import _owner

@@ -20,6 +20,7 @@ from agent_comms.coordination.errors import (
     StaleRevision,
 )
 from agent_comms.execution.child_process import Platform
+from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.runtime_info import (
     AgentRuntimeInfo,
     RuntimeInfoDocument,
@@ -28,7 +29,6 @@ from agent_comms.execution.runtime_info import (
 from agent_comms.installer.upgrade import bus_files, carried
 from agent_comms.messaging.bus import Bus
 from agent_comms.nominal.field_codec import WireExclude
-from agent_comms.pi_counts import PiCount
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.storage.file_observation import DocumentBytes, FileRevision, MissingFile
 from agent_comms.storage.locked_store import (

@@ -258,9 +258,6 @@ class LiveTextTranscript(StreamingMerge, MarkdownTranscript):
 class SilentTranscript(RecordedTranscript, declared_name=None):
     routed = False
 
-    def activity_items(self) -> tuple[TranscriptEvent, ...]:
-        return ()
-
 
 class OutgoingRoute:
     """Route capability shared by native output and original wire projection."""

@@ -27,6 +27,7 @@ from agent_comms.acp_extension import (
 from agent_comms.comms import wire
 from agent_comms.coordination.errors import Refused
 from agent_comms.errors import UnregisteredThreadError
+from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.context_reading import ContextUsage, UnmeasuredContext
 from agent_comms.execution.native_arguments import GivenArguments
@@ -42,7 +43,6 @@ from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.channels import AnyChannel
 from agent_comms.messaging.read_basis import NamedViewer
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, TurnId
-from agent_comms.pi_counts import PiCount
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import Activity, ActivityState, ActivityStore
 from agent_comms.registry.thread_model import DeclaredModel

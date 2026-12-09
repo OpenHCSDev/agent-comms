@@ -25,6 +25,7 @@ from agent_comms.coordination.errors import IdentityConflict, Refused, StaleRevi
 from agent_comms.coordination.session import ReadNativeCoordinationSession
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.controller import NO_CONTROLLER, Controller
 from agent_comms.execution.image_input import ImageInput
@@ -42,7 +43,6 @@ from agent_comms.execution.turn_input_source import (
     TurnInputSource,
 )
 from agent_comms.input_attempt import InputAttempt, ReservedInput
-from agent_comms.input_disposition import InputDispositions
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.messages import Message
@@ -159,32 +159,6 @@ class QueuedInputContext(ClaimScoped):
         return self.named(claim_scope.incarnation.name).claimed_identity == claim_scope
 
 
-class ExpectedInputOwner(ABC):
-    """An optional expected owner identity verified when resolving a queued input."""
-
-    def verify_owner(self, owner, canonical, snapshot: RegistrySnapshot) -> None:
-        pass
-
-    @classmethod
-    def from_optional(cls, value: OwnerIdentity | None) -> ExpectedInputOwner:
-        return AbsentExpectedInputOwner() if value is None else HeldExpectedInputOwner(value)
-
-
-@dataclass(frozen=True)
-class AbsentExpectedInputOwner(ExpectedInputOwner):
-    """Absent `ExpectedInputOwner` carrying no value."""
-
-
-@dataclass(frozen=True)
-class HeldExpectedInputOwner(ExpectedInputOwner):
-    """Held `ExpectedInputOwner` carrying its present value."""
-
-    value: OwnerIdentity
-
-    def verify_owner(self, owner, canonical, snapshot: RegistrySnapshot) -> None:
-        owner.require_owned_by(self.value, snapshot.owner_identity(canonical).generation, ProcessIdentity.capture(os.getpid()))
-
-
 @dataclass(frozen=True, slots=True)
 class QueuedInput:
     text: str
@@ -218,12 +192,13 @@ class QueuedInput:
 
     @staticmethod
     def owner_in(
-        snapshot: RegistrySnapshot, name: str, expected: ExpectedInputOwner,
+        snapshot: RegistrySnapshot, name: str, expected: OwnerIdentity | None = None,
     ) -> tuple[str, Thread]:
         """Resolve one owner and prove the allocation selected by the input destination."""
         canonical = snapshot.canonical_name(name)
         owner = snapshot.threads[canonical]
-        expected.verify_owner(owner, canonical, snapshot)
+        if expected is not None:
+            owner.require_owned_by(expected, snapshot.owner_identity(canonical).generation, ProcessIdentity.capture(os.getpid()))
         return canonical, owner
 
     @classmethod
@@ -244,7 +219,7 @@ class QueuedInput:
         expected_owner: OwnerIdentity | None = None,
     ) -> tuple[Self, InputAttempt]:
         """The current registry selection permits this durable input reservation."""
-        canonical, owner = cls.owner_in(snapshot, name, ExpectedInputOwner.from_optional(expected_owner))
+        canonical, owner = cls.owner_in(snapshot, name, expected_owner)
         context = QueuedInputContext.capture(
             owner,
             snapshot.claimed_identity(canonical),
@@ -318,7 +293,7 @@ class QueuedInput:
                 self.owner_in(
                     cut.snapshot,
                     self.context.claimed_identity.incarnation.name,
-                    HeldExpectedInputOwner(expected_owner),
+                    expected_owner,
                 )
             inputs.require_inbox(session_id, inbox)
             source = self.source()

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.execution.child_process import ExitedOutcome
+from agent_comms.execution.child_outcome import ExitedOutcome
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.order_checks import CountCheckResult, OrderCheck
 from agent_comms.projects.work_branches import WorkBranches

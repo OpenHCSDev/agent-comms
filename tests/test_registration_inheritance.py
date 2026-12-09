@@ -19,12 +19,12 @@ from agent_comms.nominal.registration_inheritance import PredicateInheritance
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_text import GivenThreadText
-from agent_comms.registry.threads import NativeThread, PreviousThreadRegistration, Thread
+from agent_comms.registry.threads import NativeThread, Thread
 
 
 def test_unchanged_registration_retains_creation_allocation():
     incoming = NativeThread('fresh', frozenset(), Checkout(Path('/wt')))
-    assert incoming.for_registration("fresh", PreviousThreadRegistration.from_optional(None)) is incoming
+    assert incoming.for_registration("fresh", None) is incoming
     renamed = incoming.for_claim("allocated")
     assert renamed.created_at is incoming.created_at
     assert renamed.created_at.distinct_from({incoming.created_at}) > incoming.created_at
@@ -43,9 +43,9 @@ def test_declared_new_inheritance_case_needs_no_registration_consumer_edit(threa
     previous = CountedThread('owner', frozenset(), '/wt', created_at=42.0, count=9,
                              storage_roots=thread_registration.storage_rule.initial_roots('owner'))
     omitted = replace(previous, count=-1)
-    assert omitted.for_registration("owner", PreviousThreadRegistration.from_optional(previous)) == previous
+    assert omitted.for_registration("owner", previous) == previous
     explicit = replace(previous, count=0)
-    assert explicit.for_registration("owner", PreviousThreadRegistration.from_optional(previous)) is explicit
+    assert explicit.for_registration("owner", previous) is explicit
 
 
 def test_registry_redeclaration_inherits_metadata_but_respects_explicit_values(tmp_path):

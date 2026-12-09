@@ -21,8 +21,8 @@ from agent_comms.execution.runtime_observations import (
     UnobservedNativeSessionPath,
 )
 from agent_comms.execution.session_updates import encode_updates
+from agent_comms.execution.text_route_update import TextRouteUpdate
 from agent_comms.nominal.field_codec import AcpSessionId
-from agent_comms.text_route_update import TextRouteUpdate
 from agent_comms.transport.acp_update_sink import AcpUpdateSink
 
 
@@ -86,7 +86,7 @@ import asyncio
 import sys
 from agent_comms.execution.controller import NO_CONTROLLER
 from agent_comms.nominal.field_codec import AcpSessionId
-from agent_comms.text_route_update import TextRouteUpdate; from agent_comms.execution.session_updates import encode_updates
+from agent_comms.execution.text_route_update import TextRouteUpdate; from agent_comms.execution.session_updates import encode_updates
 assert encode_updates(TextRouteUpdate())['agentComms']
 assert asyncio.run(NO_CONTROLLER.publish_facts(
     TextRouteUpdate(), session_id=AcpSessionId('headless'))) is False

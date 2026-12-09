@@ -38,12 +38,12 @@ from agent_comms.execution.session_updates import (
     AgentCommsUpdate,
     encode_updates,
 )
+from agent_comms.execution.text_route_update import TextRouteUpdate
 from agent_comms.execution.tool_results import tool_result_content
 from agent_comms.execution.turn_effects import TurnEffects
 from agent_comms.messaging.routing import MessageRoute, NoMessageRoute
 from agent_comms.nominal.field_codec import AcpSessionId, TurnId
 from agent_comms.planning.goal_events import GoalChanged
-from agent_comms.text_route_update import TextRouteUpdate
 from agent_comms.transcript.transcript_updates import TranscriptUpdate
 from agent_comms.transcript.transcript_wire import NativeCommittedPrefix
 

@@ -29,6 +29,7 @@ from metaclass_registry.core import REPLACES_REGISTERED_ATTRIBUTE
 from metaclass_registry.discovery import import_module_preserving_root_logging
 
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.pi_counts import PiCount
 from agent_comms_hooks import ToolRefusedError
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.backend_query import (
@@ -52,7 +53,6 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.declared_family import DeclaredFamily, FamilyMember
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, TurnId
 from agent_comms.nominal.served_declaration import ServesDeclaration
-from agent_comms.pi_counts import PiCount
 from agent_comms.registry.thread_identity import (
     RecordedThreadIncarnation,
     ThreadIncarnation,
@@ -362,14 +362,6 @@ class RunsTurns(ABC):
         """Retire the runtime process this backend holds once no turn is using it."""
 
 
-class Steers(RunsTurns):
-    """Accepts :class:`InputRequest` with ``SteerInputPolicy`` while a run is going."""
-
-
-class Interrupts(Steers):
-    """Accepts :class:`SendNow`: ends the current tool round and places queued steers now."""
-
-
 class Compacts(ABC):
     """The backend owns when and how to compact. Core only asks for a manual one."""
 
@@ -650,8 +642,8 @@ def _event_family_problems(backend: type, family: type[DeclaredFamily]) -> list[
     return problems
 
 
-class ThreadServingBackend(Steers, Compacts, AgentBackend, declared_name=None):
-    """A thread backend implements steering, turn lifecycle and compaction together.
+class ThreadServingBackend(RunsTurns, Compacts, AgentBackend, declared_name=None):
+    """A thread backend implements turn lifecycle and compaction together.
 
     The capability bases precede AgentBackend so its non-thread turn refusal
     cannot satisfy the abstract turn contract.

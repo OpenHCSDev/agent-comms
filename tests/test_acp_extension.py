@@ -58,6 +58,7 @@ from agent_comms.execution.session_updates import (
     AgentCommsUpdate,
     encode_updates,
 )
+from agent_comms.execution.text_route_update import TextRouteUpdate
 from agent_comms.execution.transcript_sources import NativeTranscriptCursor
 from agent_comms.execution.turn_context import (
     ContextManifest,
@@ -90,7 +91,6 @@ from agent_comms.registry.thread_identity import (
 )
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.file_observation import FileRevision, MissingFile
-from agent_comms.text_route_update import TextRouteUpdate
 from agent_comms.transcript.transcript_drafts import NoDraft
 from agent_comms.transcript.transcript_wire import NativeCommittedPrefix
 from agent_comms.transport.attachment_scope import LiveCursorScope

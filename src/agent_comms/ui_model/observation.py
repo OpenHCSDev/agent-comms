@@ -37,8 +37,8 @@ from agent_comms.coordination.errors import (
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.async_retirement import join_retirement
+from agent_comms.execution.input_disposition import DeliveryOverview
 from agent_comms.execution.publication_measurements import WorkCpu
-from agent_comms.input_disposition import DeliveryOverview
 from agent_comms.messaging.bus_read import CapturesTranscriptPage, UiRead
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_notification import (

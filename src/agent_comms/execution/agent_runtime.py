@@ -17,14 +17,6 @@ from collections.abc import AsyncIterator
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate
 
 
-class AgentRuntime:
-    """One agent runtime Core reaches."""
-
-
-class ExternalRuntime(AgentRuntime):
-    """The person runs it; Core observes its transcript and acts through hooks and tools."""
-
-
 class ReadsHistory(ABC):
     """Reads a session's past, oldest first."""
 
