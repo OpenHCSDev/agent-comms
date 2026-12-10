@@ -27,12 +27,11 @@ from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from functools import partial
 from pathlib import Path
-from typing import Annotated, BinaryIO, ClassVar, Final, Literal, TextIO
+from typing import Annotated, BinaryIO, ClassVar, Final, Literal
 
 from agent_comms.coordination.errors import (
     ContendedRead,
     CoordinationReadUnavailable,
-    StaleRevision,
 )
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.host_platform import HostFilesystem, HostPlatform, LockHolder
@@ -430,18 +429,18 @@ class FileTransactions(StoreLockOwner, declared_name=None):
         prepare: Callable[[Captured], AbstractContextManager[Prepared]],
         change: Callable[[Prepared], Result],
     ) -> Result:
-        deadline = time.monotonic() + self.contention.seconds
-        while True:
-            with self.guarded_read():
-                revision = self.revision_unlocked()
-                captured = capture()
-            with prepare(captured) as prepared:
-                with self.guarded_write():
-                    if self.revision_unlocked() != revision:
-                        if time.monotonic() >= deadline:
-                            raise StaleRevision(f"File kept changing before mutation: {self.path}")
-                        continue
+        with self.guarded_read():
+            revision = self.revision_unlocked()
+            captured = capture()
+        with prepare(captured) as prepared:
+            with self.guarded_write():
+                if self.revision_unlocked() == revision:
                     return change(prepared)
+                # A writer landed while this one prepared. Retrying outside the lock can lose
+                # forever to a busy file (runtime_info.json: 67 rewrites in 10 s), so the stale
+                # writer prepares again under the lock it already holds, where nothing can move.
+                with prepare(capture()) as current:
+                    return change(current)
 
 
 class MultiFileStore(StoreLockOwner, declared_name=None):
