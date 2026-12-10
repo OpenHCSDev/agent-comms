@@ -77,18 +77,22 @@ def test_deck_start_take_and_prime_inject_owner_bus_messages_while_slice_reminde
         transcript_path=str(transcript),
         hook_event_name="SessionStart",
         source=SessionSource("startup"),
+        comms=comms,
+        binding=binding,
     )
-    taken = start.take(comms, binding)
+    taken = start.take()
     assert any("Direct DM directive for worker" in part for part in taken)
     assert any("Latest channel directive" in part for part in taken)
 
-    primed = start.primed(LightPrime, comms, binding)
+    primed = start.primed(LightPrime)
     assert any("Direct DM directive for worker" in part for part in primed)
 
     reminder = SliceReminder(
         session_id="sess-1",
         transcript_path=str(transcript),
         hook_event_name="PostToolUse",
+        comms=comms,
+        binding=binding,
     )
     assert reminder.owner_bus_recall(comms, snapshot, "worker") == ()
 

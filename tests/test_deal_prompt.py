@@ -86,14 +86,15 @@ def test_a_file_changed_after_the_prompt_was_prepared_is_read_like_any_other(tmp
     assert [case.remaining for case in owed] == [(first.source.path,)]
 
 
-def test_a_session_the_launcher_started_is_told_its_prompt_holds_the_deal(monkeypatch, tmp_path):
+def test_a_session_the_launcher_started_is_told_its_prompt_holds_the_deal(
+        monkeypatch, tmp_path, team_bus, team_binding):
     prompt = DealPrompt.prepare(tmp_path / "SYSTEM_PROMPT.md")
     record = {"session_id": "s", "hook_event_name": "SessionStart",
               "transcript_path": str(tmp_path / "s.jsonl")}
     monkeypatch.delenv(LaunchedPrompt.variable, raising=False)
-    assert DeckStart.decode(LaunchedPrompt.carried(record)).delivery() != SystemPromptDelivery(prompt)
+    assert DeckStart.decode(LaunchedPrompt.carried(record), comms=team_bus, binding=team_binding).delivery() != SystemPromptDelivery(prompt)
     monkeypatch.setenv(LaunchedPrompt.variable, str(prompt))
-    delivery = DeckStart.decode(LaunchedPrompt.carried(record)).delivery()
+    delivery = DeckStart.decode(LaunchedPrompt.carried(record), comms=team_bus, binding=team_binding).delivery()
     assert delivery == SystemPromptDelivery(prompt)
 
 

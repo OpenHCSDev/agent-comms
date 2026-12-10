@@ -28,6 +28,7 @@ from pydantic import JsonValue
 # First: importing it removes the caller's repository from the environment before any git runs.
 import fixture_git  # noqa: F401
 import goal_owner_fixture
+from agent_comms.cli_bridges.shared import Binding, GivenBinding
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.cohort import sealed_cohort_assignments
@@ -752,3 +753,15 @@ def ui_core_read[R](comms: Comms, request):
 async def local_core(comms: Comms) -> AsyncIterator[UiCoreReads]:
     async with ui_core_reads(comms) as reads:
         yield reads
+
+
+def admitted_binding(comms: Comms, actor: str = "claude-code", session: str = "s") -> Binding:
+    """Admit fixture context through the binding owner, not a launcher record."""
+    with Binding.open(comms.root / "hook-fixture-bindings" / actor) as db:
+        return GivenBinding({"root": str(comms.root), "bus_thread": actor,
+                             "session": session}).bind(db).registered(comms).bind(db)
+
+
+@pytest.fixture
+def team_binding(team_bus: Comms) -> Binding:
+    return admitted_binding(team_bus)
