@@ -136,6 +136,11 @@ class TaggedWire(DeclaredWireFamily, WireModel, ABC, affix="", declared_name=Non
         return cls.declared_name
 
     @classmethod
+    def selection_key(cls) -> str:
+        """Select a wire member by its tag, independently of its declaration name."""
+        return cls.tag()
+
+    @classmethod
     def declared_tags(cls) -> frozenset[str]:
         return frozenset(member.tag() for member in cls.members_with(cls))
 
@@ -168,7 +173,7 @@ class TaggedWire(DeclaredWireFamily, WireModel, ABC, affix="", declared_name=Non
         tag = cls.header.model_validate(value).type
         if tag not in cls.declared_tags():
             return cls.undeclared_tag(tag)
-        return cls.member_named(tag).refine_tag(value)
+        return cls.member_selected(tag).refine_tag(value)
 
     @classmethod
     def declared_union(cls) -> TypeForm[Self]:
@@ -205,7 +210,7 @@ class OpenWire(TaggedWire, declared_name=None):
     def tag_of(cls, value: Mapping[str, object] | TaggedWire) -> str:
         tag = super().tag_of(value)
         try:
-            cls.member_named(tag)
+            cls.member_selected(tag)
         except UnknownFamilyMember:
             return "foreign"
         return tag
