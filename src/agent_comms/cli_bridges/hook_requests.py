@@ -146,27 +146,33 @@ class ReminderRequest(
             partial(binding.recipient, comms),
             AskingCall.for_hook(event),
         )
-        event.warn(*event.take(comms, binding, event.completed()))
+        event.warn(*event.take(event.completed()))
 
 
 @dataclass(frozen=True)
-class SkillRequest(SkillText, HookRequest[DeckStart], declared_name=SkillText.wire_name()):
+class DeckRequest(HookRequest[DeckStart], declared_name=None):
+    """A request that deals the deck: the deal is bound to the session's thread, so its
+    Settings scope is the thread's."""
+
     def decode_event(self, comms: Comms, binding: Binding, output: ResidentHookOutput) -> DeckStart:
-        return DeckStart.of(self.payload, output=output)
-
-    def run_hook(self, event: DeckStart, comms: Comms, binding: Binding) -> None:
-        event.warn(*event.take(comms, binding))
+        return DeckStart.of(self.payload, output=output, comms=comms, binding=binding)
 
 
 @dataclass(frozen=True)
-class PrimeRequest(HookRequest[DeckStart], declared_name="prime"):
+class SkillRequest(SkillText, DeckRequest, declared_name=SkillText.wire_name()):
+    def run_hook(self, event: DeckStart, comms: Comms, binding: Binding) -> None:
+        event.warn(*event.take())
+
+
+@dataclass(frozen=True)
+class PrimeRequest(DeckRequest, declared_name="prime"):
     """The explicit /prime command uses the same resident transport as startup."""
 
     prime: type[Prime]
     events = ("Prime",)
 
     def run_hook(self, event: DeckStart, comms: Comms, binding: Binding) -> None:
-        event.warn(*event.primed(self.prime, comms, binding))
+        event.warn(*event.primed(self.prime))
 
 
 @dataclass(frozen=True)

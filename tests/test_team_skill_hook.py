@@ -15,7 +15,7 @@ import pytest
 
 from agent_comms.cli_bridges.hook_deferral import StopHook
 from agent_comms.cli_bridges.hook_forks import SubagentHook
-from agent_comms.cli_bridges.hook_read_gate import GatedCall, MonitorInput
+from agent_comms.cli_bridges.hook_read_gate import GatedCall, MonitorInput, TranscriptWords
 from agent_comms.cli_bridges.hook_requests import (
     PrimeRequest,
     ReminderRequest,
@@ -24,7 +24,7 @@ from agent_comms.cli_bridges.hook_requests import (
 )
 from agent_comms.cli_bridges.hook_reread import BoardReminder, DeafReminder, SliceReminder
 from agent_comms.cli_bridges.session_watch import DeafWatch, WatchClaim
-from agent_comms.cli_bridges.shared import Binding, GivenBinding
+from agent_comms.cli_bridges.shared import Binding
 from agent_comms.comms import Comms
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.session import CoordinationSession
@@ -112,6 +112,7 @@ from agent_comms_hooks.board import (
 from agent_comms_hooks.reread import ReminderProgram
 from agent_comms_hooks.shell_commands import EmergencyHookStop
 from agent_comms_hooks.skill import (
+    DealtDeck,
     DeckReader,
     DeckStart,
     LightPrime,
@@ -120,24 +121,12 @@ from agent_comms_hooks.skill import (
     SessionSource,
 )
 from agent_comms_hooks.watch import HookBridgeUnavailable, SessionEndpoint, WatchRecord
-from conftest import fresh_confession, probe_answers
+from conftest import admitted_binding, fresh_confession, probe_answers
 from team_heartbeat_fixture import capture_frame
 from test_head_review import ACCEPTED, invoke
 from test_team_notifications import beat
 
 pytest_plugins = ("test_head_review", "test_team_notifications")
-
-
-def admitted_binding(comms: Comms, actor: str = "claude-code", session: str = "s") -> Binding:
-    """Admit fixture context through the binding owner, not a launcher record."""
-    with Binding.open(comms.root / "hook-fixture-bindings" / actor) as db:
-        return GivenBinding({"root": str(comms.root), "bus_thread": actor,
-                             "session": session}).bind(db).registered(comms).bind(db)
-
-
-@pytest.fixture
-def team_binding(team_bus: Comms) -> Binding:
-    return admitted_binding(team_bus)
 
 
 def evaluate(request, comms: Comms, binding: Binding):
@@ -156,14 +145,14 @@ def session_start(transcript, source, comms: Comms, binding: Binding, **extra):
 
 @pytest.mark.parametrize("source", ["startup", "resume", "compact"])
 def test_session_wire_keeps_keyword_only_fields_and_resident_output(
-        tmp_path: Path, source: str) -> None:
+        tmp_path: Path, source: str, team_bus: Comms, team_binding: Binding) -> None:
     transcript = tmp_path / "session.jsonl"
     output = ResidentHookOutput()
     start = DeckStart.of({
         "session_id": "session", "hook_event_name": "SessionStart",
         "transcript_path": str(transcript), "source": source, "agent_id": "child",
         "output": "foreign input cannot replace resident context",
-    }, output=output)
+    }, output=output, comms=team_bus, binding=team_binding)
     assert start.source == SessionSource(source)
     assert start.stem == transcript.with_suffix("") / "subagents" / "agent-child.jsonl"
     assert start.output is output
@@ -180,7 +169,7 @@ def test_light_prime_executes_through_the_resident_request(
     }, prime=LightPrime)
     reply = evaluate(request, team_bus, team_binding)
     assert reply.status == 0, reply.stderr
-    start = DeckStart.decode(request.payload)
+    start = DeckStart.decode(request.payload, comms=team_bus, binding=team_binding)
     assert start.current().trigger == LightPrime.trigger()
     assert start.current().paths == tuple(path.resolve() for path in LightReader.sources())
     assert str(start.current().paths[0]) in reply.stdout
@@ -231,21 +220,21 @@ def test_configured_claude_compaction_keeps_the_deal_and_emits_no_read_order(
 ):
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("")
-    start = DeckStart.decode(hook_record(transcript, "SessionStart"))
-    assert start.take(team_bus, team_binding)
+    start = DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding)
+    assert start.take()
     start.audit.write_text("retained audit")
     start.configure(RuleGateSettings(mode=mode))
     before = start.current()
 
     compacted = replace(start, source=SessionSource("compact"))
-    assert compacted.take(team_bus, team_binding) == ()
+    assert compacted.take() == ()
     assert start.current() == before
     assert start.audit.read_text() == "retained audit"
 
 
 def dealt_sources(transcript):
     """The files the last deal named, read from its one record."""
-    return DeckStart.decode(hook_record(transcript, "SessionStart")).current().dealt
+    return TranscriptWords.decode(hook_record(transcript, "SessionStart")).current().dealt
 
 
 def hook_record(transcript, event="PostToolUse"):
@@ -270,15 +259,15 @@ def test_no_deck_no_slices_outside_a_team_session(tmp_path, monkeypatch, capsys)
 def test_a_slice_every_few_calls_rotating_and_dealt_again_at_compaction(tmp_path, team_session, team_bus, team_binding):
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("")
-    start = DeckStart.decode(hook_record(transcript, "SessionStart"))
-    assert start.take(team_bus, team_binding)
-    hook = SliceReminder.decode(hook_record(transcript))
+    start = DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding)
+    assert start.take()
+    hook = SliceReminder.decode(hook_record(transcript), comms=team_bus, binding=team_binding)
     slices = DeckReader.slices()
-    taken = [hook.take(team_bus, team_binding, hook.count_call()) for _ in range(SliceReminder.every * 3)]
+    taken = [hook.take(hook.count_call()) for _ in range(SliceReminder.every * 3)]
     assert taken[SliceReminder.every - 1::SliceReminder.every] == [(text,) for text in slices[:3]]
     assert sum(map(len, taken)) == 3
-    assert start.take(team_bus, team_binding)  # compaction deals the deck again from its start
-    assert [hook.take(team_bus, team_binding, hook.count_call()) for _ in range(SliceReminder.every)][-1] == (slices[0],)
+    assert start.take()  # compaction deals the deck again from its start
+    assert [hook.take(hook.count_call()) for _ in range(SliceReminder.every)][-1] == (slices[0],)
 
 
 @pytest.mark.parametrize("actor", ("claude-code", "unit-x"))
@@ -286,22 +275,22 @@ def test_rearm_rides_every_tool_call_while_a_running_bridge_has_no_monitor(
         tmp_path: Path, team_session, team_bus: Comms, actor: str):
     """A tagged teammate and an untagged peer share the re-arm behaviour."""
     binding = admitted_binding(team_bus, actor)
-    hook = DeafReminder.decode(hook_record(tmp_path / "session.jsonl"))
+    hook = DeafReminder.decode(hook_record(tmp_path / "session.jsonl"), comms=team_bus, binding=binding)
     claim = WatchClaim(hook.session_id)
     deaf = DeafWatch("now (no Monitor holds its reader claim)").line()
-    assert deaf not in hook.take(team_bus, binding, hook.count_call())
+    assert deaf not in hook.take(hook.count_call())
     with claim.claim.claimed():
-        assert deaf in hook.take(team_bus, binding, hook.count_call())
-        assert deaf in hook.take(team_bus, binding, hook.count_call())
+        assert deaf in hook.take(hook.count_call())
+        assert deaf in hook.take(hook.count_call())
         with claim.reader_held():
-            assert deaf not in hook.take(team_bus, binding, hook.count_call())
+            assert deaf not in hook.take(hook.count_call())
 
 
 def test_an_unbound_session_is_never_told_to_rearm_a_team_watch(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     transcript = tmp_path / "session.jsonl"
     unbound_reminders(transcript, monkeypatch, capsys)
-    hook = DeafReminder.decode(hook_record(transcript))
+    hook = DealtDeck.decode(hook_record(transcript))
     assert not hook.deck(DeckReader()).exists()
 
 
@@ -332,7 +321,7 @@ def test_loading_the_monitors_schema_may_cross_an_unfinished_deal(
 def tool_call(hook, comms):
     """One tool call's board lines, as the resident answers its hook: the deck slices ride the
     same call and are not the board."""
-    taken = hook.take(comms, admitted_binding(comms, "colleague"), hook.count_call())
+    taken = hook.take(hook.count_call())
     return tuple(line for line in taken if line.startswith("BOARD"))
 
 
@@ -358,7 +347,7 @@ def test_a_recorded_verdict_drops_its_board_line_on_the_next_tool_call(
     # A relative HOME keeps the real AF_UNIX endpoint below its path-length limit.
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HOME", "home")
-    hook = BoardReminder.decode(hook_record(tmp_path / "session.jsonl"))
+    hook = BoardReminder.decode(hook_record(tmp_path / "session.jsonl"), comms=comms, binding=admitted_binding(comms, "colleague"))
     claim = WatchClaim(hook.session_id)
     claim.path.parent.mkdir(parents=True)
     record = WatchRecord("colleague", str(comms.root), ("watch",), tmp_path / "inbox")
@@ -376,7 +365,7 @@ def test_a_recorded_verdict_drops_its_board_line_on_the_next_tool_call(
         return tuple(entry.text for packet in TeamUpdate.latest(comms, colleague)
                      for entry in packet.board(comms))
     with claim.held(record), claim.reader_held():
-        assert DeckStart.decode(hook_record(tmp_path / "session.jsonl", "SessionStart")).take(comms, admitted_binding(comms, "colleague"))
+        assert DeckStart.decode(hook_record(tmp_path / "session.jsonl", "SessionStart"), comms=comms, binding=admitted_binding(comms, "colleague")).take()
         # Only the row naming this session rides its tool call; the unowned head and the
         # worker's row stay on the shared board.
         board = tool_call(hook, comms)
@@ -392,7 +381,7 @@ def test_board_start_line_disappears_when_its_phase_order_is_sent(notification_b
     comms = notification_bus
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HOME", "home")
-    hook = BoardReminder.decode(hook_record(tmp_path / "session.jsonl"))
+    hook = BoardReminder.decode(hook_record(tmp_path / "session.jsonl"), comms=comms, binding=admitted_binding(comms, "colleague"))
     claim = WatchClaim(hook.session_id)
     claim.path.parent.mkdir(parents=True)
     record = WatchRecord("colleague", str(comms.root), ("watch",), tmp_path / "inbox")
@@ -403,7 +392,7 @@ def test_board_start_line_disappears_when_its_phase_order_is_sent(notification_b
     request = comms.goals.todos.add_request(colleague, "Start the ready bus writer phase").id
     original = comms.goals.todos.get("P1").order.checked()
     with claim.held(record), claim.reader_held():
-        assert DeckStart.decode(hook_record(tmp_path / "session.jsonl", "SessionStart")).take(comms, admitted_binding(comms, "colleague"))
+        assert DeckStart.decode(hook_record(tmp_path / "session.jsonl", "SessionStart"), comms=comms, binding=admitted_binding(comms, "colleague")).take()
         def shared_board() -> tuple[str, ...]:
             return tuple(entry.text for packet in TeamUpdate.latest(comms, colleague)
                          for entry in packet.board(comms))
@@ -470,7 +459,7 @@ def test_a_tool_call_prints_only_new_rows_naming_its_session(
     assert comms.registry.require("colleague").heartbeat_delivery is OffHeartbeatDelivery
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HOME", "home")
-    hook = BoardReminder.decode(hook_record(tmp_path / "session.jsonl"))
+    hook = BoardReminder.decode(hook_record(tmp_path / "session.jsonl"), comms=comms, binding=admitted_binding(comms, "colleague"))
     claim = WatchClaim(hook.session_id)
     claim.path.parent.mkdir(parents=True)
     record = WatchRecord("colleague", str(comms.root), ("watch",), tmp_path / "inbox")
@@ -489,7 +478,7 @@ def test_a_tool_call_prints_only_new_rows_naming_its_session(
     publish_board(comms.root, TeamDecisions(
         colleague, (first, second, elsewhere), (first, second, elsewhere), ()))
     with claim.held(record), claim.reader_held():
-        assert DeckStart.decode(hook_record(tmp_path / "session.jsonl", "SessionStart")).take(comms, admitted_binding(comms, "colleague"))
+        assert DeckStart.decode(hook_record(tmp_path / "session.jsonl", "SessionStart"), comms=comms, binding=admitted_binding(comms, "colleague")).take()
         assert board_at(comms, began + 90) == (
             "BOARD: Read worker P1 (1 min)",
             "BOARD: Review worker P2 (1 min)",
@@ -713,13 +702,13 @@ def test_changing_the_team_project_preserves_the_peer_deal_and_real_child_delega
     context."""
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("")
-    assert DeckStart.decode(hook_record(transcript, "SessionStart")).take(team_bus, team_binding)
+    assert DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding).take()
     assert transcript.with_suffix(".deck.json").exists()
     team_session.registry.set_team_project(RegisteredTeamProject((Repo(
         checkout=tmp_path, github=RepositoryName.from_wire("owner/repo")),)))
     dealt = transcript.with_suffix(".deal.json").read_bytes()
-    reminder = BoardReminder.decode(hook_record(transcript))
-    assert [reminder.take(team_bus, team_binding, reminder.count_call()) for _ in range(SliceReminder.every - 1)] == [()] * (SliceReminder.every - 1)
+    reminder = BoardReminder.decode(hook_record(transcript), comms=team_bus, binding=team_binding)
+    assert [reminder.take(reminder.count_call()) for _ in range(SliceReminder.every - 1)] == [()] * (SliceReminder.every - 1)
     assert transcript.with_suffix(".deck.json").exists()
     assert transcript.with_suffix(".deal.json").read_bytes() == dealt
     StopHook.decode({"hook_event_name": "Stop", "session_id": "s",
@@ -784,8 +773,8 @@ def dealt_session(tmp_path, team_session, team_bus, team_binding):
     """A teammate session just dealt its deck: its transcript and the deal."""
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("")
-    start = DeckStart.decode(hook_record(transcript, "SessionStart"))
-    assert start.take(team_bus, team_binding)
+    start = DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding)
+    assert start.take()
     return transcript, start
 
 
@@ -849,8 +838,8 @@ def test_the_full_audit_and_the_owners_words_open_the_gate(capsys, tmp_path, tea
     transcript = tmp_path / "session.jsonl"
     words = ("fix the gate",)
     transcript.write_text(json.dumps({"type": "user", "message": {"content": words[0]}}) + "\n")
-    start = DeckStart.decode(hook_record(transcript, "SessionStart"))
-    start.take(team_bus, team_binding)
+    start = DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding)
+    start.take()
     start.configure(RuleGateSettings(audit=RequiredRuleCheckPolicy, audit_confirmation=OffRuleCheckPolicy))  # this test is about the audit, which defaults off
     start.prepare(DeckReader(), AuditDue(words), StartedDeal())
     for source in DeckReader.sources():
@@ -868,12 +857,12 @@ def test_the_deal_prints_its_template_once(
     the template once and the first refusal does not print it again."""
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("")
-    start = DeckStart.decode(hook_record(transcript, "SessionStart"))
-    off_said = start.take(team_bus, team_binding)
+    start = DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding)
+    off_said = start.take()
     assert not any("{\n" in part for part in off_said)
 
     start.configure(RuleGateSettings(audit=RequiredRuleCheckPolicy, audit_confirmation=OffRuleCheckPolicy))
-    said = DeckStart.decode(hook_record(transcript, "SessionStart")).take(team_bus, team_binding)
+    said = DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding).take()
     template = next(part for part in said if "{\n" in part)
     assert {"owner_words", "meant", "probes"} <= json.loads(template[template.index("{\n"):]).keys()
     gated(transcript, "Bash", {"command": "true"}, comms=team_bus, binding=team_binding).judge()
@@ -887,8 +876,8 @@ def test_every_tool_but_read_waits_for_each_dealt_rule_file_then_its_audit(
     audit may be written until it answers every dealt rule."""
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("")
-    start = DeckStart.decode(hook_record(transcript, "SessionStart"))
-    assert start.take(team_bus, team_binding)
+    start = DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding)
+    assert start.take()
     start.configure(RuleGateSettings(audit=RequiredRuleCheckPolicy, audit_confirmation=OffRuleCheckPolicy))  # the audit defaults off
     parts = list(dealt_sources(transcript))
     assert set(parts) == {source.resolve() for source in DeckReader.sources()}
@@ -908,7 +897,7 @@ def test_every_tool_but_read_waits_for_each_dealt_rule_file_then_its_audit(
     assert refused(capsys, gated(transcript, "Bash", {"command": "ls"}, comms=team_bus, binding=team_binding))  # read, probes unanswered
     audit.write_text(answered_audit())
     assert not refused(capsys, gated(transcript, "Bash", {"command": "ls"}, comms=team_bus, binding=team_binding))
-    assert DeckStart.decode(hook_record(transcript, "SessionStart")).take(team_bus, team_binding)  # compaction
+    assert DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding).take()  # compaction
     assert refused(capsys, gated(transcript, "Bash", {"command": "ls"}, comms=team_bus, binding=team_binding))
 
 
@@ -916,7 +905,7 @@ def test_refusal_counts_names_tool_and_prefills_the_owned_audit(
         tmp_path: Path, capsys: pytest.CaptureFixture[str], team_bus, team_binding) -> None:
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("")
-    start = DeckStart.decode(hook_record(transcript, "SessionStart"))
+    start = DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding)
     words = ("Read the rules.\nThen write the audit.",)
     start.prepare(DeckReader(), AuditDue(words), StartedDeal())
     start.configure(RuleGateSettings(audit=RequiredRuleCheckPolicy, audit_confirmation=OffRuleCheckPolicy))  # the audit defaults off
@@ -971,7 +960,7 @@ def test_a_subagent_whose_start_event_never_came_is_declared_by_its_first_call(
     registered" (2026-11-08). Its first event declares the fork under the bound parent."""
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("")
-    assert DeckStart.decode(hook_record(transcript, "SessionStart")).take(team_bus, team_binding)
+    assert DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding).take()
     assert "claude-b5" not in team_session.registry
     assert not refused(capsys, gated(transcript, "Bash", {"command": "ls"}, agent_id="b5",
                                      comms=team_bus, binding=team_binding))
@@ -983,7 +972,7 @@ def test_a_subagent_and_an_unbound_session_are_never_gated(
         tmp_path, monkeypatch, capsys, team_session, team_bus, team_binding):
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("")
-    assert DeckStart.decode(hook_record(transcript, "SessionStart")).take(team_bus, team_binding)
+    assert DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding).take()
     # Claude's SubagentStart registers the child before PreToolUse reports its activity.
 
     team_session.registry.register_child(
@@ -1001,7 +990,7 @@ def test_two_agents_on_one_session_keep_separate_deals(
 
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("")
-    assert DeckStart.decode(hook_record(transcript, "SessionStart")).take(team_bus, team_binding)
+    assert DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding).take()
     team_session.registry.register_child(
         "claude-a9", "claude-code", ForkThread, team_session.goals)
     for part in dealt_sources(transcript):
@@ -1024,7 +1013,7 @@ def test_a_resume_keeps_the_deal_its_session_is_answering(tmp_path, team_session
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("")
     assert session_start(transcript, "compact", comms=team_bus, binding=team_binding).returncode == 0
-    start = DeckStart.decode(hook_record(transcript, "SessionStart"))
+    start = DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding)
     first = start.current().paths[0]
     start.record_read(first, ReadSpan(1, sys.maxsize, sys.maxsize))
     start.audit.write_text('{"owner_words": [], "probes": [{"probe": "flinch", "answer": "No."}]}',
@@ -1047,13 +1036,13 @@ def test_a_subagent_compaction_deals_the_subagent_not_its_session(tmp_path, team
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("")
     assert session_start(transcript, "compact", comms=team_bus, binding=team_binding).returncode == 0
-    main = DeckStart.decode(hook_record(transcript, "SessionStart"))
+    main = DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding)
     main.audit.write_text('{"owner_words": []}', encoding="utf-8")
     dealt = main.record.read_bytes()
     result = session_start(transcript, "compact", agent_id="a9", comms=team_bus, binding=team_binding)
     assert result.returncode == 0, result.stderr
     assert main.audit.exists() and main.record.read_bytes() == dealt
-    sub = DeckStart.of({**hook_record(transcript, "SessionStart"), "agent_id": "a9"})
+    sub = DeckStart.of({**hook_record(transcript, "SessionStart"), "agent_id": "a9"}, comms=team_bus, binding=team_binding)
     assert sub.record.exists() and sub.audit.exists()
     assert str(sub.current().paths[0]) in result.stdout
 
@@ -1066,8 +1055,8 @@ def test_a_compaction_deal_opens_with_when_it_compacted(tmp_path, team_session, 
         "type": "system", "subtype": "compact_boundary", "content": "Conversation compacted",
         "uuid": "0460bd61-a862-449d-8421-4452811929fa", "timestamp": "2026-10-30T17:29:04.391Z",
     }) + "\n")
-    start = DeckStart.decode({**hook_record(transcript, "SessionStart"), "source": "compact"})
-    said = start.take(team_bus, team_binding)
+    start = DeckStart.decode({**hook_record(transcript, "SessionStart"), "source": "compact"}, comms=team_bus, binding=team_binding)
+    said = start.take()
     at = datetime(2026, 10, 30, 17, 29, 4, 391000, UTC).astimezone().isoformat(timespec="seconds")
     assert said[0].startswith(CompactedDeal(at).reason())
     assert start.current().trigger == CompactedDeal(at)

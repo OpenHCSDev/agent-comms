@@ -471,10 +471,10 @@ def test_thread_subclasses_expose_inherited_config_dataclasses_and_objectstate_l
     assert cli.thread_config().transport is CliTransportMode.ZMQ_IPC
 
 
-def test_rule_gate_lives_in_settings_and_syncs_live_dealt_thread(team_bus, monkeypatch) -> None:
+def test_rule_gate_lives_in_settings_and_applies_live_to_a_dealt_thread(team_bus, monkeypatch) -> None:
     """Rule gate is not a separate sidebar ConfigurationCommand tab; editing rule_gate.*
-    in Settings immediately updates already-dealt Pi thread gates while preserving
-    untouched fields (such as emergency-released mode)."""
+    in Settings applies live to an already-dealt Pi thread gate, whose record is never
+    rewritten with a copy of the settings."""
     from agent_comms.cli_verbs.cli_command import ConfigurationCommand, TargetAction
     from agent_comms.cli_verbs.configure_rule_gate import ThreadRuleGateCliCommand
     from agent_comms.team.deal_delivery import EmptyDealDelivery
@@ -504,9 +504,11 @@ def test_rule_gate_lives_in_settings_and_syncs_live_dealt_thread(team_bus, monke
     assert gate.current().audit is RequiredRuleCheckPolicy
     assert gate.current().dealt == sources
 
-    # Emergency release sets mode=OffDealMode on the deal record; changing a different
-    # field at Global scope must NOT clobber the emergency-released mode.
-    gate.disable()
+    # Emergency release writes mode=off at Thread scope; changing a different field at
+    # Global scope must NOT clobber it.
+    ServedCommsSetAgentSettingsTool(
+        scope=thread_scope.scope_id, values={"rule_gate.mode": "off"},
+    ).answered(team_bus)
     assert gate.current().mode is OffDealMode
     ServedCommsSetAgentSettingsTool(
         scope=GlobalSettingsScope().scope_id,

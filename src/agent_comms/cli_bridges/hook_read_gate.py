@@ -158,12 +158,27 @@ class TranscriptWords(ClaudeTranscriptHook, ScopedRuleDeal):
 
 
 @dataclass(frozen=True)
-class GatedCall(ClaudeToolHook, CommsScopedRuleDeal, TranscriptWords, DealtRuleGate, BusVoice):
-    """One tool call of the session's own agent, judged before it runs and seen after it
-    completes. Its deal lives beside the transcript, and a refusal is a PreToolUse denial."""
+class BoundTranscriptWords(CommsScopedRuleDeal, TranscriptWords):
+    """A transcript's deal whose session is bound to a bus thread: the thread's Settings scope
+    governs it, for the deal at start and compaction exactly as for every call after."""
 
     comms: Comms = field(kw_only=True, compare=False, repr=False)
     binding: Binding = field(kw_only=True, compare=False, repr=False)
+
+    def speaker(self) -> str:
+        return self.binding.owner.require_recorded().name
+
+    def rule_settings_scope(self) -> AgentSettingsScope:
+        thread = self.comms.registry.snapshot().threads.get(self.speaker())
+        if thread is not None:
+            return ThreadSettingsScope(thread.project_path.name, thread.name)
+        return GlobalSettingsScope()
+
+
+@dataclass(frozen=True)
+class GatedCall(ClaudeToolHook, BoundTranscriptWords, DealtRuleGate, BusVoice):
+    """One tool call of the session's own agent, judged before it runs and seen after it
+    completes. Its deal lives beside the transcript, and a refusal is a PreToolUse denial."""
 
     @classmethod
     def of(cls, record: Mapping[str, object], **context: object) -> GatedCall:
@@ -202,14 +217,6 @@ class GatedCall(ClaudeToolHook, CommsScopedRuleDeal, TranscriptWords, DealtRuleG
         """The supplied resident bus and binding are already this call's speaking seat."""
         return self
 
-    def speaker(self) -> str:
-        return self.binding.owner.require_recorded().name
-
-    def rule_settings_scope(self) -> AgentSettingsScope:
-        thread = self.comms.registry.snapshot().threads.get(self.speaker())
-        if thread is not None:
-            return ThreadSettingsScope(thread.project_path.name, thread.name)
-        return GlobalSettingsScope()
 
 
 @dataclass(frozen=True)

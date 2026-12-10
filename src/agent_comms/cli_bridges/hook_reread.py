@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.cli_bridges.hook_read_gate import GatedCall
-from agent_comms.cli_bridges.shared import Binding
 from agent_comms.comms import Comms
 from agent_comms.coordination.tables.board_delivery import ReaderBoardDelivery
 from agent_comms.registry.registry_document import RegistrySnapshot
@@ -57,9 +56,9 @@ class BoardReminder(DeafReminder):
     directly; the rows it prints are the rows it stamps delivered, in one call.
     """
 
-    def take(self, comms: Comms, binding: Binding, number: int = 0) -> tuple[str, ...]:
-        return (*super().take(comms, binding, number),
-                *ReaderBoardDelivery.lines(comms, binding.owner, time.time()))
+    def take(self, number: int = 0) -> tuple[str, ...]:
+        return (*super().take(number),
+                *ReaderBoardDelivery.lines(self.comms, self.binding.owner, time.time()))
 
 
 @dataclass(frozen=True)

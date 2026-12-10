@@ -20,9 +20,8 @@ from pathlib import Path
 from typing import ClassVar
 
 from agent_comms.cli_bridges.claude_transcript import ClaudeJsonLines
-from agent_comms.cli_bridges.hook_read_gate import TranscriptWords
+from agent_comms.cli_bridges.hook_read_gate import BoundTranscriptWords, TranscriptWords
 from agent_comms.cli_bridges.session_watch import WatchClaim
-from agent_comms.cli_bridges.shared import Binding
 from agent_comms.comms import Comms
 from agent_comms.nominal.class_fact import ClassFact
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -306,8 +305,9 @@ class SessionSource(str):
 
 
 @dataclass(frozen=True)
-class DeckStart(DealtDeck):
-    """A session start, resume or compaction: the deal, its order and the deck."""
+class DeckStart(BoundTranscriptWords, DealtDeck):
+    """A session start, resume or compaction: the deal, its order and the deck, under the
+    bound thread's Settings scope like every call the gate then judges."""
 
     source: SessionSource = field(default=SessionSource("startup"), kw_only=True)
     system_prompt: str = field(default="", kw_only=True)
@@ -327,25 +327,25 @@ class DeckStart(DealtDeck):
         words = comms.bus.owner_bus_words(thread, snapshot)
         return (words,) if words else ()
 
-    def take(self, comms: Comms, binding: Binding, number: int = 0) -> tuple[str, ...]:
+    def take(self, number: int = 0) -> tuple[str, ...]:
         """The captured resident identity admits the shared reader at one registry cut."""
-        snapshot = comms.registry.snapshot()
-        snapshot.born(binding.owner.require_recorded().lookup)
-        dealt = self.taken(DeckReader(), number, comms, snapshot)
+        snapshot = self.comms.registry.snapshot()
+        snapshot.born(self.binding.owner.require_recorded().lookup)
+        dealt = self.taken(DeckReader(), number, self.comms, snapshot)
         if not dealt:
             return ()
-        return (*dealt, *self.owner_bus_recall(comms, snapshot, binding.owner.name))
+        return (*dealt, *self.owner_bus_recall(self.comms, snapshot, self.binding.owner.name))
 
     def taken(self, reader: DeckReader, number: int, comms: Comms,
               snapshot: RegistrySnapshot) -> tuple[str, ...]:
         return self.source.reason().deal(self, reader, comms, snapshot)
 
-    def primed(self, prime: type[Prime], comms: Comms, binding: Binding) -> tuple[str, ...]:
+    def primed(self, prime: type[Prime]) -> tuple[str, ...]:
         """The owner-selected variant, dealt through the same bound resident context."""
-        snapshot = comms.registry.snapshot()
-        snapshot.born(binding.owner.require_recorded().lookup)
-        dealt = self.dealt(prime.reader(), prime.trigger(), comms, snapshot)
-        return (*dealt, *self.owner_bus_recall(comms, snapshot, binding.owner.name))
+        snapshot = self.comms.registry.snapshot()
+        snapshot.born(self.binding.owner.require_recorded().lookup)
+        dealt = self.dealt(prime.reader(), prime.trigger(), self.comms, snapshot)
+        return (*dealt, *self.owner_bus_recall(self.comms, snapshot, self.binding.owner.name))
 
     def delivery(self) -> DealDelivery:
         """A session claude_launch started holds the deal in its system prompt; any other reads
