@@ -208,9 +208,6 @@ class ServedCommsEmergencyReleaseTool(WorkArea, ThreadToolRequest, CommsEmergenc
             ThreadSettingsScope(caller_thread.project_path.name, caller_thread.name),
             {"rule_gate.mode": OffDealMode.declared_name},
         )
-        gate = caller_thread.backend.thread_rule_gate(comms, caller_thread)
-        if gate is not None:
-            gate.disable()
         waived: list[WaivedEdits] = []
         unreadable: list[UnavailableOrderEdits] = []
         verdicts: list[JudgedCall] = []

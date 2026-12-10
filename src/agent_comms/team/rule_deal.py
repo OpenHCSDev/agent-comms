@@ -984,11 +984,6 @@ class RuleDeal(State, DealtCalls):
             self.record.stat()  # Configuration targets an existing session, never fabricates a deal.
             self.publish(settings.applied_to(self.current()))
 
-    def disable(self) -> None:
-        """Release this session's checks without deleting its read or audit evidence."""
-        if self.record.exists():
-            self.configure(replace(RuleGateSettings.capture(self.current()), mode=OffDealMode))
-
     def deal(self, dealt: type[DealtSources], due: AuditDue, trigger: DealTrigger) -> None:
         with self.write_guard(self.record):
             trigger.deliver(self.current().mode, _ReplaceDealAction(self, dealt, due, trigger))
