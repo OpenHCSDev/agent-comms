@@ -344,18 +344,14 @@ class ChosenModel(NativeModelText, ModelChoice):
         return original.apply_chosen_model(threads, configuration)
 
 
-class CliInboxModelChoice(CliInboxSelection, ModelChoice):
-    """Selecting CLI inbox switches a native Pi thread onto a CLI inbox without losing identity."""
+class CliInboxModelConfiguration(ModelChoice, declared_name=None):
+    """Move a thread onto its CLI inbox with the selected model."""
 
     __slots__ = ()
 
-    def configured(self, thread: Thread) -> Thread:
-        return replace(thread, model=CliInboxThreadModel())
-
+    @abstractmethod
     def stored(self, original: Thread) -> ThreadModel:
-        """The model the thread keeps on the CLI inbox: plain CLI inbox keeps the native
-        model it remembers for switching back, unless it is leaving a harness's model."""
-        return original.model.on_plain_cli_inbox()
+        """The model this selection keeps on the CLI inbox."""
 
     def apply_to_thread(
         self, threads: ThreadConfigurationTarget, original: Thread, configuration: NextTurnConfiguration,
@@ -367,7 +363,19 @@ class CliInboxModelChoice(CliInboxSelection, ModelChoice):
             original.apply_cli_inbox(threads), stored, configuration)
 
 
-class HarnessModelChoice(HarnessSelection, CliInboxModelChoice):
+class CliInboxModelChoice(CliInboxSelection, CliInboxModelConfiguration):
+    """Selecting plain CLI inbox keeps the native model for switching back."""
+
+    __slots__ = ()
+
+    def configured(self, thread: Thread) -> Thread:
+        return replace(thread, model=CliInboxThreadModel())
+
+    def stored(self, original: Thread) -> ThreadModel:
+        return original.model.on_plain_cli_inbox()
+
+
+class HarnessModelChoice(HarnessSelection, CliInboxModelConfiguration):
     """Picking a CLI harness's model: the thread moves onto the CLI inbox (keeping its identity),
     records the harness's model, and the harness starts a session on it as that thread."""
 

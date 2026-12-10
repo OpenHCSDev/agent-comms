@@ -326,8 +326,8 @@ class DeclaredModel(NativeModelText, ThreadModel):
         return DeclaredModel(provider.qualified(self.text))
 
 
-class CliInboxThreadModel(CliInboxSelection, ThreadModel):
-    """Explicit CLI-inbox selection in a thread model slot (e.g. + New Session or Configure)."""
+class CliInboxExecution(ThreadModel, declared_name=None):
+    """CLI inbox execution shared by plain inbox and named harness models."""
 
     __slots__ = ()
 
@@ -345,7 +345,13 @@ class CliInboxThreadModel(CliInboxSelection, ThreadModel):
         return cli_inbox_create(spec)
 
 
-class HarnessThreadModel(HarnessSelection, CliInboxThreadModel):
+class CliInboxThreadModel(CliInboxSelection, CliInboxExecution):
+    """Explicit CLI-inbox selection in a thread model slot."""
+
+    __slots__ = ()
+
+
+class HarnessThreadModel(HarnessSelection, CliInboxExecution):
     """A CLI-inbox thread whose harness was picked with its model: the thread knows what drives
     it, and leaving the model stops the session the pick started."""
 
