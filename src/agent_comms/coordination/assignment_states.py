@@ -342,7 +342,7 @@ class ChangedNotification(AssignmentState, declared_name=None):
 
 
 class PreengagementChangedNotification(
-    ChangedNotification, PreengagementTarget, declared_name=None
+    PreengagementTarget, ChangedNotification, declared_name=None
 ):
     """A changed notification state reachable before engagement."""
 
