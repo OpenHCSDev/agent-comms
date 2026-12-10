@@ -310,7 +310,7 @@ class ChannelView(ToolResult, ChannelSortView[type[ChannelSort]]):
                 active_agents += 1
 
         def clocks(name: str) -> tuple[float, float, float]:
-            return (people[name].created_at,
+            return (people[name].created_at.to_wire(),
                     activity[name].timestamp if name in activity else 0, sent.get(name, 0))
 
         members = tuple(sorted(people, key=lambda name: (
