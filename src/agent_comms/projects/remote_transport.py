@@ -1,11 +1,9 @@
-"""Existing-session transport identity; credentials stay in the provider's store."""
+"""Transport wire values and shared file witnesses, without provider imports."""
 
 from __future__ import annotations
 
-import getopt
 import hashlib
 import re
-import shlex
 import shutil
 import sys
 from abc import ABC, abstractmethod
@@ -15,10 +13,8 @@ from importlib.metadata import FileHash, distribution, distributions, packages_d
 from pathlib import Path, PurePosixPath
 from typing import Self
 
-from colab_cli.state import StateStore
-
-from agent_comms.execution.child_process import BoundedRun
 from agent_comms.execution.context_provenance import Sha256Digest
+from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.transport.tool_denial import StorageDenied
 
 
@@ -81,7 +77,7 @@ class InstalledColabProgram:
             )
 
     @classmethod
-    def capture(cls, path: Path) -> InstalledColabProgram:
+    def capture(cls, path: Path, package: str) -> InstalledColabProgram:
         if not path.is_absolute():
             raise StorageDenied(
                 "StorageRule: ProxyCommand must name the installed Colab executable "
@@ -99,7 +95,6 @@ class InstalledColabProgram:
             raise StorageDenied(
                 "StorageRule: Colab launcher needs its adjacent virtualenv Python matching Core"
             )
-        package = StateStore.__module__.partition(".")[0]
         owners = packages_distributions()[package]
         if len(owners) != 1:
             raise StorageDenied(
@@ -152,8 +147,8 @@ class InstalledColabProgram:
             environment,
         )
 
-    def require_current(self) -> None:
-        if self.capture(self.command.path) != self:
+    def require_current(self, package: str) -> None:
+        if self.capture(self.command.path, package) != self:
             raise StorageDenied("StorageRule: installed Colab program or environment changed")
 
 
@@ -185,8 +180,12 @@ class RemoteWriteTarget:
         return cls(host, selected)
 
 
+class RemoteTransport(DeclaredFamily, affix="Transport"):
+    """Provider-free declarations; native implementations serve the same wire identity."""
+
+
 @dataclass(frozen=True)
-class ColabTransport:
+class ColabTransport(RemoteTransport):
     """One existing canonical session and a reviewed resolver-only OpenSSH config."""
 
     store: TransportInput
@@ -196,127 +195,13 @@ class ColabTransport:
     client: TransportFile
     configuration: TransportFile
     program: InstalledColabProgram
-
-    @classmethod
-    async def capture(
-        cls, store: Path, name: str, endpoint: str, alias: str, configuration: Path
-    ) -> ColabTransport:
-        RemoteWriteTarget.from_rsync(f"{alias}:/")
-        reference = TransportInput.capture(store)
-        executable = shutil.which("ssh")
-        if executable is None:
-            raise StorageDenied("StorageRule: OpenSSH is unavailable")
-        client = TransportFile.capture(Path(executable))
-        config = TransportFile.capture(configuration)
-        # Includes and Match blocks can change the effective connection without
-        # changing this file, and Match exec can run during the query itself.
-        for line in config.physical.read_text().splitlines():
-            words = shlex.split(line, comments=True)
-            if words and words[0].partition("=")[0].lower() in ("include", "match"):
-                raise StorageDenied(
-                    "StorageRule: bound transport config must be self-contained (no Include/Match)"
-                )
-        result = await BoundedRun.run(
-            (str(client.path), "-G", "-F", str(config.path), alias),
-            timeout=30,
-        )
-        result.outcome.require_success(
-            lambda: StorageDenied("StorageRule: OpenSSH could not read the transport config")
-        )
-        settings = dict(line.split(" ", 1) for line in result.stdout.decode().splitlines())
-        # OpenSSH omits unset optional commands and sockets. The provider's
-        # authenticated ephemeral bridge must not add local writes or forwards.
-        extra_effects = (
-            "controlpath",
-            "localforward",
-            "remoteforward",
-            "dynamicforward",
-            "knownhostscommand",
-            "localcommand",
-            "remotecommand",
-        )
-        if any(key in settings and settings[key] != "none" for key in extra_effects):
-            raise StorageDenied(
-                "StorageRule: bound SSH config must not add sockets, forwarding or commands"
-            )
-        if (
-            settings["permitlocalcommand"] != "no"
-            or settings["forwardagent"] != "no"
-            or settings["forwardx11"] != "no"
-            or settings["canonicalizehostname"] != "false"
-            or shlex.split(settings["userknownhostsfile"]) != ["/dev/null"]
-        ):
-            raise StorageDenied(
-                "StorageRule: bound SSH config needs no local commands, agent/X11 forwarding "
-                "or hostname rewriting, and UserKnownHostsFile /dev/null"
-            )
-        if "proxycommand" not in settings:
-            raise StorageDenied(
-                "StorageRule: Colab transport needs its existing-session ProxyCommand"
-            )
-        proxy_command = settings["proxycommand"]
-        proxy = shlex.split(proxy_command)
-        if not proxy:
-            raise StorageDenied(
-                "StorageRule: Colab transport needs its existing-session ProxyCommand"
-            )
-        if "%" in proxy_command or proxy_command != shlex.join(proxy):
-            raise StorageDenied(
-                "StorageRule: ProxyCommand needs literal canonical shell quoting "
-                "without SSH token expansion"
-            )
-        program = InstalledColabProgram.capture(Path(proxy[0]))
-        try:
-            options, arguments = getopt.gnu_getopt(
-                proxy[1:],
-                "",
-                ("config=", "session=", "proxy-mode", "colab-internal-mode="),
-            )
-        except getopt.GetoptError:
-            raise StorageDenied("StorageRule: unsupported Colab proxy option") from None
-        values = dict(options)
-        if len(values) != len(options) or arguments != ["ssh"]:
-            raise StorageDenied(
-                "StorageRule: transport proxy must be one Colab SSH command "
-                "without duplicate options"
-            )
-        if (
-            set(values) != {"--config", "--session", "--proxy-mode", "--colab-internal-mode"}
-            or values["--colab-internal-mode"] != "cmd"
-            or values["--session"] != name
-            or not Path(values["--config"]).is_absolute()
-            or Path(values["--config"]).absolute() != reference.path
-            or Path(values["--config"]).resolve() != reference.physical
-        ):
-            raise StorageDenied(
-                "StorageRule: proxy must resolve the same store/session "
-                "in existing-session cmd mode"
-            )
-        binding = cls(reference, name, endpoint, alias, client, config, program)
-        binding.require_current()
-        return binding
+    identities: tuple[TransportInput, ...] = ()
 
     async def require_configuration(self) -> None:
-        """Validate supplied scope data at acceptance, not a planner's claimed witness."""
-        observed = await self.capture(
-            self.store.path, self.name, self.endpoint, self.alias, self.configuration.path
-        )
-        if observed != self:
-            raise StorageDenied(
-                "StorageRule: supplied transport is not the currently resolved binding"
-            )
+        raise StorageDenied("StorageRule: transport validation requires the native served implementation")
 
     def require_current(self) -> None:
-        self.client.require_current()
-        self.configuration.require_current()
-        self.program.require_current()
-        self.store.require_current()
-        session = StateStore(str(self.store.path)).get(self.name)
-        if session is None or session.name != self.name or session.endpoint != self.endpoint:
-            raise StorageDenied(
-                "StorageRule: canonical existing session is absent "
-                "or no longer matches this binding"
-            )
+        raise StorageDenied("StorageRule: transport validation requires the native served implementation")
 
     def require_shell(self, shell: tuple[str, ...], cwd: Path) -> None:
         if len(shell) != 3 or shell[1] != "-F":
