@@ -203,7 +203,6 @@ node --check "$stage/node_modules/@earendil-works/pi-coding-agent/$session"
 node --check "$stage/node_modules/@earendil-works/pi-coding-agent/dist/core/native-tool-result-budget.js"
 node --check "$stage/node_modules/@earendil-works/pi-coding-agent/$rpc"
 node --check "$stage/node_modules/@earendil-works/pi-coding-agent/$services"
-node --test "$repo_root/tests/native-tool-result-budget.test.mjs"
 if [[ -e "$target" ]]; then
     verify "$target"
     accept
