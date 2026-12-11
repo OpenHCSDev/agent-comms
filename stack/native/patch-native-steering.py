@@ -5,10 +5,10 @@ import hashlib
 import sys
 from pathlib import Path
 
-SESSION_SHA = "55476990885e28aaf6137a8df914494095bcdb4a34fd9ac732fd134c3c9ada27"
-AGENT_SHA = "93ed16306399765e79c11f78897f575252d7174b85b81a01cdebb2a479e0e57f"
-RPC_SHA = "d8eecb3d5bbffd5c516dc14a3675b39b227a6eda5cf1e506945dab3d76107927"
-LOOP_SHA = "7469aebae3badc125087c55843130fe44c2ea3b68ea1b757c884469dd355d5f4"
+SESSION_SHA = "ce8367f952140504e8767c5befaca4a3893797cdab8c67028f29f9bfb86bf037"
+AGENT_SHA = "7e6d231a09d2460ba2b74921feddecab47670ede3f6f9003284366a236b08ad1"
+RPC_SHA = "7f23d31bc0e54f1fb78cbc143d864d90e5181ba829d3ca0ce1f23d2a177dde48"
+LOOP_SHA = "c196fb1be125f8bfc880ac4d986f9e2ff3747d09f8361bc9f96b5d219bd7d87a"
 ABORT_AFTER_TOOLS = """\
             // Aborting a tool ends this run before queued inputs can be consumed.
             // Explicit steering resumes those inputs with a fresh AbortController;
@@ -42,6 +42,7 @@ CONTINUE = """        // Only a new explicit Send now command permits this conti
             const lastAssistant = this._lastAssistantMessage ?? this._findLastAssistantMessage();
             if (lastAssistant) await this._checkCompaction(lastAssistant, false);
         }
+        if (this._agentRunAbortRequested) return false;
         const selected = interruptedIds
             ? this.agent.steeringQueue.remove(new Set(interruptedIds)) : [];
         if (selected.length) {
@@ -136,10 +137,20 @@ def main(package):
     )
     source = replace_once(
         source,
-        "            await this.agent.prompt(messages);\n"
-        "            while (await this._handlePostAgentRun()) {\n"
-        "                await this.agent.continue();\n"
-        "            }",
+        """            await this.agent.prompt(messages);
+            while (!this._agentRunAbortRequested) {
+                if (await this._handlePostAgentRun()) {
+                    if (this._agentRunAbortRequested)
+                        break;
+                    await this.agent.continue();
+                    continue;
+                }
+                if (this._agentRunAbortRequested || !(await this._runBeforeSettleBoundary()))
+                    break;
+                if (this._agentRunAbortRequested)
+                    break;
+                await this.agent.continue();
+            }""",
         """            // Only an explicit new interruption can re-enter continuation.
             // Never repeat the initial prompt after an interrupted preparation.
             let initialStarted = false;
@@ -149,11 +160,18 @@ def main(package):
                         initialStarted = true;
                         await this.agent.prompt(messages);
                     }
-                    let continuation;
-                    while ((continuation = await this._handlePostAgentRun())) {
-                        if (Array.isArray(continuation))
-                            await this.agent.runPromptMessages(continuation, { skipInitialSteeringPoll: true });
-                        else await this.agent.continue();
+                    while (!this._agentRunAbortRequested) {
+                        const continuation = await this._handlePostAgentRun();
+                        if (continuation) {
+                            if (this._agentRunAbortRequested) break;
+                            if (Array.isArray(continuation))
+                                await this.agent.runPromptMessages(continuation, { skipInitialSteeringPoll: true });
+                            else await this.agent.continue();
+                            continue;
+                        }
+                        if (this._agentRunAbortRequested || !(await this._runBeforeSettleBoundary())) break;
+                        if (this._agentRunAbortRequested) break;
+                        await this.agent.continue();
                     }
                     break;
                 }
@@ -223,8 +241,8 @@ def main(package):
     loop.write_text(
         replace_once(
             loop.read_text(),
-            "            lastCompletedTurn = {\n",
-            ABORT_AFTER_TOOLS + "            lastCompletedTurn = {\n",
+            "            lastCompletedTurn = {\n                message,\n                toolResults,\n",
+            ABORT_AFTER_TOOLS + "            lastCompletedTurn = {\n                message,\n                toolResults,\n",
         )
     )
 
