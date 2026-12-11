@@ -739,7 +739,7 @@ class TurnSession(
         resources.callback(self.contexts.clear)
         unbound = await self.tool_mode.open_transport(self, resources)
         self.command = self.make_command(
-            owner_tools=unbound.listener.connection, tools=self.tool_mode.allowed_tools())
+            owner_tools=unbound.connection, tools=self.tool_mode.allowed_tools())
         del self.make_command
         self.contexts[self.command.input_id] = TrackedInputContext(self.command)
         self.output.sensitive = bool(self.command.images)

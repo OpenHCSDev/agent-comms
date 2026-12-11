@@ -6,7 +6,6 @@ without importing goal actions, orders, or todo command machinery.
 
 from __future__ import annotations
 
-import sqlite3
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from functools import cached_property
@@ -14,7 +13,7 @@ from functools import cached_property
 from agent_comms.execution.turn_lease import ActiveTurn, StoredTurnRecord, TurnDeclaration, TurnRecord
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_failure_observation import GoalFailureEvidence
-from agent_comms.planning.goal_ledger import FailedTurnEvidence, Generation
+from agent_comms.planning.goal_ledger import FailedTurnEvidence, Generation, GoalGenerationObservation
 from agent_comms.planning.goal_mutation import (
     GoalFailureProjection,
     GoalGenerationProjection,
@@ -147,30 +146,31 @@ class GoalSnapshotReader(
                       wait: Callable[[GoalDeclaration], GoalWait],
                       activity: ActivityAnswers) -> tuple[GoalSnapshot, ...]:
         """All goal readers build the same source from the original records. Every owner's
-        generation and failure evidence come from one cut of the goal store; permit
-        attestation keeps GoalAttemptStore's independent fresh readback."""
+        generation and failure evidence come from one cut of the goal store, closed
+        before lazy turn/activity reads acquire registry guards. Permit attestation
+        keeps GoalAttemptStore's independent fresh readback."""
         owners = tuple(owners)
         if not any(owner.goal for owner in owners):
             return tuple(GoalSnapshot(owner.goal, IdleGoalExecution()) for owner in owners)
         turns = TurnRecord.read_all(owner.turn_record for owner in owners if owner.goal)
-        with self.open_goal_store().reader_snapshot() as connection:
-            generations = Generation.require_all_in(
-                connection, (goal.id for owner in owners for goal in owner.goal),
-            )
-            return tuple(self._snapshot_in(
-                lambda: connection, owner, snapshot, wait, activity, turns, generations,
-            ) for owner in owners)
+        generations = self.open_goal_store().read_generations(
+            goal.id for owner in owners for goal in owner.goal
+        )
+        return tuple(
+            self._snapshot_from(owner, snapshot, wait, activity, turns, generations)
+            for owner in owners
+        )
 
     @staticmethod
-    def _snapshot_in(connection: Callable[[], sqlite3.Connection], owner: Thread, snapshot: RegistrySnapshot,
+    def _snapshot_from(owner: Thread, snapshot: RegistrySnapshot,
                      wait: Callable[[GoalDeclaration], GoalWait], activity: ActivityAnswers,
                      turns: Mapping[StoredTurnRecord, TurnDeclaration],
-                     generations: Mapping[GoalId, Generation]) -> GoalSnapshot:
+                     generations: Mapping[GoalId, GoalGenerationObservation]) -> GoalSnapshot:
         for goal in owner.goal:
-            generation = generations[goal.id]
+            observed = generations[goal.id].require()
             source = GoalExecutionSource(
-                goal=goal, wait=wait(goal), generation=generation,
-                evidence=generation.lifecycle.evidence(connection(), generation),
+                goal=goal, wait=wait(goal), generation=observed.generation,
+                evidence=observed.evidence,
                 owner=owner, snapshot=snapshot, agents=activity, turns=turns,
             )
             return GoalSnapshot(goal, source.execution())

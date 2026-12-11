@@ -6,7 +6,7 @@ import os
 import secrets
 import sqlite3
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import closing, contextmanager, suppress
 from dataclasses import dataclass
 from decimal import Decimal
@@ -65,6 +65,7 @@ from agent_comms.planning.goal_ledger import (
     FailedTurnEvidence,
     FailedTurnObservation,
     Generation,
+    GoalGenerationObservation,
     GoalLedgerTable,
     GoalLedgerWriter,
     GoalProviderUsage,
@@ -470,6 +471,17 @@ class GoalAttemptStore(
                 "Goal attempt write durability is uncertain."
             ) from error
         return result
+
+    def read_generations(self, goal_ids: Iterable[GoalId]) -> dict[GoalId, GoalGenerationObservation]:
+        """Close the ledger cut before callers consult registry-backed owners."""
+        goal_ids = tuple(goal_ids)
+        if not goal_ids:
+            return {}
+        with self.reader_snapshot() as connection:
+            return {
+                goal_id: GoalGenerationObservation.capture(connection, generation)
+                for goal_id, generation in Generation.require_all_in(connection, goal_ids).items()
+            }
 
     def snapshot(self, goal_id: GoalId) -> Generation | None:
         with closing(self._connect()) as conn:

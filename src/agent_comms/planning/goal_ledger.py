@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Annotated, ClassVar, Self
 
 from agent_comms import errors
+from agent_comms.coordination.errors import DeferredRead
 from agent_comms.execution.goal_turn_permit import GoalTurnPermit
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_failure_reads import GoalFailureReservation
@@ -459,6 +460,42 @@ class FailedTurnEvidence(GoalLedgerTable, TypedTable, GoalFailureEvidence["Faile
     @classmethod
     def references(cls) -> tuple[ForeignKey, ...]:
         return (ForeignKey.same(AttemptRecord, "attempt_id"),)
+
+
+class GoalGenerationObservation(ABC):
+    """One owner's ledger read, detached before any other owner is queried."""
+
+    @staticmethod
+    def capture(connection: sqlite3.Connection, generation: Generation) -> GoalGenerationObservation:
+        try:
+            return ObservedGoalGeneration(
+                generation, generation.lifecycle.evidence(connection, generation),
+            )
+        except (OSError, sqlite3.Error, ValueError, RuntimeError, KeyError, DeferredRead) as error:
+            return FailedGoalGenerationRead(error)
+
+    @abstractmethod
+    def require(self) -> ObservedGoalGeneration:
+        """Return the original records or raise this owner's original read error."""
+
+
+@dataclass(frozen=True)
+class ObservedGoalGeneration(GoalGenerationObservation):
+    """Generation and failure evidence from one closed goal-store snapshot."""
+
+    generation: Generation
+    evidence: GoalFailureEvidence[FailedTurnEvidence]
+
+    def require(self) -> ObservedGoalGeneration:
+        return self
+
+
+@dataclass(frozen=True)
+class FailedGoalGenerationRead(GoalGenerationObservation):
+    error: Exception
+
+    def require(self) -> ObservedGoalGeneration:
+        raise self.error
 
 
 @dataclass(frozen=True)

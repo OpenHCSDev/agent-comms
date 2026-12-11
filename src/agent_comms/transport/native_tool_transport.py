@@ -262,6 +262,10 @@ class UnboundToolTransport(ToolTransportEndpoint, Generic[Call]):
     listener: ToolListener
     bind: Callable[[int], ToolTransport[Call]]
 
+    @property
+    def connection(self) -> OwnerToolConnection:
+        return self.listener.connection
+
     async def bind_process(self, pid: int) -> ToolTransport[Call]:
         transport = self.bind(pid)
         await transport.start()
