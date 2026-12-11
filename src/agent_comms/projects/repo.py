@@ -51,6 +51,7 @@ class Repo(GitLaunch, BaseModel, PydanticWireValue):
     model_config = ConfigDict(frozen=True)
     remote: ClassVar[str] = "origin"
     local_remote: ClassVar[str] = "."
+    default_source: ClassVar[str] = "src"
     full_commit: ClassVar[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
     checkout: Path
@@ -61,7 +62,7 @@ class Repo(GitLaunch, BaseModel, PydanticWireValue):
             PlainSerializer(lambda name: name.to_wire()),
         ]
     ]
-    source: str = "src"
+    source: str = default_source
 
     @classmethod
     def command(cls, checkout: Path | str, *args: str) -> tuple[str, ...]:
@@ -98,7 +99,7 @@ class Repo(GitLaunch, BaseModel, PydanticWireValue):
             for repository in repositories
         )
         raise ValueError(f"Unknown repository {name!r}. Registered repositories: {configured}. "
-                         "Set repositories with agent-comms install --repos.")
+                         "Register the checkout before selecting it.")
 
     @classmethod
     def declaring(cls, repositories: tuple[Repo, ...], module: str) -> Repo:
@@ -374,10 +375,10 @@ class Repo(GitLaunch, BaseModel, PydanticWireValue):
         return cls.from_origin(checkout)
 
     @classmethod
-    def from_origin(cls, checkout: Path) -> Repo:
-        """Read this path's current origin, including across acquisition and repair."""
+    def from_origin(cls, checkout: Path, *, source: str = default_source) -> Repo:
+        """Read the current origin and record the declared Python source directory."""
         url = cls.git(checkout, "remote", "get-url", cls.remote).strip()
-        return cls(checkout=checkout, github=cls.repository_url(url))
+        return cls(checkout=checkout, github=cls.repository_url(url), source=source)
 
     @classmethod
     def qualified_github(cls, checkout: Path, expected: RepositoryName) -> Repo:

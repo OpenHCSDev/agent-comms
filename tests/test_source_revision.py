@@ -195,8 +195,8 @@ def test_a_citation_names_its_repository_only_when_it_is_registered(tmp_path):
     cited.require_class(both, revision)
     with pytest.raises(MissingSourceLine, match='does not exist'):
         FileLine.from_wire('example/other:branch.py:2').require_exists(both, revision)
-    # A declared field stays strict: an unregistered repository is refused with its install step.
-    with pytest.raises(ValueError, match='agent-comms install --repos'):
+    # An unregistered repository still needs registration, not a runtime installation.
+    with pytest.raises(ValueError, match='Register the checkout before selecting it'):
         cited.require_exists(source.roots, revision)
     # With no order behind it, an unqualified citation needs a single registered repository.
     FileLine('owner.py', 2).require_exists(RegisteredRoots(source.project), MainRevision())

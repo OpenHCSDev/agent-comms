@@ -1,4 +1,4 @@
-"""Install choices configure the native registry project; no teammate file is read."""
+"""Repository changes configure the one native registry project."""
 
 from __future__ import annotations
 
@@ -19,6 +19,19 @@ from agent_comms.projects.repo import Repo, RepositorySelection
 
 class RepoChoice(RepositorySelection, SubclassUnion, affix="Repos"):
     """Explicit repository checkouts or the project's current native repositories."""
+
+
+@dataclass(frozen=True)
+class AdditionalRepositories(RepositorySelection):
+    """Register checkout/source bindings without removing existing bindings."""
+
+    repositories: tuple[Repo, ...]
+
+    def applied(self, recorded: tuple[Repo, ...]) -> tuple[Repo, ...]:
+        return tuple(dict.fromkeys((*recorded, *self.repositories)))
+
+    def founded[A, F](self, absent: A, found: Callable[[tuple[Repo, ...]], F]) -> A | F:
+        return found(self.repositories) if self.repositories else absent
 
 
 @dataclass(frozen=True, slots=True)
