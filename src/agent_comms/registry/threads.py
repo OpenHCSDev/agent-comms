@@ -66,6 +66,8 @@ from agent_comms.planning.goals import GoalConsentRequired, GoalDeclaration, NoG
 from agent_comms.planning.task_scope import TaskScope
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ObservedActivity
+from agent_comms.registry.cli_identity import CliIdentity, UnreportedCliIdentity
+from agent_comms.registry.model_access import UnsupportedCliModelAccess
 from agent_comms.registry.heartbeat_delivery import (
     HeartbeatDelivery,
     OffHeartbeatDelivery,
@@ -305,6 +307,12 @@ class ShellAuthority(OwnerAuthority):
 
 
 class ModelChoice(NextTurnSetting, SubclassUnion, ModelSelection, affix="Model"):
+    def require_model_change(self, thread: Thread) -> None:
+        thread.require_model_pick()
+
+    def require_model_launch(self, authority: OwnerAuthority) -> None:
+        """Only a pick that launches a session asks for launch authority."""
+
     @abstractmethod
     def apply_to_thread(
         self, threads: ThreadConfigurationTarget, original: Thread, configuration: NextTurnConfiguration,
@@ -316,6 +324,8 @@ class ModelChoice(NextTurnSetting, SubclassUnion, ModelSelection, affix="Model")
     ) -> Thread:
         """Apply this pick for the request ``authority`` describes; only a pick that starts a
         session, spending the owner's usage, asks it anything."""
+        self.require_model_change(original)
+        self.require_model_launch(authority)
         return self.apply_to_thread(threads, original, configuration)
 
 
@@ -384,13 +394,9 @@ class HarnessModelChoice(HarnessSelection, CliInboxModelConfiguration):
     def configured(self, thread: Thread) -> Thread:
         return replace(thread, model=HarnessThreadModel(self.text))
 
-    def apply_for(
-        self, authority: OwnerAuthority, threads: ThreadConfigurationTarget,
-        original: Thread, configuration: NextTurnConfiguration,
-    ) -> Thread:
+    def require_model_launch(self, authority: OwnerAuthority) -> None:
         authority.require_human()
         self.harness.require_startable()
-        return super().apply_for(authority, threads, original, configuration)
 
     def stored(self, original: Thread) -> ThreadModel:
         return HarnessThreadModel(self.text)
@@ -409,6 +415,9 @@ class HarnessModelChoice(HarnessSelection, CliInboxModelConfiguration):
 
 class KeptModel(UnselectedModel, KeptSetting, ModelChoice):
     __slots__ = ()
+
+    def require_model_change(self, thread: Thread) -> None:
+        """Keeping a model needs no model-switch authority."""
 
     def apply_to_thread(
         self, threads: ThreadConfigurationTarget, original: Thread, configuration: NextTurnConfiguration,
@@ -474,6 +483,7 @@ class NextTurnConfiguration:
     ] = KeptContextEdit()
 
     def configured(self, thread: Thread) -> Thread:
+        self.model.require_model_change(thread)
         thought = replace(thread, thinking_level=self.thinking_level.applied(thread.thinking_level))
         configured = self.service_tier.configured(self.model.configured(thought))
         return self.context_edit_policy.configured(configured)
@@ -1168,12 +1178,12 @@ class Thread(
         return self.model.applied(observed.applied(default))
 
     def connection(
-        self, status: ThreadStatus, info: RuntimeInfo, default: ThreadModel,
+        self, status: ThreadStatus, info: RuntimeInfo, default: ThreadModel, owner: OwnerIdentity,
     ) -> ThreadConnection:
-        """What runs this thread and how, as the Coordination panel shows it."""
+        """What runs this thread and how, from one captured registry owner."""
         return NativeConnection(
             self.running_model(info.model, default), self.process_identity,
-            status.display_label(), self.backend)
+            status.display_label(), self.backend, owner=owner)
 
     def left_native_runtime(self, options) -> None:
         """After its owner's own pick: a thread still on its native runtime keeps it."""
@@ -1268,8 +1278,9 @@ class NativeThread(Thread):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ExternalThread(Thread):
+class ExternalThread(UnsupportedCliModelAccess, Thread):
     __slots__ = ()
+    cli_identity: CliIdentity = UnreportedCliIdentity()
     required_refusal = (
         "Only an external CLI can publish a bridge process. "
         "Switch this thread to a CLI inbox with comms_cli_inbox first."
@@ -1309,12 +1320,12 @@ class ExternalThread(Thread):
         return observed.applied(self.catalog_model(observed))
 
     def connection(
-        self, status: ThreadStatus, info: RuntimeInfo, default: ThreadModel,
+        self, status: ThreadStatus, info: RuntimeInfo, default: ThreadModel, owner: OwnerIdentity,
     ) -> ThreadConnection:
         return CliConnection(
             self.running_model(info.model, default), self.process_identity,
-            status.display_label(), self.offered.version_label(),
-            info.cli_session, info.cli_directory)
+            status.display_label(), self.cli_identity,
+            info.cli_session, info.cli_directory, owner=owner)
 
     def left_native_runtime(self, options) -> None:
         """A thread its owner just moved onto a CLI inbox no longer runs on that runtime."""
@@ -1323,11 +1334,7 @@ class ExternalThread(Thread):
     def apply_chosen_model(
         self, threads: ThreadConfigurationTarget, configuration: NextTurnConfiguration,
     ) -> Thread:
-        if configuration.model.crosses_provider_from(self.model):
-            return threads.fork_for_model_switch(self, configuration)
-        self.model.leaves_for(UndeclaredModel(), self.name)
-        native = threads.switch_to_native(self.name)
-        return threads.set_thread_configuration(native, configuration)
+        self.require_model_pick()
 
     def apply_kept_model(
         self, threads: ThreadConfigurationTarget, configuration: NextTurnConfiguration,

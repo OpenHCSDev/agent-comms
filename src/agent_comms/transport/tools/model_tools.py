@@ -19,6 +19,7 @@ from agent_comms.nominal.field_codec import (
     SubclassUnion,
     WireOmitDefault,
 )
+from agent_comms.registry.thread_connection import ThreadConnection
 from agent_comms.registry.thread_model import ThreadModel
 from agent_comms.registry.threads import NextTurnConfiguration, OwnerAuthority
 from agent_comms.transport.request import (
@@ -64,10 +65,10 @@ class CallerSubject(NullMember, ToolSubject):
 class CommsModelTool(NextTurnConfiguration, ToolRequest[ModelChanged]):
     label = "Change Thread Model"
     description = (
-        "Change this thread's model, or another thread's model, for its future turns, "
-        "or switch between a native Pi model and CLI inbox (`cli-inbox`). "
-        "Optionally change its thinking level and provider service tier too. Applies "
-        "from that thread's next turn."
+        "Change a native thread's model for future turns, or move it to CLI inbox "
+        "(`cli-inbox`). Existing CLI inboxes need a live model-switch control; current "
+        "bridges do not expose one, so change their model in the CLI itself. Native "
+        "threads can also change thinking level and provider service tier."
     )
     thread: Annotated[
         ToolSubject,
@@ -77,10 +78,14 @@ class CommsModelTool(NextTurnConfiguration, ToolRequest[ModelChanged]):
 
 @dataclass(frozen=True)
 class ModelCatalog(ToolResult):
-    """The models one thread can be picked onto, grouped by the installed CLI that lists them,
-    in the order a picker shows them; each model carries the options a pick on it takes."""
+    """The picks Core can apply, with the captured connection that supplies their authority.
+
+    Native threads list installed harnesses. A CLI without a proven connected control has
+    no picks, even when an installed copy of that CLI can list models.
+    """
 
     instances: tuple[CliModels, ...]
+    connection: ThreadConnection
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -90,8 +95,8 @@ class CommsModelCatalogTool(ReadRequest[ModelCatalog]):
 
     label = "Model catalog"
     description = (
-        "The models one thread can be switched to, grouped by installed CLI, with each "
-        "model's options; CLI inbox picks included."
+        "The models Core can switch this connection to, with its captured identity and "
+        "each model's options. CLI inboxes without live model-switch control offer no picks."
     )
     thread: Annotated[str, *tool_field("Thread name")]
     refresh: Annotated[bool, *tool_field("Ask every CLI for its models again")] = False

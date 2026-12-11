@@ -26,6 +26,7 @@ from agent_comms.projects.checkouts import Checkout, CheckoutTransfer
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.registry.catalog_store import ChannelCatalog
+from agent_comms.registry.cli_identity import CliIdentity, UnreportedCliIdentity
 from agent_comms.registry.registration_change import RegistrationChange
 from agent_comms.registry.registration_reads import ActivityRegistration
 from agent_comms.registry.registry_document import (
@@ -305,13 +306,15 @@ class Registration(
     @contextmanager
     def external_process(
         self, name: str, process: ProcessIdentity, *, status: ThreadStatus = ConnectedThreadStatus(),
+        cli_identity: CliIdentity = UnreportedCliIdentity(),
     ):
         """The CLI bridge owns its registered endpoint until that same process leaves."""
         with self.store.editing() as edit:
             thread = edit.document.require_member(name, ExternalThread)
             if thread.process_alive and thread.process_identity != process:
                 raise RelationViolationError("Another live process owns this CLI endpoint.")
-            bound = replace(thread.serving_its_own_session(), process_identity=process)
+            bound = replace(thread.serving_its_own_session(),
+                            process_identity=process, cli_identity=cli_identity)
             self._commit_registration(edit, edit.document.prepare_registration(
                 bound, status, new_owner=True))
             owner = edit.document.entry(bound.name).owner_identity
@@ -321,7 +324,7 @@ class Registration(
             with self.store.editing() as edit:
                 entry = edit.document.entry_if_present(owner.incarnation.name)
                 if entry is not None and entry.owned_by(owner, process):
-                    self._released(edit, entry.thread)
+                    self._released(edit, edit.document.require_member(entry.thread.name, ExternalThread))
 
     def release_external(self, name: str) -> None:
         """Stop a CLI endpoint on the bus: its holder's binding is released here, exactly as
@@ -330,9 +333,10 @@ class Registration(
         with self.store.editing() as edit:
             self._released(edit, edit.document.require_member(name, ExternalThread))
 
-    def _released(self, edit: RegistryEdit, thread: Thread) -> None:
+    def _released(self, edit: RegistryEdit, thread: ExternalThread) -> None:
         self._commit_registration(edit, edit.document.prepare_registration(
-            replace(thread, process_identity=NoProcess()), NoBridgeThreadStatus(), new_owner=False))
+            replace(thread, process_identity=NoProcess(), cli_identity=UnreportedCliIdentity()),
+            NoBridgeThreadStatus(), new_owner=False))
 
     def attach_native_session(self, original: RegistryOwner, session_file: str) -> RegistryOwner:
         """Publish an observed native source under its original executable lease.

@@ -127,6 +127,7 @@ from agent_comms.registry.thread_status import (
     ThreadStatus,
 )
 from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice
+from agent_comms.registry.cli_identity import ReportedCliIdentity
 from agent_comms.registry.threads import ExternalThread
 from agent_comms.storage.locked_store import FilesRequest, RegistryFile, SQLiteFile
 from agent_comms.storage.maintenance_barrier import MaintenanceHeldError
@@ -743,6 +744,7 @@ class Delivery[DeliveryBridge: CliBridge](Operation[DeliveryBridge]):
         await bridge.comms.bus.when_open(lambda: endpoint.enter_context(
             registry.external_process(
                 bridge.binding.bus, ProcessIdentity.capture(os.getpid()), status=self.initial_status,
+                cli_identity=ReportedCliIdentity(bridge.harness),
             )))
         tasks.create_task(bridge.watch())
 

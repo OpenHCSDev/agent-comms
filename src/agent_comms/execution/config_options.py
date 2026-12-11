@@ -171,19 +171,21 @@ MODEL_LISTINGS = ModelListings()
 
 
 class ModelConfigOption(ModelSetting, SessionConfigOption):
-    """The one model catalog: each installed harness's models, as its CLI lists them
-    (`Harness.listed`, kept by this process's `ModelListings`). A picker reads it grouped by
-    CLI (`catalogue`) without waiting for any CLI: one still answering reads as listing, the
-    others as they answered. ACP sessions, Configure and validation wait for every list and
-    read them as one, plain CLI inbox last."""
+    """The models this connection allows Core to pick. Native threads ask installed
+    harnesses (`Harness.listed`, kept by `ModelListings`); current CLI bridges expose no
+    live switching control and offer nothing. A picker reads the admitted lists grouped
+    by CLI without waiting; ACP sessions, Configure and validation wait for those lists.
+    Plain CLI inbox is offered only where Core may make that change.
+    """
 
     def listings_for(
         self, thread: CatalogSelection, *, refresh: bool = False,
     ) -> tuple[tuple[type[Harness], Future[ModelListing]], ...]:
         root, worktree = self.owner.route.root, thread.project_path
-        return tuple((harness, MODEL_LISTINGS.listing(
-                          harness, self.owner, root, worktree, refresh=refresh))
-                     for harness in Harness.members_with(Harness) if harness.installed())
+        return thread.available_model_picks(
+            (harness, MODEL_LISTINGS.listing(
+                harness, self.owner, root, worktree, refresh=refresh))
+            for harness in Harness.members_with(Harness) if harness.installed())
 
     @staticmethod
     def answered(listing: Future[ModelListing]) -> ModelListing:
@@ -203,8 +205,7 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
     def catalogue(
         self, thread: CatalogSelection, settings: Mapping[type, object], *, refresh: bool = False,
     ) -> tuple[CliModels, ...]:
-        """Every installed harness, as far as it has answered, configured by ``settings``
-        (each settings group at the picker's scope, by its class)."""
+        """The connection's admitted lists, configured by settings at the picker's scope."""
         return tuple(harness.catalogued(self.answered(listing), settings)
                      for harness, listing in self.listings_for(thread, refresh=refresh))
 
@@ -216,7 +217,8 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
         """The catalogue as one list, once every CLI has answered."""
         listings = [await asyncio.wrap_future(listing)
                     for _harness, listing in self.listings_for(thread)]
-        models = (*(model for listing in listings for model in listing.offered()), self.cli_inbox)
+        models = thread.available_model_picks(
+            (*(model for listing in listings for model in listing.offered()), self.cli_inbox))
         return [CatalogChoice(name=model.name, value=model.value,
                               description=model.description or None)
                 for model in models]

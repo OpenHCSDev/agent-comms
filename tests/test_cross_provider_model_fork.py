@@ -3,14 +3,10 @@
 from __future__ import annotations
 
 import json
-import socket
 import subprocess
-import threading
-import time
 from pathlib import Path
 
 import pytest
-from zmqruntime import TransportMode
 
 from agent_comms.cli_bridges.claude_session_state import (
     AssistantMessage,
@@ -55,12 +51,6 @@ from agent_comms.registry.threads import (
 )
 from agent_comms.transport.served_tools.served import invoke_tool
 from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller
-from agent_comms.transport.tools.model_tools import CommsModelTool, ModelChanged, NamedSubject
-from agent_comms.transport.zmq_comms_server import (
-    CommsZMQClient,
-    CommsZMQConfig,
-    CommsZMQServer,
-)
 from conftest import installed_comms
 
 
@@ -166,78 +156,6 @@ def test_cross_provider_model_switch_forks_preserving_parent(tmp_path: Path) -> 
     assert second_agy["forked_from"] == "designer"
 
 
-def test_external_thread_switch_and_zmq_roundtrip(tmp_path: Path) -> None:
-    comms = installed_comms(tmp_path / "wire")
-    # ExternalThread with no prior model switches to native in place.
-    comms.registry.declare(
-        ExternalThread("cli-plain", frozenset({"comms"}), Checkout(tmp_path)),
-        NoBridgeThreadStatus(),
-    )
-    switched = invoke_tool(
-        comms,
-        "comms_model",
-        {"thread": "cli-plain", "model": "anthropic/claude-opus-4-6"},
-        caller=HumanCaller(),
-    )
-    assert switched["thread"] == "cli-plain"
-    assert "forked_from" not in switched
-    assert isinstance(comms.registry.require("cli-plain"), NativeThread)
-
-    # ExternalThread carrying a saved provider model forks on cross-provider switch over ZMQ.
-    comms.registry.declare(
-        ExternalThread(
-            "cli-with-model",
-            frozenset({"comms"}),
-            Checkout(tmp_path),
-            model=DeclaredModel("anthropic/claude-opus-4-6"),
-        ),
-        NoBridgeThreadStatus(),
-    )
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-    port = port if port < 60000 else 17795
-    config = CommsZMQConfig.for_root(comms.root, port=port)
-    server = CommsZMQServer(
-        comms, port=port, transport_mode=TransportMode.IPC, config=config
-    )
-    stop = threading.Event()
-    started = threading.Event()
-
-    def _run() -> None:
-        server.start()
-        started.set()
-        try:
-            while server.is_running() and not stop.is_set():
-                server.process_messages()
-                time.sleep(0.005)
-        finally:
-            server.stop()
-
-    thread = threading.Thread(target=_run, daemon=True)
-    thread.start()
-    assert started.wait(timeout=5.0)
-    client = CommsZMQClient(
-        comms.root, port=port, transport_mode=TransportMode.IPC, config=config
-    )
-    try:
-        assert client.connect_existing(timeout=3.0) is True
-        result = client.call(
-            CommsModelTool(
-                thread=NamedSubject("cli-with-model"),
-                model=ChosenModel("openai-codex/gpt-5.6-sol"),
-            )
-        )
-        assert isinstance(result, ModelChanged)
-        assert result.thread == "cli-with-model-openai-codex"
-        assert result.forked_from == "cli-with-model"
-        assert result.model == DeclaredModel("openai-codex/gpt-5.6-sol")
-    finally:
-        client.disconnect()
-        stop.set()
-        thread.join(timeout=3.0)
-
-
 def test_a_cli_inbox_spelling_decodes_as_its_own_model_choice() -> None:
     """A native choice refuses the CLI-inbox spelling, so the union reaches the member that
     owns it instead of aborting inside the native model's provider decode."""
@@ -264,53 +182,6 @@ class RecordedSessions:
                 self.starts += 1
                 self.running[thread] = (model, worktree)
         monkeypatch.setattr(ClaudeCodeHarness, "start", classmethod(start))
-
-
-def test_the_owners_pick_of_a_harness_model_starts_one_session_and_leaving_it_stops_it(
-    tmp_path: Path, monkeypatch,
-) -> None:
-    """A CLI harness is a provider: picking its model for a thread on another provider forks,
-    as any pick across providers does, and the harness starts one session as the fork, which
-    records the harness's model. Within the harness a pick switches the session to the new
-    model; plain CLI inbox leaves the harness and stops it; a native pick forks again and
-    leaves the session running."""
-    sessions = RecordedSessions(monkeypatch)
-    comms = installed_comms(tmp_path / "wire")
-    comms.registry.declare(
-        NativeThread("designer", frozenset({"comms"}), Checkout(tmp_path),
-                     model=DeclaredModel("anthropic/claude-sonnet-4-5")),
-        StoppedThreadStatus(),
-    )
-    def pick(model: str) -> dict:
-        return invoke_tool(comms, "comms_model", {"thread": "designer", "model": model},
-                           caller=HumanCaller())
-
-    forked = pick("claude_code:opus")
-    assert forked["forked_from"] == "designer"
-    fork = comms.registry.require(forked["thread"])
-    assert isinstance(fork, ExternalThread)
-    assert fork.model == HarnessThreadModel("claude_code:opus")
-    assert fork.model.harness is ClaudeCodeHarness
-    assert comms.registry.require("designer").model == DeclaredModel("anthropic/claude-sonnet-4-5")
-    assert sessions.running == {fork.name: ("opus", tmp_path)}
-
-    def pick_on_fork(model: str) -> dict:
-        return invoke_tool(comms, "comms_model", {"thread": fork.name, "model": model},
-                           caller=HumanCaller())
-
-    assert pick_on_fork("claude_code:opus")["thread"] == fork.name
-    assert sessions.starts == 1
-    assert pick_on_fork("claude_code:sonnet")["thread"] == fork.name
-    assert sessions.running == {fork.name: ("sonnet", tmp_path)}
-
-    native = pick_on_fork("anthropic/claude-opus-4-6")
-    assert native["forked_from"] == fork.name
-    assert isinstance(comms.registry.require(native["thread"]), NativeThread)
-    assert sessions.running == {fork.name: ("sonnet", tmp_path)}
-
-    pick_on_fork("cli-inbox")
-    assert comms.registry.require(fork.name).model == CliInboxThreadModel()
-    assert sessions.running == {}
 
 
 def test_an_agent_cannot_pick_a_harness_model(tmp_path: Path, monkeypatch) -> None:
@@ -435,32 +306,6 @@ def test_neither_an_agent_nor_a_command_line_configures_a_harness_model(
         ConfigureCliCommand(name="designer", model=HarnessModelChoice("claude_code:opus")).apply(comms)
     assert comms.registry.require("designer") == native
     assert sessions.starts == 0
-
-
-def test_plain_cli_inbox_leaves_a_harness_model_and_stops_its_session(tmp_path: Path, monkeypatch) -> None:
-    """The 2026-11-30 live pick: an owner's `cli-inbox` edit on a thread running OpenCode
-    answered without error, kept `opencode:…` stored and left OpenCode running (claude-toad).
-    Picking plain CLI inbox leaves the harness; a native thread still keeps the model it
-    remembers for switching back."""
-    sessions = RecordedSessions(monkeypatch)
-    without_pi_discovery(monkeypatch)
-    comms = installed_comms(tmp_path / "wire")
-    declare_native(comms, tmp_path, "designer", "reviewer")
-
-    def owner_picks(thread: str, model: str) -> None:
-        invoke_tool(comms, "comms_target_edit",
-                    {"edit": FieldCodec.encode(configure_edit(tmp_path, thread, model=model))},
-                    caller=HumanCaller())
-
-    owner_picks("designer", "claude_code:opus")
-    assert sessions.running == {"designer-claude_code": ("opus", tmp_path)}
-    owner_picks("designer-claude_code", "cli-inbox")
-    assert comms.registry.require("designer-claude_code").model == CliInboxThreadModel()
-    assert sessions.running == {}
-
-    owner_picks("reviewer", "cli-inbox")
-    assert comms.registry.require("reviewer").model == DeclaredModel("anthropic/claude-sonnet-4-5")
-    assert comms.registry.require("reviewer").catalog_model(UndeclaredModel()).to_wire() == "cli-inbox"
 
 
 def declare_designer(comms, tmp_path: Path, name: str) -> NativeThread:

@@ -8,22 +8,26 @@ inbox and what that CLI reported about itself. Every frontend draws the same lin
 from __future__ import annotations
 
 from abc import abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from agent_comms.execution.agent_backend import AgentBackend
 from agent_comms.execution.process_identity import ProcessState
 from agent_comms.nominal.field_codec import RecordMember, SubclassUnion
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.cli_identity import CliIdentity
+from agent_comms.registry.model_access import ModelPickAccess, UnsupportedCliModelAccess
+from agent_comms.registry.thread_identity import OwnerIdentity
 from agent_comms.registry.thread_model import ThreadModel
 
 
 @dataclass(frozen=True)
-class ThreadConnection(SubclassUnion, affix="Connection"):
+class ThreadConnection(ModelPickAccess, SubclassUnion, affix="Connection"):
     """The model running now, and the process and status Core holds for the thread."""
 
     running_model: ThreadModel
     process: ProcessState
     status: str
+    owner: OwnerIdentity = field(kw_only=True)
 
     @abstractmethod
     def summary(self) -> str:
@@ -56,22 +60,23 @@ class NativeConnection(RecordMember, ThreadConnection):
 
 
 @dataclass(frozen=True)
-class CliConnection(RecordMember, ThreadConnection):
+class CliConnection(UnsupportedCliModelAccess, RecordMember, ThreadConnection):
     """An outside CLI reading the thread's inbox through its bridge; Core never starts it, so
     what it is comes from what its bridge reported."""
 
-    version: str
+    cli: CliIdentity
     session_id: str
     directory: str
 
     def summary(self) -> str:
-        return f"CLI inbox · {self.running_model.picker_label()} · {self.status}"
+        return f"{self.cli.label()} · CLI inbox · {self.status}"
 
     def connection_lines(self, worktree: Checkout) -> tuple[str, ...]:
         return (
+            f"CLI: {self.cli.label()}",
             self.model_line(),
             f"Bridge: {self.status} · {self.process.pid_label()}",
-            f"CLI version: {self.version}",
+            self.model_pick_notice(),
             f"CLI session: {self.session_id or 'not reported'}",
             self.directory_line(worktree),
         )

@@ -82,6 +82,7 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.planning.goal_presentation import IdleGoalExecution
 from agent_comms.planning.goals import NoGoal
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.cli_identity import UnreportedCliIdentity
 from agent_comms.registry.thread_connection import CliConnection, NativeConnection
 from agent_comms.registry.thread_model import CliInboxThreadModel, DeclaredModel, HarnessThreadModel
 from agent_comms.registry.thread_identity import (
@@ -149,7 +150,8 @@ def test_declared_family_roundtrip_and_strict_boundary(tmp_path):
             UnmeasuredContext(),
             DeclaredModel("openai-codex/gpt-6.1-sol"),
             NativeConnection(DeclaredModel("openai-codex/gpt-6.1-sol"), ProcessIdentity(123, 1),
-                             "Running", PiNativeBackend),
+                             "Running", PiNativeBackend,
+                             owner=comms.registry.snapshot().owner_identity('pilot')),
         ),
         CoordinationChangedUpdate(
             owner.incarnation,
@@ -162,7 +164,8 @@ def test_declared_family_roundtrip_and_strict_boundary(tmp_path):
             UnmeasuredContext(),
             CliInboxThreadModel(),
             CliConnection(HarnessThreadModel("claude_code:claude-opus-4-6"), ProcessIdentity(321, 1),
-                          "Connected", "2.1.0", "8f1c", str(tmp_path)),
+                          "Connected", UnreportedCliIdentity(), "8f1c", str(tmp_path),
+                          owner=comms.registry.snapshot().owner_identity('pilot')),
         ),
         GoalChangedUpdate(NoGoal(), IdleGoalExecution()),
         CompactionChangedUpdate(CompactionStart()),
