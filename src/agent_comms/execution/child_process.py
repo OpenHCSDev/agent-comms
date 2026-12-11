@@ -641,6 +641,12 @@ class ChildResult:
     stdout: bytes = b""
     stderr: bytes = b""
 
+    @classmethod
+    def from_timeout(cls, error: subprocess.TimeoutExpired) -> ChildResult:
+        """A killed subprocess retains the bytes captured before its deadline."""
+        return cls(TimedOutOutcome(ChildOutcome.from_returncode(-signal.SIGKILL)),
+                   error.output or b"", error.stderr or b"")
+
     @property
     def diagnostics(self) -> str:
         """The observed process outcome and both captured streams."""

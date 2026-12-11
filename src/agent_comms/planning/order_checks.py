@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import getopt
 import os
-import signal
 import subprocess
 import tempfile
 from abc import abstractmethod
@@ -18,9 +17,6 @@ from agent_comms.execution.child_outcome import (
     ChildOutcome,
     CountPrinted,
     ExitedOutcome,
-    OrderCheckFailedError,
-    SignaledOutcome,
-    TimedOutOutcome,
 )
 from agent_comms.execution.child_process import (
     BoundedRun,
@@ -42,8 +38,9 @@ class CheckResult(DeclaredFamily, affix="CheckResult"):
     def require(self, result: ChildResult) -> None:
         try:
             self.distance(result).require(self)
-        except OrderCheckFailedError as error:
-            raise OrderCheckFailedError(f"{error}\n{result.diagnostics}") from error
+        except ValueError as error:
+            # An unfinished count stays distinct from a completed failed check.
+            raise type(error)(f"{error}\n{result.diagnostics}") from error
 
     @abstractmethod
     def distance(self, result: ChildResult) -> CheckPrinted:
@@ -133,7 +130,9 @@ class OrderCheck(CheckCommand):
         try:
             ran = self.run_at(base, self.directory, checkout_base)
         except subprocess.TimeoutExpired as error:
-            raise ValueError(f"The order check timed out on {base}.") from error
+            raise ValueError(
+                f"The order check timed out on {base}.\n"
+                f"{ChildResult.from_timeout(error).diagnostics}") from error
         if refused := self.result.distance(ran).unproven(self.command, 0):
             raise ValueError("; ".join(refused) + f"\n{ran.diagnostics}")
 
@@ -158,8 +157,8 @@ class OrderCheck(CheckCommand):
             return recorded
         try:
             result = self.run_at(sha, repository, checkout_base)
-        except subprocess.TimeoutExpired:
-            return ChildResult(TimedOutOutcome(SignaledOutcome(signal.SIGKILL)))
+        except subprocess.TimeoutExpired as error:
+            return ChildResult.from_timeout(error)
         checked = CheckedCommit(
             self.command, result.outcome, result.stdout.decode(errors="replace"),
             result.stderr.decode(errors="replace"))

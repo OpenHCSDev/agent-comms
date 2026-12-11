@@ -2130,8 +2130,7 @@ class OrderScope[Delivery: OrderDelivery](DeclaredFamily, affix="Scope"):
         self, rule: StorageRule, owner: Thread, todo: Todo,
         generation: GoalId, reads: RepositoryReads,
     ) -> frozenset[Path]:
-        return rule.edit_boundaries(owner, todo.id, todo.repo,
-                                    todo.order.source_repositories(), generation, reads)
+        return frozenset()
 
     def source_locations(self) -> tuple[FileLine, ...]:
         """Non-authoring scopes add no implementation locations."""
@@ -2169,17 +2168,7 @@ class OrderScope[Delivery: OrderDelivery](DeclaredFamily, affix="Scope"):
     def completed(self, todo: Todo, delivery: Delivery) -> Todo: ...
 
 
-class NoSourceEdits:
-    """This scope grants no source-edit allocation; operation tools keep their own limits."""
-
-    def edit_boundaries(
-        self, rule: StorageRule, owner: Thread, todo: Todo,
-        generation: GoalId, reads: RepositoryReads,
-    ) -> frozenset[Path]:
-        return frozenset()
-
-
-class TriageScope(NoSourceEdits, OrderScope[ReportDelivery]):
+class TriageScope(OrderScope[ReportDelivery]):
     def completion_problems(self, run: OrderRun, request: SourceCompletion) -> dict[str, str]:
         problems: dict[str, str] = {}
         with RecordProblems.collecting(problems, '--op', 'omit --op for a triage report'):
@@ -2238,6 +2227,13 @@ class CheckedWorkScope(OrderScope[CheckedDelivery], declared_name=None):
 class FixScope(CheckedWorkScope):
     shape: FixShape
 
+    def edit_boundaries(
+        self, rule: StorageRule, owner: Thread, todo: Todo,
+        generation: GoalId, reads: RepositoryReads,
+    ) -> frozenset[Path]:
+        return rule.edit_boundaries(owner, todo.id, todo.repo,
+                                    todo.order.source_repositories(), generation, reads)
+
     def source_locations(self) -> tuple[FileLine, ...]:
         return (*self.shape.parents, *self.shape.members)
 
@@ -2260,7 +2256,7 @@ class FixScope(CheckedWorkScope):
 
 
 @dataclass(frozen=True)
-class OperationScope(NoSourceEdits, CheckedWorkScope):
+class OperationScope(CheckedWorkScope):
     """One named supported operation, not a source-authoring assignment."""
     operation: PlainText
     targets: tuple[Path, ...]
