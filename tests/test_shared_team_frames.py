@@ -471,20 +471,20 @@ def test_read_cut_and_read_for_cache_huds_by_file_revision_and_refresh_services(
     first_decodes = ping_decodes
     assert first_decodes > 0
     first_board = first.huds[0].board
-    first_text = first.huds[0].plain_group_text
+    first_text = first.huds[0].group_lines
 
     second = TeamBoardPublicationStore.read_cut(tmp_path)
     assert ping_decodes == first_decodes
     assert second.huds[0] is first.huds[0]
     assert second.huds[0].board is first_board
-    assert second.huds[0].plain_group_text is first_text
+    assert second.huds[0].group_lines is first_text
 
     ServicePassStore.at(tmp_path).failed("watch", OSError("service down"))
     refreshed = TeamBoardPublicationStore.read_cut(tmp_path)
     assert ping_decodes == first_decodes
     assert "watch" in refreshed.huds[0].services.failing
     assert refreshed.huds[0].board is first_board
-    assert refreshed.huds[0].plain_group_text is first_text
+    assert refreshed.huds[0].group_lines is first_text
 
     changed = (replace(original[0], packets=(), open_pings=()), *original[1:])
     TeamBoardPublicationStore.replace_all(tmp_path, TeamPlan(), changed)

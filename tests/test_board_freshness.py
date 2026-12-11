@@ -180,7 +180,7 @@ def test_steady_heartbeat_retains_its_board_derivations(held_bus, account_read, 
     assert retained is not None
     before = {hud.teammate: hud for hud in retained.huds}
     for hud in before.values():
-        _ = hud.alarms, hud.plain_group_text, hud.display.publication
+        _ = hud.alarms, hud.group_lines, hud.display.publication
         for section in hud.alarms:
             _ = section.display.digest_source
             for folded in section.display.folded_rules:
@@ -225,7 +225,7 @@ def test_steady_heartbeat_retains_its_board_derivations(held_bus, account_read, 
             if declared.compare and getattr(hud, name) != getattr(before[teammate], name)
         ] == []
         assert hud.alarms is before[teammate].alarms
-        assert hud.plain_group_text is before[teammate].plain_group_text
+        assert hud.group_lines is before[teammate].group_lines
         assert hud.display.publication is before[teammate].display.publication
 
     rendered = next(hud for hud in after.values() if hud.open_pings)

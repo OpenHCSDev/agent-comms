@@ -13,6 +13,7 @@ from typing import ClassVar, Hashable
 
 from metaclass_registry.declared_family import DeclaredFamily, FamilyMeta
 from metaclass_registry.mro_dispatch import handles
+from rich.style import Style
 
 from agent_comms.nominal.field_codec import (
     FieldCodec,
@@ -289,31 +290,35 @@ class StackedViewTable[R](ViewTable[R]):
 
 
 class HudTone(DeclaredFamily, affix="Tone"):
-    terminal_colour: ClassVar[int]
+    style: ClassVar[Style]
 
     @classmethod
     def paint(cls, text: str, colour: bool) -> str:
-        return f"\x1b[{cls.terminal_colour}m{text}\x1b[0m" if colour else text
+        return cls.style.render(text) if colour else text
+
+
+class PlainTone(HudTone):
+    style = Style.null()
 
 
 class MutedTone(HudTone):
-    terminal_colour = 90
+    style = Style(color="bright_black")
 
 
 class WarningTone(HudTone):
-    terminal_colour = 33
+    style = Style(color="yellow")
 
 
 class SuccessTone(HudTone):
-    terminal_colour = 32
+    style = Style(color="green")
 
 
 class AccentTone(HudTone):
-    terminal_colour = 36
+    style = Style(color="cyan")
 
 
 class ErrorTone(HudTone):
-    terminal_colour = 31
+    style = Style(color="red")
 
 
 class ViewHeading(DeclaredFamily, declared_name=None):
