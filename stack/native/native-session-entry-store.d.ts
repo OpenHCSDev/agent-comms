@@ -38,6 +38,7 @@ export declare abstract class EntryStore {
     abstract get entryCount(): number;
     get sessionName(): string | undefined;
     protected observeSessionInfo(entry: SessionEntry, sequence: number): void;
+    protected observeEntry(entry: SessionEntry, metadata: EntryMetadata): void;
     abstract metadata(id: string | null): EntryMetadata | undefined;
     abstract get(id: string): SessionEntry | undefined;
     abstract metadataEntries(): IterableIterator<EntryMetadata>;

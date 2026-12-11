@@ -57,11 +57,22 @@ export class EntryStore {
     #sessionNameKnown = false;
     #sessionNameSequence = -1;
     #sessionName;
+    #settings;
     observeSessionInfo(entry, sequence) {
         if (entry.type === 'session_info' && sequence > this.#sessionNameSequence) {
             this.#sessionName = entry.name?.trim() || undefined;
             this.#sessionNameSequence = sequence;
             this.#sessionNameKnown = true;
+        }
+    }
+    observeEntry(entry, metadata) {
+        this.observeSessionInfo(entry, metadata.sequence);
+        if (this.#settings && entry.parentId === this.#settings.leafId) {
+            const previous = this.#settings.value;
+            this.#settings = {leafId: entry.id, value: {
+                model: metadata.model ?? previous.model,
+                thinkingLevel: metadata.thinkingLevel ?? previous.thinkingLevel,
+            }};
         }
     }
     get sessionName() {
@@ -160,6 +171,9 @@ export class EntryStore {
     }
     *settingsMetadata(leafId = this.lastId) { yield* this.ancestors(leafId); }
     contextSettings(leafId = this.lastId, {model = null, thinkingLevel = null} = {}) {
+        this.assertCurrent();
+        const unseeded = model === null && thinkingLevel === null;
+        if (unseeded && this.#settings?.leafId === leafId) return structuredClone(this.#settings.value);
         if (model === null || thinkingLevel === null) {
             for (const meta of this.settingsMetadata(leafId)) {
                 model ??= meta.model;
@@ -167,7 +181,9 @@ export class EntryStore {
                 if (model !== null && thinkingLevel !== null) break;
             }
         }
-        return { model, thinkingLevel };
+        const value = { model, thinkingLevel };
+        if (unseeded) this.#settings = {leafId, value};
+        return structuredClone(value);
     }
     *contextMetadata(leafId = this.lastId) {
         this.assertCurrent();
@@ -304,9 +320,10 @@ export class MemoryEntryStore extends EntryStore {
         if (this.#metadata.has(entry.id) || entry.parentId !== null && !this.has(entry.parentId))
             throw new Error('Invalid native entry identity or ancestry');
         const sequence = this.#entries.length + 1;
-        this.#metadata.set(entry.id, new EntryMetadata(entry, sequence));
+        const metadata = new EntryMetadata(entry, sequence);
+        this.#metadata.set(entry.id, metadata);
         this.#entries.push(entry);
-        this.observeSessionInfo(entry, sequence);
+        this.observeEntry(entry, metadata);
     }
     committedAppend(entry, file) {
         if (file) return this.storedAt(file);
@@ -514,7 +531,7 @@ export class DiskEntryStore extends EntryStore {
         const parent = entry.parentId === null ? undefined : EntryMetadata.fromIndex(this.#metadata.get(entry.parentId));
         if (parent && parent.sequence >= meta.sequence) throw new Error('Invalid native entry ancestry');
         this.#insert.run(meta.sequence, meta.id, meta.parentId, meta.type, offset, length, meta.inputId, JSON.stringify(meta));
-        this.observeSessionInfo(entry, meta.sequence);
+        this.observeEntry(entry, meta);
         return meta;
     }
     #readHeader() {
