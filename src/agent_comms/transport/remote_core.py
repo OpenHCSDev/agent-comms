@@ -12,6 +12,8 @@ import ssl
 import threading
 import time
 import urllib.error
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from functools import cached_property
 from multiprocessing.connection import Connection
@@ -41,6 +43,8 @@ from agent_comms.transport.mcp_wire import (
     ToolsListReply,
 )
 from agent_comms.transport.progress import WireExportCancelled
+from agent_comms.transport.provider_login_client import ProviderLoginClient
+from agent_comms.transport.provider_login_wire import PROVIDER_LOGIN_PATH, OpenProviderLogin
 from agent_comms.transport.request import (
     ConnectionDropped,
     CoreAccess,
@@ -115,13 +119,8 @@ class ConnectorObservationPeer(ObservationPeer):
     UI's ViewerEnd and the connector's /observe socket from a thread with its own event
     loop, so the UI's loop is never borrowed; the frames are declared records both ways."""
 
-    heartbeat_seconds: ClassVar[float] = WEBSOCKET_HEARTBEAT_SECONDS
-
     def __init__(self, access: ConnectorClient, codec: type[EncodedConnection]) -> None:
         self.url = access.endpoint.url.with_path(OBSERVE_PATH)
-        # The profile's route owns how its endpoint is reached, for this socket as
-        # much as for the calls: aiohttp resolves the name itself otherwise.
-        self.route = access.route
         viewer, relay = socket.socketpair()
         self.connection = access.viewer_end(viewer.detach(), codec)
         self.ending: RelayEnding = ConnectorClosed()
@@ -150,12 +149,7 @@ class ConnectorObservationPeer(ObservationPeer):
 
     async def carry(self, local: Connection, access: ConnectorClient) -> None:
         try:
-            async with self.route.socket_session() as session, session.ws_connect(
-                self.url, headers={"Authorization": f"Bearer {access.credential.token}"},
-                ssl=access.tls, heartbeat=self.heartbeat_seconds,
-                timeout=WEBSOCKET_CLIENT_TIMEOUT,
-                max_msg_size=WEBSOCKET_MAX_MESSAGE_BYTES,
-            ) as remote:
+            async with access.socket(OBSERVE_PATH) as remote:
                 self.ending = await relay_frames(local, remote)
             access.reset_connections()
         except (OSError, aiohttp.ClientError) as error:
@@ -204,6 +198,27 @@ class ConnectorClient(UiConnectionProfile, ObservationSource):
 
     def observation_peer(self, codec: type[EncodedConnection]) -> ConnectorObservationPeer:
         return ConnectorObservationPeer(self, codec)
+
+    @asynccontextmanager
+    async def socket(self, path: str) -> AsyncIterator[aiohttp.ClientWebSocketResponse]:
+        """One authenticated socket through this profile's route and TLS authority."""
+        async with self.route.socket_session() as session, session.ws_connect(
+            self.endpoint.url.with_path(path),
+            headers={"Authorization": f"Bearer {self.credential.token}"},
+            ssl=self.tls, heartbeat=WEBSOCKET_HEARTBEAT_SECONDS,
+            timeout=WEBSOCKET_CLIENT_TIMEOUT,
+            max_msg_size=WEBSOCKET_MAX_MESSAGE_BYTES,
+        ) as remote:
+            yield remote
+
+    @asynccontextmanager
+    async def provider_login(
+        self, opening: OpenProviderLogin,
+    ) -> AsyncIterator[ProviderLoginClient]:
+        """Operate Core's login UI without changing this client's own credentials."""
+        async with self.socket(PROVIDER_LOGIN_PATH) as remote:
+            await remote.send_json(FieldCodec.encode(opening))
+            yield ProviderLoginClient(remote)
 
     def reset_connections(self) -> None:
         """Drop kept transport connections so the next request dials fresh."""

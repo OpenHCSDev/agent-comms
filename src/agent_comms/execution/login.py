@@ -26,9 +26,15 @@ class LoginInvocation:
 
     @classmethod
     def prepare(cls, provider: str = "") -> LoginInvocation:
+        """The CLI ingress uses its selected process root."""
+        return cls.for_config(ConfigOptions.configured(), provider)
+
+    @classmethod
+    def for_config(cls, configuration: ConfigOptions, provider: str = "") -> LoginInvocation:
+        """Hosted callers supply the configuration of the Core they actually serve."""
         if provider and not re.fullmatch(r"[a-zA-Z0-9_-]+", provider):
             raise ValueError("Invalid provider identifier")
-        package = ConfigOptions.configured().package
+        package = configuration.package
         env = os.environ.copy()
         ThreadLaunch.strip(env)
         env = {**package.node_environment(env), "AGENT_COMMS_LOGIN_PROVIDER": provider}
