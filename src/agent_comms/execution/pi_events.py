@@ -383,6 +383,20 @@ class NativeRetryStart(AutoRetryStart):
     """
 
 
+@dataclass(frozen=True, kw_only=True)
+class NativeLengthContinuation(NativePiEvent, DurablePiEvent):
+    """Native recovery continues the saved response without sending another user input."""
+
+    attempt: int
+    max_attempts: Annotated[int, WireName("maxAttempts")]
+    max_tokens: Annotated[int, WireName("maxTokens")]
+
+    async def act(self, session) -> None:
+        session.output.failure = session.output.failure.after_length_continuation()
+        session.output.final_assistant_stop = False
+        session.watchdog.progress()
+
+
 class ReasonedCompaction(NativePiEvent, DurablePiEvent):
     """A compaction record owns decoding its external reason."""
 

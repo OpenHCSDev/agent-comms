@@ -49,4 +49,7 @@ class AgentsSlice(SystemdUnit):
 
     @classmethod
     def run_prefix(cls) -> tuple[str, ...]:
-        return ("systemd-run", "--user", "--quiet", "--collect", f"--slice={cls.unit}")
+        return (
+            "systemd-run", "--user", "--quiet", "--collect",
+            "--expand-environment=no", f"--slice={cls.unit}",
+        )

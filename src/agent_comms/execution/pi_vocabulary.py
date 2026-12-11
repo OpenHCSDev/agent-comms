@@ -141,6 +141,10 @@ class FailedPiStop(Failed, FinishedPiStop):
 class LengthStopReason(FailedPiStop, PiStopReason):
     tracked_failure = "Model output limit reached"
 
+    @classmethod
+    def declared_failure(cls, message):
+        return super().declared_failure(message).at_output_limit()
+
 
 class ToolUseStopReason(PiStopReason, declared_name="toolUse"):
     tool_round = True
