@@ -1,7 +1,16 @@
 diff --git a/dist/core/agent-session.js b/dist/core/agent-session.js
-index 757203206f..4a16096fb8 100644
+index 757203206f..a3d59674e9 100644
 --- a/dist/core/agent-session.js
 +++ b/dist/core/agent-session.js
+@@ -14,7 +14,7 @@
+  */
+ import { readFileSync } from "node:fs";
+ import { NativeProof } from "./native-proof-journal.js";
+-import { createHash } from "node:crypto";
++import { createHash, randomUUID } from "node:crypto";
+ import { inspect } from "node:util";
+ import { basename, dirname } from "node:path";
+ import { runToolCall, } from "@earendil-works/pi-agent-core";
 @@ -28,7 +28,7 @@ import { normalizeToolResultImages } from "../utils/tool-result-images.js";
  import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.js";
  import { executeBashWithOperations } from "./bash-executor.js";
@@ -28,16 +37,25 @@ index 757203206f..4a16096fb8 100644
          this.agent.onContextReady = async (context) => await this._commitNativeContext(context);
          this._installAgentToolHooks();
          this._installAgentNextTurnRefresh();
-@@ -416,7 +417,7 @@ export class AgentSession {
+@@ -416,9 +417,8 @@ export class AgentSession {
      }
      /** Record the live model and thinking level on the current branch, so a resume restores them. */
      _recordSelection() {
 -        const branch = this.sessionManager.getBranch();
-+        const branch = Array.from(this.sessionManager.entryStore.contextBranch(this.sessionManager.getLeafId()));
-         this._recordModelSelection(branch);
-         this._recordThinkingLevel(branch);
+-        this._recordModelSelection(branch);
+-        this._recordThinkingLevel(branch);
++        this._recordModelSelection();
++        this._recordThinkingLevel();
      }
-@@ -432,7 +433,7 @@ export class AgentSession {
+     /**
+      * Record the model on the current branch when the branch implies another one. Tree navigation
+@@ -427,12 +427,12 @@ export class AgentSession {
+      * the branch holds a virtual one; checking a physical selection against responses would record
+      * it on every prompt while `prepareRequest` redirects to another model.
+      */
+-    _recordModelSelection(branch) {
++    _recordModelSelection() {
+         const model = this.model;
          if (!model)
              return;
          const getModel = (provider, modelId) => this._modelRuntime.getModel(provider, modelId);
@@ -46,7 +64,18 @@ index 757203206f..4a16096fb8 100644
          if (!recorded || (recorded.provider === model.provider && recorded.modelId === model.id))
              return;
          const recordedModel = getModel(recorded.provider, recorded.modelId);
-@@ -571,7 +572,7 @@ export class AgentSession {
+@@ -446,8 +446,8 @@ export class AgentSession {
+      * level is compared after clamping to the current model, so a level clamped on resume (e.g.
+      * `xhigh` running as `high`) is not recorded over the requested one.
+      */
+-    _recordThinkingLevel(branch) {
+-        const recorded = branch.findLast((entry) => entry.type === "thinking_level_change");
++    _recordThinkingLevel() {
++        const recorded = this.sessionManager.entryStore.latest(this.sessionManager.getLeafId(), "thinking_level_change");
+         if (!recorded)
+             return;
+         const recordedLevel = recorded.thinkingLevel;
+@@ -571,7 +571,7 @@ export class AgentSession {
      _exceedsCompactionThreshold(model, projection) {
          if (model.contextWindow <= 0)
              return false;
@@ -55,7 +84,7 @@ index 757203206f..4a16096fb8 100644
      }
      async _compactBeforeNextAssistantResponse(context) {
          const projection = this.sessionManager.buildSessionProjection();
-@@ -614,7 +615,7 @@ export class AgentSession {
+@@ -614,7 +614,7 @@ export class AgentSession {
              // start a turn; extension messages can follow them, e.g. from before_agent_start.
              const lastResponse = context.messages.findLastIndex((message) => message.role === "assistant");
              const userTurn = context.messages.slice(lastResponse + 1).some((message) => message.role === "user");
@@ -64,7 +93,7 @@ index 757203206f..4a16096fb8 100644
              const route = await this._modelRuntime.resolveModel(model, convertToLlm(context.messages), {
                  reason: failed ? "retry" : userTurn ? "user" : "continuation",
                  thinkingLevel,
-@@ -743,7 +744,7 @@ export class AgentSession {
+@@ -743,7 +743,7 @@ export class AgentSession {
                      entryId = manager.appendContextEdit(draft.targetId, draft.replacement);
                      break;
                  case "compaction": {
@@ -73,16 +102,37 @@ index 757203206f..4a16096fb8 100644
                      entryId = manager.appendCompaction(draft.summary, draft.firstKeptEntryId, tokensBefore, draft.details, true, draft.usage);
                      break;
                  }
-@@ -758,7 +759,7 @@ export class AgentSession {
+@@ -758,7 +758,28 @@ export class AgentSession {
          const header = this.sessionManager.getHeader();
          if (!header)
              throw new Error("Session header is missing");
 -        const manager = SessionManager.inMemory(this._cwd, undefined, [header, ...this.sessionManager.getBranch()]);
-+        const manager = SessionManager.inMemory(this._cwd, undefined, [header, ...Array.from(this.sessionManager.entryStore.contextBranch(this.sessionManager.getLeafId()))]);
++        const store = this.sessionManager.entryStore;
++        const leafId = this.sessionManager.getLeafId();
++        const selected = Array.from(store.contextBranch(leafId));
++        const ids = new Set(selected.map(entry => entry.id));
++        const latestCompaction = store.latestMetadata(leafId, "compaction");
++        const settings = store.contextSettings(leafId);
++        const entries = [header];
++        let parentId = null;
++        const append = entry => {
++            entries.push({...entry, parentId});
++            parentId = entry.id;
++        };
++        if (settings.model) append({type:"model_change", id:randomUUID(), timestamp:header.timestamp, ...settings.model});
++        if (settings.thinkingLevel !== null) append({type:"thinking_level_change", id:randomUUID(), timestamp:header.timestamp, thinkingLevel:settings.thinkingLevel});
++        for (const entry of selected) {
++            // Preview entries form their own bounded tree. Summarized parents and
++            // folded system deltas remain in the real journal, not in this snapshot.
++            const firstKeptEntryId = entry.type === "compaction" && entry.id === latestCompaction?.id && !ids.has(entry.firstKeptEntryId)
++                ? selected[0].id : entry.firstKeptEntryId;
++            append(entry.type === "compaction" ? {...entry, firstKeptEntryId} : entry);
++        }
++        const manager = SessionManager.inMemory(this._cwd, undefined, entries);
          this._applyBoundaryDrafts(manager, drafts);
          return manager;
      }
-@@ -1010,7 +1011,7 @@ export class AgentSession {
+@@ -1010,7 +1031,7 @@ export class AgentSession {
          const mapped = this._entryIdsByMessage.get(message);
          if (mapped)
              return mapped;
@@ -91,7 +141,7 @@ index 757203206f..4a16096fb8 100644
              if (entry.type === "message" && entry.message === message)
                  return entry.id;
          }
-@@ -1200,6 +1201,7 @@ export class AgentSession {
+@@ -1200,6 +1221,7 @@ export class AgentSession {
      _disconnectFromAgent() {
          if (this._unsubscribeAgent) {
              this._unsubscribeAgent();
@@ -99,7 +149,7 @@ index 757203206f..4a16096fb8 100644
              this._unsubscribeAgent = undefined;
          }
      }
-@@ -1610,9 +1612,9 @@ export class AgentSession {
+@@ -1610,9 +1632,9 @@ export class AgentSession {
          this._restoredToolNames.clear();
          // All system messages on the branch, including those before a compaction. Compaction snapshots
          // are derived from these, so replaying them gives the current loadout.
@@ -112,7 +162,7 @@ index 757203206f..4a16096fb8 100644
          // No recorded loadout: keep the current tools.
          if (systemMessages.length === 0)
              return;
-@@ -2592,11 +2594,11 @@ export class AgentSession {
+@@ -2592,11 +2614,11 @@ export class AgentSession {
                  throw new Error(formatNoModelSelectedMessage());
              }
              const settings = this.settingsManager.getCompactionSettings(model);
@@ -127,7 +177,7 @@ index 757203206f..4a16096fb8 100644
                  if (lastEntry?.type === "compaction") {
                      throw new Error("Already compacted");
                  }
-@@ -2607,7 +2609,7 @@ export class AgentSession {
+@@ -2607,7 +2629,7 @@ export class AgentSession {
                  const result = (await this._extensionRunner.emit({
                      type: "session_before_compact",
                      preparation,
@@ -136,7 +186,7 @@ index 757203206f..4a16096fb8 100644
                      customInstructions,
                      reason: "manual",
                      willRetry: false,
-@@ -2648,11 +2650,10 @@ export class AgentSession {
+@@ -2648,11 +2670,10 @@ export class AgentSession {
                  throw new Error("Compaction cancelled");
              }
              this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
@@ -150,7 +200,7 @@ index 757203206f..4a16096fb8 100644
              if (this._extensionRunner && savedCompactionEntry) {
                  await this._extensionRunner.emit({
                      type: "session_compact",
-@@ -2759,7 +2760,7 @@ export class AgentSession {
+@@ -2759,7 +2780,7 @@ export class AgentSession {
          // Skip compaction checks if this assistant message is older than the latest
          // compaction boundary. This prevents a stale pre-compaction usage/error
          // from retriggering compaction on the first prompt after compaction.
@@ -159,7 +209,7 @@ index 757203206f..4a16096fb8 100644
          const assistantIsFromBeforeCompaction = compactionEntry !== null && assistantMessage.timestamp <= new Date(compactionEntry.timestamp).getTime();
          if (assistantIsFromBeforeCompaction) {
              return false;
-@@ -2772,7 +2773,7 @@ export class AgentSession {
+@@ -2772,7 +2793,7 @@ export class AgentSession {
          const assistantIsProjected = assistantEntryId === undefined ||
              currentProjection.entries.some((entry) => entry.sourceEntry.id === assistantEntryId &&
                  entry.messages.some((message) => message.role === "assistant"));
@@ -168,7 +218,7 @@ index 757203206f..4a16096fb8 100644
          const assistantIndex = assistantEntryId ? branch.findIndex((entry) => entry.id === assistantEntryId) : -1;
          const entriesAfterAssistant = assistantIndex >= 0 ? branch.slice(assistantIndex + 1) : [];
          const hasPostAssistantContextEdit = entriesAfterAssistant.some((entry) => entry.type === "context_edit");
-@@ -2882,8 +2883,8 @@ export class AgentSession {
+@@ -2882,8 +2903,8 @@ export class AgentSession {
              if (!model) {
                  return false;
              }
@@ -179,7 +229,7 @@ index 757203206f..4a16096fb8 100644
              if (!preparation) {
                  return false;
              }
-@@ -2897,7 +2898,7 @@ export class AgentSession {
+@@ -2897,7 +2918,7 @@ export class AgentSession {
                  const extensionResult = (await this._extensionRunner.emit({
                      type: "session_before_compact",
                      preparation,
@@ -188,7 +238,7 @@ index 757203206f..4a16096fb8 100644
                      customInstructions: undefined,
                      reason,
                      willRetry,
-@@ -2937,11 +2938,10 @@ export class AgentSession {
+@@ -2937,11 +2958,10 @@ export class AgentSession {
              }
              abortController.signal.throwIfAborted();
              this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
@@ -202,7 +252,7 @@ index 757203206f..4a16096fb8 100644
              if (this._extensionRunner && savedCompactionEntry) {
                  await this._extensionRunner.emit({
                      type: "session_compact",
-@@ -3644,7 +3644,7 @@ export class AgentSession {
+@@ -3644,7 +3664,7 @@ export class AgentSession {
          }
          // Collect entries to summarize (from old leaf to the common ancestor with the new leaf). A selected
          // user or custom message leaves the context too, so it is summarized with the rest of the branch.
@@ -211,7 +261,7 @@ index 757203206f..4a16096fb8 100644
          // Prepare event data - mutable so extensions can override
          let customInstructions = options.customInstructions;
          let replaceInstructions = options.replaceInstructions;
-@@ -3669,7 +3669,7 @@ export class AgentSession {
+@@ -3669,7 +3689,7 @@ export class AgentSession {
              if (this._extensionRunner.hasHandlers("session_before_tree")) {
                  const result = (await this._extensionRunner.emit({
                      type: "session_before_tree",
@@ -220,7 +270,7 @@ index 757203206f..4a16096fb8 100644
                      signal: abortController.signal,
                  }));
                  if (result?.cancel) {
-@@ -3694,7 +3694,7 @@ export class AgentSession {
+@@ -3694,7 +3714,7 @@ export class AgentSession {
              let summaryText;
              let summaryDetails;
              let summaryUsage;
@@ -229,7 +279,7 @@ index 757203206f..4a16096fb8 100644
                  const signal = abortController.signal;
                  const branchSummarySettings = this.settingsManager.getBranchSummarySettings();
                  const result = await generateBranchSummary(entriesToSummarize, {
-@@ -3776,7 +3776,7 @@ export class AgentSession {
+@@ -3776,7 +3796,7 @@ export class AgentSession {
       * Get all user messages from session for fork selector.
       */
      getUserMessagesForForking() {
@@ -238,7 +288,7 @@ index 757203206f..4a16096fb8 100644
          const result = [];
          for (const entry of entries) {
              if (entry.type !== "message")
-@@ -3802,7 +3802,7 @@ export class AgentSession {
+@@ -3802,7 +3822,7 @@ export class AgentSession {
          let totalMessages = 0;
          let toolCalls = 0;
          const usageTotals = createUsageTotals();
@@ -247,7 +297,7 @@ index 757203206f..4a16096fb8 100644
              if (entry.type === "usage") {
                  addUsageToTotals(usageTotals, entry.usage);
              }
-@@ -3861,7 +3861,7 @@ export class AgentSession {
+@@ -3861,7 +3881,7 @@ export class AgentSession {
          // We can only trust usage from an assistant that responded after the latest compaction.
          // If no such assistant exists, context token count is unknown until the next LLM response.
          const projection = this.sessionManager.buildSessionProjection();
