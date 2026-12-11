@@ -2,6 +2,7 @@ import type { Agent, AgentEvent, AgentMessage, StreamFn } from "@earendil-works/
 import type { AssistantMessage } from "@earendil-works/pi-ai/compat";
 import type { AgentSessionEvent } from "./agent-session.js";
 import type { NativeInputClaim } from "./turn-context.js";
+import type { NormalizedBuildSystemPromptOptions } from "./system-prompt.js";
 
 declare class NativeRunState {
     published(): void;
@@ -25,6 +26,7 @@ export declare class InactiveNativeTurnRun {
 
 /** The committed native run owns production, retry policy and attempt lifetime. */
 export declare class NativeTurnRun {
+    continueAfterLength(options: NormalizedBuildSystemPromptOptions, signal?: AbortSignal): NormalizedBuildSystemPromptOptions | undefined;
     constructor(agent: Agent, emit: (event: AgentSessionEvent) => void,
                 retryable: (message: AssistantMessage) => boolean,
                 omitAttempt: (message: AssistantMessage) => void, backoffMs?: readonly number[]);
