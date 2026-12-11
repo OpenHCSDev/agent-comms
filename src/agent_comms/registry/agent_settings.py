@@ -382,7 +382,7 @@ class ResolvedAgentSettings:
     parents: dict[str, tuple[str, ...]]
     layers: dict[str, dict[str, JsonValue]]
     resolved_fields: dict[str, ResolvedField]
-    values: GlobalAgentSettings
+    values: DeclaredAgentSettings
 
     def groups(self) -> dict[type, object]:
         """Each resolved group by its class, for a reader that asks by settings class."""
