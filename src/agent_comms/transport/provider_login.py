@@ -92,12 +92,13 @@ class ProviderLoginSession:
                 await self.send(TextLoginOutput(text))
 
     async def write(self, text: str) -> None:
-        remaining = text.encode("utf-8")
-        while remaining:
-            written = await self.process.write(remaining)
+        encoded = memoryview(text.encode("utf-8"))
+        offset = 0
+        while offset < len(encoded):
+            written = await self.process.write(encoded[offset:])
             if not written:
                 raise BrokenPipeError("The provider-login terminal stopped accepting input")
-            remaining = remaining[written:]
+            offset += written
 
     def resize(self, geometry: LoginGeometry) -> None:
         self.process.resize(geometry.width, geometry.height)

@@ -4,7 +4,7 @@ import asyncio
 import os
 import pty
 import termios
-from collections.abc import Mapping
+from collections.abc import Buffer, Mapping
 from contextlib import AsyncExitStack, suppress
 from dataclasses import dataclass
 from io import FileIO
@@ -77,13 +77,21 @@ class PtyProcess:
     def resize_fd(fd: int, width: int, height: int):
         termios.tcsetwinsize(fd, (height, width))
 
-    async def write(self, data: bytes) -> int:
+    async def write(self, data: Buffer) -> int:
         # Nonblocking owned FD is consumed on this loop, not by a delayed
         # thread that could write to an unrelated reused descriptor.
-        try:
-            return os.write(self.master.fileno(), data)
-        except OSError, ValueError:
-            return 0
+        fd = self.master.fileno()
+        loop = asyncio.get_running_loop()
+        while True:
+            try:
+                return os.write(fd, data)
+            except BlockingIOError:
+                writable: asyncio.Future[None] = loop.create_future()
+                loop.add_writer(fd, writable.set_result, None)
+                try:
+                    await writable
+                finally:
+                    loop.remove_writer(fd)
 
     def kill(self) -> None:
         self.child.force()
