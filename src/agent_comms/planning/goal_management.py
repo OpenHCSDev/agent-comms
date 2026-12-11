@@ -161,10 +161,6 @@ class GoalPublicationRead:
         )
 
     @cached_property
-    def connection(self) -> sqlite3.Connection:
-        return self.resources.enter_context(self.goals.open_goal_store().reader_snapshot())
-
-    @cached_property
     def wait_connection(self) -> sqlite3.Connection:
         return self.resources.enter_context(self.goals.waits.snapshot())
 
