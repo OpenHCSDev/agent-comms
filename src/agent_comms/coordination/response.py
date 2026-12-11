@@ -48,6 +48,7 @@ from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.registry_identity_rules import RunningTurnRegistryCheck
+from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.messages import (
     ConversationRole,
@@ -260,7 +261,8 @@ class LiveResponseOwner(RegistryOwner):
             with boundary.registry_cut.current(), store.session.writing():
                 snapshot, _ = store.require_fence(fence)
                 for obligation in snapshot.require_wire_responses():
-                    bus.require_channel(obligation.exact_target).require_explicit_selected_reply()
+                    target = CommandTarget.named(obligation.exact_target).require_channel()
+                    bus.require_channel(target.name).require_explicit_selected_reply()
                     _require_final_owner(
                         store, bus, fence, boundary.privacy, self, obligation.exact_target,
                     )
