@@ -1217,6 +1217,14 @@ class RegistrySnapshot(
         canonical = self.canonical_name(name)
         return OwnerIdentity(self.threads[canonical].incarnation, self.owner_generations[canonical])
 
+    def require_owner_identity(self, name: str, owner: OwnerIdentity) -> Thread:
+        """Require the captured allocation, including for a stopped native thread."""
+        if self.owner_identity(name) != owner:
+            raise RelationViolationError(
+                "Thread connection changed after the model picker opened; reopen it before picking."
+            )
+        return self.require(name)
+
     def claimed_identity(self, name: str) -> ClaimedIdentity:
         canonical = self.canonical_name(name)
         return ClaimedIdentity(

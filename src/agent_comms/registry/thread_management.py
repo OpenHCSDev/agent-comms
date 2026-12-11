@@ -53,6 +53,7 @@ from agent_comms.registry.collaboration_ledger import CollaborationLedger
 from agent_comms.registry.heartbeat_delivery import HeartbeatDelivery
 from agent_comms.registry.native_settings import NativeThreadDefaults
 from agent_comms.registry.registration import Registration
+from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.registry_store import RegistryEdit
 from agent_comms.registry.relationship_store import RelationshipStore
@@ -60,6 +61,7 @@ from agent_comms.registry.tag_choice import GivenTags, InheritedTags, TagChoice
 from agent_comms.registry.thread_catalog import ThreadCatalog
 from agent_comms.registry.thread_identity import (
     AgentThreadRole,
+    OwnerIdentity,
     ThreadIncarnation,
     ThreadRole,
 )
@@ -84,6 +86,7 @@ from agent_comms.registry.thread_text import ForkedParent, GivenThreadText, Thre
 from agent_comms.registry.thread_connection import ThreadConnection
 from agent_comms.registry.threads import (
     ExternalThread,
+    HarnessModelChoice,
     KeptModel,
     ModelChoice,
     NativeThread,
@@ -238,6 +241,33 @@ class ThreadManagement(ThreadArchiver):
     owners: OwnerLifecycle
     ledger: CollaborationLedger
 
+    @classmethod
+    def captured_model_kind(cls) -> type[CapturedModelThreads]:
+        return CapturedModelThreads
+
+    def for_model_owner(self, owner: OwnerIdentity) -> CapturedModelThreads:
+        """Apply one request against the connection it captured, not a later reader."""
+        return self.captured_model_kind()(
+            **{declared.name: getattr(self, declared.name) for declared in fields(ThreadManagement)},
+            owner=owner,
+        )
+
+    def require_model_owner(self, snapshot: RegistrySnapshot, name: str) -> None:
+        """This controller has no captured-connection precondition; bound members check it."""
+
+    def model_owner_changed(self, snapshot: RegistrySnapshot, name: str) -> None:
+        """Carry a request's own committed transition into its next operation."""
+
+    def leave_model_for(self, original: Thread, following: ThreadModel) -> None:
+        with self.registry.store.guarded_write():
+            self.require_model_owner(self.registry.snapshot(), original.name)
+            original.model.leaves_for(following, original.name)
+
+    def start_model_harness(self, model: HarnessModelChoice, thread: Thread) -> None:
+        with self.registry.store.guarded_write():
+            self.require_model_owner(self.registry.snapshot(), thread.name)
+            model.harness.start(thread.name, model.model_id, thread.worktree.path)
+
     def import_thread(
         self,
         history: History,
@@ -326,6 +356,7 @@ class ThreadManagement(ThreadArchiver):
         )
         self.stop_owner_for_switch(original.name)
         with self.registry.store.editing() as edit:
+            self.require_model_owner(edit.original.snapshot, original.name)
             current = edit.document.require(original.name)
             if current.incarnation != original.incarnation:
                 raise RelationViolationError("Thread changed while switching to CLI inbox.")
@@ -335,6 +366,7 @@ class ThreadManagement(ThreadArchiver):
             )
             self.registry.require_declaration_available(switched, NoBridgeThreadStatus())
             self.registry._declare_in(edit, switched, NoBridgeThreadStatus())
+            self.model_owner_changed(edit.original.snapshot, original.name)
             return ExternalThread.stored(edit.document.require(original.name))
 
     def stop_owner_for_switch(self, name: str) -> None:
@@ -562,6 +594,7 @@ class ThreadManagement(ThreadArchiver):
         or project invalidates the native settings result acquired by the caller.
         """
         def configure(thread: NativeThread) -> Thread:
+            self.require_model_owner(self.registry.snapshot(), original.name)
             thread.require_original_model_configuration(original)
             updated = configuration.configured(thread)
             if updated.backend is not thread.backend:
@@ -572,20 +605,24 @@ class ThreadManagement(ThreadArchiver):
                 )
             return updated
 
-        updated = self.registry.update_member(original.name, NativeThread, configure)
-        ThreadCatalog.publish(updated, self.root)
-        return updated
+        with self.registry.store.guarded_write():
+            updated = self.registry.update_member(original.name, NativeThread, configure)
+            ThreadCatalog.publish(updated, self.root)
+            return updated
 
     def set_cli_inbox_configuration(
         self, original: Thread, model: ThreadModel, configuration: NextTurnConfiguration,
     ) -> ExternalThread:
         """Record the model a CLI-inbox thread's harness runs and the settings a CLI inbox
         keeps; the inbox and identity stay."""
-        updated = self.registry.update_member(
-            original.name, ExternalThread,
-            lambda thread: configuration.cli_inbox_configured(thread, model))
-        ThreadCatalog.publish(updated, self.root)
-        return updated
+        def configure(thread: ExternalThread) -> ExternalThread:
+            self.require_model_owner(self.registry.snapshot(), original.name)
+            return configuration.cli_inbox_configured(thread, model)
+
+        with self.registry.store.guarded_write():
+            updated = self.registry.update_member(original.name, ExternalThread, configure)
+            ThreadCatalog.publish(updated, self.root)
+            return updated
 
     def fork_for_model_switch(
         self, original: Thread, configuration: NextTurnConfiguration,
@@ -609,6 +646,7 @@ class ThreadManagement(ThreadArchiver):
             )
         base_slug = RegistryNames.thread_slug(f"{original.name}-{target_provider}")
         with self.registry.store.editing() as edit:
+            self.require_model_owner(edit.original.snapshot, original.name)
             current = edit.document.require(original.name)
             if current.incarnation != original.incarnation:
                 raise RelationViolationError(
@@ -637,8 +675,9 @@ class ThreadManagement(ThreadArchiver):
             forked = NativeThread.stored(
                 self.registry._declare_in(edit, child, StoppedThreadStatus())
             )
-        ThreadCatalog.publish(forked, self.root)
-        return forked
+            self.model_owner_changed(edit.original.snapshot, forked.name)
+            ThreadCatalog.publish(forked, self.root)
+            return forked
 
     def native_launch_arguments(
         self, thread: Thread, arguments: NativeArguments, package: Path,
@@ -786,10 +825,39 @@ class ThreadManagement(ThreadArchiver):
         return spec.declare_cli_inbox(self)
 
 
+@dataclass(eq=False, repr=False, kw_only=True)
+class CapturedModelThreads(ThreadManagement):
+    """The existing model operations, fenced to one captured connection allocation."""
+
+    owner: OwnerIdentity
+
+    def require_model_owner(self, snapshot: RegistrySnapshot, name: str) -> None:
+        snapshot.require_owner_identity(name, self.owner)
+
+    def model_owner_changed(self, snapshot: RegistrySnapshot, name: str) -> None:
+        self.owner = snapshot.owner_identity(name)
+
+    def stop_owner_for_switch(self, name: str) -> None:
+        stopped = self.owners.stop_selected_owner(name, self.owner)
+        self.model_owner_changed(stopped, name)
+
+    def for_running_owner(self) -> CapturedRunningModelThreads:
+        return CapturedRunningModelThreads(
+            **{declared.name: getattr(self, declared.name) for declared in fields(self)})
+
+
 class RunningOwnerThreads(ThreadManagement):
     """The thread management a native owner uses on its own thread. A switch onto a CLI inbox
     never stops that owner from inside: it replies first, then closes its runtime
     (``Thread.left_native_runtime``)."""
 
+    @classmethod
+    def captured_model_kind(cls) -> type[CapturedRunningModelThreads]:
+        return CapturedRunningModelThreads
+
     def stop_owner_for_switch(self, name: str) -> None:
         pass
+
+
+class CapturedRunningModelThreads(RunningOwnerThreads, CapturedModelThreads):
+    """Fence the pick while preserving a native owner's reply-before-retirement behavior."""

@@ -282,6 +282,10 @@ class ThreadConfigurationTarget(Protocol):
         self, original: Thread, configuration: NextTurnConfiguration,
     ) -> NativeThread: ...
 
+    def leave_model_for(self, original: Thread, following: ThreadModel) -> None: ...
+
+    def start_model_harness(self, model: HarnessModelChoice, thread: Thread) -> None: ...
+
     def switch_to_cli_inbox(self, name: str) -> ExternalThread: ...
 
     def switch_to_native(self, name: str) -> NativeThread: ...
@@ -368,7 +372,7 @@ class CliInboxModelConfiguration(ModelChoice, declared_name=None):
     ) -> Thread:
         configuration.require_cli_inbox(original.name)
         stored = self.stored(original)
-        original.model.leaves_for(stored, original.name)
+        threads.leave_model_for(original, stored)
         return threads.set_cli_inbox_configuration(
             original.apply_cli_inbox(threads), stored, configuration)
 
@@ -409,7 +413,7 @@ class HarnessModelChoice(HarnessSelection, CliInboxModelConfiguration):
         moving = (threads.fork_for_model_switch(original, configuration)
                   if self.crosses_provider_from(original.model) else original)
         moved = super().apply_to_thread(threads, moving, configuration)
-        self.harness.start(moved.name, self.model_id, moved.worktree.path)
+        threads.start_model_harness(self, moved)
         return moved
 
 

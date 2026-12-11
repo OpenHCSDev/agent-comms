@@ -11,6 +11,7 @@ from agent_comms.messaging.response_policy import (
     MentionedPolicy,
 )
 from agent_comms.messaging.routing import ScheduledTurn
+from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import (
     AgentThreadRole,
@@ -221,7 +222,8 @@ def test_model_tool_changes_own_and_another_thread(comms, tmp_path, monkeypatch)
     owner = comms.registry.declare(NativeThread('owner', frozenset(), Checkout(tmp_path)))
     comms.registry.declare(NativeThread('peer', frozenset(), Checkout(tmp_path)))
     monkeypatch.setenv("AGENT_COMMS_THREAD", "owner")
-    result = invoke_tool(comms, "comms_model", {"model": "openrouter/own"})
+    captured_owner = FieldCodec.encode(comms.threads.connection("owner").owner)
+    result = invoke_tool(comms, "comms_model", {"owner": captured_owner, "model": "openrouter/own"})
     assert result == {
         "thread": "owner",
         "model": "openrouter/own",
@@ -229,6 +231,7 @@ def test_model_tool_changes_own_and_another_thread(comms, tmp_path, monkeypatch)
         "service_tier": owner.service_tier.value,
     }
     peer_configuration = {
+        "owner": FieldCodec.encode(comms.threads.connection("peer").owner),
         "thread": "peer",
         "model": "openai-codex/gpt-5.6-sol",
         "thinking_level": "high",
@@ -240,7 +243,8 @@ def test_model_tool_changes_own_and_another_thread(comms, tmp_path, monkeypatch)
     assert configured.model == DeclaredModel("openai-codex/gpt-5.6-sol")
     assert configured.service_tier.value == "standard"
     with pytest.raises(ValueError):
-        invoke_tool(comms, "comms_model", {"model": "openrouter/own", "service_tier": "fast"})
+        invoke_tool(comms, "comms_model", {
+            "owner": captured_owner, "model": "openrouter/own", "service_tier": "fast"})
 
 
 def test_targeted_inbox_returns_mentions_and_advances_only_own_cursor(comms, tmp_path):

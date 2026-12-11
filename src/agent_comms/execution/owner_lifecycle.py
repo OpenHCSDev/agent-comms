@@ -447,11 +447,30 @@ class OwnerLifecycle:
         names = tuple(remaining for name in dict.fromkeys(names)
                       if (remaining := self.registry.require(name).stop_names(
                           self.registry.release_external)) is not None)
-        owners = self.fence_stop(*names)
+        self.stop_fenced(self.fence_stop(*names))
+
+    def stop_selected_owner(self, name: str, owner: OwnerIdentity) -> RegistrySnapshot:
+        """Fence exactly the captured allocation before retiring its native session.
+
+        Only the metadata phase holds the registry lock: a runtime must be able to
+        acknowledge its release while the caller joins its retirement.
+        """
+        with self.registry.store.guarded_write():
+            selected = self.registry.snapshot().require_owner_identity(name, owner)
+            owners = self.fence_stop(selected.name)
+            fenced = self.registry.snapshot()
+        if not owners:
+            return fenced
+        return self.stop_fenced(owners)
+
+    def stop_fenced(self, owners: Sequence[tuple[Thread, int]]) -> RegistrySnapshot:
+        """Complete the already-fenced selection and retain its own release snapshot."""
         self._stop_processes(owners)
+        completed = self._finish_stopped_owners(owners)
         # Completed per-session retirement, not the early fence, permits settlement.
         RecoveryMonitorCapability.settle_stopped_owners(
             self, tuple(thread for thread, _ in owners))
+        return completed
 
     def require_private_launch(self) -> PrivateNkLaunch:
         """The launch authority of a root that must be private."""
@@ -533,9 +552,9 @@ class OwnerLifecycle:
         ) as stopping:
             failure.add_note(f"Stopping the half-started owner failed too: {stopping!r}")
 
-    def _finish_stopped_owners(self, owners: Sequence[tuple[Thread, int]]) -> None:
+    def _finish_stopped_owners(self, owners: Sequence[tuple[Thread, int]]) -> RegistrySnapshot:
         if not owners:
-            return
+            return self.registry.snapshot()
         with self.registry.store.editing() as edit:
             snapshot = edit.original.snapshot
             releases = self.releases.read_many(tuple(thread.name for thread, _ in owners))
@@ -549,6 +568,7 @@ class OwnerLifecycle:
                 edit.document.unregister(thread.name)
             edit.commit()
             self.releases.record(edit.original.snapshot, retiring)
+            return edit.original.snapshot
 
     def complete_session(
         self, owner: OwnerIdentity, expected: OwnerIdentity, process: ProcessIdentity, before: int,

@@ -20,6 +20,7 @@ from agent_comms.nominal.field_codec import (
     WireOmitDefault,
 )
 from agent_comms.registry.thread_connection import ThreadConnection
+from agent_comms.registry.thread_identity import OwnerIdentity
 from agent_comms.registry.thread_model import ThreadModel
 from agent_comms.registry.threads import NextTurnConfiguration, OwnerAuthority
 from agent_comms.transport.request import (
@@ -70,6 +71,10 @@ class CommsModelTool(NextTurnConfiguration, ToolRequest[ModelChanged]):
         "bridges do not expose one, so change their model in the CLI itself. Native "
         "threads can also change thinking level and provider service tier."
     )
+    owner: Annotated[
+        OwnerIdentity,
+        *tool_field("Connection owner captured from the model catalog when the pick opened"),
+    ]
     thread: Annotated[
         ToolSubject,
         *tool_field("Thread to change (defaults to the executing thread)", ContextSource(SubjectBinding)),

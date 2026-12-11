@@ -201,7 +201,8 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
     forked = invoke_tool(
         comms,
         "comms_model",
-        {"thread": "architect", "model": "antigravity/gem-b", "thinking_level": "low"},
+        {"owner": FieldCodec.encode(comms.threads.connection("architect").owner),
+         "thread": "architect", "model": "antigravity/gem-b", "thinking_level": "low"},
         caller=HumanCaller(),
     )
     assert forked["forked_from"] == "architect"
