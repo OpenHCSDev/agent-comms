@@ -294,6 +294,16 @@ class InstalledHarness(Harness):
             return str(installed)
         return shutil.which(name) or str(installed)
 
+    @classmethod
+    def skill_directories(cls, home: Path) -> tuple[Path, ...]:
+        """Installed or already configured clients receive independently published skills."""
+        return tuple(
+            directory
+            for member in cls.members_with(cls)
+            for directory in (home / member.skills_dir,)
+            if member.found() or directory.is_dir()
+        )
+
     def links(self) -> dict[Path, Path]:
         skill_roots = (Path(str(files(agent_comms) / "skills")),)
         return {
