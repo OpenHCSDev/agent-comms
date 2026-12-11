@@ -128,6 +128,7 @@ from agent_comms.team.standing_rules import ClearingVerb, HuntDue, OwedAnswer
 from agent_comms.team.team_comms import TeamComms, team_wire
 from agent_comms.team.team_hud import TeamBoardPublicationStore
 from agent_comms.transport.tool_caller import ForkCaller, NoThreadCaller, PeerCaller
+from agent_comms.transport.tool_request import ServedRequest
 from agent_comms.transport.tools.order_commands import (
     CommsChangeProblemTool,
     CommsFireTool,
@@ -371,6 +372,8 @@ class OrderFile:
 
     @classmethod
     def read(cls, text: str):
+        # Native order files need served values before nested scopes are decoded.
+        ServedRequest.acquire_declarations()
         try:
             document = FieldCodec.decode(cls, FieldCodec.parse(text))
         except MalformedRecord as error:
