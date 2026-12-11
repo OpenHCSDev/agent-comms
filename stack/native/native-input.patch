@@ -93,22 +93,20 @@ index 5362422..5cecae0 100644
  //# sourceMappingURL=agent-session-services.js.map
 \ No newline at end of file
 diff --git a/dist/core/agent-session.d.ts b/dist/core/agent-session.d.ts
-index 89f96e8..0b886b3 100644
 --- a/dist/core/agent-session.d.ts
 +++ b/dist/core/agent-session.d.ts
-@@ -19,6 +19,7 @@ import { type CompactionResult } from "./compaction/index.ts";
+@@ -20,6 +20,7 @@
  import { type ContextUsage, type ExtensionCommandContextActions, type ExtensionErrorListener, type ExtensionMode, ExtensionRunner, type ExtensionUIContext, type InputSource, type ReplacedSessionContext, type SessionStartEvent, type ShutdownHandler, type ToolDefinition, type ToolInfo } from "./extensions/index.ts";
- import type { CustomMessage } from "./messages.ts";
+ import { type CustomMessage } from "./messages.ts";
  import type { ModelRuntime } from "./model-runtime.ts";
 +import type { NativeProofConfiguration } from "./native-proof-journal.js";
  import { type PromptTemplate } from "./prompt-templates.ts";
  import type { ResourceLoader } from "./resource-loader.ts";
- import type { BranchSummaryEntry, SessionEntry, SessionManager } from "./session-manager.ts";
-@@ -45,6 +46,19 @@ export type AgentSessionEvent = Exclude<AgentEvent, {
-     willRetry: boolean;
- } | {
+ import { type BranchSummaryEntry, type SessionEntry, SessionManager } from "./session-manager.ts";
+@@ -56,6 +57,19 @@
      type: "agent_settled";
-+} | {
+     aborted: boolean;
+ } | {
 +    type: "input_committed";
 +    sessionId: string;
 +    inputId: string;
@@ -121,10 +119,11 @@ index 89f96e8..0b886b3 100644
 +    requestGeneration: number;
 +    llmContextDigest: string;
 +    committedAtMs: number;
- } | {
++} | {
      type: "queue_update";
      steering: readonly string[];
-@@ -101,7 +115,7 @@ export type AgentSessionEvent = Exclude<AgentEvent, {
+     followUp: readonly string[];
+@@ -111,7 +125,7 @@
  };
  /** Listener function for agent session events */
  export type AgentSessionEventListener = (event: AgentSessionEvent) => void;
@@ -133,43 +132,40 @@ index 89f96e8..0b886b3 100644
      agent: Agent;
      sessionManager: SessionManager;
      settingsManager: SettingsManager;
-@@ -155,6 +169,8 @@ export interface PromptOptions {
+@@ -185,6 +199,8 @@
      streamingBehavior?: "steer" | "followUp";
      /** Source of input for extension input event handlers. Defaults to "interactive". */
      source?: InputSource;
-+    /** Separate native 128-bit lowercase hex attempt identity; not the RPC command id. */
++    /** Separate native attempt identity, not the RPC command id. */
 +    inputId?: string;
-     /** Internal hook used by RPC mode to observe prompt preflight acceptance or rejection. */
-     preflightResult?: (success: boolean) => void;
+     /** Internal hook used by RPC mode to observe how an accepted prompt was dispatched. Not called if the prompt is rejected. */
+     preflightResult?: (disposition: PromptDisposition) => void;
  }
-@@ -189,6 +205,7 @@ export interface SessionStats {
-     cost: number;
-     contextUsage?: ContextUsage;
- }
+@@ -231,6 +247,7 @@
+  * moves the leaf to its parent and returns its text for the editor; any other entry becomes the leaf.
+  */
+ export declare function resolveTreeNavigationTarget(entry: SessionEntry): TreeNavigationTarget;
 +export interface AgentSession extends Required<NativeProofConfiguration> {}
  export declare class AgentSession {
      readonly agent: Agent;
      readonly sessionManager: SessionManager;
-@@ -372,7 +389,7 @@ export declare class AgentSession {
-      * @param images Optional image attachments to include with the message
-      * @throws Error if text is an extension command
+@@ -617,6 +634,7 @@
       */
--    steer(text: string, images?: ImageContent[]): Promise<void>;
-+    steer(text: string, images?: ImageContent[], inputId?: string): Promise<void>;
+     steer(text: string, images?: ImageContent[], options?: {
+         source?: InputSource;
++        inputId?: string;
+     }): Promise<QueuedInputDisposition>;
      /**
       * Queue a follow-up message to be processed after the agent finishes.
-      * Delivered only when agent has no more tool calls or steering messages.
-@@ -380,7 +397,7 @@ export declare class AgentSession {
-      * @param images Optional image attachments to include with the message
-      * @throws Error if text is an extension command
+@@ -628,6 +646,7 @@
       */
--    followUp(text: string, images?: ImageContent[]): Promise<void>;
-+    followUp(text: string, images?: ImageContent[], inputId?: string): Promise<void>;
-     private _queueSteer;
-     private _queueFollowUp;
+     followUp(text: string, images?: ImageContent[], options?: {
+         source?: InputSource;
++        inputId?: string;
+     }): Promise<QueuedInputDisposition>;
      /**
+      * Internal: Queue a steering message (already expanded, no extension command check).
 diff --git a/dist/core/agent-session.js b/dist/core/agent-session.js
-index 66e874e..2f95059 100644
 --- a/dist/core/agent-session.js
 +++ b/dist/core/agent-session.js
 @@ -13,6 +13,9 @@
@@ -180,30 +176,28 @@ index 66e874e..2f95059 100644
 +import { createHash } from "node:crypto";
 +import { inspect } from "node:util";
  import { basename, dirname } from "node:path";
- import { contentText } from "@earendil-works/pi-ai";
- import { clampThinkingLevel, cleanupSessionResources, getSupportedThinkingLevels, isContextOverflow, isRecoverableLength, isRetryableAssistantError, modelsAreEqual, resetApiProviders, streamSimple, } from "@earendil-works/pi-ai/compat";
-@@ -89,6 +92,11 @@ export class AgentSession {
+ import { runToolCall, } from "@earendil-works/pi-agent-core";
+ import { contentText, getCurrentSystemMessage, getCurrentTools, retryDelayMs } from "@earendil-works/pi-ai";
+@@ -133,6 +136,10 @@
      _steeringMessages = [];
      /** Tracks pending follow-up messages for UI display. Removed when delivered. */
      _followUpMessages = [];
-+    /** Native identity is separate from the RPC acceptance-command id. */
 +    nativeInputProof;
 +    _nativeInputClaims = new Map();
 +    _awaitingNativeInputIds = new Set();
 +    _nativeRunHadTrackedInput = false;
+     /** Queued user messages whose images are normalized when they are delivered. */
+     _queuedMessagesWithImages = new WeakSet();
      /** Messages queued to be included with the next user prompt as context ("asides"). */
-     _pendingNextTurnMessages = [];
-     /** Context-only custom messages queued during a run, flushed once the current turn's tool results are in. */
-@@ -138,6 +146,8 @@ export class AgentSession {
+@@ -219,6 +226,7 @@
      constructor(config) {
          this.agent = config.agent;
          this.sessionManager = config.sessionManager;
-+        const { nativeInputProof = NativeProof.fromPath(undefined, this.sessionId) } = config;
-+        this.nativeInputProof = nativeInputProof;
++        this.nativeInputProof = config.nativeInputProof ?? NativeProof.fromPath(undefined, this.sessionId);
          this.settingsManager = config.settingsManager;
          this._scopedModels = config.scopedModels ?? [];
          this._resourceLoader = config.resourceLoader;
-@@ -153,6 +163,8 @@ export class AgentSession {
+@@ -244,6 +252,8 @@
          // Always subscribe to agent events for internal handling
          // (session persistence, extensions, auto-compaction, retry logic)
          this._unsubscribeAgent = this.agent.subscribe(this._handleAgentEvent);
@@ -211,11 +205,12 @@ index 66e874e..2f95059 100644
 +        this.agent.onContextReady = async (context) => await this._commitNativeContext(context);
          this._installAgentToolHooks();
          this._installAgentNextTurnRefresh();
-         this._buildRuntime({
-@@ -160,6 +172,77 @@ export class AgentSession {
-             includeAllExtensionTools: true,
+         this._installAgentRequestProjection();
+@@ -256,6 +266,77 @@
          });
-     }
+         if (this._usesDefaultTools)
+             this._restoreToolsFromTranscript(this._defaultToolModifiers);
++    }
 +    _loadNativeInputState() {
 +        // Recovery corroborates stored rows; it never emits or replays an input.
 +        this.nativeInputProof.recover(this.sessionManager);
@@ -286,11 +281,10 @@ index 66e874e..2f95059 100644
 +            this._awaitingNativeInputIds.delete(inputId);
 +            this._emit(record);
 +        }
-+    }
+     }
      get modelRuntime() {
          return this._modelRuntime;
-     }
-@@ -315,12 +398,22 @@ export class AgentSession {
+@@ -723,12 +804,22 @@
              l(event);
          }
      }
@@ -318,43 +312,40 @@ index 66e874e..2f95059 100644
      }
      async _emitSessionCompactFailed(event) {
          if (this._extensionRunner.hasHandlers("session_compact_failed")) {
-@@ -361,21 +454,28 @@ export class AgentSession {
+@@ -801,20 +892,25 @@
          // When a user message starts, check if it's from either queue and remove it BEFORE emitting
          // This ensures the UI sees the updated queue state
          if (event.type === "message_start" && event.message.role === "user") {
-+            // The newest user turn controls retry policy, even when it is
-+            // queued behind a completed tracked turn in the same agent loop.
 +            this._nativeRunHadTrackedInput = this._nativeInputClaims.has(event.message.inputId);
              this._overflowRecoveryAttempted = false;
              const messageText = contentText(event.message.content, "");
-             if (messageText) {
-                 // Check steering queue first
--                const steeringIndex = this._steeringMessages.indexOf(messageText);
-+                const steeringIndex = this._steeringMessages.findIndex((item) => event.message.inputId
-+                    ? item.inputId === event.message.inputId
-+                    : !item.inputId && item.text === messageText);
-                 if (steeringIndex !== -1) {
-                     this._steeringMessages.splice(steeringIndex, 1);
+             // Check steering queue first
+-            const steeringIndex = this._steeringMessages.indexOf(messageText);
++            const steeringIndex = this._steeringMessages.findIndex((item) => event.message.inputId
++                ? item.inputId === event.message.inputId
++                : !item.inputId && item.text === messageText);
+             if (steeringIndex !== -1) {
+                 this._steeringMessages.splice(steeringIndex, 1);
+-                this._emitQueueUpdate();
++                this._emitQueueUpdate(event.message.inputId && this._nativeInputClaims.has(event.message.inputId));
+             }
+             else {
+                 // Check follow-up queue
+-                const followUpIndex = this._followUpMessages.indexOf(messageText);
++                const followUpIndex = this._followUpMessages.findIndex((item) => event.message.inputId
++                ? item.inputId === event.message.inputId
++                : !item.inputId && item.text === messageText);
+                 if (followUpIndex !== -1) {
+                     this._followUpMessages.splice(followUpIndex, 1);
 -                    this._emitQueueUpdate();
 +                    this._emitQueueUpdate(event.message.inputId && this._nativeInputClaims.has(event.message.inputId));
                  }
-                 else {
-                     // Check follow-up queue
--                    const followUpIndex = this._followUpMessages.indexOf(messageText);
-+                    const followUpIndex = this._followUpMessages.findIndex((item) => event.message.inputId
-+                        ? item.inputId === event.message.inputId
-+                        : !item.inputId && item.text === messageText);
-                     if (followUpIndex !== -1) {
-                         this._followUpMessages.splice(followUpIndex, 1);
--                        this._emitQueueUpdate();
-+                        this._emitQueueUpdate(event.message.inputId && this._nativeInputClaims.has(event.message.inputId));
-                     }
-                 }
              }
-@@ -383,7 +483,13 @@ export class AgentSession {
-         // Emit to extensions first
+             // Normalize queued images at delivery, before events and persistence see the message,
+@@ -826,7 +922,13 @@
+         }
+         // Emit to extensions first, then notify public listeners.
          await this._emitExtensionEvent(event);
-         // Notify all listeners
 -        this._emit(event.type === "agent_end" ? { ...event, willRetry: this._willRetryAfterAgentEnd(event) } : event);
 +        if ((event.type === "message_start" || event.type === "message_end") &&
 +            event.message?.role === "user" && this._nativeInputClaims.has(event.message.inputId)) {
@@ -365,12 +356,11 @@ index 66e874e..2f95059 100644
 +        }
          // Handle session persistence
          if (event.type === "message_end") {
-             // Check if this is a custom message from extensions
-@@ -395,7 +501,23 @@ export class AgentSession {
+             let entryId;
+@@ -840,7 +942,23 @@
                  event.message.role === "assistant" ||
                  event.message.role === "toolResult") {
                  // Regular LLM message - persist as SessionMessageEntry
--                this.sessionManager.appendMessage(event.message);
 +                if (event.message.role === "user" && event.message.inputId !== undefined) {
 +                    const claimedDigest = this._nativeInputClaims.get(event.message.inputId);
 +                    if (typeof claimedDigest !== "string" || !/^[a-f0-9]{64}$/.test(claimedDigest) ||
@@ -378,7 +368,7 @@ index 66e874e..2f95059 100644
 +                        throw new Error("Unclaimed or modified native user input");
 +                    }
 +                }
-+                const entryId = this.sessionManager.appendMessage(event.message);
+                 entryId = this.sessionManager.appendMessage(event.message);
 +                if (event.message.role === "user" && event.message.inputId !== undefined) {
 +                    const durableId = this.sessionManager.flushInputDurably(event.message.inputId);
 +                    if (entryId !== durableId) {
@@ -389,50 +379,56 @@ index 66e874e..2f95059 100644
 +                        inputId: event.message.inputId, sessionEntryId: entryId });
 +                }
              }
-             // Other message types (bashExecution, compactionSummary, branchSummary) are persisted elsewhere
-             // Track assistant message for auto-compaction (checked on agent_end)
-@@ -427,6 +549,7 @@ export class AgentSession {
+             if (entryId)
+                 this._entryIdsByMessage.set(event.message, entryId);
+@@ -873,6 +991,7 @@
          }
      };
      _willRetryAfterAgentEnd(event) {
 +        if (this._nativeRunHadTrackedInput) return false;
-         const settings = this.settingsManager.getRetrySettings();
-         if (!settings.enabled || this._retryAttempt >= settings.maxRetries) {
+         if (this._agentRunAbortRequested)
              return false;
-@@ -522,6 +645,10 @@ export class AgentSession {
+         const settings = this.settingsManager.getRetrySettings();
+@@ -1024,6 +1143,10 @@
                      replacement.content == null
                      ? { ...replacement, content: [] }
                      : replacement;
 +                if (event.message.role === "user" && event.message.inputId &&
-+                    normalized.inputId !== event.message.inputId) {
-+                    throw new Error("An extension removed or changed a tracked user input ID");
++                    (normalized.inputId !== event.message.inputId || normalized.inputDigest !== event.message.inputDigest)) {
++                    throw new Error("An extension removed or changed a tracked user input identity");
 +                }
                  this._replaceMessageInPlace(event.message, normalized);
              }
          }
-@@ -770,6 +897,21 @@ export class AgentSession {
-     // Prompting
-     // =========================================================================
-     async _runAgentPrompt(messages) {
+@@ -1536,14 +1659,26 @@
+         // have while idle. No run exists yet, so they cannot split a tool call from its result.
+         this._flushPendingBashMessages();
+         this._flushPendingCustomMessages();
+-        onStarted?.();
+         // Compaction before the prompt may have scheduled a retry; the new prompt replaces it.
+         this._failedResponse = undefined;
+         this._recordSelection();
+         // The run records the loadout in the transcript; restored tools that did not register by now
+         // are dropped, so a tool that never registers does not stay pending.
+         this._pendingToolNames.clear();
 +        this._nativeRunHadTrackedInput = messages.some((message) => message.role === "user" &&
 +            this._nativeInputClaims.has(message.inputId));
-+        // SDK provider retries happen INSIDE a single streamFunction call, before
-+        // an assistant error is visible to Pi's ordinary retry logic. Force one
-+        // transport attempt for tracked runs (including queued tracked messages).
 +        const originalStream = this.agent.streamFunction;
-+        const originalStopAfterTurn = this.agent.shouldStopAfterTurn;
++        const originalFinishTurn = this.agent.finishTurn;
 +        const boundedStream = (model, context, options) => originalStream(model, context,
 +            this._nativeRunHadTrackedInput ? { ...options, maxRetries: 0 } : options);
-+        const stopAfterTurn = async (turn, signal) => {
-+            if (this._nativeRunHadTrackedInput && turn.message?.stopReason === "length") return true;
-+            return originalStopAfterTurn ? await originalStopAfterTurn(turn, signal) : false;
++        const finishTurn = async (turn, signal) => {
++            if (this._nativeRunHadTrackedInput && turn.message?.stopReason === "length") return { action: "end" };
++            return originalFinishTurn ? await originalFinishTurn(turn, signal) : undefined;
 +        };
 +        this.agent.streamFunction = boundedStream;
-+        this.agent.shouldStopAfterTurn = stopAfterTurn;
-         this._isAgentRunActive = true;
++        this.agent.finishTurn = finishTurn;
          try {
++            onStarted?.();
              await this.agent.prompt(messages);
-@@ -777,7 +919,16 @@ export class AgentSession {
+             while (!this._agentRunAbortRequested) {
+                 if (await this._handlePostAgentRun()) {
+@@ -1559,7 +1694,14 @@
                  await this.agent.continue();
              }
          }
@@ -441,192 +437,220 @@ index 66e874e..2f95059 100644
 +            throw error;
 +        }
          finally {
-+            // Reset before the await in agent_settled: another explicit prompt
-+            // may start while extension observers are running.
 +            if (this.agent.streamFunction === boundedStream) this.agent.streamFunction = originalStream;
-+            if (this.agent.shouldStopAfterTurn === stopAfterTurn) this.agent.shouldStopAfterTurn = originalStopAfterTurn;
++            if (this.agent.finishTurn === finishTurn) this.agent.finishTurn = originalFinishTurn;
 +            this._nativeRunHadTrackedInput = false;
-             this._systemPromptOverride = undefined;
-             this._flushPendingBashMessages();
-             this._flushPendingCustomMessages();
-@@ -790,6 +941,19 @@ export class AgentSession {
-         if (!msg) {
-             return false;
-         }
-+        // A failed/uncertain native turn is never retried and never drains a
-+        // queued continuation. Pi's own compaction still runs: threshold
-+        // compaction after an authoritative stop, and overflow recovery (compact
-+        // once, then continue the same context) after the provider refused the
-+        // request as too long. The next message_start sets its own transport budget.
-+        if (this._nativeRunHadTrackedInput) {
-+            const overflow = msg.stopReason === "error" &&
-+                isContextOverflow(msg, this.model?.contextWindow ?? 0);
-+            if (msg.stopReason !== "stop" && !overflow) return false;
-+            if (await this._checkCompaction(msg)) return true;
-+            this._nativeRunHadTrackedInput = false;
-+            return msg.stopReason === "stop" && this.agent.hasQueuedMessages();
-+        }
-         if (this._isRetryableError(msg) && (await this._prepareRetry(msg))) {
-             return true;
-         }
-@@ -822,13 +986,37 @@ export class AgentSession {
-         const expandPromptTemplates = options?.expandPromptTemplates ?? true;
-         const preflightResult = options?.preflightResult;
-         let messages;
-+        // Only the invocation which inserted an unpersisted ID may release it.
-+        // An exact replay can race that owner and must never erase its claim.
-+        let freshNativeClaim = false;
-+        let preflightAccepted = false;
-+        const releaseUncommittedClaim = () => {
-+            if (freshNativeClaim) this._releaseUnqueuedNativeInput(options.inputId);
-+        };
-         try {
-+            // A tracked input is never an extension command: those may be handled
-+            // without entering a model context and their effects cannot be replayed.
-+            if (options?.inputId && expandPromptTemplates && text.startsWith("/")) {
-+                this._throwIfExtensionCommand(text);
-+            }
-+            const replay = this._claimNativeInput(options?.inputId, {
-+                kind: "prompt", text, images: options?.images ?? null,
-+                streamingBehavior: options?.streamingBehavior ?? null,
-+                expandPromptTemplates, source: options?.source ?? "interactive",
-+            });
-+            freshNativeClaim = Boolean(options?.inputId) && !replay;
-+            if (replay) {
-+                preflightAccepted = true;
-+                preflightResult?.(true);
-+                return;
-+            }
-             // Handle extension commands first (execute immediately, even during streaming)
-             // Extension commands manage their own LLM interaction via pi.sendMessage()
-             if (expandPromptTemplates && text.startsWith("/")) {
-                 const handled = await this._tryExecuteExtensionCommand(text);
-                 if (handled) {
-                     // Extension command executed, no prompt to send
-+                    preflightAccepted = true;
-                     preflightResult?.(true);
-                     return;
-                 }
-@@ -842,6 +1030,10 @@ export class AgentSession {
-             if (this._extensionRunner.hasHandlers("input")) {
-                 const inputResult = await this._extensionRunner.emitInput(currentText, currentImages, options?.source ?? "interactive", this.isStreaming ? options?.streamingBehavior : undefined);
-                 if (inputResult.action === "handled") {
-+                    if (options?.inputId) {
-+                        throw new Error("Tracked input handled without an LLM context");
-+                    }
-+                    preflightAccepted = true;
-                     preflightResult?.(true);
-                     return;
-                 }
-@@ -862,11 +1054,12 @@ export class AgentSession {
-                     throw new Error("Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.");
-                 }
-                 if (options.streamingBehavior === "followUp") {
--                    await this._queueFollowUp(expandedText, currentImages);
-+                    await this._queueFollowUp(expandedText, currentImages, options?.inputId);
-                 }
-                 else {
--                    await this._queueSteer(expandedText, currentImages);
-+                    await this._queueSteer(expandedText, currentImages, options?.inputId);
-                 }
-+                preflightAccepted = true;
-                 preflightResult?.(true);
-                 return;
-             }
-@@ -905,6 +1098,8 @@ export class AgentSession {
+             if (this._agentRunAbortRequested)
+                 this._finishCancelledRetry();
+             this._failedResponse = undefined;
+@@ -1604,6 +1746,7 @@
                  role: "user",
-                 content: userContent,
+                 content: [{ type: "text", text }, ...normalized.images],
                  timestamp: Date.now(),
-+                inputId: options?.inputId,
-+                ...(options?.inputId ? { inputDigest: this._nativeInputClaims.get(options.inputId) } : {}),
++                ...(trigger.inputId ? { inputId: trigger.inputId, inputDigest: this._nativeInputClaims.get(trigger.inputId) } : {}),
              });
-             // Inject any pending "nextTurn" messages as context alongside the user message
-             for (const msg of this._pendingNextTurnMessages) {
-@@ -939,14 +1134,24 @@ export class AgentSession {
-             }
          }
-         catch (error) {
--            preflightResult?.(false);
-+            releaseUncommittedClaim();
-+            // A callback that attempted a successful ACK must not also send failure.
-+            if (!preflightAccepted) preflightResult?.(false);
-             throw error;
+         // Inject any pending "nextTurn" messages as context alongside the starting message
+@@ -1635,6 +1778,14 @@
          }
-         if (!messages) {
+         if (!message)
+             return this.agent.hasQueuedMessages();
++        if (this._nativeRunHadTrackedInput) {
++            const overflow = message.stopReason === "error" &&
++                isContextOverflow(message, this.model?.contextWindow ?? 0);
++            if (message.stopReason !== "stop" && !overflow) return false;
++            if (await this._checkCompaction(message)) return !this._agentRunAbortRequested;
++            this._nativeRunHadTrackedInput = false;
++            return message.stopReason === "stop" && this.agent.hasQueuedMessages();
++        }
+         if (this._isRetryableError(message) && (await this._prepareRetry(message))) {
+             if (this._agentRunAbortRequested)
+                 this._finishCancelledRetry();
+@@ -1662,6 +1813,7 @@
+         return !this._agentRunAbortRequested && this.agent.hasQueuedMessages();
+     }
+     async _runBeforeSettleBoundary() {
++        if (this._nativeRunHadTrackedInput) return false;
+         if (!this._extensionRunner.hasHandlers("agent_before_settle"))
+             return this.agent.hasQueuedMessages();
+         this._isBeforeSettle = true;
+@@ -1732,48 +1884,65 @@
+             this._deferredSettledActions.push(async () => await this.prompt(text, options));
              return;
          }
--        preflightResult?.(true);
--        await this._runAgentPrompt(messages);
-+        try {
-+            preflightAccepted = true;
-+            preflightResult?.(true);
-+            await this._runAgentPrompt(messages);
+-        const expandPromptTemplates = options?.expandPromptTemplates ?? true;
+-        const preflightResult = options?.preflightResult;
+-        // Handle extension commands first (execute immediately, even during streaming)
+-        // Extension commands manage their own LLM interaction via pi.sendMessage()
+-        if (expandPromptTemplates && text.startsWith("/")) {
+-            const handled = await this._tryExecuteExtensionCommand(text);
+-            if (handled) {
+-                // Extension command executed, no prompt to send
+-                preflightResult?.("handled");
+-                return;
+-            }
+-        }
+-        if (this._compactionAbortController !== undefined || this._branchSummaryAbortController !== undefined) {
+-            throw new Error("Cannot submit a prompt while compaction is in progress. Wait for compaction to finish and retry.");
+-        }
+-        // Reserve the context through async input hooks and auth checks so tree navigation cannot
+-        // start meanwhile (#9154).
+-        this._promptPreflightCount++;
+-        let prepared;
++        if (options?.inputId && (options.expandPromptTemplates ?? true) && text.startsWith("/")) {
++            this._throwIfExtensionCommand(text);
++        }
++        if (this._claimNativeInput(options?.inputId, {
++            kind: "prompt", text, images: options?.images ?? null,
++            streamingBehavior: options?.streamingBehavior ?? null,
++            expandPromptTemplates: options?.expandPromptTemplates ?? true, source: options?.source ?? "interactive",
++        })) {
++            options?.preflightResult?.("handled");
++            return;
++        }
+         try {
+-            prepared = await this._preparePrompt(text, options);
+-            if (!prepared)
+-                return;
+-            // A prompt sent while a run streams is queued into it, without requiring a model and auth.
++            const expandPromptTemplates = options?.expandPromptTemplates ?? true;
++            const preflightResult = options?.preflightResult;
++            // Handle extension commands first (execute immediately, even during streaming)
++            // Extension commands manage their own LLM interaction via pi.sendMessage()
++            if (expandPromptTemplates && text.startsWith("/")) {
++                const handled = await this._tryExecuteExtensionCommand(text);
++                if (handled) {
++                    // Extension command executed, no prompt to send
++                    preflightResult?.("handled");
++                    return;
++                }
++            }
++            if (this._compactionAbortController !== undefined || this._branchSummaryAbortController !== undefined) {
++                throw new Error("Cannot submit a prompt while compaction is in progress. Wait for compaction to finish and retry.");
++            }
++            // Reserve the context through async input hooks and auth checks so tree navigation cannot
++            // start meanwhile (#9154).
++            this._promptPreflightCount++;
++            let prepared;
++            try {
++                prepared = await this._preparePrompt(text, options);
++                if (!prepared)
++                    return;
++                // A prompt sent while a run streams is queued into it, without requiring a model and auth.
++                if (this.isStreaming) {
++                    await this._queuePrompt(prepared.text, prepared.images, options);
++                    return;
++                }
++                await this._validateModelAndAuth();
++            }
++            finally {
++                this._promptPreflightCount--;
++            }
++            // Check again: validating auth and returning from the awaits above yield, so a prompt sent in
++            // the same tick may have started a run meanwhile (#12186). Starting a second run would fail in
++            // agent.prompt() after before_agent_start ran and nextTurn messages were consumed. No await
++            // separates this check from _startRun marking the run active, so only one prompt can start.
+             if (this.isStreaming) {
+                 await this._queuePrompt(prepared.text, prepared.images, options);
+                 return;
+             }
+-            await this._validateModelAndAuth();
+-        }
+-        finally {
+-            this._promptPreflightCount--;
+-        }
+-        // Check again: validating auth and returning from the awaits above yield, so a prompt sent in
+-        // the same tick may have started a run meanwhile (#12186). Starting a second run would fail in
+-        // agent.prompt() after before_agent_start ran and nextTurn messages were consumed. No await
+-        // separates this check from _startRun marking the run active, so only one prompt can start.
+-        if (this.isStreaming) {
+-            await this._queuePrompt(prepared.text, prepared.images, options);
+-            return;
+-        }
+-        await this._startRun({ messageType: "user", prompt: prepared.text, images: prepared.images }, () => preflightResult?.("started"));
++            await this._startRun({ messageType: "user", prompt: prepared.text, images: prepared.images, inputId: options?.inputId }, () => preflightResult?.("started"));
 +        }
 +        catch (error) {
-+            // A provisional ACK cannot keep an ID rejected before any user append.
-+            releaseUncommittedClaim();
++            this._releaseUnqueuedNativeInput(options?.inputId);
 +            throw error;
 +        }
      }
      /**
-      * Try to execute an extension command. Returns true if command was found and executed.
-@@ -1013,15 +1218,25 @@ export class AgentSession {
-      * @param images Optional image attachments to include with the message
-      * @throws Error if text is an extension command
-      */
--    async steer(text, images) {
--        // Check for extension commands (cannot be queued)
-+    async steer(text, images, inputId) {
-+        // Check for extension commands before claiming an ID: rejected commands
-+        // must not leave a false accepted replay claim.
+      * Run input hooks and expand skills and templates.
+@@ -1785,6 +1954,7 @@
+         // Emit input event for extension interception (before skill/template expansion)
+         const processedInput = await this._runInputHandlers(text, options?.images, options?.source ?? "interactive", this.isStreaming ? options?.streamingBehavior : undefined);
+         if (!processedInput) {
++            if (options?.inputId) throw new Error("Tracked input handled without an LLM context");
+             preflightResult?.("handled");
+             return undefined;
+         }
+@@ -1820,10 +1990,10 @@
+             throw new Error("Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.");
+         }
+         if (options.streamingBehavior === "followUp") {
+-            await this._queueFollowUp(text, images);
++            await this._queueFollowUp(text, images, options?.inputId);
+         }
+         else {
+-            await this._queueSteer(text, images);
++            await this._queueSteer(text, images, options?.inputId);
+         }
+         options.preflightResult?.("queued");
+     }
+@@ -1884,22 +2054,33 @@
+             return text; // Return original on error
+         }
+     }
+-    async _queueUserInput(text, images, behavior, source) {
++    async _queueUserInput(text, images, behavior, options) {
++        const source = options?.source ?? "interactive";
++        const inputId = options?.inputId;
          if (text.startsWith("/")) {
              this._throwIfExtensionCommand(text);
          }
--        // Expand skill commands and prompt templates
--        let expandedText = this._expandSkillCommand(text);
--        expandedText = expandPromptTemplate(expandedText, [...this.promptTemplates]);
--        await this._queueSteer(expandedText, images);
-+        if (this._claimNativeInput(inputId, { kind: "steer", text, images: images ?? null })) return;
++        if (this._claimNativeInput(inputId, { kind: behavior === "steer" ? "steer" : "follow_up", text, images: images ?? null, source })) return "handled";
 +        try {
-+            // Expand skill commands and prompt templates
-+            let expandedText = this._expandSkillCommand(text);
-+            expandedText = expandPromptTemplate(expandedText, [...this.promptTemplates]);
-+            await this._queueSteer(expandedText, images, inputId);
+         const processedInput = await this._runInputHandlers(text, images, source, this.isStreaming ? behavior : undefined);
+-        if (!processedInput)
++        if (!processedInput) {
++            if (inputId) throw new Error("Tracked input handled without an LLM context");
+             return "handled";
++        }
+         let expandedText = this._expandSkillCommand(processedInput.text);
+         expandedText = expandPromptTemplate(expandedText, [...this.promptTemplates]);
+         if (behavior === "steer") {
+-            await this._queueSteer(expandedText, processedInput.images);
++            await this._queueSteer(expandedText, processedInput.images, inputId);
+         }
+         else {
+-            await this._queueFollowUp(expandedText, processedInput.images);
++            await this._queueFollowUp(expandedText, processedInput.images, inputId);
+         }
+         return "queued";
 +        }
 +        catch (error) {
-+            // Only this fresh invocation can release an ID, and only before
-+            // either the core queue or the durable session owns the input.
 +            this._releaseUnqueuedNativeInput(inputId);
 +            throw error;
 +        }
+     }
+     /**
+      * Queue a steering message while the agent is running.
+@@ -1911,7 +2092,7 @@
+      * @throws Error if text is an extension command
+      */
+     async steer(text, images, options) {
+-        return this._queueUserInput(text, images, "steer", options?.source ?? "interactive");
++        return this._queueUserInput(text, images, "steer", options);
      }
      /**
       * Queue a follow-up message to be processed after the agent finishes.
-@@ -1030,47 +1245,66 @@ export class AgentSession {
-      * @param images Optional image attachments to include with the message
+@@ -1922,37 +2103,54 @@
       * @throws Error if text is an extension command
       */
--    async followUp(text, images) {
--        // Check for extension commands (cannot be queued)
-+    async followUp(text, images, inputId) {
-         if (text.startsWith("/")) {
-             this._throwIfExtensionCommand(text);
-         }
--        // Expand skill commands and prompt templates
--        let expandedText = this._expandSkillCommand(text);
--        expandedText = expandPromptTemplate(expandedText, [...this.promptTemplates]);
--        await this._queueFollowUp(expandedText, images);
-+        if (this._claimNativeInput(inputId, { kind: "follow_up", text, images: images ?? null })) return;
-+        try {
-+            // Expand skill commands and prompt templates
-+            let expandedText = this._expandSkillCommand(text);
-+            expandedText = expandPromptTemplate(expandedText, [...this.promptTemplates]);
-+            await this._queueFollowUp(expandedText, images, inputId);
-+        }
-+        catch (error) {
-+            this._releaseUnqueuedNativeInput(inputId);
-+            throw error;
-+        }
+     async followUp(text, images, options) {
+-        return this._queueUserInput(text, images, "followUp", options?.source ?? "interactive");
++        return this._queueUserInput(text, images, "followUp", options);
      }
      /**
       * Internal: Queue a steering message (already expanded, no extension command check).
@@ -639,16 +663,16 @@ index 66e874e..2f95059 100644
          if (images) {
              content.push(...images);
          }
--        this.agent.steer({
--            role: "user",
--            content,
--            timestamp: Date.now(),
--        });
+-        const message = { role: "user", content, timestamp: Date.now() };
+-        if (images?.length)
+-            this._queuedMessagesWithImages.add(message);
+-        this.agent.steer(message);
 +        // The core queue owns delivery; an observer exception must not leave a
 +        // display-only phantom with an inert exact-ID replay. Preserve the
 +        // display identity even if an overridden core enqueue throws afterwards.
 +        const message = { role: "user", content, timestamp: Date.now(),
 +            ...(inputId ? { inputId, inputDigest: this._nativeInputClaims.get(inputId) } : {}) };
++        if (images?.length) this._queuedMessagesWithImages.add(message);
 +        let coreQueued = false;
 +        try {
 +            this.agent.steer(message);
@@ -671,13 +695,13 @@ index 66e874e..2f95059 100644
          if (images) {
              content.push(...images);
          }
--        this.agent.followUp({
--            role: "user",
--            content,
--            timestamp: Date.now(),
--        });
+-        const message = { role: "user", content, timestamp: Date.now() };
+-        if (images?.length)
+-            this._queuedMessagesWithImages.add(message);
+-        this.agent.followUp(message);
 +        const message = { role: "user", content, timestamp: Date.now(),
 +            ...(inputId ? { inputId, inputDigest: this._nativeInputClaims.get(inputId) } : {}) };
++        if (images?.length) this._queuedMessagesWithImages.add(message);
 +        let coreQueued = false;
 +        try {
 +            this.agent.followUp(message);
@@ -689,9 +713,9 @@ index 66e874e..2f95059 100644
 +        if (!coreQueued) throw new Error("Pi core did not queue follow-up input");
 +        this._emitQueueUpdate();
      }
-     /**
-      * Throw an error if the text is an extension command.
-@@ -1193,11 +1427,19 @@ export class AgentSession {
+     /** Replace a queued user message's images in place with normalized ones, appending hints to its text. */
+     async _normalizeQueuedMessageImages(message) {
+@@ -2095,11 +2293,19 @@
       * @returns Object with steering and followUp arrays
       */
      clearQueue() {
@@ -714,7 +738,7 @@ index 66e874e..2f95059 100644
          this._emitQueueUpdate();
          return { steering, followUp };
      }
-@@ -1207,11 +1449,11 @@ export class AgentSession {
+@@ -2109,11 +2315,11 @@
      }
      /** Get pending steering messages (read-only) */
      getSteeringMessages() {
@@ -1038,33 +1062,29 @@ index 82b5793..a665d14 100644
      autoCompactionEnabled: boolean;
      messageCount: number;
 diff --git a/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js b/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js
-index ca1186c..7718bce 100644
 --- a/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js
 +++ b/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js
-@@ -187,6 +187,9 @@ async function streamAssistantResponse(context, config, signal, emit, streamFunc
-         messages: llmMessages,
-         tools: context.tools,
-     };
-+    // Trusted native boundary: the final transformed and converted Pi context is
-+    // present. This callback MUST be awaited and allowed to fail before transport.
+@@ -271,6 +271,7 @@
+     // Convert to LLM-compatible messages (AgentMessage[] → Message[])
+     const llmMessages = await config.convertToLlm(messages);
+     const llmContext = normalizeContext({ messages: llmMessages });
 +    await config.onContextReady?.(llmContext);
      // Resolve API key (important for expiring tokens)
      const resolvedApiKey = (config.getApiKey ? await config.getApiKey(config.model.provider) : undefined) || config.apiKey;
      const response = await streamFunction(config.model, llmContext, {
 diff --git a/node_modules/@earendil-works/pi-agent-core/dist/agent.d.ts b/node_modules/@earendil-works/pi-agent-core/dist/agent.d.ts
-index 42e1eab..6d66c85 100644
 --- a/node_modules/@earendil-works/pi-agent-core/dist/agent.d.ts
 +++ b/node_modules/@earendil-works/pi-agent-core/dist/agent.d.ts
-@@ -10,6 +10,7 @@ export interface AgentOptions {
-     getApiKey?: (provider: string) => Promise<string | undefined> | string | undefined;
+@@ -13,6 +13,7 @@
      onPayload?: SimpleStreamOptions["onPayload"];
      onResponse?: SimpleStreamOptions["onResponse"];
+     onProviderStreamEvent?: SimpleStreamOptions["onProviderStreamEvent"];
 +    onContextReady?: (assembledContext: import("@earendil-works/pi-ai").Context) => Promise<void>;
      beforeToolCall?: (context: BeforeToolCallContext, signal?: AbortSignal) => Promise<BeforeToolCallResult | undefined>;
      afterToolCall?: (context: AfterToolCallContext, signal?: AbortSignal) => Promise<AfterToolCallResult | undefined>;
-     shouldStopAfterTurn?: (context: ShouldStopAfterTurnContext, signal?: AbortSignal) => boolean | Promise<boolean>;
-@@ -45,6 +46,7 @@ export declare class Agent {
-     shouldStopAfterTurn?: (context: ShouldStopAfterTurnContext, signal?: AbortSignal) => boolean | Promise<boolean>;
+     finishTurn?: FinishTurn;
+@@ -56,6 +57,7 @@
+     prepareRequest?: PrepareRequest;
      prepareNextTurn?: (signal?: AbortSignal) => Promise<AgentLoopTurnUpdate | undefined> | AgentLoopTurnUpdate | undefined;
      prepareNextTurnWithContext?: (context: PrepareNextTurnContext, signal?: AbortSignal) => Promise<AgentLoopTurnUpdate | undefined> | AgentLoopTurnUpdate | undefined;
 +    onContextReady?: (assembledContext: import("@earendil-works/pi-ai").Context) => Promise<void>;
@@ -1072,11 +1092,10 @@ index 42e1eab..6d66c85 100644
      /** Session identifier forwarded to providers for cache-aware backends. */
      sessionId?: string;
 diff --git a/node_modules/@earendil-works/pi-agent-core/dist/agent.js b/node_modules/@earendil-works/pi-agent-core/dist/agent.js
-index ee4f225..24c5dae 100644
 --- a/node_modules/@earendil-works/pi-agent-core/dist/agent.js
 +++ b/node_modules/@earendil-works/pi-agent-core/dist/agent.js
-@@ -74,7 +74,9 @@ class PendingMessageQueue {
-         return [first];
+@@ -81,7 +81,9 @@
+         return drained;
      }
      clear() {
 +        const removed = this.messages;
@@ -1085,23 +1104,23 @@ index ee4f225..24c5dae 100644
      }
  }
  /**
-@@ -94,6 +96,7 @@ export class Agent {
-     getApiKey;
+@@ -102,6 +104,7 @@
      onPayload;
      onResponse;
+     onProviderStreamEvent;
 +    onContextReady;
      beforeToolCall;
      afterToolCall;
-     shouldStopAfterTurn;
-@@ -120,6 +123,7 @@ export class Agent {
-         this.getApiKey = runtimeOptions.getApiKey;
+     finishTurn;
+@@ -132,6 +135,7 @@
          this.onPayload = runtimeOptions.onPayload;
          this.onResponse = runtimeOptions.onResponse;
+         this.onProviderStreamEvent = runtimeOptions.onProviderStreamEvent;
 +        this.onContextReady = runtimeOptions.onContextReady;
          this.beforeToolCall = runtimeOptions.beforeToolCall;
          this.afterToolCall = runtimeOptions.afterToolCall;
-         this.shouldStopAfterTurn = runtimeOptions.shouldStopAfterTurn;
-@@ -179,16 +183,15 @@ export class Agent {
+         this.finishTurn = runtimeOptions.finishTurn;
+@@ -193,16 +197,15 @@
      }
      /** Remove all queued steering messages. */
      clearSteeringQueue() {
@@ -1121,19 +1140,18 @@ index ee4f225..24c5dae 100644
      }
      /** Returns true when either queue still contains pending messages. */
      hasQueuedMessages() {
-@@ -293,6 +296,7 @@ export class Agent {
-             sessionId: this.sessionId,
+@@ -312,6 +315,7 @@
              onPayload: this.onPayload,
              onResponse: this.onResponse,
+             onProviderStreamEvent: this.onProviderStreamEvent,
 +            onContextReady: this.onContextReady,
              transport: this.transport,
              thinkingBudgets: this.thinkingBudgets,
              maxRetryDelayMs: this.maxRetryDelayMs,
 diff --git a/node_modules/@earendil-works/pi-agent-core/dist/types.d.ts b/node_modules/@earendil-works/pi-agent-core/dist/types.d.ts
-index 4942001..79091dd 100644
 --- a/node_modules/@earendil-works/pi-agent-core/dist/types.d.ts
 +++ b/node_modules/@earendil-works/pi-agent-core/dist/types.d.ts
-@@ -148,6 +148,8 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
+@@ -184,6 +184,8 @@
       * ```
       */
      convertToLlm: (messages: AgentMessage[]) => Message[] | Promise<Message[]>;
