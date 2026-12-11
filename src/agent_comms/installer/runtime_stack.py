@@ -15,6 +15,7 @@ from abc import (
     abstractmethod,
 )
 from dataclasses import dataclass, field, fields
+from inspect import getfile
 from pathlib import Path
 from secrets import token_hex
 
@@ -34,7 +35,7 @@ from agent_comms.installer.interpreter_operation import (
     RuntimeProbe,
     TargetProgram,
 )
-from agent_comms.installer.native_build_inputs import NativeBuildInputs
+from agent_comms.installer import native_input_check
 from agent_comms.installer.native_package import NativePackageStore, pinned_package_for
 from agent_comms.installer.probes.imports import ClientImportsProbe
 from agent_comms.installer.probes.native import PrepareNativeProbe, PrepareProducerDigestsProbe
@@ -211,10 +212,10 @@ class RuntimeStack(Extendable, RuntimeStackContract):
     def stage_native(self) -> tuple[Path, Path]:
         """Prepare a missing artifact once; the checkout holds only its store link."""
         manifest = self.checkout / "stack/pi-native.sha256"
-        try:
-            NativeBuildInputs(self.checkout).require_pinned(manifest)
-        except ValueError as error:
-            raise UpgradeRefused(str(error)) from None
+        self.commands.run(
+            self.python, "-P", getfile(native_input_check), self.checkout, manifest,
+            cwd=self.checkout, env=self.environment(self.checkout / "src"),
+        )
         store = NativePackageStore.at_home(self.home)
         native = store.package_for(manifest)
         if not native.is_dir():
