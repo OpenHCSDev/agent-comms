@@ -14,20 +14,25 @@ from dataclasses import dataclass, replace
 from functools import cmp_to_key
 from typing import Literal
 
+from metaclass_registry.mro_dispatch import MroDispatch, handles
+
 from agent_comms import presentation
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
-from agent_comms.messaging.channel_targets import CommandTarget
+from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget, ThreadTarget
 from agent_comms.messaging.display_order import (
     CreatedThreadSort,
     LastActivityThreadSort,
     ThreadSort,
 )
-from agent_comms.messaging.messages import Message, MessageInput, MessageRole
+from agent_comms.messaging.messages import Message
+from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.read_basis import ChannelDisplayScope
 from agent_comms.messaging.routing import DeliveryScope
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.command import Command
 from agent_comms.planning.goals import Goal, GoalMentionBinding
+from agent_comms.registry.channel_relationships import ChannelRelationshipHistory
 from agent_comms.registry.peer_relation import PeerRelation, RelationRecord
 from agent_comms.registry.peer_relevance import (
     ChannelmateRelevance,
@@ -35,6 +40,7 @@ from agent_comms.registry.peer_relevance import (
     StrangerRelevance,
 )
 from agent_comms.registry.registry_document import RegistrySnapshot
+from agent_comms.registry.relationship_history import RecentRelationshipHistory, RelationshipHistoryWindow
 from agent_comms.registry.relationship_source import RelationshipSource
 from agent_comms.registry.relationship_store import (
     Collaboration,
@@ -189,7 +195,7 @@ class ShadowedByRelationshipGroup(SortableRelationshipGroup):
 
 
 @dataclass(frozen=True, slots=True)
-class ThreadCommsSnapshot(ToolResult):
+class CommsRelationshipSnapshot(ToolResult):
     owner: str
     root: str
     groups: tuple[RelationshipGroup, ...]
@@ -197,6 +203,7 @@ class ThreadCommsSnapshot(ToolResult):
     history_messages: int
     incoming_basis: str = "Current delivery scope, independent of read markers"
     unresolved_goal_mentions: tuple[GoalMentionDiagnostic, ...] = ()
+    unscored_recipient_history: tuple[MessageReference, ...] = ()
 
     @property
     def groups_by_type(self) -> dict[type[RelationshipGroup], RelationshipGroup]:
@@ -207,7 +214,7 @@ class ThreadCommsSnapshot(ToolResult):
                       earlier: RelationshipEntry) -> RelationshipEntry | None:
         if (current := self.groups_by_type.get(group)) is None:
             return None
-        entry = current.entries.get(earlier.target)
+        entry = current.entries.get(earlier.identity)
         return entry if entry is not None and entry.revalidates(earlier) else None
 
     @property
@@ -421,10 +428,8 @@ class RemoveRelationshipEdit(RelationshipEdit[None]):
         return ctx.collaboration.removed(ctx.document), None
 
 
-class ThreadRelationships:
+class ThreadRelationships(RecentRelationshipHistory, MroDispatch):
     """Relationships read configuration from their one supplied view owner."""
-
-    RECENT_MESSAGES = 512
 
     def __init__(self, views: RelationshipSource):
         self.views = views
@@ -685,21 +690,34 @@ class ThreadRelationships:
 
         return self.store.update(change)
 
-    def _recent_messages(self) -> tuple[tuple[Message, ...], bool]:
-        """Each conversation's newest message in the recent window, on one committed snapshot.
+    def subject_snapshot(self, owner: str) -> CommsRelationshipSnapshot:
+        """Decode the subject once; thread-only groups never receive a channel."""
+        target = CommandTarget.named(owner)
+        return self.handler_for(type(target))(self, target.name)
 
-        Every group here derives its targets from a message's sender and target alone, and keeps
-        the newest message per target, so the older messages of a conversation decided nothing:
-        reading them cost 400 microseconds each, 205 ms of the window on this bus.
-        """
+    @handles(ChannelTarget)
+    def channel_snapshot(self, owner: str) -> CommsRelationshipSnapshot:
+        registry = self.views.registry.snapshot()
+        catalog = self.views.channels.catalog.read()
+        people = self.views.thread_views_from(registry, RosterVisibility(archived=True))
+        history_reader = ChannelRelationshipHistory({
+            view.thread.incarnation.require_recorded().lookup: view for view in people
+        })
         with self.views.bus.bus.reading() as source:
-            through = source.revision()
-            messages = source.newest_per_conversation(
-                MessageInput.render(MessageRole.stored_conversations()), (),
-                after=through - self.RECENT_MESSAGES, through=through)
-        return messages, through > self.RECENT_MESSAGES
+            channel = catalog.require_channel(owner, source.activity_clocks())
+            history = RelationshipHistoryWindow.capture(source, self.RECENT_MESSAGES)
+            rows = history_reader.read(history, channel.history_scope(ChannelDisplayScope))
+            limited = history.limited
+        return CommsRelationshipSnapshot(
+            channel.name, str(self.views.root.resolve()),
+            (InboundRelationshipGroup(rows.inbound), OutboundRelationshipGroup(rows.outbound)),
+            limited, rows.history_messages,
+            incoming_basis="Recorded channel history; outbound uses frozen send-time recipients",
+            unscored_recipient_history=rows.unscored_recipient_history,
+        )
 
-    def snapshot(self, owner: str) -> ThreadCommsSnapshot:
+    @handles(ThreadTarget)
+    def snapshot(self, owner: str) -> CommsRelationshipSnapshot:
         # One coherent identity/metadata basis; wire payload work is bounded.
         registry = self.views.registry.snapshot()
         thread = registry.require(owner)
@@ -724,7 +742,7 @@ class ThreadRelationships:
             for group in SortableRelationshipGroup.members_with(SortableRelationshipGroup)
         }:
             context.sent.update(order.sent_timestamps(self.views, registry=registry))
-        return ThreadCommsSnapshot(
+        return CommsRelationshipSnapshot(
             thread.name,
             str(self.views.root.resolve()),
             tuple(group.build(context) for group in RelationshipGroup.members_with(RelationshipGroup)),
