@@ -265,6 +265,14 @@ class OwnersStopped:
 class Stack(RuntimeStack):
     """A built installation the install operates through: its bus CLI, services and owners."""
 
+    def for_root(self, root: Path) -> Self:
+        """Use the retained root's runtime; an unpublished root has no outgoing runtime."""
+        try:
+            recorded = RootRuntimeStore.at(root).read()
+        except FileNotFoundError:
+            return self
+        return replace(self, runtime=recorded.runtime())
+
     def require_runtime_wire(self) -> None:
         """Compare the target's wire with the source stamped into this installed wheel.
 
