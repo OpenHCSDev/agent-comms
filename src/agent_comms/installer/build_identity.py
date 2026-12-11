@@ -50,12 +50,8 @@ class CommitInstallation(DeclaredFamily, affix="CommitInstallation"):
         return False
 
 
-@dataclass(frozen=True)
-class InstalledCommitInstallation(CommitInstallation):
-    merged_state = "installed"
-
-    def require(self) -> None:
-        pass
+class NoInstallOwedCommitInstallation(CommitInstallation, declared_name=None):
+    """A merge has no remaining runtime-install step; actual presence is separate."""
 
     def awaits_holder(self, run: OrderRun) -> bool:
         return run.holder_runs()
@@ -65,10 +61,24 @@ class InstalledCommitInstallation(CommitInstallation):
 
 
 @dataclass(frozen=True)
-class UninstalledRepositoryCommitInstallation(InstalledCommitInstallation):
+class InstalledCommitInstallation(NoInstallOwedCommitInstallation):
+    merged_state = "installed"
+
+    def require(self) -> None:
+        pass
+
+
+@dataclass(frozen=True)
+class UninstalledRepositoryCommitInstallation(NoInstallOwedCommitInstallation):
     """A repository the runtime never carries: its merge owes no install."""
     repository: RepositoryName
     merged_state = "no runtime install"
+
+    def require(self) -> None:
+        raise UninstalledRepositoryError(
+            f"Repository {self.repository.to_wire()} is not carried by the runtime; "
+            "record its checked source review instead of installed application evidence."
+        )
 
 
 class UninstalledCommitState(CommitInstallation, declared_name=None):

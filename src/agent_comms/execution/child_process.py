@@ -641,6 +641,13 @@ class ChildResult:
     stdout: bytes = b""
     stderr: bytes = b""
 
+    @property
+    def diagnostics(self) -> str:
+        """The observed process outcome and both captured streams."""
+        return (f"Process {self.outcome.summary}\n"
+                f"stdout:\n{self.stdout.decode(errors="replace")}\n"
+                f"stderr:\n{self.stderr.decode(errors="replace")}")
+
 
 # The gate establishes identity before even an instantaneous executable can
 # exit. It owns no business logic or stored state and preserves exec PID/group.

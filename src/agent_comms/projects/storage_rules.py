@@ -151,8 +151,8 @@ class CheckoutAllocation(DeclaredFamily, affix="CheckoutAllocation"):
             companions = current.order.source_repositories()
             if repository in (current.repo, *companions):
                 try:
-                    roots |= rule.edit_boundaries(owner, current.id, current.repo,
-                                                   companions, current.held().generation, reads)
+                    roots |= current.order.checked().scope.edit_boundaries(
+                        rule, owner, current, current.held().generation, reads)
                 except GitCommandError:
                     continue
         return frozenset(roots)

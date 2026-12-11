@@ -92,7 +92,7 @@ from agent_comms.planning.orders import (
     VoidStrikeTodo,
     WithdrawTodo,
 )
-from agent_comms.planning.owner_requests import NewestOpenRequest, OwnerRequestId, RequestSelection
+from agent_comms.planning.owner_requests import NewestOpenRequest, OwnerRequestId, RequestLink, RequestSelection
 from agent_comms.planning.plan_phase_base import PlanPhase
 from agent_comms.planning.problem_findings import (
     ExpectedProblem,
@@ -488,6 +488,10 @@ class OrderFile:
                 + '\nStart now and push as you go.\n'
                 + '\n'.join(line for pid in group for line in self.order.scope.instructions(pid)))
 
+    def existing_requests(self, listed: Mapping[str, Todo]) -> tuple[RequestLink, ...]:
+        """A listed problem already owns its request; new problems own none yet."""
+        return tuple(listed[pid].request for pid in self.problems if pid in listed)
+
     def send(
         self, context: Team, unit: str, clean: bool,
         reassign: Reassignment, target: OrderedProblems,
@@ -518,7 +522,9 @@ class OrderFile:
         measured = MeasuredReview.read(context.comms.goals.todos)
         review_at = measured.review_at(self.order)
         message = self.message(context, unit, group, replacing, reassign)
-        request_id = request.for_order(context.comms.goals.todos, context.actor_identity)
+        request_id = request.for_order(
+            context.comms.goals.todos, context.actor_identity,
+            self.existing_requests(listed))
         target.record(context, self.order, unit, group, traced, request_id, review_at)
         sent = self.publish(context, unit, group, message, answers)
         self.notify_replaced(context, unit, group, holders, listed, reassign)
@@ -931,7 +937,7 @@ class Team(TeamContext):
                      'resend:\n  ' + shlex.join(('agent-comms-team', *sys.argv[1:])))
 
     def close(self, pid, works, artifact=''):
-        """Core owns closing: the installed evidence, the artifact and the no-open-order rule live on the Todo."""
+        """The declared run owns its closing evidence; source review never claims installation."""
         evidence = artifact or self.comms.goals.todos.get(pid).order.closing_artifact()
         self.call(CommsProblemCloseTool(problem=pid, works=works, artifact=evidence))
         print(f'{pid} closed')
@@ -1259,7 +1265,7 @@ class Reasoned:
 class RequestedOrderVerb(OrderVerb, DirectiveVerb, declared_name=None):
     request: Annotated[
         RequestSelection, Argument(flags=("--request",),
-                                   options={"help": "owner request ID; defaults to newest open"}),
+                                   options={"help": "owner request ID; existing problems keep theirs, new problems use newest open"}),
     ] = NewestOpenRequest()
     clean: Annotated[
         bool,
@@ -1275,9 +1281,14 @@ class RequestedOrderVerb(OrderVerb, DirectiveVerb, declared_name=None):
         ),
     ] = False
 
+    def existing_requests(self, ctx: Team) -> tuple[RequestLink, ...]:
+        """A command creating a new problem has no existing request links."""
+        return ()
+
     def progresses_owner_request(self, ctx: Team) -> bool:
-        """The selected request must exist and still belong to this actor."""
-        self.request.for_order(ctx.comms.goals.todos, ctx.actor_identity)
+        """Admission and recording use the same existing request links."""
+        self.request.for_order(ctx.comms.goals.todos, ctx.actor_identity,
+                               self.existing_requests(ctx))
         return True
 
 
@@ -1315,6 +1326,10 @@ class SendVerb(UnitDirectiveVerb, RequestedOrderVerb):
             },
         ),
     ] = NoSourceReference()
+
+    def existing_requests(self, ctx: Team) -> tuple[RequestLink, ...]:
+        document = ctx.order_file(self.body_file)
+        return document.existing_requests({todo.id: todo for todo in ctx.todos()})
 
     def resolves_claim(self, unit: str, problem: str) -> bool:
         return (self.unit == unit

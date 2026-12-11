@@ -11,11 +11,18 @@ from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms_hooks import ToolRefusedError
 
 if TYPE_CHECKING:
-    from agent_comms.planning.orders import MergedProblemOrder, Todo
+    from agent_comms.planning.orders import CheckedProblemOrder, MergedProblemOrder, ProblemOrder, Todo
 
 
 class OrderRun(DeclaredFamily, affix="OrderRun"):
     label: ClassVar[str] = "Works when:"
+
+    def complete(
+        self, order: CheckedProblemOrder, works: str, artifact: str,
+    ) -> ProblemOrder:
+        """Application completion still requires the actual installed build."""
+        order.require_installation()
+        return order.installed(works, artifact)
 
     def require_artifact(self, path: str) -> None:
         pass
@@ -44,8 +51,17 @@ class OrderRun(DeclaredFamily, affix="OrderRun"):
         """Refuse closing evidence that does not show this run happened."""
 
 
+class NonInstalledRunCompletion:
+    """Reviewed evidence for work that claims no installed application run."""
+
+    def complete(
+        self, order: CheckedProblemOrder, works: str, artifact: str,
+    ) -> ProblemOrder:
+        return order.reviewed(works, artifact)
+
+
 @dataclass(frozen=True)
-class MechanicalOrderRun(OrderRun):
+class MechanicalOrderRun(NonInstalledRunCompletion, OrderRun):
     def after_merge(self, todo: Todo, merged: MergedProblemOrder) -> Todo:
         return merged.installation().after_merge(todo, merged)
 

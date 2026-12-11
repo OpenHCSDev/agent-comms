@@ -83,7 +83,7 @@ from agent_comms.planning.delivery_evidence import (
 from agent_comms.planning.goal_work import GoalAssignment, GoalAssignments
 from agent_comms.planning.order_checks import CheckedCommit, OrderCheck
 from agent_comms.planning.order_phase import OrderPhase, UnplannedPhase
-from agent_comms.planning.order_runs import ApplicationOrderRun, OrderRun
+from agent_comms.planning.order_runs import ApplicationOrderRun, NonInstalledRunCompletion, OrderRun
 from agent_comms.planning.order_story import ProblemStory, StoryEvent, StoryLine, StorySource
 from agent_comms.planning.todo_store_file import TodoStoreFile
 from agent_comms.planning.order_words import (
@@ -435,6 +435,9 @@ class CheckedDelivery(RevalidatedCheckSource, EvidenceRequirements, OrderDeliver
     def installation_build(self) -> BuildIdentity:
         return self.proof_build
 
+    def require_operation(self) -> None:
+        raise TodoError("An operation scope needs an operation delivery, not a source commit.")
+
     def claim_commits(self) -> tuple[str, ...]:
         """Commits this delivery must prove on origin before its problem may complete."""
         return ()
@@ -607,6 +610,9 @@ class CheckedCommitDelivery(CommitDelivery):
 
 @dataclass(frozen=True, kw_only=True)
 class OperationDelivery(WorkingEvidence, FreshMainCheck, CheckedDelivery):
+    def require_operation(self) -> None:
+        pass
+
     def evidence_claims(self) -> tuple[ProgressClaim, ...]:
         return (WorkingClaim(self.evidence.artifact()),)
 
@@ -2120,8 +2126,15 @@ class OrderScope[Delivery: OrderDelivery](DeclaredFamily, affix="Scope"):
             if get_origin(base) is OrderScope
         )
 
+    def edit_boundaries(
+        self, rule: StorageRule, owner: Thread, todo: Todo,
+        generation: GoalId, reads: RepositoryReads,
+    ) -> frozenset[Path]:
+        return rule.edit_boundaries(owner, todo.id, todo.repo,
+                                    todo.order.source_repositories(), generation, reads)
+
     def source_locations(self) -> tuple[FileLine, ...]:
-        """Triage adds no implementation locations."""
+        """Non-authoring scopes add no implementation locations."""
         return ()
 
     def require_references(self, roots: SourceRoots, revision: SourceRevision) -> None:
@@ -2156,7 +2169,17 @@ class OrderScope[Delivery: OrderDelivery](DeclaredFamily, affix="Scope"):
     def completed(self, todo: Todo, delivery: Delivery) -> Todo: ...
 
 
-class TriageScope(OrderScope[ReportDelivery]):
+class NoSourceEdits:
+    """This scope grants no source-edit allocation; operation tools keep their own limits."""
+
+    def edit_boundaries(
+        self, rule: StorageRule, owner: Thread, todo: Todo,
+        generation: GoalId, reads: RepositoryReads,
+    ) -> frozenset[Path]:
+        return frozenset()
+
+
+class TriageScope(NoSourceEdits, OrderScope[ReportDelivery]):
     def completion_problems(self, run: OrderRun, request: SourceCompletion) -> dict[str, str]:
         problems: dict[str, str] = {}
         with RecordProblems.collecting(problems, '--op', 'omit --op for a triage report'):
@@ -2188,18 +2211,35 @@ class TriageScope(OrderScope[ReportDelivery]):
         return DoneTodoState.closed(todo, order)
 
 
-@dataclass(frozen=True)
-class FixScope(OrderScope[CheckedDelivery]):
-    shape: FixShape
-
-    def source_locations(self) -> tuple[FileLine, ...]:
-        return (*self.shape.parents, *self.shape.members)
+class CheckedWorkScope(OrderScope[CheckedDelivery], declared_name=None):
+    """Checked delivery and completion shared by source fixes and bounded operations."""
 
     def completion_problems(self, run: OrderRun, request: SourceCompletion) -> dict[str, str]:
         return request.source.evidence_problems(request.evidence, run)
 
     def delivery(self, todo: Todo, repo: Path, request: SourceCompletion) -> CheckedDelivery:
         return request.source.delivery(todo, repo, request.evidence)
+
+    def required_claims(
+        self, delivery: CheckedDelivery, claims: tuple[ProgressClaim, ...], problem: str,
+    ) -> tuple[ProgressClaim, ...]:
+        """The delivery is the claim: its merged commit and artifact are assembled first, and
+        only then must the completed set stand on one. Checking the caller's tuple instead made
+        every ordinary fix completion call itself an unverifiable report."""
+        required = super().required_claims(delivery, claims, problem)
+        ProgressClaim.require_claimed(required, "delivered")
+        return required
+
+    def completed(self, todo: Todo, delivery: CheckedDelivery) -> Todo:
+        return replace(todo, order=todo.order.delivered(delivery), revision=todo.revision + 1)
+
+
+@dataclass(frozen=True)
+class FixScope(CheckedWorkScope):
+    shape: FixShape
+
+    def source_locations(self) -> tuple[FileLine, ...]:
+        return (*self.shape.parents, *self.shape.members)
 
     def require_references(self, roots: SourceRoots, revision: SourceRevision) -> None:
         self.shape.require_references(roots, revision)
@@ -2218,18 +2258,30 @@ class FixScope(OrderScope[CheckedDelivery]):
                 "Record the teammate's delivery claim in Core before waiting for the teammate's "
                 "verdict; a chat report does not change the order.")
 
+
+@dataclass(frozen=True)
+class OperationScope(NoSourceEdits, CheckedWorkScope):
+    """One named supported operation, not a source-authoring assignment."""
+    operation: PlainText
+    targets: tuple[Path, ...]
+
+    def __post_init__(self) -> None:
+        if not self.targets or any(not path.is_absolute() for path in self.targets):
+            raise TodoError("An operation scope needs its exact absolute target paths.")
+
+    def instructions(self, problem: str) -> tuple[str, ...]:
+        return (
+            "Scope: operation; " + self.operation.text,
+            "Targets: " + ", ".join(str(path) for path in self.targets),
+            "Use the supported operation and its own checks; this scope grants no source edits or direct live writes.",
+            "Deliver --op with the retained check artifact; do not invent a source finding or installed evidence.",
+        )
+
     def required_claims(
         self, delivery: CheckedDelivery, claims: tuple[ProgressClaim, ...], problem: str,
     ) -> tuple[ProgressClaim, ...]:
-        """The delivery is the claim: its merged commit and artifact are assembled first, and
-        only then must the completed set stand on one. Checking the caller's tuple instead made
-        every ordinary fix completion call itself an unverifiable report."""
-        required = super().required_claims(delivery, claims, problem)
-        ProgressClaim.require_claimed(required, "delivered")
-        return required
-
-    def completed(self, todo: Todo, delivery: CheckedDelivery) -> Todo:
-        return replace(todo, order=todo.order.delivered(delivery), revision=todo.revision + 1)
+        delivery.require_operation()
+        return super().required_claims(delivery, claims, problem)
 
 
 @dataclass(frozen=True)
@@ -2291,6 +2343,9 @@ class CheckedProblemOrder(CheckCorrectionSource, ProblemOrder, declared_name=Non
 
     def require_installation(self) -> None:
         self.installation().require()
+
+    def reviewed(self, works: str, artifact: str) -> ProblemOrder:
+        raise TodoError("Source review completion requires a checked delivery.")
 
     def claimed(self, claim: OrderClaim) -> ClaimedProblemOrder:
         raise TodoError("Only a pending order can be claimed by its holder.")
@@ -2968,6 +3023,11 @@ class DeliveredOrderBase(AwaitingInstallationProblemOrder, declared_name=None):
     def story(self) -> tuple[StoryLine, ...]:
         return (*super().story(), *self.delivery.story())
 
+    def reviewed(self, works: str, artifact: str) -> ProblemOrder:
+        self.run.require_closing(works)
+        self.run.require_artifact(artifact)
+        return self.copy_as(ReviewedProblemOrder, works=works, artifact=artifact)
+
     def delivered(self, delivery):
         return replace(self, delivery=self.delivery.reproved(delivery))
 
@@ -3041,18 +3101,10 @@ class ReportedProblemOrder(OwesNoInstall, DeliveredOrderBase):
 
 
 @dataclass(frozen=True, kw_only=True)
-class InstalledEvidence(OwesNoInstall, CheckedProblemOrder, declared_name=None):
-    """Recorded application evidence, shared by delivered and merge-observed orders.
-
-    Recorded evidence of the thing working is not a question for the current build. This
-    mixin sits first in the MRO of both installed members, so one `installed_line` answers
-    for the delivered and the merge-observed one. Without it the merge-observed order asked
-    the build and could report "Installed, waiting on install" the moment a later runtime
-    stopped containing the commit whose run was already witnessed."""
+class CompletedRunEvidence(OwesNoInstall, CheckedProblemOrder, declared_name=None):
+    """Recorded completion evidence, shared by source review and installed runs."""
     works: str
     artifact: str
-    line: ClassVar[str] = "Installed"
-
     @property
     def accepted(self) -> bool:
         return True
@@ -3061,6 +3113,12 @@ class InstalledEvidence(OwesNoInstall, CheckedProblemOrder, declared_name=None):
         super().__post_init__()
         if not self.works.strip() or not self.artifact.strip():
             raise TodoError("Describe what worked and name its artifact file.")
+
+
+@dataclass(frozen=True, kw_only=True)
+class InstalledEvidence(CompletedRunEvidence, declared_name=None):
+    """Actual installed application evidence, independent of later builds."""
+    line: ClassVar[str] = "Installed"
 
     def installed(self, works: str, artifact: str) -> Self:
         if (works, artifact) != (self.works, self.artifact):
@@ -3088,6 +3146,28 @@ class InstalledMergedDeliveredProblemOrder(
     InstalledProblemOrder, InstalledMergedProblemOrder, MergedDeliveredProblemOrder,
 ):
     """The installed merge retains its checked delivery and recorded run."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReviewedEvidence(CompletedRunEvidence, declared_name=None):
+    """Source-backed review evidence makes no installation claim."""
+    line: ClassVar[str] = "Reviewed, not installed"
+
+    def reviewed(self, works: str, artifact: str) -> Self:
+        if (works, artifact) != (self.works, self.artifact):
+            raise TodoError("The order already records different review evidence.")
+        return self
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReviewedProblemOrder(ReviewedEvidence, DeliveredProblemOrder):
+    def merged(self, sha: str) -> MergedProblemOrder:
+        return self.copy_as(ReviewedMergedDeliveredProblemOrder, sha=sha)
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReviewedMergedDeliveredProblemOrder(ReviewedProblemOrder, MergedDeliveredProblemOrder):
+    """An observed merge keeps its source review without becoming installed."""
 
 
 @dataclass(frozen=True)
@@ -5053,7 +5133,7 @@ class RestoreHolderTodo(TodoCommand):
 
 
 @dataclass(frozen=True)
-class ReviewedOrderRun(ApplicationOrderRun):
+class ReviewedOrderRun(NonInstalledRunCompletion, ApplicationOrderRun):
     """The requested source-backed review, not execution of an unwritten backend."""
 
     label: ClassVar[str] = "Reviewed when:"
@@ -5186,6 +5266,50 @@ class CorrectRunTodo(CorrectOrderTodo):
 
     def replaced(self, order: OpenProblemOrder) -> OpenProblemOrder:
         return replace(order, run=self.run)
+
+
+@dataclass(frozen=True)
+class CorrectOperationScopeTodo(CorrectOrderTodo):
+    """Correct a non-authoring assignment without granting a source edit."""
+    previous: OrderScope
+    scope: OperationScope
+
+    def part(self, order: OpenProblemOrder) -> OrderScope:
+        return order.scope
+
+    def replaced(self, order: OpenProblemOrder) -> OpenProblemOrder:
+        return replace(order, scope=self.scope)
+
+
+@dataclass(frozen=True)
+class CorrectRequestTodo(TodoOperation):
+    """Restore an open problem to an explicitly named request of its creator."""
+    actor: ThreadIncarnation
+    previous: RequestLink
+    request: OwnerRequestId
+    reason: str
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        OrderCorrectionReason(self.reason)
+
+    def require_current(self, current: Todo) -> None:
+        super().require_current(current)
+        current.require_maintainer(self.actor)
+        current.state.require_open(current)
+        if current.request != self.previous:
+            raise TodoConflict(current)
+
+    def validate(self, db: sqlite3.Connection, current: Todo, store: TodoStore) -> None:
+        super().validate(db, current, store)
+        OwnerRequest.require(db, id=self.request).require_open(current.creator_identity)
+
+    def changed(self, current: Todo) -> Todo:
+        self.require_current(current)
+        return replace(current, request=self.request, revision=current.revision + 1)
+
+    def story_text(self) -> str:
+        return f"{self.actor.name} corrected the owner request to {self.request.value}: {self.reason}"
 
 
 @dataclass(frozen=True)
@@ -5452,6 +5576,19 @@ class CloseOrderTodo(TodoOperation, declared_name=None):
 
     def changed(self, current: Todo) -> Todo:
         return DoneTodoState.closed(current, self.closed(current))
+
+
+@dataclass(frozen=True)
+class RecordRunTodo(CloseOrderTodo):
+    """The declared run selects source review or installed application evidence."""
+    works: str
+    artifact: str
+
+    def closed(self, current: Todo) -> ProblemOrder:
+        if not Path(self.artifact).is_file():
+            raise TodoError("Retain the requested run artifact before closing.")
+        order = current.order.checked()
+        return order.run.complete(order, self.works, self.artifact)
 
 
 @dataclass(frozen=True)
@@ -6766,8 +6903,8 @@ class AssignedBoundaryRead(BoundaryRead):
 
     def boundaries(self, rule: StorageRule, owner: Thread, todo: Todo,
                    generation: GoalId) -> frozenset[Path]:
-        return rule.edit_boundaries(owner, todo.id, todo.repo,
-                                    todo.order.source_repositories(), generation, self.reads)
+        return todo.order.checked().scope.edit_boundaries(
+            rule, owner, todo, generation, self.reads)
 
 
 class ObservedBoundaryRead(AssignedBoundaryRead):

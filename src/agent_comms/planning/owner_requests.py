@@ -33,6 +33,9 @@ class RequestValue(SubclassUnion, affix=""):
 
 class RequestLink(RequestValue, declared_name=None):
     @abstractmethod
+    def existing_ids(self) -> tuple[OwnerRequestId, ...]: ...
+
+    @abstractmethod
     def require(self) -> OwnerRequestId: ...
 
 
@@ -49,11 +52,23 @@ class RequestSelection(RequestValue, declared_name=None):
             for request in self.select(store, registry.require(name).acting_identity)
         )
 
-    def for_order(self, store: TodoStore, actor: ThreadIncarnation) -> OwnerRequestId:
-        selected = self.select(store, actor)
+    def for_order(
+        self, store: TodoStore, actor: ThreadIncarnation,
+        existing: tuple[RequestLink, ...] = (),
+    ) -> OwnerRequestId:
+        selected = self.select_for_order(store, actor, existing)
         if len(selected) != 1:
-            raise RelationViolationError("An order needs exactly one open owner request.")
+            raise RelationViolationError(
+                "An order needs exactly one open owner request; "
+                "pass --request explicitly to join problems from different requests.")
         return selected[0].id
+
+    def select_for_order(
+        self, store: TodoStore, actor: ThreadIncarnation,
+        existing: tuple[RequestLink, ...],
+    ) -> tuple[OwnerRequest, ...]:
+        """An explicit selection may change the request of an existing order."""
+        return self.select(store, actor)
 
     @abstractmethod
     def select(
@@ -73,6 +88,9 @@ class OwnerRequestId(SingleFieldValue, RequestLink, RequestSelection):
 
     def require(self) -> Self:
         return self
+
+    def existing_ids(self) -> tuple[OwnerRequestId, ...]:
+        return (self,)
 
     def for_message(
         self,
@@ -94,6 +112,9 @@ class OwnerRequestId(SingleFieldValue, RequestLink, RequestSelection):
 
 @dataclass(frozen=True)
 class NoRequestLink(NullMember, RequestLink):
+    def existing_ids(self) -> tuple[OwnerRequestId, ...]:
+        return ()
+
     def require(self) -> OwnerRequestId:
         raise RelationViolationError("An unordered problem has no owner request.")
 
@@ -106,6 +127,21 @@ class NewestOpenRequest(NullMember, RequestSelection):
         actor: ThreadIncarnation,
     ) -> tuple[OwnerRequest, ...]:
         return store.open_requests(actor, limit=1)
+
+    def select_for_order(
+        self, store: TodoStore, actor: ThreadIncarnation,
+        existing: tuple[RequestLink, ...],
+    ) -> tuple[OwnerRequest, ...]:
+        """Only a new problem defaults to the newest open request."""
+        identities = tuple(dict.fromkeys(
+            identity for link in existing for identity in link.existing_ids()))
+        if not identities:
+            return self.select(store, actor)
+        return tuple(
+            request
+            for identity in identities
+            for request in identity.select(store, actor)
+        )
 
 
 class RequestState(DeclaredFamily, affix="RequestState"):

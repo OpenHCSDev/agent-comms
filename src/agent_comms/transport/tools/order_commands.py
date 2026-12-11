@@ -25,7 +25,7 @@ from agent_comms.planning.orders import (
     CorrectCheckTodo,
     CorrectRunTodo,
     DeliverTodo,
-    InstallTodo,
+    RecordRunTodo,
     MeasuredReview,
     OrderCompletion,
     OrderProgress,
@@ -302,17 +302,17 @@ class CommsOrderServeTool(WorkArea, CommsTodoTool):
 
 @dataclass(frozen=True, kw_only=True)
 class CommsProblemCloseTool(WorkArea, CommsTodoTool):
-    label = "Close installed problem"
+    label = "Close verified problem"
     description = (
-        "Record installed application evidence and close only a problem with no open order."
+        "Record the declared run evidence and close its problem, preserving review and installation distinctions."
     )
     works: Annotated[
-        str, *tool_field("What worked in the app, quoting the order's application run")
+        str, *tool_field("What worked, quoting the order's requested run or source review")
     ]
     artifact: Annotated[str, *tool_field("Existing verification artifact file")]
 
     def operation_for(self, todo: Todo, actor: ThreadIncarnation, comms: TeamComms) -> TodoOperation:
-        return InstallTodo(todo.revision, actor, self.works, self.artifact)
+        return RecordRunTodo(todo.revision, actor, self.works, self.artifact)
 
     def result(self, changed: Todo) -> ProblemClosed:
         return ProblemClosed(changed)
