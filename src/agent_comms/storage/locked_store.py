@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -1015,6 +1016,33 @@ class OpenSQLiteReadConnection(SQLiteReadConnection):
             self.retire()
             raise RelationViolationError(f"SQLite file replaced while opening {source.path}")
 
+    def observe[Answer](
+        self, source: SQLiteReader, contention: StoreContention,
+        read: Callable[[sqlite3.Connection], Answer],
+    ) -> Answer:
+        """Recover a hot rollback journal at its owner before repeating a read.
+
+        Normal handles stay mode=ro and query_only. Recovery may restore committed
+        pages, but the observation never gains a writable SQL connection.
+        """
+        try:
+            return read(self.db)
+        except sqlite3.OperationalError as error:
+            if error.sqlite_errorcode != sqlite3.SQLITE_READONLY_ROLLBACK:
+                raise
+            if self.db.in_transaction:
+                self.db.execute("ROLLBACK")
+            with closing(source.recovering_snapshot(source.path, contention)):
+                pass
+            if FileRevision.capture(source.path).file_identity() != self.identity:
+                raise RelationViolationError(
+                    f"SQLite file replaced during recovery: {source.path}"
+                ) from error
+            logging.getLogger(__name__).warning(
+                "Recovered SQLite rollback journal: %s", source.path
+            )
+            return read(self.db)
+
     def borrowed(self) -> tuple[sqlite3.Connection, ...]:
         return (self.db,) if self.pid == os.getpid() and self.db.in_transaction else ()
 
@@ -1147,10 +1175,12 @@ class SQLiteStorage(RootFile, SqliteStore):
             raise
 
     @classmethod
-    def recovering_snapshot(cls, path: Path) -> sqlite3.Connection:
+    def recovering_snapshot(
+        cls, path: Path, contention: StoreContention = DEFAULT_STORE_CONTENTION,
+    ) -> sqlite3.Connection:
         """Acquire evidence after SQLite is allowed to recover an existing hot journal."""
         uri = path.resolve().as_uri() + "?mode=rw"
-        return cls._acquire_snapshot(cls._configure_reader(cls.writer(uri, uri=True)))
+        return cls._acquire_snapshot(cls._configure_reader(cls.writer(uri, contention, uri=True)))
 
     @classmethod
     def files(cls, path: Path) -> tuple[Path, ...]:
@@ -1262,7 +1292,10 @@ class SQLiteReader(SQLiteStorage):
         with CoordinationReadUnavailable.checking():
             held = self.idle_handles.take(self, revision, DEFAULT_STORE_CONTENTION)
             try:
-                version, = held.db.execute("PRAGMA data_version").fetchone()
+                version, = held.observe(
+                    self, DEFAULT_STORE_CONTENTION,
+                    lambda db: db.execute("PRAGMA data_version").fetchone(),
+                )
             finally:
                 self.idle_handles.give(held)
         # The version is observed before the read, so a commit between them only makes the
@@ -1288,7 +1321,7 @@ class SQLiteReader(SQLiteStorage):
                 db = held.db
                 try:
                     held.configure(contention)
-                    self.begin_snapshot(db)
+                    held.observe(self, contention, self.begin_snapshot)
                     yield db
                 finally:
                     if db.in_transaction:
