@@ -26,6 +26,12 @@ class SelectedTriageSegment(InstructionSegment):
 
 
 @dataclass(frozen=True, kw_only=True)
+class BroadcastReplySegment(InstructionSegment):
+    def values(self) -> dict[str, object]:
+        return {}
+
+
+@dataclass(frozen=True, kw_only=True)
 class SelectedWorkSegment(InstructionSegment):
     participant: SelectedParticipant
     action_instructions: tuple[InstructionFile, ...]
