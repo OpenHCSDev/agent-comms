@@ -27,3 +27,8 @@ class RelationshipSource(SentHistorySource[RegistrySnapshot]):
     def thread_views(
         self, visibility: RosterVisibility,
     ) -> tuple[ThreadView, ...]: ...
+
+    @abstractmethod
+    def thread_views_from(
+        self, snapshot: RegistrySnapshot, visibility: RosterVisibility,
+    ) -> tuple[ThreadView, ...]: ...

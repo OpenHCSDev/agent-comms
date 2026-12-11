@@ -491,6 +491,12 @@ class HistoryViews(HistoryReadSource, BusViews):
         self, visibility: RosterVisibility = DEFAULT_ROSTER,
     ) -> tuple[ThreadView, ...]:
         snapshot = self.registry.snapshot()
+        return self.thread_views_from(snapshot, visibility)
+
+    def thread_views_from(
+        self, snapshot: RegistrySnapshot, visibility: RosterVisibility = DEFAULT_ROSTER,
+    ) -> tuple[ThreadView, ...]:
+        """Project the supplied registry, without reading a newer one."""
         return ThreadView.roster(snapshot, self.agents, self.goals, visibility)
 
     def retired_views(self, threads: Iterable[ThreadIncarnation], channels: Iterable[str]) -> RetiredViews:
