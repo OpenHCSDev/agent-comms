@@ -277,9 +277,20 @@ class PageInfo(ForgeAnswer):
         return ((self.end_cursor,),) if self.has_next_page else ()
 
 
-class Connection[Node](ForgeAnswer):
+class ConnectionNodes[Node](ForgeAnswer):
+    """The shared node declaration, independent of pagination metadata."""
+
     nodes: tuple[Node, ...]
+
+
+class Connection[Node](ConnectionNodes[Node]):
     page_info: PageInfo | None = None
+
+
+class PaginatedConnection[Node](ConnectionNodes[Node]):
+    """A repository page must carry its pagination metadata."""
+
+    page_info: PageInfo
 
 
 class ForgePullRequest(ForgeAnswer):
@@ -315,23 +326,23 @@ class ForgeRepository[Node](ForgeAnswer, ABC):
 
     @property
     @abstractmethod
-    def connection(self) -> Connection[Node]:
+    def connection(self) -> PaginatedConnection[Node]:
         """The connection decoded from this repository's response field."""
 
 
 class PullsRepository(ForgeRepository[ForgePullRequest]):
-    pull_requests: Connection[ForgePullRequest]
+    pull_requests: PaginatedConnection[ForgePullRequest]
 
     @property
-    def connection(self) -> Connection[ForgePullRequest]:
+    def connection(self) -> PaginatedConnection[ForgePullRequest]:
         return self.pull_requests
 
 
 class IssuesRepository(ForgeRepository[ForgeIssue]):
-    issues: Connection[ForgeIssue]
+    issues: PaginatedConnection[ForgeIssue]
 
     @property
-    def connection(self) -> Connection[ForgeIssue]:
+    def connection(self) -> PaginatedConnection[ForgeIssue]:
         return self.issues
 
 
