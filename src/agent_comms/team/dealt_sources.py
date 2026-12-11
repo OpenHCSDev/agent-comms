@@ -43,8 +43,8 @@ class DealtSourceSelection(ConfigurationRecord):
     custom_sources: Annotated[
         tuple[str, ...],
         Description(
-            "Additional user rule/document files or directories dealt in order "
-            "(directories expand sorted .md/.txt files)"
+            "Additional files or directories containing rules or documents, added after enabled bundled sources. "
+            "Paths are dealt in order; directories expand sorted .md/.txt files."
         ),
     ] = ()
 
