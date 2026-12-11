@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 CALL = (
-    "        return compact(preparation, requestModel, apiKey, headers, customInstructions, signal, "
+    "        return compact(preparation, request.model, request.apiKey, request.headers, customInstructions, signal, "
 )
 BRIEF = (
     "        customInstructions = [process.env.PI_TASK, customInstructions]"

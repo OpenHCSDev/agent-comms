@@ -36,13 +36,13 @@ WORK_IN_PROGRESS_PATTERN = (
 UNCOMMITTED_MARKER = WORK_IN_PROGRESS_MARKERS[1]
 
 RETURN_ANCHOR = (
-    "        return compact(preparation, requestModel, apiKey, headers, customInstructions, signal, "
-    "this.thinkingLevel, this.agent.streamFunction, env, this.settingsManager.getRetrySettings(), "
+    "        return compact(preparation, request.model, request.apiKey, request.headers, customInstructions, signal, "
+    "request.thinkingLevel, this.agent.streamFunction, request.env, this.settingsManager.getRetrySettings(), "
     'this._summarizationRetryCallbacks({ source: "compaction", reason }), undefined);'
 )
 RETURN_CARRIED = (
-    "        const result = await compact(preparation, requestModel, apiKey, headers, customInstructions, "
-    "signal, this.thinkingLevel, this.agent.streamFunction, env, this.settingsManager.getRetrySettings(), "
+    "        const result = await compact(preparation, request.model, request.apiKey, request.headers, customInstructions, "
+    "signal, request.thinkingLevel, this.agent.streamFunction, request.env, this.settingsManager.getRetrySettings(), "
     'this._summarizationRetryCallbacks({ source: "compaction", reason }), undefined);\n'
     "        result.summary = [await workInProgressLines(preparation, this._cwd), result.summary]"
     '.filter(Boolean).join("\\n\\n");\n'

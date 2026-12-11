@@ -7,39 +7,12 @@ This patch only shares bounded summary generation and preserves input/recovery
 lifetime across manual, threshold and overflow compaction.
 """
 
+import hashlib
 import sys
 from pathlib import Path
 
 
-SUMMARY_JS_STOCK = """export async function generateSummaryWithUsage(currentMessages, model, reserveTokens, apiKey, headers, signal, customInstructions, previousSummary, thinkingLevel, streamFn, env, retry, callbacks, sessionId) {
-    const maxTokens = Math.min(Math.floor(0.8 * reserveTokens), model.maxTokens > 0 ? model.maxTokens : Number.POSITIVE_INFINITY);
-    // Use update prompt if we have a previous summary, otherwise initial prompt
-    let basePrompt = previousSummary ? UPDATE_SUMMARIZATION_PROMPT : SUMMARIZATION_PROMPT;
-    if (customInstructions) {
-        basePrompt = `${basePrompt}\\n\\nAdditional focus: ${customInstructions}`;
-    }
-    // Serialize conversation to text so model doesn't try to continue it
-    // Convert to LLM messages first (handles custom types like bashExecution, custom, etc.)
-    const llmMessages = convertToLlm(currentMessages);
-    const conversationText = serializeConversation(llmMessages);
-    // Build the prompt with conversation wrapped in tags
-    let promptText = `<conversation>\\n${conversationText}\\n</conversation>\\n\\n`;
-    if (previousSummary) {
-        promptText += `<previous-summary>\\n${previousSummary}\\n</previous-summary>\\n\\n`;
-    }
-    promptText += basePrompt;
-    const completionOptions = createSummarizationOptions(model, maxTokens, apiKey, headers, env, signal, thinkingLevel, sessionId);
-    const response = await completeSummarization(model, buildSummarizationContext(promptText), completionOptions, streamFn, retry, callbacks);
-    const failure = getSummarizationFailure(response, "Summarization");
-    if (failure) {
-        throw new Error(failure);
-    }
-    if (response.content.some((block) => block.type === "toolCall")) {
-        throw new Error("Summarization attempted to call a tool");
-    }
-    const textContent = contentText(response.content);
-    return { text: textContent, usage: response.usage };
-}"""
+SUMMARY_DECLARATION_SHA = "9cad0e1af7998d1968e758a1af774a83934a71006b8c5f413d984844530aadbf"
 SUMMARY_JS_OWNED = """function buildSummaryPrompt(conversationText, basePrompt, previousSummary) {
     let promptText = `<conversation>\\n${conversationText}\\n</conversation>\\n\\n`;
     if (previousSummary) {
@@ -50,7 +23,7 @@ SUMMARY_JS_OWNED = """function buildSummaryPrompt(conversationText, basePrompt, 
 async function generateBoundedSummary(conversationText, model, settings, apiKey, headers, signal, customInstructions, previousSummary, thinkingLevel, streamFn, env, retry, callbacks, sessionId, initialPrompt, updatePrompt, label, outputFraction) {
     const maxTokens = Math.min(Math.floor(outputFraction * settings.reserveTokens), model.maxTokens > 0 ? model.maxTokens : Number.POSITIVE_INFINITY);
     const inputTokenLimit = model.contextWindow - settings.reserveTokens;
-    let remaining = conversationText;
+    let offset = 0;
     let summary = previousSummary;
     let usage;
     do {
@@ -63,10 +36,10 @@ async function generateBoundedSummary(conversationText, model, settings, apiKey,
         if (availableChars < 1) {
             throw new Error(`${label} cannot fit its instructions and previous summary within the retained-context payload budget`);
         }
-        const conversationChunk = remaining.slice(0, availableChars);
-        remaining = remaining.slice(conversationChunk.length);
+        const conversationChunk = conversationText.slice(offset, offset + availableChars);
+        offset += conversationChunk.length;
         const promptText = buildSummaryPrompt(conversationChunk, basePrompt, summary);
-        const completionOptions = createSummarizationOptions(model, maxTokens, apiKey, headers, env, signal, thinkingLevel, sessionId);
+        const completionOptions = { ...createSummarizationOptions(model, apiKey, headers, env, signal, thinkingLevel, sessionId), maxTokens };
         const response = await completeSummarization(model, buildSummarizationContext(promptText), completionOptions, streamFn, retry, callbacks);
         signal?.throwIfAborted();
         if (response.stopReason === "aborted")
@@ -80,38 +53,21 @@ async function generateBoundedSummary(conversationText, model, settings, apiKey,
         }
         summary = contentText(response.content);
         usage = usage ? combineUsage(usage, response.usage) : response.usage;
-    } while (remaining.length > 0);
+    } while (offset < conversationText.length);
     return { text: summary, usage };
 }
-export async function generateSummaryWithUsage(currentMessages, model, reserveTokens, apiKey, headers, signal, customInstructions, previousSummary, thinkingLevel, streamFn, env, retry, callbacks, sessionId) {
-    const settings = { ...DEFAULT_COMPACTION_SETTINGS, reserveTokens };
+export async function generateSummaryWithUsage(currentMessages, model, reserveTokens = DEFAULT_COMPACTION_SETTINGS.reserveTokens, apiKey, headers, signal, customInstructions, previousSummary, thinkingLevel, streamFn, env, retry, callbacks, sessionId) {
+    const settings = { reserveTokens };
     const conversationText = serializeConversation(convertToLlm(currentMessages));
     return generateBoundedSummary(conversationText, model, settings, apiKey, headers, signal, customInstructions, previousSummary, thinkingLevel, streamFn, env, retry, callbacks, sessionId, SUMMARIZATION_PROMPT, UPDATE_SUMMARIZATION_PROMPT, "Summarization", 0.8);
 }"""
 
-TURN_PREFIX_JS_STOCK = """async function generateTurnPrefixSummary(messages, model, reserveTokens, apiKey, headers, env, signal, thinkingLevel, streamFn, retry, callbacks, sessionId) {
-    const maxTokens = Math.min(Math.floor(0.5 * reserveTokens), model.maxTokens > 0 ? model.maxTokens : Number.POSITIVE_INFINITY); // Smaller budget for turn prefix
-    const llmMessages = convertToLlm(messages);
-    const conversationText = serializeConversation(llmMessages);
-    const promptText = `<conversation>\\n${conversationText}\\n</conversation>\\n\\n${TURN_PREFIX_SUMMARIZATION_PROMPT}`;
-    const response = await completeSummarization(model, buildSummarizationContext(promptText), createSummarizationOptions(model, maxTokens, apiKey, headers, env, signal, thinkingLevel, sessionId), streamFn, retry, callbacks);
-    const failure = getSummarizationFailure(response, "Turn prefix summarization");
-    if (failure) {
-        throw new Error(failure);
-    }
-    if (response.content.some((block) => block.type === "toolCall")) {
-        throw new Error("Turn prefix summarization attempted to call a tool");
-    }
-    return {
-        text: contentText(response.content),
-        usage: response.usage,
-    };
-}"""
-TURN_PREFIX_JS_OWNED = """const UPDATE_TURN_PREFIX_SUMMARIZATION_PROMPT = `The messages above are the next part of a split turn prefix. Update the existing prefix summary in <previous-summary> so the retained suffix still has the original request, early progress, and necessary context. Keep the same Original Request, Early Progress, and Context for Suffix format.`;
-async function generateTurnPrefixSummary(messages, model, reserveTokens, apiKey, headers, env, signal, thinkingLevel, streamFn, retry, callbacks, sessionId) {
-    const settings = { ...DEFAULT_COMPACTION_SETTINGS, reserveTokens };
+TURN_PREFIX_DECLARATION_SHA = "6f3801c8c81a6d1ed616d4a8f4e3cc293370cda2338397bb2a35d9f889e3d938"
+TURN_PREFIX_JS_OWNED = """const UPDATE_TURN_PREFIX_SUMMARIZATION_PROMPT = `The messages above are the next part of a split turn prefix. Update the existing prefix summary in <previous-summary> so the retained suffix still has the original request, progress so far, and context needed to continue. Keep the same Original Request, Progress So Far, and Context Needed to Continue format.`;
+async function generateTurnPrefixSummary(messages, model, reserveTokens, apiKey, headers, env, signal, thinkingLevel, streamFn, retry, callbacks, sessionId, customInstructions) {
+    const settings = { reserveTokens };
     const conversationText = serializeConversation(convertToLlm(messages));
-    return generateBoundedSummary(conversationText, model, settings, apiKey, headers, signal, undefined, undefined, thinkingLevel, streamFn, env, retry, callbacks, sessionId, TURN_PREFIX_SUMMARIZATION_PROMPT, UPDATE_TURN_PREFIX_SUMMARIZATION_PROMPT, "Turn prefix summarization", 0.5);
+    return generateBoundedSummary(conversationText, model, settings, apiKey, headers, signal, customInstructions, undefined, thinkingLevel, streamFn, env, retry, callbacks, sessionId, TURN_PREFIX_SUMMARIZATION_PROMPT, UPDATE_TURN_PREFIX_SUMMARIZATION_PROMPT, "Turn prefix summarization", 0.5);
 }"""
 
 SUCCESSFUL_OVERFLOW_STOCK = """            // Case 2: the response completed successfully. Compact, but do not retry because
@@ -127,54 +83,32 @@ SUCCESSFUL_OVERFLOW_OWNED = """            // A completed response is retained c
             }"""
 
 
-POST_RUN_OVERFLOW_STOCK = '''        const msg = this._lastAssistantMessage;
-        this._lastAssistantMessage = undefined;
-        if (!msg) {
-            return false;
-        }'''
+POST_RUN_OVERFLOW_STOCK = '''        if (!message)
+            return this.agent.hasQueuedMessages();'''
 POST_RUN_OVERFLOW_OWNED = POST_RUN_OVERFLOW_STOCK + '''
-        const overflow = msg.stopReason === "error" &&
-            isContextOverflow(msg, this.model?.contextWindow ?? 0);'''
-TRACKED_COMPACTION_STOCK = '''            const overflow = msg.stopReason === "error" &&
-                isContextOverflow(msg, this.model?.contextWindow ?? 0);
-            if (msg.stopReason !== "stop" && !overflow) return false;
-            if (await this._checkCompaction(msg)) return true;'''
-TRACKED_COMPACTION_OWNED = '''            if (msg.stopReason !== "stop" && !overflow) return false;
-            if (overflow && await this._checkCompaction(msg)) return true;'''
-UNTRACKED_COMPACTION_STOCK = '''        if (await this._checkCompaction(msg)) {
-            return true;
+        const overflow = message.stopReason === "error" &&
+            isContextOverflow(message, this.model?.contextWindow ?? 0);'''
+TRACKED_COMPACTION_STOCK = '''            const overflow = message.stopReason === "error" &&
+                isContextOverflow(message, this.model?.contextWindow ?? 0);
+            if (message.stopReason !== "stop" && !overflow) return false;
+            if (await this._checkCompaction(message)) return !this._agentRunAbortRequested;'''
+TRACKED_COMPACTION_OWNED = '''            if (message.stopReason !== "stop" && !overflow) return false;
+            if (overflow && await this._checkCompaction(message)) return !this._agentRunAbortRequested;'''
+UNTRACKED_COMPACTION_STOCK = '''        if (await this._checkCompaction(message)) {
+            return !this._agentRunAbortRequested;
         }'''
-UNTRACKED_COMPACTION_OWNED = '''        if (overflow && await this._checkCompaction(msg)) {
-            return true;
+UNTRACKED_COMPACTION_OWNED = '''        const recoverableLength = isRecoverableLength(message, this._modelForMessage(message)?.maxTokens ?? 0);
+        if ((overflow || recoverableLength) && await this._checkCompaction(message)) {
+            return !this._agentRunAbortRequested;
         }'''
-COMPACTION_FAILURE_STOCK = '''            return false;
-        }
-        finally {
-            this._autoCompactionAbortController = undefined;'''
-COMPACTION_FAILURE_OWNED = '''            throw error;
-        }
-        finally {
-            this._autoCompactionAbortController = undefined;'''
 
 
 # An extension cancellation is a completed policy decision: the extension owns
 # the effective context and the prompt continues without raw-history compaction.
 # A user/provider abort below remains an error because no policy replaced it.
 EXTENSION_CANCEL_STOCK = '''                if (extensionResult?.cancel) {
-                    this._emit({
-                        type: "compaction_end",
-                        reason,
-                        result: undefined,
-                        aborted: true,
-                        willRetry: false,
-                    });
-                    await this._emitSessionCompactFailed({
-                        reason,
-                        aborted: true,
-                        willRetry: false,
-                        fromExtension: false,
-                    });
-                    return false;
+                    cancelledByExtension = true;
+                    throw new Error("Compaction cancelled");
                 }
 '''
 EXTENSION_CANCEL_OWNED = '''                if (extensionResult?.cancel) {
@@ -189,57 +123,40 @@ EXTENSION_CANCEL_OWNED = '''                if (extensionResult?.cancel) {
                 }
 '''
 
-AUTO_CANCEL_STOCK = '''            if (this._autoCompactionAbortController.signal.aborted) {
-                this._emit({
-                    type: "compaction_end",
-                    reason,
-                    result: undefined,
-                    aborted: true,
-                    willRetry: false,
-                });
-                await this._emitSessionCompactFailed({
-                    reason,
-                    aborted: true,
-                    willRetry: false,
-                    fromExtension,
-                });
-                return false;
-            }
-'''
-AUTO_CANCEL_OWNED = '''            this._autoCompactionAbortController.signal.throwIfAborted();
-'''
-
 AUTO_FAILURE_STOCK = '''        catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "compaction failed";
+            const message = error instanceof Error ? error.message : "compaction failed";
+            const aborted = abortController?.signal.aborted === true || cancelledByExtension;
             if (started) {
-                const formattedErrorMessage = reason === "overflow"
-                    ? `Context overflow recovery failed: ${errorMessage}`
-                    : `Auto-compaction failed: ${errorMessage}`;
+                const errorMessage = aborted
+                    ? undefined
+                    : reason === "overflow"
+                        ? `Context overflow recovery failed: ${message}`
+                        : `Auto-compaction failed: ${message}`;
                 this._emit({
                     type: "compaction_end",
                     reason,
                     result: undefined,
-                    aborted: false,
+                    aborted,
                     willRetry: false,
-                    errorMessage: formattedErrorMessage,
+                    errorMessage,
                 });
                 await this._emitSessionCompactFailed({
                     reason,
-                    errorMessage: formattedErrorMessage,
-                    aborted: false,
+                    errorMessage,
+                    aborted,
                     willRetry: false,
                     fromExtension,
                 });
             }
-            throw error;
+            return false;
         }
 '''
 AUTO_FAILURE_OWNED = '''        catch (error) {
-            const aborted = this._autoCompactionAbortController?.signal.aborted ||
+            const aborted = abortController?.signal.aborted === true ||
                 (error instanceof Error && error.name === "AbortError");
             if (aborted && reason === "overflow") {
                 this._overflowRecoveryAttempted = false;
-                this.reloadContextMessages();
+                this._refreshFinalizedContext();
             }
             const errorMessage = error instanceof Error ? error.message : "compaction failed";
             if (started) {
@@ -288,9 +205,9 @@ PREVIOUS_FILE_HISTORY_STOCK = r"""    // Collect from previous compaction's deta
 PREVIOUS_FILE_HISTORY_OWNED = r""""""
 FILE_OPERATION_PARAMETERS_STOCK = r"""function extractFileOperations(messages, entries, prevCompactionIndex) {"""
 FILE_OPERATION_PARAMETERS_OWNED = r"""function extractFileOperations(messages) {"""
-FILE_OPERATION_CALL_STOCK = r"""extractFileOperations(messagesToSummarize, pathEntries, prevCompactionIndex)"""
+FILE_OPERATION_CALL_STOCK = r"""extractFileOperations(messagesToSummarize, sourceEntries, prevCompactionIndex)"""
 FILE_OPERATION_CALL_OWNED = r"""extractFileOperations(messagesToSummarize)"""
-FILE_OPERATION_SCOPE_STOCK = r"""// Extract file operations from messages and previous compaction"""
+FILE_OPERATION_SCOPE_STOCK = r"""// Extract file operations from edited model-visible messages and the previous compaction."""
 FILE_OPERATION_SCOPE_OWNED = r"""// Record this compaction interval only; the native journal owns earlier history."""
 BRANCH_FILE_HISTORY_STOCK = r"""    // First pass: collect file ops from ALL entries (even if they don't fit in token budget)
     // This ensures we capture cumulative file tracking from nested branch summaries
@@ -366,56 +283,68 @@ SUMMARY_CURRENT_GOALS_STOCK = r"""[Preserve existing goals, add new ones if the 
 SUMMARY_CURRENT_GOALS_OWNED = r"""[Current goals only; omit completed unrelated goals]"""
 SPLIT_SUMMARY_REDUCTION_STOCK = r"""        if (messagesToSummarize.length > 0) {"""
 SPLIT_SUMMARY_REDUCTION_OWNED = r"""        if (messagesToSummarize.length > 0 || previousSummary) {"""
-OVERSIZED_TURN_CUT_STOCK = r"""            // Find the closest valid cut point at or after this entry
-            for (let c = 0; c < cutPoints.length; c++) {
-                if (cutPoints[c] >= i) {
-                    cutIndex = cutPoints[c];
-                    break;
-                }
-            }"""
-OVERSIZED_TURN_CUT_OWNED = r"""            // A turn-start message larger than the retained budget cannot be
-            // kept whole. Cut at its next valid member so prefix summarization
-            // owns the oversized part instead of reporting that no work exists.
+OVERSIZED_TURN_CUT_STOCK = r"""            cutIndex = cutPoints.find((candidate) => candidate >= i) ?? cutPoints[cutPoints.length - 1];"""
+OVERSIZED_TURN_CUT_OWNED = r"""            // Summarize an oversized turn start rather than retaining it whole.
             const minimumCut = isTurnStartEntry(entry) && messageTokens >= keepRecentTokens ? i + 1 : i;
-            for (let c = 0; c < cutPoints.length; c++) {
-                if (cutPoints[c] >= minimumCut) {
-                    cutIndex = cutPoints[c];
-                    break;
-                }
-            }"""
+            cutIndex = cutPoints.find((candidate) => candidate >= minimumCut) ?? cutPoints[cutPoints.length - 1];"""
+PROJECTED_TURN_CUT_OWNED = r"""            // The edited projection owns both the size and the turn boundary.
+            const minimumCut = isProjectedTurnStart(entries[i]) && messageTokens >= keepRecentTokens ? i + 1 : i;
+            cutIndex = cutPoints.find((candidate) => candidate >= minimumCut) ?? cutPoints[cutPoints.length - 1];"""
 
 
 def replace_once(path: Path, old: str, new: str) -> None:
     source = path.read_text()
     if source.count(old) != 1:
-        raise SystemExit(f"Native compaction owner changed in {path}; expected one anchor")
+        raise SystemExit(f"Native compaction owner changed in {path}; expected one anchor: {old!r}")
     path.write_text(source.replace(old, new, 1))
+
+
+def replace_declaration(path: Path, start: str, following: str, digest: str, replacement: str) -> None:
+    """Require the exact pinned declaration without copying its upstream body."""
+    source = path.read_text()
+    if source.count(start) != 1 or source.count(following) != 1:
+        raise SystemExit(f"Native compaction declaration boundary changed: {start}")
+    begin = source.index(start)
+    end = source.index(following, begin)
+    if hashlib.sha256(source[begin:end].encode()).hexdigest() != digest:
+        raise SystemExit(f"Native compaction declaration changed: {start}")
+    path.write_text(source[:begin] + replacement + "\n" + source[end:])
 
 
 def main(package: Path) -> None:
     compaction = package / "dist/core/compaction/compaction.js"
     session = package / "dist/core/agent-session.js"
 
-    replace_once(compaction, SUMMARY_JS_STOCK, SUMMARY_JS_OWNED)
-    replace_once(compaction, TURN_PREFIX_JS_STOCK, TURN_PREFIX_JS_OWNED)
-    # A split can discard only a turn prefix. Give its prior summary to the
-    # same bounded reducer rather than carrying old inventories verbatim.
-    replace_once(compaction, 'let historyText = "No prior history.";',
-                 'let historyText = previousSummary ?? "No prior history.";')
+    replace_declaration(compaction, 'export async function generateSummaryWithUsage(',
+                        'function isProjectedTurnStart(', SUMMARY_DECLARATION_SHA, SUMMARY_JS_OWNED)
+    replace_declaration(compaction, 'async function generateTurnPrefixSummary(',
+                        '//# sourceMappingURL=compaction.js.map', TURN_PREFIX_DECLARATION_SHA, TURN_PREFIX_JS_OWNED)
+    # Carry the resolved per-model reservation into both bounded reducers.
+    replace_once(compaction, 'tokensBefore, previousSummary, fileOps, } = preparation;',
+                 'tokensBefore, previousSummary, fileOps, settings, } = preparation;')
+    source = compaction.read_text()
+    summary_call = 'generateSummaryWithUsage(messagesToSummarize, model, undefined,'
+    if source.count(summary_call) != 2:
+        raise SystemExit('Native compaction summary call closure changed')
+    compaction.write_text(source.replace(summary_call,
+        'generateSummaryWithUsage(messagesToSummarize, model, settings.reserveTokens,'))
+    replace_once(compaction, 'generateTurnPrefixSummary(turnPrefixMessages, model, apiKey,',
+                 'generateTurnPrefixSummary(turnPrefixMessages, model, settings.reserveTokens, apiKey,')
     replace_once(session, SUCCESSFUL_OVERFLOW_STOCK, SUCCESSFUL_OVERFLOW_OWNED)
     # AgentSession.prompt already checks the threshold before the next input.
     # Post-run work owns recovery/queued continuation, not withholding a final answer.
     replace_once(session, POST_RUN_OVERFLOW_STOCK, POST_RUN_OVERFLOW_OWNED)
     replace_once(session, TRACKED_COMPACTION_STOCK, TRACKED_COMPACTION_OWNED)
     replace_once(session, UNTRACKED_COMPACTION_STOCK, UNTRACKED_COMPACTION_OWNED)
-    replace_once(session, COMPACTION_FAILURE_STOCK, COMPACTION_FAILURE_OWNED)
     replace_once(session, EXTENSION_CANCEL_STOCK, EXTENSION_CANCEL_OWNED)
-    replace_once(session, AUTO_CANCEL_STOCK, AUTO_CANCEL_OWNED)
+    replace_once(session, '        let abortController;\n        let started = false;\n        let fromExtension = false;\n        let cancelledByExtension = false;\n',
+                 '        let abortController;\n        let started = false;\n        let fromExtension = false;\n')
     replace_once(session, AUTO_FAILURE_STOCK, AUTO_FAILURE_OWNED)
     branch = package / "dist/core/compaction/branch-summarization.js"
     utils = package / "dist/core/compaction/utils.js"
     utils_types = package / "dist/core/compaction/utils.d.ts"
     replace_once(compaction, PREVIOUS_FILE_HISTORY_STOCK, PREVIOUS_FILE_HISTORY_OWNED)
+    replace_once(compaction, '    const sourceEntries = projectedEntries.map((entry) => entry.sourceEntry);\n', '')
     replace_once(compaction, FILE_OPERATION_PARAMETERS_STOCK, FILE_OPERATION_PARAMETERS_OWNED)
     replace_once(compaction, FILE_OPERATION_CALL_STOCK, FILE_OPERATION_CALL_OWNED)
     replace_once(compaction, FILE_OPERATION_SCOPE_STOCK, FILE_OPERATION_SCOPE_OWNED)
@@ -433,7 +362,11 @@ def main(package: Path) -> None:
     replace_once(compaction, SUMMARY_ACTIVE_WORK_STOCK, SUMMARY_ACTIVE_WORK_OWNED)
     replace_once(compaction, SUMMARY_CURRENT_GOALS_STOCK, SUMMARY_CURRENT_GOALS_OWNED)
     replace_once(compaction, SPLIT_SUMMARY_REDUCTION_STOCK, SPLIT_SUMMARY_REDUCTION_OWNED)
-    replace_once(compaction, OVERSIZED_TURN_CUT_STOCK, OVERSIZED_TURN_CUT_OWNED)
+    source = compaction.read_text()
+    if source.count(OVERSIZED_TURN_CUT_STOCK) != 2:
+        raise SystemExit('Native compaction raw/projected cut closure changed')
+    source = source.replace(OVERSIZED_TURN_CUT_STOCK, OVERSIZED_TURN_CUT_OWNED, 1)
+    compaction.write_text(source.replace(OVERSIZED_TURN_CUT_STOCK, PROJECTED_TURN_CUT_OWNED, 1))
 
 
 
