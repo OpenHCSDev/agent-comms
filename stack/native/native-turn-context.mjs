@@ -186,20 +186,43 @@ export class SystemLayerSegment extends ContextSegment {
     static fromResource(path, raw, representation) {
         return new this([{kind:'resource',path,sha256:hash(raw),representation}],'');
     }
+    get utf8Length() {
+        const last=this.sourceSpans.at(-1);
+        return last ? last.offset+last.length : 0;
+    }
     append(content, provenance=this.provenance) {
         if (!content) return;
         this.sourceSpans.push({kind:kind(this.constructor),provenance,
-            offset:Buffer.byteLength(this.value),length:Buffer.byteLength(content),sha256:hash(content)});
+            offset:this.utf8Length,length:Buffer.byteLength(content),sha256:hash(content)});
         this.value+=content;
     }
     extend(segment) {
-        const offset=Buffer.byteLength(this.value);
+        const offset=this.utf8Length;
         this.sourceSpans.push(...segment.sourceSpans.map(span=>({...span,offset:span.offset+offset})));
         this.value+=segment.value;
     }
     replaced(content) {
         // Extension replacements are new wording, not evidence of file inclusion.
         return content===this.value ? this : this.constructor.unattributed(content);
+    }
+    static join(segments, separator) {
+        const joined=this.unattributed('');
+        segments.forEach((segment,index)=>{
+            if (index) joined.append(separator);
+            joined.extend(segment);
+        });
+        return joined;
+    }
+    trimmed() {
+        const value=this.value.trim();
+        const offset=Buffer.byteLength(this.value)-Buffer.byteLength(this.value.trimStart());
+        const bytes=Buffer.from(value), end=offset+bytes.length;
+        const spans=this.sourceSpans.flatMap(span=>{
+            const start=Math.max(offset,span.offset), stop=Math.min(end,span.offset+span.length);
+            return stop>start ? [{...span,offset:start-offset,length:stop-start,
+                sha256:hash(bytes.subarray(start-offset,stop-offset))}] : [];
+        });
+        return new this.constructor(this.provenance,value,spans);
     }
     sourceFile() { return this.provenance.find(source=>source.kind==='file'); }
     projection() {
