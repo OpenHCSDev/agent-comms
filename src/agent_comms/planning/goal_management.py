@@ -50,7 +50,7 @@ from agent_comms.planning.order_goal_actions import (
 from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_events import GoalChange, GoalReadFailed
 from agent_comms.planning.goal_history import GoalHistoryEntry, RecordedGoalHistory
-from agent_comms.planning.goal_ledger import Generation
+from agent_comms.planning.goal_ledger import Generation, GoalGenerationObservation
 from agent_comms.planning.goal_mutation import (
     GoalFork,
     GoalReadyGrantSource,
@@ -172,7 +172,7 @@ class GoalPublicationRead:
         return self.goals.waits.resolve_in(self.wait_connection, goal)
 
     @cached_property
-    def generations(self) -> Mapping[GoalId, Generation]:
+    def generations(self) -> Mapping[GoalId, GoalGenerationObservation]:
         goal_ids = tuple(
             goal.id
             for name in self.names
@@ -180,19 +180,13 @@ class GoalPublicationRead:
             if canonical in self.registry.threads
             for goal in self.registry.threads[canonical].goal
         )
-        return Generation.require_all_in(self.connection, goal_ids) if goal_ids else {}
+        return self.goals.open_goal_store().read_generations(goal_ids) if goal_ids else {}
 
     def change(self, name: str, previous: GoalPublicationSnapshot) -> GoalChange:
         try:
             owner = self.registry.threads[self.registry.canonical_name(name)]
-            current = self.goals._snapshot_in(
-                lambda: self.connection,
-                owner,
-                self.registry,
-                self.wait,
-                self.goals.agents,
-                self.turns,
-                self.generations,
+            current = self.goals._snapshot_from(
+                owner, self.registry, self.wait, self.goals.agents, self.turns, self.generations,
             )
             return GoalChange.observed(current, previous)
         except (OSError, sqlite3.Error, ValueError, RuntimeError, KeyError, DeferredRead) as error:
