@@ -26,8 +26,9 @@ export declare class InactiveNativeTurnRun {
 /** The committed native run owns production, retry policy and attempt lifetime. */
 export declare class NativeTurnRun {
     constructor(agent: Agent, emit: (event: AgentSessionEvent) => void,
-                retryable: (message: AssistantMessage) => boolean, backoffMs?: readonly number[]);
-    finishRetry(success: boolean, finalError?: string): void;
+                retryable: (message: AssistantMessage) => boolean,
+                omitAttempt: (message: AssistantMessage) => void, backoffMs?: readonly number[]);
+    finishRetry(success: boolean, finalError: string | undefined, attempt: number): void;
     readonly ownerTools: import('./turn-context.js').OwnerToolConnection;
     get tracked(): boolean;
     get retrying(): boolean;

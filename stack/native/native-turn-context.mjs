@@ -1,5 +1,6 @@
 /** Observe SDK Context values; never edit, load, queue, or replay model input. */
 import { createHash } from 'node:crypto';
+import { getCurrentSystemMessage, getCurrentTools } from '@earendil-works/pi-ai';
 import { OwnerToolConnection } from '../owner_tool_socket.mjs';
 import { estimateTokens } from './compaction/compaction.js';
 import { sessionEntryToContextMessages } from './session-manager.js';
@@ -329,7 +330,7 @@ export class TurnContext {
             }
         }
         for (const [encoded,matches] of identified) identified.set(encoded,matches.values());
-        const segments=[session._baseSystemPrompt.observed(provenance,context.systemPrompt)];
+        const segments=[session._baseSystemPrompt.observed(provenance,getCurrentSystemMessage(context.messages))];
         const contributions=new Map();
         for (const item of source?.contributors ?? []) {
             const originals=contributions.get(item.input_id) ?? [];
@@ -342,14 +343,13 @@ export class TurnContext {
                 [message],contributions.get(message.inputId) ?? [])};
         });
         segments.push(...NativeMessages.capture(provenance,observations));
-        segments.push(new ToolCatalogSegment(provenance,context.tools));
+        segments.push(new ToolCatalogSegment(provenance,getCurrentTools(context.messages)));
         return new TurnContext(identity,segments,{kind:'reported_tools',version:VERSION,
             names:session.getAllTools().map(tool=>tool.name)});
     }
     static async next(session) {
-        return this.capture(session,{systemPrompt:session.systemPrompt,
-            messages:await session.agent.convertToLlm(session.messages.slice()),
-            tools:session.agent.state.tools});
+        return this.capture(session,{
+            messages:await session.agent.convertToLlm(session.messages.slice())});
     }
     static async project(session, entryIds) {
         // Resolve original identities at the store, not caller-supplied bodies.
@@ -358,9 +358,8 @@ export class TurnContext {
         const store=session.sessionManager.entryStore;
         store.assertCurrent();
         const selected = Array.from(entryIds, id=>store.get(id));
-        const context = {systemPrompt:session.systemPrompt,
-            messages:await session.agent.convertToLlm(selected.flatMap(sessionEntryToContextMessages)),
-            tools:session.agent.state.tools};
+        const context = {
+            messages:await session.agent.convertToLlm(selected.flatMap(sessionEntryToContextMessages))};
         const projected = await this.capture(session, context, undefined, selected);
         store.assertCurrent();
         return projected;
@@ -397,8 +396,8 @@ export class TurnContext {
     render() {
         const provider={messages:[]};
         for(const segment of this.segments) segment.render(provider);
-        // Match SDK Context member order for recorded-input byte comparisons.
-        return {systemPrompt:provider.systemPrompt,messages:provider.messages,tools:provider.tools};
+        // System text and tool declarations already live in these transcript messages.
+        return {messages:provider.messages};
     }
     manifest(requestId) {
         return {counter:'pi.estimateTokens',segments:this.segments.map(segment=>segment.manifest()),
