@@ -21,7 +21,7 @@ SDK_FILE_TOOLS = (
         "edit",
         "access as fsAccess, readFile as fsReadFile",
         "finalContent",
-        "{ diff: diffResult.diff, patch, firstChangedLine: diffResult.firstChangedLine }",
+        "editDiff",
     ),
 )
 

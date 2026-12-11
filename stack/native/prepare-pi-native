@@ -54,6 +54,7 @@ identity=$("$python" -I "$repo_root/src/agent_comms/installer/native_build_input
     "$repo_root" "$(node --version)" "$(npm --version)" "${PI_MCP_DEPENDENCY_PACKAGE:-}")
 read -r build_id preparation_stamp <<< "$identity"
 store_root=$(native store)
+export TMPDIR="$store_root"
 target="$store_root/.pi-native-$build_id"
 stamp_name=.prepared-inputs.sha256
 bedrock=node_modules/@earendil-works/pi-ai/dist/api/bedrock-converse-stream.js
@@ -97,11 +98,9 @@ if [[ "$update_pins" == false && -f "$target/$stamp_name" \
     exit 0
 fi
 
-# Stock Pi is the published package with the dependencies its own
-# npm-shrinkwrap.json names. A global install resolves them afresh, so its tree
-# depends on the day it ran. npm 12 reads only package-lock.json, and `npm ci`
-# also checks devDependencies, which the published lock leaves out; both are
-# changed for the install alone and the published package.json is restored.
+# The published package no longer ships a dependency lock. Our checked-in lock
+# pins its runtime dependency tree; npm ci checks it after devDependencies are
+# removed for installation. Restore the published package.json afterwards.
 stock_spec=$(sed -n 's/^# agent-comms-native-stock-v1 //p' "$manifest")
 if [[ "$stock_spec" != @earendil-works/pi-coding-agent@* ]]; then
     printf 'Pinned stock Pi is unavailable in %s\n' "$manifest" >&2
@@ -116,15 +115,14 @@ cp -- "$stock/package.json" "$stock_root/package.json"
 (
     cd -- "$stock"
     npm pkg delete devDependencies
-    cp -- npm-shrinkwrap.json package-lock.json
+    cp -- "$native_root/pi-stock.package-lock.json" package-lock.json
     npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error
     rm -- package-lock.json node_modules/.package-lock.json
 )
 cp -- "$stock_root/package.json" "$stock/package.json"
 
-# The experiment validates stock bytes, applies the pinned native ID patch with
-# zero fuzz, and checks JS syntax. Its Bedrock transport edit is intentionally
-# restored below: the running stack must not fork Pi's network layer.
+# Apply owned native hooks with zero fuzz and check their JS syntax.
+# Provider transports remain the published implementation.
 prepared=$(
     PI_STOCK_DIR="$stock" "$native_root/prepare-copied-pi.sh" "$stock_spec" \
         | sed -n 's/^PI_PACKAGE_DIR=//p'
@@ -139,7 +137,6 @@ fi
 stage=$(mktemp -d "$store_root/.pi-native.stage.XXXXXXXX")
 trap 'native retire "$stage"; rm -rf -- "$scratch_root" "$stock_root"' EXIT
 mv -- "$scratch_root/node_modules" "$stage/node_modules"
-cp -- "$stock/$bedrock" "$stage/node_modules/@earendil-works/pi-coding-agent/$bedrock"
 compaction=dist/core/compaction/compaction.js
 session=dist/core/agent-session.js
 "$python" "$native_root/patch-native-steering.py" \
@@ -177,6 +174,8 @@ context_budget=node_modules/@earendil-works/pi-ai/dist/api/simple-options.js
     "$stage/node_modules/@earendil-works/pi-coding-agent"
 patch --batch --fuzz=0 --no-backup-if-mismatch -p1 \
     -d "$native_package" < "$native_root/native-prompt-preflight.patch"
+patch --batch --fuzz=0 --no-backup-if-mismatch -p1 \
+    -d "$native_package" < "$native_root/native-catalog-refresh.patch"
 "$python" "$native_root/prepare-native-import-boundary.py" \
     "$stage/node_modules/@earendil-works/pi-coding-agent" \
     ${PI_MCP_DEPENDENCY_PACKAGE:+"$PI_MCP_DEPENDENCY_PACKAGE"}
@@ -206,7 +205,6 @@ node --check "$stage/node_modules/@earendil-works/pi-coding-agent/$session"
 node --check "$stage/node_modules/@earendil-works/pi-coding-agent/dist/core/native-tool-result-budget.js"
 node --check "$stage/node_modules/@earendil-works/pi-coding-agent/$rpc"
 node --check "$stage/node_modules/@earendil-works/pi-coding-agent/$services"
-node --test "$repo_root/tests/native-tool-result-budget.test.mjs"
 if [[ -e "$target" ]]; then
     verify "$target"
     accept

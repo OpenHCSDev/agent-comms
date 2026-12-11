@@ -13,5 +13,12 @@
     "files": ["index.mjs", "README.md"],
     "trees": ["src", "bin"]
   },
+  "build_tools": {
+    "root": "stack/native/build-tools",
+    "install": ["package.json", "package-lock.json"],
+    "files": [],
+    "trees": [],
+    "module": "node_modules/esbuild/lib/main.js"
+  },
   "compaction_instruction": "src/agent_comms/instructions/coordination.md"
 }

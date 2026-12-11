@@ -1,5 +1,6 @@
 /** Observe SDK Context values; never edit, load, queue, or replay model input. */
 import { createHash } from 'node:crypto';
+import { getCurrentSystemMessage, getCurrentTools } from '@earendil-works/pi-ai';
 import { OwnerToolConnection } from '../owner_tool_socket.mjs';
 import { estimateTokens } from './compaction/compaction.js';
 import { sessionEntryToContextMessages } from './session-manager.js';
@@ -186,20 +187,43 @@ export class SystemLayerSegment extends ContextSegment {
     static fromResource(path, raw, representation) {
         return new this([{kind:'resource',path,sha256:hash(raw),representation}],'');
     }
+    get utf8Length() {
+        const last=this.sourceSpans.at(-1);
+        return last ? last.offset+last.length : 0;
+    }
     append(content, provenance=this.provenance) {
         if (!content) return;
         this.sourceSpans.push({kind:kind(this.constructor),provenance,
-            offset:Buffer.byteLength(this.value),length:Buffer.byteLength(content),sha256:hash(content)});
+            offset:this.utf8Length,length:Buffer.byteLength(content),sha256:hash(content)});
         this.value+=content;
     }
     extend(segment) {
-        const offset=Buffer.byteLength(this.value);
+        const offset=this.utf8Length;
         this.sourceSpans.push(...segment.sourceSpans.map(span=>({...span,offset:span.offset+offset})));
         this.value+=segment.value;
     }
     replaced(content) {
         // Extension replacements are new wording, not evidence of file inclusion.
         return content===this.value ? this : this.constructor.unattributed(content);
+    }
+    static join(segments, separator) {
+        const joined=this.unattributed('');
+        segments.forEach((segment,index)=>{
+            if (index) joined.append(separator);
+            joined.extend(segment);
+        });
+        return joined;
+    }
+    trimmed() {
+        const value=this.value.trim();
+        const offset=Buffer.byteLength(this.value)-Buffer.byteLength(this.value.trimStart());
+        const bytes=Buffer.from(value), end=offset+bytes.length;
+        const spans=this.sourceSpans.flatMap(span=>{
+            const start=Math.max(offset,span.offset), stop=Math.min(end,span.offset+span.length);
+            return stop>start ? [{...span,offset:start-offset,length:stop-start,
+                sha256:hash(bytes.subarray(start-offset,stop-offset))}] : [];
+        });
+        return new this.constructor(this.provenance,value,spans);
     }
     sourceFile() { return this.provenance.find(source=>source.kind==='file'); }
     projection() {
@@ -329,7 +353,7 @@ export class TurnContext {
             }
         }
         for (const [encoded,matches] of identified) identified.set(encoded,matches.values());
-        const segments=[session._baseSystemPrompt.observed(provenance,context.systemPrompt)];
+        const segments=[session._baseSystemPrompt.observed(provenance,getCurrentSystemMessage(context.messages))];
         const contributions=new Map();
         for (const item of source?.contributors ?? []) {
             const originals=contributions.get(item.input_id) ?? [];
@@ -342,14 +366,13 @@ export class TurnContext {
                 [message],contributions.get(message.inputId) ?? [])};
         });
         segments.push(...NativeMessages.capture(provenance,observations));
-        segments.push(new ToolCatalogSegment(provenance,context.tools));
+        segments.push(new ToolCatalogSegment(provenance,getCurrentTools(context.messages)));
         return new TurnContext(identity,segments,{kind:'reported_tools',version:VERSION,
             names:session.getAllTools().map(tool=>tool.name)});
     }
     static async next(session) {
-        return this.capture(session,{systemPrompt:session.systemPrompt,
-            messages:await session.agent.convertToLlm(session.messages.slice()),
-            tools:session.agent.state.tools});
+        return this.capture(session,{
+            messages:await session.agent.convertToLlm(session.messages.slice())});
     }
     static async project(session, entryIds) {
         // Resolve original identities at the store, not caller-supplied bodies.
@@ -358,9 +381,8 @@ export class TurnContext {
         const store=session.sessionManager.entryStore;
         store.assertCurrent();
         const selected = Array.from(entryIds, id=>store.get(id));
-        const context = {systemPrompt:session.systemPrompt,
-            messages:await session.agent.convertToLlm(selected.flatMap(sessionEntryToContextMessages)),
-            tools:session.agent.state.tools};
+        const context = {
+            messages:await session.agent.convertToLlm(selected.flatMap(sessionEntryToContextMessages))};
         const projected = await this.capture(session, context, undefined, selected);
         store.assertCurrent();
         return projected;
@@ -397,8 +419,8 @@ export class TurnContext {
     render() {
         const provider={messages:[]};
         for(const segment of this.segments) segment.render(provider);
-        // Match SDK Context member order for recorded-input byte comparisons.
-        return {systemPrompt:provider.systemPrompt,messages:provider.messages,tools:provider.tools};
+        // System text and tool declarations already live in these transcript messages.
+        return {messages:provider.messages};
     }
     manifest(requestId) {
         return {counter:'pi.estimateTokens',segments:this.segments.map(segment=>segment.manifest()),

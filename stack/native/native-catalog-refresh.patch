@@ -1,0 +1,8 @@
+--- a/dist/modes/rpc/rpc-mode.js
++++ b/dist/modes/rpc/rpc-mode.js
+@@ -431,4 +431,5 @@
+             case "get_available_models": {
++                await session.modelRuntime.refresh();
+                 const models = session.modelRuntime.getAvailableSnapshot();
+                 return success(id, "get_available_models", { models });
+             }

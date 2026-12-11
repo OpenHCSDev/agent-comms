@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.14.*"
 
 [manifest]
@@ -65,19 +65,19 @@ requires-dist = [
     { name = "aiohttp", specifier = ">=3.14" },
     { name = "black", marker = "extra == 'dev'", specifier = "==26.5.1" },
     { name = "immutables" },
-    { name = "metaclass-registry", git = "https://github.com/OpenHCSDev/metaclass-registry?rev=main" },
+    { name = "metaclass-registry", git = "https://github.com/OpenHCSDev/metaclass-registry?branch=main" },
     { name = "mypy", marker = "extra == 'dev'", specifier = "==2.3.0" },
-    { name = "nominal-refactor-advisor", git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?rev=main" },
-    { name = "objectstate", git = "https://github.com/OpenHCSDev/objectstate?rev=main" },
+    { name = "nominal-refactor-advisor", git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main" },
+    { name = "objectstate", git = "https://github.com/OpenHCSDev/objectstate?branch=main" },
     { name = "packaging", specifier = ">=24" },
-    { name = "polystore", git = "https://github.com/OpenHCSDev/polystore?rev=main" },
+    { name = "polystore", git = "https://github.com/OpenHCSDev/polystore?branch=main" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "pytest", specifier = ">=7.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=4.0" },
     { name = "pytest-timeout", marker = "extra == 'dev'", specifier = ">=2.3" },
     { name = "pytest-xdist", marker = "extra == 'dev'", specifier = ">=3.6" },
-    { name = "python-introspect", git = "https://github.com/OpenHCSDev/python-introspect?rev=main" },
+    { name = "python-introspect", git = "https://github.com/OpenHCSDev/python-introspect?branch=main" },
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.16.0" },
     { name = "tomli-w", marker = "extra == 'dev'", specifier = "==1.2.0" },
     { name = "uv", marker = "extra == 'dev'", specifier = "==0.13.1" },

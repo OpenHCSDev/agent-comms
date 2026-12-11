@@ -124,7 +124,7 @@ class BackoffNothingProduced extends RefusedNothingProduced {
         // attempt increments exactly once, here.
         const messages = this.owner.agent.state.messages;
         if (messages.at(-1) !== message) throw new Error('Native recovery context changed');
-        this.owner.agent.state.messages = messages.slice(0, -1);
+        this.owner.omitAttempt(message);
         this.owner.state = new RecoveringNothingProduced(this.owner, this.attempt + 1);
         return true;
     }
@@ -148,13 +148,14 @@ export class InactiveNativeTurnRun {
 
 /** Replaces the native tracked-input flag and owns per-request production and recovery. */
 export class NativeTurnRun {
-    constructor(agent, emit, retryable, backoffMs) {
+    constructor(agent, emit, retryable, omitAttempt, backoffMs) {
         this.budget = new RecoveryBudget(backoffMs);
         this.agent = agent;
         this.emit = emit;
         // AgentSession supplies its existing classifier, including context-
         // overflow exclusion. Tracked and untracked runs share that authority.
         this.retryable = retryable;
+        this.omitAttempt = omitAttempt;
         this.inputs = new Map();
         this.state = new NothingProduced(this);
     }

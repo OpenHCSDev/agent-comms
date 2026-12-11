@@ -9,7 +9,7 @@ import { isBuiltin } from 'node:module';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const packageRoot = resolve(process.argv[2]);
-const { build } = await import(pathToFileURL(resolve(packageRoot, 'node_modules/esbuild/lib/main.js')));
+const { build } = await import(pathToFileURL(resolve(process.argv[3])));
 const manifest = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'native-import-manifest.json')));
 if (manifest.version !== 2) throw new Error('Current extension declaration format required');
 for (const declaration of manifest.extensionEntries) {

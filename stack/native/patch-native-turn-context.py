@@ -2,6 +2,7 @@
 """Observe the original committed provider context and expose its read-only base."""
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 
@@ -31,17 +32,16 @@ def extend_input_claim(session, rpc, core):
                  '    _claimNativeInput(inputId, request, contributions=[], ownerTools) {')
     replace_once(session,'        this._nativeInputClaims.set(inputId, digest);',
                  '        this._nativeInputClaims.set(inputId, NativeInputClaim.capture(digest,request,contributions,ownerTools));')
-    replace_once(session,'                expandPromptTemplates, source: options?.source ?? "interactive",\n            });',
-                 '                expandPromptTemplates, source: options?.source ?? "interactive",\n            },options?.contextContributions,options?.ownerTools);')
-    for method,kind in (('steer','steer'),('followUp','follow_up')):
-        replace_once(session,f'    async {method}(text, images, inputId) {{',
-                     f'    async {method}(text, images, inputId, contextContributions, ownerTools) {{')
-        before=f'this._claimNativeInput(inputId, {{ kind: "{kind}", text, images: images ?? null }})'
-        replace_once(session,before,before[:-1]+',contextContributions,ownerTools)')
-        replace_once(rpc,f'await session.{method}(command.message, command.images, command.inputId);',
-                     f'await session.{method}(command.message, command.images, command.inputId, command.contextContributions, command.ownerTools);')
-    replace_once(rpc,'                    inputId: command.inputId,',
-                 '                    inputId: command.inputId,\n                    contextContributions: command.contextContributions,\n                    ownerTools: command.ownerTools,\n                    tools: command.tools,')
+    replace_once(session,'            expandPromptTemplates: options?.expandPromptTemplates ?? true, source: options?.source ?? "interactive",\n        })) {',
+                 '            expandPromptTemplates: options?.expandPromptTemplates ?? true, source: options?.source ?? "interactive",\n        },options?.contextContributions,options?.ownerTools)) {')
+    before='this._claimNativeInput(inputId, { kind: behavior === "steer" ? "steer" : "follow_up", text, images: images ?? null, source })'
+    replace_once(session,before,before[:-1]+',options?.contextContributions,options?.ownerTools)')
+    source=rpc.read_text()
+    before='inputId: command.inputId'
+    if source.count(before)!=3: raise ValueError('Native RPC input options closure changed')
+    rpc.write_text(source.replace(before,before+', contextContributions: command.contextContributions, ownerTools: command.ownerTools'))
+    replace_once(rpc,'                    source: "rpc",',
+                 '                    source: "rpc",\n                    tools: command.tools,')
     allow_tools(session, core)
     replace_once(session,'        for (const record of records) {\n            const { inputId, sessionEntryId } = record;\n',
         '''        const contributors=[];
@@ -57,18 +57,23 @@ def extend_input_claim(session, rpc, core):
     replace_once(session,'return {request_generation:generation, context_digest:digest};',
                  'return {request_generation:generation, context_digest:digest, contributors};')
     types=core/'agent-session.d.ts'
+    source=types.read_text()
+    before='    inputId?: string;\n'
+    if source.count(before)!=3: raise ValueError('Native input declaration closure changed')
+    source=source.replace(before,'')
+    source=source.replace('    /** Separate native attempt identity, not the RPC command id. */\n','')
+    source=source.replace('options?: {\n        source?: InputSource;',
+                          'options?: NativeInputOptions & {\n        source?: InputSource;')
+    types.write_text(source)
     replace_once(types,'export interface PromptOptions {',
-                 'export interface PromptOptions {\n    tools?: readonly string[];\n    ownerTools?: import("./turn-context.js").OwnerToolEndpoint;\n    contextContributions?: readonly import("./turn-context.js").InputContributionCoordinates[];')
-    for method in ('steer','followUp'):
-        replace_once(types,f'{method}(text: string, images?: ImageContent[], inputId?: string): Promise<void>;',
-            f'{method}(text: string, images?: ImageContent[], inputId?: string, contextContributions?: readonly import("./turn-context.js").InputContributionCoordinates[], ownerTools?: import("./turn-context.js").OwnerToolEndpoint): Promise<void>;')
+                 'export interface NativeInputOptions {\n    inputId?: string;\n    ownerTools?: import("./turn-context.js").OwnerToolEndpoint;\n    contextContributions?: readonly import("./turn-context.js").InputContributionCoordinates[];\n}\nexport interface PromptOptions extends NativeInputOptions {\n    tools?: readonly string[];')
     types=core.parent/'modes/rpc/rpc-types.d.ts'
     source=types.read_text()
     before='    inputId?: string;'
     if source.count(before)!=3: raise ValueError('Original prompt/steer/follow-up declaration closure changed')
     types.write_text(source.replace(before,before+'\n    ownerTools?: import("../../core/turn-context.js").OwnerToolEndpoint;\n    contextContributions?: readonly import("../../core/turn-context.js").InputContributionCoordinates[];'))
     replace_once(session, '            return true; // exact replay: never create a second queue or user entry',
-                 '            this._nativeInputClaims.get(inputId).requireOwnerTools(ownerTools);\n            return true; // exact replay: never create a second queue or user entry')
+                 '            this._nativeInputClaims.get(inputId)?.requireOwnerTools(ownerTools);\n            return true; // exact replay: never create a second queue or user entry')
     replace_once(session, '            getSystemPrompt: () => this.systemPrompt,',
                  '            getSystemPrompt: () => this.systemPrompt,\n            getOwnerTools: () => this._nativeRun.ownerTools,')
     runner=core/'extensions/runner.js'
@@ -95,8 +100,6 @@ def flush_an_input_once(session, manager):
         const held = inputId === undefined ? undefined : this.entryStore.trackedInputMetadata(inputId);
         if (held && this.entryStore.durable(held)) return held.id;
 """)
-    replace_once(manager, '        this.entryStore = this.entryStore.storedAt(this.sessionFile);\n        this._pr48LoadedRevision = pr48DiskRevision(this.sessionFile);\n        return entry.id;',
-        '        this.entryStore = this.entryStore.syncedAt(this.sessionFile);\n        this._pr48LoadedRevision = pr48DiskRevision(this.sessionFile);\n        return entry.id;')
     # The digest a request compares is a selector of the entry; reading the whole entry
     # back for it read every input's body from the session file on every request.
     replace_once(session, '            const entry = this.sessionManager.getTrackedInput(inputId);\n            const claimedDigest = this._nativeInputClaims.get(inputId)?.digest ?? entry?.message.inputDigest;',
@@ -108,21 +111,17 @@ def flush_an_input_once(session, manager):
 def allow_tools(session, core):
     """A prompt's allowed tools narrow the child's through the launch's own registry rebuild,
     before any extension sees the run start, and never beyond what the child was launched with."""
-    before = '        this._allowedToolNames = config.allowedToolNames ? new Set(config.allowedToolNames) : undefined;'
-    replace_once(session, before, before + '\n        this._launchToolNames = this._allowedToolNames;')
+    replace_once(session, '    _isAllowedTool(name) {',
+                 '    _isAllowedTool(name) {\n        if (this._inputTools && !this._inputTools(name)) return false;')
     replace_once(session, '    getToolDefinition(name) {', '''    allowTools(names) {
-        const launched = this._launchToolNames;
-        const named = launched ? names.filter(name => launched.has(name)) : names;
-        const allowed = this._allowedToolNames;
-        if (allowed && allowed.size === named.length && named.every(name => allowed.has(name))) return;
-        this._allowedToolNames = new Set(named);
+        this._inputTools = createToolNameMatcher(names);
         this._refreshToolRegistry();
     }
     getToolDefinition(name) {''')
-    before = '            // Emit input event for extension interception (before skill/template expansion)\n'
-    replace_once(session, before, '            AllowedTools.capture(options?.tools).allow(this);\n' + before)
+    before = '        // Emit input event for extension interception (before skill/template expansion)\n'
+    replace_once(session, before, '        AllowedTools.capture(options?.tools).allow(this);\n' + before)
     types = core/'agent-session.d.ts'
-    replace_once(types, '    private _allowedToolNames?;', '    private _allowedToolNames?;\n    private _launchToolNames?;')
+    replace_once(types, '    private _allowedTools?;', '    private _allowedTools?;\n    private _inputTools?;')
     replace_once(types, '    getToolDefinition(name: string): ToolDefinition | undefined;',
                  '    allowTools(names: readonly string[]): void;\n    getToolDefinition(name: string): ToolDefinition | undefined;')
     types = core.parent/'modes/rpc/rpc-types.d.ts'
@@ -181,122 +180,12 @@ def extend_system_sources(core):
         this.appendSystemPrompt=JSON.stringify(revisedAppend)===JSON.stringify(baseAppend.map(layer=>layer.value))
             ? baseAppend : revisedAppend.map(value=>SystemLayerSegment.unattributed(value));''')
 
-    builder=core/'system-prompt.js'
-    builder.write_text('import { readFileSync } from "node:fs";\n'
-        'import { SystemLayerSegment } from "./turn-context.js";\n'+builder.read_text())
-    replace_once(builder, 'import { getDocsPath, getExamplesPath, getReadmePath }',
-                 'import { VERSION, getDocsPath, getExamplesPath, getReadmePath }')
-    replace_once(builder, 'export function buildSystemPrompt(options) {', '''export function buildSystemPrompt(options, layer) {
-    const assembly=layer ?? SystemLayerSegment.fromResource(
-        new URL('./system-prompt.js',import.meta.url).pathname,
-        readFileSync(new URL('./system-prompt.js',import.meta.url)),`Pi ${VERSION} generated system prompt`);''')
-    # Preserve the custom/default newline distinction while sharing the tail.
-    source=builder.read_text()
-    start=source.index('    if (customPrompt) {')
-    end=source.index('    // Get absolute paths',start)
-    source=source[:start]+'    if (customPrompt) {\n'+\
-        '        assembly.extend((options.systemSources?.custom ?? SystemLayerSegment.unattributed(customPrompt)).replaced(customPrompt));\n'+\
-        '    } else {\n'+source[end:]
-    source=source.replace('    let prompt = `You are an expert coding assistant',
-                          '    assembly.append(`You are an expert coding assistant',1)
-    source=source.replace('cross-references before implementing\n- Always read pi .md files completely and follow links to related docs (e.g., tui.md for TUI API details)`;',
-                          'cross-references before implementing\n- Always read pi .md files completely and follow links to related docs (e.g., tui.md for TUI API details)`);\n    }',1)
-    source=source.replace('        prompt += appendSection;', '''        const append=options.systemSources?.append;
-        if (append && append.map(value=>value.value).join('\\n\\n')===appendSystemPrompt) {
-            assembly.append('\\n\\n');
-            append.forEach((value,index)=>{if(index) assembly.append('\\n\\n'); assembly.extend(value);});
-        } else { assembly.extend(SystemLayerSegment.unattributed(appendSection)); }''',1)
-    source=source.replace('        prompt += "\\n\\n<project_context>\\n\\n";',
-                          '        assembly.append("\\n\\n<project_context>\\n\\n");',1)
-    source=source.replace('        prompt += "Project-specific instructions and guidelines:\\n\\n";',
-                          '        assembly.append("Project-specific instructions and guidelines:\\n\\n");',1)
-    source=source.replace('for (const { path: filePath, content } of contextFiles)',
-                          'for (const { path: filePath, content, systemLayer } of contextFiles)',1)
-    source=source.replace('            prompt += `<project_instructions path="${filePath}">\\n${content}\\n</project_instructions>\\n\\n`;',
-        '''            assembly.append(`<project_instructions path="${filePath}">\\n`);
-            assembly.extend((systemLayer ?? SystemLayerSegment.unattributed(content)).replaced(content));
-            assembly.append('\\n</project_instructions>\\n\\n');''',1)
-    source=source.replace('        prompt += "</project_context>\\n";',
-                          '        assembly.append("</project_context>\\n");',1)
-    source=source.replace('        prompt += formatSkillsForPrompt(skills, skillFileReadTool);',
-                          '        formatSkillsForPrompt(skills,skillFileReadTool,assembly);',1)
-    source=source.replace('    prompt += `\\nCurrent working directory: ${promptCwd}`;\n    return prompt;',
-                          '    assembly.append(`\\nCurrent working directory: ${promptCwd}${customPrompt ? "\\n" : ""}`);\n    return assembly.value;',1)
-    if 'prompt +=' in source or 'let prompt =' in source:
-        raise ValueError('Original system builder consumer was not migrated')
-    builder.write_text(source)
-
-    skills=core/'skills.js'
-    skills.write_text('import { SystemLayerSegment } from "./turn-context.js";\n'+skills.read_text())
-    replace_once(skills, 'export function formatSkillsForPrompt(skills, fileReadTool = "read") {',
-                 'export function formatSkillsForPrompt(skills, fileReadTool = "read", assembly) {')
-    replace_once(skills, '    for (const skill of visibleSkills) {\n        lines.push("  <skill>");',
-        '''    if (assembly) assembly.append(lines.join('\\n'));
-    for (const skill of visibleSkills) {
-        const start=lines.length;
-        lines.push("  <skill>");''')
-    replace_once(skills, '        lines.push("  </skill>");\n    }\n    lines.push("</available_skills>");',
-        '''        lines.push("  </skill>");
-        if (assembly) {
-            const observed=SystemLayerSegment.fromResource(skill.filePath,
-                JSON.stringify(skill),'SDK skill prompt metadata; not the skill file body');
-            observed.append('\\n'+lines.slice(start).join('\\n'));
-            assembly.extend(observed);
-        }
-    }
-    lines.push("</available_skills>");
-    if (assembly) assembly.append('\\n</available_skills>');''')
-
-    session=core/'agent-session.js'
-    replace_once(session, '    _baseSystemPrompt = "";',
-                 '    _baseSystemPrompt = SystemLayerSegment.unattributed("");')
-    source=session.read_text()
-    source=source.replace('this._systemPromptOverride ?? this._baseSystemPrompt;',
-                          'this._systemPromptOverride ?? this._baseSystemPrompt.value;')
-    source=source.replace('this._systemPromptOverride ?? this._baseSystemPrompt,',
-                          'this._systemPromptOverride ?? this._baseSystemPrompt.value,')
-    source=source.replace('this.agent.state.systemPrompt = this._baseSystemPrompt;',
-                          'this.agent.state.systemPrompt = this._baseSystemPrompt.value;')
-    source=source.replace('currentImages, this._baseSystemPrompt, this._baseSystemPromptOptions)',
-                          'currentImages, this._baseSystemPrompt.value, this._baseSystemPromptOptions)')
-    session.write_text(source)
-    replace_once(session, '            customPrompt: loaderSystemPrompt,',
-                 '            customPrompt: loaderSystemPrompt,\n            systemSources: this._resourceLoader.systemPromptSources?.(),')
-    replace_once(session, '        return buildSystemPrompt(this._baseSystemPromptOptions);',
-        '''        const layer=SystemLayerSegment.fromResource(
-            new URL('./system-prompt.js',import.meta.url).pathname,
-            readFileSync(new URL('./system-prompt.js',import.meta.url)),'SDK system prompt assembly');
-        buildSystemPrompt(this._baseSystemPromptOptions,layer);
-        return layer;''')
-
-    types=core/'resource-loader.d.ts'
-    source=types.read_text()
-    source=source.replace('    private systemPromptSourcePath?;\n','').replace('    private appendSystemPromptSourcePaths;\n','')
-    source=source.replace('    getSystemPrompt(): string | undefined;',
-        '    systemPromptSources?(): import("./system-prompt.js").SystemPromptSources;\n    getSystemPrompt(): string | undefined;',1)
-    types.write_text(source)
-    # Default declaration has a concrete capability; external loaders may omit it.
-    replace_once(types,'    private loaded;',
-        '    private loaded;\n    systemPromptSources(): import("./system-prompt.js").SystemPromptSources;')
-    types=core/'system-prompt.d.ts'
-    types.write_text('''export interface SystemPromptSources {
-    custom?: import("./turn-context.js").SystemLayerSegment;
-    append: readonly import("./turn-context.js").SystemLayerSegment[];
-}
-'''+types.read_text())
-    replace_once(types, 'export interface BuildSystemPromptOptions {',
-        'export interface BuildSystemPromptOptions {\n    systemSources?: SystemPromptSources;')
-    replace_once(types, 'buildSystemPrompt(options: BuildSystemPromptOptions): string;',
-        'buildSystemPrompt(options: BuildSystemPromptOptions, layer?: import("./turn-context.js").SystemLayerSegment): string;')
-    source=types.read_text().replace('        content: string;',
-        '        content: string;\n        systemLayer?: import("./turn-context.js").SystemLayerSegment;')
-    types.write_text(source)
-    types=core/'skills.d.ts'
-    replace_once(types, 'formatSkillsForPrompt(skills: Skill[], fileReadTool?: "read" | "bash"): string;',
-        'formatSkillsForPrompt(skills: Skill[], fileReadTool?: "read" | "bash", assembly?: import("./turn-context.js").SystemLayerSegment): string;')
-    types=core/'agent-session.d.ts'
-    replace_once(types, '    private _baseSystemPrompt;',
-        '    private _baseSystemPrompt: import("./turn-context.js").SystemLayerSegment;')
+    subprocess.run(
+        ["patch", "--batch", "--fuzz=0", "--no-backup-if-mismatch", "-p1",
+         "-d", str(core.parents[1]), "-i",
+         str(Path(__file__).resolve().with_name("native-system-sources.patch"))],
+        check=True,
+    )
 
 
 def extend_native_run(core):
@@ -308,43 +197,43 @@ def extend_native_run(core):
     replace_once(session, '        if (event.type === "agent_end") this._lastAgentRunSignal = signal;',
         '        const nativeState = this._nativeRun.observe(event, this._nativeInputClaims);\n'
         '        if (event.type === "agent_end") this._lastAgentRunSignal = signal;')
-    replace_once(session, '                this._lastAssistantMessage = event.message;',
+    replace_once(session, '                this._lastAssistantMessage = assistantMsg;',
                  '                nativeState.published();\n'
-                 '                this._lastAssistantMessage = event.message;')
-    replace_once(session, '''            // The newest user turn controls retry policy, even when it is
-            // queued behind a completed tracked turn in the same agent loop.
-            this._nativeRunHadTrackedInput = this._nativeInputClaims.has(event.message.inputId);
-''', '')
-    replace_once(session, '        if (this._nativeRunHadTrackedInput) return false;',
-                 '        if (this._nativeRun.tracked) return this._nativeRun.willRetry();')
+                 '                this._lastAssistantMessage = assistantMsg;')
+    replace_once(session, '            this._nativeRunHadTrackedInput = this._nativeInputClaims.has(event.message.inputId);\n', '')
+    replace_once(session, '    _willRetryAfterAgentEnd(event) {\n        if (this._nativeRunHadTrackedInput) return false;',
+                 '    _willRetryAfterAgentEnd(event) {\n        if (this._nativeRun.tracked) return this._nativeRun.willRetry();')
+    replace_once(session, '    async _runBeforeSettleBoundary() {\n        if (this._nativeRunHadTrackedInput) return false;',
+                 '    async _runBeforeSettleBoundary() {\n        if (this._nativeRun.tracked) return false;')
     replace_once(session, '''        this._nativeRunHadTrackedInput = messages.some((message) => message.role === "user" &&
             this._nativeInputClaims.has(message.inputId));''',
         '''        this._nativeRun = this._startNativeRun(messages);''')
-    replace_once(session, '    async _runAgentPrompt(messages) {',
+    replace_once(session, '    async _startRun(trigger, onStarted) {',
         '''    _startNativeRun(messages = []) {
         return new NativeTurnRun(this.agent, event => this._emit(event),
             message => this._isRetryableError(message),
+            message => this._omitRecoveryAttempt(message),
             this.settingsManager.getGlobalSettings().nativeRecoveryBackoffMs)
             .include(messages, this._nativeInputClaims);
     }
-    async _runAgentPrompt(messages) {''')
+    async _startRun(trigger, onStarted) {''')
     replace_once(session, '''        const boundedStream = (model, context, options) => originalStream(model, context,
             this._nativeRunHadTrackedInput ? { ...options, maxRetries: 0 } : options);''',
         '''        const boundedStream = (model, context, options) =>
             this._nativeRun.stream(originalStream, model, context, options);''')
-    replace_once(session, '            if (this._nativeRunHadTrackedInput && turn.message?.stopReason === "length") return true;',
-                 '            if (this._nativeRun.tracked && turn.message?.stopReason === "length") return true;')
-    replace_once(session, '            this._nativeRunHadTrackedInput = false;\n            this._systemPromptOverride',
-                 '            this._nativeRun.close();\n            this._nativeRun = InactiveNativeTurnRun.shared;\n            this._systemPromptOverride')
+    replace_once(session, '            if (this._nativeRunHadTrackedInput && turn.message?.stopReason === "length") return { action: "end" };',
+                 '            if (this._nativeRun.tracked && turn.message?.stopReason === "length") return { action: "end" };')
+    replace_once(session, '            this._nativeRunHadTrackedInput = false;\n            if (this._agentRunAbortRequested)',
+                 '            this._nativeRun.close();\n            this._nativeRun = InactiveNativeTurnRun.shared;\n            if (this._agentRunAbortRequested)')
     replace_once(session, '            this._nativeRunHadTrackedInput = true;',
                  '            this._nativeRun.include(selected, this._nativeInputClaims);')
     # Compaction owns the overflow decision; replacing the run owner must not
     # depend on where that independent decision is declared inside the method.
     replace_once(session, '        if (this._nativeRunHadTrackedInput) {',
         '''        if (this._nativeRun.tracked) {
-            if (await this._nativeRun.recover(msg)) return true;''')
-    replace_once(session, '            this._nativeRunHadTrackedInput = false;\n            return msg.stopReason',
-                 '            this._nativeRun.close();\n            this._nativeRun = this._startNativeRun();\n            return msg.stopReason')
+            if (await this._nativeRun.recover(message)) return true;''')
+    replace_once(session, '            this._nativeRunHadTrackedInput = false;\n            return message.stopReason',
+                 '            this._nativeRun.close();\n            this._nativeRun = this._startNativeRun();\n            return message.stopReason')
     replace_once(session, '    abortRetry() {\n',
                  '    abortRetry() {\n        this._nativeRun.cancel();\n')
     replace_once(session, '        return this._retryAbortController !== undefined;',
@@ -354,7 +243,8 @@ def extend_native_run(core):
     retry = core.parent.parent/'node_modules/@earendil-works/pi-ai/dist/utils/retry.js'
     replace_once(retry, 'const NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN = buildProviderErrorPattern([',
                  'const NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN = buildProviderErrorPattern([\n    "\\\\b402\\\\b",')
-    replace_once(retry, '    "429",', '    "429",\n    "529",')
+    replace_once(retry, '(?:429|500|502|503|504|520|524|525)',
+                 '(?:429|500|502|503|504|520|524|525|529)')
     types = core/'agent-session.d.ts'
     replace_once(types, '    private _retryAttempt;',
                  '    private _retryAttempt;\n    private _nativeRun: import("./turn-recovery.js").NativeTurnRun | import("./turn-recovery.js").InactiveNativeTurnRun;\n    private _startNativeRun;')

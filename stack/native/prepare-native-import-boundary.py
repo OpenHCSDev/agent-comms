@@ -14,12 +14,12 @@ import tempfile
 from pathlib import Path
 
 from agent_comms.installer.native_build_inputs import (
-    McpClientSource,
+    NativeNpmSource,
     NativeRepositoryInputs,
 )
 from agent_comms.storage.private_path import PrivateDirectoryRole
 
-LOADER_SHA = "a1393de916487a2c47107ac7239f3139dcdb938705f88ba1ea5a954b3c8bb483"
+LOADER_SHA = "5683c2a96a8eb6e311a10cf9dd11b82aaa5ddbffbf404bfca59906de7338e4e9"
 # Pi's own session store; a dependency shipping another is a second writer.
 NATIVE_SESSION_MANAGER = "session-manager.js"
 
@@ -36,7 +36,6 @@ def patch_loader(path: Path) -> None:
     for line in (
         'import { createRequire } from "node:module";\n',
         'import { fileURLToPath } from "node:url";\n',
-        'import { createJiti } from "jiti/static";\n',
     ):
         assert text.count(line) == 1
         text = text.replace(line, "")
@@ -46,10 +45,10 @@ def patch_loader(path: Path) -> None:
         'import { CONFIG_DIR_NAME, getAgentDir } from "../../config.js";\n'
         'import { loadApprovedExtension } from "../../agent-comms-import-fence.mjs";',
     )
-    start = text.index("/** Modules available to extensions via virtualModules")
+    start = text.index("const require = createRequire(import.meta.url);")
     end = text.index("let extensionCacheCwd;", start)
     text = text[:start] + text[end:]
-    start = text.index("    const jiti = createJiti(import.meta.url, {")
+    start = text.index("    const createJitiImpl = await getCreateJiti();")
     end = text.index("    const factory = module;", start)
     text = (
         text[:start]
@@ -63,7 +62,7 @@ def patch_loader(path: Path) -> None:
 
 def patch_package_manager(path: Path) -> None:
     raw = path.read_bytes()
-    expected = "26aa8adf255f7b1ebf9b00732d2e9a1648e38b76a10eedcd443131e3708b6e88"
+    expected = "b7831225ab03ae749eb09a99bc588d85af5533546ecf13b11988c70ccc475adb"
     if hashlib.sha256(raw).hexdigest() != expected:
         raise SystemExit("Import boundary requires the exact upstream package manager")
     text = raw.decode()
@@ -110,13 +109,14 @@ def patch_package_manager(path: Path) -> None:
         const checks = packageSources""",
     )
     # Immutable manifest-local packages never require acquisition or metadata
-    # subprocesses. Guard all three actual spawn sinks too, including global-root
+    # subprocesses. Guard every actual spawn sink too, including global-root
     # discovery, direct metadata APIs and future routes through these primitives.
-    assert text.count("spawnProcess(") == 2
+    assert text.count("spawnProcess(") == 3
     assert text.count("spawnProcessSync(") == 1
     for signature in (
         "    spawnCommand(command, args, options) {",
         "    spawnCaptureCommand(command, args, options) {",
+        "    async runCommandCaptured(command, args, options) {",
         "    runCommandSync(command, args) {",
     ):
         assert text.count(signature) == 1
@@ -209,37 +209,22 @@ def main(package: Path, dependency_package: Path | None = None) -> None:
         target = package / item.target
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         shutil.copyfile(repo / item.source, target)
-    subprocess.run(
-        ["node", str(stack / "prepare-native-global-extensions.mjs"), str(package)],
-        env=environment, check=True, timeout=60,
-    )
+    with tempfile.TemporaryDirectory(prefix="native-extension-compiler-") as scratch:
+        compiler = Path(scratch)
+        inputs.build_tools.install_into(repo / inputs.build_tools.root, compiler, environment)
+        subprocess.run(
+            ["node", str(stack / "prepare-native-global-extensions.mjs"), str(package),
+             str(compiler / inputs.build_tools.module)],
+            env=environment, check=True, timeout=60,
+        )
 
 
 def prepare_mcp_dependencies(
-    extension: Path, destination: Path, environment: dict[str, str], inputs: McpClientSource,
+    extension: Path, destination: Path, environment: dict[str, str], inputs: NativeNpmSource,
 ) -> None:
     with tempfile.TemporaryDirectory(prefix="pr95-mcp-deps-") as scratch:
         staging = Path(scratch)
-        for name in inputs.install:
-            shutil.copyfile(extension / name, staging / name)
-        subprocess.run(
-            [
-                "npm",
-                "ci",
-                "--prefer-offline",
-                "--ignore-scripts",
-                "--omit=dev",
-                "--omit=peer",
-                "--no-audit",
-                "--no-fund",
-            ],
-            cwd=staging,
-            env=environment,
-            check=True,
-            stdout=sys.stderr,
-            stderr=sys.stderr,
-            timeout=120,
-        )
+        inputs.install_into(extension, staging, environment)
         # npm 10 leaves an empty scope directory for each omitted package and
         # npm 12 does not; without them the tree is the install, whichever npm ran.
         for path in sorted((staging / "node_modules").rglob("*"), reverse=True):

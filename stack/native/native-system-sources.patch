@@ -1,0 +1,420 @@
+diff --git a/dist/core/resource-loader.d.ts b/dist/core/resource-loader.d.ts
+--- a/dist/core/resource-loader.d.ts
++++ b/dist/core/resource-loader.d.ts
+@@ -32,6 +32,7 @@
+ /** Built-in extensions supply the code of `builtin:<name>` extension paths (see `InlineExtension`). */
+ export declare function isBuiltinExtension(input: InlineExtension): input is BuiltinExtension;
+ export interface ResourceLoader {
++    systemPromptSources?(): import("./system-prompt.js").SystemPromptSources;
+     getExtensions(): LoadExtensionsResult;
+     getSkills(): {
+         skills: Skill[];
+@@ -164,9 +165,7 @@
+     private themeDiagnostics;
+     private agentsFiles;
+     private systemPrompt?;
+-    private systemPromptSourcePath?;
+     private appendSystemPrompt;
+-    private appendSystemPromptSourcePaths;
+     private lastSkillPaths;
+     private extensionSkillSourceInfos;
+     private extensionPromptSourceInfos;
+@@ -175,6 +174,7 @@
+     private lastPromptPaths;
+     private lastThemePaths;
+     private loaded;
++    systemPromptSources(): import("./system-prompt.js").SystemPromptSources;
+     constructor(options: DefaultResourceLoaderOptions);
+     getExtensions(): LoadExtensionsResult;
+     getSkills(): {
+diff --git a/dist/core/system-prompt.js b/dist/core/system-prompt.js
+--- a/dist/core/system-prompt.js
++++ b/dist/core/system-prompt.js
+@@ -2,6 +2,13 @@
+  * System prompt construction and project context loading
+  */
+ import { getSystemMessageText } from "@earendil-works/pi-ai";
++import { readFileSync } from "node:fs";
++import { SystemLayerSegment } from "./turn-context.js";
++const sourcePath = new URL('./system-prompt.js', import.meta.url).pathname;
++const sourceBytes = readFileSync(new URL('./system-prompt.js', import.meta.url));
++function generatedLayer() {
++    return SystemLayerSegment.fromResource(sourcePath, sourceBytes, 'SDK structured system prompt assembly');
++}
+ import { getDocsPath, getExamplesPath, getReadmePath } from "../config.js";
+ import { formatSkillsForPrompt } from "./skills.js";
+ const SYSTEM_PROMPT_SECTION_NAME = /^[a-z][a-z0-9_-]*$/;
+@@ -9,6 +16,7 @@
+ export function normalizeBuildSystemPromptOptions(input) {
+     return {
+         customPrompt: input.customPrompt,
++        systemSources: input.systemSources,
+         forceSystemPrompt: input.forceSystemPrompt,
+         selectedTools: [...(input.selectedTools ?? ["read", "bash", "edit", "write"])],
+         hiddenTools: [...(input.hiddenTools ?? [])],
+@@ -24,10 +32,18 @@
+     };
+ }
+ function renderProjectContext(contextFiles) {
+-    return [
+-        "Project-specific instructions and guidelines:",
+-        ...contextFiles.map(({ path, content }) => `<project_instructions path="${path}">\n${content}\n</project_instructions>`),
+-    ].join("\n\n");
++    const heading = generatedLayer();
++    heading.append("Project-specific instructions and guidelines:");
++    return SystemLayerSegment.join([
++        heading,
++        ...contextFiles.map(({ path, content, systemLayer }) => {
++            const part = generatedLayer();
++            part.append(`<project_instructions path="${path}">\n`);
++            part.extend((systemLayer ?? SystemLayerSegment.unattributed(content)).replaced(content));
++            part.append("\n</project_instructions>");
++            return part;
++        }),
++    ], "\n\n");
+ }
+ function buildRules(selectedTools, toolGuidelines, promptGuidelines) {
+     const rules = [];
+@@ -70,7 +86,7 @@
+     return `You are powered by the model ${name} (${details}).`;
+ }
+ /** Build the ordered, independently replaceable sections of the structured system prompt. */
+-export function buildSystemPromptSections(input) {
++export function buildSystemPromptSections(input, sourceLayers) {
+     const options = normalizeBuildSystemPromptOptions(input);
+     const { customPrompt, selectedTools, hiddenTools, toolSnippets, toolGuidelines, promptGuidelines, appendSystemPrompt, sections: customSections, model, cwd, contextFiles, skills, } = options;
+     for (const name of Object.keys(customSections)) {
+@@ -82,6 +98,7 @@
+     const promptSections = {};
+     if (customPrompt) {
+         promptSections.preamble = customPrompt;
++        sourceLayers?.set('preamble', (options.systemSources?.custom ?? SystemLayerSegment.unattributed(customPrompt)).replaced(customPrompt));
+     }
+     else {
+         promptSections.preamble =
+@@ -98,18 +115,31 @@
+ - When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
+ - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.`;
+     }
+-    if (appendSystemPrompt)
++    if (appendSystemPrompt) {
+         promptSections.addendum = appendSystemPrompt;
+-    if (contextFiles.length > 0)
+-        promptSections.project_context = renderProjectContext(contextFiles);
++        if (sourceLayers) {
++            const append = options.systemSources?.append;
++            const source = append ? SystemLayerSegment.join(append, "\n\n") : SystemLayerSegment.unattributed(appendSystemPrompt);
++            sourceLayers.set('addendum', source.replaced(appendSystemPrompt));
++        }
++    }
++    if (contextFiles.length > 0) {
++        const context = renderProjectContext(contextFiles);
++        promptSections.project_context = context.value;
++        sourceLayers?.set('project_context', context);
++    }
+     // A hidden reader is still reachable through another tool, so skills stay but the hint names no tool.
+     const readers = ["read", "bash"];
+     const skillFileReadTool = readers.find((tool) => declaredTools.includes(tool)) ??
+         (readers.some((tool) => selectedTools.includes(tool)) ? "indirect" : undefined);
+     if (skillFileReadTool && skills.length > 0) {
+-        const skillsPrompt = formatSkillsForPrompt(skills, skillFileReadTool).trim();
+-        if (skillsPrompt)
+-            promptSections.skills = skillsPrompt;
++        const skillLayer = generatedLayer();
++        formatSkillsForPrompt(skills, skillFileReadTool, skillLayer);
++        const trimmed = skillLayer.trimmed();
++        if (trimmed.value) {
++            promptSections.skills = trimmed.value;
++            sourceLayers?.set('skills', trimmed);
++        }
+     }
+     // Some models (Qwen4) reason far less on agent turns when the prompt does not name them.
+     if (model)
+@@ -119,10 +149,17 @@
+         if (content)
+             promptSections[name] = content;
+     }
++    sourceLayers?.set('preamble', sourceLayers.get('preamble') ?? generatedText(promptSections.preamble));
+     const sections = { preamble: promptSections.preamble };
+     for (const [name, content] of Object.entries(promptSections)) {
+-        if (name !== "preamble")
+-            sections[name] = `<${name}>\n${content}\n</${name}>`;
++        if (name !== "preamble") {
++            const section = generatedLayer();
++            section.append(`<${name}>\n`);
++            section.extend(sourceLayers?.get(name)?.replaced(content) ?? generatedText(content));
++            section.append(`\n</${name}>`);
++            sections[name] = section.value;
++            sourceLayers?.set(name, section);
++        }
+     }
+     return sections;
+ }
+@@ -130,14 +167,47 @@
+  * The complete prompt state for `input`. A forced prompt is opaque and lives in `content`
+  * with no sections; otherwise `content` is empty and the structured sections carry the prompt.
+  */
+-export function buildSystemPromptState(input) {
+-    if (input.forceSystemPrompt !== undefined)
++export function buildSystemPromptState(input, sourceLayers) {
++    if (input.forceSystemPrompt !== undefined) {
++        sourceLayers?.set(undefined, SystemLayerSegment.unattributed(input.forceSystemPrompt));
+         return { content: input.forceSystemPrompt };
+-    return { content: "", sections: buildSystemPromptSections(input) };
++    }
++    return { content: "", sections: buildSystemPromptSections(input, sourceLayers) };
+ }
+ /** Build the system prompt text, rendered exactly as the transcript's system message replays it. */
++function generatedText(text) {
++    const layer = generatedLayer();
++    layer.append(text);
++    return layer;
++}
++export class SystemPromptLayer extends SystemLayerSegment {
++    sections = new Map();
++    build(input) {
++        const state = buildSystemPromptState(input, this.sections);
++        this.renderState({ role: 'system', ...state, timestamp: 0 });
++    }
++    renderState(message, layer = this) {
++        return getSystemMessageText(message, (text, section, offset) => {
++            if (layer.utf8Length !== offset)
++                throw new Error('System formatter source offset changed');
++            const source = section === null ? generatedText(text)
++                : this.sections.get(section) ?? SystemLayerSegment.unattributed(text);
++            layer.extend(source.replaced(text));
++        });
++    }
++    observed(provenance, message = { role: 'system', content: '', timestamp: 0 }) {
++        const actual = generatedLayer();
++        this.renderState(message, actual);
++        return actual.observed(provenance, actual.value);
++    }
++}
+ export function buildSystemPrompt(input) {
+-    return getSystemMessageText({ role: "system", ...buildSystemPromptState(input), timestamp: 0 });
++    return buildSystemPromptLayer(input).value;
++}
++export function buildSystemPromptLayer(input) {
++    const layer = new SystemPromptLayer(generatedLayer().provenance, '');
++    layer.build(input);
++    return layer;
+ }
+ /**
+  * Diff the sections the model currently has (replayed from the transcript, so never null)
+diff --git a/dist/core/system-prompt.d.ts b/dist/core/system-prompt.d.ts
+--- a/dist/core/system-prompt.d.ts
++++ b/dist/core/system-prompt.d.ts
+@@ -1,8 +1,15 @@
+ /**
+  * System prompt construction and project context loading
+  */
++import type { SystemMessage } from "@earendil-works/pi-ai";
+ import { type Skill } from "./skills.ts";
++import type { SystemLayerSegment } from "./turn-context.js";
++export interface SystemPromptSources {
++    custom?: SystemLayerSegment;
++    append: readonly SystemLayerSegment[];
++}
+ export interface BuildSystemPromptOptions {
++    systemSources?: SystemPromptSources;
+     /** Custom system prompt (replaces the default prefix). */
+     customPrompt?: string;
+     /** Exact full prompt replacement set by a before_agent_start handler. */
+@@ -35,6 +42,7 @@
+     contextFiles?: Array<{
+         path: string;
+         content: string;
++        systemLayer?: SystemLayerSegment;
+     }>;
+     /** Pre-loaded skills. */
+     skills?: Skill[];
+@@ -56,6 +64,7 @@
+     contextFiles: Array<{
+         path: string;
+         content: string;
++        systemLayer?: SystemLayerSegment;
+     }>;
+     skills: Skill[];
+ };
+@@ -68,17 +77,21 @@
+ /** Normalize prompt input into the mutable, collection-complete shape exposed to extensions. */
+ export declare function normalizeBuildSystemPromptOptions(input: BuildSystemPromptOptions): NormalizedBuildSystemPromptOptions;
+ /** Build the ordered, independently replaceable sections of the structured system prompt. */
+-export declare function buildSystemPromptSections(input: BuildSystemPromptOptions): SystemPromptSections;
++export declare function buildSystemPromptSections(input: BuildSystemPromptOptions, sourceLayers?: Map<string | undefined, SystemLayerSegment>): SystemPromptSections;
+ /**
+  * The complete prompt state for `input`. A forced prompt is opaque and lives in `content`
+  * with no sections; otherwise `content` is empty and the structured sections carry the prompt.
+  */
+-export declare function buildSystemPromptState(input: BuildSystemPromptOptions): {
++export declare function buildSystemPromptState(input: BuildSystemPromptOptions, sourceLayers?: Map<string | undefined, SystemLayerSegment>): {
+     content: string;
+     sections?: SystemPromptSections;
+ };
+ /** Build the system prompt text, rendered exactly as the transcript's system message replays it. */
++export declare class SystemPromptLayer extends SystemLayerSegment {
++    observed(provenance: readonly unknown[], message?: SystemMessage): SystemLayerSegment;
++}
+ export declare function buildSystemPrompt(input: BuildSystemPromptOptions): string;
++export declare function buildSystemPromptLayer(input: BuildSystemPromptOptions): SystemPromptLayer;
+ /**
+  * Diff the sections the model currently has (replayed from the transcript, so never null)
+  * against the desired ones. Returns a `SystemMessage.sections` patch, or undefined when
+diff --git a/dist/core/skills.js b/dist/core/skills.js
+--- a/dist/core/skills.js
++++ b/dist/core/skills.js
+@@ -1,4 +1,5 @@
+ import { existsSync, readdirSync, readFileSync, statSync } from "fs";
++import { SystemLayerSegment } from "./turn-context.js";
+ import ignore from "ignore";
+ import { basename, dirname, join, relative, resolve, sep } from "path";
+ import { CONFIG_DIR_NAME, getAgentDir } from "../config.js";
+@@ -280,7 +281,7 @@
+  * `fileReadTool` names the tool that loads skill files; `indirect` names none, for a reader that
+  * is reachable only through another tool.
+  */
+-export function formatSkillsForPrompt(skills, fileReadTool = "read") {
++export function formatSkillsForPrompt(skills, fileReadTool = "read", assembly) {
+     const visibleSkills = skills.filter((s) => !s.disableModelInvocation);
+     if (visibleSkills.length === 0) {
+         return "";
+@@ -296,14 +297,23 @@
+         "",
+         "<available_skills>",
+     ];
++    if (assembly) assembly.append(lines.join('\n'));
+     for (const skill of visibleSkills) {
++        const start = lines.length;
+         lines.push("  <skill>");
+         lines.push(`    <name>${escapeXml(skill.name)}</name>`);
+         lines.push(`    <description>${escapeXml(skill.description)}</description>`);
+         lines.push(`    <location>${escapeXml(skill.filePath)}</location>`);
+         lines.push("  </skill>");
++        if (assembly) {
++            const observed = SystemLayerSegment.fromResource(skill.filePath,
++                JSON.stringify(skill), 'SDK skill prompt metadata; not the skill file body');
++            observed.append('\n' + lines.slice(start).join('\n'));
++            assembly.extend(observed);
++        }
+     }
+     lines.push("</available_skills>");
++    if (assembly) assembly.append('\n</available_skills>');
+     return lines.join("\n");
+ }
+ function escapeXml(str) {
+diff --git a/dist/core/skills.d.ts b/dist/core/skills.d.ts
+--- a/dist/core/skills.d.ts
++++ b/dist/core/skills.d.ts
+@@ -44,7 +44,7 @@
+  * `fileReadTool` names the tool that loads skill files; `indirect` names none, for a reader that
+  * is reachable only through another tool.
+  */
+-export declare function formatSkillsForPrompt(skills: Skill[], fileReadTool?: "read" | "bash" | "indirect"): string;
++export declare function formatSkillsForPrompt(skills: Skill[], fileReadTool?: "read" | "bash" | "indirect", assembly?: import("./turn-context.js").SystemLayerSegment): string;
+ export interface LoadSkillsOptions {
+     /** Working directory for project-local skills. */
+     cwd: string;
+diff --git a/dist/core/agent-session.js b/dist/core/agent-session.js
+--- a/dist/core/agent-session.js
++++ b/dist/core/agent-session.js
+@@ -40,7 +40,7 @@
+ import { getLatestCompactionEntry, SessionManager, } from "./session-manager.js";
+ import { applyToolModifiers, DEFAULT_TOOL_NAMES, } from "./settings-manager.js";
+ import { BUILTIN_PATH_PREFIX, createSyntheticSourceInfo, isSyntheticPath } from "./source-info.js";
+-import { buildSystemPrompt, buildSystemPromptSections, diffSystemPromptSections, normalizeBuildSystemPromptOptions, } from "./system-prompt.js";
++import { buildSystemPromptLayer, buildSystemPromptSections, diffSystemPromptSections, normalizeBuildSystemPromptOptions, } from "./system-prompt.js";
+ import { createLocalBashOperations } from "./tools/bash.js";
+ import { createAllToolDefinitions } from "./tools/index.js";
+ import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.js";
+@@ -1150,7 +1150,10 @@
+     }
+     /** Current effective system prompt, including changes not yet sent to the model. */
+     get systemPrompt() {
+-        return buildSystemPrompt({
++        return this._baseSystemPrompt.value;
++    }
++    get _baseSystemPrompt() {
++        return buildSystemPromptLayer({
+             ...(this._runSystemPromptOptions ?? this._baseSystemPromptOptions),
+             model: this._promptModel(),
+         });
+@@ -1396,6 +1399,7 @@
+             skills: loadedSkills,
+             contextFiles: loadedContextFiles,
+             customPrompt: loaderSystemPrompt,
++            systemSources: this._resourceLoader.systemPromptSources?.(),
+             appendSystemPrompt,
+             selectedTools: validToolNames,
+             hiddenTools: [...this._hiddenDeclarations],
+diff --git a/dist/core/agent-session.d.ts b/dist/core/agent-session.d.ts
+--- a/dist/core/agent-session.d.ts
++++ b/dist/core/agent-session.d.ts
+@@ -441,6 +441,7 @@
+     get isIdle(): boolean;
+     /** Current effective system prompt, including changes not yet sent to the model. */
+     get systemPrompt(): string;
++    private get _baseSystemPrompt();
+     /** The model section's identity: always the model the next request goes to. */
+     private _promptModel;
+     /** Current retry attempt (0 if not retrying) */
+diff --git a/node_modules/@earendil-works/pi-ai/dist/utils/text.js b/node_modules/@earendil-works/pi-ai/dist/utils/text.js
+--- a/node_modules/@earendil-works/pi-ai/dist/utils/text.js
++++ b/node_modules/@earendil-works/pi-ai/dist/utils/text.js
+@@ -7,14 +7,31 @@
+         .map((block) => block.text)
+         .join(separator);
+ }
+-/** Render a system message as a complete prompt: its content followed by its sections. */
+-export function getSystemMessageText(message) {
+-    const parts = [contentText(message.content)];
+-    for (const text of Object.values(message.sections ?? {})) {
+-        if (text !== null)
+-            parts.push(text);
++/**
++ * Render a system message as a complete prompt: its content followed by its sections.
++ * onPart observes the original writes at UTF-8 byte offsets: undefined names content,
++ * null names a generated separator, and a string names that section.
++ */
++export function getSystemMessageText(message, onPart) {
++    const separator = "\n\n";
++    const parts = [];
++    const encoder = onPart ? new TextEncoder() : undefined;
++    let offset = 0;
++    const append = (text, section) => {
++        if (text.length === 0) return;
++        if (parts.length > 0) {
++            onPart?.(separator, null, offset);
++            offset += encoder?.encode(separator).length ?? 0;
++        }
++        onPart?.(text, section, offset);
++        offset += encoder?.encode(text).length ?? 0;
++        parts.push(text);
++    };
++    append(contentText(message.content), undefined);
++    for (const [section, text] of Object.entries(message.sections ?? {})) {
++        if (text !== null) append(text, section);
+     }
+-    return parts.filter((part) => part.length > 0).join("\n\n");
++    return parts.join(separator);
+ }
+ /**
+  * Render a later system message for APIs that accept system messages mid-conversation.
+diff --git a/node_modules/@earendil-works/pi-ai/dist/utils/text.d.ts b/node_modules/@earendil-works/pi-ai/dist/utils/text.d.ts
+--- a/node_modules/@earendil-works/pi-ai/dist/utils/text.d.ts
++++ b/node_modules/@earendil-works/pi-ai/dist/utils/text.d.ts
+@@ -2,8 +2,12 @@
+ type Content = TextContent | ImageContent | ThinkingContent | ToolCall;
+ /** Extract and join text from message content. */
+ export declare function contentText(content: string | readonly Content[], separator?: string): string;
+-/** Render a system message as a complete prompt: its content followed by its sections. */
+-export declare function getSystemMessageText(message: SystemMessage): string;
++/**
++ * Render a system message as a complete prompt: its content followed by its sections.
++ * onPart observes the original writes at UTF-8 byte offsets: undefined names content,
++ * null names a generated separator, and a string names that section.
++ */
++export declare function getSystemMessageText(message: SystemMessage, onPart?: (text: string, section: string | null | undefined, utf8Offset: number) => void): string;
+ /**
+  * Render a later system message for APIs that accept system messages mid-conversation.
+  * Section changes are framed by name so the model can relate them to the leading prompt.
