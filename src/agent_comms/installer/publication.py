@@ -8,15 +8,23 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass
-from importlib.metadata import distribution
+from importlib.metadata import Distribution, distribution
 from pathlib import Path
 from typing import Annotated
 
 import agent_comms
+from nominal_refactor_advisor.runtime_layout import RuntimeLayout
+
 from agent_comms.transport.connector import LOOPBACK, PORT
 from agent_comms.execution.child_process import ResidentManager
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.installer.harness_install import ConnectorClientHarness, Harness, replace_link
+from agent_comms.installer.commands import InstallCommands
+from agent_comms.installer.harness_install import (
+    ConnectorClientHarness,
+    Harness,
+    InstalledHarness,
+    replace_link,
+)
 from agent_comms.installer.runtime_record import (
     ConsoleScriptPackage,
     RecordedResolution,
@@ -38,8 +46,7 @@ class RuntimePublication:
             raise ValueError("Editable Core cannot publish a runtime; build the selected source")
         RecordedResolution.at(binary.parent)
         packages = (
-            *(member.distribution for member in RuntimePackage.members_with(ConsoleScriptPackage)),
-            "nominal-refactor-advisor",
+            member.distribution for member in RuntimePackage.members_with(ConsoleScriptPackage)
         )
         links = {
             Harness.commands(Path.home()) / entry.name: binary / entry.name
@@ -69,6 +76,42 @@ class RuntimePublication:
                         and Path(os.readlink(entry)).is_relative_to(current)):
                     entry.unlink()
 
+    def retire_private_commands(self) -> tuple[Path, ...]:
+        """Remove NRA command copies that shadow its independent publication in old PATHs."""
+        independent = RuntimeLayout.default().current_ref()
+        retired: list[Path] = []
+        for prefix in self.runtime.parent.iterdir():
+            if not (prefix / RecordedResolution.record_path().name).is_file():
+                continue
+            recorded = RecordedResolution.at(prefix)
+            if independent.manifest.package not in recorded.packages:
+                continue
+            installed = next(Distribution.discover(
+                name=independent.manifest.package,
+                path=[str(LaunchRuntime.at_prefix(prefix).purelib)],
+            ))
+            for entry in installed.entry_points.select(group="console_scripts"):
+                command = prefix / "bin" / entry.name
+                if command.is_file() or command.is_symlink():
+                    retired.append(command)
+        for command in retired:
+            command.unlink()
+        return tuple(retired)
+
+    @staticmethod
+    def publish_independent_tools() -> None:
+        """The independent installer alone publishes its commands and skill links."""
+        layout = RuntimeLayout.default()
+        current = layout.current_ref()
+        program = layout.current / current.script("nra").relative_to(current.root)
+        with InstallCommands() as commands:
+            commands.run(program, "bootstrap", layout.current)
+            commands.run(
+                program, "publish-skills", "--home", layout.home,
+                "--bin-dir", layout.launcher_dir,
+                *InstalledHarness.skill_directories(Path.home()),
+            )
+
     def publish_links(self) -> None:
         """Refresh the declared installation, including an already-current runtime."""
         current = LaunchRuntime.current_pointer()
@@ -79,6 +122,7 @@ class RuntimePublication:
             replace_link(link, self.published_target(current, target))
         self.retire_undeclared(current)
         replace_link(current, selected)
+        self.publish_independent_tools()
         for harness in Harness.present(Path.home()):
             harness.configure()
         store = ConnectorStore.owned()

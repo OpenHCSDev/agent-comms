@@ -93,13 +93,22 @@ class LaunchRuntime:
         return home / ".local/bin"
 
     @classmethod
-    def service_path(cls, home: Path | None = None) -> str:
+    def service_path(
+        cls,
+        home: Path | None = None,
+        *,
+        environment: Mapping[str, str] = INHERITED_ENVIRONMENT,
+        excluded: tuple[Path, ...] = (),
+    ) -> str:
         """A user service's PATH: the installation's command directory ahead of the ambient
         PATH, deduplicated. systemd's user manager starts with only `/usr/local/bin:/usr/bin`,
         lacking `~/.local/bin` where `claude`, `agy` and our own commands live."""
         commands = str(cls.commands_directory(Path.home() if home is None else home))
-        ambient = os.environ.get("PATH", os.defpath)
-        entries = dict.fromkeys(entry for entry in (commands, *ambient.split(os.pathsep)) if entry)
+        ambient = environment.get(RestartEnvironment.variable("path"), os.defpath)
+        entries = dict.fromkeys(
+            entry for entry in (commands, *ambient.split(os.pathsep))
+            if entry and Path(entry) not in excluded
+        )
         return os.pathsep.join(entries)
 
     @classmethod
@@ -154,6 +163,21 @@ class LaunchRuntime:
             virtual_env=SetVariable(str(self.prefix)),
         )
         return configuration.apply_runtime(source)
+
+    def interactive_environment(self, source: Mapping[str, str]) -> dict[str, str]:
+        """Resolve user commands through publication, not this worker's private bin."""
+        environment = self.environment(source)
+        configuration = RestartEnvironment.inherit(source)
+        home = Path(configuration.home.otherwise(str(Path.home())))
+        path = self.service_path(
+            home, environment=source, excluded=(self.interpreter.parent,),
+        )
+        virtual_env = configuration.virtual_env
+        if virtual_env.otherwise("") == str(self.prefix):
+            virtual_env = UnsetVariable()
+        return replace(
+            configuration, path=SetVariable(path), virtual_env=virtual_env
+        ).apply_runtime(environment)
 
     def require_available(self) -> None:
         if not self.interpreter.is_file() or not os.access(self.interpreter, os.X_OK):

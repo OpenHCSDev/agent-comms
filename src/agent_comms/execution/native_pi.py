@@ -163,7 +163,7 @@ class NativePiRpcLaunch:
             raise NativePiUnavailable("The selected system prompt is unavailable") from error
         env = package.node_environment(environment)
         env[ThreadLaunch.variable("worktree")] = str(cwd)
-        env = runtime.environment(env)
+        env = runtime.interactive_environment(env)
         env.update(configuration.encode_native())
         argv = (*package.node("agent-comms-project-bootstrap.mjs"), *arguments, *delivery_arguments)
         return argv, env
