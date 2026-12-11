@@ -6,9 +6,9 @@ chooses the installed native command; a client never supplies a command or env.
 
 from __future__ import annotations
 
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import ClassVar, Protocol
+from typing import ClassVar
 
 from agent_comms.execution.child_outcome import ChildOutcome
 from agent_comms.nominal.field_codec import TaggedRecordMember, TaggedUnion
@@ -32,9 +32,11 @@ class OpenProviderLogin:
     geometry: LoginGeometry
 
 
-class LoginTerminal(Protocol):
+class LoginTerminal(ABC):
+    @abstractmethod
     async def write(self, text: str) -> None: ...
 
+    @abstractmethod
     def resize(self, geometry: LoginGeometry) -> None: ...
 
 

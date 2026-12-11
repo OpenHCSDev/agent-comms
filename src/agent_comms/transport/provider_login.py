@@ -17,6 +17,7 @@ from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.transport.provider_login_wire import (
     ExitedLoginOutput,
     LoginGeometry,
+    LoginTerminal,
     OpenProviderLogin,
     ProviderLoginInput,
     ProviderLoginOutput,
@@ -25,7 +26,7 @@ from agent_comms.transport.provider_login_wire import (
 
 
 @dataclass(frozen=True)
-class ProviderLoginSession:
+class ProviderLoginSession(LoginTerminal):
     process: PtyProcess
     viewer: web.WebSocketResponse
 
