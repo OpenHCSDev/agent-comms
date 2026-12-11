@@ -8,6 +8,8 @@ from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.nominal.field_codec import AbsolutePathText, Argument
 from agent_comms.projects.repo import Repo
+from agent_comms.registry.registration import Registration
+from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.team.config import AdditionalRepositories
 
 
