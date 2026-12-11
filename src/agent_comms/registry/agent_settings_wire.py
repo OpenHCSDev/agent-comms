@@ -63,6 +63,11 @@ class AgentSettingsScope(WireValue):
         """Plain-English display label for this scope."""
         ...
 
+    @property
+    def authored_source_text(self) -> str:
+        """Where this scope's explicit value is stored, in the settings form's words."""
+        return f"Override for {self.label}"
+
     def ancestry(self, *, channel: str = "") -> tuple[AgentSettingsScope, ...]:
         """Ordered scopes from global root down to this scope (inclusive)."""
         del channel
@@ -128,6 +133,10 @@ class GlobalSettingsScope(AgentSettingsScope):
     @property
     def label(self) -> str:
         return "Global"
+
+    @property
+    def authored_source_text(self) -> str:
+        return "Global setting"
 
     def ancestry(self, *, channel: str = "") -> tuple[AgentSettingsScope, ...]:
         del channel
