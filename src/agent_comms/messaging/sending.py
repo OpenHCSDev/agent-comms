@@ -51,6 +51,7 @@ from agent_comms.messaging.messages import (
     MessageRole,
     NoticeRole,
 )
+from agent_comms.messaging.mention_workload import MentionedWork, MentionWorkload
 from agent_comms.messaging.send_result import (
     CorrectionComplete,
     CorrectionFailed,
@@ -59,6 +60,7 @@ from agent_comms.messaging.send_result import (
 )
 from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.planning.goal_management import Goals
+from agent_comms.planning.held_orders import HeldOrders
 from agent_comms.planning.orders import TodoStore
 from agent_comms.planning.task_scope import (
     CurrentTaskScopeSelection,
@@ -79,6 +81,7 @@ from agent_comms.task_attachments.task_sources import (
     TaskChange,
 )
 from agent_comms.transport.bus_contracts import BusMessaging
+from agent_comms.team.idle_units import IdleExecutors
 
 
 class AnswerAuthority(ABC):
@@ -194,7 +197,26 @@ class Messaging(BusMessaging, InputUserIdentity[Thread], PresenceMessageSender):
             correction = CorrectionFailed(f'{error.__class__.__name__}: {error}')
         else:
             correction = CorrectionComplete()
-        return SendResult(committed, correction)
+        return SendResult(committed, correction, self._mention_workload(committed))
+
+    def _mention_workload(self, message: Message) -> MentionWorkload:
+        if not message.mentions:
+            return MentionWorkload()
+        snapshot = self.registry.snapshot()
+        held = HeldOrders.of(self.goals.todos, snapshot)
+        mentioned = {mention.thread for mention in message.mentions}
+        busy = tuple(
+            MentionedWork(holder, len(items))
+            for holder, items in held.holders.items()
+            if holder.name in mentioned and len(items) >= 2
+        )
+        if not busy:
+            return MentionWorkload()
+        candidates = IdleExecutors.idle(self.root, held, snapshot=snapshot)
+        peers = CommandTarget.named(message.target).available_peers(candidates, self.bus.require_channel)
+        return MentionWorkload(busy, tuple(
+            peer.incarnation for peer in peers if peer.name != message.sender
+        ))
 
     def record_delivered(self, sender: str, target: str, body: str, at: float) -> Message:
         """Record words a harness already delivered, at the time its transcript shows them: the

@@ -1878,7 +1878,7 @@ class IdleVerb(OrderVerb):
     help = "print the teammates Core counts idle: a recent turn and no order"
 
     def run(self, ctx: Team) -> OrderActionResult:
-        for unit in UnownedWheelSpin.read_idle(ctx.comms):
+        for unit in UnownedWheelSpin.read_idle(ctx.comms.goals):
             print(unit.name)
         return self.unchanged(TeamRosterIdentity())
 

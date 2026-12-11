@@ -290,6 +290,12 @@ class NamedTarget(CommandTarget):
     def direct_names(self) -> tuple[str, ...]:
         return ()
 
+    def available_peers(
+        self, candidates: Iterable[Thread], require_channel: Callable[[str], Channel],
+    ) -> tuple[Thread, ...]:
+        """Direct destinations do not name a channel for independent work."""
+        return ()
+
     guidance_scope = ""
     default_audience = MessageAudience.DIRECT
 
@@ -702,6 +708,12 @@ class ChannelTarget(NamedTarget):
         if message.mentions:
             return MentionedPolicy.instance()
         return message.sender_role.channel_policy()
+
+    def available_peers(
+        self, candidates: Iterable[Thread], require_channel: Callable[[str], Channel],
+    ) -> tuple[Thread, ...]:
+        channel = require_channel(self.name)
+        return tuple(thread for thread in candidates if channel.admits(thread))
 
     def effective_mentions(self, message: AudiencedMessage):
         return frozenset(mention.thread for mention in message.mentions).intersection(
