@@ -97,7 +97,7 @@ from agent_comms.execution.turn_goal_permission import TurnGoalPermission
 from agent_comms.execution.turn_item import CompactionChargeId, ProviderResponseId, UsageChargeId
 from agent_comms.execution.turn_phase import FailedPhase, TurnPhase
 from agent_comms.messaging.routing import Routing
-from agent_comms.messaging.send_result import CorrectionResult, CorrectionUnreported
+from agent_comms.messaging.published_message import MessagePublished
 from agent_comms.transcript.transcript_events import SpokenTextWire
 from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
@@ -1373,11 +1373,8 @@ class StorageDenialToolDetails(NativeToolDetails):
 
 
 @dataclass(frozen=True, kw_only=True)
-class PublishedMessageToolDetails(StrictFields, NativeToolDetails):
-    """The send owner supplies its original committed message, not a guessed acknowledgement."""
-    id: str
-    message: SentTranscript
-    correction: CorrectionResult = field(default_factory=CorrectionUnreported)
+class PublishedMessageToolDetails(StrictFields, NativeToolDetails, MessagePublished):
+    """The send owner's declared reply, read directly from native history."""
 
     def __post_init__(self):
         if self.id != self.message.source.message_id:
