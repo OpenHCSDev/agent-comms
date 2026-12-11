@@ -437,10 +437,9 @@ def upgrade(command: InstallRequest, root: Path, target: str, scratch: Path,
             except ValueError as error:
                 raise UpgradeRefused(str(error)) from None
             member = Install.member(root, command.retire)
-            pointed = LaunchRuntime.at_prefix(LaunchRuntime.current_pointer()).interpreter
-            if not pointed.exists():
-                raise UpgradeRefused(f"No installed stack at {pointed}")
-            installed = Stack(tree.path, commands)
+            installed = Stack(tree.path, commands).for_root(root)
+            if not installed.python.exists():
+                raise UpgradeRefused(f"No installed stack at {installed.python}")
             installed.require_runtime_wire()
             installed.require_uv()
         staged = TargetStack(tree.path, commands, runtime=runtime,
