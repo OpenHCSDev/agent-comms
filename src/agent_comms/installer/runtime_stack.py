@@ -428,7 +428,7 @@ class HistoricalRuntimeBuild(RuntimeBuild):
             if len(wheels) != 1:
                 raise UpgradeRefused("Historical Core must produce exactly one wheel")
             (core_wheel,) = wheels
-            client_wheel = self.client_wheel(source, recorded, core, core_wheel, output)
+            client_wheel = self.client_wheel(source, recorded, core, output)
             wheels = (core_wheel, client_wheel)
             built = source.extended(
                 HistoricalRuntime, runtime=LaunchRuntime.at_prefix(prefix),
@@ -438,14 +438,14 @@ class HistoricalRuntimeBuild(RuntimeBuild):
         return built
 
     def client_wheel(self, source: RuntimeStack, recorded: RuntimeResolution,
-                     core: str, core_wheel: Path, output: Path) -> Path:
+                     core: str, output: Path) -> Path:
         """Rebuild the recorded client with only Git-proven provider import moves."""
         commit = ToadPackage.commit(recorded)
         client = output / ToadPackage.import_root
         repository = Repo.acquire_github(ToadPackage.repository, client)
         repository.acquire(commit)
         self.commands.git(client, "checkout", "--detach", commit)
-        self.repair_client(source, recorded.core_commit, core, core_wheel, client, output)
+        self.repair_client(source, recorded.core_commit, core, client, output)
         self.commands.run(source.uv, "build", "--wheel", "--out-dir", output,
                           "--python", source.python, client)
         built = tuple(path for path in output.glob("*.whl")
@@ -456,13 +456,12 @@ class HistoricalRuntimeBuild(RuntimeBuild):
 
 
     def repair_client(self, source: RuntimeStack, previous: str, target: str,
-                      core_wheel: Path, client: Path, output: Path) -> None:
-        """Run NRA from Core's declared dependency, without importing either application."""
-        requirements = tuple(requirement for requirement in ProjectMetadata.from_wheel(core_wheel).requirements
-                             if requirement.name == "nominal-refactor-advisor")
-        if len(requirements) != 1:
-            raise UpgradeRefused("Core must declare exactly one NRA dependency")
-        (requirement,) = requirements
+                      client: Path, output: Path) -> None:
+        """Run the source runtime's installed compiler without resolving a second environment.
+
+        Wheel metadata omits uv's Git source declarations. Re-resolving its bare
+        dependency through a package index loses the installed compiler's origin.
+        """
         plan = output / "client-imports.plan.json"
         plan.write_text(json.dumps({"recipes": [{
             "recipe_id": "historical-client-provider-imports",
@@ -475,8 +474,6 @@ class HistoricalRuntimeBuild(RuntimeBuild):
                 "caller_root": str(client),
             }],
         }]}))
-        self.commands.run(source.uv, "tool", "run", "--python", source.python,
-                          "--refresh-package", requirement.name,
-                          "--from", str(requirement),
-                          "nominal-refactor-advisor", client, "--codemod-plan", plan,
+        self.commands.run(source.python, "-I", "-m", "nominal_refactor_advisor.cli",
+                          client, "--codemod-plan", plan,
                           "--codemod-apply", "--json")
