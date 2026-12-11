@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -123,7 +124,10 @@ deny('changed_command', shlex.join((ssh, '-F', str(configuration), alias, body +
 deny('changed_alias', shlex.join((ssh, '-F', str(configuration), 'other-colab', body)))
 deny('opaque_ssh', shlex.join((ssh, alias, body)))
 deny('forwarding_option', shlex.join((ssh, '-F', str(configuration), '-L', '1234:localhost:1', alias, body)))
-deny('foreign_executable', shlex.join(('/usr/bin/true/ssh', '-F', str(configuration), alias, body)))
+foreign = root / 'foreign' / 'ssh'
+foreign.parent.mkdir()
+shutil.copy2(binding.client.path, foreign)
+deny('foreign_executable', shlex.join((str(foreign), '-F', str(configuration), alias, body)))
 deny('alternate_config', shlex.join((ssh, '-F', str(provider), alias, body)))
 deny('remote_option_as_host', shlex.join((ssh, '-F', str(configuration), '--', '-oProxyCommand=false', body)))
 deny('changed_command_body', shlex.join((ssh, '-F', str(configuration), alias, body + ' < local.sh')))

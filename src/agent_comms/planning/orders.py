@@ -190,7 +190,7 @@ from agent_comms.projects.head_review import (
     UnpromotedHeadReview,
     UntouchedMergeArm,
 )
-from agent_comms.projects.remote_transport import ColabTransport, RemoteTransportAuthority
+from agent_comms.projects.remote_transport import RemoteTransportAuthority, SshTransport
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.slop import DeclarationDerivation, Slop
@@ -2290,9 +2290,9 @@ class OperationScope(CheckedWorkScope):
 
 @dataclass(frozen=True)
 class RemoteOperationScope(OperationScope, RemoteTransportAuthority):
-    """A non-authoring operation bound to an existing provider session and receiver roots."""
+    """A non-authoring operation bound to reviewed SSH inputs and receiver roots."""
 
-    transport: ColabTransport
+    transport: SshTransport
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -2308,8 +2308,7 @@ class RemoteOperationScope(OperationScope, RemoteTransportAuthority):
 
     def instructions(self, problem: str) -> tuple[str, ...]:
         return (
-            f'Remote session: {self.transport.name} at {self.transport.endpoint}; '
-            f'canonical store {self.transport.store.path}',
+            *self.transport.instructions(),
             *super().instructions(problem),
         )
 

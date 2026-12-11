@@ -673,5 +673,7 @@ def shell_storage_effects(command: str, cwd: Path) -> tuple[StorageEffect, ...]:
         for redirection in invocation.redirections:
             effects.extend(WriteStorageEffect(physical_path(path, invocation.cwd))
                            for path in redirection.written_paths())
-        effects.extend(ShellProgram.named(invocation.program).effects(invocation.args, invocation.cwd))
+        effects.extend(ShellProgram.named(next(iter(invocation.words), '')).effects(
+            invocation.args, invocation.cwd,
+        ))
     return tuple(effects)

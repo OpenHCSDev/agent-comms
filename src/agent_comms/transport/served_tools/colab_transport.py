@@ -2,21 +2,18 @@
 
 import getopt
 import shlex
-import shutil
 from pathlib import Path
 from typing import ClassVar, Self
 
 from colab_cli.state import StateStore
 
-from agent_comms.execution.child_process import BoundedRun
 from agent_comms.nominal.served_declaration import ServesDeclaration
 from agent_comms.projects import remote_transport
 from agent_comms.projects.remote_transport import (
     InstalledColabProgram,
-    RemoteWriteTarget,
-    TransportFile,
     TransportInput,
 )
+from agent_comms.transport.served_tools.ssh_configuration import SshConfiguration
 from agent_comms.transport.tool_denial import StorageDenied
 
 
@@ -29,46 +26,11 @@ class ColabTransport(remote_transport.ColabTransport, metaclass=ServesDeclaratio
     async def capture(
         cls, store: Path, name: str, endpoint: str, alias: str, configuration: Path
     ) -> Self:
-        RemoteWriteTarget.from_rsync(f"{alias}:/")
         reference = TransportInput.capture(store)
-        executable = shutil.which("ssh")
-        if executable is None:
-            raise StorageDenied("StorageRule: OpenSSH is unavailable")
-        client = TransportFile.capture(Path(executable))
-        config = TransportFile.capture(configuration)
-        # Includes and Match exec can change or execute the resolution itself.
-        for line in config.physical.read_text().splitlines():
-            words = shlex.split(line, comments=True)
-            if words and words[0].partition("=")[0].lower() in ("include", "match"):
-                raise StorageDenied(
-                    "StorageRule: bound transport config must be self-contained (no Include/Match)"
-                )
-        result = await BoundedRun.run(
-            (str(client.path), "-G", "-F", str(config.path), alias), timeout=30,
-        )
-        result.outcome.require_success(
-            lambda: StorageDenied("StorageRule: OpenSSH could not read the transport config")
-        )
-        settings = dict(line.split(" ", 1) for line in result.stdout.decode().splitlines())
-        extra_effects = (
-            "controlpath", "localforward", "remoteforward", "dynamicforward",
-            "knownhostscommand", "localcommand", "remotecommand",
-        )
-        if any(key in settings and settings[key] != "none" for key in extra_effects):
-            raise StorageDenied(
-                "StorageRule: bound SSH config must not add sockets, forwarding or commands"
-            )
-        if (
-            settings["permitlocalcommand"] != "no"
-            or settings["forwardagent"] != "no"
-            or settings["forwardx11"] != "no"
-            or settings["canonicalizehostname"] != "false"
-            or shlex.split(settings["userknownhostsfile"]) != ["/dev/null"]
-        ):
-            raise StorageDenied(
-                "StorageRule: bound SSH config needs no local commands, agent/X11 forwarding "
-                "or hostname rewriting, and UserKnownHostsFile /dev/null"
-            )
+        reviewed = await SshConfiguration.capture(alias, configuration)
+        settings = reviewed.settings
+        if shlex.split(settings['userknownhostsfile']) != ['/dev/null']:
+            raise StorageDenied('StorageRule: Colab transport needs UserKnownHostsFile /dev/null')
         if "proxycommand" not in settings:
             raise StorageDenied(
                 "StorageRule: Colab transport needs its existing-session ProxyCommand"
@@ -113,7 +75,10 @@ class ColabTransport(remote_transport.ColabTransport, metaclass=ServesDeclaratio
         if any(not path.is_absolute() for path in identity_paths):
             raise StorageDenied("StorageRule: an explicit Colab identity needs an absolute key path")
         identities = tuple(TransportInput.capture(path) for path in identity_paths)
-        binding = cls(reference, name, endpoint, alias, client, config, program, identities)
+        binding = cls(
+            reference, name, endpoint, program, identities=identities,
+            alias=alias, client=reviewed.client, configuration=reviewed.configuration,
+        )
         binding.require_current()
         return binding
 
@@ -126,12 +91,9 @@ class ColabTransport(remote_transport.ColabTransport, metaclass=ServesDeclaratio
             raise StorageDenied("StorageRule: supplied transport is not the currently resolved binding")
 
     def require_current(self) -> None:
-        self.client.require_current()
-        self.configuration.require_current()
+        self.require_ssh_inputs()
         self.program.require_current(self.provider_package)
         self.store.require_current()
-        for identity in self.identities:
-            identity.require_current()
         session = StateStore(str(self.store.path)).get(self.name)
         if session is None or session.name != self.name or session.endpoint != self.endpoint:
             raise StorageDenied(
