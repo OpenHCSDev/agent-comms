@@ -78,7 +78,7 @@ from agent_comms.registry.registry_document import (
     RegistrySnapshot,
 )
 from agent_comms.registry.relationship_store import ShadowRelation, SortableRelationshipGroup
-from agent_comms.registry.relationships import ThreadCommsSnapshot
+from agent_comms.registry.relationships import CommsRelationshipSnapshot
 from agent_comms.registry.thread_identity import ClaimedIdentity, ThreadIncarnation
 from agent_comms.registry.thread_results import (
     ImportDirectory,
@@ -732,12 +732,12 @@ class CommsThreadBranchTool(ReadRequest[ThreadBranch]):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsThreadRelationshipsTool(ReadRequest[ThreadCommsSnapshot]):
-    """One thread's relationship groups, as its sidebar shows them."""
+class CommsThreadRelationshipsTool(ReadRequest[CommsRelationshipSnapshot]):
+    """A thread or channel's relationship groups, as its sidebar shows them."""
 
-    label = "Thread relationships"
-    description = "One thread's inbound, outbound, parent, child and collaborating threads."
-    owner: Annotated[str, *tool_field("Thread whose relationships to read")]
+    label = "Conversation relationships"
+    description = "A thread's work relationships, or a channel's recorded senders and frozen recipients."
+    owner: Annotated[str, *tool_field("Thread or #channel whose relationships to read")]
 
 
 @dataclass(frozen=True, kw_only=True)

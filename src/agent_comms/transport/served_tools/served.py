@@ -75,7 +75,7 @@ from agent_comms.registry.registry_document import (
     RegistrySlice,
     RegistrySnapshot,
 )
-from agent_comms.registry.relationships import ThreadCommsSnapshot
+from agent_comms.registry.relationships import CommsRelationshipSnapshot
 from agent_comms.registry.thread_identity import ToolName
 from agent_comms.registry.thread_model import UndeclaredModel
 from agent_comms.registry.setting_roles import ModelSetting
@@ -552,12 +552,12 @@ class ServedCommsAnswerQuestionTool(
 
 
 class ServedCommsThreadRelationshipsTool(
-    ScreensArea, CoreRead[ThreadCommsSnapshot], CommsThreadRelationshipsTool
+    ScreensArea, CoreRead[CommsRelationshipSnapshot], CommsThreadRelationshipsTool
 ):
     """Serving CommsThreadRelationshipsTool."""
 
-    def apply(self, comms: Comms, caller: ToolCaller) -> ThreadCommsSnapshot:
-        return comms.relationships.snapshot(self.owner)
+    def apply(self, comms: Comms, caller: ToolCaller) -> CommsRelationshipSnapshot:
+        return comms.relationships.subject_snapshot(self.owner)
 
 
 class ServedCommsSetRelationshipOrderTool(
