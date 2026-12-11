@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
@@ -8,7 +8,7 @@ from pathlib import Path
 from agent_comms.comms import Comms
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_history import RepositoryReads
-from agent_comms.projects.remote_transport import RemoteWriteTarget
+from agent_comms.projects.remote_transport import RemoteTransportAuthority, RemoteWriteTarget
 from agent_comms.projects.repository_sources import RepositorySource
 from agent_comms.projects.repository_storage import RepositoryReader
 from agent_comms.projects.shell_effects import StorageEffect
@@ -80,22 +80,36 @@ class StorageProjection(StorageAdmission):
                 f"`agent-comms repository-checkout --from {owner.name} add P<n> OWNER/REPO`."
             )
 
-    def require_remote_write(
-        self, target: RemoteWriteTarget, shell: tuple[str, ...], cwd: Path,
-    ) -> None:
+    def remote_authority(
+        self, accepts: Callable[[RemoteTransportAuthority], bool],
+    ) -> RemoteTransportAuthority:
         authorities = tuple(
             authority
             for todo in self.comms.goals.todos.held_by(self.thread.incarnation.require_recorded())
             for authority in todo.order.checked().scope.remote_authorities()
-            if authority.admits_remote(target)
+            if accepts(authority)
         )
         if not authorities:
-            self.deny('Remote rsync needs a held RemoteOperationScope binding this existing '
-                      'session and receiver path; a source-edit allocation grants no transport.')
+            self.deny('Remote work needs a held operation binding its existing session and '
+                      'receiver or exact command; a source-edit allocation grants no transport.')
         if len({authority.transport for authority in authorities}) != 1:
-            self.deny('Multiple held scopes bind this receiver to different transports; '
-                      'correct the competing operation scope before uploading.')
-        authorities[0].require_remote(target, shell, cwd)
+            self.deny('Multiple held scopes bind this operation to different transports; '
+                      'correct the competing operation scope before execution.')
+        return authorities[0]
+
+    def require_remote_write(
+        self, target: RemoteWriteTarget, shell: tuple[str, ...], cwd: Path,
+    ) -> None:
+        self.remote_authority(lambda authority: authority.admits_remote(target)).require_remote(
+            target, shell, cwd,
+        )
+
+    def require_remote_command(
+        self, host: str, command: str, shell: tuple[str, ...], cwd: Path,
+    ) -> None:
+        self.remote_authority(
+            lambda authority: authority.admits_command(host, command),
+        ).require_command(host, command, shell, cwd)
 
     def deny(self, reason: str) -> None:
         self.rule.deny(reason)

@@ -2,7 +2,7 @@
 
 Core can check an rsync upload against a held `RemoteOperationScope`. The scope binds an already-authorized existing Colab session to explicit receiver directories. An ordinary operation or source-edit scope grants no remote write.
 
-This covers **rsync upload preflight only**. It does not qualify opaque SSH commands, `git clone`, HF downloads, scp, runtime allocation, or deployment. Keep using the existing transfer/execution owner; this adds storage checking, not another uploader.
+This covers rsync upload preflight and exact command bodies through the native owner's SSH transport. An ordinary `RemoteOperationScope` grants uploads only; `RemoteCommandOperationScope` additionally names each permitted command. It does not grant arbitrary SSH, scp, replacement allocation, or deployment success. Keep using the existing transfer/execution owner; this adds storage checking, not another uploader or executor.
 
 ## Before recording a scope
 
@@ -73,5 +73,40 @@ rsync -a -e 'ssh -F /absolute/ssh.config' source/ APPROVED_ALIAS:/content/projec
 The receiver must be the exact alias and an absolute descendant of a permitted root. User overrides, daemon syntax, parent traversal and receiver shell syntax fail. Competing held scopes that bind the same receiver to different transports fail rather than selecting one.
 
 Receiver temp/partial/backup overrides, remote command/options, batch modes, keep-directory-symlinks and deletion are unsupported for remote uploads. Local log output and `--remove-source-files` still pass the normal local write checks; remote permission never grants a local source edit. Local batch modes also check their generated `.sh` sidecar.
+
+## Native repo, cache and artifact commands
+
+Keep `Pod.remote`, `EnvironmentStep`, `HfPodSyncAction`, `WarmStateBackupStep` and the pipeline as the execution owners. Capture their actual generated remote command bodies and put those exact strings in the scope; do not replace them with another SSH runner or uploader. The existing native path is:
+
+```sh
+ssh -F /absolute/ssh.config APPROVED_ALIAS 'EXACT_REVIEWED_COMMAND_BODY'
+```
+
+The decoder retains the invoked executable path, checks it against the bound OpenSSH executable and requires exactly the reviewed `-F` config. Forwarding and other connection options fail. Changed host or command text fails. Multiple held scopes selecting the same command with different transport bindings fail rather than picking one.
+
+For example, native cache synchronization can be declared from the actual command body supplied by the owner:
+
+```python
+from agent_comms.planning.orders import RemoteCommandOperationScope
+
+body = (
+    'cd /workspace/personal-model && .venv/bin/python tools/live_training_vm.py '
+    'hf_pod_sync --direction push --repo trissim/personal-model-pod-cache '
+    '--rung compact_350m --domains all --repo-root /workspace/personal-model'
+)
+scope = RemoteCommandOperationScope(
+    operation=PlainText('Run the reviewed native cache synchronization'),
+    targets=(
+        Path('/workspace/personal-model'), Path('/workspace/host_cache'),
+        Path('/workspace/hf_home'), Path('/workspace/.uv_cache'),
+    ),
+    transport=transport,
+    commands=frozenset({body}),
+)
+```
+
+That example grants only the shown push body, not pull, training, provisioning or backup. Add those only as the accepted operation's actual generated strings. Use the same supported create/correct route described above. Serialization and durable corrections retain the complete command set; rendered order instructions show it.
+
+**Receiver roots constrain rsync destinations, not arbitrary command behavior.** Exact-command permission covers the reviewed program's effects, not an inferred filesystem jail. Review every command at its native source, its executable/repository/artifact inputs and any stdin it reads. Provisioning may write `/root/.local`, `/etc/ld.so.conf.d` and run `ldconfig`; native cache hydration may write `/workspace/.hf_cache_pulled`; backup may write `/workspace/warm_state_backup.log`. A repo-only claim would be false. Declare the actual receiver roots and name these command effects in the operation; never grant `/` to avoid reviewing them. Mutable remote programs, future child processes and input streams are not pinned or sandboxed by command-text matching.
 
 Checking re-reads the selected input references, configuration bytes, executable/interpreter/environment witnesses, canonical SDK files, and existing session identity. Keep these inputs stable through execution: this is a preflight check, not an OS sandbox, remote filesystem jail, or lifetime lease. A passing check is not evidence that an upload ran or that deployment succeeded.

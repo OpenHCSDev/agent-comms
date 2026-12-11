@@ -19,6 +19,11 @@ class StorageAdmission(ABC):
         self.deny(
             'Remote writes need an existing-session transport binding in this storage admission.')
 
+    def require_remote_command(
+        self, host: str, command: str, shell: tuple[str, ...], cwd: Path,
+    ) -> None:
+        self.deny('Remote execution needs a declared command and its bound transport.')
+
     @abstractmethod
     def deny(self, reason: str) -> None: ...
 
