@@ -709,7 +709,7 @@ class ThreadRelationships:
         delivery = DeliveryScope.capture(thread.name, registry, self.views.channels.catalog.read())
         people = {
             view.thread.name: view
-            for view in self.views.thread_views(RosterVisibility(archived=True))
+            for view in self.views.thread_views_from(registry, RosterVisibility(archived=True))
         }
         messages, limited = self._recent_messages()
 
