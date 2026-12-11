@@ -611,7 +611,7 @@ class UnownedWheelSpin(IdleExecutors, IndependentStandingRule, UndatedStandingRu
         owners = {rule.previous.owner_identity for rule in retained}
         unowned = tuple(todo for todo in rows if todo.id not in protected)
         # Reading every candidate's recent turns is the expensive part; no unowned row, no read.
-        idle = [unit for unit in cls.idle(comms, scan, snapshot=snapshot)
+        idle = [unit for unit in cls.idle(comms.root, scan, snapshot=snapshot)
                 if unit.incarnation not in owners] if unowned else []
         found = []
         for todo in unowned:

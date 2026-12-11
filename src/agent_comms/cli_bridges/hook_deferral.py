@@ -178,7 +178,7 @@ class ReadIdle:
 
     @classmethod
     def read(cls, comms: Comms, binding: Binding) -> Self:
-        return cls(tuple(unit.name for unit in IdleExecutors.read_idle(comms)))
+        return cls(tuple(unit.name for unit in IdleExecutors.read_idle(comms.goals)))
 
     def reasons(self, deferred: tuple[str, ...]) -> Iterator[str]:
         if self.units:
