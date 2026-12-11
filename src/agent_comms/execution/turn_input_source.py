@@ -233,6 +233,8 @@ class TurnInputSource(StartedInput, ABC):
         wait = sender.comms.goals.goal_wait(canonical)
         try:
             sender._require_context(self, current, wait)
+            # The launch claim gates admission, not tools of an already-started input.
+            self.require_goal_permit(sender.goal_permit, sender.goal_store)
         except ReservationViolationError as error:
             return sender._refusal(error)
         # Binding failures may be uncertain. Exceptions here still propagate;
