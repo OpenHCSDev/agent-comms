@@ -53,7 +53,7 @@ from agent_comms.execution.selected.source_batch import (
     SelectedSourceBatch,
 )
 from agent_comms.execution.turn_goal_permission import (
-    OwnerGoalPermission,
+    AcceptedGoalPermission,
     TurnGoalPermission,
 )
 from agent_comms.execution.turn_phase import (
@@ -152,7 +152,7 @@ class SelectedParticipant(
     publication: MroDispatch = field(default_factory=NoLivePublication, kw_only=True, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        self.goal_permission = TurnGoalPermission(OwnerGoalPermission(self.owner.thread.goal.authority))
+        self.goal_permission = TurnGoalPermission(AcceptedGoalPermission())
 
     async def observe_triage(self, event) -> None:
         await self.dispatch(event)
