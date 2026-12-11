@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+from agent_comms.projects.remote_transport import RemoteWriteTarget
 from agent_comms.projects.repository_sources import RepositorySource
 
 
@@ -11,6 +12,12 @@ class StorageAdmission(ABC):
 
     @abstractmethod
     def require_write(self, path: Path) -> None: ...
+
+    def require_remote_write(
+        self, target: RemoteWriteTarget, shell: tuple[str, ...], cwd: Path,
+    ) -> None:
+        self.deny(
+            'Remote writes need an existing-session transport binding in this storage admission.')
 
     @abstractmethod
     def deny(self, reason: str) -> None: ...
