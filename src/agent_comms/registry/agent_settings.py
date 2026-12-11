@@ -62,7 +62,8 @@ from agent_comms.registry.workspace_settings import (
     WorkspaceSettings,
 )
 from agent_comms.storage.locked_store import DocumentChange
-from agent_comms.team.dealt_sources import DealtSourceSelection
+from agent_comms.team.dealt_sources import BundledDealtSources, DealtSourceSelection
+from agent_comms.team.prompt_reads import DealtSource
 from agent_comms.team.rule_deal import DealMode, RuleGateSettings
 
 assert ScopeKey.SEPARATOR == SCOPE_SEPARATOR
@@ -419,6 +420,9 @@ class ResolvedAgentSettings:
             parents=self.parents,
             layers={scope_id: dict(values) for scope_id, values in self.layers.items()},
             resolved=resolved_wire,
+            rule_sources=tuple(
+                DealtSource.of(path) for path in BundledDealtSources.sources_for(self.values.rule_gate)
+            ),
         )
 
 
