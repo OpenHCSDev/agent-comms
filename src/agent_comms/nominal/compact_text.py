@@ -147,11 +147,10 @@ def _is_empty(value: object) -> bool:
 
 
 def _is_trivial_wire_dict(value: Mapping[object, object]) -> bool:
-    if not value:
-        return True
-    if len(value) == 1 and "kind" in value and value["kind"] in _TRIVIAL_KINDS:
-        return True
-    return False
+    match value:
+        case {"kind": str() as kind} if len(value) == 1:
+            return kind in _TRIVIAL_KINDS
+    return not value
 
 
 def _indent(text: str, prefix: str = "  ") -> str:
@@ -240,8 +239,6 @@ class CompactRenderer(MroDispatch):
         for raw_key, item in value.items():
             key = str(raw_key)
             if key in _NOISE_KEYS or _is_empty(item):
-                continue
-            if isinstance(item, Mapping) and _is_trivial_wire_dict(item):
                 continue
             rendered = self.render(item)
             if not rendered:
