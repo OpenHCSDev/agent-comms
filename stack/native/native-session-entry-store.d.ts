@@ -1,5 +1,4 @@
-import type { AgentMessage } from '@earendil-works/pi-agent-core';
-import type { FileEntry, SessionEntry, SessionHeader } from './session-manager.js';
+import type { FileEntry, SessionEntry, SessionHeader, SessionProjection } from './session-manager.js';
 
 export declare abstract class StoreAvailability {
     abstract requireOpen(): void;
@@ -36,6 +35,9 @@ export declare class EntryMetadata {
 export declare abstract class EntryStore {
     abstract get header(): SessionHeader;
     abstract get lastId(): string | null;
+    abstract get entryCount(): number;
+    get sessionName(): string | undefined;
+    protected observeSessionInfo(entry: SessionEntry, sequence: number): void;
     abstract metadata(id: string | null): EntryMetadata | undefined;
     abstract get(id: string): SessionEntry | undefined;
     abstract metadataEntries(): IterableIterator<EntryMetadata>;
@@ -64,6 +66,8 @@ export declare abstract class EntryStore {
     settingsMetadata(leafId?: string | null): IterableIterator<EntryMetadata>;
     contextSettings(leafId?: string | null, settings?: {model?: EntryMetadata['model']; thinkingLevel?: string | null}): {model: EntryMetadata['model']; thinkingLevel: string | null};
     contextEntries(leafId?: string | null): IterableIterator<SessionEntry>;
+    contextBranch(leafId?: string | null): IterableIterator<SessionEntry>;
+    buildSessionProjection(leafId?: string | null): SessionProjection;
     contextMetadata(leafId?: string | null): IterableIterator<EntryMetadata>;
     contextMessageCount(leafId?: string | null): number;
     trackedMetadata(): IterableIterator<EntryMetadata>;
@@ -79,6 +83,7 @@ export declare class MemoryEntryStore extends EntryStore {
     constructor(header: SessionHeader, entries?: Iterable<SessionEntry>);
     get header(): SessionHeader;
     get lastId(): string | null;
+    get entryCount(): number;
     metadata(id: string | null): EntryMetadata | undefined;
     get(id: string): SessionEntry | undefined;
     metadataEntries(): IterableIterator<EntryMetadata>;
@@ -89,16 +94,11 @@ export declare class MemoryEntryStore extends EntryStore {
     close(): void;
 }
 
-export declare function buildSessionContext(entries: SessionEntry[], leafId?: string | null): {
-    messages: AgentMessage[];
-    thinkingLevel: string;
-    model: {provider: string; modelId: string} | null;
-};
-
 export declare class DiskEntryStore extends EntryStore {
     constructor(file: string, options?: {indexDirectory?: string});
     get header(): SessionHeader;
     get lastId(): string | null;
+    get entryCount(): number;
     get revision(): string;
     metadata(id: string | null): EntryMetadata | undefined;
     get(id: string): SessionEntry | undefined;

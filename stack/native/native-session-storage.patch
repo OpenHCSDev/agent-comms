@@ -1,18 +1,18 @@
 --- a/dist/core/session-manager.js
 +++ b/dist/core/session-manager.js
-@@ -1,7 +1,11 @@
+@@ -1,7 +1,10 @@
 +import { DiskEntryStore, MemoryEntryStore } from "./session-entry-store.js";
- import { uuidv7 } from "@earendil-works/pi-ai";
+ import { getCurrentSystemMessage, uuidv7, } from "@earendil-works/pi-ai";
  import { NativeFileUnavailable, PrivateNativeFile } from "./native-private-file.js";
  import { randomUUID } from "crypto";
  import { appendFileSync, closeSync, createReadStream, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, statSync, writeFileSync, } from "fs";
 +import { fstatSync, linkSync, readFileSync, realpathSync, unlinkSync } from "fs";
 +import { createHash } from "crypto";
-+import { basename } from "path";
  import { readdir, stat } from "fs/promises";
- import { dirname, join, resolve } from "path";
+ import { basename, dirname, join } from "path";
  import { createInterface } from "readline";
-@@ -18,147 +22,9 @@
+@@ -18,92 +21,9 @@
+         throw new Error("Session id must be non-empty, contain only alphanumeric characters, '-', '_', and '.', and start and end with an alphanumeric character");
      }
  }
 -/** Generate a unique short ID (8 hex chars, collision-checked) */
@@ -26,7 +26,7 @@
 +/** UUID identity does not require a historical absence query. */
 +function generateId() {
      return randomUUID();
- }
+-}
 -/** Migrate v1 → v2: add id/parentId tree structure. Mutates in place. */
 -function migrateV1ToV2(entries) {
 -    const ids = new Set();
@@ -103,113 +103,21 @@
 -        }
 -    }
 -    return entries;
--}
--export function getLatestCompactionEntry(entries) {
--    for (let i = entries.length - 1; i >= 0; i--) {
--        if (entries[i].type === "compaction") {
--            return entries[i];
--        }
--    }
--    return null;
--}
--function buildEntryIndex(entries, byId) {
--    if (byId)
--        return byId;
--    const index = new Map();
--    for (const entry of entries) {
--        index.set(entry.id, entry);
--    }
--    return index;
--}
--function buildSessionPath(entries, leafId, byId) {
--    const index = buildEntryIndex(entries, byId);
--    let leaf;
--    if (leafId === null) {
--        return [];
--    }
--    if (leafId) {
--        leaf = index.get(leafId);
--    }
--    leaf ??= entries[entries.length - 1];
--    if (!leaf) {
--        return [];
--    }
--    const path = [];
--    let current = leaf;
--    while (current) {
--        path.push(current);
--        current = current.parentId ? index.get(current.parentId) : undefined;
--    }
--    path.reverse();
--    return path;
--}
--function getSessionContextSettings(path) {
--    let thinkingLevel = "off";
--    let model = null;
--    for (const entry of path) {
--        if (entry.type === "thinking_level_change") {
--            thinkingLevel = entry.thinkingLevel;
--        }
--        else if (entry.type === "model_change") {
--            model = { provider: entry.provider, modelId: entry.modelId };
--        }
--        else if (entry.type === "message" && entry.message.role === "assistant") {
--            model = { provider: entry.message.provider, modelId: entry.message.model };
--        }
--    }
--    return { thinkingLevel, model };
--}
- /**
-  * Project one selected session entry into LLM/runtime messages.
-  * Plain custom entries are display/state entries and do not participate in context.
-@@ -195,46 +67,11 @@
-  * by the kept entries starting at firstKeptEntryId and all entries after the
-  * compaction entry. Older summarized entries are omitted.
-  */
--export function buildContextEntries(entries, leafId, byId) {
--    const path = buildSessionPath(entries, leafId, byId);
--    let compaction = null;
--    for (const entry of path) {
--        if (entry.type === "compaction") {
--            compaction = entry;
--        }
--    }
--    if (!compaction) {
--        return path;
--    }
--    const compactionIdx = path.findIndex((entry) => entry.id === compaction.id);
--    if (compactionIdx < 0) {
--        return path;
--    }
--    const contextEntries = [compaction];
--    let foundFirstKept = false;
--    for (let i = 0; i < compactionIdx; i++) {
--        const entry = path[i];
--        if (entry.id === compaction.firstKeptEntryId) {
--            foundFirstKept = true;
--        }
--        if (foundFirstKept) {
--            contextEntries.push(entry);
--        }
--    }
--    contextEntries.push(...path.slice(compactionIdx + 1));
--    return contextEntries;
--}
- /**
-  * Build the session context from entries using tree traversal.
-  * If leafId is provided, walks from that entry to root.
-  * Handles compaction and branch summaries along the path.
-  */
--export function buildSessionContext(entries, leafId, byId) {
--    const path = buildSessionPath(entries, leafId, byId);
--    const { thinkingLevel, model } = getSessionContextSettings(path);
--    const messages = buildContextEntries(entries, leafId, byId).flatMap(sessionEntryToContextMessages);
--    return { messages, thinkingLevel, model };
--}
- /**
-  * Compute the default session directory for a cwd.
-  * Encodes cwd into a safe directory name under ~/.pi/agent/sessions/.
-@@ -274,51 +111,6 @@
+ }
+ export function getLatestCompactionEntry(entries) {
+     for (let i = entries.length - 1; i >= 0; i--) {
+@@ -261,6 +181,10 @@
+     const path = buildSessionPath(entries, leafId, byId);
+     const { thinkingLevel, model } = getSessionContextSettings(path);
+     const contextEntries = buildContextEntries(entries, leafId, byId);
++    return projectSessionContext(contextEntries, { thinkingLevel, model });
++}
++export function projectSessionContext(contextEntries, { thinkingLevel, model }) {
++    contextEntries = Array.from(contextEntries);
+     const edits = new Map();
+     for (const entry of contextEntries) {
+         if (entry.type === "context_edit")
+@@ -326,53 +250,6 @@
      }
  }
  /** Exported for testing */
@@ -227,17 +135,19 @@
 -            const bytesRead = readSync(fd, buffer, 0, buffer.length, null);
 -            if (bytesRead === 0)
 -                break;
--            pending += decoder.write(buffer.subarray(0, bytesRead));
+-            const text = decoder.write(buffer.subarray(0, bytesRead));
+-            // Only the new text is scanned, so a line longer than the read buffer is not rescanned per read.
 -            let lineStart = 0;
--            let newlineIndex = pending.indexOf("\n", lineStart);
+-            let newlineIndex = text.indexOf("\n", lineStart);
 -            while (newlineIndex !== -1) {
--                const entry = parseSessionEntryLine(pending.slice(lineStart, newlineIndex));
+-                const entry = parseSessionEntryLine(pending + text.slice(lineStart, newlineIndex));
 -                if (entry)
 -                    entries.push(entry);
+-                pending = "";
 -                lineStart = newlineIndex + 1;
--                newlineIndex = pending.indexOf("\n", lineStart);
+-                newlineIndex = text.indexOf("\n", lineStart);
 -            }
--            pending = pending.slice(lineStart);
+-            pending += text.slice(lineStart);
 -        }
 -        pending += decoder.end();
 -        const finalEntry = parseSessionEntryLine(pending);
@@ -261,7 +171,7 @@
  /**
   * Inspect a physical line while searching for the first parsed session entry.
   * Blank and malformed lines are skipped to match loadEntriesFromFile().
-@@ -580,23 +372,108 @@
+@@ -641,10 +518,116 @@
   * Branching moves the leaf to an earlier entry, allowing new branches without
   * modifying history.
   *
@@ -288,6 +198,7 @@
 +}
 +function pr48WriterLock(file, write) {
 +    if (!file) return write();
++    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
 +    const canonical = existsSync(file) ? realpathSync(file) :
 +        join(realpathSync(dirname(file)), basename(file));
 +    const lock = `${canonical}.pr48-writer.lock`;
@@ -339,6 +250,24 @@
 +    }
 +}
 +
++function* branchedEntries(store, leafId) {
++    let parentId = null;
++    const replacementByLabelId = new Map();
++    let pendingLabels = [];
++    for (const entry of store.branch(leafId)) {
++        if (entry.type === 'label') {
++            pendingLabels.push(entry.id);
++            continue;
++        }
++        for (const id of pendingLabels) replacementByLabelId.set(id, entry.id);
++        pendingLabels = [];
++        yield entry.type === 'compaction'
++            ? {...entry, parentId, firstKeptEntryId: replacementByLabelId.get(entry.firstKeptEntryId) ?? entry.firstKeptEntryId}
++            : {...entry, parentId};
++        parentId = entry.id;
++    }
++}
++
  export class SessionManager extends PrivateNativeFile(Object) {
 +    // Irreversible for this instance. Never reset by newSession or setSessionFile.
 +    #acAssertUsable() {
@@ -360,6 +289,7 @@
      sessionId = "";
      sessionFile;
      sessionDir;
+@@ -652,16 +635,15 @@
      cwd;
      persist;
      flushed = false;
@@ -369,26 +299,39 @@
 -    labelTimestampsById = new Map();
 +    entryStore;
      leafId = null;
--    constructor(cwd, sessionDir, sessionFile, persist, newSessionOptions, preloadedFileEntries) {
 +    _pr48LoadedRevision = null;
-+    constructor(cwd, sessionDir, sessionFile, persist, newSessionOptions) {
++    #nativeParentsSynced = false;
+     /**
+      * @param customSessionDir Custom session directory, or undefined for the cwd's default directory.
+      *   The directory is created when the first session file is written.
+      */
+-    constructor(cwd, customSessionDir, sessionFile, persist, newSessionOptions, preloadedFileEntries) {
++    constructor(cwd, customSessionDir, sessionFile, persist, newSessionOptions, preloadedFileEntries, preloadedStore) {
          super();
          this.cwd = resolvePath(cwd);
-         this.sessionDir = normalizePath(sessionDir);
+         const defaultSessionDir = getDefaultSessionDirPath(this.cwd);
+@@ -673,46 +655,57 @@
+         this.sessionDir = persist ? (this.customSessionDir ?? defaultSessionDir) : "";
          this.persist = persist;
-@@ -603,46 +464,48 @@
-             mkdirSync(this.sessionDir, { recursive: true, mode: 0o700 });
-         }
          if (sessionFile) {
 -            this._setSessionFile(sessionFile, preloadedFileEntries);
 -        }
 -        else if (preloadedFileEntries?.length) {
 -            this._loadEntries(preloadedFileEntries, newSessionOptions);
-+            this._setSessionFile(sessionFile);
++            this._setSessionFile(sessionFile, preloadedStore);
          }
          else {
              this.newSession(newSessionOptions);
-         }
+-        }
++            if (preloadedFileEntries?.length) {
++                const previous = this.entryStore;
++                const header = preloadedFileEntries.find(entry => entry.type === 'session') ?? previous.header;
++                this.entryStore = new MemoryEntryStore(header, preloadedFileEntries.filter(entry => entry.type !== 'session'));
++                previous.close();
++                this.sessionId = header.id;
++                this.leafId = this.entryStore.lastId;
++            }
++        }
 +        this._assertLoadedRevision();
 +    }
 +    _assertLoadedRevision() {
@@ -401,9 +344,7 @@
      setSessionFile(sessionFile) {
 +        return this.#acMutation(() => {
          this._setSessionFile(sessionFile);
-+        this._assertLoadedRevision();
-+        });
-     }
+-    }
 -    _setSessionFile(sessionFile, preloadedFileEntries) {
 -        this.sessionFile = resolvePath(sessionFile);
 -        if (existsSync(this.sessionFile)) {
@@ -411,12 +352,16 @@
 -            // If file was empty, initialize it with a valid session header. If it was
 -            // non-empty but did not parse as a pi session, fail without modifying it.
 -            if (entries.length === 0) {
-+    _setSessionFile(sessionFile) {
++        this._assertLoadedRevision();
++        });
++    }
++    _setSessionFile(sessionFile, preloadedStore) {
 +        return this.#acMutation(() => {
 +            this.sessionFile = resolvePath(sessionFile);
++            this.#nativeParentsSynced = false;
 +            const observedRevision = pr48DiskRevision(this.sessionFile);
 +            if (existsSync(this.sessionFile) && statSync(this.sessionFile).size) {
-+                const next = new DiskEntryStore(this.sessionFile);
++                const next = preloadedStore ?? new DiskEntryStore(this.sessionFile);
 +                this.entryStore?.close();
 +                this.entryStore = next;
 +                this._pr48LoadedRevision = this.entryStore.revision;
@@ -450,7 +395,7 @@
          if (options?.id !== undefined) {
              assertValidSessionId(options.id);
          }
-@@ -656,68 +519,20 @@
+@@ -726,69 +719,21 @@
              cwd: this.cwd,
              parentSession: options?.parentSession,
          };
@@ -462,14 +407,14 @@
 +        this.entryStore = new MemoryEntryStore(header);
          this.leafId = null;
          this.flushed = false;
++        this.#nativeParentsSynced = false;
          if (this.persist) {
              const fileTimestamp = timestamp.replace(/[:.]/g, "-");
              this.sessionFile = join(this.getSessionDir(), `${fileTimestamp}_${this.sessionId}.jsonl`);
          }
 +        this._pr48LoadedRevision = null;
          return this.sessionFile;
-+        });
-     }
+-    }
 -    _loadEntries(entries, options) {
 -        const header = entries.find((e) => e.type === "session");
 -        if (header) {
@@ -510,6 +455,7 @@
 -    _rewriteFile() {
 -        if (!this.persist || !this.sessionFile)
 -            return;
+-        mkdirSync(dirname(this.sessionFile), { recursive: true, mode: 0o700 });
 -        const fd = openSync(this.sessionFile, "w", 0o600);
 -        try {
 -            for (const entry of this.fileEntries) {
@@ -520,36 +466,28 @@
 -            closeSync(fd);
 -        }
 -    }
++        });
++    }
 +
 +
      isPersisted() {
          return this.persist;
      }
-@@ -737,44 +552,41 @@
-         return this.sessionFile;
-     }
+@@ -819,73 +764,61 @@
+      * closing pi without chatting leaves no file behind. Starting at the user message (not the
+      * first assistant reply) keeps the prompt on disk if the first turn never completes (#10000).
+      */
+-    _hasConversation() {
+-        return this.fileEntries.some((e) => e.type === "message" && (e.message.role === "user" || e.message.role === "assistant"));
+-    }
      _persist(entry) {
--        if (!this.persist || !this.sessionFile)
--            return;
--        const hasAssistant = this.fileEntries.some((e) => e.type === "message" && e.message.role === "assistant");
--        if (!hasAssistant) {
--            if (this.flushed) {
--                appendFileSync(this.sessionFile, `${JSON.stringify(entry)}\n`);
--            }
--            else {
--                // Mark as not flushed so when assistant arrives, all entries get written
--                this.flushed = false;
--            }
--            return;
-+        if (!this.persist || !this.sessionFile) return;
-+        let hasAssistant = entry.type === 'message' && entry.message.role === 'assistant';
-+        if (!this.flushed && !hasAssistant) for (const meta of this.entryStore.metadataEntries()) {
-+            if (meta.role === 'assistant') { hasAssistant = true; break; }
-         }
-+        if (!this.flushed && !hasAssistant) return;
+         if (!this.persist || !this.sessionFile)
+             return;
          if (!this.flushed) {
--            const fd = openSync(this.sessionFile, "wx", 0o600);
-+            const fd = openSync(this.sessionFile, existsSync(this.sessionFile) ? 'w' : 'wx', 0o600);
+-            if (!this._hasConversation())
+-                return;
+-            mkdirSync(dirname(this.sessionFile), { recursive: true, mode: 0o700 });
+             const fd = openSync(this.sessionFile, "wx", 0o600);
              try {
 -                for (const e of this.fileEntries) {
 -                    writeFileSync(fd, `${JSON.stringify(e)}\n`);
@@ -569,18 +507,30 @@
 +        } else appendFileSync(this.sessionFile, JSON.stringify(entry) + '\n');
      }
      _appendEntry(entry) {
+-        const previousLeafId = this.leafId;
 -        this.fileEntries.push(entry);
 -        this.byId.set(entry.id, entry);
 -        this.leafId = entry.id;
--        this._persist(entry);
+-        try {
+-            this._persist(entry);
+-        }
+-        catch (error) {
+-            // Keep memory in line with the file: an entry that was not written must not become the
+-            // parent of later entries, or the file would hold entries pointing to a missing parent.
+-            this.fileEntries.pop();
+-            this.byId.delete(entry.id);
+-            this.leafId = previousLeafId;
+-            throw error;
+-        }
 +        return this.#acMutation(() => {
-+        return pr48WriterLock(this.persist ? this.sessionFile : undefined, () => {
++        const writesFile = this.persist && (this.flushed || entry.type === 'message' && (entry.message.role === 'user' || entry.message.role === 'assistant'));
++        return pr48WriterLock(writesFile ? this.sessionFile : undefined, () => {
 +            // Every native append uses the same per-session cross-process lock.
 +            // A stale in-memory manager must not attach a sibling after another
 +            // process advanced the file, even for non-compaction writes.
 +            if (this.persist && pr48DiskRevision(this.sessionFile) !== this._pr48LoadedRevision)
 +                throw new Error("Native session writer changed; no replay");
-+            try { this._persist(entry); }
++            try { if (writesFile) this._persist(entry); }
 +            catch { throw new Error("Native session write outcome unknown; no replay"); }
 +            this.entryStore = this.entryStore.committedAppend(entry, this.flushed ? this.sessionFile : undefined);
 +            this.leafId = entry.id;
@@ -594,8 +544,8 @@
 +        this.#acAssertUsable();
          if (!this.persist || !this.sessionFile)
              throw new NativeFileUnavailable("Native input requires a persisted owner-controlled session");
++        mkdirSync(dirname(this.sessionFile), { recursive: true, mode: 0o700 });
          return this.requirePrivateNativeFile();
-@@ -812,22 +624,21 @@
      }
      /** Find exactly one durable or pending native tracked input, including old branches. */
      getTrackedInput(inputId) {
@@ -625,7 +575,7 @@
              if (tracked.length !== 1) throw new Error("Explicit native input ID required");
              inputId = tracked[0].message.inputId;
          }
-@@ -841,7 +652,7 @@
+@@ -899,20 +832,13 @@
          if (!this.flushed) {
              const fd = openSync(this.sessionFile, "wx", 0o600);
              try {
@@ -634,11 +584,28 @@
                      writeFileSync(fd, `${JSON.stringify(item)}\n`);
                  }
                  fsyncSync(fd);
-@@ -867,7 +678,11 @@
+             }
+             finally {
+                 closeSync(fd);
+-            }
+-            const parentFd = openSync(dirname(this.sessionFile), "r");
+-            try {
+-                fsyncSync(parentFd);
+-            }
+-            finally {
+-                closeSync(parentFd);
+             }
+             this.flushed = true;
+         }
+@@ -925,7 +851,15 @@
                  closeSync(fd);
              }
          }
-+        this.entryStore = this.entryStore.storedAt(this.sessionFile);
++        if (!this.#nativeParentsSynced) {
++            acSyncParents(dirname(this.sessionFile));
++            this.#nativeParentsSynced = true;
++        }
++        this.entryStore = this.entryStore.syncedAt(this.sessionFile);
 +        this._pr48LoadedRevision = pr48DiskRevision(this.sessionFile);
          return entry.id;
 +        });
@@ -646,14 +613,16 @@
      }
      /** Append a message as child of current leaf, then advance leaf. Returns entry id.
       * Does not allow writing CompactionSummaryMessage and BranchSummaryMessage directly.
-@@ -876,36 +691,38 @@
+@@ -934,36 +868,40 @@
       * These need to be appended via appendCompaction() and appendBranchSummary() methods.
       */
      appendMessage(message) {
-+        return this.#acMutation(() => {
 -        if (message?.role === "user" && message.inputId && this.getTrackedInput(message.inputId)) {
 -            throw new Error("Native input ID is already present in this session");
 -        }
++        return this.#acMutation(() => {
++        if (message?.role === 'user' && message.inputId && this.getTrackedInput(message.inputId))
++            throw new Error('Native input ID is already present in this session');
          const entry = {
              type: "message",
 -            id: generateId(this.byId),
@@ -691,23 +660,34 @@
              parentId: this.leafId,
              timestamp: new Date().toISOString(),
              provider,
-@@ -913,12 +733,14 @@
+@@ -971,12 +909,13 @@
          };
          this._appendEntry(entry);
          return entry.id;
 +        });
      }
-     /** Append a compaction summary as child of current leaf, then advance leaf. Returns entry id. */
-     appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromHook, usage) {
-+        return this.#acMutation(() => {
+     /** Append model-attributed usage that does not participate in LLM context. Returns the appended entry. */
+     appendUsage(kind, provider, model, usage, note) {
          const entry = {
-             type: "compaction",
+             type: "usage",
 -            id: generateId(this.byId),
 +            id: generateId(),
              parentId: this.leafId,
              timestamp: new Date().toISOString(),
-             summary,
-@@ -930,45 +752,44 @@
+             kind,
+@@ -990,9 +929,10 @@
+     }
+     /** Append a compaction summary as child of current leaf, then advance leaf. Returns entry id. */
+     appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromHook, usage) {
++        return this.#acMutation(() => {
+         const timestamp = new Date().toISOString();
+         const systemMessage = getCurrentSystemMessage(this.buildSessionProjection().messages);
+-        const id = generateId(this.byId);
++        const id = generateId();
+         const entry = {
+             type: "compaction",
+             id,
+@@ -1008,45 +948,42 @@
          };
          this._appendEntry(entry);
          return entry.id;
@@ -748,23 +728,21 @@
      /** Get the current session name from the latest session_info entry, if any. */
      getSessionName() {
 -        // Walk entries in reverse to find the latest session_info entry.
--        // Empty names explicitly clear the session title.
--        const entries = this.getEntries();
--        for (let i = entries.length - 1; i >= 0; i--) {
--            const entry = entries[i];
+-        // Empty names explicitly clear the session title. Reads fileEntries directly: the footer
+-        // calls this on every frame, and getEntries() copies the whole session.
+-        for (let i = this.fileEntries.length - 1; i >= 0; i--) {
+-            const entry = this.fileEntries[i];
 -            if (entry.type === "session_info") {
 -                return entry.name?.trim() || undefined;
 -            }
 -        }
 -        return undefined;
 +        this.#acAssertUsable();
-+        for (const meta of this.entryStore.metadataEntries()) if (meta.type === 'session_info')
-+            return this.entryStore.get(meta.id).name?.trim() || undefined;
-+        return undefined;
++        return this.entryStore.sessionName;
      }
      /**
       * Append a custom message entry (for extensions) that participates in LLM context.
-@@ -979,18 +800,20 @@
+@@ -1057,18 +994,20 @@
       * @returns Entry id
       */
      appendCustomMessageEntry(customType, content, display, details) {
@@ -784,9 +762,31 @@
          return entry.id;
 +        });
      }
-     // =========================================================================
-     // Tree Traversal
-@@ -999,28 +822,26 @@
+     /** Append a branch-local edit to an earlier model-visible entry. */
+     appendContextEdit(targetId, replacement) {
+@@ -1078,10 +1017,10 @@
+                 (typeof replacement.content !== "string" && !Array.isArray(replacement.content)))) {
+             throw new Error("Context edit replacement must be null or contain string/array content");
+         }
+-        const target = this.byId.get(targetId);
++        const target = this.entryStore.get(targetId);
+         if (!target)
+             throw new Error(`Entry ${targetId} not found`);
+-        if (!this.getBranch().some((entry) => entry.id === targetId)) {
++        if (!this.entryStore.branchContains(this.leafId, targetId)) {
+             throw new Error(`Entry ${targetId} is not on the active branch`);
+         }
+         const editable = target.type === "custom_message" ||
+@@ -1099,7 +1038,7 @@
+             : replacement;
+         const entry = {
+             type: "context_edit",
+-            id: generateId(this.byId),
++            id: generateId(),
+             parentId: this.leafId,
+             timestamp: new Date().toISOString(),
+             targetId,
+@@ -1115,86 +1054,72 @@
          return this.leafId;
      }
      getLeafEntry() {
@@ -811,7 +811,7 @@
 -        }
 -        return children;
 +        this.#acAssertUsable();
-+        return this.entryStore.children(parentId);
++        return Array.from(this.entryStore.children(parentId));
      }
      /**
       * Get the label for an entry, if any.
@@ -823,11 +823,12 @@
      }
      /**
       * Set or clear a label on an entry.
-@@ -1028,91 +849,75 @@
+      * Labels are user-defined markers for bookmarking/navigation.
       * Pass undefined or empty string to clear the label.
       */
-     appendLabelChange(targetId, label) {
+-    appendLabelChange(targetId, label) {
 -        if (!this.byId.has(targetId)) {
++    appendLabelChange(targetId, label, timestamp = new Date().toISOString()) {
 +        return this.#acMutation(() => {
 +        if (!this.entryStore.has(targetId)) {
              throw new Error(`Entry ${targetId} not found`);
@@ -837,7 +838,8 @@
 -            id: generateId(this.byId),
 +            id: generateId(),
              parentId: this.leafId,
-             timestamp: new Date().toISOString(),
+-            timestamp: new Date().toISOString(),
++            timestamp,
              targetId,
              label,
          };
@@ -859,7 +861,7 @@
 -     * Use buildSessionContext() to get the resolved messages for the LLM.
 +     * Use entryStore.contextEntries() to get the resolved messages for the LLM.
       */
--    getBranch(fromId) {
+     getBranch(fromId) {
 -        const path = [];
 -        const startId = fromId ?? this.leafId;
 -        let current = startId ? this.byId.get(startId) : undefined;
@@ -869,27 +871,29 @@
 -        }
 -        path.reverse();
 -        return path;
--    }
-+    getBranch(fromId) {
 +        return Array.from(this.entryStore.branch(fromId ?? this.leafId));
-+    }
+     }
      /**
       * Build the active, compaction-aware entry list for context/rendering.
       * Uses tree traversal from current leaf.
       */
--    buildContextEntries() {
+     buildContextEntries() {
 -        return buildContextEntries(this.getEntries(), this.leafId, this.byId);
-+    *buildContextEntries() {
 +        this.#acAssertUsable();
-+        yield* this.entryStore.contextEntries(this.leafId);
++        return Array.from(this.entryStore.contextEntries(this.leafId));
      }
      /**
       * Build the session context (what gets sent to the LLM).
       * Uses tree traversal from current leaf.
       */
--    buildSessionContext() {
--        return buildSessionContext(this.getEntries(), this.leafId, this.byId);
--    }
+     buildSessionProjection() {
+-        return buildSessionProjection(this.getEntries(), this.leafId, this.byId);
++        this.#acAssertUsable();
++        return this.entryStore.buildSessionProjection(this.leafId);
+     }
+     buildSessionContext() {
+         const { messages, thinkingLevel, model } = this.buildSessionProjection();
+@@ -1203,13 +1128,9 @@
      /**
       * Get session header.
       */
@@ -897,21 +901,24 @@
 -        const h = this.fileEntries.find((e) => e.type === "session");
 -        return h ? h : null;
 -    }
+-    /** Number of session entries (excludes header), without copying them like `getEntries()`. */
 +    getHeader() { return this.entryStore.header; }
+     getEntryCount() {
+-        return this.byId.size;
++        return this.entryStore.entryCount;
+     }
      /**
       * Get all session entries (excludes header). Returns a shallow copy.
-      * The session is append-only: use appendXXX() to add entries, branch() to
+@@ -1217,7 +1138,7 @@
       * change the leaf pointer. Entries cannot be modified or deleted.
       */
--    getEntries() {
+     getEntries() {
 -        return this.fileEntries.filter((e) => e.type !== "session");
--    }
-+    getEntries() {
 +        return Array.from(this.entryStore.entries());
-+    }
+     }
      /**
       * Get the session as a tree structure. Returns a shallow defensive copy of all entries.
-      * A well-formed session has exactly one root (first entry with parentId === null).
+@@ -1225,18 +1146,21 @@
       * Orphaned entries (broken parent chain) are also returned as roots.
       */
      getTree() {
@@ -939,7 +946,7 @@
              if (entry.parentId === null || entry.parentId === entry.id) {
                  roots.push(node);
              }
-@@ -1147,10 +946,12 @@
+@@ -1271,10 +1195,12 @@
       * are not modified or deleted.
       */
      branch(branchFromId) {
@@ -953,7 +960,7 @@
      }
      /**
       * Reset the leaf pointer to null (before any entries).
-@@ -1158,7 +959,9 @@
+@@ -1282,7 +1208,9 @@
       * Use this when navigating to re-edit the first user message.
       */
      resetLeaf() {
@@ -963,7 +970,7 @@
      }
      /**
       * Start a new branch with a summary of the abandoned path.
-@@ -1166,14 +969,15 @@
+@@ -1290,14 +1218,15 @@
       * context from the abandoned conversation path.
       */
      branchWithSummary(branchFromId, summary, details, fromHook, usage) {
@@ -981,7 +988,7 @@
              parentId: branchFromId,
              timestamp: new Date().toISOString(),
              fromId,
-@@ -1184,6 +988,7 @@
+@@ -1308,6 +1237,7 @@
          };
          this._appendEntry(entry);
          return entry.id;
@@ -989,7 +996,7 @@
      }
      /**
       * Create a new session file containing only the path from root to the specified leaf.
-@@ -1191,112 +996,47 @@
+@@ -1315,110 +1245,50 @@
       * Returns the new session file path, or undefined if not persisting.
       */
      createBranchedSession(leafId) {
@@ -1018,8 +1025,10 @@
 -                ? {
 -                    ...entry,
 -                    parentId: pathParentId,
--                    firstKeptEntryId: replacementByLabelId.get(entry.firstKeptEntryId) ?? entry.firstKeptEntryId,
-+        return this.#acMutation(() => pr48WriterLock(this.persist ? this.sessionFile : undefined, () => {
+-                    firstKeptEntryId: entry.firstKeptEntryId === entry.id
+-                        ? entry.id
+-                        : (replacementByLabelId.get(entry.firstKeptEntryId) ?? entry.firstKeptEntryId),
++        return this.#acMutation(() => pr48WriterLock(this.persist && this.flushed ? this.sessionFile : undefined, () => {
 +            this._assertLoadedRevision();
 +            if (!this.entryStore.has(leafId)) throw new Error(`Entry ${leafId} not found`);
 +            const source = this.entryStore;
@@ -1027,35 +1036,38 @@
 +            const header = { type: 'session', version: CURRENT_SESSION_VERSION, id: createSessionId(),
 +                timestamp, cwd: this.cwd, parentSession: this.sessionFile };
 +            const file = this.persist ? join(this.sessionDir, `${timestamp.replace(/[:.]/g, '-')}_${header.id}.jsonl`) : undefined;
++            const writeNow = file && source.ancestors(leafId).some(meta => meta.role === 'user' || meta.role === 'assistant');
 +            let next;
-+            if (file) {
++            if (writeNow) {
 +                pr48WriterLock(file, () => {
 +                    const fd = openSync(file, 'wx', 0o600);
 +                    try {
 +                        writeFileSync(fd, JSON.stringify(header) + '\n');
-+                        for (const entry of source.branch(leafId)) writeFileSync(fd, JSON.stringify(entry) + '\n');
++                        for (const entry of branchedEntries(source, leafId)) writeFileSync(fd, JSON.stringify(entry) + '\n');
 +                        fsyncSync(fd);
 +                        acSyncParents(dirname(file));
 +                    } catch (cause) { throw new Error("Native branch outcome unknown; no replay", {cause}); }
 +                    finally { closeSync(fd); }
 +                });
 +                next = new DiskEntryStore(file);
-+            } else next = new MemoryEntryStore(header, source.branch(leafId));
++            } else next = new MemoryEntryStore(header, branchedEntries(source, leafId));
 +            // Labels may have been changed on another branch after this leaf.
 +            this.entryStore = next;
 +            this.sessionId = header.id;
 +            this.sessionFile = file;
-+            this.flushed = Boolean(file);
-+            this._pr48LoadedRevision = file ? next.revision : null;
++            this.flushed = Boolean(writeNow);
++            this.#nativeParentsSynced = Boolean(writeNow);
++            this._pr48LoadedRevision = writeNow ? next.revision : null;
 +            this.leafId = next.lastId;
 +            try {
 +                const labels = new Map();
-+                for (const label of source.labels()) labels.set(label.targetId, label.label);
++                for (const label of source.labels()) labels.set(label.targetId, label);
 +                const copiedLabels = new Map();
 +                for (const label of next.labels()) copiedLabels.set(label.targetId, label.label);
 +                for (const meta of source.branchMetadata(leafId)) {
++                    if (meta.type === 'label') continue;
 +                    const label = labels.get(meta.id);
-+                    if (label !== copiedLabels.get(meta.id)) this.appendLabelChange(meta.id, label);
++                    if (label?.label !== copiedLabels.get(meta.id)) this.appendLabelChange(meta.id, label?.label, label?.timestamp);
                  }
 -                : { ...entry, parentId: pathParentId });
 -            pathParentId = entry.id;
@@ -1102,13 +1114,9 @@
 -            this.sessionId = newSessionId;
 -            this.sessionFile = newSessionFile;
 -            this._buildIndex();
--            // Only write the file now if it contains an assistant message.
--            // Otherwise defer to _persist(), which creates the file on the
--            // first assistant response, matching the newSession() contract
--            // and avoiding the duplicate-header bug when _persist()'s
--            // no-assistant guard later resets flushed to false.
--            const hasAssistant = this.fileEntries.some((e) => e.type === "message" && e.message.role === "assistant");
--            if (hasAssistant) {
+-            // Use the same rule as _persist(): write now if the branched path already
+-            // has a conversation, otherwise let _persist() create the file later.
+-            if (this._hasConversation()) {
 -                this._rewriteFile();
 -                this.flushed = true;
 -            }
@@ -1142,7 +1150,7 @@
      }
      /**
       * Create a new session.
-@@ -1315,26 +1051,10 @@
+@@ -1437,24 +1307,16 @@
       */
      static open(path, sessionDir, cwdOverride) {
          const resolvedPath = resolvePath(path);
@@ -1163,28 +1171,21 @@
 -            }
 -        }
 -        const cwd = cwdOverride ?? (header ? getSessionHeaderCwd(header) : undefined) ?? process.cwd();
--        // If no sessionDir provided, derive from file's parent directory
--        const dir = sessionDir ? normalizePath(sessionDir) : resolve(resolvedPath, "..");
--        return new SessionManager(cwd, dir, resolvedPath, true, undefined, preloadedFileEntries);
-+        const dir = sessionDir ? normalizePath(sessionDir) : dirname(resolvedPath);
-+        const manager = new SessionManager(cwdOverride ?? process.cwd(), dir, resolvedPath, true);
-+        manager.cwd = cwdOverride ?? manager.entryStore.header.cwd ?? process.cwd();
-+        return manager;
+-        return new SessionManager(cwd, sessionDir, resolvedPath, true, undefined, preloadedFileEntries);
++        if (!existsSync(resolvedPath) || statSync(resolvedPath).size === 0)
++            return new SessionManager(cwdOverride ?? process.cwd(), sessionDir, resolvedPath, true);
++        const store = new DiskEntryStore(resolvedPath);
++        try {
++            const cwd = cwdOverride ?? store.header.cwd ?? process.cwd();
++            return new SessionManager(cwd, sessionDir, resolvedPath, true, undefined, undefined, store);
++        } catch (error) {
++            store.close();
++            throw error;
++        }
      }
      /**
       * Continue the most recent session, or create new if none.
-@@ -1351,8 +1071,8 @@
-         return new SessionManager(cwd, dir, undefined, true);
-     }
-     /** Create an in-memory session (no file persistence), optionally from entries held outside the filesystem. */
--    static inMemory(cwd = process.cwd(), options, entries) {
--        return new SessionManager(cwd, "", undefined, false, options, entries);
-+    static inMemory(cwd = process.cwd(), options) {
-+        return new SessionManager(cwd, "", undefined, false, options);
-     }
-     /**
-      * Fork a session from another project directory into the current project.
-@@ -1362,45 +1082,47 @@
+@@ -1482,52 +1344,47 @@
       * @param sessionDir Optional session directory. If omitted, uses default for targetCwd.
       */
      static forkFrom(sourcePath, targetCwd, sessionDir, options) {
@@ -1225,14 +1226,21 @@
 -            cwd: resolvedTargetCwd,
 -            parentSession: resolvedSourcePath,
 -        };
--        writeFileSync(newSessionFile, `${JSON.stringify(newHeader)}\n`, { flag: "wx", mode: 0o600 });
--        // Copy all non-header entries from source
--        for (const entry of sourceEntries) {
--            if (entry.type !== "session") {
--                appendFileSync(newSessionFile, `${JSON.stringify(entry)}\n`);
+-        // Write the header and all non-header entries through one fd. Reopening the file per entry
+-        // is slow where open/close is expensive (e.g. filesystem security monitors).
+-        const fd = openSync(newSessionFile, "wx", 0o600);
+-        try {
+-            writeFileSync(fd, `${JSON.stringify(newHeader)}\n`);
+-            for (const entry of sourceEntries) {
+-                if (entry.type !== "session") {
+-                    writeFileSync(fd, `${JSON.stringify(entry)}\n`);
+-                }
 -            }
 -        }
--        return new SessionManager(resolvedTargetCwd, dir, newSessionFile, true);
+-        finally {
+-            closeSync(fd);
+-        }
+-        return new SessionManager(resolvedTargetCwd, sessionDir, newSessionFile, true);
 +            const timestamp = new Date().toISOString();
 +            const id = options?.id ?? createSessionId();
 +            const header = { type: 'session', version: CURRENT_SESSION_VERSION, id, timestamp,
@@ -1269,7 +1277,7 @@
 +        });
      }
      /**
-      * List all sessions for a directory.
+      * Find an exact session ID without loading transcript bodies.
 --- a/dist/core/compaction/compaction.js
 +++ b/dist/core/compaction/compaction.js
 @@ -7,7 +7,7 @@
@@ -1971,9 +1979,9 @@
 @@ -1,3 +1,4 @@
 +import type { EntryStore } from "./session-entry-store.js";
  import type { AgentMessage } from "@earendil-works/pi-agent-core";
- import { type ImageContent, type Message, type TextContent, type Usage } from "@earendil-works/pi-ai";
+ import { type AssistantMessage, type ImageContent, type Message, type SystemMessage, type TextContent, type ToolResultMessage, type Usage, type UserMessage } from "@earendil-works/pi-ai";
  import { type BashExecutionMessage, type CustomMessage } from "./messages.ts";
-@@ -63,7 +64,7 @@
+@@ -75,7 +76,7 @@
   * Purpose: Persist extension state across session reloads. On reload, extensions can
   * scan entries for their customType and reconstruct internal state.
   *
@@ -1982,7 +1990,7 @@
   * For injecting content into context, see CustomMessageEntry.
   */
  export interface CustomEntry<T = unknown> extends SessionEntryBase {
-@@ -87,7 +88,7 @@
+@@ -99,7 +100,7 @@
   * Use customType to identify your extension's entries.
   *
   * Unlike CustomEntry, this DOES participate in LLM context.
@@ -1991,27 +1999,12 @@
   * Use details for extension-specific metadata (not sent to LLM).
   *
   * display controls TUI rendering:
-@@ -114,14 +115,6 @@
-     /** Timestamp of the latest label change for this entry, if any */
-     labelTimestamp?: string;
- }
--export interface SessionContext {
--    messages: AgentMessage[];
--    thinkingLevel: string;
--    model: {
--        provider: string;
--        modelId: string;
--    } | null;
--}
- export interface SessionInfo {
-     path: string;
-     id: string;
-@@ -137,13 +130,10 @@
+@@ -175,17 +176,17 @@
      firstMessage: string;
      allMessagesText: string;
  }
--export type ReadonlySessionManager = Pick<SessionManager, "getCwd" | "getSessionDir" | "getSessionId" | "getSessionFile" | "getLeafId" | "getLeafEntry" | "getEntry" | "getLabel" | "getBranch" | "buildContextEntries" | "getHeader" | "getEntries" | "getTree" | "getSessionName">;
-+export type ReadonlySessionManager = Pick<SessionManager, "getCwd" | "getSessionDir" | "getSessionId" | "getSessionFile" | "getLeafId" | "getLeafEntry" | "getEntry" | "getLabel" | "getBranch" | "buildContextEntries" | "getHeader" | "getEntries" | "entryStore" | "getTree" | "getSessionName">;
+-export type ReadonlySessionManager = Pick<SessionManager, "getCwd" | "getSessionDir" | "getSessionId" | "getSessionFile" | "getLeafId" | "getLeafEntry" | "getEntry" | "getLabel" | "getBranch" | "buildContextEntries" | "buildSessionProjection" | "getHeader" | "getEntries" | "getTree" | "getSessionName">;
++export type ReadonlySessionManager = Pick<SessionManager, "getCwd" | "getSessionDir" | "getSessionId" | "getSessionFile" | "getLeafId" | "getLeafEntry" | "getEntry" | "getLabel" | "getBranch" | "buildContextEntries" | "buildSessionProjection" | "getHeader" | "getEntries" | "entryStore" | "getTree" | "getSessionName">;
  export declare function assertValidSessionId(id: string): void;
  /** Exported for testing */
 -export declare function migrateSessionEntries(entries: FileEntry[]): void;
@@ -2021,7 +2014,14 @@
  /**
   * Project one selected session entry into LLM/runtime messages.
   * Plain custom entries are display/state entries and do not participate in context.
-@@ -157,16 +147,13 @@
+  */
++export declare function getLatestCompactionEntry(entries: SessionEntry[]): CompactionEntry | null;
++export declare function buildContextEntries(entries: SessionEntry[], leafId?: string | null, byId?: Map<string, SessionEntry>): SessionEntry[];
++export declare function projectSessionContext(entries: Iterable<SessionEntry>, settings: Pick<SessionContext, "model" | "thinkingLevel">): SessionProjection;
+ export declare function sessionEntryToContextMessages(entry: SessionEntry): AgentMessage[];
+ /**
+  * Build the active, compaction-aware session entry list.
+@@ -195,7 +196,6 @@
   * by the kept entries starting at firstKeptEntryId and all entries after the
   * compaction entry. Older summarized entries are omitted.
   */
@@ -2029,16 +2029,15 @@
  /**
   * Build the session context from entries using tree traversal.
   * If leafId is provided, walks from that entry to root.
-  * Handles compaction and branch summaries along the path.
-  */
--export declare function buildSessionContext(entries: SessionEntry[], leafId?: string | null, byId?: Map<string, SessionEntry>): SessionContext;
+@@ -209,7 +209,6 @@
+ export declare function buildSessionContext(entries: SessionEntry[], leafId?: string | null, byId?: Map<string, SessionEntry>): SessionContext;
  export declare function getDefaultSessionDir(cwd: string, agentDir?: string): string;
  /** Exported for testing */
 -export declare function loadEntriesFromFile(filePath: string): FileEntry[];
  /** Exported for testing */
  export declare function findMostRecentSession(sessionDir: string, cwd?: string): string | null;
- export type SessionListProgress = (loaded: number, total: number) => void;
-@@ -178,7 +165,7 @@
+ export type SessionListProgress = (loaded: number, total: number, 
+@@ -223,7 +222,7 @@
   * Branching moves the leaf to an earlier entry, allowing new branches without
   * modifying history.
   *
@@ -2047,7 +2046,7 @@
   * handles compaction summaries and follows the path from root to current leaf.
   */
  export declare class SessionManager {
-@@ -188,19 +175,13 @@
+@@ -234,10 +233,7 @@
      private cwd;
      private persist;
      private flushed;
@@ -2057,8 +2056,9 @@
 -    private labelTimestampsById;
 +    entryStore: EntryStore;
      private leafId;
-     private constructor();
-     /** Switch to a different session file (used for resume and branching) */
+     /**
+      * @param customSessionDir Custom session directory, or undefined for the cwd's default directory.
+@@ -248,9 +244,6 @@
      setSessionFile(sessionFile: string): void;
      private _setSessionFile;
      newSession(options?: NewSessionOptions): string | undefined;
@@ -2067,48 +2067,38 @@
 -    private _rewriteFile;
      isPersisted(): boolean;
      getCwd(): string;
-     getSessionDir(): string;
-@@ -247,7 +228,7 @@
+     /** Directory where /new, /fork and /clone create session files: the custom directory or the cwd's default. */
+@@ -267,7 +260,6 @@
+      * closing pi without chatting leaves no file behind. Starting at the user message (not the
+      * first assistant reply) keeps the prompt on disk if the first turn never completes (#10000).
+      */
+-    private _hasConversation;
+     _persist(entry: SessionEntry): void;
+     private _appendEntry;
+     /** Append a message as child of current leaf, then advance leaf. Returns entry id.
+@@ -311,7 +303,7 @@
      /**
       * Get all direct children of an entry.
       */
 -    getChildren(parentId: string): SessionEntry[];
-+    getChildren(parentId: string): IterableIterator<SessionEntry>;
++    getChildren(parentId: string | null): SessionEntry[];
      /**
       * Get the label for an entry, if any.
       */
-@@ -261,19 +242,18 @@
+@@ -321,11 +313,11 @@
+      * Labels are user-defined markers for bookmarking/navigation.
+      * Pass undefined or empty string to clear the label.
+      */
+-    appendLabelChange(targetId: string, label: string | undefined): string;
++    appendLabelChange(targetId: string, label: string | undefined, timestamp?: string): string;
      /**
       * Walk from entry to root, returning all entries in path order.
       * Includes all entry types (messages, compaction, model changes, etc.).
 -     * Use buildSessionContext() to get the resolved messages for the LLM.
 +     * Use entryStore.contextEntries() to get the resolved messages for the LLM.
       */
--    getBranch(fromId?: string): SessionEntry[];
-+    getBranch(fromId?: string): SessionEntry[];
+     getBranch(fromId?: string): SessionEntry[];
      /**
-      * Build the active, compaction-aware entry list for context/rendering.
-      * Uses tree traversal from current leaf.
-      */
--    buildContextEntries(): SessionEntry[];
-+    buildContextEntries(): IterableIterator<SessionEntry>;
-     /**
-      * Build the session context (what gets sent to the LLM).
-      * Uses tree traversal from current leaf.
-      */
--    buildSessionContext(): SessionContext;
-     /**
-      * Get session header.
-      */
-@@ -283,7 +262,7 @@
-      * The session is append-only: use appendXXX() to add entries, branch() to
-      * change the leaf pointer. Entries cannot be modified or deleted.
-      */
--    getEntries(): SessionEntry[];
-+    getEntries(): SessionEntry[];
-     /**
-      * Get the session as a tree structure. Returns a shallow defensive copy of all entries.
-      * A well-formed session has exactly one root (first entry with parentId === null).
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
 @@ -2,7 +2,7 @@
