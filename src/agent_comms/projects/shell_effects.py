@@ -26,7 +26,9 @@ from agent_comms.transport.tool_denial import SelectedToolDenied, StorageDenied
 from agent_comms_hooks.shell_commands import ShellCommand
 
 
+@dataclass(frozen=True)
 class ShellProgram(NamedProgram):
+    command: str
     programs: ClassVar[dict[str, type[ShellProgram]]] = {}
 
     @classmethod
@@ -38,9 +40,10 @@ class ShellProgram(NamedProgram):
 
     @classmethod
     def named(cls, name: str) -> ShellProgram:
-        normalized = name if name in cls.programs else re.sub(r'\d+(?:\.\d+)*$', '', name)
+        basename = Path(name).name
+        normalized = basename if basename in cls.programs else re.sub(r'\d+(?:\.\d+)*$', '', basename)
         kind = cls.programs.get(normalized, cls)
-        return (kind if kind.accepts(name) else cls)()
+        return (kind if kind.accepts(basename) else cls)(command=name)
 
     @classmethod
     def accepts(cls, name: str) -> bool:
@@ -94,6 +97,38 @@ class RemoteRsyncStorageEffect(StorageEffect):
 
     def check(self, projection: StorageAdmission) -> None:
         projection.require_remote_write(self.target, self.shell, self.cwd)
+
+
+@dataclass(frozen=True)
+class RemoteCommandStorageEffect(StorageEffect):
+    host: str
+    command: str
+    shell: tuple[str, ...]
+    cwd: Path
+
+    def check(self, projection: StorageAdmission) -> None:
+        projection.require_remote_command(self.host, self.command, self.shell, self.cwd)
+
+
+class SshProgram(ShellProgram, names=frozenset({'ssh'})):
+    """Decode the explicit-config command path used by the native remote owner."""
+
+    def effects(self, args: list[str], cwd: Path) -> tuple[StorageEffect, ...]:
+        try:
+            options, arguments = getopt.getopt(args, 'F:')
+        except getopt.GetoptError as error:
+            raise StorageDenied(f'StorageRule: unsupported remote SSH option: {error}') from error
+        if len(options) != 1 or options[0][0] != '-F' or len(arguments) < 2:
+            raise StorageDenied(
+                'StorageRule: remote execution needs ssh -F CONFIG ALIAS COMMAND and '
+                'a held RemoteCommandOperationScope declaring the actual command.'
+            )
+        return (RemoteCommandStorageEffect(
+            host=arguments[0],
+            command=' '.join(arguments[1:]),
+            shell=(self.command, '-F', options[0][1]),
+            cwd=cwd,
+        ),)
 
 
 class WorkingTreeStorageEffect(WriteStorageEffect):
@@ -638,5 +673,5 @@ def shell_storage_effects(command: str, cwd: Path) -> tuple[StorageEffect, ...]:
         for redirection in invocation.redirections:
             effects.extend(WriteStorageEffect(physical_path(path, invocation.cwd))
                            for path in redirection.written_paths())
-        effects.extend(ShellProgram.named(invocation.program).effects(invocation.args, invocation.cwd))
+        effects.extend(ShellProgram.named(invocation.words[0]).effects(invocation.args, invocation.cwd))
     return tuple(effects)

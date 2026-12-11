@@ -210,9 +210,9 @@ class ColabTransport(RemoteTransport):
             )
         executable = shutil.which(shell[0])
         if executable is None or Path(executable).resolve() != self.client.physical:
-            raise StorageDenied("StorageRule: rsync selected a different OpenSSH executable")
+            raise StorageDenied("StorageRule: command selected a different OpenSSH executable")
         if (cwd / shell[2]).expanduser().resolve() != self.configuration.physical:
-            raise StorageDenied("StorageRule: rsync selected a different transport config")
+            raise StorageDenied("StorageRule: command selected a different transport config")
         self.require_current()
 
 
@@ -233,6 +233,12 @@ class RemoteTransportAuthority(ABC):
                 "StorageRule: receiver is outside this operation transport and remote roots"
             )
         self.transport.require_shell(shell, cwd)
+
+    def admits_command(self, host: str, command: str) -> bool:
+        return False
+
+    def require_command(self, host: str, command: str, shell: tuple[str, ...], cwd: Path) -> None:
+        raise StorageDenied('StorageRule: this transport scope grants rsync, not remote execution')
 
     @abstractmethod
     def remote_authorities(self) -> tuple[RemoteTransportAuthority, ...]: ...

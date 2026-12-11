@@ -2315,6 +2315,33 @@ class RemoteOperationScope(OperationScope, RemoteTransportAuthority):
 
 
 @dataclass(frozen=True)
+class RemoteCommandOperationScope(RemoteOperationScope):
+    """Exact reviewed command bodies, executed by the existing bound SSH transport."""
+
+    commands: frozenset[str]
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if not self.commands or any(not command.strip() for command in self.commands):
+            raise TodoError('Remote execution needs its actual nonempty command bodies.')
+
+    def admits_command(self, host: str, command: str) -> bool:
+        return host == self.transport.alias and command in self.commands
+
+    def require_command(self, host: str, command: str, shell: tuple[str, ...], cwd: Path) -> None:
+        if not self.admits_command(host, command):
+            raise TodoError('Remote command differs from this operation declaration.')
+        self.transport.require_shell(shell, cwd)
+
+    def instructions(self, problem: str) -> tuple[str, ...]:
+        return (
+            *super().instructions(problem),
+            'Remote command bodies (exact match; receiver roots do not sandbox these commands):',
+            *sorted(self.commands),
+        )
+
+
+@dataclass(frozen=True)
 class RequirementChangeScope(FixScope):
     """Edit to meet a changed requirement, not repair a previously required guarantee.
 
