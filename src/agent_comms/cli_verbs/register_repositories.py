@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Annotated
 
 from agent_comms.cli_verbs.cli_result import CliResult
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
+from agent_comms.cli_verbs.cli_verb import RootCliCommand
 from agent_comms.nominal.field_codec import AbsolutePathText, Argument
 from agent_comms.projects.repo import Repo
 from agent_comms.registry.registration import Registration
@@ -20,7 +20,7 @@ class RepositoriesResult(CliResult):
 
 @dataclass(frozen=True, kw_only=True)
 class RegisterRepositoriesCliCommand(
-    CliCommand[RepositoriesResult], declared_name="register-repositories"
+    RootCliCommand[RepositoriesResult], declared_name="register-repositories"
 ):
     """Register real checkout/source bindings without installing a runtime."""
 
@@ -37,10 +37,12 @@ class RegisterRepositoriesCliCommand(
         ),
     ] = Repo.default_source
 
-    def apply(self, ctx: CliBus) -> RepositoriesResult:
+    def answer(self, root: Path) -> RepositoriesResult:
         repositories = tuple(
             Repo.from_origin(checkout, source=self.source_root)
             for checkout in self.checkouts
         )
-        project = ctx.registry.configure_team_project(AdditionalRepositories(repositories))
+        project = Registration(RegistryFile.path_in(root)).configure_team_project(
+            AdditionalRepositories(repositories)
+        )
         return RepositoriesResult(project.registered_repos())
