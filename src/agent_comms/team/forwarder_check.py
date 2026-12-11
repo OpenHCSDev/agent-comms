@@ -95,15 +95,99 @@ def overrides(sources):
     return found
 
 
+class RecursiveTraversal(ast.NodeVisitor):
+    """Prove conditional descent through a declared same-class child, not a foreign provider."""
+
+    def __init__(self) -> None:
+        self.returns: dict[tuple[str, str], bool] = {}
+
+    def visit_FunctionDef(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        """A function without a declaring class cannot prove a child-provider identity."""
+        if node.body and isinstance(node.body[0], ast.Return) and node.body[0].value is not None:
+            self.returns[node.name, ast.dump(node.body[0].value)] = False
+        self.generic_visit(node)
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self.visit_FunctionDef(node)
+
+    @staticmethod
+    def same_class(annotation: ast.expr, name: str) -> bool:
+        match annotation:
+            case ast.Name(id=declared):
+                return declared == name
+            case ast.Subscript(value=ast.Name(id=declared)):
+                return declared == name
+            case ast.BinOp(left=child, op=ast.BitOr(), right=ast.Constant(value=None)):
+                return RecursiveTraversal.same_class(child, name)
+        return False
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        children = {
+            statement.target.id for statement in node.body
+            if isinstance(statement, ast.AnnAssign)
+            and isinstance(statement.target, ast.Name)
+            and self.same_class(statement.annotation, node.name)
+        }
+        for method in node.body:
+            if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            if not method.body or not isinstance(method.body[0], ast.Return):
+                continue
+            value = method.body[0].value
+            if value is None:
+                continue
+            proved = False
+            match value:
+                case ast.IfExp(
+                    test=test,
+                    body=ast.Call(func=ast.Attribute(
+                        value=ast.Attribute(value=ast.Name(id="self"), attr=child), attr=called)),
+                    orelse=ast.Attribute(value=ast.Name(id="self"), attr=local),
+                ) if child in children and local != child and called == method.name:
+                    match test:
+                        case ast.Attribute(value=ast.Name(id="self"), attr=guard):
+                            proved = guard == child
+                        case ast.Compare(left=ast.Attribute(value=ast.Name(id="self"), attr=guard),
+                                         ops=[ast.IsNot()], comparators=[ast.Constant(value=None)]):
+                            proved = guard == child
+            key = method.name, ast.dump(value)
+            self.returns[key] = self.returns.get(key, True) and proved
+        # Nested declarations retain their own child types and method bodies.
+        for statement in node.body:
+            if isinstance(statement, ast.ClassDef):
+                self.visit(statement)
+
+    def matches(self, match: re.Match[str], diff: str) -> bool:
+        end = diff.find('\n', match.end())
+        suffix = diff[match.end():end if end >= 0 else len(diff)]
+        returned = (match.group(0).split('\n')[-1] + suffix).lstrip('+ \t')
+        try:
+            statement = ast.parse(returned).body[0]
+        except (SyntaxError, IndexError):
+            return False
+        return (isinstance(statement, ast.Return)
+                and statement.value is not None
+                and self.returns.get((match.group(2), ast.dump(statement.value)), False))
+
+
 def forwarders_added(diff, sources=()):
     """Lines a diff adds that only hand a call to another object. A subclass answering a question its base declares
     (sources: the files after the change) is a per-state override, which is the polymorphism the paper asks for.
     A call that passes the holder itself (`return self.state.ready(self)`) asks the current state object to decide
     for this owner: that is the state pattern doing the deciding, not a hand-off."""
+    sources = tuple(sources)
     kept = overrides(sources)
+    recursive = RecursiveTraversal()
+    for source in sources:
+        try:
+            recursive.visit(ast.parse(source))
+        except SyntaxError:
+            continue
     state_call = re.compile(r'return self\.\w+\.\w+\((?:[^()]*,\s*)?self\b')
     defs = lambda text: re.search(r'def (\w+)', text)
     return ([m.group(0).strip() for m in FORWARDER.finditer(diff)
              if not (defs(m.group(0)) and defs(m.group(0)).group(1) in kept) and not state_call.search(m.group(0))]
             + [f'def {m.group(2)} -> self.?.{m.group(2)}' for m in FORWARD_BODY.finditer(diff)
-               if m.group(2) not in kept and not state_call.search(diff[m.start():m.end() + 200].split('\n+', 2)[1] if '\n+' in diff[m.start():m.end()+200] else '')])
+               if m.group(2) not in kept
+               and not recursive.matches(m, diff)
+               and not state_call.search(diff[m.start():m.end() + 200].split('\n+', 2)[1] if '\n+' in diff[m.start():m.end()+200] else '')])
