@@ -9,6 +9,7 @@ from dataclasses import dataclass, field, replace
 from typing import Annotated, ClassVar, Self
 from urllib.parse import quote
 
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
 
 from agent_comms.execution.history_view import Dated
@@ -37,7 +38,6 @@ from agent_comms.messaging.routing import (
     TurnRouting,
 )
 from agent_comms.nominal.compact_text import CompactText
-from agent_comms.nominal.declared_family import DeclaredFamily
 
 
 class SpokenTextWire:

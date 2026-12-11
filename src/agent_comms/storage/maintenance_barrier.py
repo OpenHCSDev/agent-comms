@@ -18,11 +18,12 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, ClassVar, Literal, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.send_outcome import GrantedSend, HeldSend
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     ClaimId,
     FieldCodec,

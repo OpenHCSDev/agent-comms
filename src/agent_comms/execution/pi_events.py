@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Callable, Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
 
 from agent_comms.execution import agent_events as events
@@ -75,7 +76,6 @@ from agent_comms.execution.turn_phase import (
     ToolRunningPhase,
     TurnPhase,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     DeclaredWireType,
     FieldCodec,

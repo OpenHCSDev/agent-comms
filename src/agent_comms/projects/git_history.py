@@ -20,8 +20,8 @@ from types import MappingProxyType
 from typing import Annotated, ClassVar, Final, Self
 
 from immutables import Map, MapMutation
+from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     GitCommitText,

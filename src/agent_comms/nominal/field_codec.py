@@ -62,7 +62,7 @@ from pydantic_core import core_schema
 from python_introspect import declared_field_label
 from typing_extensions import TypeAliasType, TypeForm
 
-from agent_comms.nominal.declared_family import DeclaredFamily, UntaggedRecords
+from metaclass_registry.declared_family import DeclaredFamily, UntaggedRecords
 from agent_comms.nominal.json_schema import JsonScalar, JsonSchemaOwner, JsonString
 from agent_comms.nominal.registration_inheritance import RegistrationInheritance
 from agent_comms.nominal.sealed import Sealed

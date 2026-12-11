@@ -9,7 +9,8 @@ ask a member what it ``grants``; they never name or compare members.
 from abc import ABC
 from collections.abc import Sequence
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
+
 
 
 class RelevanceCapability(ABC):

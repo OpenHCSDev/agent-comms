@@ -20,6 +20,8 @@ from functools import cached_property, partial
 from pathlib import Path
 from typing import ClassVar, Self, cast, final, get_type_hints
 
+from metaclass_registry.class_fact import ClassFact
+from metaclass_registry.declared_family import DeclaredFamily, DeclaredFirstMembers
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms.coordination.errors import (
@@ -51,8 +53,6 @@ from agent_comms.messaging.notification_reads import NotificationRead
 from agent_comms.messaging.read_basis import DisplayCut, NoDisplaySelection
 from agent_comms.messaging.revision_views import BusSourceView
 from agent_comms.nominal.async_types import UnitFuture, UnitTask
-from agent_comms.nominal.class_fact import ClassFact
-from agent_comms.nominal.declared_family import DeclaredFamily, DeclaredFirstMembers
 from agent_comms.nominal.field_codec import (
     DeclaredError,
     FieldCodec,

@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from pydantic import JsonValue
 
 from agent_comms.execution import agent_events as events
@@ -99,7 +100,6 @@ from agent_comms.execution.turn_phase import FailedPhase, TurnPhase
 from agent_comms.messaging.routing import Routing
 from agent_comms.messaging.published_message import MessagePublished
 from agent_comms.transcript.transcript_events import SpokenTextWire
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     ExternalNull,
     ExternalNullMember,

@@ -5,11 +5,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
 
 from agent_comms.execution.input_attempt import HistoricalInput, UnresolvedInput
 from agent_comms.execution.input_disposition import DeliveryOverview
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_presentation import ThreadPresentation, ThreadPresentationStatus
 

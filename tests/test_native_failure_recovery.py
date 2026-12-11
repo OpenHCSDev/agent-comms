@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import pytest
+from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import IdentityConflict
@@ -29,7 +30,6 @@ from agent_comms.execution.selected.turn import (
     SelectedAttempt,
     SelectedPrompt,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.text_digest import TextDigest
 from conftest import accept_initial, publish_initial
 from native_proof_cases import append_input_entry, recorded_context, write_proof_rows

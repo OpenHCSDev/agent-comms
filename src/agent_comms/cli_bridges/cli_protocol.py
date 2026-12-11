@@ -9,6 +9,7 @@ from graphlib import TopologicalSorter
 from itertools import groupby
 from typing import Annotated, ClassVar, Never, Self, Union
 
+from metaclass_registry.declared_family import UnknownFamilyMember
 from pydantic import (
     Discriminator,
     GetCoreSchemaHandler,
@@ -25,7 +26,6 @@ from agent_comms.cli_verbs.reply_output import PrintedReply
 from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.errors import RelationViolationError, UnexposedToolError
-from agent_comms.nominal.declared_family import UnknownFamilyMember
 from agent_comms.nominal.field_codec import DeclaredError, DeclaredErrorRecord, ErrorRecorder, TimestampText
 from agent_comms.storage.maintenance_barrier import MaintenanceHeldError
 from agent_comms.storage.recorded_time import UnrecordedTimeError

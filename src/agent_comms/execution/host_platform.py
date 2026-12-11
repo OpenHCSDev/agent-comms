@@ -17,7 +17,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import ClassVar, Self
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
+
 
 
 class RelayEnding(ABC):

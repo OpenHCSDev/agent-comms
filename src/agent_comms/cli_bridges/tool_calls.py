@@ -13,12 +13,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import ClassVar
 
+from metaclass_registry.declared_family import UniqueExternalSelector
 from pydantic import AliasChoices, Field, JsonValue, ValidationError
 
 from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
 from agent_comms.execution.tool_results import ToolDiff
 from agent_comms.execution.turn_item import NativeItemId
-from agent_comms.nominal.declared_family import UniqueExternalSelector
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, ToolCallId
 from agent_comms.transcript.transcript_events import ToolEndTranscript, ToolStartTranscript
 from agent_comms.transport.native_tools import (

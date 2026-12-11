@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import BaseModel, Field
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
@@ -17,7 +18,6 @@ from agent_comms.installer.probes.packages import (
     PreparePackageProbe,
 )
 from agent_comms.installer.refusals import UpgradeRefused
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.projects.repository_name import RepositoryName
 
 

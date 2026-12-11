@@ -13,6 +13,8 @@ from functools import cached_property
 from types import MappingProxyType
 from typing import Annotated, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.messaging.channel_targets import IncarnationThreadTarget, ThreadTarget
 from agent_comms.messaging.page_traversal import HistorySourceKey
 from agent_comms.messaging.snapshot_slices import (
@@ -20,7 +22,6 @@ from agent_comms.messaging.snapshot_slices import (
     SnapshotRestored,
     WholeDocumentValue,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import SlicePolicy
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.thread_identity import ThreadIncarnation

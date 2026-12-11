@@ -13,6 +13,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Annotated, ClassVar, Generic, Literal, TypeVar, cast
 
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from pydantic import (
     Field,
     JsonValue,
@@ -55,7 +56,6 @@ from agent_comms.execution.turn_phase import (
     ToolRunningPhase,
     TurnPhase,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     MessageId,

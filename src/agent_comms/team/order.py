@@ -27,6 +27,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import BaseModel, ConfigDict, Field, InstanceOf, PrivateAttr
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
@@ -42,7 +43,6 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.notification_evidence import AllOutcomes
 from agent_comms.messaging.sending import TeamReceipts
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     Argument,
     FieldCodec,

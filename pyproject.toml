@@ -214,7 +214,7 @@ keyword-binders = [
 # A family member spells itself by its declared_name, else by declared_words applied to
 # its class name minus its root's affix: NRA calls the rule instead of restating it.
 derived-spellings = [
-    { family = "agent_comms.nominal.declared_family:DeclaredFamily", rule = "agent_comms.nominal.declared_family:declared_words", affix = "affix", spelling = "declared_name" },
+    { family = "metaclass_registry.declared_family:DeclaredFamily", rule = "metaclass_registry.declared_family:declared_words", affix = "affix", spelling = "declared_name" },
 ]
 # Stdlib-only fast-path hook: importing agent_comms at module top level runs Core on every tool call.
 forbidden-imports = [

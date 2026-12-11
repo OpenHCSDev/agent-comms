@@ -11,9 +11,9 @@ from textwrap import wrap
 from types import MappingProxyType
 from typing import ClassVar, Hashable
 
+from metaclass_registry.declared_family import DeclaredFamily, FamilyMeta
 from metaclass_registry.mro_dispatch import handles
 
-from agent_comms.nominal.declared_family import DeclaredFamily, FamilyMeta
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     FieldPlan,

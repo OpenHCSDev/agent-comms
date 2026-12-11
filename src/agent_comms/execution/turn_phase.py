@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.provider_records import ProviderDiagnosticError
@@ -12,7 +14,6 @@ from agent_comms.messaging.routing import (
     PendingInstallResume,
     Routing,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.registry.activity import Activity, ActivityState, ObservedActivity
 

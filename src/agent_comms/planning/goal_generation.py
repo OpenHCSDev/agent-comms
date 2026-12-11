@@ -6,9 +6,10 @@ from dataclasses import dataclass
 from sqlite3 import Connection
 from typing import TYPE_CHECKING, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import GoalRefused, StaleAttemptError, UnresolvedAttemptError
 from agent_comms.execution.goal_turn_permit import GoalTurnPermit, NoLaunchPermit
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AttemptId, NoAttemptId
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Complete, Failed, Terminal

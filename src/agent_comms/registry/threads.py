@@ -11,6 +11,8 @@ from functools import cached_property
 from pathlib import Path
 from typing import Annotated, ClassVar, Protocol
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend, RuntimeLocation
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity, ProcessState
@@ -38,7 +40,6 @@ from agent_comms.execution.turn_phase import CancellingPhase, TurnPhase
 from agent_comms.messaging.channel_sources import ChannelMemberSource
 from agent_comms.messaging.channel_targets import DeclaredTag, PersonalChannelTarget, Tag
 from agent_comms.messaging.routing import InstallResume, NoInstallResume
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     Argument,
     Catalog,

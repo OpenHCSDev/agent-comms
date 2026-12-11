@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import ConfigDict, Field, JsonValue
 
 from agent_comms.execution import agent_events as events
@@ -30,7 +31,6 @@ from agent_comms.installer.model_listing import (
     AcpWireModel,
     CatalogChoice,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import ToolCallId
 
 

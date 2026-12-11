@@ -12,6 +12,9 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Annotated
 
+from metaclass_registry.class_fact import ClassFact
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.errors import (
     IdentityConflict,
     PublicationActivationBlocked,
@@ -53,8 +56,6 @@ from agent_comms.execution.selected.triage import (
     TriageDecisionRecord,
 )
 from agent_comms.execution.turn_item import FreshNativeId
-from agent_comms.nominal.class_fact import ClassFact
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     InputId,

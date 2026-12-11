@@ -10,6 +10,8 @@ from dataclasses import dataclass, replace
 from sqlite3 import Connection
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import StaleAttemptError
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_failures import NativePiUnavailable
@@ -21,7 +23,6 @@ from agent_comms.execution.turn_failure_reads import (
     TerminalOutputRead,
     TerminalSessionRead,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.planning.attempt_resolution import RecordedResolution
 
 

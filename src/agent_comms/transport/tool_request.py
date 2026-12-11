@@ -15,7 +15,6 @@ from pydantic import JsonValue
 from agent_comms.coordination.tables.board_delivery import NoObservedBoard, ObservedBoard
 from agent_comms.execution.async_retirement import AsyncWork
 from agent_comms.execution.child_process import ReadWork
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, ToolCallId, UiGrantId
 from agent_comms.nominal.served_declaration import ServesDeclaration
 from agent_comms.registry.threads import ThreadCommandAvailability

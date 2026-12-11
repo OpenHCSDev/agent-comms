@@ -36,9 +36,10 @@ from functools import cached_property
 from pathlib import Path
 from typing import Annotated, ClassVar, NoReturn
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.comms import Comms
 from agent_comms.errors import TodoError
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     Argument,
     BoundedText,

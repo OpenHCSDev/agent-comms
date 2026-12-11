@@ -17,12 +17,12 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
 
 from agent_comms.execution.child_process import Platform
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import NullMember, PresentMember, QuestionId
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Terminal

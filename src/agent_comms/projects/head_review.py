@@ -14,8 +14,9 @@ from pathlib import Path
 from time import monotonic, sleep
 from typing import TYPE_CHECKING, Annotated, ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.installer.build_identity import RepositoryCommit
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     GitCommitText,

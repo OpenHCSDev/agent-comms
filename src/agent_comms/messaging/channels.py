@@ -9,6 +9,8 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.activity_clocks import ChannelActivity
@@ -23,7 +25,6 @@ from agent_comms.messaging.display_sources import ChannelSortView, SortedChannel
 from agent_comms.messaging.explicit_reply_channel import ExplicitReplyChannel
 from agent_comms.messaging.membership_transition import MembershipTransition
 from agent_comms.messaging.projection_source import ProjectionSource
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import CatalogExclude
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.roster_visibility import RosterVisibility

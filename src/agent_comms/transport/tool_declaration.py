@@ -10,9 +10,10 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
+from metaclass_registry.class_fact import ClassFact
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
+
 from agent_comms.execution.tool_results import NoToolDiff
-from agent_comms.nominal.class_fact import ClassFact
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,

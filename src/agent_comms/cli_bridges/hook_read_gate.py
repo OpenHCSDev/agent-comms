@@ -18,12 +18,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_bridges.hook_forks import SubagentActivity
 from agent_comms.cli_bridges.shared import Binding, Watch
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_phase import ToolRunningPhase
 from agent_comms.messaging.compaction_notices import CompactionNotice
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
     GlobalSettingsScope,

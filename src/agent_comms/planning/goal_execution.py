@@ -6,7 +6,8 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goals import Goal, GoalCheckpoint
 from agent_comms.registry.thread_presentation import ThreadPresentation

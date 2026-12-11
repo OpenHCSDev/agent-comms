@@ -11,10 +11,10 @@ from importlib.resources import files
 from pathlib import Path
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import handles
 from pydantic import JsonValue
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     FieldRepresentation,

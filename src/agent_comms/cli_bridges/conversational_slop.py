@@ -32,7 +32,8 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
+
 
 
 # Phrase lists — canonical in one place, consumed by ChatbotPreambleVerifier and

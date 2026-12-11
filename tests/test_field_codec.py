@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
 import pytest
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from pydantic import BaseModel, JsonValue
 from typing_extensions import TypeForm
 
@@ -23,7 +24,6 @@ from agent_comms.messaging.messages import (
     MessageRole,
     NoticeRole,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     AcceptsNull,
     DeclaredFieldPlan,

@@ -54,6 +54,8 @@ from typing import (
     NoReturn,
 )
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_outcome import (
     ChildOutcome,
@@ -102,7 +104,6 @@ from agent_comms.installer.native_build_inputs import (
     GitLaunch,
     StdioOptions,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     Id128,

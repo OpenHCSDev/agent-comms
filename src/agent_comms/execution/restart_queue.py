@@ -17,6 +17,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Annotated, ClassVar, Self, TextIO
 
+from metaclass_registry.declared_family import DeclaredFamily, UntaggedRecords
+
 from agent_comms.cli_verbs.cli_result import ResultShower, TargetEditResult
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.work import CoordinationWork
@@ -32,7 +34,6 @@ from agent_comms.execution.owner_restart import OwnerRestartRequest, StoppedOwne
 from agent_comms.execution.restart_refusals import RestartRefusal
 from agent_comms.execution.restart_scope import OwnersNamed
 from agent_comms.messaging.watched import ChangeSignal, FileSource
-from agent_comms.nominal.declared_family import DeclaredFamily, UntaggedRecords
 from agent_comms.nominal.field_codec import FieldCodec, RecordMember, RestartId, WireOmitDefault
 from agent_comms.nominal.lifecycle_capability import Active, LifecycleCapability, Pending
 from agent_comms.registry.thread_identity import (

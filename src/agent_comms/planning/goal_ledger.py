@@ -11,13 +11,14 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from typing import Annotated, ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms import errors
 from agent_comms.coordination.errors import DeferredRead
 from agent_comms.execution.goal_turn_permit import GoalTurnPermit
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_failure_reads import GoalFailureReservation
 from agent_comms.execution.turn_item import UsageChargeId
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     AttemptId,
     AttemptToken,

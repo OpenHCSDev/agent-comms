@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Annotated
 
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms.execution.input_attempt import StoredInput, UnresolvedInput
@@ -17,7 +18,6 @@ from agent_comms.execution.turn_lease import TurnCompletion, TurnLease
 from agent_comms.execution.input_key import BusInputKey, InputKey, InputKeyText
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.published_bus import PublishedBus
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import GoalId, NullMember
 from agent_comms.planning.goal_waits import GoalWait, GoalWaits, OwnerWaitRead
 from agent_comms.registry.registration import Registration

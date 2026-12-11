@@ -19,12 +19,12 @@ from functools import cache
 from pathlib import Path
 from typing import Annotated, Self, cast
 
+from metaclass_registry.declared_family import AcquiredMembers
 from pydantic import JsonValue
 
 from agent_comms.coordination.errors import StaleFence
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.turn_registry import TurnRows
-from agent_comms.nominal.declared_family import AcquiredMembers
 from agent_comms.nominal.field_codec import FieldCodec, RootId, ThreadLookup, WireValue
 from agent_comms.registry.presence import PresenceCapture, PresenceChange, PresenceRevision
 from agent_comms.registry.registry_document import RegistryDocument

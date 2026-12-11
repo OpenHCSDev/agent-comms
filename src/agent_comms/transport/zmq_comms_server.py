@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import ClassVar, cast
 
 import zmq
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from pydantic import JsonValue
 from zmqruntime import (
@@ -56,7 +57,6 @@ import agent_comms.transport.served_tools.served  # noqa: F401 - register served
 from agent_comms.comms import Comms
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.installer.active_route import CommsRoute
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_settings import CliTransportMode
 from agent_comms.transport.request import CoreAccess, ToolRequest

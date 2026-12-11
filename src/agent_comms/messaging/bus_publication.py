@@ -7,6 +7,8 @@ import sqlite3
 from dataclasses import dataclass
 from typing import ClassVar, Self
 
+from metaclass_registry.class_fact import ClassFact
+
 from agent_comms.coordination.response_acknowledgement import KeyedResponseAcknowledgement
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.audience_manifest import AudiencedMessage
@@ -30,7 +32,6 @@ from agent_comms.messaging.message_reads import (
 from agent_comms.messaging.message_send_reads import PublishedMessageRead
 from agent_comms.messaging.messages import BusRecord, BusRow, Message
 from agent_comms.messaging.projection_source import ProducedRow
-from agent_comms.nominal.class_fact import ClassFact
 from agent_comms.nominal.field_codec import FieldCodec, MessageId, ThreadLookup
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.thread_role_source import ThreadRoleSource

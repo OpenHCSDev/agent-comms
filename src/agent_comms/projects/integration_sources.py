@@ -7,11 +7,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 import agent_comms
 from agent_comms.cli_verbs.declared_verb import DeclaredOptions
 from agent_comms.installer.build_identity import RepositoryCommit
 from agent_comms.installer.runtime_resolution import StackSources
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     Argument,
     FieldCodec,

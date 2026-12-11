@@ -16,9 +16,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.host_platform import HostPlatform
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.storage.file_observation import FileIdentity
 
 

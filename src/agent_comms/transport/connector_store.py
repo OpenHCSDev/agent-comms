@@ -14,10 +14,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, ClassVar, Literal, Self
 
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from yarl import URL
 
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,

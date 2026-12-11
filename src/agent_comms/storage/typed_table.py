@@ -44,10 +44,11 @@ from typing import (
     overload,
 )
 
+from metaclass_registry.class_fact import ClassFact
+from metaclass_registry.declared_family import DeclaredFamily, FamilyMember, declared_words
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.projection_source import ProducedRow, ProjectionOutputs, ProjectionSource
-from agent_comms.nominal.class_fact import ClassFact
-from agent_comms.nominal.declared_family import DeclaredFamily, FamilyMember, declared_words
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     FieldDirective,

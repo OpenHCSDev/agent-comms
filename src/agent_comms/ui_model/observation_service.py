@@ -22,6 +22,7 @@ from functools import cached_property, partial
 from multiprocessing.connection import Connection
 from typing import ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms.comms import Comms
@@ -49,7 +50,6 @@ from agent_comms.messaging.revision_views import (
     StoresView,
 )
 from agent_comms.messaging.watched import FileSource
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import MessageId
 from agent_comms.planning.goal_presentation import GoalExecutionControls
 from agent_comms.planning.goal_waits import GoalWaits

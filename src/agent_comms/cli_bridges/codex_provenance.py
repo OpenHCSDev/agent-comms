@@ -7,9 +7,10 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.context_provenance import HistoricalInstructionProvenance
 from agent_comms.execution.turn_context import DigestedSpan
-from agent_comms.nominal.declared_family import DeclaredFamily
 
 
 class RolloutInstructionReader(

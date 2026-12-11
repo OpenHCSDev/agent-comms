@@ -7,6 +7,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, fields, replace
 from typing import Annotated, ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.context_provenance_source import ContextProvenanceSource
 from agent_comms.execution.input_key import InputKey, InputKeyText, PublicInputKeyText
@@ -18,7 +20,6 @@ from agent_comms.messaging.notification_progress import (
     PassthroughConsumptionEvidence,
     ShownToModelProgress,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     GoalId,

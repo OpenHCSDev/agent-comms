@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import ClassVar, Self
 from weakref import WeakKeyDictionary
 
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import Field, JsonValue, ValidationError
 
 from agent_comms.execution.antigravity_acp_events import (
@@ -47,7 +48,6 @@ from agent_comms.installer.model_listing import (
 )
 from agent_comms.execution.process_identity import NoProcess, ProcessPlatform, ProcessIdentity, ProcessState
 from agent_comms.execution.native_session_files import SessionFiles
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, NominalSpelling, NominalText
 from agent_comms.storage.store_files import AtomicFile
 

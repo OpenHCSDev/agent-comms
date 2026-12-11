@@ -6,11 +6,11 @@ from types import MappingProxyType
 
 import pytest
 from metaclass_registry import DuplicateRegistryKeyError
+from metaclass_registry.declared_family import DeclaredFamily, DeclaredOrder, RegisteredFamily
 
 from agent_comms.execution.acp_failure import ACPFailure
 from agent_comms.execution.native_input_record import NativeInputExecution
 from agent_comms.execution.turn_failure import TurnFailure
-from agent_comms.nominal.declared_family import DeclaredFamily, DeclaredOrder, RegisteredFamily
 from agent_comms.planning.orders import FoundProgress
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 
@@ -20,7 +20,7 @@ def test_module_owned_name_lookup_imports_only_its_original_module(tmp_path):
     package.mkdir()
     (package / "__init__.py").write_text("")
     (package / "root.py").write_text(
-        "from agent_comms.nominal.declared_family import DeclaredFamily, ModuleMembers\n"
+        "from metaclass_registry.declared_family import DeclaredFamily, ModuleMembers\n"
         "class Command(ModuleMembers, DeclaredFamily, affix='Case', "
         "discovery_package=__package__): pass\n"
     )
@@ -36,7 +36,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from module_owned_cases.root import Command
-from agent_comms.nominal.declared_family import UnknownFamilyMember
+from metaclass_registry.declared_family import UnknownFamilyMember
 selected = Command.member_named('selected')
 assert selected.__module__ == 'module_owned_cases.selected'
 assert 'module_owned_cases.unrelated' not in sys.modules
@@ -289,7 +289,7 @@ def test_attachment_names_decode_in_a_process_that_never_imported_their_module()
     probe = (
         "import sys\n"
         "from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment\n"
-        "from agent_comms.nominal.declared_family import UnknownFamilyMember\n"
+        "from metaclass_registry.declared_family import UnknownFamilyMember\n"
         "from agent_comms.nominal.field_codec import FieldCodec\n"
         "assert FieldCodec.decode(TaskAttachment, {'kind': 'absent'}) == NoTaskAttachment()\n"
         "assert 'agent_comms.task_attachments.team_pings' not in sys.modules\n"

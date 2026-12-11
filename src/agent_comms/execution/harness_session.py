@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
+
 
 
 class HarnessSession(DeclaredFamily, affix="History", discovery_package="agent_comms.cli_bridges"):

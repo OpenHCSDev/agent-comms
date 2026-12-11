@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
 
 from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
@@ -67,7 +68,6 @@ from agent_comms.messaging.message_page import NEWEST_PAGE, MessagePage, PageBou
 from agent_comms.messaging.page_traversal import LatestSequence
 from agent_comms.messaging.published_message import MessagePublished
 from agent_comms.messaging.served_bus import ServedBus, UnidentifiedBus
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AbsolutePathText, QuestionId, ThreadLookup, WireForm, WireName
 from agent_comms.presentation import SentMessageSummary, WireRevision
 from agent_comms.projects.checkouts import Checkout

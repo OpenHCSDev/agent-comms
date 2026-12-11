@@ -19,12 +19,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import ClassVar
 
+from metaclass_registry.class_fact import ClassFact
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_bridges.claude_transcript import ClaudeJsonLines
 from agent_comms.cli_bridges.hook_read_gate import BoundTranscriptWords, TranscriptWords
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.comms import Comms
-from agent_comms.nominal.class_fact import ClassFact
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.planning.held_orders import HeldOrders
 from agent_comms.projects.slop import Slop
 from agent_comms.registry.registry_document import RegistrySnapshot

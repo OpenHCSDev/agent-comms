@@ -15,6 +15,9 @@ from inspect import get_annotations
 from itertools import accumulate, batched
 from typing import Annotated, ClassVar, Self, Type, cast, dataclass_transform, get_origin
 
+from metaclass_registry.class_fact import ClassFact
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.input_key import InputKey
@@ -61,9 +64,7 @@ from agent_comms.messaging.response_policy import (
 )
 from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment
 from agent_comms.messaging.task_fact_base import ExactTaskFact, SingleSourceTaskFact
-from agent_comms.nominal.class_fact import ClassFact
 from agent_comms.nominal.compact_text import CompactText
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     ClaimId,
     FieldCodec,

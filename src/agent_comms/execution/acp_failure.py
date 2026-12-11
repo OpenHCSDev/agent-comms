@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from typing import Annotated, ClassVar, Literal, NoReturn
 
 from acp import RequestError
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 
 from agent_comms.coordination.errors import Refused
 from agent_comms.execution.controller import SessionUpdateSink
@@ -23,7 +24,6 @@ from agent_comms.execution.session_updates import AgentCommsUpdate
 from agent_comms.execution.text_route_update import TextRouteUpdate
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.messaging.delivery_presentation import DeliveryPresentation
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     JsonShapeFamily,

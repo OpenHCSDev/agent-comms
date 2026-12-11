@@ -13,6 +13,13 @@ from pathlib import Path
 from subprocess import TimeoutExpired
 from typing import ClassVar, Self, cast
 
+from metaclass_registry.class_fact import ClassFact
+from metaclass_registry.declared_family import (
+    DeclaredFamily,
+    DeclaredFirstMembers,
+    RegisteredFamily,
+)
+
 from agent_comms.cli_verbs.declared_verb import DeclaredVerb
 from agent_comms.coordination.service_passes import (
     FailingPass,
@@ -33,12 +40,6 @@ from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
-from agent_comms.nominal.class_fact import ClassFact
-from agent_comms.nominal.declared_family import (
-    DeclaredFamily,
-    DeclaredFirstMembers,
-    RegisteredFamily,
-)
 from agent_comms.nominal.field_codec import (
     DefaultedName,
     DefaultExternalName,

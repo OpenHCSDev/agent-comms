@@ -6,12 +6,13 @@ from dataclasses import dataclass, field, replace
 import os
 from typing import Annotated
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.input_key import InputKey, InputKeyText
 from agent_comms.execution.reported_turn import ReportedTurnState
 from agent_comms.nominal import field_codec
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     GoalId,
     MessageId,

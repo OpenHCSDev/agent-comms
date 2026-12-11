@@ -6,7 +6,8 @@ from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.storage.file_observation import FileIdentity, MissingFile
 from agent_comms.storage.typed_table import TypedRow
 

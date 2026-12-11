@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
 from aiohttp import web
+from metaclass_registry.declared_family import UnknownFamilyMember
 from yarl import URL
 
 from agent_comms.cli_verbs.declared_verb import DeclaredVerb
@@ -60,7 +61,6 @@ from agent_comms.host_services import HostService
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.messaging.bus_identity import BusIdentityStore
 from agent_comms.messaging.channel_targets import NamedTarget
-from agent_comms.nominal.declared_family import UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     Argument,
     FieldCodec,

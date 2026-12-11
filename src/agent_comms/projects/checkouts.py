@@ -9,8 +9,9 @@ from functools import cached_property
 from pathlib import Path
 from typing import Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import MissingSourceLine
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, PresentMember, SingleFieldValue
 from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.repo import Repo

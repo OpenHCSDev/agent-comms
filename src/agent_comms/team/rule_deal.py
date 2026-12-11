@@ -27,13 +27,13 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
 from annotated_types import Ge, Gt, Lt
+from metaclass_registry.declared_family import DeclaredFamily
 from python_introspect.jsonable import RegisteredClassChoices
 from python_introspect.validation import validate_annotated_dataclass
 
 from agent_comms.execution.compaction_redeal import CompactionRedeal
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.native_arguments import UndealtRuleDeal
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     Description,
     FieldCodec,

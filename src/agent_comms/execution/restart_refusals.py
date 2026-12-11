@@ -3,8 +3,9 @@
 from abc import abstractmethod
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import RelationViolationError
-from agent_comms.nominal.declared_family import DeclaredFamily
 
 
 class RestartRefusal(RelationViolationError, DeclaredFamily, affix="Refusal"):

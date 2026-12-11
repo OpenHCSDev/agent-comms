@@ -17,13 +17,14 @@ from typing import (
     cast,
 )
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_bridges.claude_transcript import ClaudeJsonLines
 from agent_comms.cli_bridges.goal_semantics import ClaudeGoalHarness
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.cli_bridges.shared import Binding
 from agent_comms.comms import Comms
 from agent_comms.messaging.sending import Messaging
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.team.rule_deal import RuleDeal
 from agent_comms.team.idle_units import IdleExecutors
 from agent_comms.team.rule_deal_audit import MeantStore, SessionAudit

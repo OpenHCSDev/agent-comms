@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Literal
 from urllib.parse import quote
 
+from metaclass_registry.declared_family import UnknownFamilyMember
 from pydantic import Field, JsonValue
 
 from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire
@@ -30,7 +31,6 @@ from agent_comms.execution.questions import (
     Question,
 )
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
-from agent_comms.nominal.declared_family import UnknownFamilyMember
 from agent_comms.nominal.field_codec import FieldCodec
 
 if TYPE_CHECKING:

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from pydantic import JsonValue
 
 from agent_comms.execution import agent_events as events
@@ -45,7 +46,6 @@ from agent_comms.execution.turn_failure import BackendFailed
 from agent_comms.execution.turn_inbox import InputRequest, StreamingInputPolicy
 from agent_comms.execution.turn_item import PiRequestKey
 from agent_comms.installer.native_package import VerifiedNativePackage
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     InputId,

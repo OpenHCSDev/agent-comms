@@ -7,8 +7,9 @@ from collections.abc import Iterable
 from functools import cache
 from typing import ClassVar
 
-from agent_comms.nominal.class_fact import ClassFact
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.class_fact import ClassFact
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.storage.typed_table import sql_literal
 
 

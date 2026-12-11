@@ -16,12 +16,13 @@ from pathlib import Path
 from types import get_original_bases
 from typing import Generic, TypeVar, cast, get_args, get_origin
 
+from metaclass_registry.declared_family import ModuleMembers
+
 from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.cli_verbs.declared_verb import DeclaredCommand
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.installer.active_route import ActiveRoute, CommsRoute
-from agent_comms.nominal.declared_family import ModuleMembers
 from agent_comms.planning.command import Command
 
 

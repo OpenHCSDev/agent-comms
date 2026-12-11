@@ -12,6 +12,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_bridges.cli_protocol import CoreError
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from agent_comms.comms import Comms
@@ -31,7 +33,6 @@ from agent_comms.execution.selected.tool_broker import consume_selected_slot, ve
 from agent_comms.execution.turn_goal_permission import TurnGoalPermission
 from agent_comms.execution.turn_input_source import TurnInputSource
 from agent_comms.messaging.envelope_claim_transitions import ClaimOwner, FileClaimPath, WakeClaim
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import ClaimId, FieldCodec, InputId, MalformedRecord
 from agent_comms.nominal.lifecycle_capability import Executing
 from agent_comms.planning.goal_waits import GoalWait

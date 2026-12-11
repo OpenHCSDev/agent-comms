@@ -5,7 +5,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import ClassVar
 
-from agent_comms.nominal.class_fact import ClassFact
+from metaclass_registry.class_fact import ClassFact
+
 
 
 class ProducedRow(ABC):

@@ -26,6 +26,7 @@ from pathlib import Path
 from subprocess import CompletedProcess
 
 import stored_formats
+from metaclass_registry.declared_family import DeclaredFamily
 from module_layers import PACKAGE, ClientSources, MaterializedClients, StackClient
 from nominal_refactor_advisor import audit
 
@@ -39,7 +40,6 @@ from agent_comms.installer.probes.carry import Carry
 from agent_comms.installer.runtime_resolution import StackSources
 from agent_comms.installer.target_tree import STEPS
 from agent_comms.nominal import field_codec
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import boundary_decoder
 from agent_comms.planning.nominal_census import NominalCensus
 from agent_comms.planning.phase_evidence import MainTree

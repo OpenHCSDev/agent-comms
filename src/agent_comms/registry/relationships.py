@@ -14,6 +14,8 @@ from dataclasses import dataclass, replace
 from functools import cmp_to_key
 from typing import Literal
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms import presentation
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
 from agent_comms.messaging.channel_targets import CommandTarget
@@ -24,7 +26,6 @@ from agent_comms.messaging.display_order import (
 )
 from agent_comms.messaging.messages import Message, MessageInput, MessageRole
 from agent_comms.messaging.routing import DeliveryScope
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.command import Command
 from agent_comms.planning.goals import Goal, GoalMentionBinding

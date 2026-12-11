@@ -8,6 +8,8 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from typing import Annotated, ClassVar, Self
 
+from metaclass_registry.class_fact import ClassFact
+
 from agent_comms.messaging.audience_manifest import AudiencedMessage
 from agent_comms.messaging.bus_tables import BusRecipientRouteCounts, ReceivedSource
 from agent_comms.messaging.bus_projection_tables import BusRouteIdentity
@@ -16,7 +18,6 @@ from agent_comms.messaging.page_traversal import PageTraversal
 from agent_comms.messaging.projection_source import ProducedRow
 from agent_comms.messaging.read_basis import ActorRoute, ReadCursor
 from agent_comms.messaging.routing import DeliveryScope
-from agent_comms.nominal.class_fact import ClassFact
 from agent_comms.storage.typed_table import Column, ExpressionIndex, Index, TypedRow
 
 

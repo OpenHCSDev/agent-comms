@@ -29,13 +29,14 @@ from functools import partial
 from pathlib import Path
 from typing import Annotated, BinaryIO, ClassVar, Final, Literal
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.errors import (
     ContendedRead,
     CoordinationReadUnavailable,
 )
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.host_platform import HostFilesystem, HostPlatform, LockHolder
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import PathText, ScratchName
 from agent_comms.storage.file_observation import (
     FileIdentity,

@@ -24,6 +24,8 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.execution.child_outcome import ExitCodeSummary
 from agent_comms.execution.child_process import (
@@ -35,7 +37,6 @@ from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.messaging.channel_targets import ThreadTarget
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, PresentMember
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Terminal

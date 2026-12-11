@@ -40,6 +40,7 @@ from functools import cache, cached_property
 from io import StringIO
 from pathlib import Path
 
+from metaclass_registry.declared_family import DeclaredFamily
 from mypy.config_parser import parse_config_file
 from mypy.options import Options
 from nominal_refactor_advisor import audit
@@ -48,7 +49,6 @@ from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.runtime_record import CorePackage
 from agent_comms.installer.runtime_resolution import ProjectMetadata, StackSources
 from agent_comms.installer.runtime_wire import ClientImport, CrossesRuntimes
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import boundary_decoder
 from agent_comms.projects.head_review import BaseSide, HeadSide, IntegrationInput, Side
 from agent_comms.projects.repo import Repo

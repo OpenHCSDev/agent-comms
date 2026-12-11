@@ -8,10 +8,11 @@ from dataclasses import dataclass
 from functools import cache
 from types import MappingProxyType
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.input_key import BusInputKey, InputKey, OwnedBusInputKey
 from agent_comms.messaging.projection_source import AwaitingAnswerOutputs, ProjectionSource
 from agent_comms.messaging.response_message_source import ResponseMessageSource
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.thread_creation import ThreadCreationSource
 
 NO_ALIASES: Mapping[str, str] = MappingProxyType({})

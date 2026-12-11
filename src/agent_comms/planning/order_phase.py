@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from agent_comms.nominal.declared_family import DeclaredFamily, DeclaredFirstMembers
+from metaclass_registry.declared_family import DeclaredFamily, DeclaredFirstMembers
+
 
 
 class OrderPhase(

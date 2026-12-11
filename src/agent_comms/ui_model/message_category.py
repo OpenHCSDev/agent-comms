@@ -2,7 +2,8 @@
 
 from abc import abstractmethod
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
+
 
 
 class MessageCategory(DeclaredFamily, affix="Category"):

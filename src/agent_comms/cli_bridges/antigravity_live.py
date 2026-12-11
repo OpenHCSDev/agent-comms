@@ -24,12 +24,12 @@ from dataclasses import dataclass, field
 from typing import ClassVar, Self
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, ClientWebSocketResponse
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import Field
 
 from agent_comms.cli_bridges.claude_transcript import TurnIdle
 from agent_comms.cli_bridges.wire_models import WireModel
 from agent_comms.execution.antigravity_acp_events import AcpReply
-from agent_comms.nominal.declared_family import DeclaredFamily
 
 
 class AntigravityRunState(DeclaredFamily, affix="RunState"):

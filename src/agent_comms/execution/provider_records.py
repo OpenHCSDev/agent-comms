@@ -4,6 +4,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.native_failure_reads import NativeResponseErrorRead
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.pi_wire import (
@@ -14,7 +16,6 @@ from agent_comms.execution.pi_wire import (
     PiReported,
     UnknownPayload,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import PresentMember, ToolCallId, WireName
 from agent_comms.transcript.transcript_events import (
     AssistantTranscript,

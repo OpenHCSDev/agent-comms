@@ -7,11 +7,12 @@ a later bus-owned boundary must attest its durable commit before live use.
 
 from __future__ import annotations
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.messaging.audience_manifest import AudiencedMessage
 from agent_comms.messaging.channel_targets import CommandTarget, NamedTarget
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.messages import Message
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.waking.wake_policy import (
     NoWakeDecision,

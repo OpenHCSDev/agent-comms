@@ -13,9 +13,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.team.team_comms import TeamComms
 from agent_comms.messaging.sending import Messaging
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, GoalId
 from agent_comms.planning.goal_states import GoalState
 from agent_comms.registry.threads import Thread

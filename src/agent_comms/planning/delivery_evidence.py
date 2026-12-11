@@ -5,8 +5,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from subprocess import TimeoutExpired
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import TodoError
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import RecordProblems
 from agent_comms.planning.order_runs import OrderRun
 from agent_comms.projects.git_errors import SourceReadFailure

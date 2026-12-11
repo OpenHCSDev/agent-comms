@@ -22,6 +22,8 @@ from subprocess import TimeoutExpired
 from types import MappingProxyType, get_original_bases
 from typing import Annotated, ClassVar, Self, cast, get_args, get_origin
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.session import NativeCapture
 from agent_comms.errors import MissingSourceLine, TodoError
 from agent_comms.execution.child_outcome import OrderCheckFailedError
@@ -47,7 +49,6 @@ from agent_comms.messaging.message_directions import DirectiveWriter
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import InfoKind, Message
 from agent_comms.messaging.published_bus import PublishedBus
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     DefaultNonNull,
     Description,

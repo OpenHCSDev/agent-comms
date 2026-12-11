@@ -24,6 +24,7 @@ from aiohttp import BasicAuth, web
 from aiohttp.client_exceptions import ClientConnectionResetError
 from aiohttp.typedefs import Handler
 from aiohttp.web_urldispatcher import AbstractResource, ResourceRoute, SystemRoute
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from yarl import URL
 
 from agent_comms.cli_bridges.claude_transcript import WATCH_REPLACED
@@ -43,7 +44,6 @@ from agent_comms.messaging.bus_identity import BusIdentityStore
 from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
 from agent_comms.messaging.messages import QuestionKind
 from agent_comms.nominal.async_types import UnitTask
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, UiGrantId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.service_sender import ServiceSender

@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from agent_comms_project import AgentCommsProject
+from metaclass_registry.declared_family import DeclaredFamily
 from module_layers import Package, TopLevelNames
 from nominal_refactor_advisor import audit
 from nominal_refactor_advisor.codemod import (
@@ -37,7 +38,6 @@ from nominal_refactor_advisor.codemod import (
 )
 from nominal_refactor_advisor.refactors.source_insertion import EnsureImportOperation
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 
 type FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 type ImportNode = ast.Import | ast.ImportFrom

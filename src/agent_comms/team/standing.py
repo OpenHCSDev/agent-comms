@@ -12,6 +12,8 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms import team
 from agent_comms.cli_bridges.claude_session_state import OwedProgress
 from agent_comms.team.heartbeat_subjects import (
@@ -42,7 +44,6 @@ from agent_comms.installer.upgrade import RehearsedUpgrade
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.messages import Message
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, Id128
 from agent_comms.planning.order_goal_actions import ReissuedOrderGoalAction
 from agent_comms.planning.held_orders import HeldOrders

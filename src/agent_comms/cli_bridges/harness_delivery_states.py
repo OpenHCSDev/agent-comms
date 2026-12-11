@@ -13,6 +13,8 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_bridges.delivery_outcome import (
     DeliveredOutcome,
     FilteredOutcome,
@@ -27,7 +29,6 @@ from agent_comms.messaging.notification_progress import (
     HarnessConsumedProgress,
     PassthroughConsumptionEvidence,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import TranscriptRecordId
 from agent_comms.storage.recorded_time import Timestamped
 

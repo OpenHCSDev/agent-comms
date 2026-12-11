@@ -3,10 +3,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.cli_commands import NameArgument
 from agent_comms.cli_verbs.cli_result import CliResult
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.repo import Repo
 

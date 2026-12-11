@@ -13,6 +13,8 @@ from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Annotated, NoReturn
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.errors import ReloadRequired, StaleRevision
 from agent_comms.execution.agent_backend import RuntimeLocation
 from agent_comms.execution.native_output import NativeRecordLocation
@@ -37,7 +39,6 @@ from agent_comms.messaging.page_traversal import HistorySourceKey
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
 from agent_comms.messaging.sent_reports import CapturedSentReports
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     ContentExclude,
     FieldCodec,

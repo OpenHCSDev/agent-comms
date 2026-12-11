@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar, cast
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_bridges.antigravity_transcript import (
     AntigravityJsonLines,
     AntigravityTranscript,
@@ -27,7 +29,6 @@ from agent_comms.cli_bridges.goal_semantics import AntigravityGoalHarness, GoalC
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.comms import client_wire
 from agent_comms.messaging.sending import Messaging
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.repo import Repo
 from agent_comms.registry.agent_settings import AgentSettings

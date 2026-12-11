@@ -10,6 +10,8 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.pi_counts import UsageAccount
 from agent_comms.execution.provider_records import ReportedText
 from native_proof_cases import read_context_proof, read_proof_rows, write_proof_rows
@@ -50,7 +52,6 @@ from agent_comms.execution.turn_failure import (
 from agent_comms.execution.turn_output import TurnOutput
 from agent_comms.execution.turn_watchdog import DEFAULT_MODEL_WAIT, ProgressWatchdog
 from agent_comms.execution.pi_events import ContextCommitted, InputCommitted
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, InputId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation

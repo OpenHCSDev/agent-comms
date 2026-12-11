@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from metaclass_registry.declared_family import DeclaredFamily
 
 import agent_comms.execution.agent_backend as ab
 from agent_comms.errors import RelationViolationError
@@ -32,7 +33,6 @@ from agent_comms.execution.turn_inbox import (
     SteerInputPolicy,
 )
 from agent_comms.execution.unstarted_runtime import UnstartedRuntime
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, InputId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import DeclaredModel

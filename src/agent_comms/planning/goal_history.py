@@ -9,8 +9,9 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Annotated, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.host_platform import HostPlatform
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     HistoryExclude,
