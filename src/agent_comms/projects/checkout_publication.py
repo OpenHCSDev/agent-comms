@@ -85,14 +85,14 @@ class PublishingCheckout(Checkout, StoreGuard):
 
 @dataclass(frozen=True, kw_only=True)
 class PublicationFile(Sha256Digest):
-    """The source bytes and mode that must survive copying before a link can move."""
+    """A checkout entry's content and mode, including retained nested directory trees."""
 
     relative: Path
     mode: int
 
     @classmethod
     def observe(cls, root: Path, relative: Path) -> PublicationFile:
-        """Capture a Git-local file or symlink without following it out of the checkout."""
+        """Capture a Git-local entry without following links out of the checkout."""
         if relative.is_absolute() or not relative.parts or ".." in relative.parts:
             raise ValueError("Checkout file must be a nonempty relative path")
         path = root / relative
@@ -104,8 +104,21 @@ class PublicationFile(Sha256Digest):
         elif stat.S_ISREG(observed.st_mode):
             with path.open("rb") as stream:
                 digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        elif stat.S_ISDIR(observed.st_mode):
+            tree = hashlib.sha256()
+            for child in sorted(path.iterdir()):
+                entry = cls.observe(root, child.relative_to(root))
+                tree.update(os.fsencode(child.name) + b"\0")
+                tree.update(entry.mode.to_bytes(4, "big"))
+                tree.update(bytes.fromhex(entry.sha256))
+            digest = tree.hexdigest()
         else:
-            raise ValueError(f"Checkout requires a regular file or symlink: {relative}")
+            raise ValueError(f"Checkout requires a regular file, directory or symlink: {relative}")
+        after = path.lstat()
+        if (not os.path.samestat(observed, after)
+                or (observed.st_mode, observed.st_size, observed.st_mtime_ns, observed.st_ctime_ns)
+                != (after.st_mode, after.st_size, after.st_mtime_ns, after.st_ctime_ns)):
+            raise ValueError(f"Checkout entry changed while capturing: {relative}")
         return cls(relative=relative, sha256=digest, mode=observed.st_mode)
 
     @classmethod
