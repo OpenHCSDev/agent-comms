@@ -70,6 +70,7 @@ from agent_comms.planning.goal_snapshots import GoalSnapshots
 from agent_comms.planning.todo_store_file import TodoStoreFile
 from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.agent_activity import ActivityAnswers, AgentActivity
+from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from agent_comms.registry.catalog_document import CatalogDocument
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.registration import Registration
@@ -334,9 +335,14 @@ class CoordinationSnapshot:
     channel_unread: Mapping[str, UnreadPresentation]
     last_sent: Mapping[str, float]
     references: CurrentDisplayReferences
+    scope_context: SettingsScopeContext
     channel_order: type[ChannelSort] = NameChannelSort
     thread_unread: Mapping[str, UnreadPresentation] = field(default_factory=dict)
     read_marker_notice: ReadNotice = field(default_factory=NoReadNotice)
+
+    def settings_context(self, channel: str) -> SettingsScopeContext:
+        """Select Core's declared scope, independent of visible sidebar rows."""
+        return self.scope_context.for_channel(channel)
 
     @classmethod
     def capture(
@@ -349,6 +355,11 @@ class CoordinationSnapshot:
         """Assemble both rosters from the caller's acquired identity and read cut."""
         threads = OrderedDict((view.thread.name, view) for view in rows)
         activities = {name: view.activity for name, view in threads.items()}
+        context = catalog.settings_context("")
+        channel_scopes = dict(context.channel_scopes)
+        channel_scopes.update(
+            (channel.name, channel.settings_scope) for channel in declarations.listed().values()
+        )
         return cls(
             channels=OrderedDict((view.channel.name, view) for view in ChannelView.roster(
                 registry, declarations.visible(visibility), catalog.pinned_members(), catalog.list_order,
@@ -360,6 +371,7 @@ class CoordinationSnapshot:
             last_sent=sent,
             thread_unread={name: UnobservedUnread() for name in threads},
             references=CurrentDisplayReferences.from_registry(str(root), registry, tuple(declarations.listed())),
+            scope_context=replace(context, channel_scopes=channel_scopes),
             channel_order=catalog.list_order, read_marker_notice=read_marker_notice,
         )
 

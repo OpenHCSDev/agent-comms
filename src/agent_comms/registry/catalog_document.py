@@ -18,7 +18,6 @@ from agent_comms.messaging.channels import (
     SavedView,
     SavedViewChannel,
     TagChannel,
-    ViewPredicate,
 )
 from agent_comms.messaging.display_order import (
     ChannelSort,
@@ -26,6 +25,8 @@ from agent_comms.messaging.display_order import (
     NameChannelSort,
     ThreadSort,
 )
+from agent_comms.nominal.field_codec import boundary_decoder
+from agent_comms.registry.agent_settings_wire import AgentSettingsScope, GlobalSettingsScope, SettingsScopeContext
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,7 +237,7 @@ class CatalogDocument(CatalogPreferences):
             return preference.channel(BuiltinChannelView.addressed(target), target, frozenset())
         if (view := self.saved_views.get(tag)) is not None:
             preference = self.preferences.get(target, ChannelPreferences(created_at=view.created_at))
-            return preference.channel(SavedViewChannel, target, view.predicate.tags, view=view)
+            return preference.channel(SavedViewChannel, target, view.predicate.tag_set, view=view)
         if tag in self.present_tags:
             preference = self.preferences.get(target, ChannelPreferences())
             return preference.channel(TagChannel, target, frozenset({tag}))
@@ -292,8 +293,27 @@ class CatalogDocument(CatalogPreferences):
         self.require_available_name(tag)
         self.remember_tags(frozenset({tag}))
 
+    @boundary_decoder
+    def settings_scope(self, channel: str) -> AgentSettingsScope:
+        """Decode a settings address against this catalog's channel declarations."""
+        return self.require_channel(channel, ActivityClocks()).settings_scope if channel else GlobalSettingsScope()
+
+    def settings_context(self, channel: str) -> SettingsScopeContext:
+        """The selected address and this catalog's complete ordered parent graph."""
+        global_scope = GlobalSettingsScope()
+        channel_scopes: dict[str, AgentSettingsScope] = {global_scope.scope_id: global_scope}
+        channel_scopes.update(
+            (declaration.name, declaration.settings_scope)
+            for declaration in self.views(ActivityClocks()).listed().values()
+        )
+        return SettingsScopeContext(
+            self.settings_scope(channel),
+            {name: view.settings_parents for name, view in self.saved_views.items()},
+            channel_scopes,
+        )
+
     def set_view(self, view: SavedView, activity: ActivityClocks) -> SavedView:
-        unknown = view.predicate.tags - self.present_tags
+        unknown = view.predicate.tag_set - self.present_tags
         if unknown:
             raise ValueError(f"Unknown view tags: {', '.join(sorted(unknown))}")
         if view.name in self.present_tags or (
@@ -332,8 +352,8 @@ class CatalogDocument(CatalogPreferences):
             return (tags - {previous}) | ({current} if previous in tags and current else set())
 
         old_target = ChannelTarget.normalize_name(previous)
-        new_target = ChannelTarget.normalize_name(current) if current else None
-        if new_target:
+        if current:
+            new_target = ChannelTarget.normalize_name(current)
             preference = self.preferences.pop(old_target, None)
             if preference is not None:
                 self.preferences[new_target] = preference
@@ -344,7 +364,7 @@ class CatalogDocument(CatalogPreferences):
             self.saved_views = {
                 name: replace(
                     view,
-                    predicate=ViewPredicate(view.predicate.match, changed(view.predicate.tags)),
+                    predicate=view.predicate.renamed(previous, current),
                 )
                 for name, view in self.saved_views.items()
             }

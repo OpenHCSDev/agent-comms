@@ -5,7 +5,7 @@ dataclass group (``ThreadSettings``, ``RuleGateSettings``, and future groups) as
 attributes, and one group per installed-CLI harness, named for it and holding its
 ``settings`` class (``CliModelSettings``): the harness family declares those groups. Each scope layer (Global -> Project -> [Channel] -> Thread) stores only
 authored overrides keyed by exact dotted field paths; omitted fields stay ``None`` and
-resolve lazily through ``objectstate.config_context`` + ``resolve_with_provenance``.
+resolve through native ``ScopeState`` inheritance and ObjectState's snapshot resolver.
 Each group's field declares the scopes Core reads it at (``ReadAt``): resolution, writes
 and every reader take a group's overrides only from those scopes.
 """
@@ -13,7 +13,6 @@ and every reader take a group's overrides only from those scopes.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from contextlib import ExitStack
 from dataclasses import dataclass, field, is_dataclass, make_dataclass, replace
 from functools import cache
 from pathlib import Path
@@ -24,13 +23,12 @@ from objectstate import (
     LazyDataclassFactory,
     ResolvedField,
     ScopeKey,
-    config_context,
     get_base_config_type,
     mark_global_config_type,
-    resolve_with_provenance,
     set_base_config_type,
 )
 from objectstate.lazy_factory import bind_lazy_resolution_to_class
+from objectstate.scope_state import ScopeState
 from pydantic import JsonValue
 from python_introspect import FieldLabel
 from python_introspect.validation import validate_annotated_dataclass
@@ -55,6 +53,7 @@ from agent_comms.registry.agent_settings_wire import (
     ScopedSettingsProjection,
     ThreadSettingsScope,
 )
+from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.native_settings import NativeThreadDefaults
 from agent_comms.registry.thread_settings import CliInboxSettings, ThreadConfig, ThreadSettings
 from agent_comms.registry.workspace_settings import (
@@ -380,6 +379,7 @@ class ResolvedAgentSettings:
 
     scope: AgentSettingsScope
     ancestry: tuple[AgentSettingsScope, ...]
+    parents: dict[str, tuple[str, ...]]
     layers: dict[str, dict[str, JsonValue]]
     resolved_fields: dict[str, ResolvedField]
     values: GlobalAgentSettings
@@ -416,6 +416,7 @@ class ResolvedAgentSettings:
         return ScopedSettingsProjection(
             scope=target_scope,
             ancestry=tuple(layer.scope_id for layer in self.ancestry),
+            parents=self.parents,
             layers={scope_id: dict(values) for scope_id, values in self.layers.items()},
             resolved=resolved_wire,
         )
@@ -439,6 +440,10 @@ class AgentSettings:
 
     store: AgentSettingsStore
 
+    @property
+    def catalog(self) -> ChannelCatalog:
+        return ChannelCatalog.at(self.store.path.parent)
+
     @classmethod
     def at(cls, root: Path) -> AgentSettings:
         return cls(AgentSettingsStore.at(root))
@@ -450,41 +455,59 @@ class AgentSettings:
         channel: str = "",
         document: AgentSettingsDocument | None = None,
     ) -> ResolvedAgentSettings:
-        """Resolve all settings at ``scope`` through ``objectstate.config_context``, each layer
-        holding only the overrides Core reads at its scope."""
+        """Resolve the declared scope graph through ObjectState's native C3 and snapshots."""
         _ensure_base_config_registered()
         saved = self.store.read() if document is None else document
-        chain = scope.ancestry(channel=channel)
+        context = self.catalog.read().settings_context(channel)
+        groups = setting_groups()
+
+        def record(objects: tuple[object, ...]) -> AgentSettingsConfig:
+            return AgentSettingsConfig(**{
+                group.name: value for group, value in zip(groups, objects, strict=True)
+            })
+
+        floor = ScopeState(record(_builtin_defaults_objects()), scope_id="")
+        created = [floor]
         layers_wire: dict[str, dict[str, JsonValue]] = {}
-        decoded_layers: list[tuple[ScopeKey, tuple[object, ...]]] = []
-        for member in chain:
+        parent_scopes: dict[str, tuple[str, ...]] = {}
+
+        @cache
+        def state_for(member: AgentSettingsScope) -> ScopeState:
+            direct = member.parent_scopes(context)
+            parents = tuple(state_for(parent) for parent in direct) or (floor,)
             overrides = _read_at(member, saved.overrides_at(member.scope_id))
+            state = ScopeState(
+                record(_decode_layer(member, overrides)), scope_id=member.scope_id, parents=parents,
+            )
+            created.append(state)
             layers_wire[member.scope_id] = overrides
-            decoded_layers.append((ScopeKey(member.scope_id), _decode_layer(member, overrides)))
+            parent_scopes[member.scope_id] = tuple(parent.scope_id for parent in direct)
+            return state
 
-        resolved_fields: dict[str, ResolvedField] = {}
-        resolved_groups: dict[str, object] = {}
-        with ExitStack() as stack:
-            for default_object in _builtin_defaults_objects():
-                stack.enter_context(config_context(default_object, scope_id=""))
-            for scope_key, layer_objects in decoded_layers:
-                for layer_object in layer_objects:
-                    stack.enter_context(config_context(layer_object, scope_id=str(scope_key)))
-            for group in setting_groups():
-                group_values: dict[str, object] = {}
-                for field_name in group.plans:
-                    resolved = resolve_with_provenance(group.lazy_type, field_name)
-                    resolved_fields[f"{group.name}.{field_name}"] = resolved
-                    group_values[field_name] = resolved.value
-                resolved_groups[group.name] = group.concrete_type(**group_values)
-
-        return ResolvedAgentSettings(
-            scope=scope,
-            ancestry=chain,
-            layers=layers_wire,
-            resolved_fields=resolved_fields,
-            values=GlobalAgentSettings(**resolved_groups),
-        )
+        try:
+            target = state_for(scope)
+            resolved_fields = target.get_resolved_fields()
+            chain = tuple(
+                AgentSettingsScope.parse(state.scope_id)
+                for state in reversed(target.scope_mro) if state is not floor
+            )
+            resolved_groups = {
+                group.name: group.concrete_type(**{
+                    name: resolved_fields[f"{group.name}.{name}"].value for name in group.plans
+                })
+                for group in groups
+            }
+            return ResolvedAgentSettings(
+                scope=scope,
+                ancestry=chain,
+                parents=parent_scopes,
+                layers=layers_wire,
+                resolved_fields=resolved_fields,
+                values=GlobalAgentSettings(**resolved_groups),
+            )
+        finally:
+            for state in reversed(created):
+                state.close()
 
     def projection(self, scope: AgentSettingsScope, *, channel: str = "") -> ScopedSettingsProjection:
         return self.resolve(scope, channel=channel).to_projection()

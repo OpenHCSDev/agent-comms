@@ -6,16 +6,16 @@ stay light while sharing the exact ``ScopeKey`` hierarchy and wire payload with 
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
-from collections.abc import Callable, Collection
-from dataclasses import dataclass, field
+from abc import abstractmethod
+from collections.abc import Callable, Collection, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, Self
 
 from pydantic import JsonValue
 
 from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import boundary_decoder
+from agent_comms.nominal.field_codec import FieldCodec, WireValue, boundary_decoder
 from agent_comms.transport.tool_result import ToolResult
 
 SCOPE_SEPARATOR = "::"
@@ -28,7 +28,7 @@ def _require_segment(name: str, value: str) -> str:
     return stripped
 
 
-class AgentSettingsScope(ABC):
+class AgentSettingsScope(WireValue):
     """One scope in the settings lattice:
 
     - Workspace/execution tree: ``Global -> Project -> Thread`` (or ``Global -> Agent``)
@@ -42,6 +42,16 @@ class AgentSettingsScope(ABC):
 
     __slots__ = ()
     separator: ClassVar[str] = SCOPE_SEPARATOR
+
+    def to_wire(self) -> str:
+        return self.scope_id
+
+    @classmethod
+    def from_wire(cls, data: JsonValue) -> Self:
+        value = cls.parse(FieldCodec.decode(str, data))
+        if not isinstance(value, cls):
+            raise ValueError(f"Expected {cls.__name__}, got {type(value).__name__}")
+        return value
 
     @property
     @abstractmethod
@@ -57,6 +67,18 @@ class AgentSettingsScope(ABC):
         """Ordered scopes from global root down to this scope (inclusive)."""
         del channel
         return (GlobalSettingsScope(), self)
+
+    @property
+    def context_channel(self) -> str:
+        """The channel selector this scope supplies to Core's settings boundary."""
+        return ""
+
+    def parent_scopes(self, context: SettingsScopeContext) -> tuple[AgentSettingsScope, ...]:
+        """Direct parents, most specific first; native ObjectState C3 orders ancestors."""
+        return (GlobalSettingsScope(),)
+
+    def with_fallback(self, fallback: AgentSettingsScope) -> tuple[AgentSettingsScope, ...]:
+        return (self, fallback)
 
     def owned_by_any(self, thread_names: Collection[str]) -> bool:
         return False
@@ -111,6 +133,12 @@ class GlobalSettingsScope(AgentSettingsScope):
         del channel
         return (self,)
 
+    def parent_scopes(self, context: SettingsScopeContext) -> tuple[AgentSettingsScope, ...]:
+        return ()
+
+    def with_fallback(self, fallback: AgentSettingsScope) -> tuple[AgentSettingsScope, ...]:
+        return (fallback,)
+
     def matches_thread(self, project: str, thread: str) -> bool:
         del project, thread
         return True
@@ -138,8 +166,14 @@ class ProjectSettingsScope(AgentSettingsScope):
         return project == self.project
 
 
+class ChannelViewSettingsScope(AgentSettingsScope):
+    """A channel view, selected by one tag or an ordered saved predicate."""
+
+    __slots__ = ()
+
+
 @dataclass(frozen=True, slots=True)
-class ChannelSettingsScope(AgentSettingsScope):
+class ChannelSettingsScope(ChannelViewSettingsScope):
     """Overrides for one exact-tag channel (``#tag``), orthogonal to projects.
 
     A tag channel spans threads across any number of repositories, so its parent is
@@ -159,9 +193,13 @@ class ChannelSettingsScope(AgentSettingsScope):
     def label(self) -> str:
         return f"Channel {self.channel}"
 
+    @property
+    def context_channel(self) -> str:
+        return self.channel
+
 
 @dataclass(frozen=True, slots=True)
-class SavedViewSettingsScope(AgentSettingsScope):
+class SavedViewSettingsScope(ChannelViewSettingsScope):
     """Overrides for one saved tag-predicate view (combination of tags), orthogonal to projects."""
 
     view: str
@@ -177,12 +215,22 @@ class SavedViewSettingsScope(AgentSettingsScope):
     def label(self) -> str:
         return f"View {self.view}"
 
+    @property
+    def context_channel(self) -> str:
+        return self.view
+
+    def parent_scopes(self, context: SettingsScopeContext) -> tuple[AgentSettingsScope, ...]:
+        return context.views[self.view]
+
 
 class ThreadOwnedScope(AgentSettingsScope):
     """A scope owned by one thread declaration; deleted or renamed with that thread."""
 
     __slots__ = ()
     thread: str
+
+    def parent_scopes(self, context: SettingsScopeContext) -> tuple[AgentSettingsScope, ...]:
+        return (context.selected,)
 
     def owned_by_any(self, thread_names: Collection[str]) -> bool:
         return self.thread in thread_names
@@ -217,6 +265,9 @@ class ThreadSettingsScope(ThreadOwnedScope):
             self,
         )
 
+    def parent_scopes(self, context: SettingsScopeContext) -> tuple[AgentSettingsScope, ...]:
+        return context.selected.with_fallback(ProjectSettingsScope(self.project))
+
     def renamed_thread(self, old_name: str, new_name: str) -> AgentSettingsScope:
         return ThreadSettingsScope(self.project, new_name) if self.thread == old_name else self
 
@@ -246,6 +297,25 @@ class AgentOnlySettingsScope(ThreadOwnedScope):
 
 
 @dataclass(frozen=True)
+class SettingsScopeContext:
+    """The selected channel and the catalog's ordered view-parent declarations."""
+
+    selected: AgentSettingsScope
+    views: Mapping[str, tuple[AgentSettingsScope, ...]]
+    channel_scopes: Mapping[str, AgentSettingsScope]
+
+    @classmethod
+    def global_only(cls) -> SettingsScopeContext:
+        """A non-Core view has only the global root, with no declared channel parents."""
+        scope = GlobalSettingsScope()
+        return cls(scope, {}, {scope.scope_id: scope})
+
+    def for_channel(self, channel: str) -> SettingsScopeContext:
+        """Select a declared address without the client recovering its scope kind."""
+        return replace(self, selected=self.channel_scopes[channel])
+
+
+@dataclass(frozen=True)
 class ResolvedSetting:
     """One resolved agent setting with its ``objectstate`` provenance."""
 
@@ -259,14 +329,14 @@ class ResolvedSetting:
 class ScopedSettingsProjection(ToolResult):
     """Typed wire projection of one scope's authored ancestor layers and resolved fields.
 
-    ``layers`` carries each scope's authored overrides keyed by exact ``GlobalAgentSettings``
-    dotted field paths (absent/``None`` means inherit), so Toad hydrates real ``ObjectState``
-    instances with ``parent_state`` directly. ``resolved`` carries Core's effective value and
-    provenance per field for fast read-only rendering without re-resolving per frame.
+    ``parents`` carries each scope's ordered direct parents. ``layers`` carries authored
+    ``GlobalAgentSettings`` overrides (absent/``None`` means inherit), so Toad hydrates the
+    same native ObjectState graph. ``resolved`` carries Core's effective values and origins.
     """
 
     scope: str
     ancestry: tuple[str, ...]
+    parents: dict[str, tuple[str, ...]]
     layers: dict[str, dict[str, JsonValue]]
     resolved: dict[str, ResolvedSetting]
 
