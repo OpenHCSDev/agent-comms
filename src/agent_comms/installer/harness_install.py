@@ -295,10 +295,7 @@ class InstalledHarness(Harness):
         return shutil.which(name) or str(installed)
 
     def links(self) -> dict[Path, Path]:
-        skill_roots = (
-            Path(str(files(agent_comms) / "skills")),
-            Path(str(files("nominal_refactor_advisor") / "skills")),
-        )
+        skill_roots = (Path(str(files(agent_comms) / "skills")),)
         return {
             self.home / self.skills_dir / skill.name: skill
             for root in skill_roots
