@@ -184,18 +184,20 @@ class RemoteTransport(DeclaredFamily, affix="Transport"):
     """Provider-free declarations; native implementations serve the same wire identity."""
 
 
-@dataclass(frozen=True)
-class ColabTransport(RemoteTransport):
-    """One existing canonical session and a reviewed resolver-only OpenSSH config."""
+@dataclass(frozen=True, kw_only=True)
+class SshTransport(RemoteTransport, declared_name=None):
+    """A reviewed OpenSSH executable, alias and self-contained configuration."""
 
-    store: TransportInput
-    name: str
-    endpoint: str
     alias: str
     client: TransportFile
     configuration: TransportFile
-    program: InstalledColabProgram
     identities: tuple[TransportInput, ...] = ()
+
+    def require_ssh_inputs(self) -> None:
+        self.client.require_current()
+        self.configuration.require_current()
+        for identity in self.identities:
+            identity.require_current()
 
     async def require_configuration(self) -> None:
         raise StorageDenied("StorageRule: transport validation requires the native served implementation")
@@ -215,11 +217,43 @@ class ColabTransport(RemoteTransport):
             raise StorageDenied("StorageRule: command selected a different transport config")
         self.require_current()
 
+    def instructions(self) -> tuple[str, ...]:
+        return (f'Remote SSH alias: {self.alias}; configuration {self.configuration.path}',)
+
+
+@dataclass(frozen=True)
+class HostTransport(SshTransport):
+    """An ordinary SSH host, with pinned configuration, identities and known hosts."""
+
+    hostname: str
+    user: str
+    port: int
+    known_hosts: tuple[TransportFile, ...]
+
+    def instructions(self) -> tuple[str, ...]:
+        return (f'Remote host: {self.user}@{self.hostname}:{self.port}', *super().instructions())
+
+
+@dataclass(frozen=True)
+class ColabTransport(SshTransport):
+    """One existing canonical session and a reviewed resolver-only OpenSSH config."""
+
+    store: TransportInput
+    name: str
+    endpoint: str
+    program: InstalledColabProgram
+
+    def instructions(self) -> tuple[str, ...]:
+        return (
+            f'Remote session: {self.name} at {self.endpoint}; canonical store {self.store.path}',
+            *super().instructions(),
+        )
+
 
 class RemoteTransportAuthority(ABC):
     """The operation scope, not an SSH alias roster, owns permitted receiver paths."""
 
-    transport: ColabTransport
+    transport: SshTransport
     targets: tuple[Path, ...]
 
     def admits_remote(self, target: RemoteWriteTarget) -> bool:

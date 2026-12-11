@@ -90,7 +90,7 @@ class StorageProjection(StorageAdmission):
             if accepts(authority)
         )
         if not authorities:
-            self.deny('Remote work needs a held operation binding its existing session and '
+            self.deny('Remote work needs a held operation binding its SSH transport and '
                       'receiver or exact command; a source-edit allocation grants no transport.')
         if len({authority.transport for authority in authorities}) != 1:
             self.deny('Multiple held scopes bind this operation to different transports; '

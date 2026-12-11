@@ -1,5 +1,7 @@
 # Existing Colab transport
 
+For ordinary SSH hosts, use [Existing SSH host transport](existing-host-transport.md) with the same operation scopes below.
+
 Core can check an rsync upload against a held `RemoteOperationScope`. The scope binds an already-authorized existing Colab session to explicit receiver directories. An ordinary operation or source-edit scope grants no remote write.
 
 This covers rsync upload preflight and exact command bodies through the native owner's SSH transport. An ordinary `RemoteOperationScope` grants uploads only; `RemoteCommandOperationScope` additionally names each permitted command. It does not grant arbitrary SSH, scp, replacement allocation, or deployment success. Keep using the existing transfer/execution owner; this adds storage checking, not another uploader or executor.
