@@ -105,7 +105,7 @@ class RuntimePublication:
         current = layout.current_ref()
         program = layout.current / current.script("nra").relative_to(current.root)
         with InstallCommands() as commands:
-            commands.run(program, "bootstrap", "current")
+            commands.run(program, "bootstrap", layout.current)
             commands.run(
                 program, "publish-skills", "--home", layout.home,
                 "--bin-dir", layout.launcher_dir,
