@@ -20,6 +20,7 @@ from functools import partial
 from pathlib import Path
 from typing import Type
 
+from agent_comms.coordination.attempt_states import SucceededAttempt
 from agent_comms.coordination.cohort_schema import ClaimBatchAcknowledgements, CohortTable
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import (
@@ -31,6 +32,7 @@ from agent_comms.coordination.errors import (
 from agent_comms.coordination.obligation_states import PublishedResponse, PublishingResponse
 from agent_comms.coordination.owner_fence import OwnerFence
 from agent_comms.coordination.response_acknowledgement import canonical_publication_key
+from agent_comms.coordination.reason_codes import NoReasonCode
 from agent_comms.coordination.results import AlreadyApplied, Applied
 from agent_comms.coordination.snapshot import RecoverySnapshot
 from agent_comms.coordination.tables.assignments import WakeAssignment
@@ -240,6 +242,30 @@ class LiveResponseOwner(RegistryOwner):
         return await Coordination.run_async(
             store_path, partial(self._publish_owned, bus, fence, replies)
         )
+
+    async def finish_without_response(
+        self, store_path: Path, bus: MessageBus, fence: OwnerFence,
+    ) -> RecoverySnapshot:
+        return await Coordination.run_async(
+            store_path, partial(self._finish_without_response, bus, fence),
+        )
+
+    def _finish_without_response(
+        self, bus: MessageBus, fence: OwnerFence, store: Coordination,
+    ) -> RecoverySnapshot:
+        """Finish broadcast work under its original owner and source fences."""
+        _require_bound_stores(bus, store)
+        with store.session.capture(bus) as boundary:
+            self.require_live(boundary.registry, fence)
+            with boundary.registry_cut.current(), store.session.writing():
+                snapshot, _ = store.require_fence(fence)
+                for obligation in snapshot.require_wire_responses():
+                    bus.require_channel(obligation.exact_target).require_explicit_selected_reply()
+                    _require_final_owner(
+                        store, bus, fence, boundary.privacy, self, obligation.exact_target,
+                    )
+                snapshot.settle(store.session, SucceededAttempt(), NoReasonCode(), boundary)
+                return store.get(fence.execution_id)
 
     def resolve_retained(
         self, store: Coordination, bus: MessageBus

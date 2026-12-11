@@ -20,6 +20,7 @@ from agent_comms.messaging.channel_sources import (
 from agent_comms.messaging.channel_targets import ChannelTarget, PersonalChannelTarget, Tag
 from agent_comms.messaging.display_order import ChannelSort, CreatedThreadSort, ThreadSort
 from agent_comms.messaging.display_sources import ChannelSortView, SortedChannel, StoredThreadOrder
+from agent_comms.messaging.explicit_reply_channel import ExplicitReplyChannel
 from agent_comms.messaging.membership_transition import MembershipTransition
 from agent_comms.messaging.projection_source import ProjectionSource
 from agent_comms.nominal.declared_family import DeclaredFamily
@@ -129,6 +130,9 @@ class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThr
     @classmethod
     def require_routable(cls) -> None:
         pass
+
+    def require_explicit_selected_reply(self) -> None:
+        raise RelationViolationError("This conversation requires its automatic selected reply.")
 
     @classmethod
     def exact_stored_target(cls) -> bool:
@@ -318,7 +322,7 @@ class NoneChannel(BuiltinChannelView):
         return not tags
 
 
-class AllChannel(BuiltinChannelView):
+class AllChannel(ExplicitReplyChannel, BuiltinChannelView):
     pass
 
 

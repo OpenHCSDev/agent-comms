@@ -267,15 +267,7 @@ class RecoverySnapshot:
             updated_at_ms=now,
             reason_code=reason_code,
         )
-        ExecutionRecord.update(
-            db,
-            where="execution_id=?",
-            parameters=(execution.execution_id,),
-            lifecycle=execution_state,
-            revision=execution.revision + 1,
-            updated_at_ms=now,
-            reason_code=reason_code,
-        )
+        # The execution's completion guard requires successful obligations first.
         for obligation in self.obligations:
             ResponseObligation.update(
                 db,
@@ -286,6 +278,15 @@ class RecoverySnapshot:
                 updated_at_ms=session.now(obligation.updated_at_ms),
                 reason_code=reason_code,
             )
+        ExecutionRecord.update(
+            db,
+            where="execution_id=?",
+            parameters=(execution.execution_id,),
+            lifecycle=execution_state,
+            revision=execution.revision + 1,
+            updated_at_ms=now,
+            reason_code=reason_code,
+        )
         for assignment in self.assignments:
             WakeAssignment.update(
                 db,

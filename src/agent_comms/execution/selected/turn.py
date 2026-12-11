@@ -40,6 +40,7 @@ from agent_comms.execution.selected.actions import (
     SelectedAction,
 )
 from agent_comms.execution.selected.participant import SelectedParticipant
+from agent_comms.execution.selected.reply import SelectedReplyFor
 from agent_comms.execution.selected.request import SelectedRequest
 from agent_comms.execution.selected.result import CoordinatedTurn
 from agent_comms.execution.selected.session import SelectedSession
@@ -128,7 +129,7 @@ class SelectedPrompt:
                 *frame.input_segments(self.files()),
                 *awareness,
                 SelectedWorkSegment.capture(participant, action, frame.provenance),
-                participant.batch.response_segment(),
+                SelectedReplyFor(participant.bus).capture(participant.batch.target).segment(participant),
             )
         ).render()
 
@@ -258,8 +259,7 @@ class SelectedAttempt:
                 # Only the full answer takes later inputs; a triage call answers one question.
                 following=execution.following,
             )
-            result.require_publishable()
-            replies = (participant.batch.response_message(result.text, participant.owner.thread.name),)
+            reply = SelectedReplyFor(participant.bus).capture(participant.batch.target)
             await participant.transition(PublishingPhase())
             await Coordination.run_async(
                 participant.store.session.path,
@@ -270,9 +270,7 @@ class SelectedAttempt:
             await Coordination.run_worker(partial(
                 participant.owner.require_running_turn, participant.comms.registry
             ))
-            published = await participant.response_owner.publish_responses(
-                participant.store.session.path, participant.bus, self.stage.fence, replies
-            )
+            published = await reply.complete(participant, self.stage, result)
             owner = participant.owner
             await Coordination.run_worker(partial(
                 VerifiedGoalSettlement.settle_current,

@@ -101,13 +101,14 @@ class SelectedSourceBatch:
         """The batch's one original reply route, never a second route store."""
         return self.sources[0].delivery.message.exact_reply_target
 
+    @property
+    def provenance(self) -> tuple[WireProvenance, ...]:
+        return tuple(WireProvenance(source.delivery.message.reference) for source in self.sources)
+
     def response_segment(self):
         """The reply route belongs to the original owners; no answer format is
         demanded of the model."""
-        return ReplyRouteSegment.capture(
-            tuple(WireProvenance(source.delivery.message.reference) for source in self.sources),
-            targets=(self.target,),
-        )
+        return ReplyRouteSegment.capture(self.provenance, targets=(self.target,))
 
     def response_message(self, text: str, sender: str) -> Message:
         """The model's one plain answer for this batch's one reply route.
