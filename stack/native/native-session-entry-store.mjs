@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { getHeapStatistics } from 'node:v8';
-import { sessionEntryToContextMessages } from './session-manager.js';
+import { projectSessionContext, sessionEntryToContextMessages } from './session-manager.js';
 
 function revision(stat) {
     return `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
@@ -54,11 +54,44 @@ export class UnavailableStore extends StoreAvailability {
 /** Shared integrity, ancestry and context selection. Implementations own only storage. */
 export class EntryStore {
     #availability = new AvailableStore();
+    #sessionNameKnown = false;
+    #sessionNameSequence = -1;
+    #sessionName;
+    #settings;
+    observeSessionInfo(entry, sequence) {
+        if (entry.type === 'session_info' && sequence > this.#sessionNameSequence) {
+            this.#sessionName = entry.name?.trim() || undefined;
+            this.#sessionNameSequence = sequence;
+            this.#sessionNameKnown = true;
+        }
+    }
+    observeEntry(entry, metadata) {
+        this.observeSessionInfo(entry, metadata.sequence);
+        if (this.#settings && entry.parentId === this.#settings.leafId) {
+            const previous = this.#settings.value;
+            this.#settings = {leafId: entry.id, value: {
+                model: metadata.model ?? previous.model,
+                thinkingLevel: metadata.thinkingLevel ?? previous.thinkingLevel,
+            }};
+        }
+    }
+    get sessionName() {
+        this.assertCurrent();
+        if (!this.#sessionNameKnown) {
+            for (const meta of this.metadataEntries()) if (meta.type === 'session_info') {
+                this.observeSessionInfo(this.get(meta.id), meta.sequence);
+                break;
+            }
+            this.#sessionNameKnown = true;
+        }
+        return this.#sessionName;
+    }
     constructor() {
         if (new.target === EntryStore) throw new TypeError('EntryStore requires a concrete storage owner');
     }
     get header() { throw new Error('EntryStore.header must be implemented'); }
     get lastId() { throw new Error('EntryStore.lastId must be implemented'); }
+    get entryCount() { throw new Error('EntryStore.entryCount must be implemented'); }
     metadata(id) { throw new Error('EntryStore.metadata must be implemented'); }
     get(id) { throw new Error('EntryStore.get must be implemented'); }
     *metadataEntries() { throw new Error('EntryStore.metadataEntries must be implemented'); }
@@ -138,6 +171,9 @@ export class EntryStore {
     }
     *settingsMetadata(leafId = this.lastId) { yield* this.ancestors(leafId); }
     contextSettings(leafId = this.lastId, {model = null, thinkingLevel = null} = {}) {
+        this.assertCurrent();
+        const unseeded = model === null && thinkingLevel === null;
+        if (unseeded && this.#settings?.leafId === leafId) return structuredClone(this.#settings.value);
         if (model === null || thinkingLevel === null) {
             for (const meta of this.settingsMetadata(leafId)) {
                 model ??= meta.model;
@@ -145,7 +181,9 @@ export class EntryStore {
                 if (model !== null && thinkingLevel !== null) break;
             }
         }
-        return { model, thinkingLevel };
+        const value = { model, thinkingLevel };
+        if (unseeded) this.#settings = {leafId, value};
+        return structuredClone(value);
     }
     *contextMetadata(leafId = this.lastId) {
         this.assertCurrent();
@@ -153,7 +191,8 @@ export class EntryStore {
             const compaction = this.latestMetadata(leafId, 'compaction');
             if (!compaction) { yield* this.branchMetadata(leafId); return; }
             yield compaction;
-            yield* this.keptMetadata(leafId, compaction);
+            for (const meta of this.keptMetadata(leafId, compaction))
+                if (!(meta.sequence < compaction.sequence && meta.role === 'system')) yield meta;
         } finally { this.assertCurrent(); }
     }
     *keptMetadata(leafId = this.lastId, compaction = this.latestMetadata(leafId, 'compaction')) {
@@ -165,12 +204,33 @@ export class EntryStore {
     *contextEntries(leafId = this.lastId) {
         for (const meta of this.contextMetadata(leafId)) yield this.get(meta.id);
     }
-    contextMessageCount(leafId = this.lastId) {
-        let count = 0;
-        for (const meta of this.contextMetadata(leafId)) {
-            count += meta.contextMessageCount;
+    *contextBranch(leafId = this.lastId) {
+        const entries = this.contextEntries(leafId);
+        const first = entries.next();
+        if (first.done) return;
+        const checkpoint = first.value;
+        if (checkpoint.type !== 'compaction') {
+            yield checkpoint;
+            yield* entries;
+            return;
         }
-        return count;
+        const boundary = this.metadata(checkpoint.id).sequence;
+        let pending = checkpoint;
+        for (const entry of entries) {
+            if (pending && this.metadata(entry.id).sequence > boundary) {
+                yield pending;
+                pending = undefined;
+            }
+            yield entry;
+        }
+        if (pending) yield pending;
+    }
+    buildSessionProjection(leafId = this.lastId) {
+        const {model, thinkingLevel} = this.contextSettings(leafId);
+        return projectSessionContext(this.contextEntries(leafId), {model, thinkingLevel: thinkingLevel ?? 'off'});
+    }
+    contextMessageCount(leafId = this.lastId) {
+        return this.buildSessionProjection(leafId).messages.length;
     }
     *trackedMetadata() {
         for (const meta of this.metadataEntries()) if (meta.inputId !== null) yield meta;
@@ -237,6 +297,7 @@ export class MemoryEntryStore extends EntryStore {
     }
     get header() { this.assertUsable(); return this.#header; }
     get lastId() { this.assertUsable(); return this.#entries.at(-1)?.id ?? null; }
+    get entryCount() { this.assertUsable(); return this.#entries.length; }
     get(id) {
         const meta = this.metadata(id);
         return meta ? this.#entries[meta.sequence - 1] : undefined;
@@ -258,8 +319,11 @@ export class MemoryEntryStore extends EntryStore {
         this.validate(entry);
         if (this.#metadata.has(entry.id) || entry.parentId !== null && !this.has(entry.parentId))
             throw new Error('Invalid native entry identity or ancestry');
-        this.#metadata.set(entry.id, new EntryMetadata(entry, this.#entries.length + 1));
+        const sequence = this.#entries.length + 1;
+        const metadata = new EntryMetadata(entry, sequence);
+        this.#metadata.set(entry.id, metadata);
         this.#entries.push(entry);
+        this.observeEntry(entry, metadata);
     }
     committedAppend(entry, file) {
         if (file) return this.storedAt(file);
@@ -274,18 +338,6 @@ export class MemoryEntryStore extends EntryStore {
 }
 
 /** Disk-backed, bounded-page selector index; payloads remain exclusively in the native JSONL. */
-/** Stock Pi's public extension view, derived from the one native entry-store owner. */
-export function buildSessionContext(entries, leafId) {
-    const store = new MemoryEntryStore({type: 'session', version: 3, id: 'context-view'}, entries);
-    try {
-        const {model, thinkingLevel} = store.contextSettings(leafId, {thinkingLevel: 'off'});
-        const messages = Array.from(store.contextEntries(leafId)).flatMap(sessionEntryToContextMessages);
-        return {messages, thinkingLevel, model};
-    } finally {
-        store.close();
-    }
-}
-
 export class DiskEntryStore extends EntryStore {
     #fd;
     #db;
@@ -294,6 +346,7 @@ export class DiskEntryStore extends EntryStore {
     #revision;
     #extent = 0;
     #synced = 0;
+    #entryCount;
     #context = new Map();
     #metadata;
     #input;
@@ -343,6 +396,15 @@ export class DiskEntryStore extends EntryStore {
     }
     get header() { this.assertUsable(); return this.#header; }
     get lastId() { this.assertUsable(); return this.#last; }
+    get entryCount() {
+        this.assertCurrent();
+        if (this.#entryCount === undefined) {
+            while (this.#readPrevious()) {}
+            this.#entryCount = this.#db.prepare('SELECT count(*) AS count FROM entries').get().count;
+            this.assertCurrent();
+        }
+        return this.#entryCount;
+    }
     get revision() { this.assertUsable(); return this.#revision; }
     #find(statement, key) {
         this.assertUsable();
@@ -469,6 +531,7 @@ export class DiskEntryStore extends EntryStore {
         const parent = entry.parentId === null ? undefined : EntryMetadata.fromIndex(this.#metadata.get(entry.parentId));
         if (parent && parent.sequence >= meta.sequence) throw new Error('Invalid native entry ancestry');
         this.#insert.run(meta.sequence, meta.id, meta.parentId, meta.type, offset, length, meta.inputId, JSON.stringify(meta));
+        this.observeEntry(entry, meta);
         return meta;
     }
     #readHeader() {
@@ -561,6 +624,7 @@ export class DiskEntryStore extends EntryStore {
         if (entry.parentId !== null && !this.metadata(entry.parentId))
             throw new Error('Invalid native append ancestry');
         this.#last = this.#index(entry, before, encoded.length - 1).id;
+        if (this.#entryCount !== undefined) this.#entryCount++;
         this.#extent = Number(current.size);
         this.#revision = revision(current);
     }

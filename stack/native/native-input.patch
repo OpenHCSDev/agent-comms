@@ -779,10 +779,9 @@ diff --git a/dist/core/sdk.js b/dist/core/sdk.js
      const extensionsResult = resourceLoader.getExtensions();
      return {
 diff --git a/dist/core/session-manager.d.ts b/dist/core/session-manager.d.ts
-index a8d1415..4931574 100644
 --- a/dist/core/session-manager.d.ts
 +++ b/dist/core/session-manager.d.ts
-@@ -215,6 +215,9 @@ export declare class SessionManager {
+@@ -276,6 +276,9 @@
       * so it is easier to find them.
       * These need to be appended via appendCompaction() and appendBranchSummary() methods.
       */
@@ -793,22 +792,18 @@ index a8d1415..4931574 100644
      /** Append a thinking level change as child of current leaf, then advance leaf. Returns entry id. */
      appendThinkingLevelChange(thinkingLevel: string): string;
 diff --git a/dist/core/session-manager.js b/dist/core/session-manager.js
-index fbb784f..898c828 100644
 --- a/dist/core/session-manager.js
 +++ b/dist/core/session-manager.js
-@@ -1,8 +1,9 @@
- import { uuidv7 } from "@earendil-works/pi-ai";
+@@ -1,6 +1,7 @@
+ import { getCurrentSystemMessage, uuidv7, } from "@earendil-works/pi-ai";
 +import { NativeFileUnavailable, PrivateNativeFile } from "./native-private-file.js";
  import { randomUUID } from "crypto";
 -import { appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, readSync, statSync, writeFileSync, } from "fs";
 +import { appendFileSync, closeSync, createReadStream, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, statSync, writeFileSync, } from "fs";
  import { readdir, stat } from "fs/promises";
--import { join, resolve } from "path";
-+import { dirname, join, resolve } from "path";
+ import { basename, dirname, join } from "path";
  import { createInterface } from "readline";
- import { StringDecoder } from "string_decoder";
- import { APP_NAME, getAgentDir as getDefaultAgentDir, getSessionsDir } from "../config.js";
-@@ -248,7 +249,7 @@ function getDefaultSessionDirPath(cwd, agentDir = getDefaultAgentDir()) {
+@@ -299,7 +300,7 @@
  export function getDefaultSessionDir(cwd, agentDir = getDefaultAgentDir()) {
      const sessionDir = getDefaultSessionDirPath(cwd, agentDir);
      if (!existsSync(sessionDir)) {
@@ -817,7 +812,7 @@ index fbb784f..898c828 100644
      }
      return sessionDir;
  }
-@@ -583,7 +584,7 @@ async function listSessionsFromDir(dir, onProgress, progressOffset = 0, progress
+@@ -643,7 +644,7 @@
   * Use buildSessionContext() to get the resolved message list for the LLM, which
   * handles compaction summaries and follows the path from root to current leaf.
   */
@@ -826,41 +821,39 @@ index fbb784f..898c828 100644
      sessionId = "";
      sessionFile;
      sessionDir;
-@@ -596,11 +597,12 @@ export class SessionManager {
-     labelTimestampsById = new Map();
-     leafId = null;
-     constructor(cwd, sessionDir, sessionFile, persist, newSessionOptions, preloadedFileEntries) {
+@@ -661,6 +662,7 @@
+      *   The directory is created when the first session file is written.
+      */
+     constructor(cwd, customSessionDir, sessionFile, persist, newSessionOptions, preloadedFileEntries) {
 +        super();
          this.cwd = resolvePath(cwd);
-         this.sessionDir = normalizePath(sessionDir);
-         this.persist = persist;
-         if (persist && this.sessionDir && !existsSync(this.sessionDir)) {
--            mkdirSync(this.sessionDir, { recursive: true });
-+            mkdirSync(this.sessionDir, { recursive: true, mode: 0o700 });
-         }
-         if (sessionFile) {
-             this._setSessionFile(sessionFile, preloadedFileEntries);
-@@ -708,7 +710,7 @@ export class SessionManager {
+         const defaultSessionDir = getDefaultSessionDirPath(this.cwd);
+         // The cwd's own default directory counts as default storage, as in list() and continueRecent().
+@@ -776,8 +778,8 @@
      _rewriteFile() {
          if (!this.persist || !this.sessionFile)
              return;
+-        mkdirSync(dirname(this.sessionFile), { recursive: true });
 -        const fd = openSync(this.sessionFile, "w");
++        mkdirSync(dirname(this.sessionFile), { recursive: true, mode: 0o700 });
 +        const fd = openSync(this.sessionFile, "w", 0o600);
          try {
              for (const entry of this.fileEntries) {
                  writeFileSync(fd, `${JSON.stringify(entry)}\n`);
-@@ -751,7 +753,7 @@ export class SessionManager {
-             return;
-         }
+@@ -826,8 +828,8 @@
          if (!this.flushed) {
+             if (!this._hasConversation())
+                 return;
+-            mkdirSync(dirname(this.sessionFile), { recursive: true });
 -            const fd = openSync(this.sessionFile, "wx");
++            mkdirSync(dirname(this.sessionFile), { recursive: true, mode: 0o700 });
 +            const fd = openSync(this.sessionFile, "wx", 0o600);
              try {
                  for (const e of this.fileEntries) {
                      writeFileSync(fd, `${JSON.stringify(e)}\n`);
-@@ -772,6 +774,72 @@ export class SessionManager {
-         this.leafId = entry.id;
-         this._persist(entry);
+@@ -859,6 +861,72 @@
+             throw error;
+         }
      }
 +    get file() { return this.sessionFile; }
 +    /** A proof and its transcript share privacy policy, not physical placement. */
@@ -931,7 +924,7 @@ index fbb784f..898c828 100644
      /** Append a message as child of current leaf, then advance leaf. Returns entry id.
       * Does not allow writing CompactionSummaryMessage and BranchSummaryMessage directly.
       * Reason: we want these to be top-level entries in the session, not message session entries,
-@@ -779,6 +847,9 @@ export class SessionManager {
+@@ -866,6 +934,9 @@
       * These need to be appended via appendCompaction() and appendBranchSummary() methods.
       */
      appendMessage(message) {
@@ -941,7 +934,7 @@ index fbb784f..898c828 100644
          const entry = {
              type: "message",
              id: generateId(this.byId),
-@@ -1274,7 +1345,7 @@ export class SessionManager {
+@@ -1423,7 +1494,7 @@
          }
          const dir = sessionDir ? normalizePath(sessionDir) : getDefaultSessionDir(resolvedTargetCwd);
          if (!existsSync(dir)) {
@@ -950,15 +943,15 @@ index fbb784f..898c828 100644
          }
          // Create new session file with new ID but forked content
          if (options?.id !== undefined) {
-@@ -1293,7 +1364,7 @@ export class SessionManager {
-             cwd: resolvedTargetCwd,
-             parentSession: resolvedSourcePath,
+@@ -1444,7 +1515,7 @@
          };
--        writeFileSync(newSessionFile, `${JSON.stringify(newHeader)}\n`, { flag: "wx" });
-+        writeFileSync(newSessionFile, `${JSON.stringify(newHeader)}\n`, { flag: "wx", mode: 0o600 });
-         // Copy all non-header entries from source
-         for (const entry of sourceEntries) {
-             if (entry.type !== "session") {
+         // Write the header and all non-header entries through one fd. Reopening the file per entry
+         // is slow where open/close is expensive (e.g. filesystem security monitors).
+-        const fd = openSync(newSessionFile, "wx");
++        const fd = openSync(newSessionFile, "wx", 0o600);
+         try {
+             writeFileSync(fd, `${JSON.stringify(newHeader)}\n`);
+             for (const entry of sourceEntries) {
 diff --git a/dist/main.js b/dist/main.js
 --- a/dist/main.js
 +++ b/dist/main.js
