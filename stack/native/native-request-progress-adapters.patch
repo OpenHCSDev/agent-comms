@@ -2,34 +2,44 @@
 +++ b/node_modules/@earendil-works/pi-ai/dist/api/anthropic-messages.js
 @@ -1,3 +1,4 @@
 +import { observeRequest, observeStream } from "../utils/agent-comms-request-observation.js";
- import Anthropic from "@anthropic-ai/sdk";
+ import Anthropic, {} from "@anthropic-ai/sdk";
+ import { ANTHROPIC_FEDERATION_RULE_ID_ENV, ANTHROPIC_IDENTITY_TOKEN_FILE_ENV, ANTHROPIC_ORGANIZATION_ID_ENV, ANTHROPIC_SERVICE_ACCOUNT_ID_ENV, ANTHROPIC_WORKSPACE_ID_ENV, } from "../env-api-keys.js";
  import { calculateCost } from "../models.js";
- import { splitDeferredTools } from "../utils/deferred-tools.js";
-@@ -385,15 +386,22 @@
+@@ -519,10 +520,15 @@
                  ...(options?.timeoutMs !== undefined ? { timeout: options.timeoutMs } : {}),
                  maxRetries: 0,
              };
--            const response = await retryProviderRequest(() => client.beta.messages.create(params, requestOptions).asResponse(), {
-+            const response = await retryProviderRequest(attempt => {
+-            const send = (body) => retryProviderRequest(() => client.beta.messages.create(body, requestOptions).asResponse(), {
++            const send = (body) => retryProviderRequest(attempt => {
 +                observeRequest(options, { stage: "dispatch", transport: "http", attempt,
 +                    detail: "Waiting for provider response" });
-+                return client.beta.messages.create(params, requestOptions).asResponse();
++                return client.beta.messages.create(body, requestOptions).asResponse();
 +            }, {
                  maxRetries: options?.maxRetries,
                  maxRetryDelayMs: options?.maxRetryDelayMs,
                  signal: options?.signal,
 +                onRequestProgress: options?.onRequestProgress,
+                 onErrorResponse: (errorResponse) => options?.onResponse?.(errorResponse, model),
              });
+             let disablePreferredStrictTools = hasExceededStrictToolLimits(options?.sessionId);
+@@ -575,6 +581,8 @@
+                     });
+                 }
+             }
 +            observeRequest(options, { stage: "headers", transport: "http", status: response.status,
 +                detail: "Provider responded; waiting for stream" });
              await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
              stream.push({ type: "start", partial: output });
-             const blocks = output.content;
+             // Stream state per Anthropic block index, kept off the content blocks so it never reaches partials.
+@@ -583,7 +591,7 @@
+                 const open = openBlocks.get(anthropicIndex);
+                 return open === undefined ? undefined : { ...open, block: output.content[open.contentIndex] };
+             };
 -            for await (const event of iterateAnthropicEvents(response, options?.signal)) {
 +            for await (const event of observeStream(options, iterateAnthropicEvents(response, options?.signal), "http")) {
+                 await options?.onProviderStreamEvent?.(event, model);
                  if (event.type === "message_start") {
                      output.responseId = event.message.id;
-                     const transformations = event.message.input_transformations;
 --- a/node_modules/@earendil-works/pi-ai/dist/api/azure-openai-responses.js
 +++ b/node_modules/@earendil-works/pi-ai/dist/api/azure-openai-responses.js
 @@ -1,3 +1,4 @@
@@ -37,7 +47,7 @@
  import { AzureOpenAI } from "openai";
  import { clampThinkingLevel } from "../models.js";
  import { formatProviderError, normalizeProviderError } from "../utils/error-body.js";
-@@ -82,14 +83,21 @@
+@@ -61,15 +62,22 @@
                  ...(options?.timeoutMs !== undefined ? { timeout: options.timeoutMs } : {}),
                  maxRetries: 0,
              };
@@ -51,24 +61,25 @@
                  maxRetryDelayMs: options?.maxRetryDelayMs,
                  signal: options?.signal,
 +                onRequestProgress: options?.onRequestProgress,
+                 onErrorResponse: (errorResponse) => options?.onResponse?.(errorResponse, model),
              });
 +            observeRequest(options, { stage: "headers", transport: "http", status: response.status,
 +                detail: "Provider responded; waiting for stream" });
              await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
              stream.push({ type: "start", partial: output });
--            await processResponsesStream(openaiStream, output, stream, model, { grammarToolInputProperties });
-+            await processResponsesStream(observeStream(options, openaiStream, "http"), output, stream, model, { grammarToolInputProperties });
-             if (options?.signal?.aborted) {
-                 throw new Error("Request was aborted");
-             }
+-            await processResponsesStream(openaiStream, output, stream, model, {
++            await processResponsesStream(observeStream(options, openaiStream, "http"), output, stream, model, {
+                 onProviderStreamEvent: options?.onProviderStreamEvent,
+                 grammarToolInputProperties,
+             });
 --- a/node_modules/@earendil-works/pi-ai/dist/api/bedrock-converse-stream.js
 +++ b/node_modules/@earendil-works/pi-ai/dist/api/bedrock-converse-stream.js
 @@ -1,3 +1,4 @@
 +import { observeRequest, observeStream } from "../utils/agent-comms-request-observation.js";
  import { BedrockRuntimeClient, BedrockRuntimeServiceException, StopReason as BedrockStopReason, CachePointType, CacheTTL, ConversationRole, ConverseStreamCommand, ImageFormat, ToolResultStatus, } from "@aws-sdk/client-bedrock-runtime";
+ import { defaultProvider } from "@aws-sdk/credential-provider-node";
  import { NodeHttpHandler } from "@smithy/node-http-handler";
- import { HttpProxyAgent } from "http-proxy-agent";
-@@ -125,8 +126,8 @@
+@@ -145,8 +146,8 @@
              const supportsStrictMode = model.compat?.supportsStrictMode ?? false;
              const client = new BedrockRuntimeClient(config);
              let observedRawResponse = false;
@@ -79,25 +90,29 @@
                      observedRawResponse = true;
                  });
              }
-@@ -153,6 +154,8 @@
-                 commandInput = nextCommandInput;
-             }
-             const command = new ConverseStreamCommand(commandInput);
-+            observeRequest(options, { stage: "dispatch", transport: "http",
-+                detail: "Waiting for provider response" });
-             const response = await client.send(command, { abortSignal: options.signal });
-             responseRequestId = normalizeDiagnosticValue(response.$metadata.requestId);
-             if (!observedRawResponse && response.$metadata.httpStatusCode !== undefined) {
-@@ -162,7 +165,7 @@
+@@ -179,6 +180,8 @@
+                     commandInput = nextCommandInput;
                  }
+                 try {
++                    observeRequest(options, { stage: "dispatch", transport: "http",
++                        detail: "Waiting for provider response" });
+                     response = await client.send(new ConverseStreamCommand(commandInput), { abortSignal: options.signal });
+                     break;
+                 }
+@@ -208,9 +211,11 @@
+                 if (response.$metadata.requestId) {
+                     responseHeaders["x-amzn-requestid"] = response.$metadata.requestId;
+                 }
++                observeRequest(options, { stage: "headers", transport: "http", status: response.$metadata.httpStatusCode,
++                    detail: "Provider responded; waiting for stream" });
                  await options?.onResponse?.({ status: response.$metadata.httpStatusCode, headers: responseHeaders }, model);
              }
 -            for await (const item of response.stream) {
 +            for await (const item of observeStream(options, response.stream, "http")) {
+                 await options.onProviderStreamEvent?.(item, model);
                  if (item.messageStart) {
                      if (item.messageStart.role !== ConversationRole.ASSISTANT) {
-                         throw new Error("Unexpected assistant message start but got user message start instead");
-@@ -368,13 +371,15 @@
+@@ -424,13 +429,15 @@
   * `onResponse`. Capture the raw Smithy HTTP response at the deserialize step,
   * after the SDK receives the response but before the event stream is consumed.
   */
@@ -122,42 +137,44 @@
  import { GoogleGenAI, } from "@google/genai";
  import { calculateCost, clampThinkingLevel } from "../models.js";
  import { formatProviderError, normalizeProviderError } from "../utils/error-body.js";
-@@ -43,12 +44,16 @@
+@@ -43,14 +44,18 @@
              if (nextParams !== undefined) {
                  params = nextParams;
              }
--            const googleStream = await retryGoogleRequest(() => client.models.generateContentStream(params), options);
+-            const googleStream = await retryGoogleRequest(() => client.models.generateContentStream(params), model, options);
 +            const googleStream = await retryGoogleRequest(attempt => {
 +                observeRequest(options, { stage: "dispatch", transport: "http", attempt,
 +                    detail: "Waiting for provider response" });
 +                return client.models.generateContentStream(params);
-+            }, options);
++            }, model, options);
              stream.push({ type: "start", partial: output });
              let currentBlock = null;
+             let receivedChunkCount = 0;
+             let promptBlockError;
              const blocks = output.content;
              const blockIndex = () => blocks.length - 1;
 -            for await (const chunk of googleStream) {
 +            for await (const chunk of observeStream(options, googleStream, "http")) {
-                 // @google/genai documents GenerateContentResponse.responseId as an output-only field
-                 // used to identify each response. Keep the first non-empty one from the stream.
-                 output.responseId ||= chunk.responseId;
+                 await options?.onProviderStreamEvent?.(chunk, model);
+                 receivedChunkCount++;
+                 if (chunk.promptFeedback?.blockReason) {
 --- a/node_modules/@earendil-works/pi-ai/dist/api/google-shared.d.ts
 +++ b/node_modules/@earendil-works/pi-ai/dist/api/google-shared.d.ts
-@@ -79,6 +79,6 @@
-  * both, so normalize the error by adding the missing `headers` before
-  * rethrowing.
+@@ -93,6 +93,6 @@
+  * rethrowing. Failed attempts reach `onResponse` with their status and no
+  * headers.
   */
--export declare function retryGoogleRequest<T>(request: () => Promise<T>, options?: Pick<StreamOptions, "maxRetries" | "maxRetryDelayMs" | "signal">): Promise<T>;
-+export declare function retryGoogleRequest<T>(request: (attempt: number) => Promise<T>, options?: Pick<StreamOptions, "maxRetries" | "maxRetryDelayMs" | "signal" | "onRequestProgress">): Promise<T>;
+-export declare function retryGoogleRequest<T>(request: () => Promise<T>, model: Model<Api>, options?: Pick<StreamOptions, "maxRetries" | "maxRetryDelayMs" | "signal" | "onResponse">): Promise<T>;
++export declare function retryGoogleRequest<T>(request: (attempt: number) => Promise<T>, model: Model<Api>, options?: Pick<StreamOptions, "maxRetries" | "maxRetryDelayMs" | "signal" | "onResponse" | "onRequestProgress">): Promise<T>;
  export {};
  //# sourceMappingURL=google-shared.d.ts.map
 \ No newline at end of file
 --- a/node_modules/@earendil-works/pi-ai/dist/api/google-shared.js
 +++ b/node_modules/@earendil-works/pi-ai/dist/api/google-shared.js
-@@ -381,9 +381,9 @@
-  * rethrowing.
+@@ -542,9 +542,9 @@
+  * headers.
   */
- export function retryGoogleRequest(request, options) {
+ export function retryGoogleRequest(request, model, options) {
 -    return retryProviderRequest(async () => {
 +    return retryProviderRequest(async (attempt) => {
          try {
@@ -166,71 +183,73 @@
          }
          catch (error) {
              if (error instanceof Error && "status" in error && !("headers" in error)) {
-@@ -395,6 +395,7 @@
+@@ -556,6 +556,7 @@
          maxRetries: options?.maxRetries,
          maxRetryDelayMs: options?.maxRetryDelayMs,
          signal: options?.signal,
 +        onRequestProgress: options?.onRequestProgress,
+         onErrorResponse: (errorResponse) => options?.onResponse?.(errorResponse, model),
      });
  }
- //# sourceMappingURL=google-shared.js.map
-\ No newline at end of file
 --- a/node_modules/@earendil-works/pi-ai/dist/api/google-vertex.js
 +++ b/node_modules/@earendil-works/pi-ai/dist/api/google-vertex.js
 @@ -1,3 +1,4 @@
 +import { observeRequest, observeStream } from "../utils/agent-comms-request-observation.js";
- import { GoogleGenAI, ResourceScope, ThinkingLevel, } from "@google/genai";
+ import { GoogleGenAI, ResourceScope, } from "@google/genai";
  import { calculateCost, clampThinkingLevel } from "../models.js";
  import { formatProviderError, normalizeProviderError } from "../utils/error-body.js";
-@@ -53,12 +54,16 @@
+@@ -46,14 +47,18 @@
              if (nextParams !== undefined) {
                  params = nextParams;
              }
--            const googleStream = await retryGoogleRequest(() => client.models.generateContentStream(params), options);
+-            const googleStream = await retryGoogleRequest(() => client.models.generateContentStream(params), model, options);
 +            const googleStream = await retryGoogleRequest(attempt => {
 +                observeRequest(options, { stage: "dispatch", transport: "http", attempt,
 +                    detail: "Waiting for provider response" });
 +                return client.models.generateContentStream(params);
-+            }, options);
++            }, model, options);
              stream.push({ type: "start", partial: output });
              let currentBlock = null;
+             let receivedChunkCount = 0;
+             let promptBlockError;
              const blocks = output.content;
              const blockIndex = () => blocks.length - 1;
 -            for await (const chunk of googleStream) {
 +            for await (const chunk of observeStream(options, googleStream, "http")) {
-                 // Vertex uses the same @google/genai GenerateContentResponse type as Gemini.
-                 // responseId is documented there as an output-only identifier for each response.
-                 output.responseId ||= chunk.responseId;
+                 await options?.onProviderStreamEvent?.(chunk, model);
+                 receivedChunkCount++;
+                 if (chunk.promptFeedback?.blockReason) {
 --- a/node_modules/@earendil-works/pi-ai/dist/api/mistral-conversations.js
 +++ b/node_modules/@earendil-works/pi-ai/dist/api/mistral-conversations.js
 @@ -1,3 +1,4 @@
 +import { observeRequest, observeStream } from "../utils/agent-comms-request-observation.js";
  import { calculateCost, clampThinkingLevel } from "../models.js";
- import { AssistantMessageEventStream } from "../utils/event-stream.js";
- import { shortHash } from "../utils/hash.js";
-@@ -162,12 +163,16 @@
-     const headers = buildMistralHeaders(model, apiKey, options);
-     const timeoutSignal = AbortSignal.timeout(options?.timeoutMs ?? 60_000);
-     const signal = options?.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
-+    observeRequest(options, { stage: "dispatch", transport: "http",
-+        detail: "Waiting for provider response" });
-     const response = await (options?.fetch ?? globalThis.fetch)(url, {
-         method: "POST",
-         headers,
-         body: JSON.stringify(toMistralWirePayload(payload)),
-         signal,
-     });
+ import { combineAbortSignals } from "../utils/abort-signals.js";
+ import { truncateErrorText } from "../utils/error-body.js";
+@@ -170,6 +171,8 @@
+     const combinedSignal = combineAbortSignals([options?.signal, headerTimeoutSignal]);
+     let response;
+     try {
++        observeRequest(options, { stage: "dispatch", transport: "http",
++            detail: "Waiting for provider response" });
+         response = await (options?.fetch ?? globalThis.fetch)(url, {
+             method: "POST",
+             headers,
+@@ -186,6 +189,8 @@
+     finally {
+         combinedSignal.cleanup();
+     }
 +    observeRequest(options, { stage: "headers", transport: "http", status: response.status,
 +        detail: "Provider responded; waiting for stream" });
      await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
      if (!response.ok) {
          const body = await response.text();
-@@ -176,7 +181,7 @@
+@@ -194,7 +199,7 @@
      if (!response.body) {
          throw new Error("Mistral response has no body");
      }
--    return readMistralEvents(response.body, signal);
-+    return observeStream(options, readMistralEvents(response.body, signal), "http");
+-    return readMistralEvents(response.body, options?.signal);
++    return observeStream(options, readMistralEvents(response.body, options?.signal), "http");
  }
  class MistralHttpError extends Error {
      statusCode;
@@ -241,7 +260,7 @@
  import { clampThinkingLevel } from "../models.js";
  import { registerSessionResourceCleanup } from "../session-resources.js";
  import { combineAbortSignals } from "../utils/abort-signals.js";
-@@ -262,6 +263,8 @@
+@@ -275,6 +276,8 @@
                      const headerTimeoutSignal = httpTimeoutMs !== undefined && httpTimeoutMs > 0 ? AbortSignal.timeout(httpTimeoutMs) : undefined;
                      const combinedSignal = combineAbortSignals([options?.signal, headerTimeoutSignal]);
                      try {
@@ -250,7 +269,7 @@
                          response = await (options?.fetch ?? globalThis.fetch)(resolveCodexUrl(model.baseUrl), {
                              method: "POST",
                              headers: sseHeaders,
-@@ -278,6 +281,8 @@
+@@ -291,6 +294,8 @@
                      finally {
                          combinedSignal.cleanup();
                      }
@@ -259,16 +278,16 @@
                      await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
                      if (response.ok) {
                          break;
-@@ -473,7 +478,7 @@
+@@ -491,7 +496,7 @@
  // Response Processing
  // ============================================================================
  async function processStream(response, output, stream, model, grammarToolInputProperties, options) {
--    await processResponsesStream(mapCodexEvents(parseSSE(response, options?.signal), output), output, stream, model, {
-+    await processResponsesStream(mapCodexEvents(observeStream(options, parseSSE(response, options?.signal), "http"), output), output, stream, model, {
+-    await processResponsesStream(mapCodexEvents(parseSSE(response, options?.signal), output, model, options?.onProviderStreamEvent), output, stream, model, {
++    await processResponsesStream(mapCodexEvents(observeStream(options, parseSSE(response, options?.signal), "http"), output, model, options?.onProviderStreamEvent), output, stream, model, {
          serviceTier: options?.serviceTier,
          grammarToolInputProperties,
          resolveServiceTier: resolveCodexServiceTier,
-@@ -1151,6 +1156,8 @@
+@@ -1175,6 +1180,8 @@
      }
  }
  async function processWebSocketStream(url, body, headers, output, stream, model, onStart, idleTimeoutMs, websocketConnectTimeoutMs, cacheSessionId, accountId, grammarToolInputProperties, options) {
@@ -277,7 +296,7 @@
      const { socket, entry, reused, release } = await acquireWebSocket(url, headers, cacheSessionId, accountId, options?.signal, websocketConnectTimeoutMs, options?.env);
      let keepConnection = true;
      const useCachedContext = options?.transport === "websocket-cached" || options?.transport === "auto";
-@@ -1182,8 +1189,12 @@
+@@ -1206,8 +1213,12 @@
          }
      }
      try {
@@ -286,8 +305,8 @@
 +        observeRequest(options, { stage: "dispatch", transport: "websocket",
 +            detail: "Waiting for provider response" });
          socket.send(JSON.stringify({ type: "response.create", ...requestBody }));
--        await processResponsesStream(startWebSocketOutputOnFirstEvent(mapCodexEvents(parseWebSocket(socket, options?.signal, idleTimeoutMs), output), onStart), output, stream, model, {
-+        await processResponsesStream(startWebSocketOutputOnFirstEvent(mapCodexEvents(observeStream(options, parseWebSocket(socket, options?.signal, idleTimeoutMs), "websocket"), output), onStart), output, stream, model, {
+-        await processResponsesStream(startWebSocketOutputOnFirstEvent(mapCodexEvents(parseWebSocket(socket, options?.signal, idleTimeoutMs), output, model, options?.onProviderStreamEvent), onStart), output, stream, model, {
++        await processResponsesStream(startWebSocketOutputOnFirstEvent(mapCodexEvents(observeStream(options, parseWebSocket(socket, options?.signal, idleTimeoutMs), "websocket"), output, model, options?.onProviderStreamEvent), onStart), output, stream, model, {
              serviceTier: options?.serviceTier,
              grammarToolInputProperties,
              resolveServiceTier: resolveCodexServiceTier,
@@ -298,7 +317,7 @@
  import OpenAI from "openai";
  import { calculateCost, clampThinkingLevel } from "../models.js";
  import { formatProviderError, normalizeProviderError } from "../utils/error-body.js";
-@@ -210,11 +211,18 @@
+@@ -133,12 +134,19 @@
                  ...(options?.timeoutMs !== undefined ? { timeout: options.timeoutMs } : {}),
                  maxRetries: 0,
              };
@@ -312,29 +331,30 @@
                  maxRetryDelayMs: options?.maxRetryDelayMs,
                  signal: options?.signal,
 +                onRequestProgress: options?.onRequestProgress,
+                 onErrorResponse: (errorResponse) => options?.onResponse?.(errorResponse, model),
              });
 +            observeRequest(options, { stage: "headers", transport: "http", status: response.status,
 +                detail: "Provider responded; waiting for stream" });
              await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
              stream.push({ type: "start", partial: output });
              let textBlock = null;
-@@ -366,7 +374,7 @@
+@@ -280,7 +288,7 @@
                  }
-                 return block;
+                 return { block, state };
              };
 -            for await (const chunk of openaiStream) {
 +            for await (const chunk of observeStream(options, openaiStream, "http")) {
+                 await options?.onProviderStreamEvent?.(chunk, model);
                  if (!chunk || typeof chunk !== "object")
                      continue;
-                 // OpenAI documents ChatCompletionChunk.id as the unique chat completion identifier,
 --- a/node_modules/@earendil-works/pi-ai/dist/api/openai-responses.js
 +++ b/node_modules/@earendil-works/pi-ai/dist/api/openai-responses.js
 @@ -1,3 +1,4 @@
 +import { observeRequest, observeStream } from "../utils/agent-comms-request-observation.js";
  import OpenAI from "openai";
  import { clampThinkingLevel } from "../models.js";
- import { splitDeferredTools } from "../utils/deferred-tools.js";
-@@ -120,14 +121,21 @@
+ import { formatProviderError, normalizeProviderError } from "../utils/error-body.js";
+@@ -147,15 +148,22 @@
                  ...(options?.timeoutMs !== undefined ? { timeout: options.timeoutMs } : {}),
                  maxRetries: 0,
              };
@@ -348,6 +368,7 @@
                  maxRetryDelayMs: options?.maxRetryDelayMs,
                  signal: options?.signal,
 +                onRequestProgress: options?.onRequestProgress,
+                 onErrorResponse: (errorResponse) => options?.onResponse?.(errorResponse, model),
              });
 +            observeRequest(options, { stage: "headers", transport: "http", status: response.status,
 +                detail: "Provider responded; waiting for stream" });
@@ -355,9 +376,9 @@
              stream.push({ type: "start", partial: output });
 -            await processResponsesStream(openaiStream, output, stream, model, {
 +            await processResponsesStream(observeStream(options, openaiStream, "http"), output, stream, model, {
+                 onProviderStreamEvent: options?.onProviderStreamEvent,
                  serviceTier: options?.serviceTier,
                  grammarToolInputProperties,
-                 applyServiceTierPricing: (usage, serviceTier) => applyServiceTierPricing(usage, serviceTier, model),
 --- a/node_modules/@earendil-works/pi-ai/dist/api/pi-messages.js
 +++ b/node_modules/@earendil-works/pi-ai/dist/api/pi-messages.js
 @@ -1,3 +1,4 @@
@@ -365,7 +386,7 @@
  /**
   * pi-messages API implementation.
   *
-@@ -267,6 +268,8 @@
+@@ -266,6 +267,8 @@
              if (nextPayload !== undefined) {
                  payload = nextPayload;
              }
@@ -373,8 +394,8 @@
 +                detail: "Waiting for provider response" });
              const response = await (options?.fetch ?? globalThis.fetch)(url, {
                  method: "POST",
-                 headers: {
-@@ -278,6 +281,8 @@
+                 headers: providerHeadersToRecord(getIdentityHeaders(model, options?.identity), {
+@@ -276,6 +279,8 @@
                  body: JSON.stringify(payload),
                  signal: options?.signal,
              });
@@ -383,32 +404,32 @@
              await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
              if (!response.ok) {
                  const body = await response.text();
-@@ -286,7 +291,7 @@
+@@ -284,7 +289,7 @@
              if (!response.body) {
                  throw new Error(`${model.provider} response has no body`);
              }
 -            for await (const piEvent of readPiMessagesEvents(response.body)) {
 +            for await (const piEvent of observeStream(options, readPiMessagesEvents(response.body), "http")) {
+                 await options?.onProviderStreamEvent?.(piEvent, model);
                  const event = convertEvent(piEvent);
                  eventStream.push(event);
-                 if (event.type === "done" || event.type === "error") {
 --- a/node_modules/@earendil-works/pi-ai/dist/api/simple-options.js
 +++ b/node_modules/@earendil-works/pi-ai/dist/api/simple-options.js
-@@ -25,6 +25,7 @@
-         headers: options?.headers,
+@@ -46,6 +46,7 @@
+         identity: options?.identity,
          onPayload: options?.onPayload,
          onResponse: options?.onResponse,
 +        onRequestProgress: options?.onRequestProgress,
+         onProviderStreamEvent: options?.onProviderStreamEvent,
          timeoutMs: options?.timeoutMs,
          websocketConnectTimeoutMs: options?.websocketConnectTimeoutMs,
-         maxRetries: options?.maxRetries,
 --- a/node_modules/@earendil-works/pi-ai/dist/types.d.ts
 +++ b/node_modules/@earendil-works/pi-ai/dist/types.d.ts
-@@ -75,6 +75,7 @@
-      * Optional callback invoked after an HTTP response is received.
-      */
-     onResponse?: (response: ProviderResponse, model: TModel) => void | Promise<void>;
+@@ -108,6 +108,7 @@
+     maxRetryDelayMs?: number;
+ }
+ export interface StreamOptions extends ProviderRequestOptions<Model<Api>> {
 +    onRequestProgress?: import("./utils/agent-comms-request-observation.js").RequestObserver;
      /**
-      * Optional custom HTTP headers to include in API requests.
-      * Merged with provider defaults; caller values override default headers.
+      * Optional callback invoked after each HTTP response is received, including error responses and
+      * responses to retried attempts. Successful responses are reported before their body stream is consumed.
