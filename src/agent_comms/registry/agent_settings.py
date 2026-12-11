@@ -157,12 +157,11 @@ class DeclaredAgentSettings(GlobalConfigBase):
     ] = field(default_factory=CliInboxSettings)
     """Read nowhere yet; stored files may hold values, which still load."""
     rule_gate: Annotated[
-        RuleGateSettings, FieldLabel("Rule gate settings"),
+        RuleGateSettings, FieldLabel("Rules and required reads"),
         ReadAt((GlobalSettingsScope, ProjectSettingsScope, ThreadSettingsScope)),
     ] = field(default_factory=RuleGateSettings)
-    """An undealt session's rule gate (``PiThreadGate.stored`` through
-    ``AgentSettings.apply_rule_gate_overrides``). A thread can sit in several channels, so
-    no channel's value is its own."""
+    """Rules, documents, required reads and refresh settings for this scope.
+    Threads inherit project and global settings."""
     workspace: Annotated[
         WorkspaceSettings, FieldLabel("Workspace settings"),
         ReadAt((GlobalSettingsScope, ProjectSettingsScope)),
