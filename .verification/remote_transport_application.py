@@ -10,7 +10,8 @@ from colab_cli.state import SessionState, StateStore
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.order_words import PlainText
 from agent_comms.planning.orders import OperationScope, RemoteOperationScope
-from agent_comms.projects.remote_transport import ColabTransport, RemoteWriteTarget, TransportFile
+from agent_comms.projects.remote_transport import RemoteWriteTarget, TransportFile
+from agent_comms.transport.served_tools.colab_transport import ColabTransport
 from agent_comms.transport.tool_denial import StorageDenied
 from dataclasses import replace
 from agent_comms.projects.shell_effects import shell_storage_effects

@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from colab_cli.state import SessionState, StateStore
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.projects.remote_transport import ColabTransport
+from agent_comms.transport.served_tools.colab_transport import ColabTransport
 from agent_comms.transport.tool_denial import StorageDenied
 
 root = Path(__file__).resolve().parent / 'colab-identity-application' / uuid4().hex
@@ -43,7 +43,11 @@ binding = capture()
 assert binding.identities[0].path == reference
 assert binding.identities[0].physical == key
 wire = FieldCodec.encode(binding)
+(root / 'binding.json').write_text(json.dumps(wire))
 assert FieldCodec.decode(ColabTransport, wire) == binding
+from agent_comms.projects.remote_transport import ColabTransport as WireColabTransport
+assert type(FieldCodec.decode(WireColabTransport, wire)) is ColabTransport
+print('NATIVE_SERVED_WIRE_DECODE accepted', flush=True)
 assert key.read_text() not in json.dumps(wire)
 binding.require_shell(('ssh', '-F', str(configuration)), root)
 print('EXPLICIT_IDENTITY_CAPTURE_AND_CODEC accepted; key contents absent from wire', flush=True)

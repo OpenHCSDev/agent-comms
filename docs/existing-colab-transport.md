@@ -27,7 +27,7 @@ Generate the `ProxyCommand` value with `shlex.join` over its argument list. Core
 
 ## Build the scope through its declared classes
 
-Run this with the matching Core environment. Substitute the **authorized expected endpoint**, not whatever a mutable alias currently resolves to:
+Run this with the matching native Core environment. Host capture lives in `transport.served_tools.colab_transport`; Android and other wire readers use the provider-free declaration in `projects.remote_transport`. Native served-tool discovery supplies the validation implementation before order decoding. Substitute the **authorized expected endpoint**, not whatever a mutable alias currently resolves to:
 
 ```python
 import asyncio
@@ -37,7 +37,7 @@ from pathlib import Path
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.order_words import PlainText
 from agent_comms.planning.orders import RemoteOperationScope
-from agent_comms.projects.remote_transport import ColabTransport
+from agent_comms.transport.served_tools.colab_transport import ColabTransport
 
 transport = asyncio.run(ColabTransport.capture(
     store=Path('/absolute/provider-state.json'),
