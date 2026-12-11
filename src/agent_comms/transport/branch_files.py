@@ -39,6 +39,14 @@ class BackgroundRunLogFile(PatternFile, RuntimeFile):
     filename: ClassVar[str] = "logs/{run_id}.log"
 
 
+class BackgroundRunExitFile(PatternFile, RuntimeFile):
+    """Exit status from a detached run, written while maintenance is open."""
+
+    __slots__ = ()
+
+    filename: ClassVar[str] = "logs/{run_id}.exit"
+
+
 class AskedQuestionFile(PatternFile, RuntimeFile):
     """Open and settled question records under one bus root."""
 
