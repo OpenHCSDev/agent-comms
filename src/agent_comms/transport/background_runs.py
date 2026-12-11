@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import threading
 import time
 import uuid
@@ -30,6 +31,7 @@ from agent_comms.execution.child_process import (
     Platform,
     SpawnedProcess,
 )
+from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.messaging.channel_targets import ThreadTarget
@@ -389,11 +391,14 @@ class ShellRun(BackgroundRun):
         exit code in a file: after a restart the command is nobody's child and its code can
         be read nowhere else."""
         run_id, log = cls.named(directory, thread.name)
+        runtime = LaunchRuntime.running()
         with open(log, "ab") as output:
             child = SpawnedProcess.launch(
                 ("/bin/bash", "-c", 'bash -c "$1"; echo $? > "$2"', "background-run",
                  command, str(cls.exit_file_of(log))),
                 stdio=DetachedChildStdio(stdout=output),
+                env=runtime.interactive_environment(os.environ),
+                runtime=runtime,
                 lifetime=OutlivesLauncherLifetime,
             )
         return cls(run_id=run_id, thread=thread, log=log, command=command, seconds=seconds,

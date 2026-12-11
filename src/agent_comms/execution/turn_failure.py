@@ -63,6 +63,13 @@ class TurnFailure(DeclaredFamily):
     def after_provider_retry_exhausted(self) -> TurnFailure:
         return self
 
+    def at_output_limit(self) -> TurnFailure:
+        return self
+
+    def after_length_continuation(self) -> TurnFailure:
+        """Continuing a length-limited response cannot clear another failure."""
+        return self
+
     def raise_native(self, proof: object, model: SelectedModel) -> None:
         """A runtime failure does not prove a completed provider request."""
         raise NativePiUnavailable(self.text)
@@ -167,10 +174,23 @@ class ModelRequestFailed(TurnFailure):
     def from_diagnostics(
         cls, text: str, diagnostics: Iterable[ModelFailureDiagnostic[TurnFailure]],
     ) -> TurnFailure:
-        failure: TurnFailure = cls(text)
+        owner = next(
+            (member for member in cls.members_with(ModelRequestFailed)
+             if member.matches_provider_error(text)),
+            cls,
+        )
+        failure: TurnFailure = owner(text)
         for diagnostic in diagnostics:
             failure = diagnostic.refine_model_request_failure(failure)
         return failure
+
+    @classmethod
+    def matches_provider_error(cls, text: str) -> bool:
+        """Decode known provider refusals only at the failed-request boundary."""
+        return False
+
+    def at_output_limit(self) -> TurnFailure:
+        return ModelOutputLimited(self.text)
 
     def after_provider_retry_exhausted(self) -> TurnFailure:
         return ProviderRetryExhausted(self.text)
@@ -185,7 +205,8 @@ class ModelRequestFailed(TurnFailure):
 class RetryableProviderFailure:
     """Capability shared by declared transient provider failures."""
 
-    max_retries: ClassVar[int] = 3
+    retry_delays: ClassVar[tuple[float, ...]] = (15, 45, 120)
+    max_retries: ClassVar[int] = len(retry_delays)
 
     def prepare_execution_retry(
         self, db: Connection, execution_id: str, replay: type[ReplayPreparation],
@@ -194,13 +215,35 @@ class RetryableProviderFailure:
         replay.authorize_if_unobserved(db, execution_id)
 
     def retry_delay(self, attempt_ordinal: int) -> float:
-        """Bounded exponential delay between distinct durable attempts."""
-        delay: float = 2 ** (attempt_ordinal - 1)
-        return min(delay, 8)
+        """Back off between distinct durable attempts within the declared budget."""
+        if not 1 <= attempt_ordinal <= self.max_retries:
+            raise ValueError("Provider retry attempt is outside its retry budget")
+        return self.retry_delays[attempt_ordinal - 1]
 
 
 class ProviderRetryExhausted(RetryableProviderFailure, ModelRequestFailed):
     """The native provider-retry owner exhausted a declared transient failure."""
+
+
+class ProviderBurstLimited(RetryableProviderFailure, ModelRequestFailed):
+    """A known provider limit; durable output facts still decide retry safety."""
+
+    @classmethod
+    def matches_provider_error(cls, text: str) -> bool:
+        return re.fullmatch(
+            r"(?:(?:Codex|OpenAI|Anthropic) error: )?"
+            r"(?:The usage limit has been reached|"
+            r"(?:429(?::\s*|\s+))?rate limit(?: exceeded| reached)?)\.?",
+            text.strip(),
+            flags=re.IGNORECASE,
+        ) is not None
+
+
+class ModelOutputLimited(ModelRequestFailed):
+    """A truncated response can continue in context, never by replaying its input."""
+
+    def after_length_continuation(self) -> TurnFailure:
+        return NoTurnFailure()
 
 
 class ProviderTransportFailed(RetryableProviderFailure, ModelRequestFailed):
