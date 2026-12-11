@@ -9,6 +9,10 @@ import {
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 
+const { isCommandConfigValue } = await import(new URL(
+  "core/resolve-config-value.js", import.meta.resolve("@earendil-works/pi-coding-agent"),
+));
+
 class LoginMode extends InteractiveMode {
   loginTimer;
 
@@ -29,6 +33,14 @@ class LoginMode extends InteractiveMode {
       }
       return submit(command);
     };
+  }
+
+  async showAuthPrompt(dialog, prompt, providerId) {
+    const response = await super.showAuthPrompt(dialog, prompt, providerId);
+    if (isCommandConfigValue(response.trim())) {
+      throw new Error("Command-based credentials are not allowed in this login terminal.");
+    }
+    return response;
   }
 
   // Login has no general command hints, onboarding game or agent-message loop.
