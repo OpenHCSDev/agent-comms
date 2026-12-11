@@ -21,8 +21,11 @@ export interface InputContributionCoordinates extends ContributionCoordinates {
 }
 export declare class SystemLayerSegment {
     readonly value: string;
+    readonly utf8Length: number;
     readonly sourceSpans: readonly ContributionCoordinates[];
     static unattributed(value: string): SystemLayerSegment;
+    static join(segments: readonly SystemLayerSegment[], separator: string): SystemLayerSegment;
+    trimmed(): SystemLayerSegment;
     static fromFile(path: string, raw: Uint8Array, content?: string): SystemLayerSegment;
     static fromResource(path: string, raw: Uint8Array, representation: string): SystemLayerSegment;
     append(content: string, provenance?: readonly unknown[]): void;

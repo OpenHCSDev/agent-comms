@@ -2,6 +2,7 @@
 """Observe the original committed provider context and expose its read-only base."""
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 
@@ -181,122 +182,12 @@ def extend_system_sources(core):
         this.appendSystemPrompt=JSON.stringify(revisedAppend)===JSON.stringify(baseAppend.map(layer=>layer.value))
             ? baseAppend : revisedAppend.map(value=>SystemLayerSegment.unattributed(value));''')
 
-    builder=core/'system-prompt.js'
-    builder.write_text('import { readFileSync } from "node:fs";\n'
-        'import { SystemLayerSegment } from "./turn-context.js";\n'+builder.read_text())
-    replace_once(builder, 'import { getDocsPath, getExamplesPath, getReadmePath }',
-                 'import { VERSION, getDocsPath, getExamplesPath, getReadmePath }')
-    replace_once(builder, 'export function buildSystemPrompt(options) {', '''export function buildSystemPrompt(options, layer) {
-    const assembly=layer ?? SystemLayerSegment.fromResource(
-        new URL('./system-prompt.js',import.meta.url).pathname,
-        readFileSync(new URL('./system-prompt.js',import.meta.url)),`Pi ${VERSION} generated system prompt`);''')
-    # Preserve the custom/default newline distinction while sharing the tail.
-    source=builder.read_text()
-    start=source.index('    if (customPrompt) {')
-    end=source.index('    // Get absolute paths',start)
-    source=source[:start]+'    if (customPrompt) {\n'+\
-        '        assembly.extend((options.systemSources?.custom ?? SystemLayerSegment.unattributed(customPrompt)).replaced(customPrompt));\n'+\
-        '    } else {\n'+source[end:]
-    source=source.replace('    let prompt = `You are an expert coding assistant',
-                          '    assembly.append(`You are an expert coding assistant',1)
-    source=source.replace('cross-references before implementing\n- Always read pi .md files completely and follow links to related docs (e.g., tui.md for TUI API details)`;',
-                          'cross-references before implementing\n- Always read pi .md files completely and follow links to related docs (e.g., tui.md for TUI API details)`);\n    }',1)
-    source=source.replace('        prompt += appendSection;', '''        const append=options.systemSources?.append;
-        if (append && append.map(value=>value.value).join('\\n\\n')===appendSystemPrompt) {
-            assembly.append('\\n\\n');
-            append.forEach((value,index)=>{if(index) assembly.append('\\n\\n'); assembly.extend(value);});
-        } else { assembly.extend(SystemLayerSegment.unattributed(appendSection)); }''',1)
-    source=source.replace('        prompt += "\\n\\n<project_context>\\n\\n";',
-                          '        assembly.append("\\n\\n<project_context>\\n\\n");',1)
-    source=source.replace('        prompt += "Project-specific instructions and guidelines:\\n\\n";',
-                          '        assembly.append("Project-specific instructions and guidelines:\\n\\n");',1)
-    source=source.replace('for (const { path: filePath, content } of contextFiles)',
-                          'for (const { path: filePath, content, systemLayer } of contextFiles)',1)
-    source=source.replace('            prompt += `<project_instructions path="${filePath}">\\n${content}\\n</project_instructions>\\n\\n`;',
-        '''            assembly.append(`<project_instructions path="${filePath}">\\n`);
-            assembly.extend((systemLayer ?? SystemLayerSegment.unattributed(content)).replaced(content));
-            assembly.append('\\n</project_instructions>\\n\\n');''',1)
-    source=source.replace('        prompt += "</project_context>\\n";',
-                          '        assembly.append("</project_context>\\n");',1)
-    source=source.replace('        prompt += formatSkillsForPrompt(skills, skillFileReadTool);',
-                          '        formatSkillsForPrompt(skills,skillFileReadTool,assembly);',1)
-    source=source.replace('    prompt += `\\nCurrent working directory: ${promptCwd}`;\n    return prompt;',
-                          '    assembly.append(`\\nCurrent working directory: ${promptCwd}${customPrompt ? "\\n" : ""}`);\n    return assembly.value;',1)
-    if 'prompt +=' in source or 'let prompt =' in source:
-        raise ValueError('Original system builder consumer was not migrated')
-    builder.write_text(source)
-
-    skills=core/'skills.js'
-    skills.write_text('import { SystemLayerSegment } from "./turn-context.js";\n'+skills.read_text())
-    replace_once(skills, 'export function formatSkillsForPrompt(skills, fileReadTool = "read") {',
-                 'export function formatSkillsForPrompt(skills, fileReadTool = "read", assembly) {')
-    replace_once(skills, '    for (const skill of visibleSkills) {\n        lines.push("  <skill>");',
-        '''    if (assembly) assembly.append(lines.join('\\n'));
-    for (const skill of visibleSkills) {
-        const start=lines.length;
-        lines.push("  <skill>");''')
-    replace_once(skills, '        lines.push("  </skill>");\n    }\n    lines.push("</available_skills>");',
-        '''        lines.push("  </skill>");
-        if (assembly) {
-            const observed=SystemLayerSegment.fromResource(skill.filePath,
-                JSON.stringify(skill),'SDK skill prompt metadata; not the skill file body');
-            observed.append('\\n'+lines.slice(start).join('\\n'));
-            assembly.extend(observed);
-        }
-    }
-    lines.push("</available_skills>");
-    if (assembly) assembly.append('\\n</available_skills>');''')
-
-    session=core/'agent-session.js'
-    replace_once(session, '    _baseSystemPrompt = "";',
-                 '    _baseSystemPrompt = SystemLayerSegment.unattributed("");')
-    source=session.read_text()
-    source=source.replace('this._systemPromptOverride ?? this._baseSystemPrompt;',
-                          'this._systemPromptOverride ?? this._baseSystemPrompt.value;')
-    source=source.replace('this._systemPromptOverride ?? this._baseSystemPrompt,',
-                          'this._systemPromptOverride ?? this._baseSystemPrompt.value,')
-    source=source.replace('this.agent.state.systemPrompt = this._baseSystemPrompt;',
-                          'this.agent.state.systemPrompt = this._baseSystemPrompt.value;')
-    source=source.replace('currentImages, this._baseSystemPrompt, this._baseSystemPromptOptions)',
-                          'currentImages, this._baseSystemPrompt.value, this._baseSystemPromptOptions)')
-    session.write_text(source)
-    replace_once(session, '            customPrompt: loaderSystemPrompt,',
-                 '            customPrompt: loaderSystemPrompt,\n            systemSources: this._resourceLoader.systemPromptSources?.(),')
-    replace_once(session, '        return buildSystemPrompt(this._baseSystemPromptOptions);',
-        '''        const layer=SystemLayerSegment.fromResource(
-            new URL('./system-prompt.js',import.meta.url).pathname,
-            readFileSync(new URL('./system-prompt.js',import.meta.url)),'SDK system prompt assembly');
-        buildSystemPrompt(this._baseSystemPromptOptions,layer);
-        return layer;''')
-
-    types=core/'resource-loader.d.ts'
-    source=types.read_text()
-    source=source.replace('    private systemPromptSourcePath?;\n','').replace('    private appendSystemPromptSourcePaths;\n','')
-    source=source.replace('    getSystemPrompt(): string | undefined;',
-        '    systemPromptSources?(): import("./system-prompt.js").SystemPromptSources;\n    getSystemPrompt(): string | undefined;',1)
-    types.write_text(source)
-    # Default declaration has a concrete capability; external loaders may omit it.
-    replace_once(types,'    private loaded;',
-        '    private loaded;\n    systemPromptSources(): import("./system-prompt.js").SystemPromptSources;')
-    types=core/'system-prompt.d.ts'
-    types.write_text('''export interface SystemPromptSources {
-    custom?: import("./turn-context.js").SystemLayerSegment;
-    append: readonly import("./turn-context.js").SystemLayerSegment[];
-}
-'''+types.read_text())
-    replace_once(types, 'export interface BuildSystemPromptOptions {',
-        'export interface BuildSystemPromptOptions {\n    systemSources?: SystemPromptSources;')
-    replace_once(types, 'buildSystemPrompt(options: BuildSystemPromptOptions): string;',
-        'buildSystemPrompt(options: BuildSystemPromptOptions, layer?: import("./turn-context.js").SystemLayerSegment): string;')
-    source=types.read_text().replace('        content: string;',
-        '        content: string;\n        systemLayer?: import("./turn-context.js").SystemLayerSegment;')
-    types.write_text(source)
-    types=core/'skills.d.ts'
-    replace_once(types, 'formatSkillsForPrompt(skills: Skill[], fileReadTool?: "read" | "bash"): string;',
-        'formatSkillsForPrompt(skills: Skill[], fileReadTool?: "read" | "bash", assembly?: import("./turn-context.js").SystemLayerSegment): string;')
-    types=core/'agent-session.d.ts'
-    replace_once(types, '    private _baseSystemPrompt;',
-        '    private _baseSystemPrompt: import("./turn-context.js").SystemLayerSegment;')
+    subprocess.run(
+        ["patch", "--batch", "--fuzz=0", "--no-backup-if-mismatch", "-p1",
+         "-d", str(core.parents[1]), "-i",
+         str(Path(__file__).resolve().with_name("native-system-sources.patch"))],
+        check=True,
+    )
 
 
 def extend_native_run(core):
