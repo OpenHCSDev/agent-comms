@@ -218,6 +218,7 @@ class NativePiRpcLaunch:
         cwd = worktree.resolve(strict=True)
         environment = dict(os.environ)
         environment.update(configuration.encode())
+        environment.pop("PI_OFFLINE", None)
         return cls._managed(package, (*arguments, "--no-extensions", "--no-skills",
             "--no-context-files", "--no-session"), cwd, environment,
             SelectedSession(cwd), configuration, runtime, root, EmptyDealDelivery())
