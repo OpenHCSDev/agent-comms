@@ -19,6 +19,11 @@ class OwnerToolConnection:
 class ToolTransportEndpoint(ABC):
     """A prepared tool endpoint awaiting its child process PID."""
 
+    @property
+    @abstractmethod
+    def connection(self) -> OwnerToolConnection:
+        """The prepared listener's original connection metadata."""
+
     @abstractmethod
     async def bind_process(self, pid: int): ...
 

@@ -310,7 +310,16 @@ class ForgeIssue(ForgeAnswer):
     linked_branches: Connection[ForgeLinkedBranch]
 
 
-class PullsRepository(ForgeAnswer):
+class ForgeRepository[Node](ForgeAnswer, ABC):
+    """A GraphQL repository whose declared result owns its connection."""
+
+    @property
+    @abstractmethod
+    def connection(self) -> Connection[Node]:
+        """The connection decoded from this repository's response field."""
+
+
+class PullsRepository(ForgeRepository[ForgePullRequest]):
     pull_requests: Connection[ForgePullRequest]
 
     @property
@@ -318,7 +327,7 @@ class PullsRepository(ForgeAnswer):
         return self.pull_requests
 
 
-class IssuesRepository(ForgeAnswer):
+class IssuesRepository(ForgeRepository[ForgeIssue]):
     issues: Connection[ForgeIssue]
 
     @property
@@ -326,11 +335,11 @@ class IssuesRepository(ForgeAnswer):
         return self.issues
 
 
-class ForgeData[Repository](ForgeAnswer):
+class ForgeData[Repository: ForgeRepository](ForgeAnswer):
     repository: Repository
 
 
-class ForgeQuery[Repository](ForgeAnswer):
+class ForgeQuery[Repository: ForgeRepository](ForgeAnswer):
     data: ForgeData[Repository]
 
 
@@ -636,7 +645,9 @@ query($owner: String!, $name: String!, $after: String) {
         return SourceGrowth.capture(self.checkout, base, head, self.changed(base, head),
                                     timeout=self.timeout)
 
-    def _pages(self, query: str, answer: type[ForgeQuery], **variables: str):
+    def _pages[Repository: ForgeRepository](
+        self, query: str, answer: type[ForgeQuery[Repository]], **variables: str,
+    ):
         pages: list[tuple[str, ...]] = [()]
         for after in pages:
             result = RepositoryName(*self.repository).graphql(
