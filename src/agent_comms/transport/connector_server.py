@@ -12,7 +12,7 @@ import socket
 import time
 from abc import abstractmethod
 from collections.abc import AsyncIterator, Iterator, Mapping
-from contextlib import contextmanager, suppress
+from contextlib import asynccontextmanager, contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from pathlib import Path
@@ -21,6 +21,7 @@ from typing import ClassVar
 from urllib.parse import unquote
 
 from aiohttp import BasicAuth, web
+from aiohttp.client_exceptions import ClientConnectionResetError
 from aiohttp.typedefs import Handler
 from aiohttp.web_urldispatcher import AbstractResource, ResourceRoute, SystemRoute
 from yarl import URL
@@ -33,6 +34,7 @@ from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.service_passes import ServicePassStore
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.child_process import HelperStart
+from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.execution.forkserver_helper import ForkserverHelper
 from agent_comms.execution.git_child import GitChildren, OwnedGitOpening
 from agent_comms.execution.watch_passes import ConnectorWatch, Watch
@@ -84,6 +86,8 @@ from agent_comms.transport.mcp import (
 )
 from agent_comms.transport.mcp_wire import AnsweredCall, JsonRpcId, ServerInfo, declared
 from agent_comms.transport.progress import CancellableWireExport, WireExportObserver
+from agent_comms.transport.provider_login import ProviderLoginSession
+from agent_comms.transport.provider_login_wire import PROVIDER_LOGIN_PATH
 from agent_comms.transport.tool_request import ConnectorService, ServedRequest
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.ui_grant import UiGrantRenewed
@@ -405,6 +409,7 @@ class Connector(ConnectorService, McpServer):
                 web.post(SHORT_MCP_PATH, self.short_mcp),
                 web.get(SHORT_MCP_PATH, self.short_sign_in_first),
                 web.get(OBSERVE_PATH, self.observe),
+                web.get(PROVIDER_LOGIN_PATH, self.provider_login),
                 web.get("/watch/{ticket}", self.inbox_watch),
             ]
         )
@@ -707,16 +712,43 @@ class Connector(ConnectorService, McpServer):
             caller.require_observation()
         except GrantRefusedError as error:
             raise web.HTTPForbidden(text=str(error))
+        async with self.serving_viewer(request, OpenObservation) as viewer:
+            await ObservationRelay(resolve_comms_route(self.root), self.helper_start).carry(viewer)
+        return viewer
+
+    @asynccontextmanager
+    async def serving_viewer(
+        self, request: web.Request, viewer_type: type[OpenViewer],
+    ) -> AsyncIterator[web.WebSocketResponse]:
+        """Every long-lived UI socket joins the connector's shutdown owner."""
         viewer = web.WebSocketResponse(
             heartbeat=self.heartbeat_seconds, max_msg_size=WEBSOCKET_MAX_MESSAGE_BYTES,
         )
         await viewer.prepare(request)
-        observation = OpenObservation(viewer=viewer, handler=request.task)
-        self.open_viewers.append(observation)
+        opened = viewer_type(viewer=viewer, handler=request.task)
+        self.open_viewers.append(opened)
         try:
-            await ObservationRelay(resolve_comms_route(self.root), self.helper_start).carry(viewer)
+            yield viewer
         finally:
-            self.open_viewers.remove(observation)
+            self.open_viewers.remove(opened)
+
+    async def provider_login(self, request: web.Request) -> web.WebSocketResponse:
+        """Only a writable, root-scoped UI may open Core's native login terminal."""
+        caller = await self.bearer_caller(request)
+        try:
+            caller.require_provider_login()
+        except GrantRefusedError as error:
+            raise web.HTTPForbidden(text=str(error)) from error
+        async with self.serving_viewer(request, OpenViewer) as viewer:
+            try:
+                await ProviderLoginSession.carry(
+                    viewer, ConfigOptions.for_route(resolve_comms_route(self.root)),
+                )
+            except* ClientConnectionResetError:
+                # A peer can close between an output read and its socket write.
+                # The session's exit stack has already joined child retirement;
+                # only that exact transport ending is normal disconnection.
+                await viewer.close()
         return viewer
 
     async def mcp(self, request: web.Request) -> web.StreamResponse:

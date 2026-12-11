@@ -11,6 +11,7 @@ from types import MappingProxyType
 from typing import ClassVar
 
 from agent_comms.transport.connector_profile import OBSERVE_PATH
+from agent_comms.transport.provider_login_wire import PROVIDER_LOGIN_PATH
 
 
 class RouteBound(ABC):
@@ -68,7 +69,8 @@ BOUNDED_ROUTE = BoundedRoute()
 
 
 LONG_LIVED_ROUTES: Mapping[str, RouteBound] = MappingProxyType(
-    {OBSERVE_PATH: LongLivedRoute(), "/watch/{ticket}": LongLivedRoute()})
+    {OBSERVE_PATH: LongLivedRoute(), PROVIDER_LOGIN_PATH: LongLivedRoute(),
+     "/watch/{ticket}": LongLivedRoute()})
 
 
 class RequestWait(ABC):
