@@ -28,6 +28,7 @@ dependencies = [
     "agent-client-protocol>=0.8",
     "google-colab-cli==0.8.1",
     "immutables",
+    "keyrings.alt==5.0.2",
     "metaclass-registry",
     "nominal-refactor-advisor",
     "objectstate",
