@@ -190,6 +190,7 @@ from agent_comms.projects.head_review import (
     UnpromotedHeadReview,
     UntouchedMergeArm,
 )
+from agent_comms.projects.remote_transport import ColabTransport, RemoteTransportAuthority
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.slop import DeclarationDerivation, Slop
@@ -2136,6 +2137,13 @@ class OrderScope[Delivery: OrderDelivery](DeclaredFamily, affix="Scope"):
         """Non-authoring scopes add no implementation locations."""
         return ()
 
+    def prepare_authority(self) -> None:
+        """Local source and ordinary operation scopes carry no transport to validate."""
+
+    def remote_authorities(self) -> tuple[RemoteTransportAuthority, ...]:
+        """Local source and ordinary operation scopes grant no remote receiver writes."""
+        return ()
+
     def require_references(self, roots: SourceRoots, revision: SourceRevision) -> None:
         """Triage has no implementation declarations to validate."""
 
@@ -2278,6 +2286,32 @@ class OperationScope(CheckedWorkScope):
     ) -> tuple[ProgressClaim, ...]:
         delivery.require_operation()
         return super().required_claims(delivery, claims, problem)
+
+
+@dataclass(frozen=True)
+class RemoteOperationScope(OperationScope, RemoteTransportAuthority):
+    """A non-authoring operation bound to an existing provider session and receiver roots."""
+
+    transport: ColabTransport
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if any(len(path.parts) == 1 or '..' in path.parts for path in self.targets):
+            raise TodoError(
+                'Remote operation roots must exclude filesystem root and parent traversal.')
+
+    def prepare_authority(self) -> None:
+        asyncio.run(self.transport.require_configuration())
+
+    def remote_authorities(self) -> tuple[RemoteTransportAuthority, ...]:
+        return (self,)
+
+    def instructions(self, problem: str) -> tuple[str, ...]:
+        return (
+            f'Remote session: {self.transport.name} at {self.transport.endpoint}; '
+            f'canonical store {self.transport.store.path}',
+            *super().instructions(problem),
+        )
 
 
 @dataclass(frozen=True)
@@ -3817,6 +3851,13 @@ class TodoOperation(RecordsAssignmentHistory, TodoCommand, declared_name=None):
         return replace(self, actor=actor)
 
 
+class ChangedWorkPreview(TodoCommand, declared_name=None):
+    """Preview changed work before its atomic write."""
+
+    def proposed_work(self, store: TodoStore, problem: str) -> tuple[Todo, ...]:
+        return (self.apply(store.get(problem)),)
+
+
 @dataclass(frozen=True)
 class ReleasesHold(RecordsAssignmentHistory, TodoCommand, declared_name=None):
     """Changing held work needs its holder's consent, decided in the write transaction against
@@ -5152,7 +5193,9 @@ class CheckCorrection:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ReopenTodo(CheckCorrection, RestoreHolderTodo, TodoOperation, StoryEvent):
+class ReopenTodo(
+    CheckCorrection, ChangedWorkPreview, RestoreHolderTodo, TodoOperation, StoryEvent,
+):
     """Correct mistaken completion without replacing the original work or goal."""
 
     review: ReviewedOrderRun
@@ -5173,9 +5216,6 @@ class ReopenTodo(CheckCorrection, RestoreHolderTodo, TodoOperation, StoryEvent):
             previous=order.check, check=self.check, at=self.at, preparation=self.preparation,
         )
         return order.corrected(correction).copy_as(ReopenedProblemOrder, run=self.review)
-
-    def proposed_work(self, store: TodoStore, problem: str) -> tuple[Todo, ...]:
-        return (self.apply(store.get(problem)),)
 
     def validate(self, db: sqlite3.Connection, current: Todo, store: TodoStore) -> None:
         super().validate(db, current, store)
@@ -5265,7 +5305,7 @@ class CorrectRunTodo(CorrectOrderTodo):
 
 
 @dataclass(frozen=True)
-class CorrectOperationScopeTodo(CorrectOrderTodo):
+class CorrectOperationScopeTodo(ChangedWorkPreview, CorrectOrderTodo):
     """Correct a non-authoring assignment without granting a source edit."""
     previous: OrderScope
     scope: OperationScope
@@ -6517,9 +6557,11 @@ class TodoStore(OwnerRequestStore, TodoHistory, GoalAssignments, DirectiveWriter
             ) from error
 
     def preparing_edits(self, proposed: tuple[Todo, ...]) -> TodoStore:
-        """Prepare physical allocations outside SQL; the prepared store lives for this write only."""
+        """Prepare incoming authority and physical allocations outside the write transaction."""
         if not proposed:
             return self
+        for todo in proposed:
+            todo.order.checked().scope.prepare_authority()
         snapshot = self.registry_cut()
         held = self.held_orders()
         workplaces = EditWorkplaces.for_assignment(self.root, snapshot, held, proposed,

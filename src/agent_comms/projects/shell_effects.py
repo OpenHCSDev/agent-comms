@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import getopt
 import re
+import shlex
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from typing import ClassVar
 
 from agent_comms.installer.native_build_inputs import GitLaunch, GitOptions, NamedProgram
 from agent_comms.projects.checkouts import CheckoutStart
+from agent_comms.projects.remote_transport import RemoteWriteTarget
 from agent_comms.projects.repository_sources import RepositorySource
 from agent_comms.projects.storage_admission import StorageAdmission
 from agent_comms.storage.storage_room import (
@@ -82,6 +84,16 @@ class WriteStorageEffect(StorageEffect):
 
     def check(self, projection: StorageAdmission) -> None:
         projection.require_write(self.path)
+
+
+@dataclass(frozen=True)
+class RemoteRsyncStorageEffect(StorageEffect):
+    target: RemoteWriteTarget
+    shell: tuple[str, ...]
+    cwd: Path
+
+    def check(self, projection: StorageAdmission) -> None:
+        projection.require_remote_write(self.target, self.shell, self.cwd)
 
 
 class WorkingTreeStorageEffect(WriteStorageEffect):
@@ -344,14 +356,23 @@ class WritesTargets(ShellProgram):
     def destinations(self, options: list[tuple[str, str]], arguments: list[str]) -> tuple[str, ...]:
         return tuple(arguments)
 
+    def target_effects(self, paths: Sequence[str], cwd: Path) -> tuple[StorageEffect, ...]:
+        return tuple(WriteStorageEffect(physical_path(path, cwd)) for path in paths)
+
+    def write_effects(self, options: list[tuple[str, str]], arguments: list[str],
+                      cwd: Path) -> tuple[StorageEffect, ...]:
+        return self.target_effects(self.destinations(options, arguments), cwd)
+
     def effects(self, args: list[str], cwd: Path) -> tuple[StorageEffect, ...]:
         try:
             options, arguments = getopt.gnu_getopt(args, self.short_options, self.long_options)
         except getopt.GetoptError as error:
             raise StorageDenied(f'StorageRule: incomplete or unknown file-program option: {error}') from error
-        paths = () if any(option in ('--help', '--version') for option, _ in options) else self.destinations(options, arguments)
-        return super().effects(args, cwd) + tuple(
-            WriteStorageEffect(physical_path(path, cwd)) for path in paths)
+        selected = (
+            () if any(option in ('--help', '--version') for option, _ in options)
+            else self.write_effects(options, arguments, cwd)
+        )
+        return super().effects(args, cwd) + selected
 
 
 class WritesWorkingTree(ShellProgram):
@@ -549,15 +570,60 @@ class RsyncProgram(CopyProgram, names=frozenset({'rsync'})):
                     'write-batch=', 'only-write-batch=', 'read-batch=', 'remote-option=')
     receiver_writes: ClassVar[frozenset[str]] = frozenset({
         '-T', '--temp-dir', '--partial-dir', '--backup-dir'})
-    auxiliary_writes: ClassVar[frozenset[str]] = receiver_writes | frozenset({
-        '--log-file', '--write-batch', '--only-write-batch'})
+    batch_writes: ClassVar[frozenset[str]] = frozenset({'--write-batch', '--only-write-batch'})
+    auxiliary_writes: ClassVar[frozenset[str]] = (
+        receiver_writes | batch_writes | frozenset({'--log-file'})
+    )
+
+    # These modes add unmodelled receiver writes or destructive behavior; this
+    # source-upload operation must not infer them from a permitted receiver.
+    unsupported_remote_options: ClassVar[frozenset[str]] = (
+        receiver_writes | batch_writes | frozenset({
+            '-K', '-M', '--remote-option', '--rsync-path', '--read-batch',
+            '--delete', '--delete-before', '--delete-during', '--delete-after',
+        })
+    )
+
+    def auxiliary_destinations(self, options: list[tuple[str, str]]) -> tuple[str, ...]:
+        """A batch also writes its replay script; both pass the local write boundary."""
+        return tuple(
+            path for option, value in options if option in self.auxiliary_writes
+            for path in ((value, value + '.sh') if option in self.batch_writes else (value,))
+        )
+
+    def write_effects(self, options: list[tuple[str, str]], arguments: list[str],
+                      cwd: Path) -> tuple[StorageEffect, ...]:
+        destinations = super().destinations(options, arguments)
+        if any(':' in source and '/' not in source.partition(':')[0] for source in arguments[:-1]):
+            raise StorageDenied(
+                'StorageRule: this operation uploads local sources to one bound receiver')
+        if not destinations or ':' not in destinations[0]:
+            return super().write_effects(options, arguments, cwd)
+        if any(option in self.unsupported_remote_options for option, _ in options):
+            raise StorageDenied(
+                'StorageRule: this bound source upload does not allow '
+                'receiver overrides or deletion'
+            )
+        shells = tuple(value for option, value in options if option in ('-e', '--rsh'))
+        if len(shells) != 1:
+            raise StorageDenied(
+                'StorageRule: remote upload needs exactly one explicit reviewed ssh -F transport')
+        try:
+            shell = tuple(shlex.split(shells[0]))
+        except ValueError as error:
+            raise StorageDenied(f'StorageRule: malformed rsync transport: {error}') from error
+        target = RemoteWriteTarget.from_rsync(destinations[0])
+        local = self.auxiliary_destinations(options)
+        if any(option == '--remove-source-files' for option, _ in options):
+            local += tuple(arguments[:-1])
+        return (RemoteRsyncStorageEffect(target, shell, cwd), *self.target_effects(local, cwd))
 
     def destinations(self, options: list[tuple[str, str]], arguments: list[str]) -> tuple[str, ...]:
         paths = super().destinations(options, arguments)
         for option, value in options:
             if option in self.receiver_writes and not Path(value).is_absolute():
                 raise StorageDenied('StorageRule: use an absolute rsync receiver-side destination')
-        paths += tuple(value for option, value in options if option in self.auxiliary_writes)
+        paths += self.auxiliary_destinations(options)
         if any(option == '--remove-source-files' for option, _ in options):
             paths += tuple(arguments[:-1])
         if any(':' in path for path in paths):
