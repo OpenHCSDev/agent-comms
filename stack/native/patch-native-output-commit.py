@@ -31,8 +31,8 @@ replace_once(session,
                 roundCommitted: this._nativeCommittedLocation(this.sessionManager.getLeafId()) };
         }''')
 replace_once(session,
-    '                const entryId = this.sessionManager.appendMessage(event.message);',
-    '''                const entryId = this.sessionManager.appendMessage(event.message);
+    '                entryId = this.sessionManager.appendMessage(event.message);',
+    '''                entryId = this.sessionManager.appendMessage(event.message);
                 if (event.message.role === "assistant" || event.message.role === "toolResult") {
                     const committed = this._nativeCommittedLocation(entryId);
                     if (committed) {
@@ -44,7 +44,7 @@ replace_once(session,
                     }
                 }''')
 replace_once(core / 'agent-session.d.ts',
-    'export type AgentSessionEvent = Exclude<AgentEvent, {\n    type: "agent_end";',
+    'export type AgentSessionEvent = WithParentToolCallId<Exclude<AgentEvent, {\n    type: "agent_end";',
     '''export interface NativeCommittedLocation {
     sessionId: string;
     sessionFile: string;
@@ -57,5 +57,5 @@ export type AgentSessionEvent = (NativeCommittedLocation & {
     output: { kind: "assistant" } | { kind: "tool"; toolCallId: string };
 }) | (Extract<AgentEvent, { type: "turn_end" }> & {
     roundCommitted?: NativeCommittedLocation;
-}) | Exclude<AgentEvent, {
+}) | WithParentToolCallId<Exclude<AgentEvent, {
     type: "agent_end" | "turn_end";''')
