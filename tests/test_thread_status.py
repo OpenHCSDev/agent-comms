@@ -226,6 +226,7 @@ def test_tier_only_tool_changes_next_catalog_without_changing_active_request(tmp
     active_request = ToolsCliCommand(name=ThreadCaller("renamed")).apply(comms)
 
     result = invoke_tool(comms, "comms_model", {
+        "owner": FieldCodec.encode(comms.threads.connection(original.name).owner),
         "thread": "subject", "service_tier": "standard",
     }, caller=ThreadCaller("colleague"))
 

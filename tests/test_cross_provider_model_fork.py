@@ -86,11 +86,12 @@ def test_cross_provider_model_switch_forks_preserving_parent(tmp_path: Path) -> 
         StoppedThreadStatus(),
     )
 
+    captured_owner = FieldCodec.encode(comms.threads.connection(original.name).owner)
     # 1. Same-provider switch updates in place with no forked_from field.
     same_reply = invoke_tool(
         comms,
         "comms_model",
-        {"thread": "designer", "model": "anthropic/claude-opus-4-6"},
+        {"owner": captured_owner, "thread": "designer", "model": "anthropic/claude-opus-4-6"},
         caller=HumanCaller(),
     )
     assert same_reply["thread"] == "designer"
@@ -105,6 +106,7 @@ def test_cross_provider_model_switch_forks_preserving_parent(tmp_path: Path) -> 
         comms,
         "comms_model",
         {
+            "owner": captured_owner,
             "thread": "designer",
             "model": "openai-codex/gpt-5.6-sol",
             "thinking_level": "low",
@@ -136,7 +138,7 @@ def test_cross_provider_model_switch_forks_preserving_parent(tmp_path: Path) -> 
     agy_reply = invoke_tool(
         comms,
         "comms_model",
-        {"thread": "designer", "model": "antigravity/gemini-4-neon"},
+        {"owner": captured_owner, "thread": "designer", "model": "antigravity/gemini-4-neon"},
         caller=HumanCaller(),
     )
     assert agy_reply["thread"] == "designer-antigravity"
@@ -149,7 +151,7 @@ def test_cross_provider_model_switch_forks_preserving_parent(tmp_path: Path) -> 
     second_agy = invoke_tool(
         comms,
         "comms_model",
-        {"thread": "designer", "model": "antigravity/claude-opus-5-5"},
+        {"owner": captured_owner, "thread": "designer", "model": "antigravity/claude-opus-5-5"},
         caller=HumanCaller(),
     )
     assert second_agy["thread"] == "designer-antigravity-2"
@@ -195,8 +197,10 @@ def test_an_agent_cannot_pick_a_harness_model(tmp_path: Path, monkeypatch) -> No
         StoppedThreadStatus(),
     )
     with pytest.raises(Exception, match="Only a human UI caller"):
-        invoke_tool(comms, "comms_model", {"thread": "designer", "model": "claude_code:opus"},
-                    caller=ThreadCaller("designer"))
+        invoke_tool(comms, "comms_model", {
+            "owner": FieldCodec.encode(comms.threads.connection(native.name).owner),
+            "thread": "designer", "model": "claude_code:opus"},
+            caller=ThreadCaller("designer"))
     assert comms.registry.require("designer") == native
     assert sessions.starts == 0
 
@@ -332,7 +336,8 @@ async def test_an_acp_pick_and_a_comms_model_pick_of_one_cross_provider_model_ag
         option = owner.inputs.configuration.catalog_for(ModelConfigOption)
         await option.apply(owner.sessions.config, acp_parent, "openai-codex/gpt-5.6-sol")
         reply = invoke_tool(comms, "comms_model",
-                            {"thread": "reviewer", "model": "openai-codex/gpt-5.6-sol"},
+                            {"owner": FieldCodec.encode(comms.threads.connection(tool_parent.name).owner),
+                             "thread": "reviewer", "model": "openai-codex/gpt-5.6-sol"},
                             caller=HumanCaller())
     finally:
         await owner.shutdown()
@@ -384,5 +389,7 @@ def test_a_cli_inbox_thread_refuses_a_setting_its_cli_picks_itself(
     declared = comms.registry.declare(
         ExternalThread("cli", frozenset({"comms"}), Checkout(tmp_path)), NoBridgeThreadStatus())
     with pytest.raises(RelationViolationError, match="runs on a CLI inbox, whose CLI picks its own"):
-        invoke_tool(comms, "comms_model", {"thread": "cli", **setting}, caller=HumanCaller())
+        invoke_tool(comms, "comms_model", {
+            "owner": FieldCodec.encode(comms.threads.connection(declared.name).owner),
+            "thread": "cli", **setting}, caller=HumanCaller())
     assert comms.registry.require("cli") == declared
