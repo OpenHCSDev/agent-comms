@@ -320,7 +320,7 @@ class Checkout(SingleFieldValue, PresentMember):
         if held:
             raise CheckoutHoldsWorkError(self.path, held)
         common = self.common_dir
-        Repo.git(common.parent, "worktree", "remove", "--force", str(self.path))
+        Repo.git(common, "worktree", "remove", "--force", str(self.path))
 
 
 
