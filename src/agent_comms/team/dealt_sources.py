@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
@@ -7,6 +8,9 @@ from typing import Annotated
 
 from agent_comms.nominal.configuration_record import ConfigurationRecord
 from agent_comms.nominal.field_codec import Description
+from agent_comms.projects.slop import Slop
+from agent_comms.team.package import TeamPackage
+from agent_comms.team.pattern_sources import PostmortemFailure
 from agent_comms.team.rule_file import RuleFile
 
 _CUSTOM_DIR_SUFFIXES = frozenset({".md", ".txt"})
@@ -66,8 +70,7 @@ class DealtSourceSelection(ConfigurationRecord):
 
 
 class DealtSources(ABC):
-    """Which files a session is dealt and which rules its audit answers. The deck
-    readers (agent_comms_hooks.skill.DeckReader) are the one list, for every backend."""
+    """The file-selection contract a backend's deck supplies."""
 
     @classmethod
     @abstractmethod
@@ -82,3 +85,51 @@ class DealtSources(ABC):
     def sources_for(cls, selection: DealtSourceSelection) -> tuple[Path, ...]:
         """The files dealt under ``selection`` (bundled toggles + custom local sources)."""
         return tuple(dict.fromkeys((*cls.sources(), *selection.expand_custom_sources())))
+
+
+class BundledDealtSources(DealtSources):
+    """The common bundled decks and configured additional sources, shared by Settings and prompts."""
+
+    @classmethod
+    def proofs(cls) -> tuple[Path, ...]:
+        """The papers every rule is a consequence of, read before any rule."""
+        return TeamPackage.paper()
+
+    @classmethod
+    def patterns(cls) -> tuple[Path, ...]:
+        """The worked examples dealt with the shared pattern catalog."""
+        return (TeamPackage.patterns(),)
+
+    @classmethod
+    def rules(cls) -> tuple[RuleFile, ...]:
+        return RuleFile.packaged()
+
+    @classmethod
+    def catalog_rungs(cls) -> tuple[Path, ...]:
+        """The NRA catalog's worked cases after its index."""
+        return tuple(sorted(path for path in Slop.catalog().glob("*.md") if path.name != "README.md"))
+
+    @classmethod
+    def sources(cls) -> tuple[Path, ...]:
+        """One source order for every collaborator and every backend."""
+        return cls.sources_for(DealtSourceSelection())
+
+    @classmethod
+    def sources_for(cls, selection: DealtSourceSelection) -> tuple[Path, ...]:
+        """Compose only the enabled bundled decks plus user-configured local sources."""
+        items: list[Path] = []
+        if selection.include_papers:
+            items.extend(cls.proofs())
+        if selection.include_rules:
+            items.extend(rule.path for rule in cls.rules())
+        if selection.include_voice:
+            items.append(TeamPackage.voice())
+            items.append(Path(inspect.getfile(PostmortemFailure)))
+        if selection.include_team_skill:
+            items.append(TeamPackage.skill())
+        if selection.include_patterns:
+            items.append(Slop.catalog() / "README.md")
+            items.extend(cls.catalog_rungs())
+            items.extend(cls.patterns())
+        items.extend(selection.expand_custom_sources())
+        return tuple(dict.fromkeys(items))

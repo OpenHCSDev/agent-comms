@@ -11,7 +11,6 @@ until each part is read. The reminder hook then puts one short slice inline ever
 
 from __future__ import annotations
 
-import inspect
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -27,9 +26,8 @@ from agent_comms.cli_bridges.hook_read_gate import BoundTranscriptWords, Transcr
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.comms import Comms
 from agent_comms.planning.held_orders import HeldOrders
-from agent_comms.projects.slop import Slop
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.team.dealt_sources import DealtSources, DealtSourceSelection
+from agent_comms.team.dealt_sources import BundledDealtSources
 from agent_comms.team.package import TeamPackage
 from agent_comms.team.pattern_sources import PostmortemFailure
 from agent_comms.team.deal_delivery import (
@@ -48,11 +46,10 @@ from agent_comms.team.rule_deal import (
     UnstampedCompactionDeal,
 )
 from agent_comms.team.rule_deal_audit import AuditDue
-from agent_comms.team.rule_file import RuleFile
 from agent_comms_hooks import ClaudeSubagentHook
 
 
-class DeckReader(DealtSources):
+class DeckReader(BundledDealtSources):
     """The shared sources every bound collaborator reads, on both native and CLI backends.
 
     Explicit prime variants change which material is reread, never who may act.
@@ -68,28 +65,6 @@ class DeckReader(DealtSources):
         maintained character count, therefore supplies the width for every reader.
         """
         return max(map(len, cls.tells()))
-
-    @classmethod
-    def proofs(cls) -> tuple[Path, ...]:
-        """The papers every rule is a consequence of, read before any rule."""
-        return TeamPackage.paper()
-
-    @classmethod
-    def patterns(cls) -> tuple[Path, ...]:
-        """The pattern catalog every collaborator reads after the proofs and rules: each copy
-        it is about to write, and its inheritance repair."""
-        return (TeamPackage.patterns(),)
-
-    @classmethod
-    def rules(cls) -> tuple[RuleFile, ...]:
-        return RuleFile.packaged()
-
-    @classmethod
-    def catalog_rungs(cls) -> tuple[Path, ...]:
-        """The NRA catalog's worked cases, dealt after its index: each is real slop from these
-        repositories beside the clean form that replaced it, the few-shot the rules only state.
-        Tristan, 2026-11-06: "the nra slop catalog with examples ... its actionable few shot"."""
-        return tuple(sorted(path for path in Slop.catalog().glob("*.md") if path.name != "README.md"))
 
     @classmethod
     def streams(cls) -> tuple[tuple[str, ...], ...]:
@@ -128,31 +103,6 @@ class DeckReader(DealtSources):
     @classmethod
     def failures(cls) -> tuple[str, ...]:
         return tuple(f"Recorded failure {line}" for line in PostmortemFailure.catalog().splitlines())
-
-    @classmethod
-    def sources(cls) -> tuple[Path, ...]:
-        """One source order for every collaborator and every backend."""
-        return cls.sources_for(DealtSourceSelection())
-
-    @classmethod
-    def sources_for(cls, selection: DealtSourceSelection) -> tuple[Path, ...]:
-        """Compose only the enabled bundled decks plus any user-configured local sources."""
-        items: list[Path] = []
-        if selection.include_papers:
-            items.extend(cls.proofs())
-        if selection.include_rules:
-            items.extend(rule.path for rule in cls.rules())
-        if selection.include_voice:
-            items.append(TeamPackage.voice())
-            items.append(Path(inspect.getfile(PostmortemFailure)))
-        if selection.include_team_skill:
-            items.append(TeamPackage.skill())
-        if selection.include_patterns:
-            items.append(Slop.catalog() / "README.md")
-            items.extend(cls.catalog_rungs())
-            items.extend(cls.patterns())
-        items.extend(selection.expand_custom_sources())
-        return tuple(dict.fromkeys(items))
 
     @classmethod
     def paragraphs(cls, text: str) -> tuple[str, ...]:

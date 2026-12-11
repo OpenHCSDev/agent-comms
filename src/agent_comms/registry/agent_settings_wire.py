@@ -17,6 +17,7 @@ from pydantic import JsonValue
 
 from agent_comms.nominal.field_codec import FieldCodec, WireValue, boundary_decoder
 from agent_comms.transport.tool_result import ToolResult
+from agent_comms.team.prompt_reads import DealtSource
 
 SCOPE_SEPARATOR = "::"
 
@@ -341,6 +342,7 @@ class ScopedSettingsProjection(ToolResult):
     ``parents`` carries each scope's ordered direct parents. ``layers`` carries authored
     ``GlobalAgentSettings`` overrides (absent/``None`` means inherit), so Toad hydrates the
     same native ObjectState graph. ``resolved`` carries Core's effective values and origins.
+    ``rule_sources`` names configured files for the next refresh, not past session delivery.
     """
 
     scope: str
@@ -348,6 +350,7 @@ class ScopedSettingsProjection(ToolResult):
     parents: dict[str, tuple[str, ...]]
     layers: dict[str, dict[str, JsonValue]]
     resolved: dict[str, ResolvedSetting]
+    rule_sources: tuple[DealtSource, ...]
 
 
 @dataclass(frozen=True)
