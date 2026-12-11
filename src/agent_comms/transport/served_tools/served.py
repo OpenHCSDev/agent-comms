@@ -293,8 +293,8 @@ class RestartsCancelled(ToolResult):
     cancelled: tuple[QueuedRestart, ...]
 
 
-def _tag_set(value: str) -> frozenset[str]:
-    return frozenset(tag.strip() for tag in value.split(",") if tag.strip())
+def _tag_names(value: str) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(tag for part in value.split(",") if (tag := part.strip())))
 
 
 class ServedCommsDiscoverTool(HostArea, ReadTool, NativeToolRequest, CommsDiscoverTool):
@@ -803,8 +803,8 @@ class ServedCommsThreadTagsTool(ThreadsArea, NativeToolRequest, CommsThreadTagsT
     def apply(self, comms: Comms, caller: ToolCaller) -> ThreadTags:
         thread = comms.channels.update_tags(
             caller.subject(self.thread),
-            add=_tag_set(self.add),
-            remove=_tag_set(self.remove),
+            add=frozenset(_tag_names(self.add)),
+            remove=frozenset(_tag_names(self.remove)),
         )
         return ThreadTags(thread.name, tuple(sorted(thread.tags)))
 
@@ -885,7 +885,7 @@ class ServedCommsSetViewTool(ChannelsArea, NativeToolRequest, CommsSetViewTool):
 
     def apply(self, comms: Comms, caller: ToolCaller) -> SavedView:
         return comms.channels.set_saved_view(
-            self.kind(self.name, ViewPredicate(self.match, _tag_set(self.tags)))
+            self.kind(self.name, ViewPredicate(self.match, _tag_names(self.tags)))
         )
 
 
