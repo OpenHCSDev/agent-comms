@@ -52,10 +52,12 @@ from agent_comms.installer.reporting import (
     UnfinishedInstall,
     UnpostedWriter,
 )
+from agent_comms.installer.publication import RuntimePublication
 from agent_comms.installer.request import InstallRequest
 from agent_comms.installer.runtime_record import CorePackage
 from agent_comms.installer.upgrade import (
     FinishedInstall,
+    InstalledUpgrade,
     LiveRun,
     ObservedInstall,
     RehearsedUpgrade,
@@ -89,7 +91,17 @@ class InstallReport(MroDispatch):
 
     def complete(self, result: RehearsedUpgrade) -> RehearsedUpgrade:
         self.outcome = FinishedInstall(result)
+        next(self.handlers_for(result))(result)
         return result
+
+    @handles(RehearsedUpgrade)
+    def rehearsal_completed(self, result: RehearsedUpgrade) -> None:
+        """A rehearsal does not change commands used by running owners."""
+
+    @handles(InstalledUpgrade)
+    def installation_completed(self, result: InstalledUpgrade) -> None:
+        """Retire competing commands only after publication and live checks succeeded."""
+        RuntimePublication.installed().retire_private_commands()
 
     def starting(self, writer: RootWriter, target: str) -> None:
         self.writer = writer

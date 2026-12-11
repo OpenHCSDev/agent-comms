@@ -108,7 +108,6 @@ class RuntimePublication:
             replace_link(link, self.published_target(current, target))
         self.retire_undeclared(current)
         replace_link(current, selected)
-        self.retire_private_commands()
         for harness in Harness.present(Path.home()):
             harness.configure()
         store = ConnectorStore.owned()
