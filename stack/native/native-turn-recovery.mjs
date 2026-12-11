@@ -130,6 +130,40 @@ class BackoffNothingProduced extends RefusedNothingProduced {
     }
 }
 
+/** A length stop gets one concise continuation, independent of provider-refusal retries. */
+class LengthContinuation {
+    static maxAttempts = 1;
+    static maxTokens = 2048;
+    static instruction = 'The previous assistant response reached its output limit. Continue from the saved conversation and finish concisely. Do not restart the task, repeat completed work or tool calls, or repeat the truncated response. Preserve recorded outcomes and report any unfinished work plainly.';
+    resume() { return undefined; }
+    streamOptions(options) { return options; }
+}
+
+class ReadyLengthContinuation extends LengthContinuation {
+    resume(owner, options, signal) {
+        if (signal?.aborted) return undefined;
+        owner.lengthContinuation = new ConciseLengthContinuation();
+        const instruction = LengthContinuation.instruction;
+        const continued = { ...options,
+            sections: { ...options.sections, native_output_continuation: instruction },
+            ...(options.forceSystemPrompt === undefined ? {} : {
+                forceSystemPrompt: `${options.forceSystemPrompt}\n\n${instruction}`,
+            }),
+        };
+        owner.emit({ type: 'native_length_continuation',
+            attempt: LengthContinuation.maxAttempts, maxAttempts: LengthContinuation.maxAttempts,
+            maxTokens: LengthContinuation.maxTokens });
+        return continued;
+    }
+}
+
+class ConciseLengthContinuation extends LengthContinuation {
+    streamOptions(options) {
+        return { ...options, maxTokens: Math.min(options?.maxTokens ?? LengthContinuation.maxTokens,
+            LengthContinuation.maxTokens) };
+    }
+}
+
 /** Explicit absence of a native run; never a partially initialized active run. */
 export class InactiveNativeTurnRun {
     static shared = new InactiveNativeTurnRun();
@@ -158,6 +192,7 @@ export class NativeTurnRun {
         this.omitAttempt = omitAttempt;
         this.inputs = new Map();
         this.state = new NothingProduced(this);
+        this.lengthContinuation = new ReadyLengthContinuation();
     }
     finishRetry(success, finalError, attempt) {
         // The request index increments only after an admitted backoff. A
@@ -197,9 +232,12 @@ export class NativeTurnRun {
         }
         return this.state;
     }
+    continueAfterLength(options, signal) {
+        return this.lengthContinuation.resume(this, options, signal);
+    }
     stream(original, model, context, options) {
-        return original(model, context,
-            this.tracked ? { ...options, maxRetries: 0 } : options);
+        return original(model, context, this.lengthContinuation.streamOptions(
+            this.tracked ? { ...options, maxRetries: 0 } : options));
     }
     willRetry() { return this.tracked && this.state.refusal() !== undefined; }
     async recover(message) {

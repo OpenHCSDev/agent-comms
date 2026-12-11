@@ -222,7 +222,14 @@ def extend_native_run(core):
         '''        const boundedStream = (model, context, options) =>
             this._nativeRun.stream(originalStream, model, context, options);''')
     replace_once(session, '            if (this._nativeRunHadTrackedInput && turn.message?.stopReason === "length") return { action: "end" };',
-                 '            if (this._nativeRun.tracked && turn.message?.stopReason === "length") return { action: "end" };')
+        '''            if (this._nativeRun.tracked && turn.message?.stopReason === "length") {
+                if (!this._entryIdsByMessage.has(turn.message))
+                    throw new Error("Length continuation requires the persisted assistant response");
+                const continued = this._nativeRun.continueAfterLength(this._runSystemPromptOptions, signal);
+                if (!continued) return { action: "end" };
+                this._runSystemPromptOptions = continued;
+                return { action: "continue" };
+            }''')
     replace_once(session, '            this._nativeRunHadTrackedInput = false;\n            if (this._agentRunAbortRequested)',
                  '            this._nativeRun.close();\n            this._nativeRun = InactiveNativeTurnRun.shared;\n            if (this._agentRunAbortRequested)')
     replace_once(session, '            this._nativeRunHadTrackedInput = true;',
@@ -248,8 +255,12 @@ def extend_native_run(core):
     types = core/'agent-session.d.ts'
     replace_once(types, '    private _retryAttempt;',
                  '    private _retryAttempt;\n    private _nativeRun: import("./turn-recovery.js").NativeTurnRun | import("./turn-recovery.js").InactiveNativeTurnRun;\n    private _startNativeRun;')
-    replace_once(types, '    type: "auto_retry_start";',
-                 '    type: "auto_retry_start" | "native_retry_start";')
+    replace_once(types, '    type: "auto_retry_start";', '''    type: "native_length_continuation";
+    attempt: number;
+    maxAttempts: number;
+    maxTokens: number;
+} | {
+    type: "auto_retry_start" | "native_retry_start";''')
     replace_once(types, '    type: "auto_retry_end";',
                  '    type: "auto_retry_end" | "native_retry_end";')
     if any('_nativeRunHadTrackedInput' in path.read_text() for path in (session, types)):
