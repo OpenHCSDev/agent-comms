@@ -196,6 +196,7 @@ class ColabTransport:
     client: TransportFile
     configuration: TransportFile
     program: InstalledColabProgram
+    identities: tuple[TransportInput, ...] = ()
 
     @classmethod
     async def capture(
@@ -270,7 +271,7 @@ class ColabTransport:
             options, arguments = getopt.gnu_getopt(
                 proxy[1:],
                 "",
-                ("config=", "session=", "proxy-mode", "colab-internal-mode="),
+                ("config=", "session=", "proxy-mode", "colab-internal-mode=", "identity="),
             )
         except getopt.GetoptError:
             raise StorageDenied("StorageRule: unsupported Colab proxy option") from None
@@ -281,7 +282,7 @@ class ColabTransport:
                 "without duplicate options"
             )
         if (
-            set(values) != {"--config", "--session", "--proxy-mode", "--colab-internal-mode"}
+            set(values) - {"--identity"} != {"--config", "--session", "--proxy-mode", "--colab-internal-mode"}
             or values["--colab-internal-mode"] != "cmd"
             or values["--session"] != name
             or not Path(values["--config"]).is_absolute()
@@ -292,7 +293,11 @@ class ColabTransport:
                 "StorageRule: proxy must resolve the same store/session "
                 "in existing-session cmd mode"
             )
-        binding = cls(reference, name, endpoint, alias, client, config, program)
+        identity_paths = tuple(Path(value) for option, value in options if option == '--identity')
+        if any(not path.is_absolute() for path in identity_paths):
+            raise StorageDenied('StorageRule: an explicit Colab identity needs an absolute key path')
+        identities = tuple(TransportInput.capture(path) for path in identity_paths)
+        binding = cls(reference, name, endpoint, alias, client, config, program, identities)
         binding.require_current()
         return binding
 
@@ -311,6 +316,8 @@ class ColabTransport:
         self.configuration.require_current()
         self.program.require_current()
         self.store.require_current()
+        for identity in self.identities:
+            identity.require_current()
         session = StateStore(str(self.store.path)).get(self.name)
         if session is None or session.name != self.name or session.endpoint != self.endpoint:
             raise StorageDenied(
