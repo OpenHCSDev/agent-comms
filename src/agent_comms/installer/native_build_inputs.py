@@ -20,7 +20,7 @@ from functools import cache
 from pathlib import Path
 from tempfile import TemporaryFile
 from time import monotonic
-from typing import IO, ClassVar, TypedDict, Unpack, cast
+from typing import IO, ClassVar, Self, TypedDict, Unpack, cast
 
 INPUTS_PREFIX = "# agent-comms-native-inputs-v1 "
 
@@ -439,14 +439,14 @@ class PackageFile:
 
 
 @dataclass(frozen=True)
-class McpClientSource:
+class NativeNpmSource:
     root: str
     install: tuple[str, ...]
     files: tuple[str, ...]
     trees: tuple[str, ...]
 
     @classmethod
-    def of(cls, record: Mapping[str, object]) -> McpClientSource:
+    def of(cls, record: Mapping[str, object]) -> Self:
         # JSON enters the declared constructor here; post-init normalizes its arrays.
         return cls(**record)  # type: ignore[arg-type]
 
@@ -455,11 +455,31 @@ class McpClientSource:
         object.__setattr__(self, "files", tuple(self.files))
         object.__setattr__(self, "trees", tuple(self.trees))
 
+    def pathspecs(self) -> tuple[str, ...]:
+        return tuple(f"{self.root}/{name}" for name in (*self.install, *self.files, *self.trees))
+
+    def install_into(self, source: Path, target: Path, environment: dict[str, str]) -> None:
+        """Install only this source's locked dependencies, without lifecycle scripts."""
+        for name in self.install:
+            shutil.copyfile(source / name, target / name)
+        subprocess.run(
+            ["npm", "ci", "--prefer-offline", "--ignore-scripts", "--omit=dev",
+             "--omit=peer", "--no-audit", "--no-fund"],
+            cwd=target, env=environment, check=True, stdout=sys.stderr,
+            stderr=sys.stderr, timeout=120,
+        )
+
+
+@dataclass(frozen=True)
+class NativeBuildTools(NativeNpmSource):
+    module: str
+
 
 @dataclass(frozen=True)
 class NativeRepositoryInputs:
     package_files: tuple[PackageFile, ...]
-    mcp_client: McpClientSource
+    mcp_client: NativeNpmSource
+    build_tools: NativeBuildTools
     compaction_instruction: str
 
     @classmethod
@@ -470,20 +490,17 @@ class NativeRepositoryInputs:
         records = cast(tuple[Mapping[str, str], ...], self.package_files)
         object.__setattr__(self, "package_files", tuple(PackageFile.of(item) for item in records))
         object.__setattr__(
-            self, "mcp_client", McpClientSource.of(cast(Mapping[str, object], self.mcp_client))
+            self, "mcp_client", NativeNpmSource.of(cast(Mapping[str, object], self.mcp_client))
+        )
+        object.__setattr__(
+            self, "build_tools", NativeBuildTools.of(cast(Mapping[str, object], self.build_tools))
         )
 
     def pathspecs(self) -> tuple[str, ...]:
         return (
             *(item.source for item in self.package_files),
-            *(
-                f"{self.mcp_client.root}/{name}"
-                for name in (
-                    *self.mcp_client.install,
-                    *self.mcp_client.files,
-                    *self.mcp_client.trees,
-                )
-            ),
+            *self.mcp_client.pathspecs(),
+            *self.build_tools.pathspecs(),
             self.compaction_instruction,
         )
 

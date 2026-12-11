@@ -1,8 +1,7 @@
 diff --git a/dist/cli/args.d.ts b/dist/cli/args.d.ts
-index 7e4e4ec..a1b185e 100644
 --- a/dist/cli/args.d.ts
 +++ b/dist/cli/args.d.ts
-@@ -20,6 +20,7 @@ export interface Args {
+@@ -20,6 +20,7 @@
      name?: string;
      noSession?: boolean;
      session?: string;
@@ -11,10 +10,9 @@ index 7e4e4ec..a1b185e 100644
      fork?: string;
      sessionDir?: string;
 diff --git a/dist/cli/args.js b/dist/cli/args.js
-index 763b93f..081bfc9 100644
 --- a/dist/cli/args.js
 +++ b/dist/cli/args.js
-@@ -79,6 +79,10 @@ export function parseArgs(args) {
+@@ -127,6 +127,10 @@
          else if (arg === "--session" && i + 1 < args.length) {
              result.session = args[++i];
          }
@@ -26,7 +24,6 @@ index 763b93f..081bfc9 100644
              result.sessionId = args[++i];
          }
 diff --git a/dist/core/agent-session-services.d.ts b/dist/core/agent-session-services.d.ts
-index 0b1c83f..2e737a4 100644
 --- a/dist/core/agent-session-services.d.ts
 +++ b/dist/core/agent-session-services.d.ts
 @@ -1,6 +1,3 @@
@@ -36,7 +33,7 @@ index 0b1c83f..2e737a4 100644
  import { ModelRuntime } from "./model-runtime.ts";
  import { type DefaultResourceLoaderOptions, type ResourceLoader, type ResourceLoaderReloadOptions } from "./resource-loader.ts";
  import { type CreateAgentSessionOptions, type CreateAgentSessionResult } from "./sdk.ts";
-@@ -40,20 +37,9 @@ export interface CreateAgentSessionServicesOptions {
+@@ -40,20 +37,9 @@
   * Use this after services exist and any cwd-bound model/tool/session options
   * have been resolved against those services.
   */
@@ -59,10 +56,9 @@ index 0b1c83f..2e737a4 100644
  /**
   * Coherent cwd-bound runtime services for one effective session cwd.
 diff --git a/dist/core/agent-session-services.js b/dist/core/agent-session-services.js
-index 5362422..5cecae0 100644
 --- a/dist/core/agent-session-services.js
 +++ b/dist/core/agent-session-services.js
-@@ -114,21 +114,14 @@ export async function createAgentSessionServices(options) {
+@@ -133,21 +133,14 @@
   * cwd before constructing the session.
   */
  export async function createAgentSessionFromServices(options) {
@@ -90,9 +86,7 @@ index 5362422..5cecae0 100644
 +        resourceLoader: services.resourceLoader,
      });
  }
- //# sourceMappingURL=agent-session-services.js.map
-\ No newline at end of file
-diff --git a/dist/core/agent-session.d.ts b/dist/core/agent-session.d.ts
+ //# sourceMappingURL=agent-session-services.js.mapdiff --git a/dist/core/agent-session.d.ts b/dist/core/agent-session.d.ts
 index 89f96e8..0b886b3 100644
 --- a/dist/core/agent-session.d.ts
 +++ b/dist/core/agent-session.d.ts
@@ -729,7 +723,6 @@ index 66e874e..2f95059 100644
      get resourceLoader() {
          return this._resourceLoader;
 diff --git a/dist/core/sdk.d.ts b/dist/core/sdk.d.ts
-index 040051f..562492d 100644
 --- a/dist/core/sdk.d.ts
 +++ b/dist/core/sdk.d.ts
 @@ -1,13 +1,14 @@
@@ -749,10 +742,9 @@ index 040051f..562492d 100644
      cwd?: string;
      /** Global config directory. Default: ~/.pi/agent */
 diff --git a/dist/core/sdk.js b/dist/core/sdk.js
-index 8bb4595..5c1dca3 100644
 --- a/dist/core/sdk.js
 +++ b/dist/core/sdk.js
-@@ -264,6 +264,7 @@ export async function createAgentSession(options = {}) {
+@@ -318,6 +318,7 @@
          excludedToolNames,
          extensionRunnerRef,
          sessionStartEvent: options.sessionStartEvent,
@@ -942,18 +934,17 @@ index fbb784f..898c828 100644
          for (const entry of sourceEntries) {
              if (entry.type !== "session") {
 diff --git a/dist/main.js b/dist/main.js
-index bb7c8c3..404cf53 100644
 --- a/dist/main.js
 +++ b/dist/main.js
-@@ -27,6 +27,7 @@ import { exportFromFile } from "./core/export-html/index.js";
+@@ -31,6 +31,7 @@
  import { applyHttpProxySettings, configureHttpDispatcher } from "./core/http-dispatcher.js";
- import { resolveCliModel, resolveModelScope } from "./core/model-resolver.js";
+ import { resolveCliModel, resolveModelScopeWithDiagnostics } from "./core/model-resolver.js";
  import { ModelRuntime } from "./core/model-runtime.js";
 +import { NativeProof } from "./core/native-proof-journal.js";
  import { restoreStdout, takeOverStdout } from "./core/output-guard.js";
  import { resolveProjectTrusted } from "./core/project-trust.js";
- import { formatMissingSessionCwdPrompt, getMissingSessionCwdIssue, MissingSessionCwdError, } from "./core/session-cwd.js";
-@@ -556,6 +557,8 @@ export async function main(args, options) {
+ import { formatMissingSessionCwdPrompt, getMissingSessionCwdIssue, getMissingSessionCwdOptions, MissingSessionCwdError, } from "./core/session-cwd.js";
+@@ -639,6 +640,8 @@
          sessionManager.appendSessionInfo(name);
      }
      time("createSessionManager");
@@ -962,7 +953,7 @@ index bb7c8c3..404cf53 100644
      const trustStore = new ProjectTrustStore(agentDir);
      const sessionCwd = sessionManager.getCwd();
      const autoTrustOnReloadCwd = parsed.projectTrustOverride === undefined && !hasTrustRequiringProjectResources(sessionCwd)
-@@ -661,6 +664,7 @@ export async function main(args, options) {
+@@ -764,6 +767,7 @@
              excludeTools: sessionOptions.excludeTools,
              noTools: sessionOptions.noTools,
              customTools: sessionOptions.customTools,
@@ -971,32 +962,31 @@ index bb7c8c3..404cf53 100644
          const cliThinkingOverride = parsed.thinking !== undefined || cliThinkingFromModel;
          if (created.session.model && cliThinkingOverride) {
 diff --git a/dist/modes/rpc/rpc-mode.js b/dist/modes/rpc/rpc-mode.js
-index b8b3c60..9416e51 100644
 --- a/dist/modes/rpc/rpc-mode.js
 +++ b/dist/modes/rpc/rpc-mode.js
-@@ -304,6 +304,7 @@ export async function runRpcMode(runtimeHost) {
+@@ -323,6 +323,7 @@
                      images: command.images,
                      streamingBehavior: command.streamingBehavior,
                      source: "rpc",
 +                    inputId: command.inputId,
-                     preflightResult: (didSucceed) => {
-                         if (didSucceed) {
-                             preflightSucceeded = true;
-@@ -319,11 +320,11 @@ export async function runRpcMode(runtimeHost) {
+                     preflightResult: (disposition) => {
+                         preflightSucceeded = true;
+                         output(success(id, "prompt", { disposition }));
+@@ -340,11 +341,11 @@
                  return undefined;
              }
              case "steer": {
--                await session.steer(command.message, command.images);
-+                await session.steer(command.message, command.images, command.inputId);
-                 return success(id, "steer");
+-                const disposition = await session.steer(command.message, command.images, { source: "rpc" });
++                const disposition = await session.steer(command.message, command.images, { source: "rpc", inputId: command.inputId });
+                 return success(id, "steer", { disposition });
              }
              case "follow_up": {
--                await session.followUp(command.message, command.images);
-+                await session.followUp(command.message, command.images, command.inputId);
-                 return success(id, "follow_up");
+-                const disposition = await session.followUp(command.message, command.images, { source: "rpc" });
++                const disposition = await session.followUp(command.message, command.images, { source: "rpc", inputId: command.inputId });
+                 return success(id, "follow_up", { disposition });
              }
              case "abort": {
-@@ -358,6 +359,7 @@ export async function runRpcMode(runtimeHost) {
+@@ -376,6 +377,7 @@
                      autoCompactionEnabled: session.autoCompactionEnabled,
                      messageCount: session.messages.length,
                      pendingMessageCount: session.pendingMessageCount,
@@ -1005,10 +995,9 @@ index b8b3c60..9416e51 100644
                  return success(id, "get_state", state);
              }
 diff --git a/dist/modes/rpc/rpc-types.d.ts b/dist/modes/rpc/rpc-types.d.ts
-index 82b5793..a665d14 100644
 --- a/dist/modes/rpc/rpc-types.d.ts
 +++ b/dist/modes/rpc/rpc-types.d.ts
-@@ -14,17 +14,20 @@ import type { SourceInfo } from "../../core/source-info.ts";
+@@ -14,17 +14,20 @@
  export type RpcCommand = {
      id?: string;
      type: "prompt";
@@ -1029,7 +1018,7 @@ index 82b5793..a665d14 100644
      message: string;
      images?: ImageContent[];
  } | {
-@@ -154,6 +157,7 @@ export interface RpcSessionState {
+@@ -154,6 +157,7 @@
      followUpMode: "all" | "one-at-a-time";
      sessionFile?: string;
      sessionId: string;
@@ -1142,24 +1131,10 @@ index 4942001..79091dd 100644
      /**
       * Optional transform applied to the context before `convertToLlm`.
       *
-diff --git a/node_modules/@earendil-works/pi-ai/dist/api/bedrock-converse-stream.js b/node_modules/@earendil-works/pi-ai/dist/api/bedrock-converse-stream.js
-index 6bc6312..b0dee53 100644
---- a/node_modules/@earendil-works/pi-ai/dist/api/bedrock-converse-stream.js
-+++ b/node_modules/@earendil-works/pi-ai/dist/api/bedrock-converse-stream.js
-@@ -46,6 +46,8 @@ export const stream = (model, context, options = {}) => {
-         const optionsProfile = options.profile || options.env?.AWS_PROFILE;
-         const config = {
-             profile: optionsProfile || getProviderEnvValue("AWS_PROFILE", options.env),
-+            // AWS SDK otherwise retries internally before Pi sees an assistant error.
-+            ...(options.maxRetries === 0 ? { maxAttempts: 1 } : {}),
-         };
-         const configuredRegion = getConfiguredBedrockRegion(options);
-         const hasAmbientConfiguredProfile = Boolean(getProviderEnvValue("AWS_PROFILE"));
 diff --git a/node_modules/@earendil-works/pi-ai/dist/types.d.ts b/node_modules/@earendil-works/pi-ai/dist/types.d.ts
-index f61c9ea..e6e19c9 100644
 --- a/node_modules/@earendil-works/pi-ai/dist/types.d.ts
 +++ b/node_modules/@earendil-works/pi-ai/dist/types.d.ts
-@@ -303,6 +303,10 @@ export interface UserMessage {
+@@ -397,6 +397,10 @@
      role: "user";
      content: string | (TextContent | ImageContent)[];
      timestamp: number;
@@ -1170,3 +1145,12 @@ index f61c9ea..e6e19c9 100644
  }
  export interface AssistantMessage {
      role: "assistant";
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -10 +10 @@
+-		"pi": "dist/bundle/cli.js"
++		"pi": "dist/cli.js"
+@@ -20 +20 @@
+-			"import": "./dist/bundle/rpc-entry.js"
++			"import": "./dist/rpc-entry.js"

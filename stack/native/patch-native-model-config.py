@@ -11,7 +11,7 @@ import hashlib
 import sys
 from pathlib import Path
 
-SOURCE_SHA = "0fc81d38f172aa330c2bee1900d6e63fe2bc5ced3e889ca3f7686e8e981a7618"
+SOURCE_SHA = "617d7d8881263b74ef2d8ed519c8e370e4b852dfbccb1c4253358d3671e2cbab"
 
 
 def replace_once(source: str, old: str, new: str) -> str:
