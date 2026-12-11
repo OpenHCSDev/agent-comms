@@ -1099,7 +1099,9 @@ class ServedCommsUserSendTool(
         return MessagePublished.from_send(SendResult(message, CorrectionComplete()))
 
 
-class ServedMessageFileRead(MessagesArea, MessageFileRead):
+class ServedMessageFileRead(
+    MessagesArea, MessageFileRead, NativeToolRequest, declared_name=None,
+):
     """Files are read through their messages, by the rule that reads the messages: the
     conversation's display scope, captured for this caller, must include every one."""
 

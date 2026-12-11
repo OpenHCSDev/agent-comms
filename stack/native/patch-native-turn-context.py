@@ -115,7 +115,7 @@ def allow_tools(session, core):
                  '    _isAllowedTool(name) {\n        if (this._inputTools && !this._inputTools(name)) return false;')
     replace_once(session, '    getToolDefinition(name) {', '''    allowTools(names) {
         this._inputTools = createToolNameMatcher(names);
-        this._refreshToolRegistry();
+        this._refreshToolRegistry({ activeToolNames: names });
     }
     getToolDefinition(name) {''')
     before = '        // Emit input event for extension interception (before skill/template expansion)\n'
