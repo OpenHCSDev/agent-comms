@@ -40,18 +40,7 @@ class LoginInvocation:
         env = {**package.node_environment(env), "AGENT_COMMS_LOGIN_PROVIDER": provider}
         env.pop("AGENT_COMMS_PROJECT_SOCKET", None)
         env.pop("AGENT_COMMS_PROJECT_REQUEST", None)
-        command = (
-            *package.node(),
-            "--no-session",
-            "--no-tools",
-            "--no-extensions",
-            "-e",
-            str(package.cli.with_name("pi_login_control.mjs")),
-            "--no-skills",
-            "--no-context-files",
-            "--no-prompt-templates",
-            "--no-themes",
-        )
+        command = package.node("pi_login_control.mjs")
         return cls(command=command, env=env)
 
 
