@@ -1278,702 +1278,6 @@
      }
      /**
       * Find an exact session ID without loading transcript bodies.
---- a/dist/core/compaction/compaction.js
-+++ b/dist/core/compaction/compaction.js
-@@ -7,7 +7,7 @@
- import { contentText, retryAssistantCall, uuidv7 } from "@earendil-works/pi-ai";
- import { completeSimple } from "@earendil-works/pi-ai/compat";
- import { convertToLlm } from "../messages.js";
--import { buildSessionContext, sessionEntryToContextMessages, } from "../session-manager.js";
-+import { sessionEntryToContextMessages, } from "../session-manager.js";
- import { computeFileLists, createFileOps, extractFileOpsFromMessage, formatFileOperations, SUMMARIZATION_SYSTEM_PROMPT, serializeConversation, } from "./utils.js";
- /**
-  * Extract file operations from messages and previous compaction entries.
-@@ -129,6 +129,8 @@
-  * If there are messages after the last usage, estimate their tokens with estimateTokens.
-  */
- export function estimateContextTokens(messages) {
-+    // The entry store yields context lazily; this estimator reads it as an array.
-+    messages = Array.isArray(messages) ? messages : Array.from(messages);
-     const usageInfo = getLastAssistantUsageInfo(messages);
-     if (!usageInfo) {
-         let estimated = 0;
-@@ -514,7 +516,23 @@
-     const textContent = contentText(response.content);
-     return { text: textContent, usage: response.usage };
- }
--export function prepareCompaction(pathEntries, settings) {
-+export function prepareCompaction(store, settings, leafId = store.lastId) {
-+    // The session's entry store is the only history owner. Pi's cut-point
-+    // algorithm below reads the branch from the latest compaction's kept floor.
-+    const previous = store.latest(leafId, "compaction");
-+    const floor = previous
-+        ? store.metadata(previous.firstKeptEntryId)?.sequence ?? store.metadata(previous.id).sequence + 1
-+        : 1;
-+    const pathEntries = [];
-+    for (const meta of store.ancestors(leafId)) {
-+        if (meta.sequence < floor)
-+            break;
-+        pathEntries.push(store.get(meta.id));
-+    }
-+    pathEntries.reverse();
-+    if (previous && !pathEntries.some((entry) => entry.id === previous.id))
-+        pathEntries.unshift(previous);
-+    const contextMessages = store.contextEntries(leafId).flatMap(sessionEntryToContextMessages);
-     if (pathEntries.length > 0 && pathEntries[pathEntries.length - 1].type === "compaction") {
-         return undefined;
-     }
-@@ -534,7 +552,7 @@
-         boundaryStart = firstKeptEntryIndex >= 0 ? firstKeptEntryIndex : prevCompactionIndex + 1;
-     }
-     const boundaryEnd = pathEntries.length;
--    const tokensBefore = estimateContextTokens(buildSessionContext(pathEntries).messages).tokens;
-+    const tokensBefore = estimateContextTokens(contextMessages).tokens;
-     const cutPoint = findCutPoint(pathEntries, boundaryStart, boundaryEnd, settings.keepRecentTokens);
-     // Get UUID of first kept entry
-     const firstKeptEntry = pathEntries[cutPoint.firstKeptEntryIndex];
---- a/dist/core/agent-session-runtime.js
-+++ b/dist/core/agent-session-runtime.js
-@@ -166,7 +166,7 @@
-         }));
-         if (options?.setup) {
-             await options.setup(this.session.sessionManager);
--            this.session.agent.state.messages = this.session.sessionManager.buildSessionContext().messages;
-+            this.session.reloadContextMessages();
-         }
-         await this.finishSessionReplacement(options?.withSession);
-         return { cancelled: false };
---- a/dist/core/agent-session.js
-+++ b/dist/core/agent-session.js
-@@ -33,7 +33,7 @@
- import { ModelRegistry } from "./model-registry.js";
- import { expandPromptTemplate } from "./prompt-templates.js";
- import { exportSessionToJsonl } from "./session-export.js";
--import { getLatestCompactionEntry } from "./session-manager.js";
-+import { sessionEntryToContextMessages } from "./session-manager.js";
- import { createSyntheticSourceInfo } from "./source-info.js";
- import { buildSystemPrompt } from "./system-prompt.js";
- import { createLocalBashOperations } from "./tools/bash.js";
-@@ -160,6 +160,7 @@
-         // (session persistence, extensions, auto-compaction, retry logic)
-         this._unsubscribeAgent = this.agent.subscribe(this._handleAgentEvent);
-         this._loadNativeInputState();
-+        this.reloadContextMessages();
-         this.agent.onContextReady = async (context) => await this._commitNativeContext(context);
-         this._installAgentToolHooks();
-         this._installAgentNextTurnRefresh();
-@@ -742,6 +743,7 @@
-         this._disconnectFromAgent();
-         this._eventListeners = [];
-         cleanupSessionResources(this.sessionId);
-+        this.sessionManager.entryStore.close();
-     }
-     // =========================================================================
-     // Read-only State Access
-@@ -1746,6 +1748,22 @@
-         this._compactionAbortController = undefined;
-         this._resolveIdleWaitIfIdle();
-     }
-+    /** Load the active branch's model context from the session's entry store. */
-+    reloadContextMessages() {
-+        this.agent.state.messages = this.sessionManager.buildContextEntries()
-+            .flatMap(sessionEntryToContextMessages).toArray();
-+    }
-+    async _reloadContextAfterCompaction(fromExtension, reason, willRetry) {
-+        this.reloadContextMessages();
-+        const estimatedTokensAfter = estimateMessagesTokens(this.agent.state.messages);
-+        const saved = this.sessionManager.entryStore.latest(this.sessionManager.getLeafId(), "compaction");
-+        if (this._extensionRunner && saved) {
-+            await this._extensionRunner.emit({
-+                type: "session_compact", compactionEntry: saved, fromExtension, reason, willRetry,
-+            });
-+        }
-+        return estimatedTokensAfter;
-+    }
-     /**
-      * Manually compact the session context.
-      *
-@@ -1771,12 +1789,12 @@
-                 throw new Error(formatNoModelSelectedMessage());
-             }
-             const { model: requestModel, apiKey, headers, env } = await this._getSummarizationRequestAuth(this.model);
--            const pathEntries = this.sessionManager.getBranch();
-+            const pathEntries = this.sessionManager.entryStore.branch(this.sessionManager.getLeafId());
-             const settings = this.settingsManager.getCompactionSettings();
--            const preparation = prepareCompaction(pathEntries, settings);
-+            const preparation = prepareCompaction(this.sessionManager.entryStore, settings, this.sessionManager.getLeafId());
-             if (!preparation) {
-                 // Check why we can't compact
--                const lastEntry = pathEntries[pathEntries.length - 1];
-+                const lastEntry = this.sessionManager.getLeafEntry();
-                 if (lastEntry?.type === "compaction") {
-                     throw new Error("Already compacted");
-                 }
-@@ -1827,21 +1845,7 @@
-                 throw new Error("Compaction cancelled");
-             }
-             this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
--            const newEntries = this.sessionManager.getEntries();
--            const sessionContext = this.sessionManager.buildSessionContext();
--            this.agent.state.messages = sessionContext.messages;
--            const estimatedTokensAfter = estimateMessagesTokens(sessionContext.messages);
--            // Get the saved compaction entry for the extension event
--            const savedCompactionEntry = newEntries.find((e) => e.type === "compaction" && e.summary === summary);
--            if (this._extensionRunner && savedCompactionEntry) {
--                await this._extensionRunner.emit({
--                    type: "session_compact",
--                    compactionEntry: savedCompactionEntry,
--                    fromExtension,
--                    reason: "manual",
--                    willRetry: false,
--                });
--            }
-+            const estimatedTokensAfter = await this._reloadContextAfterCompaction(fromExtension, "manual", false);
-             const compactionResult = {
-                 summary,
-                 firstKeptEntryId,
-@@ -1937,7 +1941,7 @@
-         // Skip compaction checks if this assistant message is older than the latest
-         // compaction boundary. This prevents a stale pre-compaction usage/error
-         // from retriggering compaction on the first prompt after compaction.
--        const compactionEntry = getLatestCompactionEntry(this.sessionManager.getBranch());
-+        const compactionEntry = this.sessionManager.entryStore.latest(this.sessionManager.getLeafId(), "compaction") ?? null;
-         const assistantIsFromBeforeCompaction = compactionEntry !== null && assistantMessage.timestamp <= new Date(compactionEntry.timestamp).getTime();
-         if (assistantIsFromBeforeCompaction) {
-             return false;
-@@ -2035,8 +2039,8 @@
-                 return false;
-             }
-             const { model: requestModel, apiKey, headers, env } = await this._getSummarizationRequestAuth(this.model);
--            const pathEntries = this.sessionManager.getBranch();
--            const preparation = prepareCompaction(pathEntries, settings);
-+            const pathEntries = this.sessionManager.entryStore.branch(this.sessionManager.getLeafId());
-+            const preparation = prepareCompaction(this.sessionManager.entryStore, settings, this.sessionManager.getLeafId());
-             if (!preparation) {
-                 return false;
-             }
-@@ -2114,21 +2118,7 @@
-                 return false;
-             }
-             this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
--            const newEntries = this.sessionManager.getEntries();
--            const sessionContext = this.sessionManager.buildSessionContext();
--            this.agent.state.messages = sessionContext.messages;
--            const estimatedTokensAfter = estimateMessagesTokens(sessionContext.messages);
--            // Get the saved compaction entry for the extension event
--            const savedCompactionEntry = newEntries.find((e) => e.type === "compaction" && e.summary === summary);
--            if (this._extensionRunner && savedCompactionEntry) {
--                await this._extensionRunner.emit({
--                    type: "session_compact",
--                    compactionEntry: savedCompactionEntry,
--                    fromExtension,
--                    reason,
--                    willRetry,
--                });
--            }
-+            const estimatedTokensAfter = await this._reloadContextAfterCompaction(fromExtension, reason, willRetry);
-             const result = {
-                 summary,
-                 firstKeptEntryId,
-@@ -2825,7 +2815,7 @@
-             let summaryText;
-             let summaryDetails;
-             let summaryUsage;
--            if (options.summarize && entriesToSummarize.length > 0 && !extensionSummary) {
-+            if (options.summarize && !entriesToSummarize.isEmpty() && !extensionSummary) {
-                 const model = this.model;
-                 const { model: requestModel, apiKey, headers, env } = await this._getSummarizationRequestAuth(model);
-                 const branchSummarySettings = this.settingsManager.getBranchSummarySettings();
-@@ -2902,8 +2892,8 @@
-                 this.sessionManager.appendLabelChange(targetId, label);
-             }
-             // Update agent state
--            const sessionContext = this.sessionManager.buildSessionContext();
--            this.agent.state.messages = sessionContext.messages;
-+            this.reloadContextMessages();
-+            const sessionContext = { messages: this.agent.state.messages };
-             // Emit session_tree event
-             await this._extensionRunner.emit({
-                 type: "session_tree",
-@@ -2924,7 +2914,7 @@
-      * Get all user messages from session for fork selector.
-      */
-     getUserMessagesForForking() {
--        const entries = this.sessionManager.getEntries();
-+        const entries = this.sessionManager.entryStore.entries();
-         const result = [];
-         for (const entry of entries) {
-             if (entry.type !== "message")
-@@ -2950,7 +2940,7 @@
-         let totalMessages = 0;
-         let toolCalls = 0;
-         const usageTotals = createUsageTotals();
--        for (const entry of this.sessionManager.getEntries()) {
-+        for (const entry of this.sessionManager.entryStore.contextEntries()) {
-             if ((entry.type === "branch_summary" || entry.type === "compaction") && entry.usage) {
-                 addUsageToTotals(usageTotals, entry.usage);
-             }
-@@ -3005,30 +2994,20 @@
-         // After compaction, the last assistant usage reflects pre-compaction context size.
-         // We can only trust usage from an assistant that responded after the latest compaction.
-         // If no such assistant exists, context token count is unknown until the next LLM response.
--        const branchEntries = this.sessionManager.getBranch();
--        const latestCompaction = getLatestCompactionEntry(branchEntries);
--        if (latestCompaction) {
--            // Check if there's a valid assistant usage after the compaction boundary
--            const compactionIndex = branchEntries.lastIndexOf(latestCompaction);
--            let hasPostCompactionUsage = false;
--            for (let i = branchEntries.length - 1; i > compactionIndex; i--) {
--                const entry = branchEntries[i];
--                if (entry.type === "message" && entry.message.role === "assistant") {
--                    const assistant = entry.message;
--                    if (assistant.stopReason !== "aborted" && assistant.stopReason !== "error") {
--                        const contextTokens = calculateContextTokens(assistant.usage);
--                        if (contextTokens > 0) {
--                            hasPostCompactionUsage = true;
--                            break;
--                        }
--                    }
-+        const store=this.sessionManager.entryStore;
-+        const latestCompaction=store.latest(this.sessionManager.getLeafId(),'compaction');
-+        if(latestCompaction) {
-+            let hasUsage=false;
-+            for(const meta of store.ancestors(this.sessionManager.getLeafId())) {
-+                if(meta.id===latestCompaction.id)break;
-+                if(meta.role==='assistant') {
-+                    const assistant=store.get(meta.id).message;
-+                    if(assistant.stopReason!=='aborted' && assistant.stopReason!=='error' && calculateContextTokens(assistant.usage)>0) {hasUsage=true;break;}
-                 }
-             }
--            if (!hasPostCompactionUsage) {
--                return { tokens: null, contextWindow, percent: null };
--            }
-+            if(!hasUsage)return {tokens:null,contextWindow,percent:null};
-         }
--        const estimate = estimateContextTokens(this.messages);
-+        const estimate=estimateContextTokens(this.sessionManager.buildContextEntries().flatMap(sessionEntryToContextMessages));
-         const percent = (estimate.tokens / contextWindow) * 100;
-         return {
-             tokens: estimate.tokens,
---- a/dist/core/cache-stats.d.ts
-+++ b/dist/core/cache-stats.d.ts
-@@ -34,16 +34,16 @@
-  * Cumulative cache waste across a session: prompt tokens that should have been
-  * cache reads (they were in the previous turn's prompt) but were re-billed.
-  */
--export declare function computeCacheWaste(entries: SessionEntry[], models: ModelPriceSource): CacheWasteTotals;
-+export declare function computeCacheWaste(entries: Iterable<SessionEntry>, models: ModelPriceSource): CacheWasteTotals;
- /**
-  * All counted cache misses across a session, keyed by the assistant message
-  * (by reference) that paid for them. Used to re-derive transcript notices when
-  * rebuilding the chat from entries (resume, post-compaction rebuild).
-  */
--export declare function collectCacheMisses(entries: SessionEntry[], models: ModelPriceSource): Map<AssistantMessage, CacheMiss>;
-+export declare function collectCacheMisses(entries: Iterable<SessionEntry>, models: ModelPriceSource): Map<string, CacheMiss>;
- /**
-  * Detect a cache miss on a just-completed assistant message.
-  * `entries` must not yet contain `message` (message_end fires before persistence).
-  */
--export declare function detectCacheMiss(entries: SessionEntry[], message: AssistantMessage, models: ModelPriceSource): CacheMiss | undefined;
-+export declare function detectCacheMiss(entries: Iterable<SessionEntry>, message: AssistantMessage, models: ModelPriceSource): CacheMiss | undefined;
- //# sourceMappingURL=cache-stats.d.ts.map
-\ No newline at end of file
---- a/dist/core/cache-stats.js
-+++ b/dist/core/cache-stats.js
-@@ -51,10 +51,9 @@
-         reportedCache: reportedCache || usage.cacheRead + usage.cacheWrite > 0,
-     };
- }
--function scan(entries, models) {
-+function scan(entries, models, onMiss) {
-     let prev;
-     const totals = { missedTokens: 0, missedCost: 0, missCount: 0 };
--    const misses = new Map();
-     for (const entry of entries) {
-         if (entry.type === "compaction" || entry.type === "branch_summary") {
-             // The context legitimately changed; the next turn's prompt is new content,
-@@ -69,12 +68,12 @@
-                 totals.missedTokens += miss.missedTokens;
-                 totals.missedCost += miss.missedCost;
-                 totals.missCount += 1;
--                misses.set(entry.message, miss);
-+                onMiss?.(entry.id, miss);
-             }
-             prev = asPreviousRequest(entry.message, prev?.reportedCache ?? false) ?? prev;
-         }
-     }
--    return { prev, totals, misses };
-+    return { prev, totals };
- }
- /**
-  * Cumulative cache waste across a session: prompt tokens that should have been
-@@ -84,12 +83,13 @@
-     return scan(entries, models).totals;
- }
- /**
-- * All counted cache misses across a session, keyed by the assistant message
-- * (by reference) that paid for them. Used to re-derive transcript notices when
-+ * All counted cache misses across a session, keyed by persisted entry identity. Used to re-derive transcript notices when
-  * rebuilding the chat from entries (resume, post-compaction rebuild).
-  */
- export function collectCacheMisses(entries, models) {
--    return scan(entries, models).misses;
-+    const misses = new Map();
-+    scan(entries, models, (id, miss) => misses.set(id, miss));
-+    return misses;
- }
- /**
-  * Detect a cache miss on a just-completed assistant message.
---- a/dist/core/compaction/branch-summarization.d.ts
-+++ b/dist/core/compaction/branch-summarization.d.ts
-@@ -1,3 +1,4 @@
-+import type { EntryBranchRange } from "../session-entry-store.js";
- /**
-  * Branch summarization for tree navigation.
-  *
-@@ -33,7 +34,7 @@
- }
- export interface CollectEntriesResult {
-     /** Entries to summarize, in chronological order */
--    entries: SessionEntry[];
-+    entries: EntryBranchRange;
-     /** Common ancestor between old and new position, if any */
-     commonAncestorId: string | null;
- }
-@@ -87,12 +88,12 @@
-  * @param entries - Entries in chronological order
-  * @param tokenBudget - Maximum tokens to include (0 = no limit)
-  */
--export declare function prepareBranchEntries(entries: SessionEntry[], tokenBudget?: number): BranchPreparation;
-+export declare function prepareBranchEntries(entries: EntryBranchRange, tokenBudget?: number): BranchPreparation;
- /**
-  * Generate a summary of abandoned branch entries.
-  *
-  * @param entries - Session entries to summarize (chronological order)
-  * @param options - Generation options
-  */
--export declare function generateBranchSummary(entries: SessionEntry[], options: GenerateBranchSummaryOptions): Promise<BranchSummaryResult>;
-+export declare function generateBranchSummary(entries: EntryBranchRange, options: GenerateBranchSummaryOptions): Promise<BranchSummaryResult>;
- //# sourceMappingURL=branch-summarization.d.ts.map
-\ No newline at end of file
---- a/dist/core/compaction/branch-summarization.js
-+++ b/dist/core/compaction/branch-summarization.js
-@@ -1,3 +1,4 @@
-+import { EntryBranchRange } from '../session-entry-store.js';
- /**
-  * Branch summarization for tree navigation.
-  *
-@@ -24,34 +25,9 @@
-  * @returns Entries to summarize and the common ancestor
-  */
- export function collectEntriesForBranchSummary(session, oldLeafId, targetId) {
--    // If no old position, nothing to summarize
--    if (!oldLeafId) {
--        return { entries: [], commonAncestorId: null };
--    }
--    // Find common ancestor (deepest node that's on both paths)
--    const oldPath = new Set(session.getBranch(oldLeafId).map((e) => e.id));
--    const targetPath = session.getBranch(targetId);
--    // targetPath is root-first, so iterate backwards to find deepest common ancestor
--    let commonAncestorId = null;
--    for (let i = targetPath.length - 1; i >= 0; i--) {
--        if (oldPath.has(targetPath[i].id)) {
--            commonAncestorId = targetPath[i].id;
--            break;
--        }
--    }
--    // Collect entries from old leaf back to common ancestor
--    const entries = [];
--    let current = oldLeafId;
--    while (current && current !== commonAncestorId) {
--        const entry = session.getEntry(current);
--        if (!entry)
--            break;
--        entries.push(entry);
--        current = entry.parentId;
--    }
--    // Reverse to get chronological order
--    entries.reverse();
--    return { entries, commonAncestorId };
-+    const store = session.entryStore;
-+    const commonAncestorId = store.commonAncestor(oldLeafId, targetId);
-+    return { entries: new EntryBranchRange(store, oldLeafId, commonAncestorId), commonAncestorId };
- }
- // ============================================================================
- // Entry to Message Conversion
-@@ -118,8 +94,7 @@
-         }
-     }
-     // Second pass: walk from newest to oldest, adding messages until token budget
--    for (let i = entries.length - 1; i >= 0; i--) {
--        const entry = entries[i];
-+    for (const entry of entries.newestFirst()) {
-         const message = getMessageFromEntry(entry);
-         if (!message)
-             continue;
---- a/dist/core/compaction/compaction.d.ts
-+++ b/dist/core/compaction/compaction.d.ts
-@@ -50,7 +50,7 @@
-  * Estimate context tokens from messages, using the last assistant usage when available.
-  * If there are messages after the last usage, estimate their tokens with estimateTokens.
-  */
--export declare function estimateContextTokens(messages: AgentMessage[]): ContextUsageEstimate;
-+export declare function estimateContextTokens(messages: Iterable<AgentMessage>): ContextUsageEstimate;
- /**
-  * Check if compaction should trigger based on context usage.
-  */
-@@ -130,7 +130,7 @@
-     /** Compaction settions from settings.jsonl	*/
-     settings: CompactionSettings;
- }
--export declare function prepareCompaction(pathEntries: SessionEntry[], settings: CompactionSettings): CompactionPreparation | undefined;
-+export declare function prepareCompaction(store: import("../session-entry-store.js").EntryStore, settings: CompactionSettings, leafId?: string | null): CompactionPreparation | undefined;
- /**
-  * Generate summaries for compaction using prepared data.
-  * Returns CompactionResult - SessionManager adds uuid/parentUuid when saving.
---- a/dist/core/export-html/index.js
-+++ b/dist/core/export-html/index.js
-@@ -1,4 +1,4 @@
--import { existsSync, readFileSync, writeFileSync } from "fs";
-+import { closeSync, existsSync, openSync, readFileSync, writeSync } from "fs";
- import { basename, join } from "path";
- import { APP_NAME, getExportTemplateDir } from "../../config.js";
- import { getResolvedThemeColors, getThemeExportColors } from "../../modes/interactive/theme/theme.js";
-@@ -86,7 +86,7 @@
- /**
-  * Core HTML generation logic shared by both export functions.
-  */
--function generateHtml(sessionData, themeName) {
-+function* generateHtml(sessionData, themeName) {
-     const templateDir = getExportTemplateDir();
-     const template = readFileSync(join(templateDir, "template.html"), "utf-8");
-     const templateCss = readFileSync(join(templateDir, "template.css"), "utf-8");
-@@ -100,20 +100,60 @@
-     const bodyBg = themeExport.pageBg ?? derivedExportColors.pageBg;
-     const containerBg = themeExport.cardBg ?? derivedExportColors.cardBg;
-     const infoBg = themeExport.infoBg ?? derivedExportColors.infoBg;
--    // Base64 encode session data to avoid escaping issues
--    const sessionDataBase64 = Buffer.from(JSON.stringify(sessionData)).toString("base64");
-     // Build the CSS with theme variables injected
-     const css = templateCss
-         .replace("{{THEME_VARS}}", themeVars)
-         .replace("{{BODY_BG}}", bodyBg)
-         .replace("{{CONTAINER_BG}}", containerBg)
-         .replace("{{INFO_BG}}", infoBg);
--    return template
-+    const formatted = template
-         .replace("{{CSS}}", css)
-         .replace("{{JS}}", templateJs)
--        .replace("{{SESSION_DATA}}", sessionDataBase64)
-         .replace("{{MARKED_JS}}", markedJs)
-         .replace("{{HIGHLIGHT_JS}}", hljsJs);
-+    const marker = '{{SESSION_DATA}}';
-+    const boundary = formatted.indexOf(marker);
-+    if (boundary < 0) throw new Error('Export template has no session-data boundary');
-+    yield formatted.slice(0, boundary);
-+    // Encode the exact JSON wire shape incrementally, including UTF8/base64
-+    // boundaries. No complete history JSON string or base64 copy is allocated.
-+    let carry = Buffer.alloc(0);
-+    for (const piece of sessionJson(sessionData)) {
-+        const data = Buffer.concat([carry, Buffer.from(piece)]);
-+        const end = data.length - data.length % 3;
-+        if (end) yield data.subarray(0, end).toString('base64');
-+        carry = data.subarray(end);
-+    }
-+    if (carry.length) yield carry.toString('base64');
-+    yield formatted.slice(boundary + marker.length);
-+}
-+
-+function* sessionJson({entries, ...fields}) {
-+    const prefix = JSON.stringify(fields);
-+    yield prefix.slice(0, -1) + ',"entries":[';
-+    let first = true;
-+    for (const entry of entries) {
-+        if (!first) yield ',';
-+        yield JSON.stringify(entry);
-+        first = false;
-+    }
-+    yield ']}';
-+}
-+
-+function writeHtml(outputPath, chunks, sessionFile) {
-+    if (resolvePath(outputPath) === resolvePath(sessionFile)) throw new Error('Export cannot overwrite session history');
-+    const fd = openSync(outputPath, 'w', 0o600);
-+    try {
-+        for (const chunk of chunks) {
-+            const data = Buffer.from(chunk);
-+            let offset = 0;
-+            while (offset < data.length) {
-+                const count = writeSync(fd, data, offset, data.length - offset);
-+                if (!count) throw new Error('Incomplete HTML export write');
-+                offset += count;
-+            }
-+        }
-+    } finally { closeSync(fd); }
- }
- /** Tools rendered directly by the HTML template (not pre-rendered via TUI→ANSI→HTML pipeline) */
- const TEMPLATE_RENDERED_TOOLS = new Set(["bash", "read", "write", "edit", "ls"]);
-@@ -169,11 +209,11 @@
-     if (!existsSync(sessionFile)) {
-         throw new Error("Nothing to export yet - start a conversation first");
-     }
--    const entries = sm.getEntries();
-+    const entries = sm.entryStore.entries();
-     // Pre-render custom tools if a tool renderer is provided
-     let renderedTools;
-     if (opts.toolRenderer) {
--        renderedTools = preRenderCustomTools(entries, opts.toolRenderer);
-+        renderedTools = preRenderCustomTools(sm.entryStore.entries(), opts.toolRenderer);
-         // Only include if we actually rendered something
-         if (Object.keys(renderedTools).length === 0) {
-             renderedTools = undefined;
-@@ -193,7 +233,7 @@
-         const sessionBasename = basename(sessionFile, ".jsonl");
-         outputPath = `${APP_NAME}-session-${sessionBasename}.html`;
-     }
--    writeFileSync(outputPath, html, "utf8");
-+    writeHtml(outputPath, html, sessionFile);
-     return outputPath;
- }
- /**
-@@ -207,9 +247,10 @@
-         throw new Error(`File not found: ${resolvedInputPath}`);
-     }
-     const sm = SessionManager.open(resolvedInputPath);
-+    try {
-     const sessionData = {
-         header: sm.getHeader(),
--        entries: sm.getEntries(),
-+        entries: sm.entryStore.entries(),
-         leafId: sm.getLeafId(),
-         systemPrompt: undefined,
-         tools: undefined,
-@@ -220,7 +261,8 @@
-         const inputBasename = basename(resolvedInputPath, ".jsonl");
-         outputPath = `${APP_NAME}-session-${inputBasename}.html`;
-     }
--    writeFileSync(outputPath, html, "utf8");
-+    writeHtml(outputPath, html, resolvedInputPath);
-     return outputPath;
-+    } finally { sm.entryStore.close(); }
- }
- //# sourceMappingURL=index.js.map
-\ No newline at end of file
---- a/dist/core/extensions/types.d.ts
-+++ b/dist/core/extensions/types.d.ts
-@@ -1,3 +1,4 @@
-+import type { EntryBranchRange } from "../session-entry-store.js";
- /**
-  * Extension system types.
-  *
-@@ -102,7 +103,7 @@
-      *
-      * The factory receives a FooterDataProvider for data not otherwise accessible:
-      * git branch and extension statuses from setStatus(). Context usage is on
--     * ctx.getContextUsage(), token stats on ctx.sessionManager.getEntries(), model info on ctx.model.
-+     * ctx.getContextUsage(), token stats on ctx.sessionManager.entryStore.entries(), model info on ctx.model.
-      */
-     setFooter(factory: ((tui: TUI, theme: Theme, footerData: ReadonlyFooterDataProvider) => Component & {
-         dispose?(): void;
-@@ -486,7 +487,7 @@
-     targetId: string;
-     oldLeafId: string | null;
-     commonAncestorId: string | null;
--    entriesToSummarize: SessionEntry[];
-+    entriesToSummarize: EntryBranchRange;
-     userWantsSummary: boolean;
-     /** Custom instructions for summarization */
-     customInstructions?: string;
---- a/dist/core/output-guard.js
-+++ b/dist/core/output-guard.js
-@@ -68,7 +68,12 @@
-     if (text.length === 0) {
-         return;
-     }
--    rawStdoutWriteTail = rawStdoutWriteTail.then(() => writeRawStdoutChunk(text));
-+    writeRawStdoutRecord([text]);
-+}
-+export function writeRawStdoutRecord(pieces) {
-+    rawStdoutWriteTail = rawStdoutWriteTail.then(async () => {
-+        for (const piece of pieces) await writeRawStdoutChunk(piece);
-+    });
-     void rawStdoutWriteTail.catch(() => {
-         process.exit(1);
-     });
---- a/dist/core/sdk.js
-+++ b/dist/core/sdk.js
-@@ -78,9 +78,13 @@
-         time("resourceLoader.reload");
-     }
-     // Check if session has existing data to restore
--    const existingSession = sessionManager.buildSessionContext();
--    const hasExistingSession = existingSession.messages.length > 0;
--    const hasThinkingEntry = sessionManager.getBranch().some((entry) => entry.type === "thinking_level_change");
-+    const hasExistingSession = sessionManager.entryStore.lastId !== null;
-+    const existingSession = !options.model || options.thinkingLevel === undefined
-+        ? sessionManager.entryStore.contextSettings(sessionManager.getLeafId(), {
-+            model: options.model ? {provider: options.model.provider, modelId: options.model.id} : null,
-+            thinkingLevel: options.thinkingLevel ?? null,
-+        })
-+        : undefined;
-     let model = options.model;
-     let modelFallbackMessage;
-     // If session has data, try to restore model from it
-@@ -115,9 +119,8 @@
-     let thinkingLevel = options.thinkingLevel;
-     // If session has data, restore thinking level from it
-     if (thinkingLevel === undefined && hasExistingSession) {
--        thinkingLevel = hasThinkingEntry
--            ? existingSession.thinkingLevel
--            : (settingsManager.getDefaultThinkingLevel() ?? DEFAULT_THINKING_LEVEL);
-+        thinkingLevel = existingSession.thinkingLevel
-+            ?? (settingsManager.getDefaultThinkingLevel() ?? DEFAULT_THINKING_LEVEL);
-     }
-     // Fall back to per-model override, then global default
-     if (thinkingLevel === undefined && model) {
-@@ -238,8 +241,7 @@
-     });
-     // Restore messages if session has existing data
-     if (hasExistingSession) {
--        agent.state.messages = existingSession.messages;
--        if (!hasThinkingEntry) {
-+        if (existingSession?.thinkingLevel === null) {
-             sessionManager.appendThinkingLevelChange(thinkingLevel);
-         }
-     }
---- a/dist/core/session-export.js
-+++ b/dist/core/session-export.js
-@@ -1,4 +1,4 @@
--import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-+import { closeSync, existsSync, mkdirSync, openSync, writeFileSync } from "node:fs";
- import { dirname } from "node:path";
- import { resolvePath } from "../utils/paths.js";
- import { CURRENT_SESSION_VERSION } from "./session-manager.js";
-@@ -17,16 +17,18 @@
-         timestamp,
-         cwd: sessionManager.getCwd(),
-     };
--    const lines = [JSON.stringify(header)];
-+    const fd = openSync(filePath, "w", 0o600);
-+    try {
-+    writeFileSync(fd, JSON.stringify(header) + "\n");
-     let parentId = null;
--    for (const entry of sessionManager.getBranch()) {
--        lines.push(JSON.stringify({ ...entry, parentId }));
-+    for (const entry of sessionManager.entryStore.branch(sessionManager.getLeafId())) {
-+        writeFileSync(fd, JSON.stringify({ ...entry, parentId }) + "\n");
-         parentId = entry.id;
-     }
-     for (const entry of createTrailingEntries?.(parentId, timestamp) ?? []) {
--        lines.push(JSON.stringify(entry));
-+        writeFileSync(fd, JSON.stringify(entry) + "\n");
-     }
--    writeFileSync(filePath, `${lines.join("\n")}\n`);
-+    } finally { closeSync(fd); }
-     return filePath;
- }
- //# sourceMappingURL=session-export.js.map
-\ No newline at end of file
 --- a/dist/core/session-manager.d.ts
 +++ b/dist/core/session-manager.d.ts
 @@ -1,3 +1,4 @@
@@ -2099,68 +1403,931 @@
       */
      getBranch(fromId?: string): SessionEntry[];
      /**
---- a/dist/index.d.ts
-+++ b/dist/index.d.ts
-@@ -2,7 +2,7 @@
- export { CONFIG_DIR_NAME, getAgentDir, getDocsPath, getExamplesPath, getPackageDir, getReadmePath, VERSION, } from "./config.ts";
- export { AgentSession, type AgentSessionConfig, type AgentSessionEvent, type AgentSessionEventListener, type ModelCycleResult, type ParsedSkillBlock, type PromptOptions, parseSkillBlock, type SessionStats, } from "./core/agent-session.ts";
- export { readStoredCredential } from "./core/auth-storage.ts";
--export { type BranchPreparation, type BranchSummaryResult, type CollectEntriesResult, type CompactionResult, type CutPointResult, calculateContextTokens, collectEntriesForBranchSummary, compact, DEFAULT_COMPACTION_SETTINGS, estimateTokens, type FileOperations, findCutPoint, findTurnStartIndex, type GenerateBranchSummaryOptions, generateBranchSummary, generateSummary, generateSummaryWithUsage, getLastAssistantUsage, prepareBranchEntries, serializeConversation, shouldCompact, } from "./core/compaction/index.ts";
-+export { type BranchPreparation, type BranchSummaryResult, type CollectEntriesResult, type CompactionResult, calculateContextTokens, collectEntriesForBranchSummary, compact, DEFAULT_COMPACTION_SETTINGS, estimateTokens, type FileOperations, type GenerateBranchSummaryOptions, generateBranchSummary, generateSummary, generateSummaryWithUsage, getLastAssistantUsage, prepareBranchEntries, serializeConversation, shouldCompact, } from "./core/compaction/index.ts";
- export { createEventBus, type EventBus, type EventBusController } from "./core/event-bus.ts";
- export type { AgentEndEvent, AgentSettledEvent, AgentStartEvent, AgentToolResult, AgentToolUpdateCallback, AppKeybinding, AutocompleteProviderFactory, BashToolCallEvent, BeforeAgentStartEvent, BeforeAgentStartEventResult, BeforeProviderHeadersEvent, BeforeProviderRequestEvent, BeforeProviderRequestEventResult, BuildSystemPromptOptions, CompactOptions, ContextEvent, ContextUsage, CustomToolCallEvent, EditToolCallEvent, EntryRenderer, EntryRenderOptions, ExecOptions, ExecResult, Extension, ExtensionActions, ExtensionAPI, ExtensionCommandContext, ExtensionCommandContextActions, ExtensionContext, ExtensionContextActions, ExtensionError, ExtensionEvent, ExtensionFactory, ExtensionFlag, ExtensionHandler, ExtensionRuntime, ExtensionShortcut, ExtensionUIContext, ExtensionUIDialogOptions, ExtensionWidgetOptions, FindToolCallEvent, GrepToolCallEvent, InlineExtension, InputEvent, InputEventResult, InputSource, KeybindingsManager, LoadExtensionsResult, LsToolCallEvent, MarkdownTransformContext, MarkdownTransformer, MessageEndEvent, MessageRenderer, MessageRenderOptions, MessageStartEvent, MessageUpdateEvent, PowerShellToolCallEvent, ProjectTrustContext, ProjectTrustEvent, ProjectTrustEventDecision, ProjectTrustEventResult, ProjectTrustHandler, ProviderConfig, ProviderModelConfig, ReadToolCallEvent, RegisteredCommand, RegisteredTool, ResolvedCommand, SessionBeforeCompactEvent, SessionBeforeForkEvent, SessionBeforeSwitchEvent, SessionBeforeTreeEvent, SessionCompactEvent, SessionInfoChangedEvent, SessionShutdownEvent, SessionStartEvent, SessionTreeEvent, SlashCommandInfo, SlashCommandSource, SourceInfo, TerminalInputHandler, ToolCallEvent, ToolCallEventResult, ToolDefinition, ToolExecutionEndEvent, ToolExecutionMode, ToolExecutionStartEvent, ToolExecutionUpdateEvent, ToolInfo, ToolRenderResultOptions, ToolResultEvent, TurnEndEvent, TurnStartEvent, UIPromptEndEvent, UIPromptKind, UIPromptStartEvent, UserBashEvent, UserBashEventResult, WidgetPlacement, WorkingIndicatorOptions, WriteToolCallEvent, } from "./core/extensions/index.ts";
- export { createExtensionRuntime, defineTool, discoverAndLoadExtensions, ExtensionRunner, isBashToolResult, isEditToolResult, isFindToolResult, isGrepToolResult, isLsToolResult, isPowerShellToolResult, isReadToolResult, isToolCallEventType, isWriteToolResult, wrapRegisteredTool, wrapRegisteredTools, } from "./core/extensions/index.ts";
-@@ -16,7 +16,7 @@
- export type { ResourceCollision, ResourceDiagnostic, ResourceLoader } from "./core/resource-loader.ts";
- export { DefaultResourceLoader, loadProjectContextFiles } from "./core/resource-loader.ts";
- export { AgentSessionRuntime, type AgentSessionRuntimeDiagnostic, type AgentSessionServices, type CreateAgentSessionFromServicesOptions, type CreateAgentSessionOptions, type CreateAgentSessionResult, type CreateAgentSessionRuntimeFactory, type CreateAgentSessionRuntimeResult, type CreateAgentSessionServicesOptions, createAgentSession, createAgentSessionFromServices, createAgentSessionRuntime, createAgentSessionServices, createBashTool, createCodingTools, createEditTool, createFindTool, createGrepTool, createLsTool, createPowerShellTool, createReadOnlyTools, createReadTool, createWriteTool, type PromptTemplate, } from "./core/sdk.ts";
--export { type BranchSummaryEntry, buildContextEntries, buildSessionContext, type CompactionEntry, CURRENT_SESSION_VERSION, type CustomEntry, type CustomMessageEntry, type FileEntry, getLatestCompactionEntry, type ModelChangeEntry, migrateSessionEntries, type NewSessionOptions, parseSessionEntries, type SessionContext, type SessionEntry, type SessionEntryBase, type SessionHeader, type SessionInfo, type SessionInfoEntry, SessionManager, type SessionMessageEntry, type SessionTreeNode, sessionEntryToContextMessages, type ThinkingLevelChangeEntry, } from "./core/session-manager.ts";
-+export { type BranchSummaryEntry, type CompactionEntry, CURRENT_SESSION_VERSION, type CustomEntry, type CustomMessageEntry, type FileEntry, type ModelChangeEntry, type NewSessionOptions, type SessionEntry, type SessionEntryBase, type SessionHeader, type SessionInfo, type SessionInfoEntry, SessionManager, type SessionMessageEntry, type SessionTreeNode, sessionEntryToContextMessages, type ThinkingLevelChangeEntry, } from "./core/session-manager.ts";
- export { type CompactionSettings, type DefaultProjectTrust, type FullscreenExitOutput, type ImageSettings, type PackageSource, type RetrySettings, SettingsManager, type SettingsManagerCreateOptions, type TuiMode, } from "./core/settings-manager.ts";
- export { formatSkillsForPrompt, type LoadSkillsFromDirOptions, type LoadSkillsResult, loadSkills, loadSkillsFromDir, type Skill, type SkillFrontmatter, } from "./core/skills.ts";
- export { createSyntheticSourceInfo } from "./core/source-info.ts";
-@@ -33,4 +33,5 @@
- export { formatDimensionNote, type ResizedImage, resizeImage } from "./utils/image-resize.ts";
- export { detectSupportedImageMimeTypeFromFile } from "./utils/mime.ts";
- export { getPowerShellConfig, getShellConfig } from "./utils/shell.ts";
+--- a/dist/core/agent-session.js
++++ b/dist/core/agent-session.js
+@@ -14,7 +14,7 @@
+  */
+ import { readFileSync } from "node:fs";
+ import { NativeProof } from "./native-proof-journal.js";
+-import { createHash } from "node:crypto";
++import { createHash, randomUUID } from "node:crypto";
+ import { inspect } from "node:util";
+ import { basename, dirname } from "node:path";
+ import { runToolCall, } from "@earendil-works/pi-agent-core";
+@@ -28,7 +28,7 @@ import { normalizeToolResultImages } from "../utils/tool-result-images.js";
+ import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.js";
+ import { executeBashWithOperations } from "./bash-executor.js";
+ import { generateBugReportSummary } from "./bug-report.js";
+-import { calculateContextTokens, collectEntriesForBranchSummary, compact, estimateContextTokens, estimateProjectedContextTokens, estimateTokens, generateBranchSummary, prepareCompaction, shouldCompact, } from "./compaction/index.js";
++import { calculateContextTokens, collectStoredEntriesForBranchSummary, compact, estimateContextTokens, estimateProjectedContextTokens, estimateTokens, generateBranchSummary, prepareStoredCompaction, shouldCompact, } from "./compaction/index.js";
+ import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.js";
+ import { exportSessionToHtml } from "./export-html/index.js";
+ import { createToolHtmlRenderer } from "./export-html/tool-renderer.js";
+@@ -48,7 +48,7 @@ import { createLocalBashOperations } from "./tools/bash.js";
+ import { createAllToolDefinitions } from "./tools/index.js";
+ import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.js";
+ import { addUsageToTotals, combineUsage, createUsageTotals } from "./usage-totals.js";
+-import { findLatestResponse, getBranchSelection, getVirtualModelState, isVirtualModel, VIRTUAL_MODEL_STATE_ENTRY, } from "./virtual-models.js";
++import { findLatestResponse, getStoredBranchSelection, getStoredVirtualModelState, isVirtualModel, VIRTUAL_MODEL_STATE_ENTRY, } from "./virtual-models.js";
+ /**
+  * Stream functions that resolve auth through a given ModelRuntime themselves, such as the one
+  * createAgentSession installs. Summaries sent through them must not pass pre-resolved credentials:
+@@ -253,6 +253,7 @@ export class AgentSession {
+         // (session persistence, extensions, auto-compaction, retry logic)
+         this._unsubscribeAgent = this.agent.subscribe(this._handleAgentEvent);
+         this._loadNativeInputState();
++        this._refreshFinalizedContext();
+         this.agent.onContextReady = async (context) => await this._commitNativeContext(context);
+         this._installAgentToolHooks();
+         this._installAgentNextTurnRefresh();
+@@ -416,9 +417,8 @@ export class AgentSession {
+     }
+     /** Record the live model and thinking level on the current branch, so a resume restores them. */
+     _recordSelection() {
+-        const branch = this.sessionManager.getBranch();
+-        this._recordModelSelection(branch);
+-        this._recordThinkingLevel(branch);
++        this._recordModelSelection();
++        this._recordThinkingLevel();
+     }
+     /**
+      * Record the model on the current branch when the branch implies another one. Tree navigation
+@@ -427,12 +427,12 @@ export class AgentSession {
+      * the branch holds a virtual one; checking a physical selection against responses would record
+      * it on every prompt while `prepareRequest` redirects to another model.
+      */
+-    _recordModelSelection(branch) {
++    _recordModelSelection() {
+         const model = this.model;
+         if (!model)
+             return;
+         const getModel = (provider, modelId) => this._modelRuntime.getModel(provider, modelId);
+-        const recorded = getBranchSelection(branch, getModel);
++        const recorded = getStoredBranchSelection(this.sessionManager.entryStore, this.sessionManager.getLeafId(), getModel);
+         if (!recorded || (recorded.provider === model.provider && recorded.modelId === model.id))
+             return;
+         const recordedModel = getModel(recorded.provider, recorded.modelId);
+@@ -446,8 +446,8 @@ export class AgentSession {
+      * level is compared after clamping to the current model, so a level clamped on resume (e.g.
+      * `xhigh` running as `high`) is not recorded over the requested one.
+      */
+-    _recordThinkingLevel(branch) {
+-        const recorded = branch.findLast((entry) => entry.type === "thinking_level_change");
++    _recordThinkingLevel() {
++        const recorded = this.sessionManager.entryStore.latest(this.sessionManager.getLeafId(), "thinking_level_change");
+         if (!recorded)
+             return;
+         const recordedLevel = recorded.thinkingLevel;
+@@ -571,7 +571,7 @@ export class AgentSession {
+     _exceedsCompactionThreshold(model, projection) {
+         if (model.contextWindow <= 0)
+             return false;
+-        return shouldCompact(estimateProjectedContextTokens(projection, this.sessionManager.getBranch()).tokens, model.contextWindow, this.settingsManager.getCompactionSettings(this.model));
++        return shouldCompact(estimateProjectedContextTokens(projection, Array.from(this.sessionManager.entryStore.contextBranch(this.sessionManager.getLeafId()))).tokens, model.contextWindow, this.settingsManager.getCompactionSettings(this.model));
+     }
+     async _compactBeforeNextAssistantResponse(context) {
+         const projection = this.sessionManager.buildSessionProjection();
+@@ -614,7 +614,7 @@ export class AgentSession {
+             // start a turn; extension messages can follow them, e.g. from before_agent_start.
+             const lastResponse = context.messages.findLastIndex((message) => message.role === "assistant");
+             const userTurn = context.messages.slice(lastResponse + 1).some((message) => message.role === "user");
+-            const state = getVirtualModelState(this.sessionManager.getBranch(), model.provider, model.id);
++            const state = getStoredVirtualModelState(this.sessionManager.entryStore, this.sessionManager.getLeafId(), model.provider, model.id);
+             const route = await this._modelRuntime.resolveModel(model, convertToLlm(context.messages), {
+                 reason: failed ? "retry" : userTurn ? "user" : "continuation",
+                 thinkingLevel,
+@@ -743,7 +743,7 @@ export class AgentSession {
+                     entryId = manager.appendContextEdit(draft.targetId, draft.replacement);
+                     break;
+                 case "compaction": {
+-                    const tokensBefore = estimateProjectedContextTokens(manager.buildSessionProjection(), manager.getBranch()).tokens;
++                    const tokensBefore = estimateProjectedContextTokens(manager.buildSessionProjection(), Array.from(manager.entryStore.contextBranch(manager.getLeafId()))).tokens;
+                     entryId = manager.appendCompaction(draft.summary, draft.firstKeptEntryId, tokensBefore, draft.details, true, draft.usage);
+                     break;
+                 }
+@@ -758,7 +758,28 @@ export class AgentSession {
+         const header = this.sessionManager.getHeader();
+         if (!header)
+             throw new Error("Session header is missing");
+-        const manager = SessionManager.inMemory(this._cwd, undefined, [header, ...this.sessionManager.getBranch()]);
++        const store = this.sessionManager.entryStore;
++        const leafId = this.sessionManager.getLeafId();
++        const selected = Array.from(store.contextBranch(leafId));
++        const ids = new Set(selected.map(entry => entry.id));
++        const latestCompaction = store.latestMetadata(leafId, "compaction");
++        const settings = store.contextSettings(leafId);
++        const entries = [header];
++        let parentId = null;
++        const append = entry => {
++            entries.push({...entry, parentId});
++            parentId = entry.id;
++        };
++        if (settings.model) append({type:"model_change", id:randomUUID(), timestamp:header.timestamp, ...settings.model});
++        if (settings.thinkingLevel !== null) append({type:"thinking_level_change", id:randomUUID(), timestamp:header.timestamp, thinkingLevel:settings.thinkingLevel});
++        for (const entry of selected) {
++            // Preview entries form their own bounded tree. Summarized parents and
++            // folded system deltas remain in the real journal, not in this snapshot.
++            const firstKeptEntryId = entry.type === "compaction" && entry.id === latestCompaction?.id && !ids.has(entry.firstKeptEntryId)
++                ? selected[0].id : entry.firstKeptEntryId;
++            append(entry.type === "compaction" ? {...entry, firstKeptEntryId} : entry);
++        }
++        const manager = SessionManager.inMemory(this._cwd, undefined, entries);
+         this._applyBoundaryDrafts(manager, drafts);
+         return manager;
+     }
+@@ -1010,7 +1031,7 @@ export class AgentSession {
+         const mapped = this._entryIdsByMessage.get(message);
+         if (mapped)
+             return mapped;
+-        for (const entry of [...this.sessionManager.getBranch()].reverse()) {
++        for (const entry of [...Array.from(this.sessionManager.entryStore.contextBranch(this.sessionManager.getLeafId()))].reverse()) {
+             if (entry.type === "message" && entry.message === message)
+                 return entry.id;
+         }
+@@ -1200,6 +1221,7 @@ export class AgentSession {
+     _disconnectFromAgent() {
+         if (this._unsubscribeAgent) {
+             this._unsubscribeAgent();
++        this.sessionManager.entryStore.close();
+             this._unsubscribeAgent = undefined;
+         }
+     }
+@@ -1610,9 +1632,9 @@ export class AgentSession {
+         this._restoredToolNames.clear();
+         // All system messages on the branch, including those before a compaction. Compaction snapshots
+         // are derived from these, so replaying them gives the current loadout.
+-        const systemMessages = this.sessionManager
+-            .getBranch()
+-            .flatMap((entry) => (entry.type === "message" && entry.message.role === "system" ? [entry.message] : []));
++        const systemMessages = this.sessionManager.entryStore.ancestors(this.sessionManager.getLeafId())
++            .filter(meta => meta.role === "system")
++            .map(meta => this.sessionManager.entryStore.get(meta.id).message).toArray().reverse();
+         // No recorded loadout: keep the current tools.
+         if (systemMessages.length === 0)
+             return;
+@@ -2592,11 +2614,11 @@ export class AgentSession {
+                 throw new Error(formatNoModelSelectedMessage());
+             }
+             const settings = this.settingsManager.getCompactionSettings(model);
+-            const pathEntries = this.sessionManager.getBranch();
+-            const preparation = prepareCompaction(pathEntries, settings);
++            const pathEntries = this.sessionManager.entryStore.branch(this.sessionManager.getLeafId());
++            const preparation = prepareStoredCompaction(this.sessionManager.entryStore, settings, this.sessionManager.getLeafId());
+             if (!preparation) {
+                 // Check why we can't compact
+-                const lastEntry = pathEntries[pathEntries.length - 1];
++                const lastEntry = this.sessionManager.getLeafEntry();
+                 if (lastEntry?.type === "compaction") {
+                     throw new Error("Already compacted");
+                 }
+@@ -2607,7 +2629,7 @@ export class AgentSession {
+                 const result = (await this._extensionRunner.emit({
+                     type: "session_before_compact",
+                     preparation,
+-                    branchEntries: pathEntries,
++                    branchEntries: Array.from(this.sessionManager.entryStore.branch(this.sessionManager.getLeafId())),
+                     customInstructions,
+                     reason: "manual",
+                     willRetry: false,
+@@ -2648,11 +2670,10 @@ export class AgentSession {
+                 throw new Error("Compaction cancelled");
+             }
+             this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
+-            const newEntries = this.sessionManager.getEntries();
+-            this._refreshFinalizedContext();
++                        this._refreshFinalizedContext();
+             const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
+             // Get the saved compaction entry for the extension event
+-            const savedCompactionEntry = newEntries.find((e) => e.type === "compaction" && e.summary === summary);
++            const savedCompactionEntry = this.sessionManager.entryStore.latest(this.sessionManager.getLeafId(), "compaction");
+             if (this._extensionRunner && savedCompactionEntry) {
+                 await this._extensionRunner.emit({
+                     type: "session_compact",
+@@ -2759,7 +2780,7 @@ export class AgentSession {
+         // Skip compaction checks if this assistant message is older than the latest
+         // compaction boundary. This prevents a stale pre-compaction usage/error
+         // from retriggering compaction on the first prompt after compaction.
+-        const compactionEntry = getLatestCompactionEntry(this.sessionManager.getBranch());
++        const compactionEntry = this.sessionManager.entryStore.latest(this.sessionManager.getLeafId(), "compaction") ?? null;
+         const assistantIsFromBeforeCompaction = compactionEntry !== null && assistantMessage.timestamp <= new Date(compactionEntry.timestamp).getTime();
+         if (assistantIsFromBeforeCompaction) {
+             return false;
+@@ -2772,7 +2793,7 @@ export class AgentSession {
+         const assistantIsProjected = assistantEntryId === undefined ||
+             currentProjection.entries.some((entry) => entry.sourceEntry.id === assistantEntryId &&
+                 entry.messages.some((message) => message.role === "assistant"));
+-        const branch = this.sessionManager.getBranch();
++        const branch = Array.from(this.sessionManager.entryStore.contextBranch(this.sessionManager.getLeafId()));
+         const assistantIndex = assistantEntryId ? branch.findIndex((entry) => entry.id === assistantEntryId) : -1;
+         const entriesAfterAssistant = assistantIndex >= 0 ? branch.slice(assistantIndex + 1) : [];
+         const hasPostAssistantContextEdit = entriesAfterAssistant.some((entry) => entry.type === "context_edit");
+@@ -2882,8 +2903,8 @@ export class AgentSession {
+             if (!model) {
+                 return false;
+             }
+-            const pathEntries = this.sessionManager.getBranch();
+-            const preparation = prepareCompaction(pathEntries, settings);
++            const pathEntries = this.sessionManager.entryStore.branch(this.sessionManager.getLeafId());
++            const preparation = prepareStoredCompaction(this.sessionManager.entryStore, settings, this.sessionManager.getLeafId());
+             if (!preparation) {
+                 return false;
+             }
+@@ -2897,7 +2918,7 @@ export class AgentSession {
+                 const extensionResult = (await this._extensionRunner.emit({
+                     type: "session_before_compact",
+                     preparation,
+-                    branchEntries: pathEntries,
++                    branchEntries: Array.from(this.sessionManager.entryStore.branch(this.sessionManager.getLeafId())),
+                     customInstructions: undefined,
+                     reason,
+                     willRetry,
+@@ -2937,11 +2958,10 @@ export class AgentSession {
+             }
+             abortController.signal.throwIfAborted();
+             this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
+-            const newEntries = this.sessionManager.getEntries();
+-            this._refreshFinalizedContext();
++                        this._refreshFinalizedContext();
+             const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
+             // Get the saved compaction entry for the extension event
+-            const savedCompactionEntry = newEntries.find((e) => e.type === "compaction" && e.summary === summary);
++            const savedCompactionEntry = this.sessionManager.entryStore.latest(this.sessionManager.getLeafId(), "compaction");
+             if (this._extensionRunner && savedCompactionEntry) {
+                 await this._extensionRunner.emit({
+                     type: "session_compact",
+@@ -3644,7 +3664,7 @@ export class AgentSession {
+         }
+         // Collect entries to summarize (from old leaf to the common ancestor with the new leaf). A selected
+         // user or custom message leaves the context too, so it is summarized with the rest of the branch.
+-        const { entries: entriesToSummarize, commonAncestorId } = collectEntriesForBranchSummary(this.sessionManager, oldLeafId, newLeafId);
++        const { entries: entriesToSummarize, commonAncestorId } = collectStoredEntriesForBranchSummary(this.sessionManager, oldLeafId, newLeafId);
+         // Prepare event data - mutable so extensions can override
+         let customInstructions = options.customInstructions;
+         let replaceInstructions = options.replaceInstructions;
+@@ -3669,7 +3689,7 @@ export class AgentSession {
+             if (this._extensionRunner.hasHandlers("session_before_tree")) {
+                 const result = (await this._extensionRunner.emit({
+                     type: "session_before_tree",
+-                    preparation,
++                    preparation: { ...preparation, entriesToSummarize: Array.from(entriesToSummarize) },
+                     signal: abortController.signal,
+                 }));
+                 if (result?.cancel) {
+@@ -3694,7 +3714,7 @@ export class AgentSession {
+             let summaryText;
+             let summaryDetails;
+             let summaryUsage;
+-            if (options.summarize && entriesToSummarize.length > 0 && !extensionSummary) {
++            if (options.summarize && !entriesToSummarize.isEmpty() && !extensionSummary) {
+                 const signal = abortController.signal;
+                 const branchSummarySettings = this.settingsManager.getBranchSummarySettings();
+                 const result = await generateBranchSummary(entriesToSummarize, {
+@@ -3776,7 +3796,7 @@ export class AgentSession {
+      * Get all user messages from session for fork selector.
+      */
+     getUserMessagesForForking() {
+-        const entries = this.sessionManager.getEntries();
++        const entries = this.sessionManager.entryStore.entries();
+         const result = [];
+         for (const entry of entries) {
+             if (entry.type !== "message")
+@@ -3802,7 +3822,7 @@ export class AgentSession {
+         let totalMessages = 0;
+         let toolCalls = 0;
+         const usageTotals = createUsageTotals();
+-        for (const entry of this.sessionManager.getEntries()) {
++        for (const entry of this.sessionManager.entryStore.entries()) {
+             if (entry.type === "usage") {
+                 addUsageToTotals(usageTotals, entry.usage);
+             }
+@@ -3861,7 +3881,7 @@ export class AgentSession {
+         // We can only trust usage from an assistant that responded after the latest compaction.
+         // If no such assistant exists, context token count is unknown until the next LLM response.
+         const projection = this.sessionManager.buildSessionProjection();
+-        const branch = this.sessionManager.getBranch();
++        const branch = Array.from(this.sessionManager.entryStore.contextBranch(this.sessionManager.getLeafId()));
+         const latestCompaction = getLatestCompactionEntry(branch);
+         if (latestCompaction) {
+             const projectedAssistants = new Set(projection.entries.flatMap((entry) => entry.messages.some((message) => message.role === "assistant" &&
+--- a/dist/core/cache-stats.d.ts
++++ b/dist/core/cache-stats.d.ts
+@@ -34,16 +34,16 @@ export interface ModelPriceSource {
+  * Cumulative cache waste across a session: prompt tokens that should have been
+  * cache reads (they were in the previous turn's prompt) but were re-billed.
+  */
+-export declare function computeCacheWaste(entries: SessionEntry[], models: ModelPriceSource): CacheWasteTotals;
++export declare function computeCacheWaste(entries: Iterable<SessionEntry>, models: ModelPriceSource): CacheWasteTotals;
+ /**
+  * All counted cache misses across a session, keyed by the assistant message
+  * (by reference) that paid for them. Used to re-derive transcript notices when
+  * rebuilding the chat from entries (resume, post-compaction rebuild).
+  */
+-export declare function collectCacheMisses(entries: SessionEntry[], models: ModelPriceSource): Map<AssistantMessage, CacheMiss>;
++export declare function collectCacheMisses(entries: Iterable<SessionEntry>, models: ModelPriceSource): Map<string, CacheMiss>;
+ /**
+  * Detect a cache miss on a just-completed assistant message.
+  * `entries` must not yet contain `message` (message_end fires before persistence).
+  */
+-export declare function detectCacheMiss(entries: SessionEntry[], message: AssistantMessage, models: ModelPriceSource): CacheMiss | undefined;
++export declare function detectCacheMiss(entries: Iterable<SessionEntry>, message: AssistantMessage, models: ModelPriceSource): CacheMiss | undefined;
+ //# sourceMappingURL=cache-stats.d.ts.map
+\ No newline at end of file
+--- a/dist/core/cache-stats.js
++++ b/dist/core/cache-stats.js
+@@ -51,10 +51,9 @@ function asPreviousRequest(message, reportedCache) {
+         reportedCache: reportedCache || usage.cacheRead + usage.cacheWrite > 0,
+     };
+ }
+-function scan(entries, models) {
++function scan(entries, models, onMiss) {
+     let prev;
+     const totals = { missedTokens: 0, missedCost: 0, missCount: 0 };
+-    const misses = new Map();
+     for (const entry of entries) {
+         if (entry.type === "compaction" || entry.type === "branch_summary") {
+             // The context legitimately changed; the next turn's prompt is new content,
+@@ -80,12 +79,12 @@ function scan(entries, models) {
+                 totals.missedTokens += miss.missedTokens;
+                 totals.missedCost += miss.missedCost;
+                 totals.missCount += 1;
+-                misses.set(entry.message, miss);
++                onMiss?.(entry.id, miss);
+             }
+             prev = asPreviousRequest(entry.message, prev?.reportedCache ?? false) ?? prev;
+         }
+     }
+-    return { prev, totals, misses };
++    return { prev, totals };
+ }
+ /**
+  * Cumulative cache waste across a session: prompt tokens that should have been
+@@ -95,12 +94,13 @@ export function computeCacheWaste(entries, models) {
+     return scan(entries, models).totals;
+ }
+ /**
+- * All counted cache misses across a session, keyed by the assistant message
+- * (by reference) that paid for them. Used to re-derive transcript notices when
++ * All counted cache misses across a session, keyed by persisted entry identity. Used to re-derive transcript notices when
+  * rebuilding the chat from entries (resume, post-compaction rebuild).
+  */
+ export function collectCacheMisses(entries, models) {
+-    return scan(entries, models).misses;
++    const misses = new Map();
++    scan(entries, models, (id, miss) => misses.set(id, miss));
++    return misses;
+ }
+ /**
+  * Detect a cache miss on a just-completed assistant message.
+--- a/dist/core/compaction/branch-summarization.d.ts
++++ b/dist/core/compaction/branch-summarization.d.ts
+@@ -1,3 +1,4 @@
++import type { EntryBranchRange } from "../session-entry-store.js";
+ /**
+  * Branch summarization for tree navigation.
+  *
+@@ -89,12 +90,13 @@ export declare function collectEntriesForBranchSummary(session: ReadonlySessionM
+  * @param entries - Entries in chronological order
+  * @param tokenBudget - Maximum tokens to include (0 = no limit)
+  */
+-export declare function prepareBranchEntries(entries: SessionEntry[], tokenBudget?: number): BranchPreparation;
++export declare function prepareBranchEntries(entries: SessionEntry[] | EntryBranchRange, tokenBudget?: number): BranchPreparation;
+ /**
+  * Generate a summary of abandoned branch entries.
+  *
+  * @param entries - Session entries to summarize (chronological order)
+  * @param options - Generation options
+  */
+-export declare function generateBranchSummary(entries: SessionEntry[], options: GenerateBranchSummaryOptions): Promise<BranchSummaryResult>;
+-//# sourceMappingURL=branch-summarization.d.ts.map
+\ No newline at end of file
++export declare function generateBranchSummary(entries: SessionEntry[] | EntryBranchRange, options: GenerateBranchSummaryOptions): Promise<BranchSummaryResult>;
++//# sourceMappingURL=branch-summarization.d.ts.map
++export declare function collectStoredEntriesForBranchSummary(session: ReadonlySessionManager, oldLeafId: string | null, newLeafId: string | null): {entries: EntryBranchRange; commonAncestorId: string | null};
+--- a/dist/core/compaction/branch-summarization.js
++++ b/dist/core/compaction/branch-summarization.js
+@@ -1,3 +1,4 @@
++import { EntryBranchRange } from "../session-entry-store.js";
+ /**
+  * Branch summarization for tree navigation.
+  *
+@@ -25,35 +26,13 @@ import { computeFileLists, createFileOps, extractFileOpsFromMessage, formatFileO
+  * @returns Entries to summarize and the common ancestor
+  */
+ export function collectEntriesForBranchSummary(session, oldLeafId, newLeafId) {
+-    // If no old position, nothing to summarize
+-    if (!oldLeafId) {
+-        return { entries: [], commonAncestorId: null };
+-    }
+-    // Find common ancestor (deepest node that's on both paths)
+-    const oldPath = new Set(session.getBranch(oldLeafId).map((e) => e.id));
+-    // getBranch(undefined) would return the current branch, so the root has an empty path.
+-    const newLeafPath = newLeafId === null ? [] : session.getBranch(newLeafId);
+-    // newLeafPath is root-first, so iterate backwards to find deepest common ancestor
+-    let commonAncestorId = null;
+-    for (let i = newLeafPath.length - 1; i >= 0; i--) {
+-        if (oldPath.has(newLeafPath[i].id)) {
+-            commonAncestorId = newLeafPath[i].id;
+-            break;
+-        }
+-    }
+-    // Collect entries from old leaf back to common ancestor
+-    const entries = [];
+-    let current = oldLeafId;
+-    while (current && current !== commonAncestorId) {
+-        const entry = session.getEntry(current);
+-        if (!entry)
+-            break;
+-        entries.push(entry);
+-        current = entry.parentId;
+-    }
+-    // Reverse to get chronological order
+-    entries.reverse();
+-    return { entries, commonAncestorId };
++    const {entries, commonAncestorId} = collectStoredEntriesForBranchSummary(session, oldLeafId, newLeafId);
++    return {entries: Array.from(entries), commonAncestorId};
++}
++export function collectStoredEntriesForBranchSummary(session, oldLeafId, newLeafId) {
++    const store = session.entryStore;
++    const commonAncestorId = store.commonAncestor(oldLeafId, newLeafId);
++    return {entries: new EntryBranchRange(store, oldLeafId, commonAncestorId), commonAncestorId};
+ }
+ // ============================================================================
+ // Entry to Message Conversion
+@@ -128,8 +107,8 @@ export function prepareBranchEntries(entries, tokenBudget = 0) {
+             edits.set(entry.targetId, entry);
+     }
+     // Second pass: walk from newest to oldest, adding messages until token budget
+-    for (let i = entries.length - 1; i >= 0; i--) {
+-        const entry = entries[i];
++    const newest = Array.isArray(entries) ? entries.toReversed() : entries.newestFirst();
++    for (const entry of newest) {
+         const message = getMessageFromEntry(entry, edits.get(entry.id));
+         if (!message)
+             continue;
+--- a/dist/core/compaction/compaction.d.ts
++++ b/dist/core/compaction/compaction.d.ts
+@@ -50,7 +50,7 @@ export interface ContextUsageEstimate {
+  * Estimate context tokens from messages, using the last assistant usage when available.
+  * If there are messages after the last usage, estimate their tokens with estimateTokens.
+  */
+-export declare function estimateContextTokens(messages: AgentMessage[]): ContextUsageEstimate;
++export declare function estimateContextTokens(messages: Iterable<AgentMessage>): ContextUsageEstimate;
+ /** Estimate projected context without trusting usage captured before a later edit or compaction. */
+ export declare function estimateProjectedContextTokens(projection: SessionProjection, branchEntries: SessionEntry[]): ContextUsageEstimate;
+ /**
+@@ -142,4 +142,5 @@ export declare function prepareCompaction(pathEntries: SessionEntry[], settings:
+  * @param sessionId - Optional routing session ID forwarded without enabling prompt caching
+  */
+ export declare function compact(preparation: CompactionPreparation, model: Model<any>, apiKey: string | undefined, headers?: Record<string, string>, customInstructions?: string, signal?: AbortSignal, thinkingLevel?: ThinkingLevel, streamFn?: StreamFn, env?: Record<string, string>, retry?: RetryPolicy, callbacks?: RetryCallbacks, sessionId?: string): Promise<CompactionResult>;
+-//# sourceMappingURL=compaction.d.ts.map
+\ No newline at end of file
++//# sourceMappingURL=compaction.d.ts.map
++export declare function prepareStoredCompaction(store: import("../session-entry-store.js").EntryStore, settings: CompactionSettings, leafId?: string | null): CompactionPreparation | undefined;
+--- a/dist/core/compaction/compaction.js
++++ b/dist/core/compaction/compaction.js
+@@ -108,6 +108,7 @@ function getLastAssistantUsageInfo(messages) {
+  * If there are messages after the last usage, estimate their tokens with estimateTokens.
+  */
+ export function estimateContextTokens(messages) {
++    messages = Array.isArray(messages) ? messages : Array.from(messages);
+     const usageInfo = getLastAssistantUsageInfo(messages);
+     if (!usageInfo) {
+         let estimated = 0;
+@@ -609,11 +610,10 @@ function findProjectedCutPoint(entries, startIndex, endIndex, keepRecentTokens)
+         isSplitTurn: !startsTurn && turnStartIndex !== -1,
+     };
+ }
+-export function prepareCompaction(pathEntries, settings) {
++export function prepareCompaction(pathEntries, settings, projection = buildSessionProjection(pathEntries)) {
+     if (pathEntries.length > 0 && pathEntries[pathEntries.length - 1].type === "compaction") {
+         return undefined;
+     }
+-    const projection = buildSessionProjection(pathEntries);
+     const projectedEntries = projection.entries;
+     const sourceEntries = projectedEntries.map((entry) => entry.sourceEntry);
+     // The newest compaction is projected first. Older compaction entries can still
+@@ -749,4 +749,8 @@ async function generateTurnPrefixSummary(messages, model, apiKey, headers, env,
+         usage: response.usage,
+     };
+ }
+-//# sourceMappingURL=compaction.js.map
+\ No newline at end of file
++//# sourceMappingURL=compaction.js.map
++/** Prepare from the indexed active context without loading summarized history. */
++export function prepareStoredCompaction(store, settings, leafId = store.lastId) {
++    return prepareCompaction(Array.from(store.contextBranch(leafId)), settings, store.buildSessionProjection(leafId));
++}
+--- a/dist/core/compaction/index.d.ts
++++ b/dist/core/compaction/index.d.ts
+@@ -4,4 +4,7 @@
+ export * from "./branch-summarization.ts";
+ export * from "./compaction.ts";
+ export * from "./utils.ts";
 -//# sourceMappingURL=index.d.ts.map
 \ No newline at end of file
 +//# sourceMappingURL=index.d.ts.map
-+export { buildSessionContext, EntryStore, DiskEntryStore, MemoryEntryStore, EntryBranchRange } from "./core/session-entry-store.js";
---- a/dist/index.js
-+++ b/dist/index.js
-@@ -5,7 +5,7 @@
- export { AgentSession, parseSkillBlock, } from "./core/agent-session.js";
- export { readStoredCredential } from "./core/auth-storage.js";
- // Compaction
--export { calculateContextTokens, collectEntriesForBranchSummary, compact, DEFAULT_COMPACTION_SETTINGS, estimateTokens, findCutPoint, findTurnStartIndex, generateBranchSummary, generateSummary, generateSummaryWithUsage, getLastAssistantUsage, prepareBranchEntries, serializeConversation, shouldCompact, } from "./core/compaction/index.js";
-+export { calculateContextTokens, collectEntriesForBranchSummary, compact, DEFAULT_COMPACTION_SETTINGS, estimateTokens, generateBranchSummary, generateSummary, generateSummaryWithUsage, getLastAssistantUsage, prepareBranchEntries, serializeConversation, shouldCompact, } from "./core/compaction/index.js";
- export { createEventBus } from "./core/event-bus.js";
- export { createExtensionRuntime, defineTool, discoverAndLoadExtensions, ExtensionRunner, isBashToolResult, isEditToolResult, isFindToolResult, isGrepToolResult, isLsToolResult, isPowerShellToolResult, isReadToolResult, isToolCallEventType, isWriteToolResult, wrapRegisteredTool, wrapRegisteredTools, } from "./core/extensions/index.js";
- export { convertToLlm } from "./core/messages.js";
-@@ -20,7 +20,7 @@
- createAgentSession, createAgentSessionFromServices, createAgentSessionRuntime, createAgentSessionServices, createBashTool, 
- // Tool factories (for custom cwd)
- createCodingTools, createEditTool, createFindTool, createGrepTool, createLsTool, createPowerShellTool, createReadOnlyTools, createReadTool, createWriteTool, } from "./core/sdk.js";
--export { buildContextEntries, buildSessionContext, CURRENT_SESSION_VERSION, getLatestCompactionEntry, migrateSessionEntries, parseSessionEntries, SessionManager, sessionEntryToContextMessages, } from "./core/session-manager.js";
-+export { CURRENT_SESSION_VERSION, SessionManager, sessionEntryToContextMessages, } from "./core/session-manager.js";
- export { SettingsManager, } from "./core/settings-manager.js";
- // Skills
- export { formatSkillsForPrompt, loadSkills, loadSkillsFromDir, } from "./core/skills.js";
-@@ -45,4 +45,5 @@
- export { detectSupportedImageMimeTypeFromFile } from "./utils/mime.js";
- // Shell utilities
- export { getPowerShellConfig, getShellConfig } from "./utils/shell.js";
++export { prepareStoredCompaction } from "./compaction.js";
++
++export { collectStoredEntriesForBranchSummary } from "./branch-summarization.js";
+--- a/dist/core/compaction/index.js
++++ b/dist/core/compaction/index.js
+@@ -4,4 +4,7 @@
+ export * from "./branch-summarization.js";
+ export * from "./compaction.js";
+ export * from "./utils.js";
 -//# sourceMappingURL=index.js.map
 \ No newline at end of file
 +//# sourceMappingURL=index.js.map
-+export { buildSessionContext, EntryStore, DiskEntryStore, MemoryEntryStore, EntryBranchRange } from "./core/session-entry-store.js";
++export { prepareStoredCompaction } from "./compaction.js";
++
++export { collectStoredEntriesForBranchSummary } from "./branch-summarization.js";
+--- a/dist/core/export-html/index.js
++++ b/dist/core/export-html/index.js
+@@ -1,4 +1,4 @@
+-import { existsSync, readFileSync, writeFileSync } from "fs";
++import { closeSync, existsSync, openSync, readFileSync, writeSync } from "fs";
+ import { basename, join } from "path";
+ import { APP_NAME, getExportTemplateDir } from "../../config.js";
+ import { getResolvedThemeColors, getThemeExportColors } from "../../modes/interactive/theme/theme.js";
+@@ -86,7 +86,7 @@ function generateThemeVars(themeName) {
+ /**
+  * Core HTML generation logic shared by both export functions.
+  */
+-function generateHtml(sessionData, themeName) {
++function* generateHtml(sessionData, themeName) {
+     const templateDir = getExportTemplateDir();
+     const template = readFileSync(join(templateDir, "template.html"), "utf-8");
+     const templateCss = readFileSync(join(templateDir, "template.css"), "utf-8");
+@@ -101,23 +101,61 @@ function generateHtml(sessionData, themeName) {
+     const bodyBg = themeExport.pageBg ?? derivedExportColors.pageBg;
+     const containerBg = themeExport.cardBg ?? derivedExportColors.cardBg;
+     const infoBg = themeExport.infoBg ?? derivedExportColors.infoBg;
+-    // Base64 encode session data to avoid escaping issues
+-    const sessionDataBase64 = Buffer.from(JSON.stringify(sessionData)).toString("base64");
+-    // Every value is passed through a function: a replacement string expands "$$" and "$&", which the
+-    // viewer script ("$${totalCost...}") and highlight.js contain, so they would be inserted changed.
+     // Build the CSS with theme variables injected
+     const css = templateCss
+         .replace("{{THEME_VARS}}", () => themeVars)
+         .replace("{{BODY_BG}}", () => bodyBg)
+         .replace("{{CONTAINER_BG}}", () => containerBg)
+         .replace("{{INFO_BG}}", () => infoBg);
+-    return template
++    const formatted = template
+         .replace("{{CSS}}", () => css)
+         .replace("{{JS}}", () => templateJs)
+-        .replace("{{SESSION_DATA}}", () => sessionDataBase64)
+         .replace("{{MARKED_JS}}", () => markedJs)
+         .replace("{{MARKED_CJK_FRIENDLY_JS}}", () => markedCjkFriendlyJs)
+         .replace("{{HIGHLIGHT_JS}}", () => hljsJs);
++    const marker = '{{SESSION_DATA}}';
++    const boundary = formatted.indexOf(marker);
++    if (boundary < 0) throw new Error('Export template has no session-data boundary');
++    yield formatted.slice(0, boundary);
++    // Encode the exact JSON wire shape incrementally, including UTF8/base64
++    // boundaries. No complete history JSON string or base64 copy is allocated.
++    let carry = Buffer.alloc(0);
++    for (const piece of sessionJson(sessionData)) {
++        const data = Buffer.concat([carry, Buffer.from(piece)]);
++        const end = data.length - data.length % 3;
++        if (end) yield data.subarray(0, end).toString('base64');
++        carry = data.subarray(end);
++    }
++    if (carry.length) yield carry.toString('base64');
++    yield formatted.slice(boundary + marker.length);
++}
++
++function* sessionJson({entries, ...fields}) {
++    const prefix = JSON.stringify(fields);
++    yield prefix.slice(0, -1) + ',"entries":[';
++    let first = true;
++    for (const entry of entries) {
++        if (!first) yield ',';
++        yield JSON.stringify(entry);
++        first = false;
++    }
++    yield ']}';
++}
++
++function writeHtml(outputPath, chunks, sessionFile) {
++    if (resolvePath(outputPath) === resolvePath(sessionFile)) throw new Error('Export cannot overwrite session history');
++    const fd = openSync(outputPath, 'w', 0o600);
++    try {
++        for (const chunk of chunks) {
++            const data = Buffer.from(chunk);
++            let offset = 0;
++            while (offset < data.length) {
++                const count = writeSync(fd, data, offset, data.length - offset);
++                if (!count) throw new Error('Incomplete HTML export write');
++                offset += count;
++            }
++        }
++    } finally { closeSync(fd); }
+ }
+ /** Tools rendered directly by the HTML template (not pre-rendered via TUI→ANSI→HTML pipeline) */
+ const TEMPLATE_RENDERED_TOOLS = new Set(["bash", "read", "write", "edit", "ls"]);
+@@ -173,11 +211,11 @@ export async function exportSessionToHtml(sm, state, options) {
+     if (!existsSync(sessionFile)) {
+         throw new Error("Nothing to export yet - start a conversation first");
+     }
+-    const entries = sm.getEntries();
++    const entries = sm.entryStore.entries();
+     // Pre-render custom tools if a tool renderer is provided
+     let renderedTools;
+     if (opts.toolRenderer) {
+-        renderedTools = preRenderCustomTools(entries, opts.toolRenderer);
++        renderedTools = preRenderCustomTools(sm.entryStore.entries(), opts.toolRenderer);
+         // Only include if we actually rendered something
+         if (Object.keys(renderedTools).length === 0) {
+             renderedTools = undefined;
+@@ -197,7 +235,7 @@ export async function exportSessionToHtml(sm, state, options) {
+         const sessionBasename = basename(sessionFile, ".jsonl");
+         outputPath = `${APP_NAME}-session-${sessionBasename}.html`;
+     }
+-    writeFileSync(outputPath, html, "utf8");
++    writeHtml(outputPath, html, sessionFile);
+     return outputPath;
+ }
+ /**
+@@ -211,9 +249,10 @@ export async function exportFromFile(inputPath, options) {
+         throw new Error(`File not found: ${resolvedInputPath}`);
+     }
+     const sm = SessionManager.open(resolvedInputPath);
++    try {
+     const sessionData = {
+         header: sm.getHeader(),
+-        entries: sm.getEntries(),
++        entries: sm.entryStore.entries(),
+         leafId: sm.getLeafId(),
+         systemPrompt: undefined,
+         tools: undefined,
+@@ -224,7 +263,8 @@ export async function exportFromFile(inputPath, options) {
+         const inputBasename = basename(resolvedInputPath, ".jsonl");
+         outputPath = `${APP_NAME}-session-${inputBasename}.html`;
+     }
+-    writeFileSync(outputPath, html, "utf8");
++    writeHtml(outputPath, html, resolvedInputPath);
+     return outputPath;
++    } finally { sm.entryStore.close(); }
+ }
+ //# sourceMappingURL=index.js.map
+\ No newline at end of file
+--- a/dist/core/extensions/types.d.ts
++++ b/dist/core/extensions/types.d.ts
+@@ -123,7 +123,7 @@ export interface ExtensionUIContext {
+      *
+      * The factory receives a FooterDataProvider for data not otherwise accessible:
+      * git branch and extension statuses from setStatus(). Context usage is on
+-     * ctx.getContextUsage(), token stats on ctx.sessionManager.getEntries(), model info on ctx.model.
++     * ctx.getContextUsage(), token stats on ctx.sessionManager.entryStore.entries(), model info on ctx.model.
+      */
+     setFooter(factory: ((tui: TUI, theme: Theme, footerData: ReadonlyFooterDataProvider) => Component & {
+         dispose?(): void;
+--- a/dist/core/output-guard.js
++++ b/dist/core/output-guard.js
+@@ -68,7 +68,12 @@ export function writeRawStdout(text) {
+     if (text.length === 0) {
+         return;
+     }
+-    rawStdoutWriteTail = rawStdoutWriteTail.then(() => writeRawStdoutChunk(text));
++    writeRawStdoutRecord([text]);
++}
++export function writeRawStdoutRecord(pieces) {
++    rawStdoutWriteTail = rawStdoutWriteTail.then(async () => {
++        for (const piece of pieces) await writeRawStdoutChunk(piece);
++    });
+     void rawStdoutWriteTail.catch(() => {
+         process.exit(1);
+     });
+--- a/dist/core/sdk.js
++++ b/dist/core/sdk.js
+@@ -17,7 +17,7 @@ import { getDefaultSessionDir, SessionManager } from "./session-manager.js";
+ import { applyToolModifiers, DEFAULT_TOOL_NAMES, getToolListError, isToolModifier, SettingsManager, } from "./settings-manager.js";
+ import { time } from "./timings.js";
+ import { createBashTool, createCodingTools, createEditTool, createFindTool, createGrepTool, createLsTool, createPowerShellTool, createReadOnlyTools, createReadTool, createWriteTool, withFileMutationQueue, } from "./tools/index.js";
+-import { getBranchSelection } from "./virtual-models.js";
++import { getStoredBranchSelection } from "./virtual-models.js";
+ // Preserve the pre-0.81 fallback for extensions that construct Agent instances
+ // or invoke low-level agent loops without supplying streamFn. Agent core remains
+ // provider-agnostic and does not import pi-ai/compat itself.
+@@ -81,14 +81,18 @@ export async function createAgentSession(options = {}) {
+         time("resourceLoader.reload");
+     }
+     // Check if session has existing data to restore
+-    const existingSession = sessionManager.buildSessionContext();
+-    const hasExistingSession = existingSession.messages.length > 0;
+-    const hasThinkingEntry = sessionManager.getBranch().some((entry) => entry.type === "thinking_level_change");
++    const hasExistingSession = sessionManager.entryStore.lastId !== null;
++    const existingSession = !options.model || options.thinkingLevel === undefined
++        ? sessionManager.entryStore.contextSettings(sessionManager.getLeafId(), {
++            model: options.model ? {provider: options.model.provider, modelId: options.model.id} : null,
++            thinkingLevel: options.thinkingLevel ?? null,
++        })
++        : undefined;
+     let model = options.model;
+     let modelFallbackMessage;
+     // Assistant messages name the physical model that answered, so a virtual selection is only in
+     // model_change entries.
+-    const sessionModel = getBranchSelection(sessionManager.getBranch(), (provider, modelId) => modelRuntime.getModel(provider, modelId));
++    const sessionModel = getStoredBranchSelection(sessionManager.entryStore, sessionManager.getLeafId(), (provider, modelId) => modelRuntime.getModel(provider, modelId));
+     // If session has data, try to restore model from it
+     if (!model && hasExistingSession && sessionModel) {
+         const restoredModel = modelRuntime.getModel(sessionModel.provider, sessionModel.modelId);
+@@ -121,9 +125,8 @@ export async function createAgentSession(options = {}) {
+     let thinkingLevel = options.thinkingLevel;
+     // If session has data, restore thinking level from it
+     if (thinkingLevel === undefined && hasExistingSession) {
+-        thinkingLevel = hasThinkingEntry
+-            ? existingSession.thinkingLevel
+-            : (settingsManager.getDefaultThinkingLevel() ?? DEFAULT_THINKING_LEVEL);
++        thinkingLevel = existingSession.thinkingLevel
++            ?? (settingsManager.getDefaultThinkingLevel() ?? DEFAULT_THINKING_LEVEL);
+     }
+     // Fall back to per-model override, then global default
+     if (thinkingLevel === undefined && model) {
+@@ -255,7 +258,7 @@ export async function createAgentSession(options = {}) {
+             model,
+             thinkingLevel,
+             tools: [],
+-            messages: existingSession.messages,
++            messages: sessionManager.buildSessionProjection().messages,
+         },
+         convertToLlm: convertToLlmWithBlockImages,
+         streamFn: async (model, context, options) => {
+@@ -290,7 +293,7 @@ export async function createAgentSession(options = {}) {
+     markRuntimeStreamFunction(agent.streamFunction, modelRuntime);
+     // Restore missing settings metadata for older sessions.
+     if (hasExistingSession) {
+-        if (!hasThinkingEntry) {
++        if (existingSession?.thinkingLevel === null) {
+             sessionManager.appendThinkingLevelChange(thinkingLevel);
+         }
+     }
+--- a/dist/core/session-export.js
++++ b/dist/core/session-export.js
+@@ -1,9 +1,9 @@
+-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
++import { closeSync, existsSync, mkdirSync, openSync, writeFileSync } from "node:fs";
+ import { dirname } from "node:path";
+ import { resolvePath } from "../utils/paths.js";
+ import { CURRENT_SESSION_VERSION } from "./session-manager.js";
+ /** Serialize the current branch and optional export-only entries as JSONL. */
+-export function serializeSessionBranch(sessionManager, createTrailingEntries) {
++function* sessionBranchLines(sessionManager, createTrailingEntries) {
+     const timestamp = new Date().toISOString();
+     const header = {
+         type: "session",
+@@ -12,22 +12,28 @@ export function serializeSessionBranch(sessionManager, createTrailingEntries) {
+         timestamp,
+         cwd: sessionManager.getCwd(),
+     };
+-    const entries = [header];
++    yield JSON.stringify(header) + "\n";
+     let parentId = null;
+-    for (const entry of sessionManager.getBranch()) {
+-        entries.push({ ...entry, parentId });
++    for (const entry of sessionManager.entryStore.branch(sessionManager.getLeafId())) {
++        yield JSON.stringify({ ...entry, parentId }) + "\n";
+         parentId = entry.id;
+     }
+-    entries.push(...(createTrailingEntries?.(parentId, timestamp) ?? []));
+-    return `${entries.map((entry) => JSON.stringify(entry)).join("\n")}\n`;
++    for (const entry of createTrailingEntries?.(parentId, timestamp) ?? []) yield JSON.stringify(entry) + "\n";
++}
++export function serializeSessionBranch(sessionManager, createTrailingEntries) {
++    return Array.from(sessionBranchLines(sessionManager, createTrailingEntries)).join("");
+ }
+ /** Write the current session branch and optional export-only entries as JSONL. */
+ export function exportSessionToJsonl(sessionManager, outputPath, createTrailingEntries) {
+     const filePath = resolvePath(outputPath ?? `session-${new Date().toISOString().replace(/[:.]/g, "-")}.jsonl`, process.cwd());
+     const dir = dirname(filePath);
+     if (!existsSync(dir))
+-        mkdirSync(dir, { recursive: true });
+-    writeFileSync(filePath, serializeSessionBranch(sessionManager, createTrailingEntries));
++        mkdirSync(dir, { recursive: true, mode: 0o700 });
++    if (filePath === sessionManager.getSessionFile()) throw new Error("Export cannot overwrite session history");
++    const fd = openSync(filePath, "w", 0o600);
++    try {
++        for (const line of sessionBranchLines(sessionManager, createTrailingEntries)) writeFileSync(fd, line);
++    } finally { closeSync(fd); }
+     return filePath;
+ }
+ //# sourceMappingURL=session-export.js.map
+\ No newline at end of file
+--- a/dist/core/virtual-models.d.ts
++++ b/dist/core/virtual-models.d.ts
+@@ -114,4 +114,6 @@ export declare function createVirtualModel(definition: Omit<VirtualModelDefiniti
+  * which a catalog refresh can add after registration. Availability follows the provider's auth.
+  */
+ export declare function withVirtualModels(providerId: string, provider: Provider | undefined, virtualModels: readonly Model<Api>[]): Provider;
+-//# sourceMappingURL=virtual-models.d.ts.map
+\ No newline at end of file
++//# sourceMappingURL=virtual-models.d.ts.map
++export declare function getStoredBranchSelection(store: import("./session-entry-store.js").EntryStore, leafId: string | null, getModel: (provider: string, modelId: string) => import("@earendil-works/pi-ai").Model<import("@earendil-works/pi-ai").Api> | undefined): {provider: string; modelId: string} | undefined;
++export declare function getStoredVirtualModelState(store: import("./session-entry-store.js").EntryStore, leafId: string | null, provider: string, modelId: string): unknown;
+--- a/dist/core/virtual-models.js
++++ b/dist/core/virtual-models.js
+@@ -26,26 +26,41 @@ export function findLatestResponse(messages) {
+  *
+  * Only the last `model_change` can hold, so this looks up at most one model in the catalog.
+  */
++function* reversedEntries(branch) {
++    for (let i = branch.length - 1; i >= 0; i--) yield branch[i];
++}
+ export function getBranchSelection(branch, getModel) {
+-    for (let i = branch.length - 1; i >= 0; i--) {
+-        const entry = branch[i];
+-        if (entry.type === "model_change") {
+-            return { provider: entry.provider, modelId: entry.modelId };
+-        }
+-        if (entry.type === "message" && entry.message.role === "assistant" && !isVirtualModel(entry.message)) {
+-            const response = { provider: entry.message.provider, modelId: entry.message.model };
+-            const change = findLastModelChange(branch, i);
+-            const model = change && getModel(change.provider, change.modelId);
+-            return change && model && isVirtualModel(model) ? change : response;
++    return selectBranchModel(reversedEntries(branch), getModel);
++}
++function selectBranchModel(entries, getModel) {
++    const iterator = entries[Symbol.iterator]();
++    for (const entry of iterator) {
++        if (entry.type === "model_change") return {provider: entry.provider, modelId: entry.modelId};
++        if (entry.type !== "message" || entry.message.role !== "assistant" || isVirtualModel(entry.message)) continue;
++        const response = {provider: entry.message.provider, modelId: entry.message.model};
++        for (const change of iterator) {
++            if (change.type !== "model_change") continue;
++            const selection = {provider: change.provider, modelId: change.modelId};
++            const model = getModel(change.provider, change.modelId);
++            return model && isVirtualModel(model) ? selection : response;
+         }
++        return response;
+     }
+     return undefined;
+ }
+-function findLastModelChange(branch, before) {
+-    for (let i = before - 1; i >= 0; i--) {
+-        const entry = branch[i];
+-        if (entry.type === "model_change")
+-            return { provider: entry.provider, modelId: entry.modelId };
++export function getStoredBranchSelection(store, leafId, getModel) {
++    function* candidates() {
++        for (const meta of store.ancestors(leafId)) {
++            if (meta.type === "model_change" || meta.role === "assistant") yield store.get(meta.id);
++        }
++    }
++    return selectBranchModel(candidates(), getModel);
++}
++export function getStoredVirtualModelState(store, leafId, provider, modelId) {
++    for (const meta of store.ancestors(leafId)) {
++        if (meta.type !== "custom") continue;
++        const entry = store.get(meta.id);
++        if (entry.customType === VIRTUAL_MODEL_STATE_ENTRY && entry.data?.provider === provider && entry.data.modelId === modelId) return entry.data.state;
+     }
+     return undefined;
+ }
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -18,7 +18,7 @@ export { DefaultPackageManager } from "./core/package-manager.ts";
+ export type { ResourceCollision, ResourceDiagnostic, ResourceLoader } from "./core/resource-loader.ts";
+ export { DefaultResourceLoader, loadProjectContextFiles } from "./core/resource-loader.ts";
+ export { AgentSessionRuntime, type AgentSessionRuntimeDiagnostic, type AgentSessionServices, type CreateAgentSessionFromServicesOptions, type CreateAgentSessionOptions, type CreateAgentSessionResult, type CreateAgentSessionRuntimeFactory, type CreateAgentSessionRuntimeResult, type CreateAgentSessionServicesOptions, createAgentSession, createAgentSessionFromServices, createAgentSessionRuntime, createAgentSessionServices, createBashTool, createCodingTools, createEditTool, createFindTool, createGrepTool, createLsTool, createPowerShellTool, createReadOnlyTools, createReadTool, createWriteTool, type PromptTemplate, } from "./core/sdk.ts";
+-export { type BranchSummaryEntry, buildContextEntries, buildSessionContext, buildSessionProjection, type CompactionEntry, type ContextEditableContent, type ContextEditEntry, CURRENT_SESSION_VERSION, type CustomEntry, type CustomMessageEntry, type FileEntry, getLatestCompactionEntry, type ModelChangeEntry, migrateSessionEntries, type NewSessionOptions, type ProjectedSessionEntry, parseSessionEntries, type SessionContext, type SessionEntry, type SessionEntryBase, type SessionHeader, type SessionInfo, type SessionInfoEntry, SessionManager, type SessionMessageEntry, type SessionProjection, type SessionTreeNode, sessionEntryToContextMessages, type ThinkingLevelChangeEntry, } from "./core/session-manager.ts";
++export { type BranchSummaryEntry, buildContextEntries, buildSessionContext, buildSessionProjection, type CompactionEntry, type ContextEditableContent, type ContextEditEntry, CURRENT_SESSION_VERSION, type CustomEntry, type CustomMessageEntry, type FileEntry, getLatestCompactionEntry, type ModelChangeEntry, type NewSessionOptions, type ProjectedSessionEntry, type SessionContext, type SessionEntry, type SessionEntryBase, type SessionHeader, type SessionInfo, type SessionInfoEntry, SessionManager, type SessionMessageEntry, type SessionProjection, type SessionTreeNode, sessionEntryToContextMessages, type ThinkingLevelChangeEntry, } from "./core/session-manager.ts";
+ export { type CacheWarmingMode, type CompactionModelOverride, type CompactionSettings, type DefaultProjectTrust, type FullscreenExitOutput, type ImageSettings, type PackageSource, type QuietStartup, type RetrySettings, SettingsManager, type SettingsManagerCreateOptions, type TuiMode, } from "./core/settings-manager.ts";
+ export { formatSkillsForPrompt, type LoadSkillsFromDirOptions, type LoadSkillsResult, loadSkills, loadSkillsFromDir, type Skill, type SkillFrontmatter, } from "./core/skills.ts";
+ export { createSyntheticSourceInfo } from "./core/source-info.ts";
+@@ -42,4 +42,5 @@ export { convertToPng } from "./utils/image-convert.ts";
+ export { formatDimensionNote, type ResizedImage, resizeImage } from "./utils/image-resize.ts";
+ export { detectSupportedImageMimeTypeFromFile } from "./utils/mime.ts";
+ export { getPowerShellConfig, getShellConfig, SHELL_COMMAND_ENV_VAR, type ShellConfig } from "./utils/shell.ts";
+-//# sourceMappingURL=index.d.ts.map
+\ No newline at end of file
++//# sourceMappingURL=index.d.ts.map
++export { EntryStore, DiskEntryStore, MemoryEntryStore, EntryBranchRange } from "./core/session-entry-store.js";
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -20,7 +20,7 @@ export { AgentSessionRuntime,
+ createAgentSession, createAgentSessionFromServices, createAgentSessionRuntime, createAgentSessionServices, createBashTool, 
+ // Tool factories (for custom cwd)
+ createCodingTools, createEditTool, createFindTool, createGrepTool, createLsTool, createPowerShellTool, createReadOnlyTools, createReadTool, createWriteTool, } from "./core/sdk.js";
+-export { buildContextEntries, buildSessionContext, buildSessionProjection, CURRENT_SESSION_VERSION, getLatestCompactionEntry, migrateSessionEntries, parseSessionEntries, SessionManager, sessionEntryToContextMessages, } from "./core/session-manager.js";
++export { buildContextEntries, buildSessionContext, buildSessionProjection, CURRENT_SESSION_VERSION, getLatestCompactionEntry, SessionManager, sessionEntryToContextMessages, } from "./core/session-manager.js";
+ export { SettingsManager, } from "./core/settings-manager.js";
+ // Skills
+ export { formatSkillsForPrompt, loadSkills, loadSkillsFromDir, } from "./core/skills.js";
+@@ -51,4 +51,5 @@ export { formatDimensionNote, resizeImage } from "./utils/image-resize.js";
+ export { detectSupportedImageMimeTypeFromFile } from "./utils/mime.js";
+ // Shell utilities
+ export { getPowerShellConfig, getShellConfig, SHELL_COMMAND_ENV_VAR } from "./utils/shell.js";
+-//# sourceMappingURL=index.js.map
+\ No newline at end of file
++//# sourceMappingURL=index.js.map
++export { EntryStore, DiskEntryStore, MemoryEntryStore, EntryBranchRange } from "./core/session-entry-store.js";
 --- a/dist/main.js
 +++ b/dist/main.js
-@@ -637,7 +637,7 @@
-         const scopedModels = modelPatterns && modelPatterns.length > 0
-             ? await resolveModelScope(modelPatterns, modelRuntime, { signal: AbortSignal.timeout(15_000) })
-             : [];
+@@ -743,7 +743,7 @@ export async function main(cliArgs, options) {
+         // Returned as diagnostics instead of printed: this factory runs again on /new, /resume and /fork,
+         // while the interactive TUI draws on the terminal (#11264).
+         diagnostics.push(...modelScopeDiagnostics);
 -        const { options: sessionOptions, cliThinkingFromModel, diagnostics: sessionOptionDiagnostics, } = buildSessionOptions(parsed, scopedModels, sessionManager.buildSessionContext().messages.length > 0, modelRuntime, settingsManager);
 +        const { options: sessionOptions, cliThinkingFromModel, diagnostics: sessionOptionDiagnostics, } = buildSessionOptions(parsed, scopedModels, sessionManager.entryStore.lastId !== null, modelRuntime, settingsManager);
          diagnostics.push(...sessionOptionDiagnostics);
@@ -2168,22 +2335,71 @@
              if (!sessionOptions.model) {
 --- a/dist/modes/interactive/components/footer.js
 +++ b/dist/modes/interactive/components/footer.js
-@@ -77,7 +77,7 @@
+@@ -76,11 +76,11 @@ export class FooterComponent {
+     /**
+      * Usage totals and context usage scan the whole session, and the footer renders on every frame.
+      * Entries are append-only and every append moves the leaf, so the results only change with the
+-     * session, leaf, entry count, or the model whose context window applies.
++     * session, leaf, appended entry, or the model whose context window applies.
+      */
+     getSessionStats() {
+         const sessionManager = this.session.sessionManager;
+-        const entryCount = sessionManager.getEntryCount();
++        const lastId = sessionManager.entryStore.lastId;
+         const sessionId = sessionManager.getSessionId();
+         const leafId = sessionManager.getLeafId();
+         const limitsModel = this.session.routedModel?.model ?? this.session.model;
+@@ -89,14 +89,18 @@ export class FooterComponent {
+             cached.session === this.session &&
+             cached.sessionId === sessionId &&
+             cached.leafId === leafId &&
+-            cached.entryCount === entryCount &&
++            cached.lastId === lastId &&
+             cached.limitsModel === limitsModel) {
+             return cached;
+         }
          // Calculate cumulative usage from ALL session entries (not just post-compaction messages)
-         const usageTotals = createUsageTotals();
-         let latestCacheHitRate;
--        for (const entry of this.session.sessionManager.getEntries()) {
-+        for (const entry of this.session.sessionManager.entryStore.entries()) {
-             if (entry.type === "message" && entry.message.role === "assistant") {
-                 addUsageToTotals(usageTotals, entry.message.usage);
-                 const latestPromptTokens = entry.message.usage.input + entry.message.usage.cacheRead + entry.message.usage.cacheWrite;
+-        const usageTotals = createUsageTotals();
+-        let latestCacheHitRate;
+-        for (const entry of sessionManager.getEntries()) {
++        const sameStore = cached && cached.session === this.session && cached.sessionId === sessionId && cached.store === sessionManager.entryStore;
++        const usageTotals = sameStore ? {...cached.usageTotals} : createUsageTotals();
++        let latestCacheHitRate = sameStore ? cached.latestCacheHitRate : undefined;
++        for (const meta of sessionManager.entryStore.chronologicalMetadata(sameStore ? cached.lastId : null)) {
++            if (sameStore && meta.id === cached.lastId) continue;
++            if (meta.type !== "usage" && meta.type !== "compaction" && meta.type !== "branch_summary" && meta.role !== "assistant" && meta.role !== "toolResult") continue;
++            const entry = sessionManager.entryStore.get(meta.id);
+             if (entry.type === "usage") {
+                 addUsageToTotals(usageTotals, entry.usage);
+             }
+@@ -120,7 +124,8 @@ export class FooterComponent {
+             session: this.session,
+             sessionId,
+             leafId,
+-            entryCount,
++            lastId,
++            store: sessionManager.entryStore,
+             limitsModel,
+             usageTotals,
+             latestCacheHitRate,
 --- a/dist/modes/interactive/interactive-mode.js
 +++ b/dist/modes/interactive/interactive-mode.js
-@@ -2770,12 +2770,12 @@
+@@ -2982,7 +2982,7 @@ export class InteractiveMode {
+                     if (entries[0]?.id !== event.entry.id)
+                         break;
+                     this.chatContainer.clear();
+-                    const branch = this.sessionManager.getBranch();
++                    const branch = Array.from(this.sessionManager.entryStore.contextBranch(this.sessionManager.getLeafId()));
+                     const compactionIndex = branch.findIndex((entry) => entry.id === event.entry.id);
+                     const entriesAfterCompaction = new Set(branch.slice(compactionIndex + 1).map((entry) => entry.id));
+                     const retainedEntries = entries.slice(1);
+@@ -3192,13 +3192,13 @@ export class InteractiveMode {
+                     }
                  }
                  else if (event.result) {
-                     const entries = this.sessionManager.buildContextEntries();
+-                    const entries = this.sessionManager.buildContextEntries();
 -                    if (entries[0]?.type !== "compaction") {
++                    const entries = this.sessionManager.entryStore.contextEntries(this.sessionManager.getLeafId());
 +                    if (entries.next().value?.type !== "compaction") {
                          throw new Error("Completed compaction is missing from the session context");
                      }
@@ -2194,10 +2410,10 @@
                      this.addMessageToChat(createCompactionSummaryMessage(event.result.summary, event.result.tokensBefore, new Date().toISOString()));
                      if (event.result.usage) {
                          this.addCompactionCostNotice({
-@@ -2994,13 +2994,13 @@
-         // Cache-miss notices are not persisted; re-derive them from the full entry
-         // list and re-inject them after the assistant messages that paid for them.
-         const cacheMisses = this.settingsManager.getShowCacheMissNotices()
+@@ -3426,13 +3426,13 @@ export class InteractiveMode {
+         // Cache misses are not persisted, unlike successful cache-warming usage.
+         // Re-derive them and inject them after the assistant messages that paid for them.
+         const cacheMisses = this.settingsManager.getNotices().cacheMisses
 -            ? collectCacheMisses(this.sessionManager.getEntries(), this.session.modelRuntime)
 +            ? collectCacheMisses(this.sessionManager.entryStore.entries(), this.session.modelRuntime)
              : new Map();
@@ -2210,34 +2426,49 @@
              if (isCustomSessionEntry(item)) {
                  this.addCustomEntryToChat(item);
                  continue;
-@@ -3043,7 +3043,7 @@
+@@ -3483,7 +3483,7 @@ export class InteractiveMode {
+                     }
                  }
                  if (message.stopReason !== "aborted" && message.stopReason !== "error") {
-                     this.maybeShowAssistantDiagnostics(message);
 -                    const miss = cacheMisses.get(message);
 +                    const miss = cacheMisses.get(entryId);
                      if (miss)
                          this.addCacheMissNotice(miss);
                  }
-@@ -3074,12 +3074,11 @@
-      */
-     renderSessionEntries(entries, options = {}) {
+@@ -3523,17 +3523,19 @@ export class InteractiveMode {
+             this.renderer.resetTextSelection();
+         const messageMeta = new Map();
          const items = entries.flatMap((entry) => {
--            if (entry.type === "custom") {
--                return [entry];
--            }
--            const messages = sessionEntryToContextMessages(entry);
 +            const item = (value) => ({entryId: entry.id, item: value});
-+            if (entry.type === "custom") return [item(entry)];
-+            const messages = sessionEntryToContextMessages(entry).map(item);
+             if (entry.type === "custom" || (entry.type === "usage" && entry.kind === "cache_warm")) {
+-                return [entry];
++                return [item(entry)];
+             }
+             const messages = sessionEntryToContextMessages(entry);
+             for (const msg of messages) {
+                 messageMeta.set(msg, { id: entry.id, timestamp: entry.timestamp });
+             }
++            const items = messages.map(item);
              if ((entry.type === "compaction" || entry.type === "branch_summary") && entry.usage && messages.length > 0) {
 -                return [...messages, { type: "compaction_cost", kind: entry.type, usage: entry.usage }];
-+                messages.push(item({ type: "compaction_cost", kind: entry.type, usage: entry.usage }));
++                items.push(item({ type: "compaction_cost", kind: entry.type, usage: entry.usage }));
              }
-             return messages;
+-            return messages;
++            return items;
          });
-@@ -3134,7 +3133,7 @@
-         if (!this.settingsManager.getShowCacheMissNotices())
+         this.renderSessionItems(items, messageMeta, options);
+     }
+@@ -3576,7 +3578,7 @@ export class InteractiveMode {
+         // Providers report a withheld block again on every later request that replays it, so only
+         // a count above the previous response's means new losses. message_end reaches the UI before
+         // the current message is persisted, so the branch's last assistant message is the previous response.
+-        const branch = this.sessionManager.getBranch();
++        const branch = Array.from(this.sessionManager.entryStore.contextBranch(this.sessionManager.getLeafId()));
+         for (let i = branch.length - 1; i >= 0; i--) {
+             const entry = branch[i];
+             if (entry.type === "message" && entry.message.role === "assistant") {
+@@ -3601,7 +3603,7 @@ export class InteractiveMode {
+         if (!this.settingsManager.getNotices().cacheMisses)
              return;
          // Entries don't contain `message` yet: message_end fires before persistence.
 -        const miss = detectCacheMiss(this.sessionManager.getEntries(), message, this.session.modelRuntime);
@@ -2245,7 +2476,15 @@
          if (miss)
              this.addCacheMissNotice(miss);
      }
-@@ -3162,8 +3161,8 @@
+@@ -3621,15 +3623,15 @@ export class InteractiveMode {
+         this.chatContainer.addChild(new ThemedText(() => theme.fg("warning", `${label}: ${reBilled}`), 1, 0));
+     }
+     renderInitialMessages() {
+-        const entries = this.sessionManager.buildContextEntries();
++        const entries = this.sessionManager.entryStore.contextEntries(this.sessionManager.getLeafId());
+         this.renderSessionEntries(entries, {
+             updateFooter: true,
+             populateHistory: true,
          });
          this.renderProjectTrustWarningIfNeeded();
          // Show compaction info if session was compacted
@@ -2256,21 +2495,21 @@
          if (compactionCount > 0) {
              const times = compactionCount === 1 ? "1 time" : `${compactionCount} times`;
              this.showStatus(`Session compacted ${times}`);
-@@ -5194,12 +5193,12 @@
+@@ -5862,12 +5864,12 @@ export class InteractiveMode {
      handleSessionCommand() {
          const stats = this.session.getSessionStats();
          const sessionName = this.sessionManager.getSessionName();
 -        const entries = this.sessionManager.getEntries();
-+        const entries = this.sessionManager.entryStore.contextEntries();
++        const entries = this.sessionManager.entryStore.entries();
          const cacheWaste = computeCacheWaste(entries, this.session.modelRuntime);
          // Cost/token totals per provider/model actually used (e.g. OpenRouter `auto`
          // resolves to a concrete responseModel). Usage without model attribution is
          // grouped separately so the breakdown reconciles with the session total.
 -        const usageBreakdown = getUsageCostBreakdown(entries);
-+        const usageBreakdown = getUsageCostBreakdown(this.sessionManager.entryStore.contextEntries());
-         let info = `${theme.bold("Session Info")}\n\n`;
-         if (sessionName) {
-             info += `${theme.fg("dim", "Name:")} ${sessionName}\n`;
++        const usageBreakdown = getUsageCostBreakdown(this.sessionManager.entryStore.entries());
+         // Snapshot the stats; the text is built on demand so it follows theme changes.
+         const cacheWarmingStatus = this.session.cacheWarmingStatus;
+         const cacheWarmingMode = this.settingsManager.getCacheWarmingMode();
 --- a/dist/modes/rpc/rpc-mode.js
 +++ b/dist/modes/rpc/rpc-mode.js
 @@ -11,7 +11,7 @@
@@ -2280,9 +2519,9 @@
 -import { flushRawStdout, takeOverStdout, waitForRawStdoutBackpressure, writeRawStdout, } from "../../core/output-guard.js";
 +import { flushRawStdout, takeOverStdout, waitForRawStdoutBackpressure, writeRawStdout, writeRawStdoutRecord, } from "../../core/output-guard.js";
  import { killTrackedDetachedChildren } from "../../utils/shell.js";
+ import { writeDiagnosticsToStderr } from "../diagnostics-stderr.js";
  import { theme } from "../interactive/theme/theme.js";
- import { toJsonEvent } from "../json-event.js";
-@@ -28,6 +28,18 @@
+@@ -29,6 +29,18 @@ export async function runRpcMode(runtimeHost) {
      const output = (obj) => {
          writeRawStdout(serializeJsonLine(obj));
      };
@@ -2301,59 +2540,17 @@
      const success = (id, command, data) => {
          if (data === undefined) {
              return { id, type: "response", command, success: true };
-@@ -340,9 +352,6 @@
-             case "new_session": {
-                 const options = command.parentSession ? { parentSession: command.parentSession } : undefined;
-                 const result = await runtimeHost.newSession(options);
--                if (!result.cancelled) {
--                    await rebindSession();
--                }
-                 return success(id, "new_session", result);
-             }
+@@ -486,8 +498,7 @@ export async function runRpcMode(runtimeHost) {
+             // Session
              // =================================================================
-@@ -369,7 +378,6 @@
-                     followUpMode: session.followUpMode,
-                     sessionFile: session.sessionFile,
-                     sessionId: session.sessionId,
--                    sessionName: session.sessionName,
-                     autoCompactionEnabled: session.autoCompactionEnabled,
-                     messageCount: session.messages.length,
-                     pendingMessageCount: session.pendingMessageCount,
-@@ -472,5 +480,4 @@
              case "get_session_stats": {
 -                const stats = session.getSessionStats();
 -                return success(id, "get_session_stats", stats);
-+                return success(id, "get_session_stats", { contextUsage: session.getContextUsage() });
++                return success(id, "get_session_stats", session.getSessionStats());
              }
              case "export_html": {
-@@ -480,16 +488,10 @@
-             }
-             case "switch_session": {
-                 const result = await runtimeHost.switchSession(command.sessionPath);
--                if (!result.cancelled) {
--                    await rebindSession();
--                }
-                 return success(id, "switch_session", result);
-             }
-             case "fork": {
-                 const result = await runtimeHost.fork(command.entryId);
--                if (!result.cancelled) {
--                    await rebindSession();
--                }
-                 return success(id, "fork", { text: result.selectedText, cancelled: result.cancelled });
-             }
-             case "clone": {
-@@ -498,9 +500,6 @@
-                     return error(id, "clone", "Cannot clone session: no current entry selected");
-                 }
-                 const result = await runtimeHost.fork(leafId, { position: "at" });
--                if (!result.cancelled) {
--                    await rebindSession();
--                }
-                 return success(id, "clone", { cancelled: result.cancelled });
-             }
-             case "get_fork_messages": {
-@@ -509,15 +508,15 @@
+                 const path = await session.exportToHtml(command.outputPath);
+@@ -515,15 +526,15 @@ export async function runRpcMode(runtimeHost) {
              }
              case "get_entries": {
                  const sessionManager = session.sessionManager;
@@ -2367,14 +2564,14 @@
                          return error(id, "get_entries", `Entry not found: ${command.since}`);
                      }
 -                    entries = entries.slice(sinceIndex + 1);
-+                    entries = entries.filter((entry) => sessionManager.entryStore.metadata(entry.id).sequence > since.sequence);
++                    entries = sessionManager.entryStore.chronologicalMetadata(since.id).filter(meta => meta.sequence > since.sequence).map(meta => sessionManager.entryStore.get(meta.id));
                  }
 -                return success(id, "get_entries", { entries, leafId: sessionManager.getLeafId() });
 +                return outputArray(id, "get_entries", "entries", entries, {leafId:sessionManager.getLeafId()});
              }
              case "get_tree": {
                  const sessionManager = session.sessionManager;
-@@ -539,7 +538,7 @@
+@@ -545,7 +556,7 @@ export async function runRpcMode(runtimeHost) {
              // Messages
              // =================================================================
              case "get_messages": {
@@ -2383,47 +2580,13 @@
              }
              // =================================================================
              // Commands (available for invocation via prompt)
---- a/dist/core/agent-session.js
-+++ b/dist/core/agent-session.js
-@@ -261,4 +252,3 @@
-         const digest = createHash("sha256").update(`pi-input-request-v1\n${JSON.stringify(request)}`).digest("hex");
--        const previous = this.sessionManager.entryStore.trackedInputMetadata(inputId)?.inputDigest
--            ?? this._nativeInputClaims.get(inputId);
-+        const previous = this._nativeInputClaims.get(inputId);
-         if (previous !== undefined) {
-@@ -271,3 +261,3 @@
-     _releaseUnqueuedNativeInput(inputId) {
--        if (!inputId || this.sessionManager.getTrackedInput(inputId) ||
-+        if (!inputId || !this._nativeInputClaims.has(inputId) ||
-             this._awaitingNativeInputIds.has(inputId) ||
-@@ -1566,4 +1556,3 @@
-         for (const inputId of removedIds) {
--            if (!this.sessionManager.getTrackedInput(inputId))
--                this._nativeInputClaims.delete(inputId);
-+            this._nativeInputClaims.delete(inputId);
-         }
 --- a/dist/modes/rpc/rpc-types.d.ts
 +++ b/dist/modes/rpc/rpc-types.d.ts
-@@ -175,7 +175,6 @@
-     sessionFile?: string;
+@@ -159,6 +159,7 @@ export interface RpcSessionState {
      sessionId: string;
      nativeInputProofCapability?: "pi-native-input-v1-live-only" | null;
--    sessionName?: string;
+     sessionName?: string;
++    nativeInputProofCapability?: "pi-native-input-v1-live-only" | null;
      autoCompactionEnabled: boolean;
      messageCount: number;
      pendingMessageCount: number;
-@@ -321,3 +320,3 @@
-     success: true;
--    data: SessionStats;
-+    data: Pick<SessionStats, "contextUsage">;
- } | {
---- a/dist/modes/rpc/rpc-client.d.ts
-+++ b/dist/modes/rpc/rpc-client.d.ts
-@@ -170,1 +170,1 @@
--    getSessionStats(): Promise<SessionStats>;
-+    getSessionStats(): Promise<Pick<SessionStats, "contextUsage">>;
---- a/dist/modes/interactive/interactive-mode.js
-+++ b/dist/modes/interactive/interactive-mode.js
-@@ -5203,1 +5203,1 @@
--        let info = `${theme.bold("Session Info")}\n\n`;
-+        let info = `${theme.bold("Session Info — Current Context")}\n\n`;
