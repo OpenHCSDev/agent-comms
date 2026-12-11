@@ -1,5 +1,5 @@
 8189b66abc4f9f431dbb70941dcba690d76d040de1fbfff212886be35a53639d  dist/cli.js
-3bed6fc678cf98551a01df6ac8b94563b696dcae63561d1515cdfa2ded7a3cef  dist/core/agent-session.js
+8ccd80b98bf63e217bde7e2f03200733fd816e776cc37cde61f11b72d2ddd5c7  dist/core/agent-session.js
 b5fbec7bd0c64d512dbbd1dcc91966319109d1982cead7c73cbea4a778895b8a  dist/core/compaction/compaction.js
 8658e92d8f6461091c20532f68bae63dc98fffe72b04f250f2fa4fc019e76f33  dist/core/compaction/compaction.d.ts
 77f31b7a485359b98c59a4ac01c572f4eecd0caa113ff05d610a78c28086cf51  dist/core/session-manager.js
@@ -56,5 +56,5 @@ a1319847f638fa64e92f6a9025d77bf489845a232f4b8261b5bd69935676f465  dist/core/skil
 b9a3d00641140b03881853a7b1732cb8f93fafc3ea854f4df10d755d75d6660c  dist/core/system-prompt.d.ts
 de90d6f610eb46519942d6919d14aa3bf6cfa96e93bee2ca1b011da03b9c8387  dist/core/system-prompt.js
 # agent-comms-native-stock-v1 @earendil-works/pi-coding-agent@1.9.1
-# agent-comms-native-tree-v1 c57bb33bdaae34e88ecf7ece57fd49b026cd01e8c990b1c51abce7baa3934829
-# agent-comms-native-inputs-v1 576b3d93da58b3891bb0e9410cd712e0fa6f4296dcca054d34fe94d67bdd6926
+# agent-comms-native-tree-v1 b67f3ac6d529c69e21433926d5ba6ca6a8615d7476015d44c6953ce3d81d6565
+# agent-comms-native-inputs-v1 93a5125b56ea37296a31ca73806fbf91aa5be8789b0d75ac2adb143aa021886a
