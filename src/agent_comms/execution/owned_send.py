@@ -129,7 +129,6 @@ class OwnedSend(CodingToolOwner, InputStartListener, SendBoundary):
         OrdinaryContextCheck(
             source=source, owner=current, goal=current.goal, wait=wait, comms=self.comms
         ).require_valid()
-        source.require_goal_permit(self.goal_permit, self.goal_store)
 
     def _refusal(self, refusal: ReservationViolationError) -> SendOutcome:
         return AuthorityChangedSend(refusal)
