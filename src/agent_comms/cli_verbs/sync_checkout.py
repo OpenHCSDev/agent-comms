@@ -1,26 +1,35 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from pathlib import Path
+import json
+from dataclasses import dataclass, field
 from typing import Annotated
 
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.cli_support.home_checkout import HomeCheckoutCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
-from agent_comms.nominal.field_codec import GitCommitText, PathText
+from agent_comms.nominal.field_codec import Argument
+from agent_comms.projects.checkout_publication import (
+    CheckoutSync,
+    CheckoutSyncReceipt,
+    FastForwardCheckoutSync,
+)
 
 
 @dataclass(frozen=True)
 class SyncedCheckoutResult(CliResult):
-    checkout: Annotated[Path, PathText]
-    head: Annotated[str, GitCommitText]
+    receipt: CheckoutSyncReceipt
 
 
 @dataclass(frozen=True, kw_only=True)
 class SyncCheckoutCliCommand(HomeCheckoutCliCommand, declared_name="sync-checkout"):
-    help = "Fast-forward the explicit publication checkout to origin's default branch"
+    help = "Fast-forward the explicit publication checkout with a declared update plan"
+
+    update: Annotated[CheckoutSync, Argument(options={
+        "help": "JSON checkout update returned by plan-checkout-sync",
+        "type": json.loads,
+    })] = field(default_factory=FastForwardCheckoutSync)
 
     def apply(self, ctx: CliBus) -> SyncedCheckoutResult:
         _, checkout = self.home(ctx)
         ctx.registry.storage_rule.require_floor()
-        return SyncedCheckoutResult(checkout.path, checkout.sync())
+        return SyncedCheckoutResult(checkout.sync(self.update))
