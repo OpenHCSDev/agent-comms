@@ -30,6 +30,7 @@ from agent_comms.nominal.field_codec import (
     boundary_decoder,
     compile_decoder,
 )
+from agent_comms.registry.model_access import ModelPickAccess
 from agent_comms.registry.thread_text import AbsentText, RequiredTextChoice, TextChoice
 
 
@@ -492,7 +493,7 @@ class ThreadModelChoices(AnnotationChoices):
 ThreadModelField = Annotated[ThreadModel, ThreadModelChoices()]
 
 
-class CatalogSelection(ABC):
+class CatalogSelection(ModelPickAccess, ABC):
     """The settings and project supplied by the selection's actual owner."""
 
     __slots__ = ()

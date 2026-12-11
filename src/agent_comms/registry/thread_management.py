@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import re
 from abc import abstractmethod
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass, field, fields, replace
 from functools import partial
@@ -102,6 +102,10 @@ class RunningSelection(CatalogSelection):
     """What a thread runs: its stored choice, otherwise the model its runtime reports."""
     thread: Thread
     model: ThreadModel = field()
+    connection: ThreadConnection
+
+    def available_model_picks[Pick](self, picks: Iterable[Pick]) -> tuple[Pick, ...]:
+        return self.thread.available_model_picks(picks)
 
     @property
     def thinking_level(self) -> type[ThinkingChoice]:
@@ -660,10 +664,13 @@ class ThreadManagement(ThreadArchiver):
         )
 
     def running_selection(self, name: str) -> RunningSelection:
-        thread = self.registry.require(name)
+        snapshot = self.registry.snapshot()
+        thread = snapshot.require(name)
+        info = self.agents.agent_info_of(thread.name)
         return RunningSelection(
-            thread,
-            thread.catalog_model(self.agents.agent_info_of(thread.name).model),
+            thread, thread.catalog_model(info.model),
+            thread.connection(snapshot.status(name), info, NativeThreadDefaults.model,
+                              snapshot.owner_identity(name)),
         )
 
     def resolve_thread_model(
@@ -674,10 +681,7 @@ class ThreadManagement(ThreadArchiver):
 
     def connection(self, name: str) -> ThreadConnection:
         """What runs the thread now and how: the one current-model fact every frontend reads."""
-        snapshot = self.registry.snapshot()
-        thread = snapshot.require(name)
-        return thread.connection(
-            snapshot.status(name), self.agents.agent_info_of(name), NativeThreadDefaults.model)
+        return self.running_selection(name).connection
 
     def attach_session(
         self, original: Thread, source_path: str, *, process: ProcessState,
