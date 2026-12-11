@@ -13,7 +13,7 @@ from agent_comms.nominal.field_codec import Argument, FieldCodec, Normalize, Pat
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_environment import RepositoryEnvironment
-from agent_comms.projects.test_environment import DeclaredTestEnvironment
+from agent_comms.projects.test_environment import DeclaredTestEnvironment, TestEnvironmentDependencies
 from agent_comms.transport.tool_caller import ThreadCaller
 
 
@@ -23,7 +23,9 @@ class SyncedTestEnvironmentResult(CliResult):
 
 
 @dataclass(frozen=True, kw_only=True)
-class SyncTestEnvironmentCliCommand(CliCommand, declared_name=RepositoryEnvironment.sync_verb):
+class SyncTestEnvironmentCliCommand(
+    TestEnvironmentDependencies, CliCommand, declared_name=RepositoryEnvironment.sync_verb,
+):
     help = "Sync a shared test prefix from committed requirements or a locked pyproject.toml"
     caller: Annotated[ThreadCaller, Normalize(FieldCodec.encode),
                       Argument(flags=("--from",), options={"type": ThreadCaller})]
@@ -41,6 +43,7 @@ class SyncTestEnvironmentCliCommand(CliCommand, declared_name=RepositoryEnvironm
             raise ValueError(f"{checkout.path} is not a worktree of {self.project_thread}'s repository")
         ctx.registry.storage_rule.require_floor()
         with InstallCommands() as commands:
-            record = DeclaredTestEnvironment.selected(checkout, self.requirements).sync(
-                commands, RuntimeHome.uv_path(Path.home()), LaunchRuntime.running().interpreter)
+            record = DeclaredTestEnvironment.selected(
+                checkout, self.requirements, dependencies=self,
+            ).sync(commands, RuntimeHome.uv_path(Path.home()), LaunchRuntime.running().interpreter)
         return SyncedTestEnvironmentResult(record)
