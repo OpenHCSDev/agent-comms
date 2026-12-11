@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -22,7 +21,7 @@ from agent_comms.cli_verbs.cli_inbox import (
     CliInboxCliCommand,
     ThreadExecutionResult,
 )
-from agent_comms.cli_verbs.cli_result import CliResult, TargetEditResult
+from agent_comms.cli_verbs.cli_result import TargetEditResult
 from agent_comms.cli_verbs.delete_view import DeleteViewCliCommand
 from agent_comms.cli_verbs.fork import ForkCliCommand
 from agent_comms.cli_verbs.history import HistoryCliCommand
@@ -1371,19 +1370,3 @@ class ServedCommsArchiveTool(
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ThreadArchivedResult:
         return ArchiveCliCommand(name=self.name).apply(comms)
-
-
-@dataclass(frozen=True)
-class ToolReplyResult(CliResult):
-    """The tool protocol's own reply, the one every adapter receives, written unwrapped."""
-
-    reply: dict[str, JsonValue]
-
-    def to_wire(self) -> dict[str, JsonValue]:
-        return self.reply
-
-
-def invoke_tool(
-    comms: Comms, name: str, arguments: Mapping[str, object], *, caller: ToolCaller
-) -> dict[str, JsonValue]:
-    return ServedRequest.member_named(name).invoke(comms, arguments, caller=caller)
