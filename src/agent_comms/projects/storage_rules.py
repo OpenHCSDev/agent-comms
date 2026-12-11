@@ -171,15 +171,16 @@ class CheckoutAllocation(DeclaredFamily, affix="CheckoutAllocation"):
 
 @dataclass(frozen=True)
 class HomeCheckoutAllocation(CheckoutAllocation):
-    """The thread's own declared worktree: a launch source, or the work it was made for.
+    """The thread's own declared project: a launch source, or the work it was made for.
 
     A linked worktree (its `.git` is a file) is a checkout created for this thread, so
     writing in it needs no goal and no held order: the worktree declaration already says
-    whose work it is. The shared main checkout (its `.git` is a directory) is the live
-    installation and no one thread's work, so it stays a read/launch source except while
-    its holder keeps an open problem for the repository it hosts — the deliberate act the
-    source-write refusal names. A cleared goal therefore cannot lock a teammate out of its
-    own checkout.
+    whose work it is. A non-Git project has the same declared owner and is editable without
+    inventing a repository identity. The shared main checkout (its `.git` is a directory)
+    is the live installation and no one thread's work, so it stays a read/launch source
+    except while its holder keeps an open problem for the repository it hosts — the
+    deliberate act the source-write refusal names. A cleared goal therefore cannot lock a
+    teammate out of its own checkout or plain project.
     """
 
     @classmethod
@@ -194,8 +195,10 @@ class HomeCheckoutAllocation(CheckoutAllocation):
 
     def edit_boundary(self, rule: StorageRule, owner: Thread, path: Path,
                       store: TodoStore, reads: RepositoryReads) -> frozenset[Path]:
-        """The declared linked worktree is editable. A shared main checkout opens only
-        while its holder keeps an open problem for the repository it hosts."""
+        """The declared plain project or linked worktree is editable. A shared main
+        checkout opens only while its holder keeps an open problem for its repository."""
+        if not Checkout.git_roots(path):
+            return frozenset({path})
         if (path / '.git').is_file():
             return frozenset({path})
         try:

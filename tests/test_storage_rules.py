@@ -378,9 +378,9 @@ def test_equal_repository_spellings_allocate_one_owned_checkout(
 
 
 @pytest.mark.parametrize('enclosing_source', (False, True))
-def test_a_thread_registered_above_its_scratch_may_write_its_scratch_and_only_that(
+def test_a_thread_registered_above_its_scratch_may_write_its_allocations(
         checkout_comms: Comms, enclosing_source: bool):
-    """An enclosing project or Git tree cannot take the registry's scratch allocation."""
+    """A plain project is editable; a Git main remains source; scratch stays specific."""
     comms = checkout_comms
     rule = comms.registry.storage_rule
     above = rule.scratch_base.parent
@@ -390,8 +390,13 @@ def test_a_thread_registered_above_its_scratch_may_write_its_scratch_and_only_th
     projection = StorageProjection(rule, thread, comms)
     scratch = rule.roots_of(thread).scratch
     projection.require_write(scratch / 'compaction-deal.audit.json')
-    with pytest.raises(StorageDenied, match='not allocated editable work'):
+    if enclosing_source:
+        with pytest.raises(StorageDenied, match='not allocated editable work'):
+            projection.require_write(above / 'notes.txt')
+    else:
         projection.require_write(above / 'notes.txt')
+        projection.check(shell_storage_effects(
+            f"mv {above / 'study.md'} {above / 'notes' / 'study.md'}", above))
     with pytest.raises(StorageDenied, match='foreign scratch'):
         projection.require_write(rule.scratch_base / 'worker' / 'notes.txt')
     with pytest.raises(StorageDenied, match='artifacts'):

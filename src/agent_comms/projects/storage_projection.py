@@ -51,17 +51,23 @@ class StorageProjection(StorageAdmission):
                 root.is_relative_to(scratch) for root in sources):
             return
         store = self.comms.goals.todos
+        within_project_path = path.is_relative_to(owner.project_path)
+        within_scratch_path = path.is_relative_to(scratch)
+        allocation_roots = sources or (
+            (owner.project_path,) if within_project_path and not within_scratch_path else ()
+        )
         allowed = frozenset(
             boundary
-            for root in sources
+            for root in allocation_roots
             for allocation in CheckoutAllocation.for_path(self.rule, owner, root)
             for boundary in allocation.edit_boundary(self.rule, owner, root, store, self.reads)
         )
         # A checkout this conversation moved away from stays editable: leaving a
         # project does not strip the thread's ownership of the work it did there.
-        # The current project is unchanged: being home still grants no edit.
+        # A Git main project is unchanged: being home still grants no edit. A plain
+        # project is owned by its project declaration and was handled above.
         allowed = allowed.union(project.resolved() for project in owner.earlier_projects)
-        in_project = resolved.is_relative_to(owner.project_path.resolve())
+        in_project = within_project_path or resolved.is_relative_to(owner.project_path.resolve())
         if (sources or path.is_relative_to(self.rule.checkout_base) or in_project) and not any(
             resolved.is_relative_to(root) for root in allowed
         ):
