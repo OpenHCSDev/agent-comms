@@ -48,7 +48,11 @@ from agent_comms.storage.locked_store import (
 )
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
 from agent_comms.task_attachments.owner_notices import BackgroundRunNotice
-from agent_comms.transport.branch_files import BackgroundRunFile, ToldBackgroundRunFile
+from agent_comms.transport.branch_files import (
+    BackgroundRunFile,
+    BackgroundRunLogFile,
+    ToldBackgroundRunFile,
+)
 from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.tool_result import ToolResult
 
@@ -584,7 +588,7 @@ class BackgroundRunStore:
 
     @property
     def log_directory(self) -> Path:
-        return self.root / "logs"
+        return BackgroundRunLogFile.watch_directory(self.root)
 
     def record(self, run_id: str) -> BackgroundRunRecord:
         return BackgroundRunRecord.for_run(self.root, run_id)

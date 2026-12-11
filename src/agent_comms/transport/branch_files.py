@@ -31,6 +31,14 @@ class ToldBackgroundRunFile(PatternFile, RuntimeFile):
     filename: ClassVar[str] = "background_runs/told/{run_id}.json"
 
 
+class BackgroundRunLogFile(PatternFile, RuntimeFile):
+    """Output from a detached run, rewritten while maintenance is open."""
+
+    __slots__ = ()
+
+    filename: ClassVar[str] = "logs/{run_id}.log"
+
+
 class AskedQuestionFile(PatternFile, RuntimeFile):
     """Open and settled question records under one bus root."""
 
