@@ -474,6 +474,6 @@ class HistoricalRuntimeBuild(RuntimeBuild):
                 "caller_root": str(client),
             }],
         }]}))
-        self.commands.run(source.python.parent / "nominal-refactor-advisor",
+        self.commands.run(source.python, "-I", "-m", "nominal_refactor_advisor.cli",
                           client, "--codemod-plan", plan,
                           "--codemod-apply", "--json")
