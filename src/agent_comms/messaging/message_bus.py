@@ -5,11 +5,15 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from agent_comms.messaging.live_bus import LivePublishedBus
-from agent_comms.messaging.historical_views import HistoricalBusReader, SenderFilteredHistory
+from agent_comms.messaging.historical_views import (
+    HistoricalBusReader,
+    HumanTaskDisplayScope,
+    SenderFilteredHistory,
+)
 from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.publisher import Publisher
-from agent_comms.messaging.read_basis import ChannelDisplayScope, SenderDisplayScope
+from agent_comms.messaging.read_basis import ChannelDisplayScope
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.threads import Thread
@@ -29,7 +33,7 @@ class MessageBus[Writes: Publisher](LivePublishedBus[Writes], HistoricalBusReade
         *,
         limit: int = 5,
     ) -> tuple[Message, ...]:
-        """Return the owner's last ``limit`` verbatim bus messages targeting this thread
+        """Return the owner's last ``limit`` human task messages targeting this thread
         or any of its subscribed channels, oldest first."""
         if limit <= 0:
             return ()
@@ -37,7 +41,7 @@ class MessageBus[Writes: Publisher](LivePublishedBus[Writes], HistoricalBusReade
             *snapshot.names_for(thread.name),
             *(f"#{tag}" for tag in thread.tags),
         })
-        scope = SenderDisplayScope(
+        scope = HumanTaskDisplayScope(
             ChannelDisplayScope(thread.name, targets),
             SenderFilteredHistory.human_senders(snapshot),
         )
