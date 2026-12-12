@@ -213,6 +213,7 @@ class RelationshipEntry(DeclaredFamily, affix="Entry"):
     detail: str = ""
     sources: tuple[str, ...] = ()
     goal_contacts: tuple[GoalDerivedContact, ...] = ()
+    sort_timestamp: float = field(default=0, kw_only=True)
     available: ClassVar[bool] = True
 
     @property
@@ -353,10 +354,12 @@ class SortableRelationshipGroup(RelationshipGroup):
     def build(cls, context: RelationshipContext) -> SortableRelationshipGroup:
         order = cls.selected_order(context)
 
-        def key(item: RelationshipEntry) -> tuple[float, float, str]:
-            return item.sort_key(order, context.sent)
-
-        return cls({entry.identity: entry for entry in sorted(cls.supply(context), key=key)}, order)
+        keyed = ((entry.sort_key(order, context.sent), entry) for entry in cls.supply(context))
+        ordered = sorted(keyed, key=lambda item: item[0])
+        return cls({
+            entry.identity: replace(entry, sort_timestamp=-key[0])
+            for key, entry in ordered
+        }, order)
 
     def selectable(self) -> tuple[SortableRelationshipGroup, ...]:
         return (self,)

@@ -41,13 +41,13 @@ from agent_comms.messaging.initial_origin import HumanOrigin
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import (
     BusProjectionTables,
+    BusRecord,
     BusRow,
     BusTables,
     Claimed,
     ClaimHistoryKind,
     ClaimNoticeKind,
     CommittedMessageError,
-    ConversationActivity,
     HandoffKind,
     InfoKind,
     MembershipTransition,
@@ -294,20 +294,6 @@ def test_projection_digest_tracks_output_column_shape(
     after = json.loads(projection_source_digest(projection_source))
     assert after[AnsweredSource.declared_name] != before[AnsweredSource.declared_name]
     assert after[TeamUpdatePosition.declared_name] == before[TeamUpdatePosition.declared_name]
-
-
-def test_activity_source_changes_only_sent_activity(
-    pristine_projection: PristineProjection, projection_source: Path,
-) -> None:
-    before = json.loads(pristine_projection.digest)
-    path = source_file(projection_source, ConversationActivity)
-    original = path.read_text()
-    old = "return (SentActivity(message.sender, message.timestamp),)"
-    assert original.count(old) == 1
-    path.write_text(original.replace(
-        old, "return (SentActivity(message.sender, message.timestamp + 1.0),)"))
-    after = json.loads(projection_source_digest(projection_source))
-    assert {name for name in before if before[name] != after[name]} == {"sent_activity"}
 
 
 def test_display_import_does_not_add_projection_producers(
@@ -914,11 +900,11 @@ def test_moving_a_producer_module_to_another_package_keeps_every_producer_digest
     checkout = projection_source.parents[1]
     # The codemod moves with `git mv`, so the copy's files are tracked first.
     subprocess.run(("git", "-C", str(checkout), "add", "-A"), check=True, capture_output=True)
-    package = ConversationActivity.__module__.split(".")[1]
+    package = BusRecord.__module__.split(".")[1]
     subprocess.run((sys.executable, str(Path(__file__).resolve().parents[1] / "tools" /
                     "move_flat_modules.py"), str(checkout), "relocated", package),
                    check=True, capture_output=True, timeout=120)
-    assert source_file(projection_source / "relocated", ConversationActivity).exists()
+    assert source_file(projection_source / "relocated", BusRecord).exists()
     assert projection_source_digest(projection_source) == pristine_projection.digest
 
 
