@@ -38,7 +38,7 @@ f4f6169a4cdf842d0efc3f8ec91062cb81a300d96363db6f73b99e890039f1a1  node_modules/@
 6dea3be0050e3188f7460b3ffeac8b9e5eadf361709957e206cdc7fc9890a138  node_modules/@earendil-works/pi-ai/dist/api/openai-codex-responses.js
 94716bc767c51899f2f5a9ff8afe20a718d8241278fdade07c683f39e1a75df5  node_modules/@earendil-works/pi-ai/dist/api/openai-responses.js
 149eb525aa67ad236922a4af9366c75fdbb14668eb9665c67fe5207a8d7f6c15  node_modules/@earendil-works/pi-ai/dist/api/pi-messages.js
-9d702e3a5fd9d51f7cc90903af289f10d627c79f16ab524e69fc39c951cb2513  node_modules/@earendil-works/pi-ai/dist/api/simple-options.js
+c88f56f494f900a90bb0058a5f1ee0d0adf148c40c28e486e13b2c4d0f05dfeb  node_modules/@earendil-works/pi-ai/dist/api/simple-options.js
 b5b606011ab0dce2a5db309dd812c9b8ddd0bbcbc9416de699fb9cd087cc84d6  node_modules/@earendil-works/pi-ai/dist/utils/estimate.js
 9ae22bd392e6ccd96faaf91d1c725e7b71d87754ff513cfd188eea69c9203fe7  dist/core/turn-context.js
 1e94e20d2a60da6bf3509af2fdb2c6f42dd74660db618887eb4e519888008303  dist/core/turn-context.d.ts
@@ -56,5 +56,5 @@ a1319847f638fa64e92f6a9025d77bf489845a232f4b8261b5bd69935676f465  dist/core/skil
 b9a3d00641140b03881853a7b1732cb8f93fafc3ea854f4df10d755d75d6660c  dist/core/system-prompt.d.ts
 de90d6f610eb46519942d6919d14aa3bf6cfa96e93bee2ca1b011da03b9c8387  dist/core/system-prompt.js
 # agent-comms-native-stock-v1 @earendil-works/pi-coding-agent@1.10.0
-# agent-comms-native-tree-v1 b7bea2058621b913ec77b745bb3ba402a0375c7201350922d98bd87fe337a1f6
-# agent-comms-native-inputs-v1 b140dd1eba6489d210ea2520bdd127dc108a67402f84e9fa8c13e5e16ac58fe2
+# agent-comms-native-tree-v1 50abc3fd198a4dc20fb5a4ab8d2246f21132b00a86f9858969bb2abd7e9731c1
+# agent-comms-native-inputs-v1 2766bc73a7ebc8ea57af096dba09ca82fa132d0cb79a5343ae3989e480ac45eb
