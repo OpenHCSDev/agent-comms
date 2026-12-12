@@ -59,6 +59,10 @@ from agent_comms.transport.tool_denial import SelectedToolDenied
 NativeObserver = Callable[[pi.PiEvent | AgentEvent | ObservedAttestation], Awaitable[None]]
 
 
+class SettledWithoutSnapshotError(Exception):
+    """The answer settled, but the child supplied no reusable-state proof."""
+
+
 class NoObserver:
     async def __call__(self, event: pi.PiEvent | AgentEvent | ObservedAttestation) -> None:
         pass
@@ -329,7 +333,10 @@ class TrackedTurnSession(TurnSession, FollowingTurnSource[OwnedSend]):
                             await self.attest()
                             await self.send_prompt()
                             while not self.finished:
-                                event = await self.next_event()
+                                try:
+                                    event = await self.next_event()
+                                except SettledWithoutSnapshotError:
+                                    break
                                 async for update in self.consume_native_event(event):
                                     await self.observe_event(update)
                                 if not self.finished:
@@ -372,6 +379,8 @@ class TrackedTurnSession(TurnSession, FollowingTurnSource[OwnedSend]):
         except TurnWaitExpired as expired:
             async for update in expired.wait.expire(self):
                 await self.observe_event(update)
+            if self.finished and self.output.clean:
+                raise SettledWithoutSnapshotError() from None
             raise NativePiUnavailable(self.output.declared_failure.text) from expired
         except MalformedRecord as error:
             raise NativePiUnavailable(
@@ -516,7 +525,7 @@ class TrackedTurnSession(TurnSession, FollowingTurnSource[OwnedSend]):
             self.tool_socket.assert_complete()
             # An empty model completion does not make a proved, settled child unavailable.
             # Per-input tool sockets still determine whether that child can be reused.
-            self.retainable = self.tool_socket.retainable
+            self.retainable = self.tool_socket.retainable and self.stats.complete
             response = self.terminal.require_response(self.output.text_parts)
             return NativeTurnResult(
                 response.strip(),
