@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from agent_comms.execution import agent_events as events
 from agent_comms.execution.pending_requests import PendingRequest
-from agent_comms.execution.pi_commands import GetSessionStats, GetState
+from agent_comms.execution.pi_commands import GetState
 from agent_comms.execution.turn_failure import BackendFailed
 from agent_comms.execution.turn_phase import ModelWaitPhase, TurnPhase
 
@@ -51,10 +51,7 @@ class StatsRequest(SessionStatsCallbacks):
         # Forwarding has stopped. No get_state query may overtake an input still
         # in async prompt preflight; join its original RPC acknowledgement first.
         await session.native.reader.pending.before_settlement()
-        pending = (
-            session.native.send(GetState()),
-            session.native.send(GetSessionStats()),
-        )
+        pending = session.native.send(GetState())
         await session.native.drain()
         return ReadingStats(pending)
 
@@ -105,7 +102,7 @@ class RequestingStats(RequestedStats):
 
 @dataclass(frozen=True)
 class ReadingStats(RequestedStats):
-    pending: tuple[PendingRequest[GetState], PendingRequest[GetSessionStats]]
+    pending: PendingRequest[GetState]
 
     def wait_for[Wait](self, watchdog: StatsWatchdogRead[Wait], active: Wait) -> Wait:
         # Only the metadata replies use the short snapshot wait. A prompt still
@@ -114,16 +111,15 @@ class ReadingStats(RequestedStats):
 
     @property
     def complete(self) -> bool:
-        return all(entry.future.done() and not entry.future.cancelled()
-                   and entry.future.result().success.proves_idle(entry.future.result())
-                   for entry in self.pending)
+        reply = self.pending.future
+        return (reply.done() and not reply.cancelled()
+                and reply.result().success.proves_idle(reply.result()))
 
     async def settle(self, session: WatchdogSessionRead[StatsProgressRead[TurnPhase], StatsRequest]) -> AsyncIterator[events.AgentEvent]:
-        if not all(entry.future.done() for entry in self.pending):
+        if not self.pending.future.done():
             return
-        snapshots = tuple(entry.future.result().require_data()
-                          for entry in self.pending)
-        if any(snapshot.session_busy for snapshot in snapshots):
+        snapshot = self.pending.future.result().require_data().require_state()
+        if snapshot.session_busy:
             # Already-written inputs can start another native run. The next
             # agent_settled observation owns its snapshot; do not poll the model.
             session.stats = StatsRequest()
