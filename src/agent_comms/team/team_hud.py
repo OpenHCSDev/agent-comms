@@ -86,6 +86,13 @@ class TeamBoardCut:
     huds: tuple[TeamHud, ...] = ()
     changed: frozenset[ThreadIncarnation] = frozenset()
 
+    def selected(self, selection: TeamBoardSelection) -> TeamBoardCut:
+        """Keep one selection's frames and changed identities together."""
+        return TeamBoardCut(
+            tuple(hud for hud in self.huds if selection.includes(hud.teammate)),
+            frozenset(owner for owner in self.changed if selection.includes(owner)),
+        )
+
 
 @dataclass(frozen=True)
 class TeamBoardPublication:

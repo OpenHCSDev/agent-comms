@@ -62,6 +62,7 @@ from agent_comms.messaging.response_policy import (
     ResponseEligibility,
     ResponsePolicy,
 )
+from agent_comms.messaging.surface_provider import SurfaceReferences
 from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment
 from agent_comms.messaging.task_fact_base import ExactTaskFact, SingleSourceTaskFact
 from agent_comms.nominal.compact_text import CompactText
@@ -461,11 +462,20 @@ class BusCapability(TypedRow, ProjectionSource):
         return ()
 
     @classmethod
+    @cache
     def declared_fields(cls, owner: type[BusCapability]) -> tuple[Field, ...]:
+        """Plain mixins' fields belong to the capability that first adopts them."""
         own = get_annotations(owner)
+        supplied = {
+            item
+            for base in owner.__bases__
+            if issubclass(base, BusCapability)
+            for item in fields(base)
+        }
         header_fields = {item.name for item in fields(BusRow)}
         return tuple(item for item in fields(owner)
-                     if item.name in own and item.name not in header_fields)
+                     if (item.name in own or item not in supplied)
+                     and item.name not in header_fields)
 
     @classmethod
     @cache
@@ -1012,7 +1022,7 @@ class MessageInput(MessageClockSource, Addressed, ResponseMessageSource):
 
 @dataclass(frozen=True, slots=True)
 class Message(
-    CompactText, MessageInput, TurnOrigin['Message'], PublishedRecord['Message'],
+    SurfaceReferences, CompactText, MessageInput, TurnOrigin['Message'], PublishedRecord['Message'],
     ScopedMessage,
 ):
     """Declares one inter-thread message.

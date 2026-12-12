@@ -7,6 +7,7 @@ try:
 except ImportError:  # Python 3.12/3.13 consumers of the nominal runtime.
     import typing_extensions as annotationlib
 import argparse
+from base64 import b64decode, b64encode
 import hashlib
 import inspect
 import json
@@ -3730,6 +3731,27 @@ class _ExactScalarDecoder[T](_ScalarDecoder[T, type[T]], JsonScalar):
         if not self.accepts(value):
             raise TypeError(f"Expected {self.target}, received {type(value).__name__}")
         return value
+
+
+class _BytesDecoder(_ScalarDecoder[bytes, type[bytes]], JsonString):
+    """Binary fields cross JSON as strict RFC 4648 base64, without text decoding."""
+
+    __slots__ = ()
+    annotations = (bytes,)
+
+    @boundary_decoder
+    def decode(self, data: object) -> bytes:
+        text = FieldCodec.decode(str, data)
+        with MalformedRecord.refusing("Invalid base64 bytes"):
+            return b64decode(text, validate=True)
+
+    def encode(self, value: bytes) -> str:
+        if type(value) is not bytes:
+            raise TypeError(f"Expected bytes, received {type(value).__name__}")
+        return b64encode(value).decode("ascii")
+
+    def value_schema(self) -> dict[str, JsonValue]:
+        return {**super().value_schema(), "contentEncoding": "base64"}
 
 
 class _PathDecoder(PathText, _TextEditorDecoder[Path]):

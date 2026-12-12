@@ -12,7 +12,7 @@ import sys
 import traceback
 from abc import ABC, abstractmethod
 from collections import OrderedDict
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, ExitStack
 from dataclasses import dataclass, field, replace
@@ -149,7 +149,9 @@ class ObservationHost(ABC):
     def observe_again(self) -> None: ...
 
 
-class ObservationRequest(TaggedUnion, affix=""):
+class ObservationRequest(
+    TaggedUnion, affix="", discovery_package="agent_comms.ui_model.surface_observation",
+):
     """A UI request. A remote UI sends it over the connector, so each record carries its kind."""
 
 
@@ -697,7 +699,7 @@ class ServiceResult(
     DeclaredFirstMembers,
     TaggedUnion,
     affix="",
-    discovery_package="agent_comms.ui_model.team_board_observation",
+    discovery_package="agent_comms.ui_model.surface_observation",
 ):
     """What the service sends; each declares how the UI side receives it. A remote UI
     receives it over the connector, so each record carries its kind."""
@@ -724,7 +726,7 @@ class ServiceResult(
 
     @abstractmethod
     async def received(
-        self, process: ObservationProcess, observed: Callable[[Observed], None],
+        self, process: ObservationProcess, observed: Callable[[Observed], Awaitable[None]],
     ) -> None: ...
 
 
@@ -760,9 +762,9 @@ class Observed(TaggedRecordMember, ObservationStep, ServiceResult, declared_name
         host.send(self)
 
     async def received(
-        self, process: ObservationProcess, observed: Callable[[Observed], None],
+        self, process: ObservationProcess, observed: Callable[[Observed], Awaitable[None]],
     ) -> None:
-        observed(self)
+        await observed(self)
 
 
 @dataclass(frozen=True)
@@ -803,7 +805,7 @@ class ReadAnswered(ReadOutcome, declared_name=None):
         raise TypeError(f"No read answer is declared for {type(value).__qualname__}")
 
     async def received(
-        self, process: ObservationProcess, observed: Callable[[Observed], None],
+        self, process: ObservationProcess, observed: Callable[[Observed], Awaitable[None]],
     ) -> None:
         if (pending := process.reads.pop(self.request_id, None)) is not None and not pending.waiter.done():
             pending.waiter.set_result(self.value)
@@ -856,7 +858,7 @@ class CoreReadAnswered(ReadOutcome):
     wire: object
 
     async def received(
-        self, process: ObservationProcess, observed: Callable[[Observed], None],
+        self, process: ObservationProcess, observed: Callable[[Observed], Awaitable[None]],
     ) -> None:
         pending = process.reads.get(self.request_id)
         if pending is None or pending.waiter.done():
@@ -893,7 +895,7 @@ class ReadBusy(ReadOutcome):
         return "History loading"
 
     async def received(
-        self, process: ObservationProcess, observed: Callable[[Observed], None],
+        self, process: ObservationProcess, observed: Callable[[Observed], Awaitable[None]],
     ) -> None:
         # Keep the same waiter. The service owns waiting for the source and
         # answers this request when its next observation can acquire a read.
@@ -913,7 +915,7 @@ class ReadRefused(ReadOutcome):
     trace: str
 
     async def received(
-        self, process: ObservationProcess, observed: Callable[[Observed], None],
+        self, process: ObservationProcess, observed: Callable[[Observed], Awaitable[None]],
     ) -> None:
         if (pending := process.reads.pop(self.request_id, None)) is not None and not pending.waiter.done():
             self.error.add_note(f"Raised in the comms observation service:\n{self.trace}")
@@ -1027,10 +1029,10 @@ class SidebarObserved(ReplaceableSidebar):
         )
 
     async def received(
-        self, process: ObservationProcess, observed: Callable[[Observed], None],
+        self, process: ObservationProcess, observed: Callable[[Observed], Awaitable[None]],
     ) -> None:
         process.sidebar = self
-        observed(self)
+        await observed(self)
 
 
 @dataclass(frozen=True)
@@ -1045,10 +1047,10 @@ class SidebarRowsChanged(SidebarResult):
     order: tuple[str, ...]
 
     async def received(
-        self, process: ObservationProcess, observed: Callable[[Observed], None],
+        self, process: ObservationProcess, observed: Callable[[Observed], Awaitable[None]],
     ) -> None:
         process.sidebar = full = process.sidebar.rebuilt(self)
-        observed(full)
+        await observed(full)
 
 
 @dataclass(frozen=True)
@@ -1296,7 +1298,7 @@ class ObservationFailed(TaggedRecordMember, ServiceResult):
     error: str
 
     async def received(
-        self, process: ObservationProcess, observed: Callable[[Observed], None],
+        self, process: ObservationProcess, observed: Callable[[Observed], Awaitable[None]],
     ) -> None:
         await process.run_worker(partial(process.peer.await_end, 2))
         raise process.ended(ServiceReported(self.error))
@@ -1339,7 +1341,7 @@ class ObservationProcess(AbstractAsyncContextManager, MroDispatch):
         await self.close()
 
     def start_receiving(
-        self, observed: Callable[[Observed], None], failed: Callable[[Exception], None],
+        self, observed: Callable[[Observed], Awaitable[None]], failed: Callable[[Exception], None],
     ) -> None:
         """Start this process's reader on the delivery loop, once at attachment.
 
@@ -1375,7 +1377,7 @@ class ObservationProcess(AbstractAsyncContextManager, MroDispatch):
         receiving.cancel()
         await asyncio.gather(receiving, return_exceptions=True)
 
-    def observed(self, result: Observed) -> None:
+    async def observed(self, result: Observed) -> None:
         """Awaited-only consumers have no view updates to apply."""
 
     def failed(self, error: Exception) -> None:
@@ -1504,7 +1506,7 @@ class ObservationProcess(AbstractAsyncContextManager, MroDispatch):
         return pending.result()
 
     async def receive(
-        self, observed: Callable[[Observed], None], failed: Callable[[Exception], None],
+        self, observed: Callable[[Observed], Awaitable[None]], failed: Callable[[Exception], None],
     ) -> None:
         """Read and unpickle one complete packet off-loop; settle it on this loop.
 

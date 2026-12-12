@@ -16,6 +16,7 @@ from agent_comms.messaging.message_files import SendsFiles
 from agent_comms.messaging.message_reference import NamedMessageReference
 from agent_comms.messaging.messages import InfoKind, MessageKind, SendableMessageKind
 from agent_comms.messaging.published_message import MessagePublished
+from agent_comms.messaging.surface_provider import SurfaceReferences
 from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment
 from agent_comms.nominal.field_codec import WireChoices, WireName
 from agent_comms.projects.change_report import NoChangeReport, ReportEvidence
@@ -27,7 +28,7 @@ from agent_comms.transport.tool_request import PublishingTool, ThreadToolRequest
 from agent_comms_hooks import ToolRefusedError
 
 @dataclass(frozen=True, kw_only=True)
-class SendTool(SendsFiles, PublishingTool[ThreadCaller, MessagePublished]):
+class SendTool(SurfaceReferences, SendsFiles, PublishingTool[ThreadCaller, MessagePublished]):
     label = "Comms Send"
     description = (
         "Send a message to another thread or channel. Address specific threads with "
@@ -63,7 +64,7 @@ class SendTool(SendsFiles, PublishingTool[ThreadCaller, MessagePublished]):
             result = comms.messaging.send(
                 sender, target.name, body, self.type, report=self.report,
                 task=self.attachment(comms, target), origin=caller.origin(),
-                answers=self.answers, files=self.files)
+                answers=self.answers, files=self.files, surfaces=self.surfaces)
         except ToolRefusedError as error:
             # The caller hears the refusal now; the record waits for the wire lock on its own.
             threading.Thread(target=SendRefusal.record,
