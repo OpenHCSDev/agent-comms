@@ -9,9 +9,10 @@ from pathlib import Path
 from agent_comms.comms import Comms
 from agent_comms.registry.threads import Thread
 from agent_comms.registry.thread_catalog import ThreadCatalog
+from agent_comms.team.pi_rule_gate import PiRuleGate
 from agent_comms.transport.native_tool_mode import NativeToolMode
 from agent_comms.transport.native_tool_transport import (
-    ToolTransport,
+    GatedToolTransport,
     UnboundToolTransport,
 )
 from agent_comms.transport.native_tools import NativeToolDeclaration
@@ -42,13 +43,14 @@ class CodingChildMode(NativeToolMode):
 
 
 class ToollessMode(CodingChildMode):
-    """The prompt allows the model no tools; its endpoint still opens, and refuses."""
+    """No model tools; authenticated private context still belongs to the Core thread."""
 
     def allowed_tools(self) -> tuple[str, ...]:
         return ()
 
     async def open_transport(self, turn, ownership) -> UnboundToolTransport:
-        return await ToolTransport.open(turn, ownership)
+        return await GatedToolTransport.open(
+            turn, ownership, PiRuleGate.of(self.owner.comms, self.owner.thread))
 
     def or_else(self, factory: Callable[[], NativeToolMode]) -> NativeToolMode:
         return factory()
