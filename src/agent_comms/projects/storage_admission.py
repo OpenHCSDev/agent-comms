@@ -1,10 +1,19 @@
 """The operations a decoded storage effect may ask its admission context to perform."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from pathlib import Path
 
 from agent_comms.projects.remote_transport import RemoteWriteTarget
 from agent_comms.projects.repository_sources import RepositorySource
+
+
+class CheckoutDestination(ABC):
+    """Which checkout a storage effect requests, independent of its Git phase."""
+
+    @classmethod
+    @abstractmethod
+    def select(cls, reuse: Callable[[], Path], declared: Path, /) -> Path: ...
 
 
 class StorageAdmission(ABC):
@@ -35,7 +44,10 @@ class StorageAdmission(ABC):
     def require_floor(self) -> None: ...
 
     @abstractmethod
-    def require_checkout(self, path: Path, repository: RepositorySource) -> None: ...
+    def require_checkout(
+        self, path: Path, repository: RepositorySource,
+        destination: type[CheckoutDestination],
+    ) -> None: ...
 
     @abstractmethod
     def require_repository_donors(self, repository: RepositorySource) -> None: ...

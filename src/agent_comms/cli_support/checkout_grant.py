@@ -5,8 +5,9 @@ from __future__ import annotations
 import dataclasses
 from abc import abstractmethod
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 
@@ -21,10 +22,14 @@ from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_sources import RepositorySource
 from agent_comms.projects.shell_effects import (
+    AcquireFreshRepositoryStorageEffect,
     AcquireRepositoryStorageEffect,
+    CheckoutStorageEffect,
     CreateCheckoutStorageEffect,
+    CreateFreshCheckoutStorageEffect,
     RemoveCheckoutStorageEffect,
 )
+from agent_comms.projects.storage_admission import CheckoutDestination
 from agent_comms.projects.storage_projection import StorageProjection
 from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.threads import Thread
@@ -125,10 +130,16 @@ class PreparedCheckoutCliCommand(CliCommand, declared_name=None):
     @abstractmethod
     def declared_destination(self, rule: StorageRule, thread: Thread) -> Path: ...
 
-    def destination(self, ctx: CliBus, thread: Thread) -> Path:
+    def destination(
+        self, ctx: CliBus, thread: Thread,
+        policy: type[CheckoutDestination] = CheckoutStorageEffect,
+    ) -> Path:
         rule = ctx.registry.storage_rule
-        return rule.reused_checkout(thread, self.source(ctx, thread).github,
-                                    self.declared_destination(rule, thread), RepositoryReads())
+        declared = self.declared_destination(rule, thread)
+        return policy.select(
+            partial(rule.reused_checkout, thread, self.source(ctx, thread).github,
+                    declared, RepositoryReads()), declared,
+        )
 
     @abstractmethod
     def grant(self, ctx: CliBus, thread: Thread) -> CheckoutGrant: ...
@@ -145,18 +156,25 @@ class AddCheckoutOperation(CheckoutOperation):
     """Create from origin's declared default or repair the checkout's pinned submodules;
     the caller's order or goal grants the allocation."""
 
+    acquire_effect: ClassVar[type[AcquireRepositoryStorageEffect]] = AcquireRepositoryStorageEffect
+    create_effect: ClassVar[type[CreateCheckoutStorageEffect]] = CreateCheckoutStorageEffect
+
+    @classmethod
+    def prepare_existing(cls, destination: Path) -> None:
+        Checkout(destination).prepare()
+
     @classmethod
     def apply(cls, command: PreparedCheckoutCliCommand, ctx: CliBus, thread: Thread) -> CheckoutResult:
-        destination = command.destination(ctx, thread)
+        destination = command.destination(ctx, thread, cls.acquire_effect)
         grant = command.grant(ctx, thread)
         grant.revalidate(ctx)
         source = command.source(ctx, thread)
         rule = ctx.registry.storage_rule
         projection = StorageProjection(rule, thread, ctx)
-        AcquireRepositoryStorageEffect(destination, source).check(projection)
+        cls.acquire_effect(destination, source).check(projection)
         if destination.exists():
             source.qualify(destination, rule, thread)
-            Checkout(destination).prepare()
+            cls.prepare_existing(destination)
         else:
             repository = source.acquire(rule, thread)
             grant.revalidate(ctx)
@@ -165,11 +183,22 @@ class AddCheckoutOperation(CheckoutOperation):
                 Repo.git(repository.checkout, "fetch", "origin", branch)
             grant.revalidate(ctx)
             start = CheckoutStart.of(repository.checkout, f"work/{destination.name}", f"origin/{branch}")
-            CreateCheckoutStorageEffect(destination, source, start).check(projection)
+            cls.create_effect(destination, source, start).check(projection)
             Checkout.add(repository.checkout, destination, start)
         source.qualify(destination, rule, thread)
         grant.revalidate(ctx)
         return CheckoutResult(destination)
+
+
+class FreshCheckoutOperation(AddCheckoutOperation):
+    """Create a new held-work tree without preparing or replacing retained inputs."""
+
+    acquire_effect = AcquireFreshRepositoryStorageEffect
+    create_effect = CreateFreshCheckoutStorageEffect
+
+    @classmethod
+    def prepare_existing(cls, destination: Path) -> None:
+        raise ValueError(f"Fresh checkout preserves existing destination: {destination}")
 
 
 class AdoptCheckoutOperation(CheckoutOperation):

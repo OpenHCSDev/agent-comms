@@ -15,7 +15,7 @@ from agent_comms.installer.native_build_inputs import GitLaunch, GitOptions, Nam
 from agent_comms.projects.checkouts import CheckoutStart
 from agent_comms.projects.remote_transport import RemoteWriteTarget
 from agent_comms.projects.repository_sources import RepositorySource
-from agent_comms.projects.storage_admission import StorageAdmission
+from agent_comms.projects.storage_admission import CheckoutDestination, StorageAdmission
 from agent_comms.storage.storage_room import (
     AllocationRoomWork,
     BuildRoomWork,
@@ -184,15 +184,27 @@ class TestGateStorageEffect(AllocateStorageEffect):
 
 
 @dataclass(frozen=True)
-class CheckoutStorageEffect(AllocateStorageEffect):
+class CheckoutStorageEffect(AllocateStorageEffect, CheckoutDestination):
     """Shared checkout ownership and free-space admission."""
 
     path: Path
     repository: RepositorySource
 
+    @classmethod
+    def select(cls, reuse: Callable[[], Path], declared: Path, /) -> Path:
+        return reuse()
+
     def check(self, projection: StorageAdmission) -> None:
-        projection.require_checkout(self.path, self.repository)
+        projection.require_checkout(self.path, self.repository, type(self))
         super().check(projection)
+
+
+class FreshCheckoutStorageEffect(CheckoutStorageEffect):
+    """Explicit fresh work uses its declared allocation, not a retained source."""
+
+    @classmethod
+    def select(cls, reuse: Callable[[], Path], declared: Path, /) -> Path:
+        return declared
 
 
 class AcquiresRepositorySource(StorageEffect):
@@ -220,6 +232,18 @@ class ReadRepositoryStorageEffect(AcquiresRepositorySource):
 @dataclass(frozen=True)
 class CreateCheckoutStorageEffect(CheckoutStorageEffect):
     start: CheckoutStart
+
+
+class AcquireFreshRepositoryStorageEffect(
+    AcquireRepositoryStorageEffect, FreshCheckoutStorageEffect,
+):
+    """Fresh allocation retains the existing repository-donor checks."""
+
+
+class CreateFreshCheckoutStorageEffect(
+    CreateCheckoutStorageEffect, FreshCheckoutStorageEffect,
+):
+    """Fresh creation carries the same declared Git start."""
 
 
 @dataclass(frozen=True)
