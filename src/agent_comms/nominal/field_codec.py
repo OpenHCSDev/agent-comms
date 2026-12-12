@@ -389,6 +389,50 @@ class ViewExclusion(FlagDirective, DeclaredFamily, affix="Exclude"):
     def key_in(cls, annotation: object, default: str) -> str:
         return default
 
+    @classmethod
+    def projection_views(cls) -> tuple[type, ...]:
+        """Computed fields belong to this exact view unless it opts into inheritance."""
+        return (cls,)
+
+    @classmethod
+    def select_projected_fields(cls, fields: dict[str, Projected]) -> dict[str, Projected]:
+        """Keep the exact view's existing attribute selection and wire-key behavior."""
+        return fields
+
+
+class InheritedProjections(ViewExclusion, declared_name=None):
+    """Opt into computed fields from the view's C3 ancestors.
+
+    Compose with the view being refined, for example
+    ``class PollView(InheritedProjections, WireExclude): ...``.
+    This changes computed-field selection, not field-exclusion directives.
+    """
+
+    @classmethod
+    def projection_views(cls) -> tuple[type, ...]:
+        return cls.__mro__
+
+    @classmethod
+    def select_projected_fields(cls, fields: dict[str, Projected]) -> dict[str, Projected]:
+        """Prefer the nearest view for wire aliases; equal-view aliases are ambiguous."""
+        priorities = {owner: index for index, owner in enumerate(cls.projection_views())}
+        selected: dict[str, tuple[str, Projected]] = {}
+        for name, member in fields.items():
+            previous = selected.get(member.wire_name)
+            if previous is not None:
+                previous_name, previous_member = previous
+                priority = priorities[member.view]
+                previous_priority = priorities[previous_member.view]
+                if priority == previous_priority:
+                    raise TypeError(
+                        f"Conflicting projected wire name {member.wire_name!r} "
+                        f"for {cls.__qualname__}: {previous_name}, {name}."
+                    )
+                if priority > previous_priority:
+                    continue
+            selected[member.wire_name] = (name, member)
+        return dict(selected.values())
+
 
 class WireName(ViewName):
     pass
@@ -3631,11 +3675,19 @@ class FieldCodec(MroDispatch, Sealed):
     @staticmethod
     @cache
     def projections(declaration: type, view: type[ViewExclusion]) -> types.MappingProxyType[str, Projected]:
-        # Cache immutable declarations only. Each consumer still invokes the
-        # original property on the current record; projected values are never cached.
-        return types.MappingProxyType({
-            name: member for name, member in Projected.of(declaration) if member.view == view
-        })
+        """Select computed fields once, retaining their original getters.
+
+        Record C3 order resolves repeated selected Python attribute names.
+        The view owns opt-in inheritance and wire-alias selection. Computed
+        fields still replace ordinary encoded fields with the same key.
+        """
+        # Cache immutable declarations only; current record values are never cached.
+        views = frozenset(view.projection_views())
+        visible = {
+            name: member for name, member in Projected.of(declaration)
+            if member.view in views
+        }
+        return types.MappingProxyType(view.select_projected_fields(visible))
 
 
 
