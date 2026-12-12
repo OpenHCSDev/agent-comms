@@ -632,9 +632,10 @@ class CommsShadowTool(ToolRequest[ShadowToggled]):
         *tool_field("Watcher thread name; defaults to the calling thread (required for UI callers)"),
     ] = None
     tool_call_threshold: Annotated[
-        int,
-        *tool_field("Wake after this many new tool calls in a single turn (default 8)"),
-    ] = 8
+        int | None,
+        *tool_field("Wake after this many new tool calls in a single turn. Omit to keep an "
+                    "existing threshold or use a new watch's default."),
+    ] = None
     case: Annotated[
         ShadowCaseEdit,
         *tool_field("Keep the current case, or set its live question and other unfinished original "

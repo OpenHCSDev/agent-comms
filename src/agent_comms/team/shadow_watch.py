@@ -298,9 +298,13 @@ def _format_wake_body(
         f"worktree={obs.worktree}",
         f"goal={obs.goal_summary}",
     ]
+    excerpt_limit = 120
     lines.append(f"## {relation.case.heading}")
+    if not current_sources:
+        lines.append("No source is available for this observation.")
     for message in current_sources:
-        lines.append(f"[{message.seq}-{message.message_id}] {message.body}")
+        preview = message.body[:excerpt_limit].replace("\n", " ")
+        lines.append(f"[{message.seq}-{message.message_id}] {message.sender}: {preview}")
     related = relation.case.related()
     if related:
         lines.append("Other unfinished originals: "
@@ -309,7 +313,7 @@ def _format_wake_body(
     lines.append("## What the worker did since")
     if obs.sent_messages:
         for message in obs.sent_messages[-3:]:
-            preview = message.body[:120].replace("\n", " ")
+            preview = message.body[:excerpt_limit].replace("\n", " ")
             lines.append(f"  [{message.seq}-{message.message_id}] -> {message.target}: {preview}")
         earlier = obs.sent_messages[:-3]
         if earlier:
