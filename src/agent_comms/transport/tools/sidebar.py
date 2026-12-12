@@ -63,6 +63,7 @@ from agent_comms.messaging.message_files import (
     SendsFiles,
 )
 from agent_comms.messaging.message_reference import NamedMessageReference
+from agent_comms.registry.shadow_case import KeepShadowCaseEdit, ShadowCaseEdit
 from agent_comms.messaging.message_search_wire import MessageSearchResult
 from agent_comms.messaging.message_page import NEWEST_PAGE, MessagePage, PageBounds
 from agent_comms.messaging.page_traversal import LatestSequence
@@ -621,8 +622,8 @@ class CommsShadowTool(ToolRequest[ShadowToggled]):
         "Stored in Core's relationship store and exposed in the Comms panel. While enabled, "
         "Core wakes the watcher with the target's turn_id and cursor delta on turn end, "
         "replies, high-leverage transitions (git commit/push/PR, install, compute launch), "
-        "or tool-call thresholds, re-deals backseat-coding/SKILL.md on a recurring cadence, "
-        "and suppresses automatic DM replies so quiet ticks stay silent."
+        "or tool-call thresholds. The assigned watcher role arrives through context delivery; "
+        "work wakes carry the case, and quiet ticks send no automatic DM reply."
     )
     target: Annotated[str, *tool_field("Agent thread name or alias to shadow")]
     enabled: Annotated[bool, *tool_field("True to enable shadow watch, False to disable")]
@@ -631,13 +632,16 @@ class CommsShadowTool(ToolRequest[ShadowToggled]):
         *tool_field("Watcher thread name; defaults to the calling thread (required for UI callers)"),
     ] = None
     tool_call_threshold: Annotated[
-        int,
-        *tool_field("Wake after this many new tool calls in a single turn (default 8)"),
-    ] = 8
-    redeal_every_seconds: Annotated[
-        int,
-        *tool_field("Re-deal backseat-coding/SKILL.md into shadow wakes every N seconds (default 300)"),
-    ] = 300
+        int | None,
+        *tool_field("Wake after this many new tool calls in a single turn. Omit to keep an "
+                    "existing threshold or use a new watch's default."),
+    ] = None
+    case: Annotated[
+        ShadowCaseEdit,
+        *tool_field("Keep the current case, or set its live question and other unfinished original "
+                    "message references. Change this when the question changes, not on every wake. "
+                    "A reply alone does not resolve a challenge."),
+    ] = KeepShadowCaseEdit()
 
 
 @dataclass(frozen=True, kw_only=True)

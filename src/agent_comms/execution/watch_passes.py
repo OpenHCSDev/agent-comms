@@ -13,7 +13,7 @@ from agent_comms.execution.async_retirement import AsyncWork
 from agent_comms.storage.watch_phase import WatchPhase
 
 
-class Watch(AsyncWork, WatchPhase, DeclaredFamily):
+class Watch(AsyncWork, WatchPhase, DeclaredFamily, discovery_package="agent_comms"):
     """Observe, then apply the result while the bus is open.
 
     A hold is waited out on the service's own loop, where its stop cancels the wait. Waiting

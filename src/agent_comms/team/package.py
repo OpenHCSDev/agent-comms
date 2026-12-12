@@ -59,6 +59,23 @@ class TeamPackage:
         return Path(str(files("agent_comms.skills") / "comms-team/SKILL.md"))
 
     @classmethod
+    def watcher_skill(cls) -> Path:
+        """The assigned watcher's role; work-event notices do not carry it."""
+        return Path(str(files("agent_comms.skills") / "backseat-coding/SKILL.md"))
+
+    @classmethod
+    def watcher_cue(cls) -> str:
+        """The wake section of that same role for existing context refreshes."""
+        _before, heading, body = cls.watcher_skill().read_text(encoding="utf-8").partition(
+            "\n## When you wake\n")
+        if not heading:
+            raise ValueError("The packaged watcher skill has no wake section.")
+        cue = body.partition("\n## ")[0].strip()
+        if not cue:
+            raise ValueError("The packaged watcher wake section is empty.")
+        return f"## When you wake\n\n{cue}"
+
+    @classmethod
     def patterns(cls) -> Path:
         return Path(str(files(__package__) / "patterns.md"))
 

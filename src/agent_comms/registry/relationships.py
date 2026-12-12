@@ -57,6 +57,7 @@ from agent_comms.registry.relationship_store import (
     UnavailableEntry,
 )
 from agent_comms.registry.roster_visibility import RosterVisibility
+from agent_comms.registry.shadow_case import KeepShadowCaseEdit, ShadowCaseEdit, UnselectedShadowCase
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import DocumentChange
@@ -622,8 +623,8 @@ class ThreadRelationships(RecentRelationshipHistory, MroDispatch):
         target: str,
         enabled: bool,
         *,
-        tool_call_threshold: int = 8,
-        redeal_every_seconds: int = 300,
+        tool_call_threshold: int | None = None,
+        case: ShadowCaseEdit = KeepShadowCaseEdit(),
     ) -> ShadowRelation | None:
         registry = self.views.registry.snapshot()
         watcher_thread = registry.require(watcher)
@@ -670,15 +671,21 @@ class ThreadRelationships(RecentRelationshipHistory, MroDispatch):
                 ),
                 None,
             )
-            relation = ShadowRelation(
-                watcher=watcher_thread.name,
-                target=target_thread.name,
-                watcher_created=watcher_thread.incarnation.wire_birth,
-                target_created=target_thread.incarnation.wire_birth,
-                created_at=existing.created_at if existing is not None else now,
-                tool_call_threshold=tool_call_threshold,
-                redeal_every_seconds=redeal_every_seconds,
-            )
+            if existing is not None:
+                relation = replace(existing, case=case.apply(existing.case))
+            else:
+                relation = ShadowRelation(
+                    watcher=watcher_thread.name,
+                    target=target_thread.name,
+                    watcher_created=watcher_thread.incarnation.wire_birth,
+                    target_created=target_thread.incarnation.wire_birth,
+                    created_at=now,
+                    start_bus_seq=self.views.bus.bus.revision(),
+                    case=case.apply(UnselectedShadowCase()),
+                )
+            # Decode an omitted edit here; the relation owns a new watch's default.
+            if tool_call_threshold is not None:
+                relation = replace(relation, tool_call_threshold=tool_call_threshold)
             kept = tuple(
                 row for row in resolved.shadows
                 if row.pair_identity != relation.pair_identity

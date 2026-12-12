@@ -363,11 +363,24 @@ class Messaging(BusMessaging, InputUserIdentity[Thread], PresenceMessageSender):
         user = self.user_identity(worktree)
         return self._publish_user(user, target, body, task, files=files)
 
+    def prepare_owner_notice(self, target: NamedTarget, body: str, notice: TaskAttachment, *,
+                             role: MessageRole) -> Message:
+        """Allocate the notice's original identity before a caller records its pending send."""
+        user = self.user_identity(Checkout(self.root))
+        return Message(user.name, target.name, body, InfoKind, task=notice, role=role)
+
+    def publish_owner_notice(self, message: Message) -> Message:
+        """Publish that exact prepared notice; callers reconcile its identity after uncertainty."""
+        user = self.user_identity(Checkout(self.root))
+        if message.sender != user.name:
+            raise ValueError("An owner notice must name this root's human thread.")
+        return self._publish(message, HumanOrigin.of(user),
+                             destination=CommandTarget.named(message.target))
+
     def send_owner_notice(self, target: NamedTarget, body: str, notice: TaskAttachment, *,
                           role: MessageRole) -> Message:
-        """Core speaks in the owner's voice, under his own thread; the notice task, not the sender,
-        says nobody typed it, so it directs nothing and adds no owner words to any task."""
-        return self._publish_user(self.user_identity(Checkout(self.root)), target, body, notice, role=role)
+        """Core speaks in the owner's voice; the notice says nobody typed it."""
+        return self.publish_owner_notice(self.prepare_owner_notice(target, body, notice, role=role))
 
     def pin_user_constraint(self, recipient: str, subject: MessageReference, *, worktree: Checkout,
                             scope: TaskScopeSelection = CurrentTaskScopeSelection(),
