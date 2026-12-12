@@ -16,6 +16,7 @@ from contextlib import (
     ExitStack,
     contextmanager,
 )
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from pathlib import Path
@@ -253,6 +254,23 @@ class OwnerLifecycle:
         self.messaging = messaging
         self.maintenance = MaintenanceBarrier(registry.store.path)
         self.releases = OwnerReleaseStore(root)
+        # A native session joins its outstanding tool calls on shutdown. Only
+        # the call it is waiting for carries that dependency, not every tool
+        # in the same host or a detached run using the same client.
+        self.waiting_for_tool = ContextVar[tuple[Thread, ...]]("waiting_for_tool", default=())
+
+    def require_independent_stop(self, snapshot: RegistrySnapshot, targets: Sequence[Thread]) -> None:
+        """Never join the session waiting for this call, even through an alias."""
+        for caller in self.waiting_for_tool.get():
+            if any(target.incarnation == caller.incarnation for target in targets):
+                raise RelationViolationError(
+                    f"Session {caller.name!r} is waiting for this tool to return. "
+                    "Stop or switch it from another session."
+                )
+            # A stops B and B stops A would make the same cycle. Under the
+            # registry write lock only the first can still have a live caller.
+            caller.incarnation.require_current(snapshot)
+            snapshot.require_active(caller.name).require_local_process(caller.require_process())
 
     def acquire_thread(self, name: str) -> Thread:
         """Bind only this calling process; stored birth time is signal authority."""
@@ -410,6 +428,11 @@ class OwnerLifecycle:
             ))
         return tuple(requests)
 
+    def _stop_selection(self, snapshot: RegistrySnapshot, names: Sequence[str]) -> tuple[Thread, ...]:
+        targets = tuple(snapshot.require(name) for name in dict.fromkeys(names))
+        self.require_independent_stop(snapshot, targets)
+        return targets
+
     def fence_stop(self, *names: str) -> tuple[tuple[Thread, int], ...]:
         """Fence the complete selection in one edit, before any retirement joins.
 
@@ -422,8 +445,7 @@ class OwnerLifecycle:
         with self.registry.store.editing() as edit:
             snapshot = edit.original.snapshot
             owners: list[tuple[Thread, int]] = []
-            for name in dict.fromkeys(names):
-                thread = edit.document.require(name)
+            for thread in self._stop_selection(snapshot, names):
                 thread.role.require_executable(
                     RelationViolationError("Only agent threads can be stopped.")
                 )
@@ -443,12 +465,12 @@ class OwnerLifecycle:
             return tuple((thread, fenced.claim_generation(thread.name)) for thread, _ in owners)
 
     def stop(self, *names: str) -> None:
-        # Only a live holder skips fence_stop, and Thread.__post_init__ lets only an agent hold
-        # one, so fence_stop's own check stays the one that refuses a human thread.
-        names = tuple(remaining for name in dict.fromkeys(names)
-                      if (remaining := self.registry.require(name).stop_names(
-                          self.registry.release_external)) is not None)
-        self.stop_fenced(self.fence_stop(*names))
+        # Check the whole batch before releasing any CLI endpoint. Recheck the
+        # native owners under the write lock in fence_stop, where the stop wins.
+        selected = self._stop_selection(self.registry.snapshot(), names)
+        native = tuple(remaining for thread in selected
+                       if (remaining := thread.stop_names(self.registry.release_external)) is not None)
+        self.stop_fenced(self.fence_stop(*native))
 
     def stop_selected_owner(self, name: str, owner: OwnerIdentity) -> RegistrySnapshot:
         """Fence exactly the captured allocation before retiring its native session.
