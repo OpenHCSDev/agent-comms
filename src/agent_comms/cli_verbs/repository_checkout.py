@@ -5,9 +5,9 @@ from pathlib import Path
 from typing import Annotated
 
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_support.checkout_grant import CheckoutGrant
 from agent_comms.cli_verbs.checkout import CheckoutCliCommand
 from agent_comms.nominal.field_codec import Argument
+from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.repository_sources import LocalRepositorySource, RepositorySource
 from agent_comms.projects.storage_rules import RepositoryCheckoutAllocation, StorageRule
@@ -25,9 +25,4 @@ class RepositoryCheckoutCliCommand(CheckoutCliCommand,
 
     def source(self, ctx: CliBus, thread: Thread) -> RepositorySource:
         repositories = ctx.registry.snapshot().team_project.require().repos
-        selected = [repository for repository in repositories
-                    if repository.github == self.repository]
-        if not selected:
-            raise ValueError(f'{self.repository.to_wire()} is not a registered repository.')
-        repository, = selected
-        return LocalRepositorySource(repository)
+        return LocalRepositorySource(Repo.selected(repositories, self.repository.to_wire()))
