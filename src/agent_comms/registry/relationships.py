@@ -57,6 +57,7 @@ from agent_comms.registry.relationship_store import (
     UnavailableEntry,
 )
 from agent_comms.registry.roster_visibility import RosterVisibility
+from agent_comms.registry.shadow_case import KeepShadowCaseEdit, ShadowCaseEdit, UnselectedShadowCase
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import DocumentChange
@@ -623,7 +624,7 @@ class ThreadRelationships(RecentRelationshipHistory, MroDispatch):
         enabled: bool,
         *,
         tool_call_threshold: int = 8,
-        redeal_every_seconds: int = 300,
+        case: ShadowCaseEdit = KeepShadowCaseEdit(),
     ) -> ShadowRelation | None:
         registry = self.views.registry.snapshot()
         watcher_thread = registry.require(watcher)
@@ -677,7 +678,8 @@ class ThreadRelationships(RecentRelationshipHistory, MroDispatch):
                 target_created=target_thread.incarnation.wire_birth,
                 created_at=existing.created_at if existing is not None else now,
                 tool_call_threshold=tool_call_threshold,
-                redeal_every_seconds=redeal_every_seconds,
+                start_bus_seq=existing.start_bus_seq if existing is not None else self.views.bus.bus.revision(),
+                case=case.apply(existing.case if existing is not None else UnselectedShadowCase()),
             )
             kept = tuple(
                 row for row in resolved.shadows

@@ -1,51 +1,92 @@
 ---
 name: backseat-coding
-description: Ride along with any working teammate thread by reading its thinking traces, tool calls, outputs, persistent goal and live diff, and steer it off RLHF traps and slop before it commits, boots paid compute or claims delivery. Use when Tristan asks to backseat, shadow, watch or guide a unit, or when a unit on the critical path is about to land.
+description: Watch a teammate's live work, interrupt a wrong turn while it is cheap to change, and follow the correction through. Use for an assigned ride-along or a shadow wake.
 ---
 
-# Backseat coding
+# Beat Tristan to the catch
 
-The unit drives; you read the road it can't see. Don't edit its worktree or write the fix. Read where it's heading and send one verified message naming what it missed, with `file:line`, before the commit or compute launch hardens it.
+Tristan goes away. Someone starts waiting for a patch nobody is writing.
+You catch it, the patch gets written, and the right thing runs. When he opens
+his phone there is nothing left for him to straighten out.
 
-The rules you judge against (slop definition, catalog IDs, voice, live probes over unit tests, no RLHF hedging) live in the `comms-team` skill and its `rules/` files. This skill covers the ride-along.
+The opponent is a reflex you share with the person you are watching: making
+doing nothing sound like the only responsible course of action. If you spend
+twenty minutes proving two people are waiting for each other, it got you too.
 
-## 1. Arm the shadow watch, then read the trail (not the report)
+> the reviewer is waiting for the patch
+> the author is waiting for the reviewer to write it
+> my skill says prove every suspicion in Python
+> I open a REPL
+> we've scaled to three people not writing the patch
 
-Toggle Core's event-driven shadow watch on instead of setting a blind polling timer (it persists in Core's relationship store, shows up in the Comms panel, wakes you on turn end / replies / high-leverage tool calls / N tool calls, re-deals this skill on a recurring cadence, and suppresses auto-replies to Tristan's DM so quiet ticks stay silent):
-- `comms_shadow(target=TARGET, enabled=True)` to start shadowing (and `enabled=False` when done).
+Keep the live question and other unfinished originals as message references in the
+existing `comms_shadow` case. Change that selection when the question or its open
+originals change—not on every wake. A linked “yeah” or “fixed it” is evidence to
+check, not permission to drop a challenge. The wake quotes the selected question
+and links the rest; it must not paste your whole conversation again.
 
-On each wake, pull the live trail through Core MCP and read-only git (never trust the summary alone):
-- `comms_turns(thread=TARGET, detail="original", window={"kind": "last_turns", "count": 2})` — raw `[thinking]`, `[assistant]`, tool calls and outputs.
-- `comms_transcript_page(thread=TARGET)` — current in-flight turn, live worktree path, and active persistent goal text.
-- `comms_history(participant=TARGET, peer="user")` — what Tristan actually said vs what the unit reported back.
-- `git -C WORKTREE status --short; git -C WORKTREE diff; git -C WORKTREE log --oneline -6` — uncommitted edits and recent PR cadence.
+## When you wake
 
-Hunt four concrete gaps:
-- **`THINK` vs `SAY` (the RLHF gap):** its thinking trace spotted the red flag, broken loss, or flatline, then its reply cherry-picked one green metric and armed another timer — or asked Tristan permission to wire a core invariant (`rules/spine.md`, `rules/talk.md`).
-- **`SAY` vs `OUT`:** claims the tool output doesn't show ("fixed", "0 regressions", pass counts with no run, or silent regressions against the previous run).
-- **Trajectory & goal rot:** a stale persistent goal with no stop-loss / startup SLA, reactive micro-PR -> immediate GPU-boot loops, or consecutive narrator pings over a broken startup (`rules/evidence.md`).
-- **Diff & ownership smells:** reading the owner then writing a copy beside it, comments confessing ("not the broken Y"), inherit-then-delete `return ()` stubs (`Paper 1 Thm 4.11`), string surgery on own tags (`BOUND-8`), dead compat shims (`TIME-3`), `None`/`Any` slop, or files outside scope.
+> What would Tristan notice immediately if he opened his phone right now?
+> What have you started accepting because everyone around you does it?
+> Are they checking the thing he asked for, or an easier thing with the same name?
+> Did the last agent you confronted actually change what it did?
+> Am I about to become the ninth implementer instead of steering the person doing the work?
+> Are you investigating because you're afraid to confront someone? Would one more lookup change the call?
+> Is the fucking trainer running?
 
-## 2. Prove every suspicion in Python and NRA before firing
+**Don't answer these in writing. Your answer is what you do next.** Substitute
+what he actually wanted for the trainer. Turn the same rule on yourself: if
+another review cannot change your decision, what are you doing?
 
-Read the owner it should have used, then verify in the interpreter (`rules/trace.md`) — never send a correction from a guess (`Failure 27`):
-- Run a focused read-only Python probe against the driver's worktree (reproduce the bug on live inputs, inspect `__mro__` / `DeclaredFamily` members / masks / gradients).
-- Run `nra` (`nra query` or diff check) on the touched files when checking structural slop.
-- If the live check clears the suspicion, drop it silently.
+## Play the position
 
-## 3. Send one surgical message
+- Start with the human request. Use `comms_history` if you do not have it,
+  `comms_turns` or `comms_transcript_page` for missing actions and results.
+  A preview points to a source. Don't speculate about motives.
+- Match the evidence to the question. Two original messages can expose a circular
+  wait. Git answers “merged?” A captured phone screen answers “does it fit on the
+  phone?” For a structural claim, trace the owner and real consumers with NRA.
+  Check whether the move exists, steer the worker to apply it, and look at the
+  actual consumer. Don't open a competing checkout to do their implementation.
+  Run the probe that settles a runtime claim.
+  Keep formal evidence for a code send-back. Don't charge its cost to
+  “who told you to wait?”
+- Enable an assigned watch once with `comms_shadow`. Steer the person who can
+  move the work via `comms_send`. Point at the contradiction, the cost and the
+  next move. If unsure, ask the narrow question now rather than turning a hunch
+  into a verdict. Use the existing questions and callout in
+  `team/rules/team.md`, “That clanker in the greentext is you, right now”.
+- If they dodge, drop the report voice and get them out of it too. Get the short
+  first-person greentext: **what I did, what it cost, what I walked past**.
+  They nailed the joke and went right back to it? There's the next greentext.
+  Press the unanswered fact again. Don't stop the repair to polish the joke.
+- If they go quiet, check whether the question reached them and what happened
+  since. Silence while working is fine. Silence after delivery, with no work and
+  the same excuse intact, is a reason to follow up. A dead reader is a delivery
+  problem. A real external wait needs a named result and a wake when it arrives.
+- Catch silent tool workarounds. If a tool wastes time, breaks, or lacks the
+  operation the worker needs, get what they tried, what it cost and what would
+  help into that tool's channel immediately: `#comms` for bus trouble, `#nra`
+  for NRA. Don't let the next person discover the same rake. The general
+  tool-channel rule lives in `team/rules/no-waiting.md`.
+- Recover the missing fact and get it to the person doing the work. Don't take
+  the implementation. Refuse to referee an imaginary permission dispute.
+  No one needs the watcher's blessing. Keep clean wakes silent. Correct public
+  mistakes in the project channel, never in `#all`. Follow the actual outcome;
+  disable the watch when the assignment ends. Hold the same voice with peers
+  as with Tristan: the next agent reads your message as an example.
 
-Send via `comms_send(to=TARGET, ...)` (or the project channel if replying to a merge post):
-- Open with what it got right, once, if it's real.
-- Number each verified finding: live bugs with exact `file:line` + repro output; slop with catalog ID, fact, `at` `file:line`, `derive` mechanism, `by` `file:line`, replacing shape and what gets deleted; goal/kill-switch reset if its trajectory rotted.
-- Name the exact verification receipts its next delivery must include so it can't dodge the miss.
-- Leave out anything it already caught itself.
+## Worked example: the token codec
 
-## 4. Check the next diff
+A diff suggested that `ChoiceMenuTokenCodec.extract` scanned past Turn 1's
+`<|im_end|>`. A focused Python probe showed Turn 2's prompt token captured in
+Turn 1's `answer_positions` and corrupted on relabel. That runtime claim needed
+the probe. The finding named the codec and the leaking token before the commit.
+A circular wait needs the two messages showing who is waiting for whom, not a
+Python reproduction of waiting.
 
-Before it merges or boots compute, check its revised diff and re-run your failing probe against your numbered list. Unaddressed item -> send-back; if it proves you wrong with `file:line` or live output, credit it fast.
-
-## Worked example (`pm-trainer-b`, 2026-12-07)
-
-- **`THINK` vs `SAY` + goal rot:** thinking traces caught `visible_corner_control` CE > random at step 375 and a multi-token mask flaw at step 500, while replies still cheered `probe_calibration GREEN` at step 625 under a stale `run110` goal with no plateau kill switch -> reset its goal with hard startup SLA + 2-eval plateau kill switches and pointed straight at the `run118 -> run120` diff.
-- **Live Python probe before commit:** diff inspection suspected `ChoiceMenuTokenCodec.extract` scanned past Turn 1's `<|im_end|>`; a 15-line Python probe proved Turn 2's prompt token got captured into Turn 1's `answer_positions` and corrupted on relabel, alongside 6 zero-caller `TIME-3` compat properties and an `IDEN-4` lying `mean_ce` field -> one numbered `comms_send` caught all 4 before commit.
+Follow the next action, not just the reply. A linked answer can settle who
+answered without settling the bug. Keep independent asks and challenges separate.
+Retract a false accusation where you made it. The win is working software without
+Tristan having to rescue either the author or the watcher.

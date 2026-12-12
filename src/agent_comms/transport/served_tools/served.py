@@ -1042,12 +1042,24 @@ class ServedCommsShadowTool(ThreadsArea, NativeToolRequest, CommsShadowTool):
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ShadowToggled:
         watcher = caller.subject(self.watcher)
+        observer = comms.registry.require(watcher)
+        references = self.case.references()
+        if references:
+            visible = comms.bus.bus.conversation(
+                observer.incarnation.require_recorded().lookup,
+                sequences=tuple(reference.seq for reference in references), limit=len(references),
+            )
+            allowed = {row.message.reference for row in visible}
+            hidden = tuple(reference for reference in references if reference not in allowed)
+            if hidden:
+                raise ValueError("These original messages are outside the watcher's conversation: "
+                                 + ", ".join(str(reference) for reference in hidden))
         relation = comms.relationships.set_shadow(
             watcher,
             self.target,
             self.enabled,
             tool_call_threshold=self.tool_call_threshold,
-            redeal_every_seconds=self.redeal_every_seconds,
+            case=self.case,
         )
         if relation is not None:
             ShadowWatch().baseline_pair(comms, relation)

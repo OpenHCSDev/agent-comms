@@ -20,6 +20,7 @@ from agent_comms.registry.peer_relevance import (
     PeerRelevance,
 )
 from agent_comms.registry.registry_document import RegistrySnapshot
+from agent_comms.registry.shadow_case import ShadowCase, UnselectedShadowCase
 from agent_comms.registry.relationship_file import RelationshipFile
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.registry.thread_owned_state import ThreadOwnedState
@@ -379,13 +380,12 @@ class ShadowRelation:
     target_created: float
     created_at: float
     tool_call_threshold: int = 8
-    redeal_every_seconds: int = 300
+    start_bus_seq: int = field(kw_only=True)
+    case: ShadowCase = field(default_factory=UnselectedShadowCase)
 
     def __post_init__(self) -> None:
         if self.tool_call_threshold < 1:
             raise ValueError("Shadow tool_call_threshold must be at least 1")
-        if self.redeal_every_seconds < 30:
-            raise ValueError("Shadow redeal_every_seconds must be at least 30 seconds")
 
     @property
     def watcher_incarnation(self) -> ThreadIncarnation:
@@ -400,8 +400,7 @@ class ShadowRelation:
         return (self.watcher_incarnation, self.target_incarnation)
 
     def detail(self) -> str:
-        redeal_min = max(1, round(self.redeal_every_seconds / 60))
-        return f"Event-driven backseat watch (tools ≥{self.tool_call_threshold}, skill redeal every {redeal_min}m)"
+        return f"Event-driven backseat watch (tools ≥{self.tool_call_threshold})"
 
     def resolved(self, registry: RegistrySnapshot) -> ShadowRelation:
         return replace(
