@@ -18,6 +18,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.coordination.errors import StaleRevision, TranscriptChanged
 from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.external_transcript_file import ExternalTranscriptFile
 from agent_comms.execution.history_view import HistoryView
 from agent_comms.execution.transcript_cursor_reads import (
@@ -55,7 +56,7 @@ from agent_comms.registry.thread_identity import (
     ThreadIncarnation,
 )
 from agent_comms.registry.thread_incarnation_read import ReadsThreadIncarnation
-from agent_comms.storage.file_observation import FileIdentity, MissingFile
+from agent_comms.storage.file_observation import MissingFile
 from agent_comms.storage.recorded_time import (
     EventTime,
     GeneratedTimestamp,

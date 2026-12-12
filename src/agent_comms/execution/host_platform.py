@@ -19,6 +19,7 @@ from typing import ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 
+from agent_comms.execution.build_observation import NativeImageReader
 
 
 class RelayEnding(ABC):
@@ -66,7 +67,7 @@ class UnidentifiedLockHolder(LockHolder):
         return "kernel did not identify the owner"
 
 
-class HostFilesystem:
+class HostFilesystem(NativeImageReader):
     """POSIX host filesystem, durability, privacy and client-socket capabilities."""
 
     store_lock_interval = 0.025
@@ -96,28 +97,6 @@ class HostFilesystem:
             os.fsync(descriptor)
         finally:
             os.close(descriptor)
-
-    class NativeImage(ctypes.Structure):
-        """The POSIX loader's native symbol-image ABI."""
-
-        _fields_ = (
-            ("filename", ctypes.c_char_p),
-            ("base", ctypes.c_void_p),
-            ("symbol", ctypes.c_char_p),
-            ("address", ctypes.c_void_p),
-        )
-
-    @contextmanager
-    def native_image(self, address: ctypes.c_void_p) -> Generator[BufferedReader]:
-        """Open the native file providing a symbol; the caller consumes this handle."""
-        lookup = ctypes.CDLL(None).dladdr
-        lookup.argtypes = (ctypes.c_void_p, ctypes.POINTER(self.NativeImage))
-        lookup.restype = ctypes.c_int
-        image = self.NativeImage()
-        if not lookup(address, ctypes.byref(image)) or not image.filename:
-            raise ValueError("The loader did not identify the native symbol image")
-        with Path(os.fsdecode(image.filename)).resolve(strict=True).open("rb") as stream:
-            yield stream
 
     def is_private(self, info: os.stat_result, permissions: int) -> bool:
         return stat.S_IMODE(info.st_mode) == permissions and self.is_owned(info)

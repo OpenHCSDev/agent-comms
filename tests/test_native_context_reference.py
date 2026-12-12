@@ -12,6 +12,7 @@ from agent_comms.comms import wire
 from agent_comms.coordination.assignment_states import TriagePendingAssignment
 from agent_comms.coordination.errors import IdentityConflict, StaleFence
 from agent_comms.execution.acp_extension import EmptyCursorObservation, VerifiedCursorObservation
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.cursor_owner import (
     CommittedCursorOwner,
     CursorOwner,
@@ -52,7 +53,6 @@ from agent_comms.execution.selected.triage import (
 from agent_comms.nominal.field_codec import FieldCodec, InputId, MessageId, RootId, ThreadLookup
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
-from agent_comms.storage.file_observation import FileIdentity
 
 
 def cursor() -> CurrentNativeCursor:

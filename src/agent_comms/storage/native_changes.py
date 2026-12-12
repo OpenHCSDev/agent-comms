@@ -16,7 +16,8 @@ from functools import reduce
 from pathlib import Path
 from typing import ClassVar, Self
 
-from agent_comms.storage.file_observation import FileIdentity, FileRevision
+from agent_comms.execution.build_observation import FileIdentity
+from agent_comms.storage.file_observation import FileRevision
 
 # The Linux notification ABI is decoded here, once, not in store consumers.
 _MODIFY = 0x00000002

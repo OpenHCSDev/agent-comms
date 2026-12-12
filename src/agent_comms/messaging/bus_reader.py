@@ -10,6 +10,7 @@ from functools import partial
 from pathlib import Path
 
 from agent_comms.coordination.session import CaptureBus
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.messaging.bus import Bus, BusSnapshot
 from agent_comms.messaging.bus_read_source import BusReadSource
 from agent_comms.messaging.bus_route_counts import HeldUnseenCounts
@@ -43,7 +44,6 @@ from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_store import RegistryCut
-from agent_comms.storage.file_observation import FileIdentity
 
 
 @dataclass(frozen=True, slots=True)

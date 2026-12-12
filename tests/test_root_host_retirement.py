@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.root_host_store import RootHostStore
 from agent_comms.execution.root_runtime import (
@@ -18,7 +19,6 @@ from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.recorded_bus import RecordedBus
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.thread_rows import InvalidRegistryDocument
-from agent_comms.storage.file_observation import FileIdentity
 
 
 def unreadable_registry(root: Path) -> None:

@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
-import ctypes
-import sys
-import sysconfig
+from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, model_validator
 
-from agent_comms.execution.host_platform import HostPlatform
+from agent_comms.execution import build_observation
+from agent_comms.execution.build_observation import (
+    ArtifactObservation,
+    InterpreterObservation,
+    ProjectBuildObservation,
+)
 from agent_comms.installer.build_artifact import BuildArtifact
-from agent_comms.installer.interpreter_operation import TargetProbe
+from agent_comms.installer.interpreter_operation import ProbeProgram, TargetProbe
 
 
 class InterpreterBuild(BaseModel):
@@ -30,14 +34,16 @@ class InterpreterBuild(BaseModel):
         raise ValueError("The runtime has no recorded interpreter build")
 
 
-class RecordedInterpreterBuild(InterpreterBuild):
+class RecordedInterpreterBuild(InterpreterBuild, InterpreterObservation):
     """Native artifact identity, with the invoked environment kept separately."""
 
-    invoked: Path
-    version: str = Field(min_length=1)
-    abi: str = Field(min_length=1)
-    stdlib: Path
-    artifacts: tuple[BuildArtifact, ...] = Field(min_length=1)
+    artifacts: tuple[BuildArtifact, ...]
+    artifact_type: ClassVar[type[ArtifactObservation]] = BuildArtifact
+
+    @model_validator(mode="after")
+    def valid_observation(self) -> Self:
+        InterpreterObservation.__post_init__(self)
+        return self
 
     def __str__(self) -> str:
         images = ", ".join(f"{artifact.path} sha256={artifact.sha256}"
@@ -51,20 +57,31 @@ class RecordedInterpreterBuild(InterpreterBuild):
         return self
 
 
+class RecordedProjectBuild(BaseModel, ProjectBuildObservation):
+    """Validate portable project and native interpreter evidence at the Core boundary."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    interpreter: RecordedInterpreterBuild
+    interpreter_type: ClassVar[type[InterpreterObservation]] = RecordedInterpreterBuild
+
+
 class InterpreterBuildProbe(TargetProbe[RecordedInterpreterBuild]):
     def run(self) -> RecordedInterpreterBuild:
-        abi = sysconfig.get_config_var("SOABI")
-        if not isinstance(abi, str) or not abi:
-            raise ValueError("The selected interpreter does not declare its native ABI")
-        address = ctypes.cast(ctypes.pythonapi.Py_GetVersion, ctypes.c_void_p)
-        with HostPlatform.current().native_image(address) as stream:
-            native = BuildArtifact.from_stream(stream)
-        executable = Path(sys.executable).resolve(strict=True)
-        images = {native.path: native}
-        if executable not in images:
-            images[executable] = BuildArtifact.capture(executable)
-        return RecordedInterpreterBuild(
-            invoked=Path(sys.executable), version=sys.version, abi=abi,
-            stdlib=Path(sysconfig.get_path("stdlib")).resolve(strict=True),
-            artifacts=tuple(images[path] for path in dict.fromkeys((executable, native.path))),
-        )
+        return RecordedInterpreterBuild.capture()
+
+
+class InterpreterBuildProgram(ProbeProgram):
+    """Observe a foreign interpreter through the shared stdlib-only entry file."""
+
+    def entry(self) -> tuple[str | Path, ...]:
+        return "-I", Path(build_observation.__file__)
+
+
+@dataclass(frozen=True)
+class ProjectBuildProgram(InterpreterBuildProgram):
+    """The provider's qualified module name is resolved inside the target prefix."""
+
+    provider: str
+
+    def entry(self) -> tuple[str | Path, ...]:
+        return *super().entry(), self.provider

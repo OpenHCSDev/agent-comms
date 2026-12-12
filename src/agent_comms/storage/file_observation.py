@@ -1,27 +1,13 @@
 from __future__ import annotations
 
-import os
 from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Self
 
+from agent_comms.execution.build_observation import FileIdentity, FileRevisionFields
 from agent_comms.nominal.field_codec import NullMember, RecordMember, SubclassUnion
-
-
-@dataclass(frozen=True, slots=True)
-class FileIdentity:
-    device: int
-    inode: int
-
-    def __post_init__(self) -> None:
-        if self.device < 0 or self.inode < 0:
-            raise ValueError("File identity fields must be nonnegative")
-
-    @classmethod
-    def from_stat(cls, observed: os.stat_result) -> FileIdentity:
-        return cls(observed.st_dev, observed.st_ino)
 
 
 class FileObservation(SubclassUnion, affix=""):
@@ -73,27 +59,7 @@ class MissingFile(NullMember, FileObservation):
 
 
 @dataclass(frozen=True, slots=True)
-class FileRevision(RecordMember, FileObservation):
-    identity: FileIdentity
-    size: int
-    mtime_ns: int
-    ctime_ns: int
-
-    def __post_init__(self) -> None:
-        if self.size < 0 or self.mtime_ns < 0 or self.ctime_ns < 0:
-            raise ValueError("File revision fields must be nonnegative")
-
-    @classmethod
-    def from_stat(cls, observed: os.stat_result) -> FileRevision:
-        return cls(
-            FileIdentity.from_stat(observed), observed.st_size,
-            observed.st_mtime_ns, observed.st_ctime_ns,
-        )
-
-    @classmethod
-    def from_file(cls, stream: BinaryIO) -> FileRevision:
-        return cls.from_stat(os.fstat(stream.fileno()))
-
+class FileRevision(FileRevisionFields, RecordMember, FileObservation):
     @classmethod
     def capture(cls, path: Path, *, follow_symlinks: bool = True) -> FileObservation:
         try:

@@ -18,6 +18,7 @@ from agent_comms.coordination.cohort_schema import ClaimBatchAcknowledgements, C
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.coordination.session import NativeCapture
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.historical_native_inputs import (
     HistoricalNativeInput,
     read_historical_native_inputs,
@@ -41,7 +42,6 @@ from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.nominal.field_codec import FieldCodec, RootId, ThreadLookup
 from agent_comms.nominal.lifecycle_capability import Active
 from agent_comms.registry.registry_privacy import RegistryPrivacy
-from agent_comms.storage.file_observation import FileIdentity
 from agent_comms.storage.private_path import ObservedPath, PresentPath
 from agent_comms.waking.wake_policy import RecipientDecision
 

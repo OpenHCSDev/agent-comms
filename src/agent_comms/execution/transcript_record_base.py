@@ -8,7 +8,8 @@ from dataclasses import dataclass
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.storage.file_observation import FileIdentity, MissingFile
+from agent_comms.execution.build_observation import FileIdentity
+from agent_comms.storage.file_observation import MissingFile
 from agent_comms.storage.typed_table import TypedRow
 
 

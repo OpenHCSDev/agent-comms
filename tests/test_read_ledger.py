@@ -8,6 +8,7 @@ import pytest
 
 from agent_comms.comms import wire
 from agent_comms.coordination.errors import DMPaintedBoundChanged, DMScopeChanged, ReadAgain
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
 from agent_comms.messaging.message_page import (
@@ -38,7 +39,6 @@ from agent_comms.presentation import ReadThrough
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.registry.threads import NativeThread
-from agent_comms.storage.file_observation import FileIdentity
 from agent_comms.storage.private_path import ObservedPath
 from bus_record_fixture import prepare_native_comms
 
