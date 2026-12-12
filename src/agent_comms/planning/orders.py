@@ -3019,14 +3019,16 @@ class ClaimedProblemOrder(ClaimedOrderBase):
 
 @dataclass(frozen=True, kw_only=True)
 class ReviewingProblemOrder(ClaimedOrderBase):
-    """A claim a named reviewer is reading at its exact head; nothing is owed until the verdict."""
+    """A claim carrying its latest linked head review, pending or decided."""
 
     review: OrderHeadReviewRecord
 
     @property
     def line(self) -> str:
-        return (f"Under review by {self.review.actor.name} on #{self.review.request.pr} "
-                f"at {self.review.request.head[:9]}")
+        return self.review.verdict.description(
+            self.review.actor.name,
+            f"#{self.review.request.pr} at {self.review.request.head[:9]}",
+        )
 
     @property
     def work_commit(self) -> str:
@@ -4361,6 +4363,9 @@ class DecidedHeadVerdict(HeadVerdict, declared_name=None):
 class OrderReviewHeadVerdict(HeadVerdict, declared_name=None):
     """A head verdict accepted for order review."""
 
+    def judge_order(self, current: Todo, record: OrderHeadReviewRecord) -> Todo:
+        return replace(current, order=current.order.checked().under_review(record))
+
     @classmethod
     def accepted_for_order_review(cls) -> bool:
         return True
@@ -4524,9 +4529,6 @@ class UnderReviewHeadVerdict(OrderReviewHeadVerdict):
 
     def description(self, reviewer: str, subject: str) -> str:
         return f"Under review by {reviewer} on {subject}"
-
-    def judge_order(self, current: Todo, record: OrderHeadReviewRecord) -> Todo:
-        return replace(current, order=current.order.checked().under_review(record))
 
 
 class HeadOrderLink(HeadReviewRelation, declared_name=None):
