@@ -19,7 +19,7 @@ from typing import Annotated
 from agent_comms.coordination.errors import HistoricalSourceChanged
 from agent_comms.errors import UnregisteredThreadError
 from agent_comms.execution.host_platform import HostPlatform
-from agent_comms.messaging.bus import Bus
+from agent_comms.messaging.bus import Bus, BusReader as BusRecordReader
 from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.messaging.channel_targets import CommandTarget, NamedTarget, ThreadTarget
 from agent_comms.messaging.channels import Channel
@@ -41,6 +41,7 @@ from agent_comms.messaging.message_page import (
     PageBounds,
 )
 from agent_comms.messaging.page_traversal import LiveCursor, OlderTraversal
+from agent_comms.messaging.message_reads import ScopedMessage
 from agent_comms.messaging.read_basis import (
     AnonymousViewer,
     ChannelDisplayIdentity,
@@ -167,6 +168,32 @@ class ChannelHistory(HistoryView):
         return self.scope
 
 
+class HumanTaskDisplayScope(SenderDisplayScope):
+    """Apply declared user-task facts to sender-index candidates before page bounds."""
+
+    def includes(self, message: ScopedMessage) -> bool:
+        return super().includes(message) and bool(tuple(message.user_task_facts()))
+
+    def records[Kind](
+        self, source: BusRecordReader, *, lower: int = 0, upper: int | None = None,
+        descending: bool = False, limit: int = NEWEST_PAGE.limit,
+        kinds: tuple[Kind, ...] = (),
+    ) -> tuple[ScopedMessage, ...]:
+        selected: list[ScopedMessage] = []
+        batch = max(limit, NEWEST_PAGE.limit)
+        while len(selected) < limit:
+            rows = super().records(source, lower=lower, upper=upper,
+                                   descending=descending, limit=batch, kinds=kinds)
+            selected.extend(row for row in rows if self.includes(row))
+            if len(rows) < batch:
+                break
+            if descending:
+                upper = rows[-1].seq
+            else:
+                lower = rows[-1].seq
+        return tuple(selected[:limit])
+
+
 @dataclass(frozen=True, slots=True)
 class SenderFilteredHistory(HistoryView):
     """Wrap any history view to keep only messages sent by one sender or the human owner."""
@@ -192,18 +219,16 @@ class SenderFilteredHistory(HistoryView):
         }
         return frozenset(owners | aliases)
 
-    def _sender_names(self, snapshot: RegistryProvenance) -> frozenset[str]:
+    def capture(self, snapshot: RegistryProvenance) -> MessageDisplayScope:
+        scope = self.inner.capture(snapshot)
         selected = self.sender.strip()
         if selected.lower() in ("human", "owner"):
-            return self.human_senders(snapshot)
+            return HumanTaskDisplayScope(scope, self.human_senders(snapshot))
         canonical = snapshot.aliases.get(selected, selected)
         aliases = {
             alias for alias, target in snapshot.aliases.items() if target == canonical
         }
-        return frozenset({selected, canonical, *aliases})
-
-    def capture(self, snapshot: RegistryProvenance) -> MessageDisplayScope:
-        return SenderDisplayScope(self.inner.capture(snapshot), self._sender_names(snapshot))
+        return SenderDisplayScope(scope, frozenset({selected, canonical, *aliases}))
 
 
 @dataclass(frozen=True, slots=True)

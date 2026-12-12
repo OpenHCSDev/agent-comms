@@ -1124,9 +1124,12 @@ class Message(
     def require_claim_transition(self) -> ClaimTransition:
         raise RelationViolationError("Message has no claim transition")
 
+    def user_task_facts(self):
+        return self.sender_role.user_task_facts(self)
+
     def retained_task_facts(self):
         source = Message.from_message(self)
-        yield from self.sender_role.user_task_facts(source)
+        yield from source.user_task_facts()
         yield from self.task.retained_task_facts(source)
 
     def default_user_source_fact(self) -> ExactTaskFact:

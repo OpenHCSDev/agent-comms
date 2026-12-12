@@ -38,6 +38,9 @@ class ScopedMessage(MessageReferenceRead):
     @abstractmethod
     def awaits_answer_from(self, participant: ThreadTarget) -> bool: ...
 
+    @abstractmethod
+    def user_task_facts(self) -> Iterable[object]: ...
+
 
 class DirectableMessage[Message](ABC):
     """A message whose sender can be checked and whose task can direct owner goals."""
