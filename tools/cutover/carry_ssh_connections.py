@@ -15,6 +15,7 @@ from pydantic import JsonValue
 from agent_comms.installer.probes.carry import Carried, Carry
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.orders import RemoteOperationScope, StoredOrderStory, Todo, TodoStore
+from agent_comms.planning.todo_store_file import TodoStoreFile
 from agent_comms.projects.remote_transport import DirectSshConnection, SshTransport
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.storage.locked_store import RootFile
@@ -50,7 +51,7 @@ def carried_connections(value: JsonValue) -> JsonValue:
 
 
 class SshConnections(Carry):
-    opened_files: ClassVar[tuple[type[RootFile], ...]] = (TodoStore,)
+    opened_files: ClassVar[tuple[type[RootFile], ...]] = (TodoStoreFile,)
     precedes = (OrderCorrections, TodoStories, AttemptResolutions)
 
     def carry(self, *, apply: bool) -> Carried:
