@@ -78,6 +78,7 @@ class ColabTransport(remote_transport.ColabTransport, metaclass=ServesDeclaratio
         binding = cls(
             reference, name, endpoint, program, identities=identities,
             alias=alias, client=reviewed.client, configuration=reviewed.configuration,
+            connection=reviewed.connection,
         )
         binding.require_current()
         return binding

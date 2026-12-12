@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
+import shlex
 import shutil
+import stat
 import sys
 from abc import ABC, abstractmethod
 from base64 import urlsafe_b64encode
@@ -57,6 +60,37 @@ class TransportFile(TransportInput, Sha256Digest):
                 physical=physical,
                 sha256=hashlib.file_digest(stream, "sha256").hexdigest(),
             )
+
+
+@dataclass(frozen=True)
+class TransportSocket:
+    """One owner-only Unix socket incarnation, not merely its reusable path."""
+
+    path: Path
+    physical: Path
+    device: int
+    inode: int
+    owner: int
+
+    @classmethod
+    def capture(cls, path: Path) -> Self:
+        reference = path.expanduser().absolute()
+        try:
+            physical = reference.resolve(strict=True)
+            observed = physical.stat()
+        except FileNotFoundError:
+            raise StorageDenied(f"StorageRule: SSH control socket is absent: {reference}") from None
+        if not stat.S_ISSOCK(observed.st_mode):
+            raise StorageDenied("StorageRule: SSH ControlPath must resolve to a Unix socket")
+        if observed.st_uid != os.getuid() or observed.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            raise StorageDenied(
+                "StorageRule: SSH control socket must be owned by Core without group/other writes"
+            )
+        return cls(reference, physical, observed.st_dev, observed.st_ino, observed.st_uid)
+
+    def require_current(self) -> None:
+        if self.capture(self.path) != self:
+            raise StorageDenied(f"StorageRule: SSH control socket changed: {self.path}")
 
 
 @dataclass(frozen=True)
@@ -184,6 +218,66 @@ class RemoteTransport(DeclaredFamily, affix="Transport"):
     """Provider-free declarations; native implementations serve the same wire identity."""
 
 
+class SshConnection(DeclaredFamily, affix="SshConnection"):
+    """How one admitted SSH command reaches its host."""
+
+    def require_current(self) -> None:
+        """Recheck any connection-specific identity before an invocation."""
+
+    @abstractmethod
+    def require_shell(self, transport: SshTransport, shell: tuple[str, ...], cwd: Path) -> None:
+        """Require the command form that provides this connection guarantee."""
+
+    def instructions(self, transport: SshTransport) -> tuple[str, ...]:
+        return ()
+
+
+@dataclass(frozen=True, slots=True)
+class DirectSshConnection(SshConnection):
+    """Open the connection declared by the reviewed configuration."""
+
+    def require_shell(self, transport: SshTransport, shell: tuple[str, ...], cwd: Path) -> None:
+        transport.require_config_shell(shell, cwd)
+
+
+@dataclass(frozen=True, slots=True)
+class ExistingControlMasterSshConnection(SshConnection):
+    """Use one captured multiplexing master; never fall back to a new connection."""
+
+    socket: TransportSocket
+
+    def require_current(self) -> None:
+        self.socket.require_current()
+
+    def proxy_command(self, transport: SshTransport) -> str:
+        return shlex.join(
+            (
+                str(transport.client.path),
+                "-F",
+                str(transport.configuration.path),
+                "-S",
+                str(self.socket.path),
+                "-O",
+                "proxy",
+                transport.alias,
+            )
+        )
+
+    def require_shell(self, transport: SshTransport, shell: tuple[str, ...], cwd: Path) -> None:
+        if len(shell) != 5 or shell[3:] != ("-o", f"ProxyCommand={self.proxy_command(transport)}"):
+            raise StorageDenied(
+                "StorageRule: existing-master SSH needs its fail-closed ProxyCommand"
+            )
+        transport.require_config_shell(shell[:3], cwd)
+
+    def instructions(self, transport: SshTransport) -> tuple[str, ...]:
+        proxy = shlex.quote(f"ProxyCommand={self.proxy_command(transport)}")
+        return (
+            f"Existing SSH master: {self.socket.path}; transport shell "
+            f"ssh -F {shlex.quote(str(transport.configuration.path))} -o {proxy}",
+        )
+
+
 @dataclass(frozen=True, kw_only=True)
 class SshTransport(RemoteTransport, declared_name=None):
     """A reviewed OpenSSH executable, alias and self-contained configuration."""
@@ -191,11 +285,13 @@ class SshTransport(RemoteTransport, declared_name=None):
     alias: str
     client: TransportFile
     configuration: TransportFile
+    connection: SshConnection
     identities: tuple[TransportInput, ...] = ()
 
     def require_ssh_inputs(self) -> None:
         self.client.require_current()
         self.configuration.require_current()
+        self.connection.require_current()
         for identity in self.identities:
             identity.require_current()
 
@@ -205,7 +301,7 @@ class SshTransport(RemoteTransport, declared_name=None):
     def require_current(self) -> None:
         raise StorageDenied("StorageRule: transport validation requires the native served implementation")
 
-    def require_shell(self, shell: tuple[str, ...], cwd: Path) -> None:
+    def require_config_shell(self, shell: tuple[str, ...], cwd: Path) -> None:
         if len(shell) != 3 or shell[1] != "-F":
             raise StorageDenied(
                 "StorageRule: use exactly ssh -F with the reviewed transport config"
@@ -217,8 +313,14 @@ class SshTransport(RemoteTransport, declared_name=None):
             raise StorageDenied("StorageRule: command selected a different transport config")
         self.require_current()
 
+    def require_shell(self, shell: tuple[str, ...], cwd: Path) -> None:
+        self.connection.require_shell(self, shell, cwd)
+
     def instructions(self) -> tuple[str, ...]:
-        return (f'Remote SSH alias: {self.alias}; configuration {self.configuration.path}',)
+        return (
+            f'Remote SSH alias: {self.alias}; configuration {self.configuration.path}',
+            *self.connection.instructions(self),
+        )
 
 
 @dataclass(frozen=True)
