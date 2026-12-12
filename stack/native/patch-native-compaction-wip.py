@@ -19,6 +19,7 @@ RETURN_ANCHOR = (
 )
 RETURN_CARRIED = (
     "        const recovery = await compactionRecovery(preparation, this._nativeRun.ownerTools, signal);\n"
+    '        customInstructions = [customInstructions, recovery].filter(Boolean).join("\\n\\n") || undefined;\n'
     "        const result = await compact(preparation, request.model, request.apiKey, request.headers, customInstructions, "
     "signal, request.thinkingLevel, this.agent.streamFunction, request.env, this.settingsManager.getRetrySettings(), "
     'this._summarizationRetryCallbacks({ source: "compaction", reason }), undefined);\n'
