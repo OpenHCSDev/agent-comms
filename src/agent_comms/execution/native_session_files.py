@@ -15,6 +15,8 @@ from functools import partial
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
+
 from agent_comms.nominal.async_types import UnitFuture
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import ProcessPlatform, ProcessIdentity
@@ -24,7 +26,6 @@ from agent_comms.execution.native_input_proof import NativeInputProof
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.execution.session_revision import ObservedSessionFiles
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, WireName
 from agent_comms.storage.locked_store import DurableFile, PatternFile
 from agent_comms.storage.private_path import PrivateDirectoryRole, PrivateFileRole, TrustedAncestorRole

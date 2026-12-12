@@ -1005,11 +1005,12 @@ diff --git a/dist/modes/rpc/rpc-mode.js b/dist/modes/rpc/rpc-mode.js
                  return success(id, "follow_up", { disposition });
              }
              case "abort": {
-@@ -376,6 +377,7 @@
+@@ -376,6 +377,8 @@
                      autoCompactionEnabled: session.autoCompactionEnabled,
                      messageCount: session.messages.length,
                      pendingMessageCount: session.pendingMessageCount,
 +                    nativeInputProofCapability: session.nativeInputProof.available(session.sessionManager) ? "pi-native-input-v1-live-only" : null,
++                    contextUsage: session.getContextUsage(),
                  };
                  return success(id, "get_state", state);
              }
@@ -1037,11 +1038,12 @@ diff --git a/dist/modes/rpc/rpc-types.d.ts b/dist/modes/rpc/rpc-types.d.ts
      message: string;
      images?: ImageContent[];
  } | {
-@@ -154,6 +157,7 @@
+@@ -154,6 +157,8 @@
      followUpMode: "all" | "one-at-a-time";
      sessionFile?: string;
      sessionId: string;
 +    nativeInputProofCapability?: "pi-native-input-v1-live-only" | null;
++    contextUsage?: SessionStats["contextUsage"];
      sessionName?: string;
      autoCompactionEnabled: boolean;
      messageCount: number;

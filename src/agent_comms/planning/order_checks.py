@@ -12,6 +12,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.child_outcome import (
     CheckPrinted,
     ChildOutcome,
@@ -24,7 +26,6 @@ from agent_comms.execution.child_process import (
     SpawnedProcess,
 )
 from agent_comms.installer.native_build_inputs import ConfiguredChildStdio
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, PathText
 from agent_comms.projects.change_report import CitationProject
 from agent_comms.projects.checkouts import DetachedStart, ScratchCheckout

@@ -6,7 +6,7 @@ from abc import abstractmethod
 from dataclasses import dataclass
 
 from agent_comms.nominal.field_codec import NullMember, TaggedRecordMember, TaggedUnion
-from agent_comms.registry.thread_identity import ThreadIncarnation
+from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 
 
 class TeamBoardSelection(TaggedUnion, affix="TeamBoards"):
@@ -20,11 +20,28 @@ class TeamBoardSelection(TaggedUnion, affix="TeamBoards"):
     @abstractmethod
     def includes(self, recipient: ThreadIncarnation) -> bool: ...
 
-    @abstractmethod
-    def combined(self, other: TeamBoardSelection) -> TeamBoardSelection: ...
+    def combined(self, other: TeamBoardSelection) -> TeamBoardSelection:
+        return CombinedTeamBoards(self, other)
 
-    @abstractmethod
-    def with_names(self, names: frozenset[str]) -> TeamBoardSelection: ...
+    def with_names(self, names: frozenset[str]) -> TeamBoardSelection:
+        return self.combined(NamedTeamBoards(names))
+
+
+@dataclass(frozen=True)
+class RecipientTeamBoards(TaggedRecordMember, TeamBoardSelection):
+    recipient: RecordedThreadIncarnation
+
+    def includes(self, recipient: ThreadIncarnation) -> bool:
+        return self.recipient == recipient
+
+
+@dataclass(frozen=True)
+class CombinedTeamBoards(TaggedRecordMember, TeamBoardSelection):
+    left: TeamBoardSelection
+    right: TeamBoardSelection
+
+    def includes(self, recipient: ThreadIncarnation) -> bool:
+        return self.left.includes(recipient) or self.right.includes(recipient)
 
 
 @dataclass(frozen=True)

@@ -12,8 +12,9 @@ from functools import cached_property
 from types import MappingProxyType
 from typing import Mapping, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.service_passes import ServicePasses, ServicePassStore
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import MessageId
 from agent_comms.planning.order_phase import OrderPhase
 from agent_comms.planning.orders import HeadVerdict, StoredHeadReview

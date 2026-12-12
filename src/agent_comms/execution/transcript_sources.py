@@ -14,6 +14,8 @@ from pathlib import Path
 from sqlite3 import Connection
 from typing import Annotated, ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.errors import StaleRevision, TranscriptChanged
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.external_transcript_file import ExternalTranscriptFile
@@ -42,7 +44,6 @@ from agent_comms.messaging.sent_message import (
 )
 from agent_comms.messaging.sent_reports import ResolvesSentReports
 from agent_comms.messaging.watched import FileSource, Watched
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,

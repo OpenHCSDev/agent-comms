@@ -12,7 +12,6 @@ from agent_comms.execution.native_session_prepare import NativeSessionPreparatio
 from agent_comms.execution.pi_commands import (
     ClearQueue,
     FollowingPrompt,
-    GetSessionStats,
     GetState,
     InterruptSteering,
     PiCommand,
@@ -180,7 +179,7 @@ async def test_cancelling_a_receipt_waiter_does_not_cancel_the_native_receipt(fo
 @pytest.mark.parametrize("requesting", (False, True))
 async def test_retiring_a_snapshot_keeps_its_written_replies_correlatable(requesting: bool):
     channel = PiRpcChannel(asyncio.StreamReader())
-    pending = (channel.track(GetState()), channel.track(GetSessionStats()))
+    pending = channel.track(GetState())
     snapshot = ReadingStats(pending)
 
     async def requested() -> ReadingStats:
@@ -192,15 +191,14 @@ async def test_retiring_a_snapshot_keeps_its_written_replies_correlatable(reques
         await asyncio.wait((task,))
         state = RequestingStats(task)
     await state.close()
-    assert all(not item.future.done() for item in pending)
-    for item in pending:
-        command = item.request
-        response = channel.decode_record(json.dumps({
-            "type": "response", "command": command.declared_name,
-            "id": command.require_id(), "success": True, "data": {},
-        }).encode())
-        assert channel.correlate(response) is command
-        assert await item.response() is response
+    assert not pending.future.done()
+    command = pending.request
+    response = channel.decode_record(json.dumps({
+        "type": "response", "command": command.declared_name,
+        "id": command.require_id(), "success": True, "data": {},
+    }).encode())
+    assert channel.correlate(response) is command
+    assert await pending.response() is response
     await channel.finish_input()
 
 

@@ -11,6 +11,8 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, ClassVar, NoReturn
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.database import (
     CoordinationStore,
     InvalidStore,
@@ -44,7 +46,6 @@ from agent_comms.messaging.notification_progress import (
     ShownToModelProgress,
     UnansweredResponse,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, ThreadLookup, boundary_decoder
 from agent_comms.registry.notification_selection_read import NotificationSelectionRead
 from agent_comms.registry.recipient_activity import RecipientActivity

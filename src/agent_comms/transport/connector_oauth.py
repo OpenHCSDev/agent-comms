@@ -12,8 +12,8 @@ from dataclasses import dataclass, field, replace
 from typing import ClassVar, Literal, Self, get_args
 
 from aiohttp import web
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.transport.connector_store import (

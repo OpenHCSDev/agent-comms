@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from itertools import zip_longest
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.storage.file_observation import FileObservation, MissingFile
 
 

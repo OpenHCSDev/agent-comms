@@ -16,11 +16,11 @@ from functools import cached_property, lru_cache
 from pathlib import Path
 from typing import Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import ConfigDict
 from pydantic.alias_generators import to_camel
 
 from agent_comms.cli_bridges.wire_models import WireModel
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import GitCommitText, PathText, WireExclude, projected
 from agent_comms.projects.checkout_status import GitHead
 from agent_comms.projects.checkouts import Checkout

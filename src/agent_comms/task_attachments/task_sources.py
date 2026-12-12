@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Annotated, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution import input_attempt
 from agent_comms.cli_bridges.delivery_outcome import Outcome
 from agent_comms.errors import RelationViolationError
@@ -25,7 +27,6 @@ from agent_comms.messaging.task_callbacks import DeliveredContext, TeamObservati
 import agent_comms.messaging.messages as messages
 import agent_comms.messaging.retained_task_facts as task_facts
 from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, ThreadLookup, TurnId, WireOmitDefault
 from agent_comms.planning.owner_requests import OwnerRequestId, RequestDirective
 from agent_comms.planning.task_scope import TaskScope, TaskScopeSelection

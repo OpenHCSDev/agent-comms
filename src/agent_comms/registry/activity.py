@@ -13,10 +13,10 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     ArtifactExclude,
     FieldCodec,

@@ -54,6 +54,8 @@ from typing import (
     NoReturn,
 )
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_outcome import (
     ChildOutcome,
@@ -102,7 +104,6 @@ from agent_comms.installer.native_build_inputs import (
     GitLaunch,
     StdioOptions,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     Id128,
@@ -477,18 +478,16 @@ class ChildLaunch:
         self.identity_r, identity_w = os.pipe()
         self.identity_writer = os.fdopen(identity_w, "wb", buffering=0)
 
-    @property
-    def argv(self) -> tuple[str, ...]:
-        # The exec gate runs this decoder's code before exec of the selected command.
+    def argv(self, stdio: ChildStdio) -> tuple[str, ...]:
         return (
             str(LaunchRuntime.running().interpreter),
-            "-c",
-            _EXEC_GATE,
+            str(Path(__file__).with_name("exec_gate.py")),
             str(self.read_fd),
             str(self.error_writer.fileno()),
             str(self.lifetime.launcher(self.platform)),
             str(int(self.lifetime.is_handoff())),
             str(self.identity_writer.fileno()),
+            str(stdio.controlling_terminal_fd),
             *self.lifetime.command(self.command),
         )
 
@@ -517,15 +516,16 @@ class ChildLaunch:
     ) -> SpawnedProcess:
         """Hand back the launch handle before the platform allows exec."""
         process = subprocess.Popen(
-            self.argv, cwd=cwd,
+            self.argv(stdio), cwd=cwd,
             env=self.lifetime.environment(self.runtime.child_environment(env)),
             **stdio.streams, **self.options,
         )
         return self.spawned(process)
 
     async def spawn_async(self, *, cwd, env, stdio: ChildStdio) -> AttachedChild:
+        argv = self.argv(stdio)
         process = await asyncio.create_subprocess_exec(
-            self.argv[0], *self.argv[1:], cwd=cwd,
+            argv[0], *argv[1:], cwd=cwd,
             env=self.lifetime.environment(self.runtime.child_environment(env)),
             **stdio.options, **self.options,
         )
@@ -653,39 +653,6 @@ class ChildResult:
         return (f"Process {self.outcome.summary}\n"
                 f"stdout:\n{self.stdout.decode(errors="replace")}\n"
                 f"stderr:\n{self.stderr.decode(errors="replace")}")
-
-
-# The gate establishes identity before even an instantaneous executable can
-# exit. It owns no business logic or stored state and preserves exec PID/group.
-_EXEC_GATE = """import os,sys
-fd=int(sys.argv[1]); error_fd=int(sys.argv[2]); launcher=int(sys.argv[3])
-handoff=int(sys.argv[4]); identity_fd=int(sys.argv[5])
-if handoff:
-    ready_r, ready_w = os.pipe()
-    resident = os.fork()
-    if resident:
-        os.close(ready_w)
-        ready = os.read(ready_r, 1); os.close(ready_r)
-        if ready != b'R': os._exit(126)
-        os.write(identity_fd, str(resident).encode()); os.close(identity_fd)
-        os._exit(0)
-    os.close(ready_r)
-    os.setsid()
-    os.write(ready_w, b'R'); os.close(ready_w)
-os.close(identity_fd)
-if launcher:
-    import ctypes
-    # PR_SET_PDEATHSIG (1) survives exec: the kernel kills this child with its launcher.
-    if ctypes.CDLL(None, use_errno=True).prctl(1, 9):
-        os.write(error_fd, str(ctypes.get_errno()).encode()); os._exit(126)
-    if os.getppid() != launcher: os._exit(126)
-go=os.read(fd,1); os.close(fd)
-if go != b'G': sys.exit(126)
-os.set_inheritable(error_fd, False)
-try: os.execvpe(sys.argv[6], sys.argv[6:], os.environ)
-except OSError as error:
-    os.write(error_fd, str(error.errno).encode()); os._exit(126)
-"""
 
 
 async def _exec_error(fd: int, command: str) -> None:
@@ -937,6 +904,10 @@ class StreamingChildStdio(ChildStdio):
 @dataclass(frozen=True)
 class TerminalChildStdio(ChildStdio):
     terminal: IO[bytes] | IO[str]
+
+    @property
+    def controlling_terminal_fd(self) -> int:
+        return 0
 
     @property
     def streams(self) -> StdioOptions:

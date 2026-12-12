@@ -11,8 +11,9 @@ from typing import (
     Self,
 )
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import TodoError
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.change_report import FetchedRevision
 from agent_comms.projects.repository_name import RepositoryName

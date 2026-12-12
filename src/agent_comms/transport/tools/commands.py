@@ -11,6 +11,8 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from typing import Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
+
 from agent_comms.coordination.tables.refusals import SendRefusal
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.messaging.channels import Channel, SavedView, ViewMatch
@@ -27,7 +29,6 @@ from agent_comms.messaging.notification_evidence import (
 from agent_comms.messaging.page_traversal import NewestCursor, PageCursor
 from agent_comms.messaging.send_result import CorrectionResult
 from agent_comms.messaging.tag_edits import ListTagEdit, TagEdit
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     ContextSource,
     WireForm,

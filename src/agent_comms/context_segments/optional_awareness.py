@@ -14,6 +14,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.cohort_schema import (
     AwarenessClaimGenerations,
     ClaimBatchAcknowledgements,
@@ -30,7 +32,6 @@ from agent_comms.execution.turn_context import (
     InstructionSegment,
     TurnContext,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, ThreadLookup
 from agent_comms.nominal.lifecycle_capability import Complete
 from agent_comms.waking.errors import ProjectionUnavailableError

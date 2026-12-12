@@ -7,10 +7,11 @@ import os
 from abc import abstractmethod
 from dataclasses import dataclass
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.retained_task_facts import RetainedTaskFacts
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 
 

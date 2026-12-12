@@ -17,6 +17,8 @@ from itertools import product
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, NoReturn, Self, TextIO
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.errors import DMPaintedBoundChanged, DMScopeChanged
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
 from agent_comms.execution.launch_runtime import CallingThreadUnavailable
@@ -30,7 +32,6 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.notification_evidence import AllOutcomes, DisplayOutcomes, OutcomeViewer
 from agent_comms.messaging.projection_source import ProjectionSource
 from agent_comms.messaging.recorded_bus import RecordedBus, RecordedBusIdentity
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     CapabilityUnion,
     FieldCodec,

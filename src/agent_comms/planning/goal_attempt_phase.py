@@ -5,8 +5,9 @@ from dataclasses import dataclass
 from sqlite3 import Connection
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import UnresolvedAttemptError
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Failed, Terminal
 from agent_comms.planning.attempt_resolution import AttemptResolution

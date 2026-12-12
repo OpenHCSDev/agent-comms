@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from metaclass_registry.class_fact import ClassFact
+
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.messaging.projection_source import ProducedRow, ProjectionSource
-from agent_comms.nominal.class_fact import ClassFact
 from agent_comms.nominal.field_codec import ThreadLookup
 
 

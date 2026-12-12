@@ -22,6 +22,7 @@ from functools import cached_property, partial
 from multiprocessing.connection import Connection
 from typing import ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms.comms import Comms
@@ -47,9 +48,9 @@ from agent_comms.messaging.revision_views import (
     SidebarView,
     StatusView,
     StoresView,
+    ThreadBranchView,
 )
-from agent_comms.messaging.watched import FileSource
-from agent_comms.nominal.declared_family import DeclaredFamily
+from agent_comms.messaging.watched import Watched
 from agent_comms.nominal.field_codec import MessageId
 from agent_comms.planning.goal_presentation import GoalExecutionControls
 from agent_comms.planning.goal_waits import GoalWaits
@@ -66,6 +67,7 @@ from agent_comms.registry.registry_names import DeletedThread
 from agent_comms.registry.thread_presentation import ThreadPresentation
 from agent_comms.registry.view_unread import ReplyIndexResult
 from agent_comms.storage.locked_store import LockedStore
+from agent_comms.storage.native_changes import ChangeSource, FileSource
 from agent_comms.storage.typed_table import TypedTable
 from agent_comms.team.team_board_selection import TeamBoardSelection
 from agent_comms.team.team_hud import TeamBoardPublicationStore
@@ -115,7 +117,11 @@ from agent_comms.ui_model.observation import (
     ViewerEnd,
     ViewsRetired,
 )
-from agent_comms.ui_model.team_board_observation import TeamHudObserved
+from agent_comms.transport.background_runs import BackgroundRunStore
+from agent_comms.ui_model.run_output_cursor import RunOutputCursor
+from agent_comms.ui_model.surface_observation import (
+    ObserveRunOutputs, StopRunOutputs, TeamHudObserved,
+)
 from agent_comms.ui_model.observation_wire import (
     EncodedConnection,
     ObservationPeer,
@@ -159,9 +165,11 @@ class LiveObservationInterest(ObservationInterest):
 
     def receive(self, observation: Observation, service: ObservationService) -> None:
         kind = type(observation)
-        self.observations[kind] = self.observations.get(
-            kind, ObservationLifetime(),
-        ).for_interest(observation)
+        previous = self.observations.get(kind, ObservationLifetime())
+        selected = previous.for_interest(observation)
+        self.observations[kind] = selected
+        if selected is not previous:
+            selected.activate(service)
         service.observe_again()
 
     def stop(self) -> ObservationInterest:
@@ -199,6 +207,9 @@ class LiveObservationInterest(ObservationInterest):
 
 
 class ObservationLifetime:
+    def activate(self, service: ObservationService) -> None:
+        """Acquire an accepted interest's resources, not a discarded candidate's."""
+
     def for_interest(self, requested: Observation) -> Observation:
         return requested
 
@@ -281,6 +292,40 @@ class ReadingObservation[InterestT: InterestRequest](
 
     def after_read(self, service: ObservationService) -> None:
         """Subscribe to completion when this observation has unfinished preparation."""
+
+
+class SourceReading[InterestT: InterestRequest](
+    ReadingObservation[InterestT], declared_name=None,
+):
+    """An interest owns its source watch in the service's existing task group."""
+
+    view = StoresView()
+
+    def __init__(self, request: InterestT):
+        super().__init__(request)
+        self.resources = ExitStack()
+
+    @abstractmethod
+    def change_sources(self, comms: Comms) -> tuple[ChangeSource, ...]: ...
+
+    def activate(self, service: ObservationService) -> None:
+        sources = self.change_sources(service.comms)
+        if sources:
+            watching = service.tasks.create_task(self.watch_sources(service, sources))
+            self.resources.callback(watching.cancel)
+
+    async def watch_sources(
+        self, service: ObservationService, sources: tuple[ChangeSource, ...],
+    ) -> None:
+        async with aclosing(Watched.watch_sources(*sources)) as changes:
+            async for _ in changes:
+                service.interest.prepared(self, service)
+
+    def close(self) -> None:
+        try:
+            super().close()
+        finally:
+            self.resources.close()
 
 
 @dataclass(frozen=True)
@@ -670,6 +715,58 @@ class TeamHudReading(ReadingObservation[ObserveTeamHud]):
         return self.prepare(comms, revision)
 
 
+class RunOutputReading(SourceReading[ObserveRunOutputs]):
+    """Publish bounded cuts fairly; execution and retained logs stay with Core's run store."""
+
+    view = ThreadBranchView()
+    chunk_bytes: ClassVar[int] = 64 * 1024
+
+    def __init__(self, request: ObserveRunOutputs):
+        super().__init__(request)
+        self.cursors = {interest: RunOutputCursor(interest) for interest in request.interests}
+
+    def continue_from(self, previous: Self) -> Self:
+        self.cursors = {
+            interest: previous.cursors.get(interest, cursor)
+            for interest, cursor in self.cursors.items()
+        }
+        return self
+
+    def change_sources(self, comms: Comms) -> tuple[ChangeSource, ...]:
+        store = BackgroundRunStore.of(comms)
+        sources: list[ChangeSource] = []
+        for interest in self.request.interests:
+            run_id = interest.run.run_id
+            sources.extend((FileSource(store.record(run_id).path), FileSource(store.told_record(run_id).path)))
+            sources.extend(FileSource(run.log) for run in store.run(run_id).present())
+        return tuple(dict.fromkeys(sources))
+
+    def step(self, service: ObservationService, revision: WireRevision) -> None:
+        # Append frames cannot be coalesced like snapshots. Borrow the writer's
+        # existing busy/queue state instead of buffering an entire log behind it.
+        if not service.writing and not service.unwritten:
+            super().step(service, revision)
+
+    def read(self, comms: Comms, revision: WireRevision) -> Generator[ObservationStep]:
+        store = BackgroundRunStore.of(comms)
+        pending = deque(
+            cursor.read_round(store, revision, self.chunk_bytes)
+            for cursor in self.cursors.values()
+        )
+        try:
+            while pending:
+                reading = pending.popleft()
+                try:
+                    frame = next(reading)
+                except StopIteration:
+                    continue
+                pending.append(reading)
+                yield frame
+        finally:
+            for reading in pending:
+                reading.close()
+
+
 class _LocatedThreadsOutcome(MroDispatch):
     @handles(ReadValue)
     def observed(
@@ -952,6 +1049,14 @@ class ObservationService(ObservationHost, MroDispatch):
     def handle_stop_sidebar(self, request: StopSidebar) -> None:
         self.interest.remove(SidebarReading)
 
+    @handles(ObserveRunOutputs)
+    def handle_observe_run_outputs(self, request: ObserveRunOutputs) -> None:
+        self.interest.receive(RunOutputReading(request), self)
+
+    @handles(StopRunOutputs)
+    def handle_stop_run_outputs(self, request: StopRunOutputs) -> None:
+        self.interest.remove(RunOutputReading)
+
     @handles(StopTeamHud)
     def handle_stop_team_hud(self, request: StopTeamHud) -> None:
         self.interest.remove(TeamHudReading)
@@ -1017,6 +1122,8 @@ class ObservationService(ObservationHost, MroDispatch):
         finally:
             self.writing = False
         self.written_sidebar = next_sidebar
+        if not self.unwritten:
+            self.observe_again()
         return True
 
     async def write_loop(self) -> None:

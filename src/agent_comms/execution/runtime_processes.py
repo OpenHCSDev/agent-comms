@@ -7,9 +7,10 @@ from abc import abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.process_identity import IdentityMismatchError, ProcessPlatform, ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.nominal.declared_family import DeclaredFamily
 
 
 class RuntimeReference(DeclaredFamily, affix="Reference"):

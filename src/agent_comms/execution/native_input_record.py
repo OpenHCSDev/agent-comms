@@ -11,6 +11,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.assignment_states import AssignmentState, TriagePendingAssignment
 from agent_comms.coordination.contracts import validate_execution_id
 from agent_comms.coordination.errors import (
@@ -35,7 +37,6 @@ from agent_comms.execution.transcript_routes import (
     TranscriptProjection,
 )
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     AssignmentId,
     FieldCodec,

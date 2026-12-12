@@ -8,12 +8,13 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Annotated
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_verbs.cli_result import PresenceExcludedReply
 from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.process_identity import NoProcess, ProcessState
 from agent_comms.execution.runtime_info import RuntimeInfo
 from agent_comms.messaging.pending_count_source import PendingCountSource
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     JsonShapeFamily,
     JsonShapeMember,

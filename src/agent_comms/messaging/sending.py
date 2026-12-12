@@ -52,6 +52,7 @@ from agent_comms.messaging.messages import (
     NoticeRole,
 )
 from agent_comms.messaging.mention_workload import MentionedWork, MentionWorkload
+from agent_comms.messaging.surface_provider import CommsSurfaceProvider
 from agent_comms.messaging.send_result import (
     CorrectionComplete,
     CorrectionFailed,
@@ -158,6 +159,7 @@ class Messaging(BusMessaging, InputUserIdentity[Thread], PresenceMessageSender):
         source_turn: SourceTurn = NoSourceTurn(),
         answerer: AnswerAuthority = SenderReceipts(),
         files: tuple[FileUpload, ...] = (),
+        surfaces: tuple[CommsSurfaceProvider, ...] = (),
     ) -> SendResult:
         """Return the committed envelope and its separate wording-correction outcome."""
         type.require_sendable()
@@ -185,6 +187,7 @@ class Messaging(BusMessaging, InputUserIdentity[Thread], PresenceMessageSender):
             task=task,
             report=report,
             answers=tuple(dict.fromkeys((*answers, *self._answered_by(owner, target, source_turn)))),
+            surfaces=surfaces,
         )
         committed = self._publish(
             message, origin, destination=CommandTarget.named(target), files=files)

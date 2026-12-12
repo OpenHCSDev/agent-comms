@@ -7,8 +7,9 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar, TextIO
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.nominal.compact_text import CompactText
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 
 

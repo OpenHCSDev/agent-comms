@@ -2,7 +2,8 @@
 
 from collections.abc import Callable
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
+
 
 
 class HeartbeatDelivery(DeclaredFamily, affix="HeartbeatDelivery"):

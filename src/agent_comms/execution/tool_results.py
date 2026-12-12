@@ -7,9 +7,9 @@ from difflib import unified_diff
 from typing import Literal
 from urllib.parse import quote
 
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import NullMember
 
 SENT_MESSAGE_MIME = "application/vnd.agent-comms.sent-message+json"

@@ -6,6 +6,8 @@ from typing import Annotated
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.nominal.field_codec import Argument, FieldCodec, Normalize
 from agent_comms.projects.checkout_publication import PublishingCheckout
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.registry.threads import Thread
 from agent_comms.transport.tool_caller import ThreadCaller
 
@@ -23,6 +25,10 @@ class HomeCheckoutCliCommand(CliCommand):
 
     def home(self, ctx: CliBus) -> tuple[Thread, PublishingCheckout]:
         thread = ctx.registry.require(self.caller.own_thread())
-        checkout = self.checkout.qualified_for(thread.worktree)
-        ctx.registry.storage_rule.require_destination(thread, checkout.path)
+        rule = ctx.registry.storage_rule
+        reads = RepositoryReads()
+        repository = reads.repository(self.checkout.path).github
+        source = rule.reused_checkout(thread, repository, thread.worktree.path, reads)
+        checkout = self.checkout.qualified_for(Checkout(source))
+        rule.require_destination(thread, checkout.path)
         return thread, checkout

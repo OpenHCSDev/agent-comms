@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.messaging.assignment_notice import AssignmentNotice
 from agent_comms.messaging.notification_contracts import RecipientActivityRead
 from agent_comms.messaging.notification_progress import (
@@ -10,7 +12,6 @@ from agent_comms.messaging.notification_progress import (
     DeliveryProgress,
     TakenProgress,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.thread_identity import ThreadIncarnation
 
 class RecipientActivity(

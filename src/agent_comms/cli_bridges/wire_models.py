@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import partial
 from typing import Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily, FamilyMeta
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -17,7 +18,6 @@ from pydantic._internal._model_construction import ModelMetaclass
 from typing_extensions import TypeForm
 
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.declared_family import DeclaredFamily, FamilyMeta
 from agent_comms.nominal.field_codec import FieldCodec
 
 

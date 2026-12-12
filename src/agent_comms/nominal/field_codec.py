@@ -7,6 +7,7 @@ try:
 except ImportError:  # Python 3.12/3.13 consumers of the nominal runtime.
     import typing_extensions as annotationlib
 import argparse
+from base64 import b64decode, b64encode
 import hashlib
 import inspect
 import json
@@ -62,7 +63,7 @@ from pydantic_core import core_schema
 from python_introspect import declared_field_label
 from typing_extensions import TypeAliasType, TypeForm
 
-from agent_comms.nominal.declared_family import DeclaredFamily, UntaggedRecords
+from metaclass_registry.declared_family import DeclaredFamily, UntaggedRecords
 from agent_comms.nominal.json_schema import JsonScalar, JsonSchemaOwner, JsonString
 from agent_comms.nominal.registration_inheritance import RegistrationInheritance
 from agent_comms.nominal.sealed import Sealed
@@ -678,9 +679,21 @@ class Argument(FieldDirective):
     def flags_for(self, name: str) -> tuple[str, ...]:
         return self.flags or ("--" + name.replace("_", "-"),)
 
+    def text(self, plan: FieldPlan, encoded: object) -> object:
+        """A declared one-field constructor consumes its field, not the record's repr."""
+        converter = self.options.get("type")
+        if isinstance(converter, type) and is_dataclass(converter):
+            entry, = FieldCodec.argument_fields(converter)
+            return entry.value.argument_text(entry.raw(encoded))
+        return plan.value.argument_text(encoded)
+
     def words(self, name: str, text: object) -> tuple[str, ...]:
         """The command-line words ``add_to``'s argument reads back as ``text``."""
         flag = self.flags_for(name)[0]
+        nargs = self.options.get("nargs")
+        if nargs is not None and nargs != "?":
+            values = tuple(str(value) for value in FieldCodec.decode(list[object], text))
+            return (flag, *values) if flag.startswith("-") else values
         return (f"{flag}={text}",) if flag.startswith("-") else (str(text),)
 
     def add_to(
@@ -861,9 +874,8 @@ class FieldPlan(ViewColumn):
 
     def argument_words(self, encoded: object) -> tuple[str, ...]:
         """The command-line spelling ``argument_payload`` decodes back to ``encoded``."""
-        return Argument.declared(self.annotation).words(
-            self.name, self.value.argument_text(encoded)
-        )
+        argument = Argument.declared(self.annotation)
+        return argument.words(self.name, argument.text(self, encoded))
 
     def editor_payload(self, value: object) -> object:
         return self.editor_normalizer(value)
@@ -3730,6 +3742,27 @@ class _ExactScalarDecoder[T](_ScalarDecoder[T, type[T]], JsonScalar):
         if not self.accepts(value):
             raise TypeError(f"Expected {self.target}, received {type(value).__name__}")
         return value
+
+
+class _BytesDecoder(_ScalarDecoder[bytes, type[bytes]], JsonString):
+    """Binary fields cross JSON as strict RFC 4648 base64, without text decoding."""
+
+    __slots__ = ()
+    annotations = (bytes,)
+
+    @boundary_decoder
+    def decode(self, data: object) -> bytes:
+        text = FieldCodec.decode(str, data)
+        with MalformedRecord.refusing("Invalid base64 bytes"):
+            return b64decode(text, validate=True)
+
+    def encode(self, value: bytes) -> str:
+        if type(value) is not bytes:
+            raise TypeError(f"Expected bytes, received {type(value).__name__}")
+        return b64encode(value).decode("ascii")
+
+    def value_schema(self) -> dict[str, JsonValue]:
+        return {**super().value_schema(), "contentEncoding": "base64"}
 
 
 class _PathDecoder(PathText, _TextEditorDecoder[Path]):

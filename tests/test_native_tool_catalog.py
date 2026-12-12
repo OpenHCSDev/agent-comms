@@ -2,7 +2,8 @@
 cannot be built (a Core-internal command holding a whole Todo recurses through its history)
 stops every teammate's full turn."""
 
-from agent_comms.nominal.declared_family import UnknownFamilyMember
+from metaclass_registry.declared_family import UnknownFamilyMember
+
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_identity import ToolName
 from agent_comms.transport.tool_caller import NoThreadCaller

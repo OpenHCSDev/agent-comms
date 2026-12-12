@@ -9,13 +9,13 @@ from dataclasses import dataclass, field, replace
 from types import get_original_bases
 from typing import Annotated, ClassVar, ParamSpec, Self, TypeVar, cast, get_args, get_origin
 
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch
 from pydantic import JsonValue
 from typing_extensions import TypeVarTuple
 
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.errors import UnexposedToolError
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     ArgumentsExclude,
     ContextSource,

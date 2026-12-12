@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, ClassVar
 
+from metaclass_registry.declared_family import UnknownFamilyMember
+
 from agent_comms.execution.pi_payloads import PiToolResult
 from agent_comms.execution.pi_wire import PiReported, UnsuppliedArgument
 from agent_comms.execution.turn_goal_permission import TurnGoalPermission
@@ -17,7 +19,6 @@ from agent_comms.messaging.envelope_claim_transitions import (
     FileClaimPath,
     WritableFileClaim,
 )
-from agent_comms.nominal.declared_family import UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,

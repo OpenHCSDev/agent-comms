@@ -3,8 +3,8 @@ import time
 from dataclasses import dataclass, replace
 
 import pytest
+from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.planning.goal_actions import SetGoalAction

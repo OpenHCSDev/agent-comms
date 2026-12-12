@@ -9,9 +9,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import ProcessState
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import (
     ClaimedIdentity,

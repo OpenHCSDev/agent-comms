@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
 from typing_extensions import TypeForm
 
 from agent_comms.errors import RelationViolationError
@@ -20,7 +21,6 @@ from agent_comms.installer.interpreter_operation import (
     SubjectPhase,
     TargetProbe,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import BoundedText, FieldPlan, PathText, SingleFieldValue
 from agent_comms.storage.locked_store import FilesRequest, InstallationFiles, RootFile
 from agent_comms.storage.store_files import BorrowedStoreLock, is_store_lock

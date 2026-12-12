@@ -6,9 +6,10 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_verbs.cli_result import TargetEditResult
 from agent_comms.messaging.channel_targets import ChannelTarget, Tag
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import RecordMember
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.registration import Registration

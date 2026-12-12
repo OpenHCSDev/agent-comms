@@ -26,6 +26,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, ClassVar, Self
 
 from metaclass_registry.core import REPLACES_REGISTERED_ATTRIBUTE
+from metaclass_registry.declared_family import DeclaredFamily, FamilyMember
 from metaclass_registry.discovery import import_module_preserving_root_logging
 
 from agent_comms.errors import RelationViolationError
@@ -50,7 +51,6 @@ from agent_comms.execution.transcript_cursor_reads import (
 )
 from agent_comms.execution.turn_outcome import TurnOutcome
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.declared_family import DeclaredFamily, FamilyMember
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, TurnId
 from agent_comms.nominal.served_declaration import ServesDeclaration
 from agent_comms.registry.thread_identity import (

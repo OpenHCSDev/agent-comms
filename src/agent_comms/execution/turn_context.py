@@ -10,6 +10,7 @@ from functools import cached_property, partial
 from types import MappingProxyType
 from typing import Annotated, ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily, DeclaredFirstMembers
 from pydantic import JsonValue
 
 from agent_comms.cli_verbs.cli_result import CliResult
@@ -33,7 +34,6 @@ from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.turn_item import NativeItemId, PiRequestKey
 from agent_comms.instructions.instruction_bytes import InstructionBytes
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.declared_family import DeclaredFamily, DeclaredFirstMembers
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     IdentityExclude,

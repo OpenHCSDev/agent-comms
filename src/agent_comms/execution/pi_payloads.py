@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from pydantic import JsonValue
 
 from agent_comms.execution import agent_events as events
@@ -99,7 +100,6 @@ from agent_comms.execution.turn_phase import FailedPhase, TurnPhase
 from agent_comms.messaging.routing import Routing
 from agent_comms.messaging.published_message import MessagePublished
 from agent_comms.transcript.transcript_events import SpokenTextWire
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     ExternalNull,
     ExternalNullMember,
@@ -1149,7 +1149,23 @@ class NativeSessionSnapshot(PiPayload):
 
 
 @dataclass(frozen=True)
-class StateData(NativeSessionSnapshot, PiResponseData):
+class SessionStatsData(NativeSessionSnapshot, PiResponseData):
+    context_usage: Annotated[
+        PiField[ReportedContextUsage | PiOmitted], WireName("contextUsage")
+    ] = PiOmitted()
+
+    def native_updates[Native: AttestedChild, Output: PayloadOutput](
+        self, session: PayloadSession[Native, Output]
+    ) -> Iterable[AgentEvent]:
+        for context in self.context_usage.present():
+            context.tokens.confirm(session.usage)
+            for _ in session.native.attestation.certain():
+                context.context_window.update_size(session.usage)
+        yield session.context_info()
+
+
+@dataclass(frozen=True)
+class StateData(SessionStatsData):
     def require_state(self) -> StateData:
         return self
 
@@ -1184,6 +1200,7 @@ class StateData(NativeSessionSnapshot, PiResponseData):
         session.active_session_file = self.session_file.text_or(session.active_session_file)
         self.model.context_window.observe_size(session.usage)
         yield self.agent_info(session)
+        yield from super().native_updates(session)
 
     def agent_info(self, session):
         """Project this actual native state, not a later usage-only observation."""
@@ -1197,22 +1214,6 @@ class StateData(NativeSessionSnapshot, PiResponseData):
     @property
     def session_busy(self) -> bool:
         return self.is_streaming.require() or self.is_compacting.require()
-
-
-@dataclass(frozen=True)
-class SessionStatsData(NativeSessionSnapshot, PiResponseData):
-    context_usage: Annotated[
-        PiField[ReportedContextUsage | PiOmitted], WireName("contextUsage")
-    ] = PiOmitted()
-
-    def native_updates[Native: AttestedChild, Output: PayloadOutput](
-        self, session: PayloadSession[Native, Output]
-    ) -> Iterable[AgentEvent]:
-        for context in self.context_usage.present():
-            context.tokens.confirm(session.usage)
-            for _ in session.native.attestation.certain():
-                context.context_window.update_size(session.usage)
-        yield session.context_info()
 
 
 @dataclass(frozen=True)

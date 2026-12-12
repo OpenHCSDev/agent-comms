@@ -5,13 +5,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, fields, replace
 from typing import Annotated, ClassVar, Literal
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.routing import DeliveryScope
 from agent_comms.nominal import field_codec
-from agent_comms.nominal.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import GoalId
+from agent_comms.nominal.field_codec import GoalId, ThreadLookup
 from agent_comms.registry.peer_relation import RelationRecord, RelationRevision
 from agent_comms.registry.peer_relevance import (
     CollaboratorRelevance,
@@ -213,12 +214,17 @@ class RelationshipEntry(DeclaredFamily, affix="Entry"):
     goal_contacts: tuple[GoalDerivedContact, ...] = ()
     available: ClassVar[bool] = True
 
+    @property
+    def identity(self) -> str:
+        """The row key; ordinary thread groups retain their target-name identity."""
+        return self.target
+
     @abstractmethod
     def present[T](self, presenter: RelationshipEntryPresenter[T]) -> T: ...
 
     def revalidates(self, earlier: RelationshipEntry) -> bool:
-        """A fresh navigation target must name the same target and keep its thread incarnation."""
-        return self.available and self.target == earlier.target and earlier.kept_by(self)
+        """A fresh navigation row must keep its identity and thread incarnation."""
+        return self.available and self.identity == earlier.identity and earlier.kept_by(self)
 
     def kept_by(self, current: RelationshipEntry) -> bool:
         """Whether ``current`` still shows what this earlier row showed."""
@@ -279,6 +285,27 @@ class UnavailableEntry(RelationshipEntry):
         return presenter.unavailable(self)
 
 
+@dataclass(frozen=True, kw_only=True)
+class FrozenEntryIdentity:
+    """A send-time participant keeps its creation lookup across renames and reuse."""
+
+    lookup: ThreadLookup
+
+    @property
+    def identity(self) -> str:
+        return str(self.lookup)
+
+
+@dataclass(frozen=True, slots=True)
+class FrozenPersonEntry(FrozenEntryIdentity, PersonEntry):
+    """The frozen participant is still present in the captured registry."""
+
+
+@dataclass(frozen=True, slots=True)
+class FrozenUnavailableEntry(FrozenEntryIdentity, UnavailableEntry):
+    """The original participant is no longer in the captured registry."""
+
+
 @dataclass(frozen=True, slots=True)
 class RelationshipGroup(DeclaredFamily, affix="RelationshipGroup"):
     """A declared group owns its identity, presentation and entry source."""
@@ -295,7 +322,7 @@ class RelationshipGroup(DeclaredFamily, affix="RelationshipGroup"):
 
     @classmethod
     def build(cls, context: RelationshipContext) -> RelationshipGroup:
-        return cls({entry.target: entry for entry in cls.supply(context)})
+        return cls({entry.identity: entry for entry in cls.supply(context)})
 
     @classmethod
     def is_group_type(cls, candidate: object) -> bool:
@@ -328,7 +355,7 @@ class SortableRelationshipGroup(RelationshipGroup):
         def key(item: RelationshipEntry) -> tuple[float, float, str]:
             return item.sort_key(order, context.sent)
 
-        return cls({entry.target: entry for entry in sorted(cls.supply(context), key=key)}, order)
+        return cls({entry.identity: entry for entry in sorted(cls.supply(context), key=key)}, order)
 
     def selectable(self) -> tuple[SortableRelationshipGroup, ...]:
         return (self,)

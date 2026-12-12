@@ -25,6 +25,8 @@ from importlib.resources import files
 from pathlib import Path
 from typing import ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 import agent_comms.cli_bridges
 import agent_comms_hooks
 from agent_comms.errors import RelationViolationError
@@ -61,7 +63,6 @@ from agent_comms.installer.model_listing import (
     NativeModels,
     UnlistedModels,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, ScratchName
 from agent_comms_hooks import ClaudeHookProgram, HookFamily
 from agent_comms_hooks.antigravity import (

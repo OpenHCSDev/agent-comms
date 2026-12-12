@@ -6,10 +6,11 @@ from dataclasses import dataclass, field
 from sqlite3 import Connection
 from typing import Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.transcript_record_base import RecordsCut, TranscriptRecord
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import PageRequestId, ThreadLookup
 from agent_comms.storage.recorded_time import EventTime
 from agent_comms.storage.typed_table import (

@@ -26,6 +26,8 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_bridges.conversational_slop import ResponseContext, SlopVerdict, verify_all
 from agent_comms.comms import Comms
 from agent_comms.errors import RelationViolationError
@@ -37,7 +39,6 @@ from agent_comms.messaging.agent_inbox import TakenInputStart
 from agent_comms.messaging.channel_targets import ChannelTarget, Tag
 from agent_comms.messaging.message_reference import AfterMessageStart, InboxStart
 from agent_comms.messaging.messages import InfoKind
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import ExternalThread
 

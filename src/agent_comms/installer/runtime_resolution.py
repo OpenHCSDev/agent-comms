@@ -20,6 +20,7 @@ from typing import Annotated, ClassVar, Self
 from urllib.parse import parse_qsl, urlencode, urlsplit
 from zipfile import ZipFile
 
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from packaging.markers import Marker, default_environment
 from packaging.requirements import Requirement
@@ -41,7 +42,6 @@ from agent_comms.installer.runtime_record import (
     RecordedResolution,
     RuntimePackage,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, GitCommitText, boundary_decoder
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName

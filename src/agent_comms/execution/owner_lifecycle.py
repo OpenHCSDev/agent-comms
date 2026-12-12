@@ -20,9 +20,10 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from pathlib import Path
 
+from metaclass_registry.declared_family import verified_module_name
+
 from agent_comms.cli_verbs.cli_result import TargetEditResult
 from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.nominal.declared_family import verified_module_name
 from agent_comms.coordination.attempt_recovery import RecoveryMonitorCapability
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.errors import RelationViolationError

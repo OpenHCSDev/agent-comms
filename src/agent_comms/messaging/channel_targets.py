@@ -13,6 +13,9 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, ClassVar
 
+from metaclass_registry.class_fact import ClassFact
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.errors import (
     HumanSendRefusedError,
@@ -25,8 +28,6 @@ from agent_comms.messaging.channel_sources import ChannelScopeFactory
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.projection_source import ProducedRow, ProjectionSource
 from agent_comms.messaging.response_policy import DirectPolicy, MentionedPolicy, ResponsePolicy
-from agent_comms.nominal.class_fact import ClassFact
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import NullMember, SingleFieldValue, SubclassUnion
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation

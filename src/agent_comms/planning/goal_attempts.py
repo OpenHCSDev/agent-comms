@@ -22,7 +22,6 @@ from agent_comms.execution.reservation_rules import ReservationRule, RuleCheck
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_failure_reads import GoalFailurePermit
 from agent_comms.execution.turn_item import UsageChargeId
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     AttemptId,
     AttemptToken,

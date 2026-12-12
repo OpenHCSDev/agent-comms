@@ -12,6 +12,8 @@ from itertools import repeat
 from pathlib import Path
 from typing import Annotated, ClassVar, Literal, Never, Self, TextIO, cast
 
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
+
 from agent_comms.execution.imported_conversation import ImportedConversation
 from agent_comms.execution.imported_messages import ImportedMessage
 from agent_comms.execution.imported_session_metadata import ImportedSessionMetadata
@@ -60,7 +62,6 @@ from agent_comms.execution.transcript_routes import (
 )
 from agent_comms.execution.turn_item import FreshNativeId, NativeItemId
 from agent_comms.messaging.routing import NoTurnRouting, Routing
-from agent_comms.nominal.declared_family import DeclaredFamily, UnknownFamilyMember
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     InputId,

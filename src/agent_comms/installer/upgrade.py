@@ -30,6 +30,8 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, ClassVar, TextIO
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_bridges.bridge_pause import (
     BridgeResume,
     SessionBridge,
@@ -135,7 +137,6 @@ from agent_comms.installer.runtime_stack import Extendable
 from agent_comms.installer.target_tree import TargetTree
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import PathText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo

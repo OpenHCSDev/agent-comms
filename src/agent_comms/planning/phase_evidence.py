@@ -19,9 +19,9 @@ from itertools import batched
 from pathlib import Path, PurePosixPath
 from typing import ClassVar, cast, get_args, get_origin
 
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.phase_evidence_ast import (
     Census,

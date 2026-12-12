@@ -287,11 +287,10 @@ class WheelRuntime(RuntimeStack):
         self.source_runtime.require_available()
         metadata = tuple(ProjectMetadata.from_wheel(wheel) for wheel in self.wheels)
         selected = {project.name for project in metadata}
-        registered = {member.distribution for member in RuntimePackage.members_with(RuntimePackage)}
         required = {member.distribution for member in RuntimePackage.members_with(ConsoleScriptPackage)}
-        if len(selected) != len(metadata) or not required <= selected <= registered:
-            raise UpgradeRefused("Provide one exact wheel for each console-script package; "
-                                 "only declared runtime packages may be replaced")
+        if len(selected) != len(metadata) or not required <= selected:
+            raise UpgradeRefused("Provide one exact wheel for each console-script package, "
+                                 "with no duplicate distributions")
         declared = DeclaredUv.of(self.checkout / "pyproject.toml", self.uv)
         if not declared.accepts(self.commands.run(self.uv, "--version")):
             raise UpgradeRefused("Candidate preparation requires Core's existing declared uv")

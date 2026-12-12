@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.nominal.compact_text import ReportLines
-from agent_comms.nominal.declared_family import DeclaredFamily
 
 
 @dataclass(frozen=True)

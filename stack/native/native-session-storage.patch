@@ -2580,13 +2580,3 @@
              }
              // =================================================================
              // Commands (available for invocation via prompt)
---- a/dist/modes/rpc/rpc-types.d.ts
-+++ b/dist/modes/rpc/rpc-types.d.ts
-@@ -159,6 +159,7 @@ export interface RpcSessionState {
-     sessionId: string;
-     nativeInputProofCapability?: "pi-native-input-v1-live-only" | null;
-     sessionName?: string;
-+    nativeInputProofCapability?: "pi-native-input-v1-live-only" | null;
-     autoCompactionEnabled: boolean;
-     messageCount: number;
-     pendingMessageCount: number;

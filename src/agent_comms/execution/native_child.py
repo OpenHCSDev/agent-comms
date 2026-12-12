@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NoReturn, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.pi_payloads import AttestedChild, PiResponseData, StateData
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.execution.async_retirement import join_retirement
@@ -34,7 +36,6 @@ from agent_comms.execution.session_revision import SessionRevision
 from agent_comms.execution.context_provenance import Provenance
 from agent_comms.execution.turn_context import TurnContext
 from agent_comms.installer.native_package import VerifiedNativePackage
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.private_path import PrivateSocketRole
 from agent_comms.team.deal_delivery import DealDelivery

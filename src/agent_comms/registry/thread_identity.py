@@ -8,6 +8,13 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import TYPE_CHECKING, Annotated, ClassVar, Self, TypeVar
 
+from metaclass_registry.declared_family import (
+    DeclaredFamily,
+    UniqueExternalSelector,
+    UnknownFamilyMember,
+    declared_words,
+)
+
 from agent_comms.errors import RelationViolationError, RetiredThreadError
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.messaging.message_clock_source import SenderClockSource
@@ -19,14 +26,7 @@ from agent_comms.messaging.response_policy import (
     ResponsePolicy,
     TriagePolicy,
 )
-from agent_comms.nominal.class_fact import ClassFact
 from agent_comms.nominal.compact_text import NamedCompactText
-from agent_comms.nominal.declared_family import (
-    DeclaredFamily,
-    UniqueExternalSelector,
-    UnknownFamilyMember,
-    declared_words,
-)
 from agent_comms.nominal.field_codec import (
     DisclosureIdentity,
     FieldCodec,

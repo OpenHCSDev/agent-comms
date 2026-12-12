@@ -7,6 +7,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.contracts import validate_execution_id
 from agent_comms.coordination.errors import (
     IdentityConflict,
@@ -25,7 +27,6 @@ from agent_comms.coordination.tables.attempts import (
 from agent_comms.coordination.tables.participants import Participants
 from agent_comms.coordination.tables.replay_fact import ReplayFact
 from agent_comms.execution.turn_failure_reads import ReplayPreparation
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     MalformedRecord,
     NullMember,

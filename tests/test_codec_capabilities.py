@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Annotated
 
 import pytest
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import TypeAdapter
 
 from agent_comms.cli_bridges.claude_protocol import ResultPart, UserBlock
@@ -54,7 +55,6 @@ from agent_comms.execution.turn_watchdog import (
     ModelWait,
     ProgressWatchdog,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     AcceptsNull,
     BoundedText,

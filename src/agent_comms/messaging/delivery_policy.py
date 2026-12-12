@@ -2,9 +2,10 @@
 
 from abc import abstractmethod
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.messaging.audience_manifest import AudiencedMessage
 from agent_comms.messaging.wake import MessageControl, resolve_wake_cohort
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.waking.wake_policy import MessageAudience, RecipientDecision, WakeDecision
 
 

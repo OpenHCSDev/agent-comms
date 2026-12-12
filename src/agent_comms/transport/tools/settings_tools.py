@@ -21,13 +21,12 @@ class CommsAgentSettingsTool(ReadRequest[ScopedSettingsProjection]):
 
     label = "Agent settings"
     description = (
-        "Read one scope's authored overrides across its Global -> Project -> [Channel] -> Thread "
-        "ancestry together with Core's resolved values and provenance."
+        "Read one scope's authored overrides, ordered parent graph, resolved values and provenance."
     )
     scope: Annotated[
         str,
         *tool_field(
-            "ScopeKey string: '' (global), 'project::<id>', 'project::<id>::channel::<ch>', "
+            "ScopeKey string: '' (global), 'project::<id>', 'channel::<tag>', 'view::<name>', "
             "'project::<id>::thread::<name>', or 'agent::<name>'"
         ),
     ] = ""

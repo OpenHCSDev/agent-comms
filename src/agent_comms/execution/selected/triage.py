@@ -13,6 +13,8 @@ from typing import (
     Literal,
 )
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.assignment_states import (
     AssignmentState,
     IgnoredAssignment,
@@ -23,7 +25,6 @@ from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.coordination.tables.executions import WireOrigin
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.native_input_record import TriageNativeExecution
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     InputId,

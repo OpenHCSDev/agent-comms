@@ -16,10 +16,10 @@ from dataclasses import dataclass, field
 from typing import Annotated, ClassVar, Literal, Self
 
 from aiohttp import web
+from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.coordination.errors import CommandFailure, Refused
 from agent_comms.errors import UnexposedToolError
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     NullMember,

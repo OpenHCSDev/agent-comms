@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.reported_turn import ReportedTurnState
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 
 

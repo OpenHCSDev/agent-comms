@@ -79,6 +79,11 @@ class ChildStdio(ABC):
     def streams(self) -> StdioOptions: ...
 
     @property
+    def controlling_terminal_fd(self) -> int:
+        """Child descriptor to acquire, or -1 for ordinary streams."""
+        return -1
+
+    @property
     def options(self) -> AsyncStdioOptions:
         return {**self.streams}
 

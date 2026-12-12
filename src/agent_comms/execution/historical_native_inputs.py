@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.assignment_store import AssignmentStore
 from agent_comms.coordination.cohort_schema import CohortTable
 from agent_comms.coordination.database import CoordinationStore
@@ -35,7 +37,6 @@ from agent_comms.execution.selected.triage import SelectedTriage
 from agent_comms.execution.native_transcript import NativeTranscript
 from agent_comms.messaging.envelope_claim_transitions import SourceMessage
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     AssignmentId,
     InputId,

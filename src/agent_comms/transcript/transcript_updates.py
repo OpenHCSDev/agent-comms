@@ -6,6 +6,8 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from functools import partial
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
@@ -13,7 +15,6 @@ from agent_comms.execution.acp_extension import TranscriptSnapshotUpdate, TurnCh
 from agent_comms.execution.controller import SessionUpdateSink
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.turn_lease import TurnState
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.transport.tools.reads import TranscriptPageRead
 from agent_comms.ui_model.observation import ReadTranscript

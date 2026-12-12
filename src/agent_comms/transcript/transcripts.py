@@ -78,7 +78,6 @@ from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.messaging.routing import TurnRouting
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
 from agent_comms.messaging.sent_reports import CapturedSentReports
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     ContentExclude,
     FieldCodec,

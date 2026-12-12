@@ -6,8 +6,9 @@ from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import RelationViolationError
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.planning.goals import GoalDeclaration, GoalRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.task_scope_owner import TaskScopeOwner

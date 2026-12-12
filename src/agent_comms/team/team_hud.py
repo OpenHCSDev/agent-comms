@@ -64,6 +64,7 @@ from agent_comms.team.team_hud_records import (
 from agent_comms.team.team_service import TeamService
 from agent_comms.team.vibe_check import OverloadDegradation
 from agent_comms.transport.bus_context import BusContext
+from agent_comms.ui_model.hud_lines import HudLine
 from agent_comms.ui_model.teammate_state import Idle, Moving, NoPendingClock, TeammateState
 from agent_comms_hooks.board import BoardEntry
 
@@ -84,6 +85,13 @@ class TeamBoardCut:
 
     huds: tuple[TeamHud, ...] = ()
     changed: frozenset[ThreadIncarnation] = frozenset()
+
+    def selected(self, selection: TeamBoardSelection) -> TeamBoardCut:
+        """Keep one selection's frames and changed identities together."""
+        return TeamBoardCut(
+            tuple(hud for hud in self.huds if selection.includes(hud.teammate)),
+            frozenset(owner for owner in self.changed if selection.includes(owner)),
+        )
 
 
 @dataclass(frozen=True)
@@ -266,7 +274,7 @@ class TeamHud(TeamHudRecord):
         if self.services == passes and self.heartbeat == heartbeat:
             return self
         updated = super().with_services(passes, owner)
-        for name in ("groups", "plain_group_text", "alarm_source", "alarm_displays", "alarms", "board"):
+        for name in ("groups", "group_lines", "alarm_source", "alarm_displays", "alarms", "board"):
             if name in self.__dict__:
                 object.__setattr__(updated, name, self.__dict__[name])
         return updated
@@ -396,7 +404,7 @@ class TeamHud(TeamHudRecord):
         # replacement deliberately drops cached properties; without carrying this derived
         # owner every recipient rebuilt every table and field-dispatch plan independently.
         object.__setattr__(hud, "groups", self.groups)
-        object.__setattr__(hud, "plain_group_text", self.plain_group_text)
+        object.__setattr__(hud, "group_lines", self.group_lines)
         displays = AlarmGroup.displays(hud.packets, hud.open_pings, hud.stopped)
         object.__setattr__(
             hud,
@@ -415,7 +423,7 @@ class TeamHud(TeamHudRecord):
         sources retain their facts and folded words independently of dispatch binding.
         """
         if self == previous:
-            for name in ('groups', 'plain_group_text'):
+            for name in ('groups', 'group_lines'):
                 if name in previous.__dict__:
                     object.__setattr__(self, name, previous.__dict__[name])
         if self.alarm_source == previous.alarm_source:
@@ -502,20 +510,20 @@ class TeamHud(TeamHudRecord):
     def status_strip(self, now: float) -> str:
         return "\n".join((*self.health_lines(), *self.status_table(now).labelled_lines()))
 
-    def group_text(self, *, colour: bool = False) -> tuple[str, ...]:
-        """The shared board cards, independent of packet recipient and paint-time ages."""
-        result: list[str] = []
+    @cached_property
+    def group_lines(self) -> tuple[HudLine, ...]:
+        """The shared cards retain their tones until a reader chooses a format."""
+        result: list[HudLine] = []
         for section in self.groups:
             group = section.group
-            result.extend(("", group.paint(section.heading(), colour)))
-            result.extend(group.paint(row, colour) for row in group.table_lines(
+            result.extend((HudLine(""), HudLine(section.heading(), group.tone)))
+            result.extend(HudLine(row, group.tone) for row in group.table_lines(
                 table.folded_lines() for table in section.tables
             ))
         return tuple(result)
 
-    @cached_property
-    def plain_group_text(self) -> tuple[str, ...]:
-        return self.group_text()
+    def group_text(self, *, colour: bool = False) -> tuple[str, ...]:
+        return tuple(line.terminal_text(colour) for line in self.group_lines)
 
     @cached_property
     def display(self) -> HudDisplay:
@@ -529,33 +537,42 @@ class TeamHud(TeamHudRecord):
         )
 
     @staticmethod
+    def alarm_lines(sections: tuple[AlarmSection, ...], now: float) -> tuple[HudLine, ...]:
+        return tuple(line for section in sections for line in (
+            HudLine(section.display.heading(), section.display.group.tone),
+            *(HudLine(text) for text in section.text_lines(now)),
+        ))
+
+    @staticmethod
     def alarm_text(sections: tuple[AlarmSection, ...], now: float, *,
                    colour: bool = False) -> tuple[str, ...]:
-        return tuple(line for section in sections for line in (
-            section.display.group.paint(section.display.heading(), colour),
-            *section.text_lines(now),
-        ))
+        return tuple(line.terminal_text(colour) for line in TeamHud.alarm_lines(sections, now))
 
     @staticmethod
     def alarm_detail(sections: tuple[AlarmSection, ...], now: float) -> tuple[str, ...]:
         """Every original line; the section title already owns its compact heading."""
         return tuple(ping.render(now) for section in sections for ping in section.display.pings)
 
-    def hud_text(self, now: float, *, colour: bool = False) -> tuple[str, ...]:
-        """The heartbeat has no viewport; native readers own their concrete geometry."""
-        result = list(self.status_strip(now).splitlines())
+    def hud_lines(self, now: float) -> tuple[HudLine, ...]:
+        """One compact layout; native rows retain their roles instead of parsing ANSI."""
+        result = [HudLine(line) for line in (
+            *self.health_lines(), *self.status_table(now).labelled_lines(),
+        )]
         # What is owed, by how much and for how long, before any row: one line per section.
-        result.extend(("", *(section.display.digest(now) for section in self.alarms),
-                       "Cards: " + ", ".join(section.heading() for section in self.groups)))
-        result.extend(("", *self.alarm_text(
+        result.extend((HudLine(""), *(HudLine(section.display.digest(now)) for section in self.alarms),
+                       HudLine("Cards: " + ", ".join(section.heading() for section in self.groups))))
+        result.extend((HudLine(""), *self.alarm_lines(
             tuple(item for section in self.alarms
-                  for item in section.display.group.disposal_sections(section)), now, colour=colour),
-                       *(line for packet in self.packets for line in packet.not_applied)))
-        result.extend(self.group_text(colour=True) if colour else self.plain_group_text)
-        result.extend(("", *self.alarm_text(
+                  for item in section.display.group.disposal_sections(section)), now),
+                       *(HudLine(line) for packet in self.packets for line in packet.not_applied)))
+        result.extend(self.group_lines)
+        result.extend((HudLine(""), *self.alarm_lines(
             tuple(item for section in self.alarms
-                  for item in section.display.group.retained_sections(section)), now, colour=colour)))
+                  for item in section.display.group.retained_sections(section)), now)))
         return tuple(result)
+
+    def hud_text(self, now: float, *, colour: bool = False) -> tuple[str, ...]:
+        return tuple(line.terminal_text(colour) for line in self.hud_lines(now))
 
     @projected(view=WireExclude)
     def frame(self) -> tuple[str, ...]:

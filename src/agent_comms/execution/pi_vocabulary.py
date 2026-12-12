@@ -7,10 +7,10 @@ from collections.abc import Callable
 from enum import StrEnum
 from typing import TYPE_CHECKING, Annotated
 
+from metaclass_registry.declared_family import DeclaredFamily
 from python_introspect.choices import LabelledChoices
 
 from agent_comms.execution.pi_counts import PiCount, UnreportedCount
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     AcceptsNull,
     DefaultExternalName,

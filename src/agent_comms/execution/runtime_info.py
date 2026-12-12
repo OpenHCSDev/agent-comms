@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 from agent_comms.execution.runtime_info_projection import RuntimeInfoProjection
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource
@@ -13,7 +15,6 @@ from typing import TYPE_CHECKING, Annotated, ClassVar
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.context_reading import ContextReading, UnmeasuredContext
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     SingleFieldValue,

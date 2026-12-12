@@ -2,17 +2,18 @@
 
 import os
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 from pathlib import Path
 import tempfile
+from typing import Annotated
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.runtime_processes import RuntimeProcesses
 from agent_comms.execution.test_lease import LeaseStart, TestLease
 from agent_comms.installer.commands import InstallCommands
-from agent_comms.nominal.field_codec import Id128
+from agent_comms.nominal.field_codec import Argument, FieldCodec, Id128
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_environment import RepositoryEnvironment
@@ -23,17 +24,43 @@ class RetainedEnvironmentId(Id128):
     """One retained test-environment snapshot."""
 
 
+@dataclass(frozen=True, kw_only=True)
+class TestEnvironmentDependencies:
+    """The explicitly selected project extras and dependency groups, not all of them."""
+
+    extras: Annotated[tuple[str, ...], Argument(options={"nargs": "*"})] = ()
+    groups: Annotated[tuple[str, ...], Argument(options={"nargs": "*"})] = ()
+
+    def uv_arguments(self) -> tuple[str, ...]:
+        return (
+            "--no-default-groups",
+            *(argument for extra in self.extras for argument in ("--extra", extra)),
+            *(argument for group in self.groups for argument in ("--group", group)),
+        )
+
+    def require_plain_requirements(self) -> None:
+        if self.extras or self.groups:
+            raise ValueError("Extras and dependency groups require a locked pyproject.toml")
+
+
 @dataclass(frozen=True)
 class DeclaredTestEnvironment:
     checkout: Checkout
     requirements: Path
 
     @classmethod
-    def selected(cls, checkout: Checkout, declaration: Path) -> DeclaredTestEnvironment:
+    def selected(
+        cls, checkout: Checkout, declaration: Path,
+        *, dependencies: TestEnvironmentDependencies = TestEnvironmentDependencies(),
+    ) -> DeclaredTestEnvironment:
         """Decode the external declaration format once, before synchronization."""
         if declaration.name == "pyproject.toml":
-            return LockedProjectTestEnvironment(checkout, declaration)
+            return LockedProjectTestEnvironment(checkout, declaration, dependencies=dependencies)
+        dependencies.require_plain_requirements()
         return cls(checkout, declaration)
+
+    def dependency_selection(self) -> TestEnvironmentDependencies:
+        return TestEnvironmentDependencies()
 
     @property
     def environment(self) -> RepositoryEnvironment:
@@ -116,7 +143,9 @@ class DeclaredTestEnvironment:
                 record = {"checkout": str(self.checkout.resolved().path), "commit": revision,
                           "requirements": str(declaration), "sha256": digest,
                           "prefix": str(environment.prefix), "python": str(python),
-                          "lock": lock.read_text(), "previous": previous, "completed": False}
+                          "lock": lock.read_text(), "previous": previous, "completed": False,
+                          "dependencies": FieldCodec.encode(
+                              self.dependency_selection(), TestEnvironmentDependencies)}
                 publication = AtomicFile(environment.declaration_record)
                 publication.write_text(json.dumps(record, indent=2) + "\n")
                 self.install(commands, uv, python, lock)
@@ -132,20 +161,24 @@ class DeclaredTestEnvironment:
 
 @dataclass(frozen=True)
 class LockedProjectTestEnvironment(DeclaredTestEnvironment):
-    """The committed project and uv lock own the project install and all test groups."""
+    """The committed project and uv lock own the explicitly selected install."""
+
+    dependencies: TestEnvironmentDependencies = field(
+        default_factory=TestEnvironmentDependencies, kw_only=True,
+    )
+
+    def dependency_selection(self) -> TestEnvironmentDependencies:
+        return self.dependencies
 
     def source(self) -> tuple[Path, str, str]:
         declaration, revision, digest = super().source()
         _, lock_revision, lock_digest = self.committed(self.requirements.with_name("uv.lock"))
-        if lock_revision != revision or Repo.git(
-                self.checkout.path, "status", "--porcelain", "--untracked-files=no").strip():
-            raise ValueError("Commit the project source and lock before syncing its shared environment")
+        if lock_revision != revision:
+            raise ValueError("The project declaration and lock changed revisions during capture")
         return declaration, revision, hashlib.sha256((digest + lock_digest).encode()).hexdigest()
 
     def resolve(self, commands: InstallCommands, uv: Path, python: Path, directory: Path) -> Path:
         declaration, _, _ = self.source()
-        commands.run(uv, "lock", "--check", "--project", declaration.parent,
-                     "--python", python, cwd=self.checkout.path)
         lock = directory / "uv.lock"
         lock.write_bytes(declaration.with_name("uv.lock").read_bytes())
         return lock
@@ -155,6 +188,6 @@ class LockedProjectTestEnvironment(DeclaredTestEnvironment):
         project = tomllib.loads(declaration.read_text())["project"]["name"]
         # Rebuild self even when an old editable install's version still agrees.
         commands.run(uv, "sync", "--project", declaration.parent, "--locked",
-                     "--all-extras", "--all-groups", "--reinstall-package", project,
+                     *self.dependencies.uv_arguments(), "--reinstall-package", project,
                      "--python", python, cwd=self.checkout.path,
                      env={**os.environ, "UV_PROJECT_ENVIRONMENT": str(self.environment.prefix)})

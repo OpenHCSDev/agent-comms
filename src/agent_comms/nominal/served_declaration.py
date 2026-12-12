@@ -13,12 +13,12 @@ from typing import (
 )
 
 from metaclass_registry.core import REPLACES_REGISTERED_ATTRIBUTE
+from metaclass_registry.declared_family import DeclaredFamily, FamilyMeta
 from metaclass_registry.mro_dispatch import (
     MroDispatch,
     handles,
 )
 
-from agent_comms.nominal.declared_family import DeclaredFamily, FamilyMeta
 
 
 class FamilyOptions(TypedDict, total=False):

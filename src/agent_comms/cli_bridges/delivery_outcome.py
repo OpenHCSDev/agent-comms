@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import sqlite3
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
+
 
 
 class Outcome(DeclaredFamily, affix="Outcome"):

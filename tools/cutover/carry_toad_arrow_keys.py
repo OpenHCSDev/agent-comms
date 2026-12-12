@@ -10,13 +10,13 @@ from typing import ClassVar
 
 from cutover.carry_toad_key_mode import ToadSettingsCarry
 from formbridge.key_declarations import DownKey, LeftKey, NavigationKey, RightKey, UpKey
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
 from toad.key_modes import KeyMode
 from toad.keymap import KeyInvocationId, Keymap, KeyRemap
 from toad.settings_schema import ToadSettings, UiSettings
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, NominalSpelling, NominalText
 
 

@@ -10,6 +10,8 @@ from abc import abstractmethod
 from dataclasses import dataclass, field, replace
 from typing import Annotated, Callable, ClassVar, Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 
 from agent_comms.execution.acp_failure import (
     BackendDeliveryFailure,
@@ -33,7 +35,6 @@ from agent_comms.execution.transcript_sources import DraftFold, TranscriptCursor
 from agent_comms.execution.turn_context import ContextManifest
 from agent_comms.execution.turn_inbox import SendNow, TurnInbox
 from agent_comms.execution.turn_lease import TurnState
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     AcpSessionId,
     AssignmentId,

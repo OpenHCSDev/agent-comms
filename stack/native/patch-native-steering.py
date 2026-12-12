@@ -7,7 +7,7 @@ from pathlib import Path
 
 SESSION_SHA = "ce8367f952140504e8767c5befaca4a3893797cdab8c67028f29f9bfb86bf037"
 AGENT_SHA = "7e6d231a09d2460ba2b74921feddecab47670ede3f6f9003284366a236b08ad1"
-RPC_SHA = "7f23d31bc0e54f1fb78cbc143d864d90e5181ba829d3ca0ce1f23d2a177dde48"
+RPC_SHA = "84a3c2a152d6d6ad480c412461724d8b3c7112c171c8c0e622f210edc0284fe1"
 LOOP_SHA = "c196fb1be125f8bfc880ac4d986f9e2ff3747d09f8361bc9f96b5d219bd7d87a"
 ABORT_AFTER_TOOLS = """\
             // Aborting a tool ends this run before queued inputs can be consumed.
@@ -121,9 +121,13 @@ def main(package):
     core = package / "node_modules/@earendil-works/pi-agent-core/dist"
     loop = core / "agent-loop.js"
     agent = core / "agent.js"
-    for path, expected in ((session, SESSION_SHA), (rpc, RPC_SHA), (loop, LOOP_SHA), (agent, AGENT_SHA)):
-        if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-            raise SystemExit("Native steering source does not match pinned build")
+    observed = tuple((path, expected, hashlib.sha256(path.read_bytes()).hexdigest())
+                     for path, expected in ((session, SESSION_SHA), (rpc, RPC_SHA),
+                                            (loop, LOOP_SHA), (agent, AGENT_SHA)))
+    if any(actual != expected for _, expected, actual in observed):
+        details = "\n".join(f"{path}: expected {expected}, observed {actual}"
+                            for path, expected, actual in observed)
+        raise SystemExit(f"Native steering source does not match pinned build:\n{details}")
     source = session.read_text()
     source = replace_once(
         source,

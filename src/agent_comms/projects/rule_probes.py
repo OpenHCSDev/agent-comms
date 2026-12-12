@@ -17,7 +17,8 @@ from functools import cached_property
 from pathlib import Path
 from typing import ClassVar
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.projects.change_report import CitationProject, FileLine
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName

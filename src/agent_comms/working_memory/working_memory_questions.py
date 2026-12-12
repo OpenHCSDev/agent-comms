@@ -5,8 +5,9 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.annotation_disclosure import PublicInstructionDisclosure
-from agent_comms.nominal.declared_family import DeclaredFamily
 
 
 class SpanAnswer(DeclaredFamily, affix="Answer"):

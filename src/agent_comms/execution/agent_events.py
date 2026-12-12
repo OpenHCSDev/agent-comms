@@ -11,6 +11,8 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 
 from agent_comms.execution.agent_event import AgentEvent as AgentEvent
 from agent_comms.execution.compaction_redeal import CompactionRedeal
@@ -49,7 +51,6 @@ from agent_comms.execution.turn_goal_account import OriginGoalSettlement, Verifi
 from agent_comms.execution.turn_item import UsageChargeId
 from agent_comms.execution.turn_terminal import FailedGoalTurn
 from agent_comms.execution.input_event_source import InputEventSource
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, ToolCallId, TurnId
 from agent_comms.transcript.transcript_events import SentTranscript
 from agent_comms.transport.tool_declaration import OtherAction, ToolAction, ToolDeclaration

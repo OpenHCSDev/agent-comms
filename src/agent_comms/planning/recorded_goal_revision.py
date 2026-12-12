@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.nominal.field_codec import WireOmitDefault
 from agent_comms.planning.goals import GoalDeclaration
 from agent_comms.planning.owner_requests import NoRequestRevision, RequestRevision

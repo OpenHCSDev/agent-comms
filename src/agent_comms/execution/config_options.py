@@ -12,6 +12,8 @@ from pathlib import Path
 from threading import Lock
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.coordination.errors import Refused
 from agent_comms.execution.config_option import (
     CatalogConfigOption,
@@ -46,7 +48,6 @@ from agent_comms.installer.model_listing import (
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.setting_roles import (

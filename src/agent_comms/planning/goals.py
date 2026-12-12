@@ -12,6 +12,7 @@ from dataclasses import (
 )
 from typing import Annotated, ClassVar, Literal
 
+from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch
 
 from agent_comms.errors import GoalRefused, RejectedEnforcementError, RelationViolationError
@@ -23,7 +24,6 @@ from agent_comms.execution.turn_goal_permission import (
     OwnerGoalPermission,
 )
 from agent_comms.nominal.compact_text import CompactText
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     GoalId,

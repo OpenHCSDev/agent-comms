@@ -23,8 +23,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TextIO
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.process_identity import LinuxProcessPlatform
-from agent_comms.nominal.declared_family import DeclaredFamily
 
 
 @dataclass

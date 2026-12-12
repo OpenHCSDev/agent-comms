@@ -11,12 +11,13 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_verbs.reply_output import JsonReplyOutput
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.comms import Comms, client_wire, wire
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.send_result import MessageSentResult
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.threads import ExternalThread

@@ -29,6 +29,7 @@ dependencies = [
     "google-colab-cli==0.8.1",
     "immutables",
     "keyrings.alt==5.0.2",
+    "live-surfaces",
     "metaclass-registry",
     "nominal-refactor-advisor",
     "objectstate",
@@ -37,6 +38,7 @@ dependencies = [
     "pydantic>=2.13",
     "pytest>=7.0",
     "python-introspect",
+    "rich",
 ]
 
 [project.optional-dependencies]
@@ -124,6 +126,7 @@ path = "src/agent_comms/__init__.py"
 [tool.uv.sources]
 # Our own siblings follow their main branch: `branch`, not a `@main` URL, which uv records as a
 # revision pin that no refresh moves (2026-12-09: NRA stayed at cc3af64b while main moved on).
+live-surfaces = { git = "https://github.com/OpenHCSDev/live-surfaces", branch = "main" }
 metaclass-registry = { git = "https://github.com/OpenHCSDev/metaclass-registry", branch = "main" }
 nominal-refactor-advisor = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor", branch = "main" }
 objectstate = { git = "https://github.com/OpenHCSDev/objectstate", branch = "main" }
@@ -214,7 +217,7 @@ keyword-binders = [
 # A family member spells itself by its declared_name, else by declared_words applied to
 # its class name minus its root's affix: NRA calls the rule instead of restating it.
 derived-spellings = [
-    { family = "agent_comms.nominal.declared_family:DeclaredFamily", rule = "agent_comms.nominal.declared_family:declared_words", affix = "affix", spelling = "declared_name" },
+    { family = "metaclass_registry.declared_family:DeclaredFamily", rule = "metaclass_registry.declared_family:declared_words", affix = "affix", spelling = "declared_name" },
 ]
 # Stdlib-only fast-path hook: importing agent_comms at module top level runs Core on every tool call.
 forbidden-imports = [

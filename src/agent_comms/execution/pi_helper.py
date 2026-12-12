@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.child_process import BoundedRun, ChildResult
 from agent_comms.execution.launch_runtime import (
     INHERITED_ENVIRONMENT,
@@ -15,7 +17,6 @@ from agent_comms.execution.launch_runtime import (
     RestartEnvironment,
 )
 from agent_comms.installer.native_package import VerifiedNativePackage
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
 
 

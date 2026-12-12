@@ -3,8 +3,9 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.native_integer import NativeIntegerBounds
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.text_digest import TextDigest
 
 

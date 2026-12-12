@@ -16,8 +16,9 @@ from importlib.metadata import FileHash, distribution, distributions, packages_d
 from pathlib import Path, PurePosixPath
 from typing import Self
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.context_provenance import Sha256Digest
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.transport.tool_denial import StorageDenied
 
 

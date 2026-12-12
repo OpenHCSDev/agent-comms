@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
 
 from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
@@ -67,7 +68,6 @@ from agent_comms.messaging.message_page import NEWEST_PAGE, MessagePage, PageBou
 from agent_comms.messaging.page_traversal import LatestSequence
 from agent_comms.messaging.published_message import MessagePublished
 from agent_comms.messaging.served_bus import ServedBus, UnidentifiedBus
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import AbsolutePathText, QuestionId, ThreadLookup, WireForm, WireName
 from agent_comms.presentation import SentMessageSummary, WireRevision
 from agent_comms.projects.checkouts import Checkout
@@ -78,7 +78,7 @@ from agent_comms.registry.registry_document import (
     RegistrySnapshot,
 )
 from agent_comms.registry.relationship_store import ShadowRelation, SortableRelationshipGroup
-from agent_comms.registry.relationships import ThreadCommsSnapshot
+from agent_comms.registry.relationships import CommsRelationshipSnapshot
 from agent_comms.registry.thread_identity import ClaimedIdentity, ThreadIncarnation
 from agent_comms.registry.thread_results import (
     ImportDirectory,
@@ -732,12 +732,12 @@ class CommsThreadBranchTool(ReadRequest[ThreadBranch]):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsThreadRelationshipsTool(ReadRequest[ThreadCommsSnapshot]):
-    """One thread's relationship groups, as its sidebar shows them."""
+class CommsThreadRelationshipsTool(ReadRequest[CommsRelationshipSnapshot]):
+    """A thread or channel's relationship groups, as its sidebar shows them."""
 
-    label = "Thread relationships"
-    description = "One thread's inbound, outbound, parent, child and collaborating threads."
-    owner: Annotated[str, *tool_field("Thread whose relationships to read")]
+    label = "Conversation relationships"
+    description = "A thread's work relationships, or a channel's recorded senders and frozen recipients."
+    owner: Annotated[str, *tool_field("Thread or #channel whose relationships to read")]
 
 
 @dataclass(frozen=True, kw_only=True)

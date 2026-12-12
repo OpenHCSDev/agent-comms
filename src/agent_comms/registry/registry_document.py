@@ -58,7 +58,7 @@ from agent_comms.messaging.snapshot_slices import (
     ThreadSlice,
     WholeDocumentValue,
 )
-from agent_comms.nominal.declared_family import DeclaredFamily
+from metaclass_registry.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
@@ -74,6 +74,7 @@ from agent_comms.projects.change_report import CitationProject
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo, RepositorySelection
 from agent_comms.projects.repository_name import RepositoryName
+from agent_comms.team.config import KeptRepos
 from agent_comms.registry.activity import ActivityCapture, ObservedActivity
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.catalog_document import CatalogAccess
@@ -429,6 +430,10 @@ class TeamProject(DeclaredFamily, CitationProject, affix="TeamProject"):
     @abstractmethod
     def reconfigured(self, repositories: RepositorySelection) -> TeamProject: ...
 
+    def initialized(self, repositories: RepositorySelection) -> TeamProject:
+        """An existing declaration keeps its repositories during bootstrap."""
+        return self
+
 
 class NoTeamProject(TeamProject):
     def repository_names(self, name: str = "") -> tuple[RepositoryName, ...]:
@@ -445,6 +450,9 @@ class NoTeamProject(TeamProject):
     def reconfigured(self, repositories: RepositorySelection) -> TeamProject:
         """Given repositories found the team; no thread is recorded as its lead."""
         return repositories.founded(self, RegisteredTeamProject)
+
+    def initialized(self, repositories: RepositorySelection) -> TeamProject:
+        return self.reconfigured(repositories)
 
 
 @dataclass(frozen=True)
@@ -475,6 +483,15 @@ class RegisteredTeamProject(TeamProject):
 
     def require(self) -> RegisteredTeamProject:
         return self
+
+    def repository(self, identity: RepositoryName) -> Repo:
+        """The first configured checkout owns this forge identity."""
+        for repository in self.unique_repositories():
+            if repository.github == identity:
+                return repository
+        raise ValueError(
+            f"Repository {identity.to_wire()} is not registered; register its checkout first."
+        )
 
     def reconfigured(self, repositories: RepositorySelection) -> TeamProject:
         return replace(self, repos=repositories.applied(self.repos))
@@ -668,6 +685,16 @@ class RegistryDocument(RegistryPresence[MutableMapping[str, ThreadStatus]]):
         """Publish a project for its registered teammate identity."""
         self.team_project = project
         return project
+
+    def configure_team_project(
+        self,
+        repositories: RepositorySelection,
+        *,
+        initial: RepositorySelection = KeptRepos(),
+    ) -> TeamProject:
+        """Apply a repository change and bootstrap only an undeclared project."""
+        project = self.team_project.reconfigured(repositories).initialized(initial)
+        return self.set_team_project(project)
 
     def prepare_declaration(self, thread: Thread, status: ThreadStatus) -> RegistrationChange:
         canonical = self.canonical_name(thread.name)

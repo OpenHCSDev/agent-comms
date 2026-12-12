@@ -9,11 +9,12 @@ from dataclasses import dataclass
 from typing import ClassVar, Literal
 from urllib.request import Request, urlopen
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.context_provenance import Sha256Digest
 from agent_comms.execution.turn_context import ContextSpan
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.working_memory.working_memory_questions import OtherSpan, SpanAnswer, SpanQuestion

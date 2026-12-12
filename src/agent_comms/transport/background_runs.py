@@ -21,8 +21,11 @@ from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import partial
+from os import SEEK_END
 from pathlib import Path
 from typing import ClassVar, Self
+
+from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.execution.child_outcome import ExitCodeSummary
@@ -35,7 +38,6 @@ from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.messaging.channel_targets import ThreadTarget
-from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, PresentMember
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Terminal
@@ -43,6 +45,7 @@ from agent_comms.registry.activity import WakesThreadActivity
 from agent_comms.registry.agent_settings_wire import AgentSettingsAccess
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.thread_identity import ThreadIncarnation
+from agent_comms.storage.file_append import AppendedBytes, FileAppendCursor
 from agent_comms.storage.locked_store import (
     DocumentChange,
     DocumentRetirement,
@@ -303,6 +306,10 @@ class BackgroundRun(PresentMember, StoredBackgroundRun, declared_name=None):
     started_at: float
     state: RunState = RunningState()
 
+    def same_execution(self, other: BackgroundRun) -> bool:
+        """A state transition does not replace the run's immutable execution record."""
+        return replace(self, state=other.state) == other
+
     @staticmethod
     def named(directory: Path, *parts: str) -> tuple[str, Path]:
         """A fresh run id and the log file it owns."""
@@ -327,9 +334,18 @@ class BackgroundRun(PresentMember, StoredBackgroundRun, declared_name=None):
     def alive(self) -> bool:
         return Platform.current().matches(self.process)
 
+    def read_output(self, cursor: FileAppendCursor, limit: int) -> AppendedBytes:
+        """Read this run's next bounded byte cut without acquiring its process lifetime."""
+        return cursor.read(self.log, limit)
+
     def tail(self, limit: int = TAIL_BYTES) -> str:
+        if limit < 0:
+            raise ValueError("An output tail needs a nonnegative byte limit")
         try:
-            return self.log.read_bytes()[-limit:].decode(errors="replace")
+            with self.log.open("rb", buffering=0) as source:
+                source.seek(0, SEEK_END)
+                source.seek(max(0, source.tell() - limit))
+                return source.read(limit).decode(errors="replace")
         except FileNotFoundError:
             return "(no output)"
 
