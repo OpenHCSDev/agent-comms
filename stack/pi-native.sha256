@@ -1,9 +1,9 @@
 8189b66abc4f9f431dbb70941dcba690d76d040de1fbfff212886be35a53639d  dist/cli.js
-ee96f69a3986b0615c6cf77521acfd36acf9b2f7e0508089380b0eafe0ac1258  dist/core/agent-session.js
+f36480637b14b5fa5a2f68d0fd4a2adb73a99cf789156cfab93ea1f473b9129f  dist/core/agent-session.js
 b5fbec7bd0c64d512dbbd1dcc91966319109d1982cead7c73cbea4a778895b8a  dist/core/compaction/compaction.js
 8658e92d8f6461091c20532f68bae63dc98fffe72b04f250f2fa4fc019e76f33  dist/core/compaction/compaction.d.ts
 77f31b7a485359b98c59a4ac01c572f4eecd0caa113ff05d610a78c28086cf51  dist/core/session-manager.js
-3005a771bd84e013fea7af11702be61d95cfc1c6ae6d0c44f4b8872466d1e682  dist/modes/rpc/rpc-mode.js
+e49a287212688dd130d0878997255f795957c81ba82ee2b3537089bb1099d85f  dist/modes/rpc/rpc-mode.js
 a6f4900559186d54bacebdc1fe988c4c9f1b4e3b1640029b9526ef782c369877  dist/core/agent-session.d.ts
 5195ad70c3c387872f4d66c19bb9a1c75a0e2a16aee030d2ba2f982eae695c7b  dist/core/session-manager.d.ts
 68bb461167ac63e425921e0e2ed5b773f331493048e639b2bb0ce7e05e661628  dist/modes/rpc/rpc-types.d.ts
@@ -56,5 +56,5 @@ a1319847f638fa64e92f6a9025d77bf489845a232f4b8261b5bd69935676f465  dist/core/skil
 b9a3d00641140b03881853a7b1732cb8f93fafc3ea854f4df10d755d75d6660c  dist/core/system-prompt.d.ts
 de90d6f610eb46519942d6919d14aa3bf6cfa96e93bee2ca1b011da03b9c8387  dist/core/system-prompt.js
 # agent-comms-native-stock-v1 @earendil-works/pi-coding-agent@1.10.0
-# agent-comms-native-tree-v1 3376263ee06c8bb0981ce71152970206339173a8d850d804f2b8b3ff16ad23a7
-# agent-comms-native-inputs-v1 1c9f5be7dcf1c664362b256fefc9a2739cf4f509c824a710b1f1f89c96d4f760
+# agent-comms-native-tree-v1 b7bea2058621b913ec77b745bb3ba402a0375c7201350922d98bd87fe337a1f6
+# agent-comms-native-inputs-v1 b140dd1eba6489d210ea2520bdd127dc108a67402f84e9fa8c13e5e16ac58fe2
