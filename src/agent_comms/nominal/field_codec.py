@@ -678,9 +678,21 @@ class Argument(FieldDirective):
     def flags_for(self, name: str) -> tuple[str, ...]:
         return self.flags or ("--" + name.replace("_", "-"),)
 
+    def text(self, plan: FieldPlan, encoded: object) -> object:
+        """A declared one-field constructor consumes its field, not the record's repr."""
+        converter = self.options.get("type")
+        if isinstance(converter, type) and is_dataclass(converter):
+            entry, = FieldCodec.argument_fields(converter)
+            return entry.value.argument_text(entry.raw(encoded))
+        return plan.value.argument_text(encoded)
+
     def words(self, name: str, text: object) -> tuple[str, ...]:
         """The command-line words ``add_to``'s argument reads back as ``text``."""
         flag = self.flags_for(name)[0]
+        nargs = self.options.get("nargs")
+        if nargs is not None and nargs != "?":
+            values = tuple(str(value) for value in FieldCodec.decode(list[object], text))
+            return (flag, *values) if flag.startswith("-") else values
         return (f"{flag}={text}",) if flag.startswith("-") else (str(text),)
 
     def add_to(
@@ -861,9 +873,8 @@ class FieldPlan(ViewColumn):
 
     def argument_words(self, encoded: object) -> tuple[str, ...]:
         """The command-line spelling ``argument_payload`` decodes back to ``encoded``."""
-        return Argument.declared(self.annotation).words(
-            self.name, self.value.argument_text(encoded)
-        )
+        argument = Argument.declared(self.annotation)
+        return argument.words(self.name, argument.text(self, encoded))
 
     def editor_payload(self, value: object) -> object:
         return self.editor_normalizer(value)
