@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 from dataclasses import dataclass, replace
+from time import perf_counter
 
 from agent_comms.cli_support.named import NamedCliCommand
 from agent_comms.cli_support.thread_bound import DirectThreadCliCommand
@@ -44,7 +46,11 @@ class ConfigureCliCommand(
         thread = ctx.registry.require(self.name)
         candidate = self.configured(thread)
         options = ConfigOptions.for_route(ctx.route)
-        asyncio.run(options.validate(candidate))
+        if candidate != thread:
+            started = perf_counter()
+            print("Checking model settings…", file=sys.stderr, flush=True)
+            asyncio.run(options.validate(candidate))
+            print(f"Model settings checked in {perf_counter() - started:.2f}s", file=sys.stderr, flush=True)
         self.apply_model_context(options.launch.configuration, candidate.model)
         updated = self.model.apply_for(authority, ctx.threads, thread, self)
         return ThreadConfiguredResult(

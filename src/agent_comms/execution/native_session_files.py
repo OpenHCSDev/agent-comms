@@ -25,6 +25,7 @@ from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_proof import NativeInputProof
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.participant_identity import ParticipantIdentity
+from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.session_revision import ObservedSessionFiles
 from agent_comms.nominal.field_codec import FieldCodec, JsonValue, NullMember, WireName
 from agent_comms.storage.locked_store import DurableFile, PatternFile
@@ -378,35 +379,51 @@ class Gpt56SolCompactionPolicy(
 class NativeModelConfiguration:
     """The selected Pi route's user-owned model overrides."""
 
-    filename = "models.json"
+    context_window_field = "contextWindow"
 
     @classmethod
-    def set_context_window(
-        cls, directory: Path, model: SelectedModel, context_window: int,
-    ) -> bool:
-        if context_window <= 0:
-            raise ValueError("Maximum context must be a positive token count")
-        path = directory / cls.filename
+    def read(cls, path: Path) -> dict[str, JsonValue]:
         try:
             current = json.loads(path.read_text()) if path.exists() else {}
         except (OSError, json.JSONDecodeError) as error:
             raise NativePiUnavailable("Native Pi model configuration is invalid") from error
-        if type(current) is not dict:
-            raise NativePiUnavailable("Native Pi model configuration must be a JSON object")
-        providers = dict(current.get("providers", {}))
-        provider = dict(providers.get(model.provider, {}))
-        overrides = dict(provider.get("modelOverrides", {}))
-        selected = dict(overrides.get(model.model, {}))
-        selected["contextWindow"] = context_window
-        overrides[model.model] = selected
-        provider["modelOverrides"] = overrides
-        providers[model.provider] = provider
-        updated = {**current, "providers": providers}
-        if updated == current:
+        return FieldCodec.decode(dict[str, JsonValue], current)
+
+    @staticmethod
+    def object_at(parent: dict[str, JsonValue], key: str) -> dict[str, JsonValue]:
+        """Decode an optional Pi object and keep its decoded value in the document."""
+        value = FieldCodec.decode(dict[str, JsonValue], parent.get(key, {}))
+        parent[key] = value
+        return value
+
+    @classmethod
+    def override(
+        cls, document: dict[str, JsonValue], model: SelectedModel,
+    ) -> dict[str, JsonValue]:
+        providers = cls.object_at(document, "providers")
+        provider = cls.object_at(providers, model.provider)
+        overrides = cls.object_at(provider, "modelOverrides")
+        return cls.object_at(overrides, model.model)
+
+    @classmethod
+    def context_window(cls, path: Path, model: SelectedModel) -> PiCount:
+        selected = cls.override(cls.read(path), model)
+        return PiCount.from_wire(selected.get(cls.context_window_field))
+
+    @classmethod
+    def set_context_window(
+        cls, path: Path, model: SelectedModel, context_window: int,
+    ) -> bool:
+        if context_window <= 0:
+            raise ValueError("Maximum context must be a positive token count")
+        current = cls.read(path)
+        selected = cls.override(current, model)
+        if selected.get(cls.context_window_field) == context_window:
             return False
-        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        selected[cls.context_window_field] = context_window
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         AtomicFile(path, PrivateFileRole.permissions).write_text(
-            json.dumps(updated, indent=2, sort_keys=True) + "\n"
+            json.dumps(current, indent=2, sort_keys=True) + "\n"
         )
         return True
 

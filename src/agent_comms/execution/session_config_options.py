@@ -27,9 +27,12 @@ from agent_comms.execution.config_option import (
     InvalidConfigChoice,
 )
 from agent_comms.execution.controller import SessionUpdateSink
+from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_failures import NativePiUnavailable
+from agent_comms.execution.native_session_files import NativeModelConfiguration
 from agent_comms.execution.owner_protocol import IncompatibleOwner
 from agent_comms.execution.pi_commands import SetThinkingLevel
+from agent_comms.execution.pi_counts import UnreportedCount
 from agent_comms.execution.pi_vocabulary import ThinkingLevel
 from agent_comms.execution.runtime import RuntimeProxy
 from agent_comms.execution.session_effects import SessionEffects
@@ -38,7 +41,7 @@ from agent_comms.execution.turn_inbox import UseSettings
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
-from agent_comms.registry.thread_model import CatalogSelection
+from agent_comms.registry.thread_model import CatalogSelection, ThreadModel
 from agent_comms.registry.threads import ChosenModel, ModelChoice, NextTurnConfiguration, Thread
 from agent_comms.transport.runtime_server import RuntimeServer
 from agent_comms.transport.tool_caller import HumanCaller
@@ -63,8 +66,7 @@ class SessionConfigOptions(
         self._observed_owners: dict[AcpSessionId, OwnedObservation] = {}
         self._tasks: set[UnitTask] = set()
         self.observer = self.runtime.background(self._observe_configuration())
-        # The stored settings each session's owner last saw, to notice a change.
-        # The model and thinking level each running turn currently uses.
+        # The model, thinking level and window each running turn currently uses.
         self.settings_in_use: dict[AcpSessionId, UseSettings] = {}
 
     async def describe(self, option: CatalogConfigOption, thread: CatalogSelection) -> SessionConfigOptionSelect:
@@ -184,17 +186,23 @@ class SessionConfigOptions(
         await asyncio.sleep(0)
         await self.runtime.close()
 
-    @staticmethod
-    def stored_settings(thread: Thread) -> UseSettings:
-        return UseSettings(thread.model, thread.thinking_level)
+    def stored_settings(self, session_id: AcpSessionId, thread: Thread) -> UseSettings:
+        configuration = self.effects.inputs.state(session_id).owned().configuration
+        model = ThreadModel.selected_by(thread.model.native(configuration.agent_args))
+        window = next((
+            NativeModelConfiguration.context_window(
+                configuration.launch.configuration.models_file, SelectedModel.decode(text),
+            ) for text in model.texts()
+        ), UnreportedCount())
+        return UseSettings(thread.model, thread.thinking_level, window)
 
     def turn_started(self, session_id: AcpSessionId, thread: Thread) -> None:
-        self.settings_in_use.setdefault(session_id, self.stored_settings(thread))
+        self.settings_in_use.setdefault(session_id, self.stored_settings(session_id, thread))
 
     async def use_stored_settings(self, session_id: AcpSessionId, name: str) -> None:
         """A running turn switches at its next model call, whichever process stored the change."""
         thread = await CoordinationWork.run_worker(partial(self.comms.registry.require, name))
-        settings = self.stored_settings(thread)
+        settings = self.stored_settings(session_id, thread)
         source = await self.effects.turns.active_backend_turn(session_id)
         if self.settings_in_use.get(source.session_id, settings) == settings:
             return
@@ -257,14 +265,20 @@ class SessionConfigOptions(
         self.publications.pop(session_id, None)
 
     async def _observe_configuration(self) -> None:
-        async with aclosing(Bus.watch_sources(FileSource(self.comms.registry.store.path))) as observations:
+        configuration = await CoordinationWork.run_worker(partial(ConfigOptions.for_route, self.comms.route))
+        sources = (
+            FileSource(self.comms.registry.store.path),
+            *(FileSource(path) for path in configuration.launch.configuration.catalog_files),
+        )
+        async with aclosing(Bus.watch_sources(*sources)) as observations:
             async for _ in observations:
                 for owner in tuple(self._observed_owners.values()):
                     await owner.observe_live(partial(self.refresh_configuration, owner.identifier))
 
     async def refresh_configuration(self, session_id: AcpSessionId) -> None:
         """Refresh within the original owner's admitted observation lifetime."""
-        await self.sessions.sync_identity(session_id)
+        name = await self.sessions.sync_identity(session_id)
+        await self.use_stored_settings(session_id, name)
         await self.publish_configuration(session_id)
 
     async def close(self) -> None:

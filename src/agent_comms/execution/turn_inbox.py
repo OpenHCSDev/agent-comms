@@ -17,6 +17,7 @@ from agent_comms.execution.agent_backend import InputStartListener
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.backend_query import TurnInputContent
 from agent_comms.execution.image_input import ImageInput
+from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.pi_vocabulary import ThinkingLevelField
 from agent_comms.execution.send_outcome import SendBoundary
 from agent_comms.execution.turn_context import InputContributionCoordinates
@@ -212,7 +213,7 @@ class SendNow(TurnInboxItem):
 
 @dataclass(frozen=True)
 class UseSettings(TurnInboxItem):
-    """Ask the running turn to use the thread's stored model and thinking level.
+    """Ask the running turn to refresh its stored model settings.
 
     The backend applies them from its next model call; the call in flight
     finishes on the settings it started with.
@@ -220,6 +221,7 @@ class UseSettings(TurnInboxItem):
 
     model: ThreadModel
     thinking_level: ThinkingLevelField
+    context_window: PiCount
 
 
 @dataclass(frozen=True)
