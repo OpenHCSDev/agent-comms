@@ -43,6 +43,82 @@ class ProcessPathUse:
         print(json.dumps({**asdict(self), "paths": self.paths}, sort_keys=True), file=stream)
 
 
+@dataclass(frozen=True)
+class ProcFile(DeclaredFamily, affix="File", discovery_package="agent_comms.resources"):
+    """One real proc file, owning its read operation and query-copy handling."""
+
+    path: Path
+
+    @property
+    def name(self) -> str:
+        return self.path.name
+
+    @abstractmethod
+    def read(self) -> bytes:
+        """Read this process interface."""
+
+    def normalize(self, walk: ProcessPathWalk, data: bytes) -> bytes:
+        return data
+
+    def record_missing(self, result: ProcessPathUse, error: OSError) -> None:
+        result.unreadable[self.name] = str(error)
+
+
+class FixedProcFile(ProcFile, declared_name=None):
+    """A proc filename present once per process."""
+
+
+class LinkProcFile(ProcFile, declared_name=None):
+    """A process interface whose symlink names its resource."""
+
+    def read(self) -> bytes:
+        return os.fsencode(self.path.readlink())
+
+
+class BytesProcFile(ProcFile, declared_name=None):
+    """A process interface exposing bytes."""
+
+    def read(self) -> bytes:
+        return self.path.read_bytes()
+
+
+class ExeFile(FixedProcFile, LinkProcFile):
+    """The executable link."""
+
+
+class CwdFile(FixedProcFile, LinkProcFile):
+    """The working-directory link."""
+
+
+class CmdlineFile(FixedProcFile, BytesProcFile):
+    """Arguments, with this query removed from ancestor copies."""
+
+    def normalize(self, walk: ProcessPathWalk, data: bytes) -> bytes:
+        return walk._command_line(data)
+
+
+class EnvironFile(FixedProcFile, BytesProcFile):
+    """Environment values, preserving all but sudo's copy of this query."""
+
+    def normalize(self, walk: ProcessPathWalk, data: bytes) -> bytes:
+        return walk._environment(data)
+
+
+class MapsFile(FixedProcFile, BytesProcFile):
+    """Memory-mapped resource names."""
+
+
+class FdFile(LinkProcFile):
+    """An individual descriptor; a closed descriptor no longer names a resource."""
+
+    @property
+    def name(self) -> str:
+        return f"{self.declared_name}/{self.path.name}"
+
+    def record_missing(self, result: ProcessPathUse, error: OSError) -> None:
+        """Closing a descriptor while it is inspected is ordinary process activity."""
+
+
 class DirectoryQuery(DeclaredFamily, affix="Query",
                      discovery_package="agent_comms.resources"):
     """Report mode for a path-ownership walk.
@@ -53,8 +129,6 @@ class DirectoryQuery(DeclaredFamily, affix="Query",
     stdout shape the CLI expects.
     """
 
-    option: str = ""  # Overridden per member. Used by the CLI as the flag name.
-
     @abstractmethod
     def report(self, walk: ProcessPathWalk) -> int:
         """Emit the query's output and return the process exit code."""
@@ -62,8 +136,6 @@ class DirectoryQuery(DeclaredFamily, affix="Query",
 
 class UsersQuery(DirectoryQuery):
     """List every process that holds any handle on the given paths."""
-    option = "--users"
-
     def report(self, walk: ProcessPathWalk) -> int:
         found = False
         for process in walk:
@@ -73,9 +145,7 @@ class UsersQuery(DirectoryQuery):
 
 
 class FreeQuery(DirectoryQuery):
-    """List every requested path that no process holds; refuse to clear any
-    path when at least one process is unreadable (we might be missing it)."""
-    option = "--free"
+    """List paths with no process handles; leave them uncleared if a process is unreadable."""
 
     def report(self, walk: ProcessPathWalk) -> int:
         processes = tuple(walk)
@@ -102,25 +172,30 @@ class ProcessPathWalk:
     """One pass through /proc that reports which processes hold any of these
     paths across their interfaces (exe, cwd, cmdline, environ, maps, fd/*).
 
-    The walk filters out itself (so the paths passed as CLI args don't match
-    the walker's own command line), its ancestors (so a shell parent doesn't
-    show up for the paths it passed in), and kernel threads (PF_KTHREAD).
+    Ignore this process, kernel threads and copies of this exact query in
+    ancestor command lines and sudo's command record. Keep other ancestor
+    arguments, environment values and actual file handles visible.
     """
     paths: tuple[Path, ...]
-    query_options: tuple[bytes, ...]
 
     def __post_init__(self) -> None:
+        self.query_arguments = tuple(os.fsencode(argument) for argument in sys.argv[1:])
         self.paths = tuple(dict.fromkeys(path.expanduser().absolute() for path in self.paths))
         aliases: dict[bytes, set[str]] = {}
         for path in self.paths:
             for name in (os.fsencode(path), os.fsencode(os.path.realpath(path))):
                 aliases.setdefault(name.rstrip(b"/") or b"/", set()).add(str(path))
         # Prefer the longest alias; include its queried ancestors.
-        self.path_matches = {
-            name: set().union(*(owners for parent, owners in aliases.items()
-                               if name == parent or name.startswith(parent.rstrip(b"/") + b"/")))
-            for name in aliases
-        }
+        self.path_matches: dict[bytes, set[str]] = {}
+        for name in aliases:
+            owners: set[str] = set()
+            parent = name
+            while True:
+                owners.update(aliases.get(parent, ()))
+                if parent == b"/":
+                    break
+                parent = parent.rpartition(b"/")[0] or b"/"
+            self.path_matches[name] = owners
         expressions = (re.escape(name) + (rb"(?=$|[/\x00\s:'\"])" if name != b"/" else b"")
                        for name in sorted(aliases, key=len, reverse=True))
         self.pattern = re.compile(b"(?:" + b"|".join(expressions) + b")")
@@ -145,33 +220,32 @@ class ProcessPathWalk:
             pid = record.parent
 
     def _without_query(self, arguments: list[bytes]) -> list[bytes]:
-        """Strip our own ``--users``/``--free`` argument block from an argv
-        copy so our paths don't match ourselves in the walk."""
+        """Strip this walk's query argument block, preserving other ancestor arguments."""
         result: list[bytes] = []
-        checking = False
         index = 0
+        query = list(self.query_arguments)
         while index < len(arguments):
             argument = arguments[index]
-            if argument in self.commands:
-                checking = True
-            elif checking and argument.split(b"=", 1)[0] in self.query_options:
-                index += 1
-                while (index < len(arguments)
-                        and arguments[index] not in _SHELL_BOUNDARIES
-                        and not arguments[index].startswith(b"-")):
-                    index += 1
-                continue
-            elif argument in _SHELL_BOUNDARIES:
-                checking = False
+            end = index + 1 + len(query)
             result.append(argument)
-            index += 1
+            if (query and argument in self.commands
+                    and arguments[index + 1:end] == query
+                    and (end == len(arguments) or arguments[end] in _SHELL_BOUNDARIES)):
+                index = end
+            else:
+                index += 1
         return result
 
+    def _mentions_query(self, argument: bytes) -> bool:
+        if not self.query_arguments:
+            return False
+        return (self.query_arguments[0] in argument
+                and any(command in argument for command in self.commands))
+
     def _command_line(self, data: bytes) -> bytes:
-        arguments = data.split(b"\x00")
+        arguments = data.removesuffix(b"\x00").split(b"\x00")
         for index, argument in enumerate(arguments):
-            if (not any(option in argument for option in self.query_options)
-                    or not any(command in argument for command in self.commands)):
+            if not self._mentions_query(argument):
                 continue
             try:
                 lexer = shlex.shlex(os.fsdecode(argument), posix=True, punctuation_chars=True)
@@ -182,6 +256,13 @@ class ProcessPathWalk:
                 continue  # Unparsed arguments remain visible, never clear.
             arguments[index] = b" ".join(self._without_query(tokens))
         return b"\x00".join(self._without_query(arguments))
+
+    def _environment(self, data: bytes) -> bytes:
+        """Normalize sudo's command copy; other environment values remain readers."""
+        return b"\x00".join(
+            key + separator + (self._command_line(value) if key == b"SUDO_COMMAND" else value)
+            for key, separator, value in (entry.partition(b"=") for entry in data.split(b"\x00"))
+        )
 
     def _still_live(self, pid: int, before_key: tuple[int, int], result: ProcessPathUse) -> bool:
         try:
@@ -196,24 +277,23 @@ class ProcessPathWalk:
             result.unreadable["stat"] = "PID changed during inspection"
         return True
 
-    def _read_interface(self, pid: int, before_key: tuple[int, int], name: str,
-                        read, result: ProcessPathUse) -> bool:
+    def _read_interface(self, pid: int, before_key: tuple[int, int], source: ProcFile,
+                        result: ProcessPathUse) -> bool:
         try:
-            data = os.fsencode(read())
+            data = source.read()
         except (FileNotFoundError, ProcessLookupError) as error:
             if not self._still_live(pid, before_key, result):
                 return False
-            if not name.startswith("fd/"):
-                result.unreadable[name] = str(error)
+            source.record_missing(result, error)
         except PermissionError as error:
-            result.unreadable[name] = str(error)
+            result.unreadable[source.name] = str(error)
         else:
-            if name == "cmdline" and before_key in self.ancestors:
-                data = self._command_line(data)
+            if before_key in self.ancestors:
+                data = source.normalize(self, data)
             paths = set().union(*(self.path_matches[match.group()]
                                   for match in self.pattern.finditer(data)), set())
             if paths:
-                result.matches[name] = sorted(paths)
+                result.matches[source.name] = sorted(paths)
         return True
 
     def _inspect(self, pid: int) -> ProcessPathUse | None:
@@ -230,27 +310,20 @@ class ProcessPathWalk:
         before_key = (record.identity.pid, record.identity.start_time)
         result.start_time = record.identity.start_time
         proc = Path(f"/proc/{pid}")
-        readers = (
-            ("exe", (proc / "exe").readlink),
-            ("cwd", (proc / "cwd").readlink),
-            ("cmdline", (proc / "cmdline").read_bytes),
-            ("environ", (proc / "environ").read_bytes),
-            ("maps", (proc / "maps").read_bytes),
-        )
-        for name, read in readers:
-            if not self._read_interface(pid, before_key, name, read, result):
+        for member in ProcFile.members_with(FixedProcFile):
+            source = member(proc / member.declared_name)
+            if not self._read_interface(pid, before_key, source, result):
                 return None
         try:
-            for descriptor in (proc / "fd").iterdir():
-                if not self._read_interface(pid, before_key, "fd/" + descriptor.name,
-                                            descriptor.readlink, result):
+            for descriptor in (proc / FdFile.declared_name).iterdir():
+                if not self._read_interface(pid, before_key, FdFile(descriptor), result):
                     return None
         except (FileNotFoundError, ProcessLookupError) as error:
             if not self._still_live(pid, before_key, result):
                 return None
-            result.unreadable["fd"] = str(error)
+            result.unreadable[FdFile.declared_name] = str(error)
         except PermissionError as error:
-            result.unreadable["fd"] = str(error)
+            result.unreadable[FdFile.declared_name] = str(error)
         if not self._still_live(pid, before_key, result):
             return None
         return result if result.matches or result.unreadable else None
