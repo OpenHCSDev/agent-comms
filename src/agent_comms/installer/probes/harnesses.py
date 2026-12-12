@@ -39,7 +39,7 @@ class HarnessInstallation:
     repos: Annotated[
         RepoChoice,
         Argument(
-            flags=("--repos",),
+            flags=("--replace-repos",),
             options={"help": "Found the team with these repositories or replace them"},
         ),
     ] = KeptRepos()
@@ -57,11 +57,9 @@ class HarnessInstallation:
         """The install's last step, on the bus it carried or created, run by that bus's
         runtime (HarnessesProbe)."""
         home = Path.home()
-        snapshot = ctx.registry.snapshot()
-        repos = self.repos if snapshot.team_project.repository_names() else GivenRepos((self.project,))
-        project = snapshot.team_project.reconfigured(repos)
-        if project != snapshot.team_project:
-            ctx.registry.set_team_project(project)
+        project = ctx.registry.configure_team_project(
+            self.repos, initial=GivenRepos((self.project,))
+        )
         return InstallResult(
             project,
             {

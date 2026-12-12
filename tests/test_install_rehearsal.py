@@ -177,7 +177,7 @@ def drop_one_index(root: Path) -> Path:
 
 
 @pytest.mark.parametrize("repos, drifted", (
-    ((), False), (("--repos",), True),
+    ((), False), (("--replace-repos",), True),
 ), ids=("kept-repos-current-stores", "given-repos-drifted-store"))
 def test_install_rehearses_without_changing_the_bus(installed_comms, installed_home, install_checkout, tmp_path,
                                                     repos, drifted):

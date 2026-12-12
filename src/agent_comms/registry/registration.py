@@ -465,6 +465,7 @@ class Registration(
     set_work_state = changing(RegistryDocument.set_work_state)
     observe_offered_tools = changing(RegistryDocument.observe_offered_tools)
     set_team_project = changing(RegistryDocument.set_team_project)
+    configure_team_project = changing(RegistryDocument.configure_team_project)
 
     unregister = changing(RegistryDocument.unregister)
     archive = changing(RegistryDocument.archive)

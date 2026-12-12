@@ -62,12 +62,8 @@ class PublishingCheckout(Checkout, StoreGuard):
             update.select_branch(self, branch)
             Repo.git(self.path, "-c", "submodule.recurse=false", "merge", "--ff-only",
                      "--no-edit", "--no-overwrite-ignore", target)
-            if CheckoutEdits.capture(self, update.relocated_paths()) != retained:
-                raise ValueError("Checkout update changed unrelated local work; retain this state for inspection")
-            after = CheckoutSyncState.capture(self)
-            if after.head != target or after.branch != branch:
-                raise ValueError("Checkout changed during sync; retain this state for inspection")
-            return CheckoutSyncReceipt(update=update, before=before, after=after)
+            return CheckoutSyncReceipt.observe_completed(
+                self, update, before, retained, target, branch)
 
     def output(self, relative: Path) -> Path:
         """A physical, ignored, untracked output location, not a source-edit boundary."""
@@ -85,14 +81,14 @@ class PublishingCheckout(Checkout, StoreGuard):
 
 @dataclass(frozen=True, kw_only=True)
 class PublicationFile(Sha256Digest):
-    """The source bytes and mode that must survive copying before a link can move."""
+    """A checkout entry's content and mode, including retained nested directory trees."""
 
     relative: Path
     mode: int
 
     @classmethod
     def observe(cls, root: Path, relative: Path) -> PublicationFile:
-        """Capture a Git-local file or symlink without following it out of the checkout."""
+        """Capture a Git-local entry without following links out of the checkout."""
         if relative.is_absolute() or not relative.parts or ".." in relative.parts:
             raise ValueError("Checkout file must be a nonempty relative path")
         path = root / relative
@@ -104,9 +100,34 @@ class PublicationFile(Sha256Digest):
         elif stat.S_ISREG(observed.st_mode):
             with path.open("rb") as stream:
                 digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        elif stat.S_ISDIR(observed.st_mode):
+            tree = hashlib.sha256()
+            for child in sorted(path.iterdir()):
+                entry = cls.observe(root, child.relative_to(root))
+                tree.update(os.fsencode(child.name) + b"\0")
+                tree.update(entry.mode.to_bytes(4, "big"))
+                tree.update(bytes.fromhex(entry.sha256))
+            digest = tree.hexdigest()
         else:
-            raise ValueError(f"Checkout requires a regular file or symlink: {relative}")
+            raise ValueError(f"Checkout requires a regular file, directory or symlink: {relative}")
+        after = path.lstat()
+        if (not os.path.samestat(observed, after)
+                or (observed.st_mode, observed.st_size, observed.st_mtime_ns, observed.st_ctime_ns)
+                != (after.st_mode, after.st_size, after.st_mtime_ns, after.st_ctime_ns)):
+            raise ValueError(f"Checkout entry changed while capturing: {relative}")
         return cls(relative=relative, sha256=digest, mode=observed.st_mode)
+
+    def require_saved(self, checkout: PublishingCheckout, commit: str) -> None:
+        """The pinned commit must retain this regular file's bytes and executable bit."""
+        mode = int(Repo.git(checkout.path, "ls-tree", "--format=%(objectmode)",
+                            commit, "--", str(self.relative)).strip(), 8)
+        if not stat.S_ISREG(self.mode) or not stat.S_ISREG(mode):
+            raise ValueError(f"Preserved sync requires regular saved files: {self.relative}")
+        if bool(self.mode & stat.S_IXUSR) != bool(mode & stat.S_IXUSR):
+            raise ValueError(f"Saved mode does not match its preservation commit: {self.relative}")
+        content = Repo.git_bytes(checkout.path, "show", f"{commit}:{self.relative}")
+        if hashlib.sha256(content).hexdigest() != self.sha256:
+            raise ValueError(f"Saved bytes do not match their preservation commit: {self.relative}")
 
     @classmethod
     def capture(cls, root: Path) -> tuple[PublicationFile, ...]:
@@ -130,20 +151,36 @@ class CheckoutEdits:
     unstaged: str
     untracked: tuple[PublicationFile, ...]
 
+    @staticmethod
+    def pathspec(excluded: tuple[Path, ...]) -> tuple[str, ...]:
+        return (".", *(f":(exclude,literal){path}" for path in excluded))
+
     @classmethod
     def capture(cls, checkout: PublishingCheckout, excluded: tuple[Path, ...] = ()) -> CheckoutEdits:
-        paths = (".", *(f":(exclude,literal){path}" for path in excluded))
+        paths = cls.pathspec(excluded)
+        names = Repo.git(checkout.path, "--no-optional-locks", "ls-files", "--others",
+                         "--exclude-standard", "-z", "--", *paths)
+        return cls.observe(checkout, paths, tuple(Path(name)
+                           for name in sorted(names.split("\0")) if name))
+
+    def reobserve(self, checkout: PublishingCheckout,
+                  excluded: tuple[Path, ...] = ()) -> CheckoutEdits:
+        """Recheck the reviewed paths, independently of a new commit's ignore rules."""
+        return self.observe(checkout, self.pathspec(excluded),
+                            tuple(item.relative for item in self.untracked))
+
+    @classmethod
+    def observe(cls, checkout: PublishingCheckout, paths: tuple[str, ...],
+                untracked: tuple[Path, ...]) -> CheckoutEdits:
         options = ("--binary", "--full-index", "--no-ext-diff", "--no-textconv")
         staged = Repo.git_bytes(checkout.path, "--no-optional-locks", "diff", "--cached",
                                 *options, "--", *paths)
         unstaged = Repo.git_bytes(checkout.path, "--no-optional-locks", "diff",
                                   *options, "--", *paths)
-        names = Repo.git(checkout.path, "--no-optional-locks", "ls-files", "--others",
-                         "--exclude-standard", "-z", "--", *paths)
         return cls(staged=hashlib.sha256(staged).hexdigest(),
                    unstaged=hashlib.sha256(unstaged).hexdigest(),
-                   untracked=tuple(PublicationFile.observe(checkout.path, Path(name))
-                                   for name in sorted(names.split("\0")) if name))
+                   untracked=tuple(PublicationFile.observe(checkout.path, name)
+                                   for name in untracked))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -183,20 +220,18 @@ class CheckoutSync(TaggedUnion, affix="CheckoutSync"):
     def require_start(self, checkout: PublishingCheckout, state: CheckoutSyncState) -> None: ...
 
     def require_target(self, target: str) -> None:
-        """The ordinary clean sync follows the freshly fetched default branch."""
+        """The ordinary sync follows the freshly fetched default branch."""
 
     def select_branch(self, checkout: PublishingCheckout, branch: str) -> None:
-        """The ordinary clean sync is already on the selected branch."""
+        """The ordinary sync is already on the selected branch."""
 
 
 @dataclass(frozen=True, kw_only=True)
 class FastForwardCheckoutSync(TaggedRecordMember, CheckoutSync):
-    """The existing clean/default-branch update contract."""
+    """Fast-forward the default branch while retaining unrelated local work."""
 
     def require_start(self, checkout: PublishingCheckout, state: CheckoutSyncState) -> None:
         checkout.default_ref()
-        if Repo.git(checkout.path, "--no-optional-locks", "status", "--porcelain", "--untracked-files=no").strip():
-            raise ValueError("Canonical sync refuses local tracked changes")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -224,9 +259,8 @@ class PreservedCheckoutSync(TaggedRecordMember, CheckoutSync):
     def relocated_paths(self) -> tuple[Path, ...]:
         return tuple(item.relative for item in self.files)
 
-    def require_start(self, checkout: PublishingCheckout, state: CheckoutSyncState) -> None:
-        if state != self.expected:
-            raise ValueError("Preserved sync witnesses changed; capture and review a new plan")
+    def preserved_objects(self, checkout: PublishingCheckout) -> dict[str, str]:
+        """Verify the original pinned archive without requiring old files to remain live."""
         if not self.files or len(set(self.relocated_paths())) != len(self.files):
             raise ValueError("Preserved sync requires distinct, explicitly named saved files")
         for commit in (self.preservation, self.target):
@@ -237,21 +271,17 @@ class PreservedCheckoutSync(TaggedRecordMember, CheckoutSync):
                                   tuple(str(path) for path in self.relocated_paths()))
         if set(saved) != {str(path) for path in self.relocated_paths()}:
             raise ValueError("Preservation commit is missing a named file")
-        modes = Repo.git(checkout.path, "ls-tree", "-z", "--format=%(objectmode)%x09%(path)",
-                         self.preservation, "--", *(str(path) for path in self.relocated_paths()))
-        saved_modes = {name: int(mode, 8) for mode, name in
-                       (entry.split("\t", 1) for entry in modes.split("\0") if entry)}
+        for item in self.files:
+            item.require_saved(checkout, self.preservation)
+        return saved
+
+    def require_start(self, checkout: PublishingCheckout, state: CheckoutSyncState) -> None:
+        if state != self.expected:
+            raise ValueError("Preserved sync witnesses changed; capture and review a new plan")
+        saved = self.preserved_objects(checkout)
         for item in self.files:
             if PublicationFile.observe(checkout.path, item.relative) != item:
                 raise ValueError(f"Saved live bytes or mode changed: {item.relative}")
-            if not stat.S_ISREG(item.mode):
-                raise ValueError(f"Preserved sync requires regular saved files: {item.relative}")
-            executable = bool(item.mode & stat.S_IXUSR)
-            if executable != bool(saved_modes[str(item.relative)] & stat.S_IXUSR):
-                raise ValueError(f"Live mode does not match its preservation commit: {item.relative}")
-            blob = Repo.git(checkout.path, "hash-object", "--no-filters", "--", str(item.relative)).strip()
-            if blob != saved[str(item.relative)]:
-                raise ValueError(f"Live file does not match its preservation commit: {item.relative}")
         paths = tuple(str(path) for path in self.relocated_paths())
         staged = Repo.git(checkout.path, "--literal-pathspecs", "diff", "--cached",
                           "--name-only", "-z", "--", *paths)
@@ -263,7 +293,7 @@ class PreservedCheckoutSync(TaggedRecordMember, CheckoutSync):
                            self.preservation, "--").split("\0")
         if set(filter(None, changed)) != set(saved):
             raise ValueError("Preservation commit changes paths outside the named transfer")
-        exclusions = (".", *(f":(exclude,literal){path}" for path in self.relocated_paths()))
+        exclusions = CheckoutEdits.pathspec(self.relocated_paths())
         retained_staged = Repo.git(checkout.path, "diff", "--cached", "--name-only", "-z",
                                    "--", *exclusions)
         retained_unstaged = Repo.git(checkout.path, "diff", "--name-only", "-z", "--", *exclusions)
@@ -275,6 +305,30 @@ class PreservedCheckoutSync(TaggedRecordMember, CheckoutSync):
                                 "--no-ext-diff", "--no-textconv", state.head, revision,
                                 "--", *retained_paths):
                 raise ValueError("Transition changes the base or mode of unrelated local edits")
+
+    def recover(self, checkout: PublishingCheckout, retained: CheckoutEdits) -> CheckoutSyncReceipt:
+        """Confirm an already-executed transition from its reviewed retained-data evidence.
+
+        This reads only. The original failed execution and its artifacts stay failed;
+        the caller supplies the original unrelated tracked hashes, not current hashes.
+        """
+        with checkout.write_guard(checkout.common_dir / "publication"):
+            if checkout.path != self.expected.checkout:
+                raise ValueError("Recovery checkout differs from the reviewed checkout")
+            if checkout.common_dir != self.expected.common_dir:
+                raise ValueError("Recovery Git directory differs from the reviewed checkout")
+            if Repo.git(checkout.path, "remote", "get-url", Repo.remote).strip() != self.expected.origin:
+                raise ValueError("Recovery origin differs from the reviewed checkout")
+            if Repo.from_origin(checkout.path).default_branch() != self.expected.default_branch:
+                raise ValueError("Recovery default branch differs from the reviewed checkout")
+            paths = set(self.relocated_paths())
+            expected = tuple(item for item in self.expected.edits.untracked
+                             if item.relative not in paths)
+            if retained.untracked != expected:
+                raise ValueError("Recovery must retain every reviewed unrelated untracked witness")
+            self.preserved_objects(checkout)
+            return CheckoutSyncReceipt.observe_completed(
+                checkout, self, self.expected, retained, self.target, self.expected.default_branch)
 
     def require_target(self, target: str) -> None:
         if target != self.target:
@@ -300,6 +354,17 @@ class CheckoutSyncReceipt:
     update: CheckoutSync
     before: CheckoutSyncState
     after: CheckoutSyncState
+
+    @classmethod
+    def observe_completed(cls, checkout: PublishingCheckout, update: CheckoutSync,
+                          before: CheckoutSyncState, retained: CheckoutEdits,
+                          target: str, branch: str) -> CheckoutSyncReceipt:
+        if retained.reobserve(checkout, update.relocated_paths()) != retained:
+            raise ValueError("Checkout update changed unrelated local work; retain this state for inspection")
+        after = CheckoutSyncState.capture(checkout)
+        if after.head != target or after.branch != branch or after.default_head != target:
+            raise ValueError("Checkout changed during sync; retain this state for inspection")
+        return cls(update=update, before=before, after=after)
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -429,8 +429,16 @@ class StoreBackup:
         def passes(path: Path) -> bool:
             """Directories and links pass through; a file passes only with its owner, so one
             written after the owners were read, or a socket, is never copied."""
-            listed = path in owners or stat.S_ISDIR(path.lstat().st_mode) or path.is_symlink()
-            return listed and path not in omitted
+            if path in omitted:
+                return False
+            if path in owners:
+                return True
+            try:
+                mode = path.lstat().st_mode
+            except FileNotFoundError:
+                # This entry was never captured; no retained file is being skipped.
+                return False
+            return stat.S_ISDIR(mode) or stat.S_ISLNK(mode)
 
         def transient(directory: str, names: list[str]) -> set[str]:
             return {path.name for path in (Path(directory) / name for name in names)
