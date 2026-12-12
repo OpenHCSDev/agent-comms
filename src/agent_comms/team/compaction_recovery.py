@@ -8,6 +8,7 @@ from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.storage_rules import CheckoutAllocation, StorageRule
 from agent_comms.registry.threads import Thread
+from agent_comms.team.package import TeamPackage
 
 
 class ThreadCompactionRecovery:
@@ -42,4 +43,8 @@ class ThreadCompactionRecovery:
                     sections.append(f"Editing checkout not materialized: {path}; Git state unavailable.")
             if not roots:
                 sections.append("No selected or goal/order editing checkout is declared for this thread.")
+            sections.append(
+                "Voice for this summary and its continuation:\n"
+                + TeamPackage.voice().read_text(encoding="utf-8")
+            )
             return "\n\n".join(sections)
