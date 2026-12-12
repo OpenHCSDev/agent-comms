@@ -7,7 +7,14 @@ from pathlib import Path
 from typing import Self
 
 from agent_comms.execution.child_process import BoundedRun
-from agent_comms.projects.remote_transport import RemoteWriteTarget, TransportFile
+from agent_comms.projects.remote_transport import (
+    DirectSshConnection,
+    ExistingControlMasterSshConnection,
+    RemoteWriteTarget,
+    SshConnection,
+    TransportFile,
+    TransportSocket,
+)
 from agent_comms.transport.tool_denial import StorageDenied
 
 
@@ -17,6 +24,7 @@ class SshConfiguration:
     configuration: TransportFile
     settings: dict[str, str]
     identity_files: tuple[str, ...]
+    connection: SshConnection
 
     @classmethod
     async def capture(cls, alias: str, configuration: Path) -> Self:
@@ -41,7 +49,7 @@ class SshConfiguration:
         entries = tuple(line.split(' ', 1) for line in result.stdout.decode().splitlines())
         settings = dict(entries)
         extra_effects = (
-            'controlpath', 'localforward', 'remoteforward', 'dynamicforward',
+            'localforward', 'remoteforward', 'dynamicforward',
             'knownhostscommand', 'localcommand', 'remotecommand',
         )
         if any(key in settings and settings[key] != 'none' for key in extra_effects):
@@ -58,4 +66,29 @@ class SshConfiguration:
                 'StorageRule: bound SSH config needs no local commands, agent/X11 forwarding '
                 'or hostname rewriting'
             )
-        return cls(client, config, settings, tuple(value for key, value in entries if key == 'identityfile'))
+        control_path = settings.get("controlpath", "none")
+        if control_path == "none":
+            connection: SshConnection = DirectSshConnection()
+        else:
+            selected = Path(control_path).expanduser()
+            if not selected.is_absolute():
+                raise StorageDenied("StorageRule: SSH ControlPath needs an absolute socket path")
+            socket = TransportSocket.capture(selected)
+            check = await BoundedRun.run(
+                (
+                    str(client.path), "-F", str(config.path), "-S", str(socket.path),
+                    "-O", "check", alias,
+                ),
+                timeout=30,
+            )
+            check.outcome.require_success(
+                lambda: StorageDenied("StorageRule: captured SSH control master is not running")
+            )
+            connection = ExistingControlMasterSshConnection(socket)
+        return cls(
+            client,
+            config,
+            settings,
+            tuple(value for key, value in entries if key == 'identityfile'),
+            connection,
+        )

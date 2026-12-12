@@ -52,6 +52,7 @@ class HostTransport(remote_transport.HostTransport, metaclass=ServesDeclaration)
             identities=tuple(TransportInput.capture(path) for path in identity_paths),
             known_hosts=tuple(TransportFile.capture(path) for path in known_paths),
             alias=alias, client=reviewed.client, configuration=reviewed.configuration,
+            connection=reviewed.connection,
         )
         binding.require_current()
         return binding

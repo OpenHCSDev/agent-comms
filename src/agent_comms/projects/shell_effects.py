@@ -115,18 +115,26 @@ class SshProgram(ShellProgram, names=frozenset({'ssh'})):
 
     def effects(self, args: list[str], cwd: Path) -> tuple[StorageEffect, ...]:
         try:
-            options, arguments = getopt.getopt(args, 'F:')
+            options, arguments = getopt.getopt(args, 'F:o:')
         except getopt.GetoptError as error:
             raise StorageDenied(f'StorageRule: unsupported remote SSH option: {error}') from error
-        if len(options) != 1 or options[0][0] != '-F' or len(arguments) < 2:
+        if (
+            not options
+            or options[0][0] != '-F'
+            or len(tuple(value for option, value in options if option == '-F')) != 1
+            or len(tuple(value for option, value in options if option == '-o')) > 1
+            or len(arguments) < 2
+        ):
             raise StorageDenied(
-                'StorageRule: remote execution needs ssh -F CONFIG ALIAS COMMAND and '
-                'a held RemoteCommandOperationScope declaring the actual command.'
+                'StorageRule: remote execution needs ssh -F CONFIG with only its admitted '
+                'connection option, followed by ALIAS COMMAND and a held '
+                'RemoteCommandOperationScope declaring the actual command.'
             )
+        shell = (self.command, *(word for option, value in options for word in (option, value)))
         return (RemoteCommandStorageEffect(
             host=arguments[0],
             command=' '.join(arguments[1:]),
-            shell=(self.command, '-F', options[0][1]),
+            shell=shell,
             cwd=cwd,
         ),)
 
