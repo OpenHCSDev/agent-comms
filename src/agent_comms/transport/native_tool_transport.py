@@ -14,9 +14,10 @@ from contextlib import AsyncExitStack, ExitStack
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Generic, TypeVar
+from typing import Generic, TypeVar
 
 from agent_comms.execution.pi_payloads import AssistantMessage
+from agent_comms.execution.native_pi import SessionLaunchSource
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.errors import RelationViolationError
@@ -34,11 +35,9 @@ from agent_comms.transport.native_tool_call import (
     ToolOutcomeUnknown,
 )
 from agent_comms.transport.native_tool_mode import OwnerToolConnection, ToolTransportEndpoint
+from agent_comms.transport.native_owner_request import OwnerContextRequest
 from agent_comms.transport.tool_denial import SelectedToolDenied
 from agent_comms_hooks import ToolRefusedError
-
-if TYPE_CHECKING:
-    from agent_comms.execution.backend import TurnSession
 
 _LOG = logging.getLogger(__name__)
 
@@ -198,6 +197,10 @@ class NativeToolCallTable(dict[ToolCallIdentity | str, Call]):
 class ToolListener:
     """One private endpoint and joined resource lifetime, independent of child binding."""
 
+    @classmethod
+    def create(cls, directory: Path) -> ToolListener:
+        return cls(directory, os.urandom(32).hex())
+
     def __init__(self, directory: Path, token: str) -> None:
         try:
             Token256Text.decode(token)
@@ -276,15 +279,15 @@ class ToolTransport(Generic[Call]):
     """A child-bound request policy. An instance always has its authenticated PID."""
 
     max_request = MAX_SEND_REQUEST_BYTES
-    turn: TurnSession
+    turn: SessionLaunchSource
 
     @property
     def retainable(self) -> bool:
         return True
 
     @classmethod
-    async def open(cls, turn: TurnSession, ownership, *policy) -> UnboundToolTransport:
-        listener = ToolListener(turn.launch.session.directory, os.urandom(32).hex())
+    async def open(cls, turn: SessionLaunchSource, ownership, *policy) -> UnboundToolTransport:
+        listener = ToolListener.create(turn.launch.session.directory)
         ownership.push_async_callback(listener.close)
 
         def bind(pid: int):
@@ -303,7 +306,7 @@ class ToolTransport(Generic[Call]):
     def decode_call(self, call_id: object, name: object, arguments: object) -> Call:
         raise SelectedToolDenied("Native tools are disabled for this input")
 
-    def decode_request(self, raw: bytes) -> Call:
+    def decode_request(self, record: object) -> Call:
         raise SelectedToolDenied("Native tools are disabled for this input")
 
     async def allow(self, round_number: int, call: Call) -> None:
@@ -349,7 +352,24 @@ class ToolTransport(Generic[Call]):
         return
 
     async def handle_request(self, raw: bytes) -> dict[str, object]:
-        call = self.calls.call_for(self.decode_request(raw))
+        if len(raw) > self.max_request or not raw.endswith(b"\n"):
+            raise SelectedToolDenied("Native owner request is incomplete or oversized")
+        record = FieldCodec.parse(raw)
+        # This is the one foreign-message boundary. Context queries do not
+        # announce a model call, reserve room, or consume a tool slot.
+        match record:
+            case {"context": _}:
+                request = FieldCodec.decode(OwnerContextRequest, record)
+                request.require_token(self.listener.token)
+                return await self.context_reply(request)
+            case _:
+                return await self.handle_tool_request(record)
+
+    async def context_reply(self, request: OwnerContextRequest) -> dict[str, object]:
+        raise SelectedToolDenied("Private context needs a bound Core thread")
+
+    async def handle_tool_request(self, record: object) -> dict[str, object]:
+        call = self.calls.call_for(self.decode_request(record))
         return await self.authorize_call(call)
 
     async def authorize_call(self, call: Call) -> dict[str, object]:
@@ -364,7 +384,7 @@ class ToolTransport(Generic[Call]):
 
     @staticmethod
     def failure_response(error: Exception) -> dict[str, object]:
-        return {"ok": False, "error": "Selected tool denied or outcome UNKNOWN; no retry"}
+        return {"ok": False, "error": str(error)}
 
     async def start(self) -> None:
         await self.listener.listen(self)
@@ -430,6 +450,9 @@ class GatedToolTransport(ToolTransport[Call]):
     def __init__(self, listener: ToolListener, gate: PiRuleGate, *, pid: int) -> None:
         super().__init__(listener, pid=pid)
         self.rule_gate = gate
+
+    async def context_reply(self, request: OwnerContextRequest) -> dict[str, object]:
+        return await request.context.reply(self.rule_gate)
 
     async def judge(self, call: Call) -> None:
         self.calls.identity_for(call)

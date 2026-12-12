@@ -486,6 +486,7 @@ class NativeRepositoryInputs:
     mcp_client: NativeNpmSource
     build_tools: NativeBuildTools
     compaction_instruction: str
+    compaction_recovery: str
 
     @classmethod
     def of(cls, root: Path) -> NativeRepositoryInputs:
@@ -507,6 +508,7 @@ class NativeRepositoryInputs:
             *self.mcp_client.pathspecs(),
             *self.build_tools.pathspecs(),
             self.compaction_instruction,
+            self.compaction_recovery,
         )
 
 

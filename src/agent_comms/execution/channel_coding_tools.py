@@ -43,6 +43,7 @@ from agent_comms.registry.threads import Thread
 from agent_comms.storage.storage_room import NoRoomNeeded, RoomReservation
 from agent_comms.team.pi_rule_gate import PiRuleGate
 from agent_comms.transport.native_tool_call import CodingCall, ToolNotExecuting
+from agent_comms.transport.native_owner_request import AuthenticatedOwnerRequest
 from agent_comms.transport.native_tool_transport import (
     GatedToolTransport,
     ToolListener,
@@ -268,23 +269,23 @@ class ExecuteTool(CodingToolOperation, declared_name="execute"):
 
 
 @dataclass(frozen=True)
-class CodingToolRequest:
+class CodingToolRequest(AuthenticatedOwnerRequest):
     """The native coding socket's object-valued call, not a Codex rollout item."""
 
-    token: str = field(repr=False)
     call_id: str
     name: str
     arguments: object
     operation: CodingToolOperation = AuthorizeTool()
 
     def authenticate(self, expected_token: str, offered: OfferedTools) -> CodingCall:
-        if self.token != expected_token:
-            raise SelectedToolDenied("Coding request is not authenticated")
+        self.require_token(expected_token)
         return NativeToolDeclaration.decode(self.call_id, self.name, self.arguments, offered)
 
 
 class CodingToolSocket(GatedToolTransport[CodingCall]):
     """Multi-call native policy on the same peer-authenticated owner transport."""
+
+    turn: TurnSession
 
     def __init__(self, listener: ToolListener, owner: CodingToolOwner, gate: PiRuleGate,
                  *, pid: int) -> None:
@@ -295,17 +296,15 @@ class CodingToolSocket(GatedToolTransport[CodingCall]):
     def decode_call(self, call_id: object, name: object, arguments: object) -> CodingCall:
         return NativeToolDeclaration.decode(call_id, name, arguments, self.owner.offered)
 
-    def request(self, raw: bytes) -> CodingToolRequest:
-        if not raw.endswith(b"\n") or len(raw) > self.max_request:
-            raise SelectedToolDenied("Coding request incomplete or oversized")
+    def request(self, record: object) -> CodingToolRequest:
         try:
-            request = FieldCodec.decode(CodingToolRequest, FieldCodec.parse(raw))
+            request = FieldCodec.decode(CodingToolRequest, record)
         except MalformedRecord as error:
             raise SelectedToolDenied("Coding request is not authenticated") from error
         return request
 
-    def decode_request(self, raw: bytes) -> CodingCall:
-        return self.request(raw).authenticate(self.listener.token, self.owner.offered)
+    def decode_request(self, record: object) -> CodingCall:
+        return self.request(record).authenticate(self.listener.token, self.owner.offered)
 
     async def allow(self, round_number: int, call: CodingCall) -> None:
         # The owner rechecks authority after its unlocked room wait. The
@@ -335,15 +334,11 @@ class CodingToolSocket(GatedToolTransport[CodingCall]):
         finally:
             self.owner.storage_readings.close()
 
-    async def handle_request(self, raw: bytes) -> dict[str, object]:
+    async def handle_tool_request(self, record: object) -> dict[str, object]:
         try:
-            request = self.request(raw)
+            request = self.request(record)
             call = self.calls.call_for(request.authenticate(self.listener.token, self.owner.offered))
             return await request.operation.reply(self, call)
         except StorageDenied as denial:
             return {"ok": False, "error": str(denial),
                     "details": StorageDenialToolDetails(str(denial)).to_wire()}
-
-    @staticmethod
-    def failure_response(error: Exception) -> dict[str, object]:
-        return {"ok": False, "error": str(error)}

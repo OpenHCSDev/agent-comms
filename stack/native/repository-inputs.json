@@ -20,5 +20,6 @@
     "trees": [],
     "module": "node_modules/esbuild/lib/main.js"
   },
-  "compaction_instruction": "src/agent_comms/instructions/coordination.md"
+  "compaction_instruction": "src/agent_comms/instructions/coordination.md",
+  "compaction_recovery": "stack/native/compaction-recovery.mjs"
 }

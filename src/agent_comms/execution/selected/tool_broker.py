@@ -61,6 +61,7 @@ from agent_comms.transport.native_tool_call import (
     SelectedToolBusy,
 )
 from agent_comms.transport.native_tool_mode import NativeToolMode
+from agent_comms.transport.native_owner_request import AuthenticatedOwnerRequest
 from agent_comms.transport.native_tool_transport import (
     GatedToolTransport,
     NativeToolRound,
@@ -177,13 +178,11 @@ class SelectedToolRequest(NativeToolCall):
 
 
 @dataclass(frozen=True)
-class SelectedToolEnvelope:
-    token: str
+class SelectedToolEnvelope(AuthenticatedOwnerRequest):
     request: SelectedToolRequest
 
     def authenticate(self, expected_token: str) -> SelectedToolRequest:
-        if self.token != expected_token:
-            raise SelectedToolDenied("Selected tool transport is not authenticated")
+        self.require_token(expected_token)
         return self.request
 
 
@@ -340,14 +339,9 @@ class SelectedToolSocket(GatedToolTransport[SelectedToolRequest]):
         except MalformedRecord as error:
             raise SelectedToolDenied("Invalid selected tool call") from error
 
-    def decode_request(self, raw: bytes) -> SelectedToolRequest:
-        if len(raw) > self.max_request or not raw.endswith(b"\n"):
-            raise SelectedToolDenied("Selected tool request is incomplete or oversized")
+    def decode_request(self, record: object) -> SelectedToolRequest:
         try:
-            envelope = FieldCodec.decode(
-                SelectedToolEnvelope,
-                FieldCodec.parse(raw),
-            )
+            envelope = FieldCodec.decode(SelectedToolEnvelope, record)
         except MalformedRecord as error:
             raise SelectedToolDenied("Invalid selected tool request") from error
         return envelope.authenticate(self.listener.token)

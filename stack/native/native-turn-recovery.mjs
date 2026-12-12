@@ -167,7 +167,7 @@ class ConciseLengthContinuation extends LengthContinuation {
 /** Explicit absence of a native run; never a partially initialized active run. */
 export class InactiveNativeTurnRun {
     static shared = new InactiveNativeTurnRun();
-    get ownerTools() { return OwnerToolConnection.unavailable; }
+    get ownerTools() { return OwnerToolConnection.current(); }
     get tracked() { return false; }
     get retrying() { return false; }
     include() { return this; }
@@ -200,7 +200,7 @@ export class NativeTurnRun {
         this.emit({ type: 'native_retry_end', success,
             attempt, ...(finalError ? { finalError } : {}) });
     }
-    get ownerTools() { return [...this.inputs.values()].at(-1)?.ownerTools ?? OwnerToolConnection.unavailable; }
+    get ownerTools() { return [...this.inputs.values()].at(-1)?.ownerTools ?? OwnerToolConnection.current(); }
     get tracked() { return this.inputs.size > 0; }
     get retrying() { return this.state.retrying; }
     include(messages, claims) {

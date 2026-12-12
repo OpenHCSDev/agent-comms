@@ -133,7 +133,8 @@ class CheckoutAllocation(DeclaredFamily, affix="CheckoutAllocation"):
                             companions: tuple[RepositoryName, ...]) -> tuple[RepositoryName, ...]:
         return ()
 
-    def editable_roots(self, rule: StorageRule, owner: Thread, store: TodoStore,
+    @staticmethod
+    def editable_roots(rule: StorageRule, owner: Thread, store: TodoStore,
                        repository: RepositoryName) -> frozenset[Path]:
         """Every root the owner may write in this repository, from one read of its checkouts.
 

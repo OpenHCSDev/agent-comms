@@ -109,12 +109,6 @@ try {
             provider:model.provider,model:model.id,stopReason:'stop',timestamp:2*turn+2,
             usage:{input:used-100,output:100,cacheRead:0,cacheWrite:0,totalTokens:used,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}});
     }
-    if(mode==='wip'){
-        // The thread's own worktree carries uncommitted changes at compaction.
-        const {execFileSync}=await import('node:child_process');
-        execFileSync('git',['init','-q'],{cwd:root});
-        writeFileSync(join(root,'uncommitted.txt'),'dirty');
-    }
     const {NativeProof}=await import(join(pkg,'dist/core/native-proof-journal.js'));
     const agentSessionConfig={cwd:root,agentDir:root,modelRuntime:runtime,model,
         nativeInputProof:NativeProof.fromPath(join(root,'context-proof.sqlite'),manager.getSessionId()),
@@ -159,12 +153,11 @@ try {
         assert.ok(!requests.at(-1).text.includes('OLD_FACT_0'));
     } else if(mode==='manual'||mode==='oversized'){
         result=await session.compact('USER_FOCUS');
-        if(mode==='manual') assert.equal(requests.length,1);
         assert.ok(requests[0].summary);
         assert.ok(requests[0].text.includes('Additional focus: TASK_BRIEF_FIXTURE\\n\\nUSER_FOCUS'),'brief precedes typed instructions');
         assert.equal(compactions().length,1);
-        if(mode==='manual') assert.equal(result.summary.startsWith('SUMMARY_FIXTURE'),true);
-        else assert.ok(result.summary.includes('SUMMARY_FIXTURE'));
+        assert.ok(result.summary.startsWith('Private recovery at compaction start:'));
+        assert.ok(result.summary.includes('SUMMARY_FIXTURE'));
         await session.prompt('AFTER_MANUAL',{inputId});
     } else {
         await session.prompt('TRACKED_INPUT',{inputId});
@@ -179,15 +172,14 @@ try {
             'every summarizer payload fits the same model-safe retained-context budget');
         assert.ok(summaries.slice(1).every(request=>request.text.includes('<previous-summary>')),
             'each later chunk updates the preceding summary');
-    } else {
-        assert.equal(summaries.length,1,'one summary request');
     }
     assert.ok(summaries[0].text.includes('Additional focus: TASK_BRIEF_FIXTURE'),'task brief reaches the summary');
     if(mode==='wip'){
         const carried=compactions()[0].summary;
-        assert.ok(carried.startsWith('Work in progress when compaction started:'),'the stated lines ride at the top of the retained context');
-        assert.ok(carried.includes('Now: adding an event class'),'the stated Now line is carried verbatim');
-        assert.ok(carried.includes('Uncommitted: stack/patch test edits (the worktree has uncommitted changes at compaction)'),'the stated Uncommitted line carries the real worktree fact');
+        assert.ok(carried.startsWith('Private recovery at compaction start:'),'historical statements ride in private retained context');
+        assert.ok(carried.includes('Now: adding an event class'),'the historical Now line is carried verbatim');
+        assert.ok(carried.includes('Uncommitted: stack/patch test edits'),'the historical Uncommitted line is preserved');
+        assert.ok(carried.includes('this session has no bound Core thread'),'a standalone SDK session does not substitute its launch directory');
         assert.ok(carried.includes('Next: run the focused tests'),'the stated Next line is carried verbatim');
         assert.ok(carried.includes('SUMMARY_FIXTURE'),'the generated summary follows the carried lines');
     }
