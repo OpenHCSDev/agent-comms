@@ -2,6 +2,7 @@
 // A live owner check may wait behind the coordination database; only the
 // connection owner ending the socket makes its outcome unavailable.
 import { createConnection } from "node:net";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 // Whether the request was written decides whether a retry is safe, so each
 // answer is its own class; callers never read it out of the message.
@@ -27,9 +28,25 @@ class UnavailableOwnerToolConnection {
   execute() {
     return Promise.reject(new ToolNotStarted());
   }
+
+  privateRecovery() {
+    return Promise.resolve("Private recovery: this session has no bound Core thread; no launch-tree state was substituted.");
+  }
 }
 
 export class OwnerToolConnection {
+  static #operations = new AsyncLocalStorage();
+
+  static current() {
+    return this.#operations.getStore() ?? this.unavailable;
+  }
+
+  static run(value, operation) {
+    return this.#operations.run(this.capture(value), operation);
+  }
+
+  static maxRequest = 1024 * 1024;
+  static maxResponse = 64 * 1024 * 1024;
   static unavailable = Object.freeze(new UnavailableOwnerToolConnection());
 
   static capture(value) {
@@ -60,11 +77,24 @@ export class OwnerToolConnection {
     return requestOwnerTool(this.#path, request, maxResponse, signal);
   }
 
+  async privateRecovery(signal) {
+    const response = await this.request(
+      { context: { kind: "compaction" } },
+      OwnerToolConnection.maxRequest,
+      OwnerToolConnection.maxResponse,
+      signal,
+    );
+    if (response?.ok !== true || typeof response.recovery !== "string") {
+      throw new Error(`Private recovery failed: ${JSON.stringify(response)}`);
+    }
+    return response.recovery;
+  }
+
   async execute(callId, name, args, signal) {
     const response = await this.request(
       { call_id: callId, name, arguments: args, operation: { kind: "execute" } },
-      1024 * 1024,
-      64 * 1024 * 1024,
+      OwnerToolConnection.maxRequest,
+      OwnerToolConnection.maxResponse,
       signal,
     );
     if (response?.ok !== true) throw new Error(response?.error ?? "Core tool execution failed.");

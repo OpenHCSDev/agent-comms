@@ -8,7 +8,7 @@ from agent_comms.execution import pi_commands as commands
 from agent_comms.execution.agent_backend import InputStartListener
 from agent_comms.execution.failure_source import FailureSource
 from agent_comms.execution.native_child import NativeChildState, PiSessionChild
-from agent_comms.execution.native_pi import NativePiRpcLaunch
+from agent_comms.execution.native_pi import SessionLaunchSource
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.native_startup import NativeStartup
 from agent_comms.execution.pi_payloads import NativeSessionFacts, PayloadOutput
@@ -67,7 +67,11 @@ class SessionStatsCallbacks(ABC):
     async def request(self, session: NativeSessionCallbacks) -> None: ...
 
 
-class NativeSessionCallbacks(TerminalSessionRead, NativeSessionFacts):
+class NativeSessionCallbacks(
+    SessionLaunchSource,
+    TerminalSessionRead,
+    NativeSessionFacts,
+):
     __slots__ = ()
     inputs: SessionInputsCallbacks
     output: SessionOutputCallbacks
@@ -76,7 +80,6 @@ class NativeSessionCallbacks(TerminalSessionRead, NativeSessionFacts):
     native: PiSessionChild
     native_session: NativeSessionRetention[PiSessionChild, NativeChildState, NativeSessionIdentity]
     startup: NativeStartup
-    launch: NativePiRpcLaunch
     tool_socket: ToolTransport
     send_boundary: SendBoundary
     rejected_commands: list[events.InputRefused]

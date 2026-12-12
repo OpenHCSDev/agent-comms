@@ -361,6 +361,14 @@ class NativePiRpcLaunch:
                           runtime, root, delivery)
 
 
+class SessionLaunchSource:
+    """The launch facts shared by a native session and its tool transport."""
+
+    __slots__ = ()
+
+    launch: NativePiRpcLaunch
+
+
 def read_tracked_input_commitment(
     session_file: Path, input_id: InputId, *, evidence: NativeEvidenceRead | NoEvidenceRead = NO_EVIDENCE_READ
 ) -> InputCommitment:

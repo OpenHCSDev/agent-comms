@@ -13,9 +13,10 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AsyncExitStack
 from functools import partial
 from pathlib import Path
-from typing import ClassVar, Self
+from typing import ClassVar, Never, Self
 
 from agent_comms.execution import agent_events as events
 from agent_comms.comms import Comms
@@ -58,7 +59,7 @@ from agent_comms.execution.native_transcript import (
     NativeTranscript,
     ServedNativeTranscriptLocation,
 )
-from agent_comms.execution.pi_commands import Compact, NativeQuery
+from agent_comms.execution.pi_commands import BoundCompact, NativeQuery
 from agent_comms.execution.pi_events import NativePiEvent
 from agent_comms.execution.pi_wire import PiOmitted
 from agent_comms.execution.private_nk_entrypoint import RootLaunch
@@ -74,6 +75,7 @@ from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.registry.threads import Thread
 from agent_comms.team.pi_rule_gate import PiRedeal, PiRuleGate
+from agent_comms.transport.native_tool_transport import GatedToolTransport, ToolListener
 
 # The event kinds Pi 0.85.1 writes to RPC stdout, as built for Core. Sources,
 # all in @earendil-works/pi-coding-agent 0.85.1 as patched by stack/:
@@ -278,8 +280,19 @@ class PiNativeBackend(
     async def compact(self, thread: Thread, instructions: str | None) -> CompactionOutcome:
         """Ask Pi's own engine to compact through its ``compact`` RPC."""
         try:
-            command = Compact(custom_instructions=PiOmitted.from_input(instructions))
-            data = (await self.inspect(thread, command)).require_compaction()
+            await self.prepare(thread)
+            current = self.child_state.idle().child
+            async with AsyncExitStack() as resources:
+                listener = ToolListener.create(current.key[0].session.directory)
+                resources.push_async_callback(listener.close)
+                transport: GatedToolTransport[Never] = GatedToolTransport(
+                    listener, PiRuleGate.of(self.comms, thread), pid=current.proc.pid)
+                await transport.start()
+                command = BoundCompact(
+                    custom_instructions=PiOmitted.from_input(instructions),
+                    owner_tools=listener.connection,
+                )
+                data = (await self.inspect(thread, command)).require_compaction()
         except NativePiUnavailable as error:
             return FailedCompaction(str(error))
         return next((PlacedCompaction(

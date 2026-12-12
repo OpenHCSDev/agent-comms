@@ -194,7 +194,14 @@ class UnknownCommand(PiCommand):
 
 
 @dataclass(frozen=True, kw_only=True)
-class Prompt(PiCommand):
+class OwnerTools:
+    """The authenticated Core connection belonging to this operation."""
+
+    owner_tools: Annotated[OwnerToolConnection, WireName("ownerTools")]
+
+
+@dataclass(frozen=True, kw_only=True)
+class Prompt(OwnerTools, PiCommand):
     input_id: Annotated[InputId, WireName("inputId")]
     message: Annotated[str, WireOmitDefault()] = None
     # Pi never receives an empty image list: no images and omission are one value.
@@ -204,7 +211,6 @@ class Prompt(PiCommand):
         WireOmitDefault(),
         WireName("contextContributions"),
     ] = ()
-    owner_tools: Annotated[OwnerToolConnection, WireName("ownerTools")]
     tools: tuple[str, ...]
     """The tools this prompt allows the model; Pi narrows its loaded tools to them."""
     streaming_behavior: Annotated[
@@ -468,6 +474,15 @@ class Compact(NativeQuery):
     custom_instructions: Annotated[
         str | PiOmitted, WireOmitDefault(), WireName("customInstructions")
     ] = PiOmitted()
+
+
+@dataclass(frozen=True, kw_only=True)
+class BoundCompact(OwnerTools, Compact):
+    """Core's manual compaction carries its own private context connection."""
+
+    @classmethod
+    def response_type(cls) -> type[PiCommand]:
+        return Compact
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -5,8 +5,4 @@ You are thread {name!r} (parent {parent!r}), overriding inherited conversation i
 Open work relationships, in relevance order. Peer state: {peers}
 
 
-Keep the current work explicit before compaction, in these three consecutive lines:
-`Now:` the change being implemented.
-`Uncommitted:` the worktree changes that must be retained, or that it is clean.
-`Next:` the next concrete action.
-The compaction reader carries this latest statement into retained context.
+Keep the unfinished task, retained source paths and next concrete action in the private compaction summary. Recovery does not require a public status form. The compaction reader captures the working tree's actual Git state itself.

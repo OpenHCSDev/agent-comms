@@ -31,6 +31,7 @@ from agent_comms.registry.scoped_rule_deal import CommsScopedRuleDeal
 from agent_comms.registry.threads import Thread
 from agent_comms.team.meant_voice import BusVoice
 from agent_comms.execution.native_arguments import ModelProvider, NativeArguments
+from agent_comms.team.compaction_recovery import ThreadCompactionRecovery
 from agent_comms.team.deal_delivery import DealDelivery
 from agent_comms.team.rule_deal import (
     DealRecord,
@@ -68,13 +69,16 @@ class PiRuleGate(DealtRuleGate):
     def refuse(self, reason: str) -> None:
         raise RulesUnread(reason)
 
+    async def private_recovery(self) -> str:
+        raise SelectedToolDenied("Private recovery needs a bound Core thread")
+
     async def judge_call[Call: NativeToolCall](self, call: Call) -> None:
         """Blocking gate/store work stays with the existing coordination worker."""
         await CoordinationWork.run_worker(partial(call.judge_under, self))
 
 
 @dataclass(frozen=True)
-class PiThreadGate(CommsScopedRuleDeal, PiRuleGate, BusVoice):
+class PiThreadGate(ThreadCompactionRecovery, CommsScopedRuleDeal, PiRuleGate, BusVoice):
     """A thread's deal seated on its bus: publish the owner's question and format receipts.
 
     Successful audit edits settle answers through the shared RuleDeal owner.
