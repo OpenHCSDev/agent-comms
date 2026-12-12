@@ -10,6 +10,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms.execution.input_attempt import StoredInput, UnresolvedInput
+from agent_comms.planning.goal_store_access import GoalStoreAccess
 from agent_comms.planning.goal_wait_target import GoalWaitTarget
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.errors import UnregisteredThreadError
@@ -210,13 +211,17 @@ class GoalInputReview(GoalWaitReview):
         )
 
 
-class GoalWaitRecovery:
+class GoalWaitRecovery(GoalStoreAccess):
     """Release and consume dependency waits against their original goal and input state."""
 
     registry: Registration
     bus: PublishedBus
     agents: AgentActivity
     waits: GoalWaits
+
+    def wait_wake_generation(self, goal_id: GoalId) -> int:
+        generation = self.open_goal_store().require_generation(goal_id)
+        return generation.lifecycle.after_settlement_number(generation.number)
 
     def goal_wait(self, name: str) -> GoalWait:
         goal = self.registry.require(name).goal
@@ -252,7 +257,9 @@ class GoalWaitRecovery:
         def release(edit: RegistryEdit) -> tuple[str, ...]:
             snapshot = edit.original.snapshot
             actual_owner, = snapshot.threads_for(owner_incarnation)
-            awake = review.wait.after_reply(original, self.agents, snapshot)
+            awake = review.wait.after_reply(
+                original, self.agents, snapshot, self.wait_wake_generation(review.goal_id),
+            )
             note = f"A dependency replied. {awake.notice()}".strip()
             if self._release_reviewed_wait(edit, review, note, awake):
                 return (actual_owner.name,)
@@ -282,9 +289,11 @@ class GoalWaitRecovery:
                                 if not self.agents.answers_later(target.incarnation, snapshot))
             if not set(unavailable).difference(review.wait.lost_producers()):
                 return ()
-            interrupted = review.wait.interrupted_by(unavailable)
+            owner, = snapshot.threads_for(incarnation)
+            interrupted = review.wait.interrupted_by(
+                unavailable, self.wait_wake_generation(review.goal_id),
+            )
             if self._release_reviewed_wait(edit, review, interrupted.notice(), interrupted):
-                owner, = snapshot.threads_for(incarnation)
                 return (owner.name,)
             return ()
 
@@ -414,6 +423,8 @@ class GoalWaitRecovery:
             goal = current.continuation_goal(owner.thread)
             if not any(review.wait.current_for(actual, incarnation) for actual in goal):
                 return False
-            awake = review.wait.after_reply(original, self.agents, snapshot)
+            awake = review.wait.after_reply(
+                original, self.agents, snapshot, self.wait_wake_generation(review.goal_id),
+            )
             note = f"A dependency replied. {awake.notice()}".strip()
             return self._release_reviewed_wait(edit, review, note, awake)
