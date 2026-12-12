@@ -13,6 +13,7 @@ from agent_comms.execution.build_observation import (
     ArtifactObservation,
     InterpreterObservation,
     ProjectBuildObservation,
+    ProjectProviderFile,
 )
 from agent_comms.installer.build_artifact import BuildArtifact
 from agent_comms.installer.interpreter_operation import ProbeProgram, TargetProbe
@@ -74,7 +75,7 @@ class InterpreterBuildProgram(ProbeProgram):
     """Observe a foreign interpreter through the shared stdlib-only entry file."""
 
     def entry(self) -> tuple[str | Path, ...]:
-        return "-I", Path(build_observation.__file__)
+        return "-I", "-B", Path(build_observation.__file__)
 
 
 @dataclass(frozen=True)
@@ -85,3 +86,11 @@ class ProjectBuildProgram(InterpreterBuildProgram):
 
     def entry(self) -> tuple[str | Path, ...]:
         return *super().entry(), self.provider
+
+
+@dataclass(frozen=True)
+class ProjectFileBuildProgram(InterpreterBuildProgram, ProjectProviderFile):
+    """Use an explicit standalone provider against an unchanged target prefix."""
+
+    def entry(self) -> tuple[str | Path, ...]:
+        return *super().entry(), self.argument, self.path

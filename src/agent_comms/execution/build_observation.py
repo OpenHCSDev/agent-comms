@@ -10,6 +10,7 @@ import sysconfig
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
+from importlib.util import module_from_spec, spec_from_file_location
 from io import BufferedReader
 from pathlib import Path
 from typing import BinaryIO, ClassVar, Protocol, Self, cast
@@ -166,6 +167,36 @@ class ProjectProvider(Protocol):
 
 
 @dataclass(frozen=True)
+class ProjectProviderFile:
+    """Load an explicitly supplied provider without adding an import root."""
+
+    path: Path
+    argument: ClassVar[str] = "--provider-file"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "path", self.path.resolve(strict=True))
+
+    def load(self) -> ProjectProvider:
+        spec = spec_from_file_location(f"{__name__}.{self.path.stem}", self.path)
+        if spec is None or spec.loader is None:
+            raise ValueError(f"No Python source loader for project provider: {self.path}")
+        module = module_from_spec(spec)
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        return cast(ProjectProvider, module)
+
+
+def project_provider(arguments: list[str]) -> ProjectProvider:
+    """Decode the two external provider entry forms once at the command boundary."""
+    match arguments:
+        case [ProjectProviderFile.argument, filename]:
+            return ProjectProviderFile(Path(filename)).load()
+        case [module]:
+            return cast(ProjectProvider, importlib.import_module(module))
+    raise ValueError(f"Expected a provider module or {ProjectProviderFile.argument} PATH")
+
+
+@dataclass(frozen=True)
 class ProjectBuildObservation:
     """Project-provider identity joined to the same process's interpreter capture."""
 
@@ -187,9 +218,6 @@ if __name__ == "__main__":
     observed: InterpreterObservation | ProjectBuildObservation
     if len(sys.argv) == 1:
         observed = InterpreterObservation.capture()
-    elif len(sys.argv) == 2:
-        provider = cast(ProjectProvider, importlib.import_module(sys.argv[1]))
-        observed = ProjectBuildObservation.capture(provider.observe)
     else:
-        raise ValueError("Expected at most one target-installed project provider module")
+        observed = ProjectBuildObservation.capture(project_provider(sys.argv[1:]).observe)
     print(json.dumps(asdict(observed), default=os.fspath))
