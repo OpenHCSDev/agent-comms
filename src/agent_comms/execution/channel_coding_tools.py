@@ -141,7 +141,8 @@ class CodingToolOwner(CodingChild, ABC):
     async def execute_tool(self, name: str, arguments: dict[str, object]) -> dict[str, object]:
         """Use this bound caller in a worker-owned client, without another interpreter."""
         def invoke() -> dict[str, object]:
-            with Comms.client(self.comms.route) as comms:
+            with (Comms.client(self.comms.route) as comms,
+                  comms.owners.waiting_for_tool.set((self.thread,))):
                 return invoke_tool(comms, name, arguments, caller=ThreadCaller(self.owner_name))
 
         try:

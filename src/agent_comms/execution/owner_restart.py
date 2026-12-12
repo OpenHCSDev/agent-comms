@@ -296,6 +296,7 @@ class ClaimedOwnerBatch(OwnerBatchLaunch):
             current = edit.original.snapshot
             request.require_selection(current, threads)
             cutover.require_selection(current, threads)
+            lifecycle.require_independent_stop(current, threads)
             for thread, generation in captured:
                 current.require(thread.name).require_owned_by(
                     snapshot.owner_identity(thread.name), current.owner_identity(thread.name).generation,
