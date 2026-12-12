@@ -7,6 +7,7 @@ from abc import abstractmethod
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Annotated, ClassVar
 
 from agent_comms.cli_verbs.cli_result import CliResult
@@ -25,6 +26,12 @@ from agent_comms.messaging.membership_transition import MembershipTransition
 from agent_comms.messaging.projection_source import ProjectionSource
 from agent_comms.nominal.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import CatalogExclude
+from agent_comms.registry.agent_settings_wire import (
+    AgentSettingsScope,
+    ChannelSettingsScope,
+    GlobalSettingsScope,
+    SavedViewSettingsScope,
+)
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.registry.tagged_thread_source import TaggedThreadSource
@@ -85,6 +92,10 @@ class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThr
     any_mode: bool = False
 
     includes_all_channels: ClassVar[bool] = False
+
+    @property
+    def settings_scope(self) -> AgentSettingsScope:
+        return GlobalSettingsScope()
 
     def __post_init__(self) -> None:
         name = ChannelTarget.normalize_name(self.name)
@@ -341,9 +352,13 @@ class ReadOnlyChannel(NonRoutableChannel, GroupedChannel):
 class SavedViewChannel(ReadOnlyChannel, PredicateChannel, Channel):
     view: SavedView
 
+    @property
+    def settings_scope(self) -> SavedViewSettingsScope:
+        return SavedViewSettingsScope(self.view.name)
+
     def validate_declaration(self) -> None:
         if (self.name != ChannelTarget.normalize_name(self.view.name)
-                or self.tags != self.view.predicate.tags):
+                or self.tags != self.view.predicate.tag_set):
             raise ValueError("Saved projection must retain its declaration identity.")
 
     def matches(self, tags: frozenset[str]) -> bool:
@@ -382,6 +397,10 @@ class TagChannelIdentity(GroupedChannel, Channel):
 
 @dataclass(frozen=True, slots=True)
 class TagChannel(MembershipChannel, TagChannelIdentity):
+    @property
+    def settings_scope(self) -> ChannelSettingsScope:
+        return ChannelSettingsScope(self.name)
+
     def display_scope[Scope](
         self, snapshot: RegistryNames[TaggedThreadSource], scopes: type[ChannelScopeFactory[Scope]]
     ) -> Scope:
@@ -470,21 +489,34 @@ class AllOfMatch(ViewMatch):
         return required <= observed
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class ViewPredicate:
     """A typed tag predicate; expression syntax is deliberately unsupported."""
 
     match: type[ViewMatch]
-    tags: frozenset[str]
+    tags: tuple[str, ...]
 
     def __post_init__(self) -> None:
         if not self.tags:
             raise ValueError("A view predicate requires at least one tag.")
+        if len(self.tags) != len(self.tag_set):
+            raise ValueError("A view declares each parent tag once.")
         for tag in self.tags:
             Tag.validate(tag)
 
+    @cached_property
+    def tag_set(self) -> frozenset[str]:
+        """Membership matching ignores the declared settings-parent order."""
+        return frozenset(self.tags)
+
+    def renamed(self, previous: str, current: str) -> ViewPredicate:
+        """Rename a parent in place, retaining the first position when tags merge."""
+        return type(self)(self.match, tuple(dict.fromkeys(
+            current if tag == previous else tag for tag in self.tags
+        )))
+
     def matches(self, tags: frozenset[str]) -> bool:
-        return self.match.matches(self.tags, tags)
+        return self.match.matches(self.tag_set, tags)
 
 
 @dataclass(frozen=True, slots=True)
@@ -502,6 +534,10 @@ class SavedView(DeclaredFamily, ToolResult, affix="View"):
         # this is a read projection, never a rewritten message or delivery scope.
         return self.original_targets | frozenset(
             map(ChannelTarget.normalize_name, self.predicate.tags))
+
+    @property
+    def settings_parents(self) -> tuple[ChannelSettingsScope, ...]:
+        return tuple(ChannelSettingsScope(ChannelTarget.normalize_name(tag)) for tag in self.predicate.tags)
 
     def __post_init__(self) -> None:
         Tag.validate(self.name)
