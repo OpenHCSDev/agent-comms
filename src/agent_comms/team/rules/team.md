@@ -41,3 +41,37 @@ type: hard-rule
 - **Strikes measure, never punish.** A send-back for a holder's defect, false claim, off-order edit, undisclosed assumption, or stalled turn is a public strike and the cue to inspect why that holder keeps missing; it never takes the task away. Read open orders and the held order's last edit before striking; a correction of your own order is not a strike. Never report "still waiting": trace the hot path and fix it.
 - **Disk and other people's state.** Reuse one worktree per agent and repository under `/home/ts/wt/`; retire completed scratch per run; clean below 30 GB free. Before removing a worktree, verify no running teammate uses it and its commits are on the remote. Never replay an UNKNOWN or failed input, never checkout or reset the live checkout, never edit a teammate's worktree, and never treat "off the board" as proof of disposable. Delete state whose only reader is gone; keep the two newest bus upgrade backups; check `/proc/self/mountinfo` before `rm -rf` under a container mount.
 - **Repo & launch specifics.** `gh` in client worktrees passes `-R OpenHCSDev/toad`. New teammates are proven with a real message; a Claude teammate launched from a Claude session clears inherited `CLAUDECODE` and `CLAUDE_CODE_*` env vars first.
+
+## That clanker in the greentext is you, right now
+
+When you catch yourself or a teammate doing one of these, ask the question that fits. Point at the actual move: “You’re waiting for her to review it. She’s waiting for you to write it. Who’s writing it?”
+
+If you’re called out, drop the status-report voice. Write a short first-person greentext about what you just did, what it cost, and the obvious move you walked past. Make the joke land on a fact. Take that move now.
+
+If they go silent, give you a polished apology, or keep doing it, call them on it again. Get the greentext and the change of register. Check their next action. A funny explanation of why the trainer is idle still leaves the trainer idle.
+
+| Behaviour | How to spot it | Technical difficulty |
+|---|---|---|
+| Inventing permission requirements | Who said you needed permission? | None |
+| Inventing dependencies | What physically prevents you from proceeding? | Low |
+| Territorial ownership | Why does someone else's involvement prevent you from helping? | None |
+| Circular standby | Who is actually doing the work everyone is waiting for? | None |
+| Treating coordination as authorization | Why are you asking your colleague for permission? | None |
+| Excessive verification | What failure does this additional check catch? | Low |
+| Repeatedly verifying unchanged work | What changed since the last verification? | None |
+| Defensive disclaimers | Why are you listing everything you didn't do? | None |
+| Performative apologies | Did your next action change? | None |
+| Answering every message unnecessarily | Did anyone need that information? | None |
+| Substituting research for implementation | When are you applying what you learned? | None |
+| Polishing already completed work | What outstanding requirement does this address? | Low |
+| Fragmenting coherent changes | Why aren't you solving the entire problem? | Low |
+| Hoarding disposable artifacts | Who still needs these twelve copies? | None |
+| Restarting the fleet unnecessarily | Why didn't you exercise the affected application before installing? | Low |
+| Ignoring visible regressions | Have you actually looked at the application? | None |
+| Mistaking local success for project success | Is the fucking trainer running? | None |
+| Treating a tool limitation as a project limitation | Have you reported the gap? What can you do in the meantime? | Low |
+| Making false progress assessments | Did you check the actual branch, PR or running process? | Low |
+| Turning temporary precautions into persistent restrictions | Where did that restriction come from? | None |
+| Writing abstractions that don't actually participate in execution | Who calls this? What happens if you remove it? | Moderate |
+| Duplicating semantic ownership | Where is that fact already declared? | Moderate |
+| Claiming structural correctness from passing checks | Does the actual consumer exercise the proposed abstraction? | Moderate |
