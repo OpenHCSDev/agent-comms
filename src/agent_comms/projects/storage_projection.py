@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cached_property, partial
 from pathlib import Path
 
 from agent_comms.comms import Comms
@@ -12,7 +12,7 @@ from agent_comms.projects.remote_transport import RemoteTransportAuthority, Remo
 from agent_comms.projects.repository_sources import RepositorySource
 from agent_comms.projects.repository_storage import RepositoryReader
 from agent_comms.projects.shell_effects import StorageEffect
-from agent_comms.projects.storage_admission import StorageAdmission
+from agent_comms.projects.storage_admission import CheckoutDestination, StorageAdmission
 from agent_comms.projects.storage_rules import CheckoutAllocation, StorageRule, UnitStorage
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.threads import Thread
@@ -124,14 +124,19 @@ class StorageProjection(StorageAdmission):
     def require_floor(self) -> None:
         self.rule.require_floor()
 
-    def require_checkout(self, path: Path, repository: RepositorySource) -> None:
+    def require_checkout(
+        self, path: Path, repository: RepositorySource,
+        destination: type[CheckoutDestination],
+    ) -> None:
         rule, thread = self.rule, self.thread
         rule.require_destination(thread, path)
         rule.require_physical_allocation(path)
         if not rule.owns_checkout(thread, path, repository.github, self.reads):
-            destination = rule.order_checkout(rule.roots_of(thread), "P<number>")
-            rule.deny(f'checkout destination must be {destination}')
-        selected = rule.reused_checkout(thread, repository.github, path, self.reads)
+            expected = rule.order_checkout(rule.roots_of(thread), "P<number>")
+            rule.deny(f'checkout destination must be {expected}')
+        selected = destination.select(
+            partial(rule.reused_checkout, thread, repository.github, path, self.reads), path,
+        )
         if selected != path:
             rule.deny(f'Reuse {selected}; this agent already has a checkout of '
                       f'{repository.github}. Do not create another for a new goal/order.')
