@@ -698,7 +698,7 @@ class BackVerb(ReasonedVerb, HeadVerdictVerb):
     help = ("reject the edit or exact PR head; Core records its reason once. With --slop and its "
             "statement it is a slop send-back, without them a correctness one")
     roast: Annotated[
-        str, RoastText, Argument(options={"help": "blunt, why it is stupid, with because"})
+        str, RoastText, Argument(options={"help": "nonblank explanation of the defect and its owner"})
     ]
     fix: Annotated[str, FixText, Argument(options={"help": "owner and replacing shape"})]
     at: Annotated[

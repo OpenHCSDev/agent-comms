@@ -80,6 +80,9 @@ class GoalGenerationProjection[Execution](ABC):
     def runnable(self) -> Execution: ...
 
     @abstractmethod
+    def settled(self) -> Execution: ...
+
+    @abstractmethod
     def failed_execution(self) -> Execution: ...
 
     @abstractmethod
@@ -101,6 +104,12 @@ class GoalGenerationChanges(ABC):
     @abstractmethod
     def authorize_ready_recovery(
         self, goal_id: GoalId, *, expected_generation: int, decision: WorkDecision,
+    ) -> object: ...
+
+    @abstractmethod
+    def authorize_settled_work(
+        self, goal_id: GoalId, *, expected_generation: int, attempt_id: AttemptId,
+        decision: WorkDecision,
     ) -> object: ...
 
     @abstractmethod
