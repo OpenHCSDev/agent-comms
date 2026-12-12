@@ -168,7 +168,8 @@ class PollWait(UnchargedWait, TurnWait):
         return 5.0
 
     async def expire(self, session: WatchdogSessionRead[ProgressWatchdog, StatsRequest]) -> AsyncIterator[events.AgentEvent]:
-        session.stats.expired(session)
+        for event in session.stats.expired(session):
+            yield event
         async for event in super().expire(session):
             yield event
 

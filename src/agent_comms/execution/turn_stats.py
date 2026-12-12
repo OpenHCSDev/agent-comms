@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from agent_comms.execution import agent_events as events
 from agent_comms.execution.pending_requests import PendingRequest
 from agent_comms.execution.pi_commands import GetState
-from agent_comms.execution.turn_failure import BackendFailed
 from agent_comms.execution.turn_phase import ModelWaitPhase, TurnPhase
 
 
@@ -61,10 +60,12 @@ class StatsRequest(SessionStatsCallbacks):
     async def close(self) -> None:
         pass
 
-    def expired(self, session: WatchdogSessionRead[StatsProgressRead[TurnPhase], StatsRequest]) -> None:
-        session.output.record_failure(BackendFailed(
-            "Pi did not finish its native settlement snapshot."
-        ))
+    def expired(
+        self, session: WatchdogSessionRead[StatsProgressRead[TurnPhase], StatsRequest]
+    ) -> tuple[events.AgentEvent, ...]:
+        """Finish a settled answer without claiming the child snapshot completed."""
+        session.prompt_state.validate_terminal(session, transport_ok=True)
+        return (events.StreamSettled(),)
 
     async def settle(self, session: WatchdogSessionRead[StatsProgressRead[TurnPhase], StatsRequest]) -> AsyncIterator[events.AgentEvent]:
         return
