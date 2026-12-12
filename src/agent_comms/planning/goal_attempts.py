@@ -56,10 +56,8 @@ from agent_comms.planning.goal_generation import (
     BlockedGeneration,
     CancelledGeneration,
     CompletedGeneration,
-    GenerationState,
     ReadyGeneration,
     ReservedGeneration,
-    SettledGeneration,
 )
 from agent_comms.planning.goal_ledger import (
     AttemptRecord,
@@ -182,8 +180,9 @@ class LaunchPermit(
     ) -> Generation:
         """Advance only from a claimed launch and caller-verified progress witness.
 
-        The integration owner verifies the goal's progress report for this turn.
-        A successful terminal alone records settlement, not another launch grant.
+        The integration owner verifies a successful, productive native terminal
+        turn or an explicit registry progress report. A model progress report is
+        optional; this primitive cannot itself verify the turn's outcome.
         """
         if not progress_witness.strip():
             raise ValueError("A nonempty verified progress witness is required.")
@@ -222,19 +221,10 @@ class LaunchPermit(
 
         return store._ready_change(reservation.goal_id, reservation.generation + 1, write)
 
-    def record_verified_settlement(self, store: GoalAttemptStore, witness: str) -> Generation:
-        """Retain a successful answer without claiming progress or launching again."""
-        return self._record_verified_end(store, witness, SettledGeneration())
-
     def record_verified_completion(self, store: GoalAttemptStore, witness: str) -> Generation:
         """Finish a claimed attempt with no successor generation or launch grant."""
-        return self._record_verified_end(store, witness, CompletedGeneration())
-
-    def _record_verified_end(
-        self, store: GoalAttemptStore, witness: str, lifecycle: GenerationState,
-    ) -> Generation:
         if not witness.strip():
-            raise ValueError("A nonempty verified terminal witness is required.")
+            raise ValueError("A nonempty verified completion witness is required.")
         reservation = self.reservation
 
         def write(conn: sqlite3.Connection) -> Generation:
@@ -251,7 +241,7 @@ class LaunchPermit(
                 Generation(
                     reservation.goal_id,
                     reservation.generation,
-                    lifecycle,
+                    CompletedGeneration(),
                     reservation.attempt_id,
                 ),
             )
@@ -695,39 +685,25 @@ class GoalAttemptStore(
         If a reservation raced this decision, neither its grant nor its attempt
         is overwritten. Reusing a decision ID cannot mint another grant.
         """
-        return self._authorize_work(
-            Generation(goal_id, expected_generation, ReadyGeneration(), NoAttemptId()), decision,
-        )
-
-    def authorize_settled_work(
-        self, goal_id: GoalId, *, expected_generation: int, attempt_id: AttemptId,
-        decision: WorkDecision,
-    ) -> Generation:
-        """Continue a settled goal only after a fresh, recorded work decision."""
-        return self._authorize_work(
-            Generation(goal_id, expected_generation, SettledGeneration(), attempt_id), decision,
-        )
-
-    def _authorize_work(self, expected: Generation, decision: WorkDecision) -> Generation:
         def write(conn: sqlite3.Connection, digest: str) -> Generation:
-            current = Generation.one(conn, goal_id=expected.goal_id)
-            if current != expected:
+            current = Generation.one(conn, goal_id=goal_id)
+            if current != Generation(goal_id, expected_generation, ReadyGeneration(), NoAttemptId()):
                 raise errors.UnresolvedAttemptError(
-                    "Goal changed before the work decision; its attempt is retained."
+                    "Goal is not ready; an attempt may already be unresolved."
                 )
-            GoalWorkDecision(expected.goal_id, decision, expected.number).claim(conn)
+            GoalWorkDecision(goal_id, decision, expected_generation).claim(conn)
             return current.advance(
                 conn,
                 Generation(
-                    expected.goal_id,
-                    expected.number + 1,
+                    goal_id,
+                    expected_generation + 1,
                     ReadyGeneration(),
                     NoAttemptId(),
                 ),
                 digest=digest,
             )
 
-        return self._ready_change(expected.goal_id, expected.number + 1, write)
+        return self._ready_change(goal_id, expected_generation + 1, write)
 
     def authorize_retry(
         self,

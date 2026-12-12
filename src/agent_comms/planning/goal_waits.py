@@ -41,6 +41,9 @@ class WaitReadiness(DeclaredFamily, affix="WaitReadiness"):
     def allows_routed_input(self) -> bool:
         return False
 
+    def allows_goal_continuation(self, generation: int) -> bool:
+        return False
+
     def execution[Execution](self, source: GoalWaitProjection[Execution]) -> Execution:
         return source.standby_execution()
 
@@ -68,14 +71,20 @@ class AwaitingProducerWaitReadiness(WaitReadiness):
 class AwakeWaitReadiness(WaitReadiness, declared_name=None):
     """A wake returns control without claiming that any result was supplied."""
 
+    wake_generation: int = field(kw_only=True)
     through_seq: int = 0
     unavailable: tuple[GoalWaitTarget, ...] = ()
 
     def allows_routed_input(self) -> bool:
         return True
 
+    def allows_goal_continuation(self, generation: int) -> bool:
+        return generation == self.wake_generation
+
     def execution[Execution](self, source: GoalWaitProjection[Execution]) -> Execution:
-        return source.generation_execution()
+        if self.allows_goal_continuation(source.wait_generation()):
+            return source.generation_execution()
+        return source.standby_execution()
 
     def reply_sequence(self) -> int:
         return self.through_seq
@@ -138,11 +147,12 @@ class GoalWait(ABC):
     def publish_over(self, prior: GoalWait, waits: GoalWaits) -> bool:
         return prior.clear(waits)
 
-    def interrupted_by(self, unavailable: tuple[GoalWaitTarget, ...]) -> GoalWait:
+    def interrupted_by(self, unavailable: tuple[GoalWaitTarget, ...],
+                       generation: int) -> GoalWait:
         raise ValueError("Only a recorded dependency wait can lose its producer.")
 
     def after_reply(self, original: Delivered, agents: AgentActivity,
-                    snapshot: RegistrySnapshot) -> GoalWait:
+                    snapshot: RegistrySnapshot, generation: int) -> GoalWait:
         raise ValueError("Only a recorded dependency wait can receive a reply.")
 
     def lost_producers(self) -> tuple[GoalWaitTarget, ...]:
@@ -171,6 +181,10 @@ class GoalWait(ABC):
         """Whether routed input may start a turn under this wait: a recorded wait holds it."""
         return False
 
+    def allows_goal_continuation(self, generation: int) -> bool:
+        """An actual reply or lost producer authorizes one follow-up, not a loop."""
+        return False
+
 
 @dataclass(frozen=True, slots=True)
 class NoGoalWait(GoalWait):
@@ -191,6 +205,9 @@ class NoGoalWait(GoalWait):
         pass
 
     def allows_routed_input(self) -> bool:
+        return True
+
+    def allows_goal_continuation(self, generation: int) -> bool:
         return True
 
 
@@ -257,12 +274,17 @@ class RecordedGoalWait(GoalWait):
     def allows_routed_input(self) -> bool:
         return self.readiness.allows_routed_input()
 
+    def allows_goal_continuation(self, generation: int) -> bool:
+        return self.readiness.allows_goal_continuation(generation)
+
     def publish_over(self, prior: GoalWait, waits: GoalWaits) -> bool:
         waits.record(self)
         return True
 
-    def interrupted_by(self, unavailable: tuple[GoalWaitTarget, ...]) -> RecordedGoalWait:
+    def interrupted_by(self, unavailable: tuple[GoalWaitTarget, ...],
+                       generation: int) -> RecordedGoalWait:
         return replace(self, readiness=ProducerUnavailableWaitReadiness(
+            wake_generation=generation,
             through_seq=self.readiness.reply_sequence(), unavailable=unavailable,
         ))
 
@@ -273,11 +295,12 @@ class RecordedGoalWait(GoalWait):
         return self.readiness.notice()
 
     def after_reply(self, original: Delivered, agents: AgentActivity,
-                    snapshot: RegistrySnapshot) -> RecordedGoalWait:
+                    snapshot: RegistrySnapshot, generation: int) -> RecordedGoalWait:
         unavailable = tuple(target for target in self.targets
                             if not agents.answers_later(target.incarnation, snapshot))
         readiness = (ProducerUnavailableWaitReadiness if unavailable
                      else ReplyReceivedWaitReadiness)(
+            wake_generation=generation,
             through_seq=original.message.seq, unavailable=unavailable,
         )
         return replace(self, readiness=readiness)

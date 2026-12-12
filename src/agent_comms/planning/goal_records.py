@@ -14,7 +14,6 @@ from agent_comms.nominal.field_codec import GoalId, GoalWaitId
 from agent_comms.nominal.lifecycle_capability import Settled
 from agent_comms.planning.attempt_resolution import ComplianceDecision, RetryDecision
 from agent_comms.planning.goal_action_store import GoalActionStore, PreparedStandbyReview
-from agent_comms.planning.goal_store_access import GoalStoreAccess
 from agent_comms.planning.goal_wait_recovery import (
     GoalInputReview,
     GoalWaitRecovery,
@@ -136,7 +135,7 @@ class RecordedGoalInputReview(GoalInputReview, PreparedStandbyReview):
         )
 
 
-class GoalRecords(GoalStoreAccess, GoalWaitRecovery, GoalActionStore):
+class GoalRecords(GoalWaitRecovery, GoalActionStore):
     def __init__(self, root: Path, registry: Registration, bus: PublishedBus, agents: AgentActivity):
         super().__init__(root, agents)
         self.registry = registry

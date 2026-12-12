@@ -135,12 +135,12 @@ class GoalScheduler:
 
     def _prepare_declared_goal(self, goal: Goal, thread: NativeThread,
                                snapshot: RegistrySnapshot) -> ScheduledTurn | None:
-        if not self.comms.goals.goal_wait(thread.name).allows_routed_input():
-            return None
         if self.pending_goal_origins.get(thread.name) == goal.id:
             return None
         store = self.comms.goals.open_goal_store()
         generation = store.require_generation(goal.id)
+        if not self.comms.goals.goal_wait(thread.name).allows_goal_continuation(generation.number):
+            return None
         generation.lifecycle.require_ready()
         self.comms.goals.ready_goal_grant_locked(thread, snapshot.claim_generation(thread.name), generation)
         return ScheduledTurn(GOAL_CONTINUE_PROMPT, goal_id=OneGoal(goal.id))

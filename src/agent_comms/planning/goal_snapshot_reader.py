@@ -32,7 +32,6 @@ from agent_comms.planning.goal_presentation import (
     RetryableBlockExecution,
     RunnableExecution,
     RunningExecution,
-    SettledExecution,
     StandbyExecution,
 )
 from agent_comms.planning.goal_snapshots import GoalSnapshots
@@ -74,6 +73,9 @@ class GoalExecutionSource(
     def active(self) -> GoalExecutionControls:
         return self.wait.execution(self)
 
+    def wait_generation(self) -> int:
+        return self.generation.number
+
     def generation_execution(self) -> GoalExecutionControls:
         return self.generation.lifecycle.execution(self)
 
@@ -112,9 +114,6 @@ class GoalExecutionSource(
         if self.agents.is_working(self.owner.incarnation, self.snapshot):
             return RunningExecution(self.goal.id)
         return self.native_runnable()
-
-    def settled(self) -> GoalExecutionControls:
-        return SettledExecution(self.goal.id)
 
     def unresolved(self) -> GoalExecutionControls:
         return AttemptUnresolvedExecution(self.goal.id)

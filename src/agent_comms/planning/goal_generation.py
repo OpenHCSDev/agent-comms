@@ -35,6 +35,9 @@ class GenerationState(DeclaredFamily, LifecycleState, affix="Generation"):
     def has_ready_grant(self, matching: bool) -> bool:
         return False
 
+    def after_settlement_number(self, number: int) -> int:
+        return number
+
     def resume_status(self, active_turn: bool) -> None:
         if not self.allows_resume(active_turn):
             raise GoalRefused("The goal attempt is unresolved; inspect it before Retry.")
@@ -135,6 +138,9 @@ class ReadyGeneration(GenerationState):
 
 @dataclass(frozen=True)
 class ReservedGeneration(GenerationState):
+    def after_settlement_number(self, number: int) -> int:
+        return number + 1
+
     def authorize_retry(
         self, store: GoalGenerationChanges, generation: GoalGenerationRead, decision: WorkDecision,
     ) -> None:
@@ -154,34 +160,10 @@ class ReservedGeneration(GenerationState):
 
     @classmethod
     def successors(cls) -> tuple[type[GenerationState], ...]:
-        return ReadyGeneration, SettledGeneration, BlockedGeneration, CompletedGeneration, CancelledGeneration
+        return ReadyGeneration, BlockedGeneration, CompletedGeneration, CancelledGeneration
 
     def allows_resume(self, active_turn: bool) -> bool:
         return active_turn
-
-
-@dataclass(frozen=True)
-class SettledGeneration(GenerationState):
-    """The turn succeeded; further goal work needs a recorded decision."""
-
-    def idle_execution[Execution](self, source: GoalGenerationProjection[Execution]) -> Execution:
-        return source.settled()
-
-    def allows_resume(self, active_turn: bool) -> bool:
-        return True
-
-    @classmethod
-    def successors(cls) -> tuple[type[GenerationState], ...]:
-        return ReadyGeneration, CancelledGeneration
-
-    def authorize_retry(
-        self, store: GoalGenerationChanges, generation: GoalGenerationRead, decision: WorkDecision,
-    ) -> None:
-        identity = generation.attempt_identity
-        store.authorize_settled_work(
-            identity.goal_id, expected_generation=identity.generation,
-            attempt_id=identity.attempt_id, decision=decision,
-        )
 
 
 @dataclass(frozen=True)
