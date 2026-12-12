@@ -44,7 +44,6 @@ from agent_comms.planning.goal_actions import (
     SetGoalAction,
 )
 from agent_comms.planning.order_goal_actions import (
-    HeadReviewedOrderGoalAction,
     SentBackOrderGoalAction,
 )
 from agent_comms.planning.goal_attempts import GoalAttemptStore
@@ -70,10 +69,8 @@ from agent_comms.planning.goals import GoalDeclaration
 from agent_comms.planning.held_orders import HeldOrders
 from agent_comms.planning.order_words import StrikeReason
 from agent_comms.planning.orders import (
-    Assignment,
     JudgedCall,
     ProblemGoals,
-    RecordOrderHeadVerdict,
     SendBackVerdict,
     Todo,
     TodoBatch,
@@ -221,14 +218,6 @@ class Goals(
         if not text:
             return child.goal
         return SetGoalAction(text=text).create(GoalActionContext(self, child))
-
-    def record_order_review(self, holder: Assignment, current: Todo,
-                            operation: RecordOrderHeadVerdict) -> None:
-        """Record this holder's review through its original goal generation."""
-        self.update_goal(holder.owner, HeadReviewedOrderGoalAction(
-            expect=GoalPrecondition(goal_id=OneGoal(holder.generation)),
-            problem=current.id, operation=operation,
-        ))
 
     def change_problem(self, problem: str, operation: TodoCommand,
                        actor: ThreadIncarnation) -> Todo:

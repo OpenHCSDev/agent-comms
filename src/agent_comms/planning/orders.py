@@ -260,10 +260,6 @@ class ProblemGoals(ABC):
     @abstractmethod
     def send_back(self, problem: str, verdict: SendBackVerdict) -> Todo: ...
 
-    @abstractmethod
-    def record_order_review(self, holder: Assignment, current: Todo,
-                            operation: RecordOrderHeadVerdict) -> None: ...
-
 
 class OrderCompletion(DeclaredFamily, affix="Delivery"):
     """A completion request owns one pass over its rules before recording a delivery.
@@ -3663,7 +3659,8 @@ class Assignment(TodoHolder):
 
     def record_review(self, goals: ProblemGoals, current: Todo,
                       operation: RecordOrderHeadVerdict) -> None:
-        goals.record_order_review(self, current, operation)
+        """Review the retained order without revising its holder's current goal."""
+        operation.prepare(goals, current).record(goals, current.id)
 
     def successor(self, proposed: Assignment, current: Todo) -> Assignment:
         if self.generation == proposed.generation and self.owner_identity != proposed.owner_identity:
