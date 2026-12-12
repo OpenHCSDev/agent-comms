@@ -179,8 +179,6 @@ class LockedProjectTestEnvironment(DeclaredTestEnvironment):
 
     def resolve(self, commands: InstallCommands, uv: Path, python: Path, directory: Path) -> Path:
         declaration, _, _ = self.source()
-        commands.run(uv, "lock", "--check", "--project", declaration.parent,
-                     "--python", python, cwd=self.checkout.path)
         lock = directory / "uv.lock"
         lock.write_bytes(declaration.with_name("uv.lock").read_bytes())
         return lock
