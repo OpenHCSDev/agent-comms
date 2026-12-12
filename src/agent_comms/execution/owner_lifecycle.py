@@ -45,7 +45,7 @@ from agent_comms.execution.native_arguments import (
     NativeArguments,
 )
 from agent_comms.execution.private_nk_entrypoint import PrivateNkLaunch, RootLaunch
-from agent_comms.execution.process_identity import ProcessIdentity, ProcessPlatform
+from agent_comms.execution.process_identity import ProcessFence, ProcessIdentity, ProcessPlatform
 from agent_comms.execution.restart_refusals import (
     OwnerBusyRefusal,
     OwnerGenerationChangedRefusal,
@@ -221,6 +221,23 @@ class LaunchingOwnerStart(PreparedOwnerStart):
 
 
 from agent_comms.execution.owner_cutover import OwnerCutover, PreserveOwnerRuntime
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerStop(ProcessFence[tuple[tuple[Thread, int], ...]]):
+    """Finish an unbound stop here; only a bound session needs a retirement request."""
+
+    edit: RegistryEdit
+    thread: Thread
+
+    def unbound(self) -> tuple[()]:
+        status = self.edit.original.snapshot.status(self.thread.name)
+        for thread in status.unstopped_items(self.thread):
+            self.edit.document.unregister(thread.name)
+        return ()
+
+    def fenced(self) -> tuple[tuple[Thread, int], ...]:
+        return ((self.thread, self.edit.original.snapshot.claim_generation(self.thread.name)),)
 
 
 class OwnerLifecycle:
@@ -429,7 +446,9 @@ class OwnerLifecycle:
         return tuple(requests)
 
     def _stop_selection(self, snapshot: RegistrySnapshot, names: Sequence[str]) -> tuple[Thread, ...]:
-        targets = tuple(snapshot.require(name) for name in dict.fromkeys(names))
+        # Resolve aliases before deduplicating. Two names for one live CLI
+        # endpoint must never issue two releases.
+        targets = tuple({thread.incarnation: thread for thread in map(snapshot.require, names)}.values())
         self.require_independent_stop(snapshot, targets)
         return targets
 
@@ -449,11 +468,7 @@ class OwnerLifecycle:
                 thread.role.require_executable(
                     RelationViolationError("Only agent threads can be stopped.")
                 )
-                if thread.process_identity.allows_owner_start():
-                    for _ in snapshot.status(thread.name).unstopped_items(thread):
-                        edit.document.unregister(thread.name)
-                else:
-                    owners.append((thread, snapshot.claim_generation(thread.name)))
+                owners.extend(thread.process_identity.stopped_seen(OwnerStop(edit, thread)))
             stop_phase = self.maintenance.read().selected(
                 held=InstallStopped(), granted=OperatorStopped(),
             ).cancellation_phase()
