@@ -64,6 +64,8 @@ from agent_comms.nominal.field_codec import (
     NullMember,
     OrderId,
     RecordProblems,
+    TaggedRecordMember,
+    TaggedUnion,
     ThreadLookup,
     ToolCallId,
     WireOmitDefault,
@@ -4130,26 +4132,76 @@ class FailedCheckStrike(StrikeTodo):
             destination=CommandTarget.named(CommsTag.channel()), origin=AgentOrigin())
 
 
+class PublicationConversation(TaggedUnion, affix="Conversation"):
+    """Where a public notice belongs, independently of whom it mentions or answers."""
+
+    @abstractmethod
+    def target(self, goals: ProblemGoals, actor: ThreadIncarnation) -> NamedTarget: ...
+
+
+@dataclass(frozen=True)
+class TeamConversation(TaggedRecordMember, PublicationConversation):
+    """An explicitly team-wide notice, such as a public strike."""
+
+    def target(self, goals: ProblemGoals, actor: ThreadIncarnation) -> NamedTarget:
+        return CommandTarget.named(CommsTag.channel())
+
+
+@dataclass(frozen=True)
+class MissingConversation(TaggedRecordMember, PublicationConversation):
+    def target(self, goals: ProblemGoals, actor: ThreadIncarnation) -> NamedTarget:
+        raise TodoError(
+            "Self-order publication needs its original conversation. Set the order file's "
+            "conversation to {kind: original, source: {seq: N, message_id: ID}} using a "
+            "received original; --answers records a reply and is not an origin."
+        )
+
+
+@dataclass(frozen=True)
+class OriginalConversation(TaggedRecordMember, PublicationConversation):
+    source: MessageReference
+
+    def target(self, goals: ProblemGoals, actor: ThreadIncarnation) -> NamedTarget:
+        originals = goals.bus.bus.deliveries_for_references((self.source,))
+        if len(originals) != 1:
+            raise TodoError(f"Original conversation {self.source.name} is not recorded")
+        original, = originals
+        snapshot = goals.registry.snapshot()
+        actor.require_current(snapshot)
+        receivers = tuple(owner for owner in actor.represented_owners
+                          if original.includes_lookup(owner.require_recorded().lookup))
+        if not receivers:
+            raise TodoError(
+                f"{actor.name} did not receive original conversation {self.source.name}"
+            )
+        message = original.message
+        return CommandTarget.named(CommandTarget.named(message.target).conversation(
+            message.sender, snapshot.canonical_name(receivers[0].name), snapshot.canonical_name))
+
+
 @dataclass(frozen=True)
 class VerdictAudience:
     """The threads a send is for; a send reaching many threads wakes no thread outside it."""
     threads: tuple[str, ...]
+    conversation: PublicationConversation = TeamConversation()
 
     @classmethod
     def of(cls, unit: str, todo: Todo) -> VerdictAudience:
         """The order records its teammate; a request lookup adds no authority."""
         return cls(tuple(dict.fromkeys((unit, todo.creator))))
 
-    def target_from(self, sender: str) -> NamedTarget:
-        """One other thread is addressed directly; a wider audience, or a holder taking work
-        into its own goal, is posted to the channel the team reads."""
-        direct = len(self.threads) == 1 and self.threads[0] != sender
-        return CommandTarget.named(self.threads[0] if direct else CommsTag.channel())
+    def target_from(self, goals: ProblemGoals, actor: ThreadIncarnation,
+                    snapshot: RegistrySnapshot) -> NamedTarget:
+        """One other thread is addressed directly; other notices use their declared conversation."""
+        if len(self.threads) == 1 and not actor.matches_recorded_name(self.threads[0], snapshot):
+            return CommandTarget.named(self.threads[0])
+        return self.conversation.target(goals, actor)
 
-    def deliveries(self, goals: ProblemGoals, sender: str, text: str) -> tuple[tuple[NamedTarget, str], ...]:
+    def deliveries(self, goals: ProblemGoals, actor: ThreadIncarnation, text: str) -> tuple[tuple[NamedTarget, str], ...]:
         """Keep the public verdict and directly notify named threads outside its actual reach."""
-        target = self.target_from(sender)
+        sender = actor.name
         snapshot = goals.registry.snapshot()
+        target = self.target_from(goals, actor, snapshot)
         _, _, recipients = target.initial_delivery(
             sender, Message(sender=sender, target=target.name, body=text, type=InfoKind),
             snapshot, goals.bus.require_channel)
@@ -4162,7 +4214,7 @@ class VerdictAudience:
                 *((CommandTarget.named(name), text) for name in named if name not in reached))
 
     def publish(self, goals: ProblemGoals, actor: ThreadIncarnation, text: str) -> None:
-        for target, body in self.deliveries(goals, actor.name, text):
+        for target, body in self.deliveries(goals, actor, text):
             goals.bus.publisher.publish_ordinary(
                 Message(sender=actor.name, target=target.name, body=body, type=InfoKind),
                 destination=target, origin=AgentOrigin(),

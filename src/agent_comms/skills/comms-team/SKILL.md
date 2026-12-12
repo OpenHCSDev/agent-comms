@@ -84,6 +84,8 @@ Each order has: the defect in one plain sentence; the outcome the owner will see
 }
 ```
 
+A self-order must name its publication conversation in the order file. Use a received original, for example `"conversation": {"kind": "original", "source": {"seq": 123, "message_id": "012345abcdef"}}`, replacing both values with the actual message reference. Core checks the original's frozen recipient incarnation and resolves its channel or DM before recording the assignment. This does not answer or close the original ask; `--answers` has that separate meaning. Orders addressed to one other teammate still go directly to that teammate. `{"kind": "team"}` explicitly selects the team-wide channel; omitting the conversation never implicitly broadcasts a self-order.
+
 `scope` is required. Fix scope names at least one parent class declaration and every related member class declaration as file:line references, not class-name strings. The example's parent reference assumes that line declares the owning class. Classification-only orders use `"scope": {"kind": "triage"}`: no source edits or commit deliveries. The teammate who sent them records the returned findings with `comms_order_done`, `"delivery": {"kind": "report", "report": "the findings"}` and `"claims": []`; that completes the triage row without fictitious installation evidence.
 
 The declaration supplies the ID and first-call times when omitted. A mechanical order declares `"run": {"kind": "mechanical"}`. `serves`, `finding` and `deletes` use their declared Core family shapes; rendered instructions are never input.

@@ -78,12 +78,14 @@ from agent_comms.planning.orders import (
     CorrectLinkTodo,
     DeliverySource,
     MeasuredReview,
+    MissingConversation,
     OperationDelivery,
     OrderedHunt,
     OrderMessage,
     OrderProgress,
     PendingProblemOrder,
     PullRequests,
+    PublicationConversation,
     RecordPullRequest,
     SourceCompletion,
     StrikeTodo,
@@ -369,6 +371,7 @@ class OrderFile:
     unplanned_reason: str = ""
     problems: tuple[str, ...] = ()
     slop: tuple[Slop, ...] = ()
+    conversation: PublicationConversation = MissingConversation()
 
     @classmethod
     def read(cls, text: str):
@@ -514,6 +517,9 @@ class OrderFile:
         traced: FileLine | NoSourceReference, answers: tuple[MessageReference, ...],
         request: RequestSelection, group: Sequence[str], listed: Mapping[str, Todo],
     ) -> MessageId:
+        audience = VerdictAudience((unit,), self.conversation)
+        # Resolve the original and its destination before recording any assignment.
+        audience.deliveries(context.comms.goals, context.actor_identity, "")
         holder = context.comms.registry.require(unit).incarnation
         holders = sorted({assignment.owner for pid in group if pid in listed
                           for assignment in listed[pid].current_holder.current_assignments()
@@ -529,7 +535,7 @@ class OrderFile:
             context.comms.goals.todos, context.actor_identity,
             self.existing_requests(listed))
         target.record(context, self.order, unit, group, traced, request_id, review_at)
-        sent = self.publish(context, unit, group, message, answers)
+        sent = self.publish(context, audience, group, message, answers)
         self.notify_replaced(context, unit, group, holders, listed, reassign)
         print(f'{measured.summary}; review timer {review_at.clock()}')
         print(self.order.id)
@@ -538,11 +544,11 @@ class OrderFile:
         return sent
 
     def publish(
-        self, context: Team, unit: str, group: Sequence[str], message: str,
+        self, context: Team, audience: VerdictAudience, group: Sequence[str], message: str,
         answers: tuple[MessageReference, ...],
     ) -> MessageId:
         """Bind the one published message to every problem through its native command."""
-        sent = context.post(VerdictAudience((unit,)), message, answers)
+        sent = context.post(audience, message, answers)
         for pid in group:
             context.comms.goals.change_problem(pid, OrderMessage(
                 context.comms.goals.todos.get(pid).revision, context.actor_identity, sent,
@@ -650,7 +656,7 @@ class TeamContext(BaseModel):
                   answers: tuple[MessageReference, ...] = ()) -> Message:
         messages = tuple(self.comms.messaging.send(self.actor_name, target.name,
             text, answers=answers, answerer=self.receipts).message
-            for target, text in audience.deliveries(self.comms.goals, self.actor_name, body))
+            for target, text in audience.deliveries(self.comms.goals, self.actor_identity, body))
         return messages[0]
 
     @property
