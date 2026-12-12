@@ -41,6 +41,7 @@ from agent_comms.installer.model_listing import (
     ListingModels,
     ModelListing,
     NativeModels,
+    ReasoningOption,
     SavedListing,
     UnlistedModels,
     UnsavedListingError,
@@ -123,8 +124,30 @@ class ModelListings:
     def __init__(self) -> None:
         self._lock = Lock()
         self.asked: dict[tuple[type[Harness], tuple[object, ...]], Future[ModelListing]] = {}
+        self.native: dict[tuple[object, ...], Future[list[CatalogModel]]] = {}
         self.workers = ThreadPoolExecutor(
             max_workers=len(Harness.members_with(Harness)), thread_name_prefix="model-listing")
+
+    def refresh_native(self, owner: ConfigOptions, worktree: Path) -> None:
+        with self._lock:
+            self.native.pop(owner.native_listing_key(worktree), None)
+
+    async def native_choices(self, owner: ConfigOptions, worktree: Path) -> list[CatalogModel]:
+        """Pi and provider tabs share one observation, including concurrent event loops."""
+        key = owner.native_listing_key(worktree)
+        with self._lock:
+            pending = self.native.get(key)
+            produce = pending is None or (pending.done() and pending.exception() is not None)
+            if produce:
+                pending = Future()
+                self.native[key] = pending
+        if produce:
+            try:
+                pending.set_result(await owner.models.choices(owner, worktree))
+            except BaseException as error:
+                pending.set_exception(error)
+                raise
+        return await asyncio.shield(asyncio.wrap_future(pending))
 
     def listing(
         self, harness: type[Harness], models: NativeModels, root: Path, worktree: Path,
@@ -183,6 +206,8 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
         self, thread: CatalogSelection, *, refresh: bool = False,
     ) -> tuple[tuple[type[Harness], Future[ModelListing]], ...]:
         root, worktree = self.owner.route.root, thread.project_path
+        if refresh:
+            MODEL_LISTINGS.refresh_native(self.owner, worktree)
         return thread.available_model_picks(
             (harness, MODEL_LISTINGS.listing(
                 harness, self.owner, root, worktree, refresh=refresh))
@@ -317,8 +342,8 @@ class ModelCatalog(DeclaredFamily, affix="ModelCatalog"):
                        if value.strip())
         return SpecifiedModels(values) if values else DiscoveredModels()
 
-    async def choices(self, owner: ConfigOptions, worktree: Path) -> list[CatalogChoice]:
-        return [CatalogChoice(value=value, name=value)
+    async def choices(self, owner: ConfigOptions, worktree: Path) -> list[CatalogModel]:
+        return [CatalogModel(value=value, name=value)
                 for value in dict.fromkeys(await self.qualified(owner, worktree))]
 
     @abstractmethod
@@ -335,26 +360,33 @@ class SpecifiedModels(ModelCatalog):
 
 @dataclass(frozen=True)
 class DiscoveredModels(ModelCatalog):
-    async def choices(self, owner: ConfigOptions, worktree: Path) -> list[CatalogChoice]:
+    async def choices(self, owner: ConfigOptions, worktree: Path) -> list[CatalogModel]:
         data = await GetAvailableModels().discover(
             owner.launch.binary, owner.agent_args.argv, owner.route.root, package=owner.package,
             configuration=owner.launch.configuration, worktree=worktree,
         )
-        seen: dict[str, CatalogChoice] = {}
+        seen: dict[str, CatalogModel] = {}
         for model in data.models:
+            options = (
+                *ReasoningOption.reported(
+                    (CatalogChoice.titled(level) for level in model.thinking_levels),
+                    model.default_thinking_level,
+                ),
+            )
             for text in model.catalog_texts():
                 seen.setdefault(
                     text,
-                    CatalogChoice(
+                    CatalogModel(
                         name=model.catalog_label(text),
                         value=text,
-                        description=model.catalog_description(),
+                        description=model.catalog_description() or "",
+                        options=options,
                     ),
                 )
         return list(seen.values())
 
     async def qualified(self, owner: ConfigOptions, worktree: Path) -> tuple[str, ...]:
-        return tuple(choice.editor_value for choice in await self.choices(owner, worktree))
+        return tuple(choice.value for choice in await self.choices(owner, worktree))
 
 
 @dataclass(eq=False)
@@ -379,14 +411,15 @@ class ConfigOptions(ConfigCatalogSource, NativeModels):
         """The verified artifact, acquired when a catalog or configuration first runs Pi."""
         return RootLaunch.package_for_command(self.route, self.launch.binary, LaunchRuntime.running())
 
-    async def native_choices(self, worktree: Path) -> list[CatalogChoice]:
-        return await self.models.choices(self, worktree)
+    async def native_choices(self, worktree: Path) -> list[CatalogModel]:
+        return await MODEL_LISTINGS.native_choices(self, worktree)
 
     def native_listing_key(self, worktree: Path) -> tuple[object, ...]:
         """Pi's list follows its project, its launch, its configured source and its logins."""
         return (
             worktree,
             self.launch.binary,
+            self.package.path,
             self.agent_args.argv,
             self.models,
             self.launch.configuration.auth_revision(),

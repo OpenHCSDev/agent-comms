@@ -19,7 +19,7 @@ from agent_comms.installer.native_build_inputs import (
 )
 from agent_comms.storage.private_path import PrivateDirectoryRole
 
-LOADER_SHA = "5683c2a96a8eb6e311a10cf9dd11b82aaa5ddbffbf404bfca59906de7338e4e9"
+LOADER_SHA = "2e70ac3372a837139221b994a99e8430e5ef36efc3dc3b8d21de1fe186bbc461"
 # Pi's own session store; a dependency shipping another is a second writer.
 NATIVE_SESSION_MANAGER = "session-manager.js"
 

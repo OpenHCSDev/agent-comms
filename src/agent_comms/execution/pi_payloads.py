@@ -936,6 +936,8 @@ class ReportedModel(PiModel):
     max_tokens: Annotated[
         PiField[PiCount], WireName("maxTokens")
     ] = UnreportedCount()
+    thinking_levels: Annotated[tuple[str, ...], WireName("thinkingLevels")] = ()
+    default_thinking_level: Annotated[str, WireName("defaultThinkingLevel")] = ""
 
     def require_selection(self, selected: ThreadModel):
         if self.thread_model() != selected:
