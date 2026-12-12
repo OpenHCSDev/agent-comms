@@ -68,12 +68,13 @@ class NativeImageReader:
             ("address", ctypes.c_void_p),
         )
 
+    @classmethod
     @contextmanager
-    def native_image(self, address: ctypes.c_void_p) -> Generator[BufferedReader]:
+    def native_image(cls, address: ctypes.c_void_p) -> Generator[BufferedReader]:
         lookup = ctypes.CDLL(None).dladdr
-        lookup.argtypes = (ctypes.c_void_p, ctypes.POINTER(self.NativeImage))
+        lookup.argtypes = (ctypes.c_void_p, ctypes.POINTER(cls.NativeImage))
         lookup.restype = ctypes.c_int
-        image = self.NativeImage()
+        image = cls.NativeImage()
         if not lookup(address, ctypes.byref(image)) or not image.filename:
             raise ValueError("The loader did not identify the native symbol image")
         with Path(os.fsdecode(image.filename)).resolve(strict=True).open("rb") as stream:
@@ -114,7 +115,7 @@ class ArtifactObservation:
 
 
 @dataclass(frozen=True)
-class InterpreterObservation:
+class InterpreterObservation(NativeImageReader):
     """Observed environment and native bytes, without a Core worker dependency."""
 
     invoked: Path
@@ -134,7 +135,7 @@ class InterpreterObservation:
         if not isinstance(abi, str) or not abi:
             raise ValueError("The selected interpreter does not declare its native ABI")
         address = ctypes.cast(ctypes.pythonapi.Py_GetVersion, ctypes.c_void_p)
-        with NativeImageReader().native_image(address) as stream:
+        with cls.native_image(address) as stream:
             native = cls.artifact_type.from_stream(stream)
         executable = Path(sys.executable).resolve(strict=True)
         images = {native.path: native}
