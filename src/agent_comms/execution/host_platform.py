@@ -178,8 +178,9 @@ class LinuxHostFilesystem(HostFilesystem):
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, self.CLIENT_KEEPALIVE_COUNT)
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT, self.CLIENT_TCP_USER_TIMEOUT_MS)
 
+    @classmethod
     @contextmanager
-    def native_image(self, address: ctypes.c_void_p) -> Generator[BufferedReader]:
+    def native_image(cls, address: ctypes.c_void_p) -> Generator[BufferedReader]:
         # glibc's main-image filename aliases argv[0]; setproctitle changes it.
         # Resolve the actual symbol mapping instead, including shared libpython.
         # ctypes represents C null as None; kernel mapping addresses are integers.

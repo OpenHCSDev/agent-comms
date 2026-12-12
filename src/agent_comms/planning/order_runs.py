@@ -9,21 +9,33 @@ from typing import TYPE_CHECKING, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 
+from agent_comms.installer.build_identity import (
+    ApplicationTarget,
+    BuildIdentity,
+    InstallationRun,
+    UnrecordedBuildIdentity,
+)
+from agent_comms.projects.repo import Repo
 from agent_comms_hooks import ToolRefusedError
 
 if TYPE_CHECKING:
     from agent_comms.planning.orders import CheckedProblemOrder, MergedProblemOrder, ProblemOrder, Todo
 
 
-class OrderRun(DeclaredFamily, affix="OrderRun"):
+class OrderRun(InstallationRun, DeclaredFamily, affix="OrderRun"):
     label: ClassVar[str] = "Works when:"
 
+    def observe_application(self, target: ApplicationTarget, repository: Repo) -> BuildIdentity:
+        return target.observe(repository)
+
     def complete(
-        self, order: CheckedProblemOrder, works: str, artifact: str,
+        self, order: CheckedProblemOrder, works: str, artifact: str, build: BuildIdentity,
     ) -> ProblemOrder:
-        """Application completion still requires the actual installed build."""
-        order.require_installation()
-        return order.installed(works, artifact)
+        """The observed application build contains the delivery; its source proof stays intact."""
+        build.require_application().containing(
+            order.installation_commits, order.check.directory,
+        ).require()
+        return order.installed(works, artifact, build)
 
     def require_artifact(self, path: str) -> None:
         pass
@@ -33,10 +45,6 @@ class OrderRun(DeclaredFamily, affix="OrderRun"):
 
     def merged_line(self, state: str) -> str:
         return f"Merged, {state}"
-
-    def holder_runs(self) -> bool:
-        """Whether, once installed, the next action is the holder's run, not the teammate's."""
-        return False
 
     @abstractmethod
     def after_merge(self, todo: Todo, merged: MergedProblemOrder) -> Todo: ...
@@ -55,8 +63,11 @@ class OrderRun(DeclaredFamily, affix="OrderRun"):
 class NonInstalledRunCompletion:
     """Reviewed evidence for work that claims no installed application run."""
 
+    def observe_application(self, target: ApplicationTarget, repository: Repo) -> BuildIdentity:
+        return UnrecordedBuildIdentity()
+
     def complete(
-        self, order: CheckedProblemOrder, works: str, artifact: str,
+        self, order: CheckedProblemOrder, works: str, artifact: str, build: BuildIdentity,
     ) -> ProblemOrder:
         return order.reviewed(works, artifact)
 

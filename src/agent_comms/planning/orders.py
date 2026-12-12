@@ -31,6 +31,8 @@ from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.workspace_settings import TeamBoardSettings
 from agent_comms.execution.child_process import ChildResult
 from agent_comms.installer.build_identity import (
+    ApplicationTarget,
+    RuntimeApplicationTarget,
     BuildIdentity,
     CommitInstallation,
     InstalledBuild,
@@ -2651,7 +2653,7 @@ class CheckedProblemOrder(CheckCorrectionSource, ProblemOrder, declared_name=Non
         delivery.at.require_delivery()
         return self.copy_as(self.delivered_type, delivery=delivery)
 
-    def installed(self, works: str, artifact: str) -> ProblemOrder:
+    def installed(self, works: str, artifact: str, build: BuildIdentity) -> ProblemOrder:
         raise TodoError("Check the delivered order before recording installation.")
 
     def require_delivery(self, order_id: OrderId) -> None:
@@ -2700,9 +2702,11 @@ class AwaitingInstallationProblemOrder(OpenProblemOrder, declared_name=None):
     def installed_type(self) -> type[InstalledEvidence]:
         """The installed member retaining this order's required evidence."""
 
-    def installed(self, works: str, artifact: str) -> InstalledEvidence:
+    def installed(self, works: str, artifact: str, build: BuildIdentity) -> InstalledEvidence:
         self.run.require_closing(works)
-        return self.copy_as(self.installed_type, works=works, artifact=artifact)
+        return self.copy_as(
+            self.installed_type, works=works, artifact=artifact, application_build=build,
+        )
 
     def waiting_on_install(self, todo: Todo, read: dict[str, OrderProgress]) -> tuple[Todo, ...]:
         return (todo,)
@@ -3178,9 +3182,21 @@ class CompletedRunEvidence(OwesNoInstall, CheckedProblemOrder, declared_name=Non
 class InstalledEvidence(CompletedRunEvidence, declared_name=None):
     """Actual installed application evidence, independent of later builds."""
     line: ClassVar[str] = "Installed"
+    application_build: Annotated[BuildIdentity, WireOmitDefault()] = field(
+        default_factory=UnrecordedBuildIdentity,
+    )
 
-    def installed(self, works: str, artifact: str) -> Self:
-        if (works, artifact) != (self.works, self.artifact):
+    @property
+    def installation_build(self) -> BuildIdentity:
+        return self.application_build
+
+    def installation(self) -> CommitInstallation:
+        return self.application_build.require_application().containing(
+            self.installation_commits, self.check.directory,
+        )
+
+    def installed(self, works: str, artifact: str, build: BuildIdentity) -> Self:
+        if (works, artifact, build) != (self.works, self.artifact, self.application_build):
             raise TodoError("The order already records different installed evidence.")
         return self
 
@@ -5644,32 +5660,47 @@ class CloseOrderTodo(TodoOperation, declared_name=None):
 
 
 @dataclass(frozen=True)
-class RecordRunTodo(CloseOrderTodo):
-    """The declared run selects source review or installed application evidence."""
+class ObservedRunTodo(CloseOrderTodo, declared_name=None):
+    """Capture the selected application target once, before recording its run."""
     works: str
     artifact: str
+    target: Annotated[ApplicationTarget, WireOmitDefault()] = field(
+        default_factory=RuntimeApplicationTarget, kw_only=True,
+    )
+    application_build: Annotated[BuildIdentity, WireTransient()] = field(
+        default_factory=UnrecordedBuildIdentity, kw_only=True,
+    )
 
-    def closed(self, current: Todo) -> ProblemOrder:
+    def observe_application(self, current: Todo) -> BuildIdentity:
+        return self.target.observe(current.repository)
+
+    def prepare(self, goals: ProblemGoals, current: Todo) -> Self:
+        self.require_current(current)
         if not Path(self.artifact).is_file():
             raise TodoError("Retain the requested run artifact before closing.")
-        order = current.order.checked()
-        return order.run.complete(order, self.works, self.artifact)
+        return replace(self, application_build=self.observe_application(current))
 
 
 @dataclass(frozen=True)
-class InstallTodo(CloseOrderTodo):
-    works: str
-    artifact: str
+class RecordRunTodo(ObservedRunTodo):
+    """The declared run selects source review or installed application evidence."""
 
-    def prepare(self, goals: ProblemGoals, current: Todo) -> InstallTodo:
-        self.require_current(current)
-        current.order.require_installation()
-        return self
+    def observe_application(self, current: Todo) -> BuildIdentity:
+        return current.order.checked().run.observe_application(self.target, current.repository)
 
     def closed(self, current: Todo) -> ProblemOrder:
-        if not Path(self.artifact).is_file():
-            raise TodoError("Retain the installed application artifact before closing.")
-        return current.order.installed(self.works, self.artifact)
+        order = current.order.checked()
+        return order.run.complete(order, self.works, self.artifact, self.application_build)
+
+
+@dataclass(frozen=True)
+class InstallTodo(ObservedRunTodo):
+    def closed(self, current: Todo) -> ProblemOrder:
+        order = current.order.checked()
+        self.application_build.require_application().containing(
+            order.installation_commits, order.check.directory,
+        ).require()
+        return order.installed(self.works, self.artifact, self.application_build)
 
 
 @dataclass(frozen=True)

@@ -19,10 +19,10 @@ from agent_comms.installer.build_artifact import BuildArtifact
 from agent_comms.installer.interpreter_operation import ProbeProgram, TargetProbe
 
 
-class InterpreterBuild(BaseModel):
+class InterpreterBuild(BaseModel, frozen=True):
     """An existing build record without an interpreter observation is unqualified."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(extra="forbid")
 
     def __str__(self) -> str:
         return "unrecorded interpreter"
@@ -35,7 +35,7 @@ class InterpreterBuild(BaseModel):
         raise ValueError("The runtime has no recorded interpreter build")
 
 
-class RecordedInterpreterBuild(InterpreterBuild, InterpreterObservation):
+class RecordedInterpreterBuild(InterpreterBuild, InterpreterObservation, frozen=True):
     """Native artifact identity, with the invoked environment kept separately."""
 
     artifacts: tuple[BuildArtifact, ...]
@@ -58,10 +58,10 @@ class RecordedInterpreterBuild(InterpreterBuild, InterpreterObservation):
         return self
 
 
-class RecordedProjectBuild(BaseModel, ProjectBuildObservation):
+class RecordedProjectBuild(BaseModel, ProjectBuildObservation, frozen=True):
     """Validate portable project and native interpreter evidence at the Core boundary."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(extra="forbid")
     interpreter: RecordedInterpreterBuild
     interpreter_type: ClassVar[type[InterpreterObservation]] = RecordedInterpreterBuild
 
