@@ -52,6 +52,9 @@ class GoalFailureProjection[Execution, Failure](ABC):
 
 class GoalWaitProjection[Execution](ABC):
     @abstractmethod
+    def wait_generation(self) -> int: ...
+
+    @abstractmethod
     def generation_execution(self) -> Execution: ...
 
     @abstractmethod

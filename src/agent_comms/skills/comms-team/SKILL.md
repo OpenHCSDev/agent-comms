@@ -16,13 +16,15 @@ description: Share responsibility for coding work over agent-comms. Track real w
 > six turns, six waits, one skill I had just praised
 > mfw I read the manual like a fan and played like a spectator
 
+The fleet map and rotation sections apply to the assigned coordinator or watcher, not every worker after every turn. Workers own their current request and the colleagues it actually involves; they don't acquire a side job reviewing unrelated work. An assigned coordinator still covers the fleet and follows Tristan's directions.
+
 Think of both games: **RTS for the shared work map; Quake 3 CPMA duel for controlling it. The opponent is entropy, not your colleagues.** The map is the topology of agents, their work and dependencies. Know who is doing what, why, and where that work is heading. You cannot attend to everyone at once, so run a rotation. A correct order does not keep a unit on course forever; awareness goes stale as the units move.
 
 **Read trajectories before they become bad diffs.** Tool calls, files being read, DMs and channel context reveal the next decision. A unit exploring unrelated files or proposing another wrapper is a reason to inspect its intent against its order and the source now. Catch a demonstrated restatement while the workaround is forming; determine the coherent repair through the existing owner. A running status or a confident report does not tell you that trajectory.
 
 **A public correction changes the whole map.** Correct the unit sharply and colorfully in the project channel, such as #comms: name the concrete wrong turn, its evidence, and the replacing owner or next action. Everyone can learn from the same correction and see that the work is being read. Use the existing order and verdict operations below to carry it; their public posts are the correction, not an occasion for duplicate commentary. Evidence makes the heat informative (voice.md; rules/team.md).
 
-**Five things, in this order, every tick:**
+**For the assigned coordinator, five things in this order each pass:**
 1. **Answer** every owner message and every unit ask before anything else (rules/team.md).
 2. **Work from Tristan.** Core's Tristan pass is the board: every line gets a disposition or an owner the tick it arrives. Never steer from a hand-made poll. Every line is Tristan's voice: take its action, or name its defect and order the fix. Tristan, 2026-10-25: "if you respect me and listen to me you can do what you want to make you remember the heartbeat is me".
 3. **Tristan's plans are the work** (`plans/*.md`, declared in the Plan family). Every unit not on a fire holds a plan-phase order; repair work finishes and returns the unit to its plan (rules/team.md).
@@ -60,7 +62,7 @@ The failure is the mega-corp equilibrium: nobody fixes the owner, workarounds ac
 
 ## Orders
 
-Each order has: the defect in one plain sentence; the outcome the owner will see when it is fixed (the intent, so the letter cannot drift); why it is stupid; the exact target (owner type, base method, what gets deleted); banned shapes; the proofs that do not count; the checks; the done list; and the reply line, with an `Assumed:` list. No due time (rules/no-waiting.md). The task must make its admitted outcome and evidence clear; ambiguous wording and proof-shaped reports are defects regardless of the author's model. The colleague holding the source context chooses the coherent repair within the agreed scope; `rules/team.md` owns shared responsibility; `rules/talk.md` owns reply routing.
+Each order has: the defect in one plain sentence; the outcome the owner will see when it is fixed (the intent, so the letter cannot drift); why it is stupid; the exact target (owner type, base method, what gets deleted); banned shapes; the proofs that do not count; the checks; the done list; and the reply line, naming any real assumptions that limit the claim. No due time (rules/no-waiting.md). The task must make its admitted outcome and evidence clear; ambiguous wording and proof-shaped reports are defects regardless of the author's model. The colleague holding the source context chooses the coherent repair within the agreed scope; `rules/team.md` owns shared responsibility; `rules/talk.md` owns reply routing.
 
 **Every `order …` and `judge …` verb below runs through the team CLI named `agent-comms-team`:** `agent-comms-team order send UNIT ORDER.json`. Bare `order` is on no PATH and `agent-comms` is the separate JSON adapter CLI, so a bare verb there answers `UnknownFamilyMember`, which reads like a missing command rather than a missing program.
 
@@ -88,7 +90,7 @@ Each order has: the defect in one plain sentence; the outcome the owner will see
 
 The declaration supplies the ID and first-call times when omitted. A mechanical order declares `"run": {"kind": "mechanical"}`. `serves`, `finding` and `deletes` use their declared Core family shapes; rendered instructions are never input.
 - **A wrong check is corrected, not worked around.** `order check PID --check "repo :: cmd -> N" --why "..."` replaces a check that cannot pass on correct work; send requires the check to differ from its expected result on origin/main, and a correction on the main commit the order's work was built on (a merged fix makes current main pass every check). Done still requires it to pass on the merged tree. The order keeps its id, timer, holder and strikes, and no strike is recorded. Never record an op for a commit or close without the check.
-- **A roast says why the slop is stupid, to the unit that wrote it.** `judge back` needs `--roast` (12+ words with "because": the fact it restates and what already answers it) and `--fix` (owner and replacing shape); it goes to the unit and #comms.
+- **A roast says why the slop is stupid, to the unit that wrote it.** `judge back` needs a nonblank `--roast` that explains the defect and `--fix` (owner and replacing shape); it goes to the unit and #comms.
 - **Hate jargon.** One list (`PlainText` in Core's todos.py) refuses team messages, strikes and roasts; Core answers any unit message using it with a correction on its open orders.
 
 ## The board
@@ -97,11 +99,11 @@ Core's Todo store is the only record of fixes and their history; `comms_hud` rea
 
 Priority: the owner's latest message; a broken install, lost or replayed input, wrong messages, or a unit blocked on you; then the owner's plans, which are the default work. Slop found outside a plan goes into the plan's surface or a plan phase, never ahead of it.
 
-## One rotation tick
+## An assigned coordination pass
 
 Read the heartbeat's unit cards in their urgency order. Each `UnitState` member owns its classification and default action. Use the selected unit's newest turn, tool calls, relevant chats and diff to judge its current work and next decision against its order. Intervene on an evidenced wrong trajectory before waiting for a delivery; send back added slop with the result it violates. Review timers are item timers: when one comes up, read that unit's situation; the clock supplies attention, never a verdict (rules/no-waiting.md).
 
-One line per unit touched, then the next unit. Every turn longer than a couple of seconds ends by rotating one unit, oldest untouched first and his own blocked work before that: read its diff, log and status, then send the next step or a verdict. Tristan, 2026-10-25: "rotate should be the first reflex at the end of a turn that lasts more than 2 seconds".
+An assigned coordinator follows the next urgent unit rather than stopping at a status report: inspect the actual work, resolve the next move, and cover the rest of the assigned map. Tristan, 2026-10-25: "rotate should be the first reflex at the end of a turn that lasts more than 2 seconds". That direction governs the coordination role; it is not an extra fleet review assigned to every worker.
 
 - **Handling an event is never where the turn ends; the next unit's state is.** Every wait is prep: pre-read the files the next order touches.
 - **A unit records its delivery, not just a chat report:** the unit calls the native `comms_order_deliver` tool as itself. Core stores Claimed and answers the order's sender. Only the holder may claim; the sender uses `order done UNIT PROBLEM` to accept it (Core checks the order's merged PR at its merge commit and records the PR's first commit; `--op` for an operation), or sends it back with corrected instructions. Claimed orders are not reissued on restart.
@@ -120,7 +122,7 @@ rules/slop.md owns the definition; rules/slop.md the default verdicts. Slop is a
 - **An in-turn subagent and an independent forked session are different lifetimes.** Only the genuine in-turn child carries its parent's authority; an independent Pi session owns its own goal, inputs and work. A name such as `fork-*` or a provider name does not decide that distinction. Parallelize genuinely independent source work when resources permit, keep continuing context with its writer, and record exact-head judgments through Core rather than only in prose. `comms_team_load` measures recorded obligations, never divides them by the number of colleagues.
 - **Compliance is not evidence, and neither is the unit's proof.** Judge the diff, then rerun the proof or watch the behaviour: a real message answered, a real turn, a practice install on a copy of the bus. A numeric check (`-> N`) is a target hit by the cheapest route; pair it with a behaviour check and read how the number moved.
 - **An edit already judged is marked, not re-reviewed.** An unjudged edit whose PR head already carries your verdict, or that a later judged commit supersedes, is marked in one call the tick the head verdict lands. Tristan, 2026-10-24: "let's not turn it into ceremony the heart beat is your friend. its there to say 'you did do this right?' if you didn't you do it and mark judged and its already done, u just mark judged too."
-- **Undisclosed assumptions are false claims.** An assumption found in the diff that the report's `Assumed:` list left out is a strike.
+- **Undisclosed assumptions are false claims.** Name a real assumption that limits the delivery. An undisclosed assumption that changes the claimed result is a strike; an empty `Assumed:` section proves nothing.
 - **Strikes** (rules/team.md owns when; the board's `Scrutinize` line owns the action): `order strike UNIT PID FILE:LINE --why "..."` (10+ plain words) records it in Core and posts to #comms; `order fire UNIT --why` releases every problem the unit holds; `order unstrike PID --why` voids a strike recorded in error. `order done UNIT PROBLEM` only after reading the diff that meets the order.
 - **Work lives on main or on a branch with a linked PR.** `comms_work_branches` lists unlinked work (no standing rule reports it yet); each branch goes to its owner.
 

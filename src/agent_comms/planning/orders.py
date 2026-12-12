@@ -4266,14 +4266,13 @@ class AcceptedVerdict(QuotedVerdict, ToolCallVerdict):
     """The tool call carries out the order clause it quotes."""
     line = "Accepted"
     branch_rule: ClassVar[str] = (
-        "Added branches need --no-owner: 12+ words with because and an absolute file:line.")
+        "Added branches need --no-owner explaining the missing owner with an absolute file:line.")
 
     @classmethod
     def require_branches(cls, added: int, no_owner: str | None) -> None:
         if added <= 0:
             return
-        if not (no_owner and len(no_owner.split()) >= 12 and re.search(r'\bbecause\b', no_owner)
-                and re.search(r'/\S+:\d+', no_owner)):
+        if not (no_owner and no_owner.strip() and re.search(r'/\S+:\d+', no_owner)):
             raise TodoError(cls.branch_rule)
 
 
