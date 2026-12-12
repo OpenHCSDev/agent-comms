@@ -1,10 +1,10 @@
 8189b66abc4f9f431dbb70941dcba690d76d040de1fbfff212886be35a53639d  dist/cli.js
-4c4be0e218b8d939c8b6ad1e2a71d4f70a16c932b2f317c28b792b3c4d0d3b4e  dist/core/agent-session.js
+ee96f69a3986b0615c6cf77521acfd36acf9b2f7e0508089380b0eafe0ac1258  dist/core/agent-session.js
 b5fbec7bd0c64d512dbbd1dcc91966319109d1982cead7c73cbea4a778895b8a  dist/core/compaction/compaction.js
 8658e92d8f6461091c20532f68bae63dc98fffe72b04f250f2fa4fc019e76f33  dist/core/compaction/compaction.d.ts
 77f31b7a485359b98c59a4ac01c572f4eecd0caa113ff05d610a78c28086cf51  dist/core/session-manager.js
-c9aa7b060f2ac995dcce763e3ae84ac43b21a0096567f5886f25b3834ff0e80c  dist/modes/rpc/rpc-mode.js
-c8e8bad4e271c76a22564f870313df4ab8b92eedc2de5f57b31e7ae237ab23d7  dist/core/agent-session.d.ts
+3005a771bd84e013fea7af11702be61d95cfc1c6ae6d0c44f4b8872466d1e682  dist/modes/rpc/rpc-mode.js
+a6f4900559186d54bacebdc1fe988c4c9f1b4e3b1640029b9526ef782c369877  dist/core/agent-session.d.ts
 5195ad70c3c387872f4d66c19bb9a1c75a0e2a16aee030d2ba2f982eae695c7b  dist/core/session-manager.d.ts
 68bb461167ac63e425921e0e2ed5b773f331493048e639b2bb0ce7e05e661628  dist/modes/rpc/rpc-types.d.ts
 c40d55a92576d2ba07f043d5c3dad59d7950b3d7d66147a31508865eb09974d5  node_modules/@earendil-works/pi-agent-core/dist/agent.js
@@ -13,7 +13,7 @@ edc52db138a7d280765b18d12869b3c578c09b808891adafa2e2d0f89ed5bc1d  node_modules/@
 c66ff73f83e45eeabdf141593d13d095b573574e93bb1644655014129426bf9c  node_modules/@earendil-works/pi-agent-core/dist/types.d.ts
 dfd80385b8e02fa216b02d393997751d9e60605fd9dcee1accd89b820607af21  node_modules/@earendil-works/pi-ai/dist/types.d.ts
 3fd31bd5296dd1931edcce265ae22e5fc905a78e501bfb18d22723d2a908e26e  node_modules/@earendil-works/pi-ai/dist/api/bedrock-converse-stream.js
-4bcbfb5f42c70d76c9f40e17b3efaa3bf39375d0f48bd07b901a2b47d72b54f5  dist/core/extensions/loader.js
+0ce08d34417f2f566b8f98838f2465323b28c168ad94eb70a384fd22b768ec5a  dist/core/extensions/loader.js
 69ee31deb01429de975e45ad24db35ec29d47cba570b7f8cbaaab00fd8cc5f04  dist/core/package-manager.js
 558aac7da4361816459fc5babe71bd41bc3cfb8b9d1b95630377cb33c74a1b20  dist/core/agent-session-services.js
 085b382b0f94c4fcbcdefcd7085edb36821362f8460c80c3127b13cf42aa403c  dist/core/settings-manager.js
@@ -30,7 +30,7 @@ edb3a66eadffc84452a9a8e6b12a3af847e47b92da3e938bf678787b7f217583  node_modules/@
 9c35402030c74a4c5b884a7f9087c19c21b8c6981d64d7e541390d3ef450646d  node_modules/@earendil-works/pi-ai/dist/utils/agent-comms-request-observation.d.ts
 63bbd321f0d8cd76db19965aae0e346eda6a5a57b93547759c136016bd320f94  node_modules/@earendil-works/pi-ai/dist/utils/provider-retry.js
 603658d43c77c19f83aece74aacdb6fb9f4a3f011cfc1b572894fd8860539590  node_modules/@earendil-works/pi-ai/dist/utils/provider-retry.d.ts
-e8a9ad0815855eb8fbec4673ea009bcd27118245f52035dd1aa705af7cd4c4f3  node_modules/@earendil-works/pi-ai/dist/api/anthropic-messages.js
+13db5d48c4260b1fcc074c44e02da82971951f2b0e73024333d523e02812caaf  node_modules/@earendil-works/pi-ai/dist/api/anthropic-messages.js
 1d531c15ec696488f02c435a22eff0747b879f679e459e6c133aae84066ba2a5  node_modules/@earendil-works/pi-ai/dist/api/azure-openai-responses.js
 f4f6169a4cdf842d0efc3f8ec91062cb81a300d96363db6f73b99e890039f1a1  node_modules/@earendil-works/pi-ai/dist/api/google-generative-ai.js
 1ec370713e3e65c0b91700fa81a68ceedd29f1db1fad594948a7320477199baa  node_modules/@earendil-works/pi-ai/dist/api/google-vertex.js
@@ -50,11 +50,11 @@ b3a84cba157b7284d56ecf1b32d5204076d93e41668a7f05a747d069bbff9e43  node_modules/@
 8ebf178aafed1f72668687b348623b06a9b27f7f09606bb64a16e57004b2a5e7  node_modules/@earendil-works/pi-ai/dist/utils/retry.d.ts
 b732b504a3d92177443fc0c983dd8d0cca4c6d7f1c51c7393be6e5d057e759ec  dist/agent-comms-import-fence.mjs
 0d561be378e3302b679c62cd289aead77712e10ee19aec05ea1802b58b693a81  dist/core/resource-loader.d.ts
-56482073c47bddbe6902a8e0ea5cefbe0eed0afc7f0889c3bd4134fe69d50456  dist/core/resource-loader.js
+992e43efeb4a968c64f75d7990f491ff350685a5d5a009d5fa7c5c1dd6c5fe35  dist/core/resource-loader.js
 66efc387c9f9699ea3984bd7a64687d475434b73c7ea5324f1c1336b27005822  dist/core/skills.d.ts
 a1319847f638fa64e92f6a9025d77bf489845a232f4b8261b5bd69935676f465  dist/core/skills.js
 b9a3d00641140b03881853a7b1732cb8f93fafc3ea854f4df10d755d75d6660c  dist/core/system-prompt.d.ts
 de90d6f610eb46519942d6919d14aa3bf6cfa96e93bee2ca1b011da03b9c8387  dist/core/system-prompt.js
-# agent-comms-native-stock-v1 @earendil-works/pi-coding-agent@1.9.1
-# agent-comms-native-tree-v1 e35b6e32f87d47c91575b6ef04c3fe0dbfa76d60dbf7f87b2fc1d2671db96500
-# agent-comms-native-inputs-v1 0a8b00cf5a29a079d198be1bab4da1dda52071fe7f333fe02de53834c912d7d1
+# agent-comms-native-stock-v1 @earendil-works/pi-coding-agent@1.10.0
+# agent-comms-native-tree-v1 3376263ee06c8bb0981ce71152970206339173a8d850d804f2b8b3ff16ad23a7
+# agent-comms-native-inputs-v1 1c9f5be7dcf1c664362b256fefc9a2739cf4f509c824a710b1f1f89c96d4f760

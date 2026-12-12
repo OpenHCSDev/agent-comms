@@ -18,7 +18,7 @@ import sys
 import tempfile
 from abc import abstractmethod
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib import import_module
 from importlib.metadata import EntryPoints, entry_points
 from importlib.resources import files
@@ -61,6 +61,7 @@ from agent_comms.installer.model_listing import (
     ModelListingMechanism,
     ModelOption,
     NativeModels,
+    ServiceTierOption,
     UnlistedModels,
 )
 from agent_comms.nominal.field_codec import FieldCodec, ScratchName
@@ -239,10 +240,8 @@ class PiHarness(Harness, declared_name="pi"):
         listed_elsewhere = {member.native_provider
                             for member in NativeProviderHarness.installed_members()}
         return tuple(
-            cls.catalog_model(FieldCodec.decode(CliModelId, choice.editor_value), choice.name,
-                              choice.description or "", ())
-            for choice in await models.native_choices(worktree)
-            if SelectedModel.decode(choice.editor_value).provider_type not in listed_elsewhere)
+            model for model in await models.native_choices(worktree)
+            if SelectedModel.decode(model.value).provider_type not in listed_elsewhere)
 
 
 @dataclass(frozen=True)
@@ -648,6 +647,30 @@ class CodexHarness(CodexModelListing, NativeProviderHarness):
     title: ClassVar[str] = "Codex"
     settings: ClassVar[type[CliModelSettings]] = CodexModelSettings
     native_provider: ClassVar[type[ModelProvider]] = OpenAICodexProvider
+
+    @classmethod
+    def listing_key(cls, models: NativeModels, worktree: Path) -> tuple[object, ...]:
+        return (*super().listing_key(models, worktree), *models.native_listing_key(worktree))
+
+    @classmethod
+    async def reported_models(
+        cls, models: NativeModels, worktree: Path,
+    ) -> tuple[CatalogModel, ...]:
+        """Pi owns runnable models and effort; Codex reports optional plan service tiers."""
+        native = tuple(
+            model for model in await models.native_choices(worktree)
+            if SelectedModel.decode(model.value).provider_type is cls.native_provider)
+        try:
+            reported = {model.value: model for model in await super().reported_models(models, worktree)}
+        except ModelListingFailed as failure:
+            return tuple(replace(model, description=(
+                f"{model.description}; service-tier listing unavailable: {failure}")) for model in native)
+        return tuple(
+            replace(model, options=(*model.options, *(
+                option for option in reported[model.value].options
+                if isinstance(option, ServiceTierOption))))
+            if model.value in reported else model
+            for model in native)
 
     @classmethod
     def login_command(cls) -> tuple[str, ...]:

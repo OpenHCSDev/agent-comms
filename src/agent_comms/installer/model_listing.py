@@ -249,7 +249,7 @@ class NativeModels(ABC):
     """The launch that native Pi lists its models through."""
 
     @abstractmethod
-    async def native_choices(self, worktree: Path) -> list[CatalogChoice]: ...
+    async def native_choices(self, worktree: Path) -> list[CatalogModel]: ...
 
     @abstractmethod
     def native_listing_key(self, worktree: Path) -> tuple[object, ...]:

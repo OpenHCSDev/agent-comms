@@ -357,7 +357,7 @@ diff --git a/dist/core/agent-session.d.ts b/dist/core/agent-session.d.ts
 +    private get _baseSystemPrompt();
      /** The model section's identity: always the model the next request goes to. */
      private _promptModel;
-     /** Current retry attempt (0 if not retrying) */
+     /**
 diff --git a/node_modules/@earendil-works/pi-ai/dist/utils/text.js b/node_modules/@earendil-works/pi-ai/dist/utils/text.js
 --- a/node_modules/@earendil-works/pi-ai/dist/utils/text.js
 +++ b/node_modules/@earendil-works/pi-ai/dist/utils/text.js
