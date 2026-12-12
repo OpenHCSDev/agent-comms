@@ -625,7 +625,9 @@ class ServedCommsModelCatalogTool(ScreensArea, CoreRead[ModelCatalog], CommsMode
             selection.project_path, selection.thread.name)
         option = comms.configuration_catalogs.catalog_for(ModelSetting)
         return ModelCatalog(
-            option.catalogue(selection, settings, refresh=self.refresh), selection.connection)
+            tuple(replace(instance, listing=instance.listing.preferred_by(selection.thread, ()))
+                  for instance in option.catalogue(selection, settings, refresh=self.refresh)),
+            selection.connection)
 
 
 class ServedCommsThreadConfigurationTool(
