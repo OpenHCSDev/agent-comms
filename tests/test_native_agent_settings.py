@@ -25,9 +25,11 @@ def test_gpt_56_sol_compaction_policy_merges_and_preserves_settings(tmp_path):
         "steeringMode": "all",
         "compaction": {
             "enabled": True,
-            "keepRecentTokens": 20_000,
+            "reserveTokens": 1,
             "keepThis": "owned by Pi",
-            "reserveTokens": 550_000,
+            "modelOverrides": {
+                "openai-codex/gpt-5.6-sol": {"reserveTokens": 550_000, "keepRecentTokens": 20_000},
+            },
         },
     }
     first_revision = settings.stat().st_mtime_ns
@@ -84,7 +86,8 @@ def test_every_clm_local_model_leaves_compaction_to_its_harness(tmp_path):
         session.mkdir(mode=0o700)
         agent = NativeAgentSettings.prepare_directory(session, SelectedModel("clm-local", model))
         assert json.loads((agent / "settings.json").read_text())["compaction"] == {
-            "enabled": False, "keepRecentTokens": 0, "reserveTokens": 0,
+            "enabled": False,
+            "modelOverrides": {f"clm-local/{model}": {"keepRecentTokens": 0, "reserveTokens": 0}},
         }
 
 
