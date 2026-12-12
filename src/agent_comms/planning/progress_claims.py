@@ -16,6 +16,8 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution.context_provenance import FileProvenance
 from agent_comms.projects.repo import Repo
+from agent_comms.projects.repository_name import RepositoryName
+from agent_comms.registry import registration
 from agent_comms.registry.threads import Thread
 
 
@@ -39,6 +41,10 @@ class ProblemClaimContext(ABC):
     @property
     @abstractmethod
     def goals(self) -> ProblemOrderSource: ...
+
+    @property
+    @abstractmethod
+    def registry(self) -> registration.Registration: ...
 
 
 @dataclass(frozen=True)
@@ -74,6 +80,18 @@ class ThreadScope(ClaimScope):
     def directory(self, comms: ProblemClaimContext, claimant: Thread) -> Path:
         del comms
         return claimant.worktree.path
+
+
+@dataclass(frozen=True)
+class RepositoryScope(ClaimScope):
+    """A registered repository, independent of the claimant's current project."""
+
+    repository: RepositoryName
+
+    def directory(self, comms: ProblemClaimContext, claimant: Thread) -> Path:
+        del claimant
+        project = comms.registry.snapshot().team_project.require()
+        return project.repository(self.repository).checkout
 
 
 @dataclass(frozen=True)
@@ -114,9 +132,10 @@ class MergedClaim(ProgressClaim):
     def verify(self, comms: ProblemClaimContext, claimant: Thread) -> tuple[str, ...]:
         return self.origin_branches(self.scope.directory(comms, claimant))
 
-    def unresolved(self) -> ValueError:
+    def unresolved(self, worktree: Path) -> ValueError:
         return ValueError(
-            f"A merged claim needs a commit sha that resolves on origin; {self.commit!r} does not."
+            f"A merged claim needs a commit sha that resolves on origin; {self.commit!r} "
+            f"does not in {Repo.of(worktree).github.to_wire()} ({worktree})."
         )
 
     def origin_branches(self, worktree: Path) -> tuple[str, ...]:
@@ -124,7 +143,7 @@ class MergedClaim(ProgressClaim):
             if not self.commit.strip() or not Repo.answers(
                 worktree, "rev-parse", "--verify", "--quiet", f"{self.commit}^{{commit}}"
             ):
-                raise self.unresolved()
+                raise self.unresolved(worktree)
             listed = Repo.git(
                 worktree,
                 "for-each-ref",
@@ -136,10 +155,11 @@ class MergedClaim(ProgressClaim):
         except subprocess.TimeoutExpired as expired:
             raise ValueError(
                 f"A merged claim needs a commit sha that resolves on origin; looking up "
-                f"{self.commit!r} took longer than {expired.timeout:g}s."
+                f"{self.commit!r} in {Repo.of(worktree).github.to_wire()} ({worktree}) "
+                f"took longer than {expired.timeout:g}s."
             ) from expired
         if not listed.strip():
-            raise self.unresolved()
+            raise self.unresolved(worktree)
         return tuple(listed.splitlines())
 
 
