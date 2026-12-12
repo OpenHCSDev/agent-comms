@@ -19,7 +19,9 @@ from agent_comms.execution.input_key import BusInputKey, InputKey, InputKeyText
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.published_bus import PublishedBus
 from agent_comms.nominal.field_codec import GoalId, NullMember
-from agent_comms.planning.goal_waits import GoalWait, GoalWaits, OwnerWaitRead
+from agent_comms.planning.goal_waits import (
+    GoalWait, GoalWaits, NoGoalWait, OwnerWaitRead,
+)
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_store import RegistryEdit
@@ -243,22 +245,50 @@ class GoalWaitRecovery:
             return ()
         owner_incarnation = owner.incarnation.require_recorded()
         with self.bus.bus.reading() as source:
-            if not review.wait.has_reply(source, owner_incarnation):
+            replies = review.wait.replies(source, owner_incarnation)
+            if not replies:
                 return ()
+        original, = replies
         def release(edit: RegistryEdit) -> tuple[str, ...]:
             snapshot = edit.original.snapshot
             actual_owner, = snapshot.threads_for(owner_incarnation)
-            note = (
-                "A declared dependency sent a qualifying direct reply. "
-                "Standby was released."
-            )
-            if self._release_reviewed_wait(edit, review, note):
+            awake = review.wait.after_reply(original, self.agents, snapshot)
+            note = f"A dependency replied. {awake.notice()}".strip()
+            if self._release_reviewed_wait(edit, review, note, awake):
                 return (actual_owner.name,)
             return ()
         with self.registry.store.editing() as edit:
             if not review.current_for(self):
                 return ()
             return release(edit)
+
+    def recover_unavailable_goal_wait(self, name: str) -> tuple[str, ...]:
+        """Return a lost producer to the waiter without discarding other dependencies."""
+        try:
+            incarnation = self.registry.require(name).incarnation.require_recorded()
+            review = GoalWaitReview.capture(self, incarnation)
+        except UnregisteredThreadError:
+            return ()
+        if not review._current_goal(review.owner):
+            return ()
+        if not any(not self.agents.answers_later(target.incarnation, review.snapshot)
+                   and target not in review.wait.lost_producers()
+                   for target in review.wait.targets):
+            return ()
+
+        def release(edit: RegistryEdit) -> tuple[str, ...]:
+            snapshot = edit.original.snapshot
+            unavailable = tuple(target for target in review.wait.targets
+                                if not self.agents.answers_later(target.incarnation, snapshot))
+            if not set(unavailable).difference(review.wait.lost_producers()):
+                return ()
+            interrupted = review.wait.interrupted_by(unavailable)
+            if self._release_reviewed_wait(edit, review, interrupted.notice(), interrupted):
+                owner, = snapshot.threads_for(incarnation)
+                return (owner.name,)
+            return ()
+
+        return review.publish_unanswered(self, release)
 
     def recover_closed_goal_wait(self, name: str) -> tuple[str, ...]:
         """Read silence outside the registry, then release only the observed wait."""
@@ -348,8 +378,11 @@ class GoalWaitRecovery:
 
         return review.publish_unanswered(self, release)
 
-    def _release_reviewed_wait(self, edit: RegistryEdit, review: GoalWaitReview, note: str) -> bool:
-        """Publish a validated silent wait through the review's existing registry edit."""
+    def _release_reviewed_wait(
+        self, edit: RegistryEdit, review: GoalWaitReview, note: str,
+        next_wait: GoalWait = NoGoalWait(),
+    ) -> bool:
+        """Release the scheduling hold, retaining dependencies when their producer was lost."""
         snapshot = edit.original.snapshot
         owner, = snapshot.threads_for(review.owner.incarnation.require_recorded())
         goal = owner.goal.require_active()
@@ -359,7 +392,7 @@ class GoalWaitRecovery:
             snapshot.status(owner.name), new_owner=False,
         )
         self.registry._commit_registration(edit, change)
-        return review.wait.clear(self.waits)
+        return next_wait.publish_over(review.wait, self.waits)
 
     def consume_reply_wait(self, owner: RegistryOwner, reference: MessageReference) -> bool:
         """Read the exact completed delivery before checking its original owner fence."""
@@ -372,11 +405,15 @@ class GoalWaitRecovery:
         original, = self.bus.bus.deliveries_for_references((reference,))
         if not review.wait.matches(original, incarnation):
             return False
-        with self.registry.store.current_snapshot() as cut:
+        with self.registry.store.editing() as edit:
             owner.require_registry(self.registry)
             if not review.current_for(self):
                 return False
-            current, = cut.snapshot.threads_for(incarnation)
+            snapshot = edit.original.snapshot
+            current, = snapshot.threads_for(incarnation)
             goal = current.continuation_goal(owner.thread)
-            return any(review.wait.current_for(actual, incarnation)
-                       and review.wait.clear(self.waits) for actual in goal)
+            if not any(review.wait.current_for(actual, incarnation) for actual in goal):
+                return False
+            awake = review.wait.after_reply(original, self.agents, snapshot)
+            note = f"A dependency replied. {awake.notice()}".strip()
+            return self._release_reviewed_wait(edit, review, note, awake)

@@ -84,15 +84,14 @@ class RecordedGoalInputReview(GoalInputReview, PreparedStandbyReview):
                 "This does not mark them STARTED or replay them."
             )
         snapshot = self.goals.registry.snapshot()
-        if not any(
-            self.goals.agents.answers_later(target.incarnation, snapshot)
-            for target in wait_targets
-        ):
-            names = ", ".join(f"@{target.incarnation.name}" for target in wait_targets)
-            raise ValueError(
-                f"No thread this wait names will answer ({names}): none has a live bridge or "
-                "process. Inspect its registered process before declaring standby."
-            )
+        unavailable = tuple(
+            target for target in wait_targets
+            if not self.goals.agents.answers_later(target.incarnation, snapshot)
+        )
+        if unavailable:
+            stopped = " ".join(f"@{target.incarnation.name} is stopped."
+                               for target in unavailable)
+            raise ValueError(f"{stopped} Who can get you that result?")
         closed = GoalWaits.closed_wait_group(
             thread.name,
             wait_targets,

@@ -96,6 +96,16 @@ class RunningExecution(ActiveExecution):
 
 
 @dataclass(frozen=True)
+class SettledExecution(ControlledExecution):
+    label = "Waiting"
+    toggle_label = "Continue"
+
+    @property
+    def toggle(self) -> type[GoalAction]:
+        return ActiveGoalAction
+
+
+@dataclass(frozen=True)
 class CompletedExecution(GoalExecutionControls, BoundGoalExecution):
     label = "Completed"
 

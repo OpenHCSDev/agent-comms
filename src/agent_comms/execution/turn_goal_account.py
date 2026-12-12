@@ -29,7 +29,7 @@ class VerifiedGoalSettlement(MroDispatch):
 
     @classmethod
     def settle_current(cls, comms: Comms, owner: Thread, turn: TurnId) -> None:
-        """Every verified owner turn, Toad-typed or bus-selected, continues its current goal."""
+        """A verified owner turn can resolve a failure; settlement alone is not progress."""
         with comms.registry.store.current_snapshot() as cut:
             current = cut.snapshot.require(cut.snapshot.canonical_name(owner.name))
             if current.incarnation != owner.incarnation or current.worktree != owner.worktree:
@@ -51,8 +51,12 @@ class VerifiedGoalSettlement(MroDispatch):
 
     @handles(ActiveGoal, PausedGoal)
     def progress(self, state) -> None:
-        # An owner pause prevents another launch, not recording verified work.
-        self.permit.record_verified_progress(self.store, self.progress_witness)
+        # Successful answers, including zero-tool answers, remain successful.
+        # Only the goal's report for this turn authorizes another work launch.
+        if self.goal.reports_turn(ReportedTurn(self.turn)):
+            self.permit.record_verified_progress(self.store, self.completion_witness)
+        else:
+            self.permit.record_verified_settlement(self.store, self.progress_witness)
 
     @handles(CompletedGoal)
     def completion(self, state: CompletedGoal) -> None:
