@@ -18,6 +18,7 @@ import argparse
 import json
 import shutil
 import subprocess
+from functools import partial
 from pathlib import Path
 
 from agent_comms.resources.directory_queries import DirectoryQuery, ProcessPathWalk
@@ -109,14 +110,9 @@ def _scan(args: argparse.Namespace) -> int:
     return 0
 
 
-def _query(name: str, args: argparse.Namespace) -> int:
-    query = DirectoryQuery.member_named(name)()
-    walk = ProcessPathWalk(
-        paths=tuple(args.paths),
-        query_options=tuple(cls.option.encode()
-                            for cls in DirectoryQuery.members_with(DirectoryQuery)),
-    )
-    return query.report(walk)
+def _query(query: type[DirectoryQuery], args: argparse.Namespace) -> int:
+    walk = ProcessPathWalk(paths=tuple(args.paths))
+    return query().report(walk)
 
 
 def main() -> None:
@@ -135,15 +131,10 @@ def main() -> None:
                              help="notify-send on a level change from the stored state")
     scan_parser.set_defaults(handler=lambda args: _scan(args))
 
-    users_parser = subparsers.add_parser(
-        "users", help="emit a JSON line per process holding handles on the paths")
-    users_parser.add_argument("paths", nargs="+", type=Path)
-    users_parser.set_defaults(handler=lambda args: _query("users", args))
-
-    free_parser = subparsers.add_parser(
-        "free", help="print each path no process holds; refuse on unreadable processes")
-    free_parser.add_argument("paths", nargs="+", type=Path)
-    free_parser.set_defaults(handler=lambda args: _query("free", args))
+    for query in DirectoryQuery.members_with(DirectoryQuery):
+        query_parser = subparsers.add_parser(query.declared_name, help=query.__doc__)
+        query_parser.add_argument("paths", nargs="+", type=Path)
+        query_parser.set_defaults(handler=partial(_query, query))
 
     args = parser.parse_args()
     raise SystemExit(args.handler(args))
