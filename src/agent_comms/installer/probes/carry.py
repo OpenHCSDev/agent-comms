@@ -229,7 +229,7 @@ class WriterOwnedOpeningProbe(TargetProbe[tuple[Annotated[Path, PathText], ...]]
 
 
 @dataclass(frozen=True)
-class CarryProbe[Answer](TargetProbe[tuple[Answer, ...]], declared_name=None):
+class CarryProbe[Answer](TargetProbe[tuple[Answer, ...]]):
     """A typed carry pass; the common worker exchange owns its measurements."""
 
     operation: CarryOperation
