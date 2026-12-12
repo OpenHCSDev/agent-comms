@@ -402,10 +402,10 @@ class HistoryViews(HistoryReadSource, BusViews):
     def last_sent_timestamps(
         self, rows: Iterable[tuple[str, float]], *, registry: RegistrySnapshot,
     ) -> dict[str, float]:
-        """Map each supplied sender clock through its current registry name."""
+        """Map each recipient's last human input through its current registry name."""
         canonical: dict[str, float] = {}
-        for sender, timestamp in rows:
-            name = registry.canonical_name(sender)
+        for recipient, timestamp in rows:
+            name = registry.canonical_name(recipient)
             canonical[name] = max(canonical.get(name, 0.0), timestamp)
         return canonical
 

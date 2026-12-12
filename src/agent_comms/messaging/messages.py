@@ -22,7 +22,7 @@ from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.turn_origin import TurnOrigin
-from agent_comms.messaging.bus_activity_index import BusActivityIndex, SentActivity
+from agent_comms.messaging.bus_activity_index import BusActivityIndex
 from agent_comms.messaging.bus_display_index import BusDisplayIndex
 from agent_comms.messaging.bus_projection_tables import BusDerivedTables
 from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
@@ -863,26 +863,12 @@ class InformationalMessage(InformationalResponse, NoNotifications, RoleActivityS
     def counts_as_conversation(self):
         return False
 
-    def activity_rows(self, message):
-        return ()
-
     def wake_mode(self, target, recipient, mentions, control):
         return PassiveWake()
 
 
-class ConversationActivity(ProjectionSource):
-    """Conversation activity owns its rows independently of reply eligibility."""
-
-    @ClassFact
-    def writes(cls) -> tuple[type[ProducedRow], ...]:
-        return (SentActivity,)
-
-    def activity_rows(self, message: Message) -> tuple[TypedTable, ...]:
-        return (SentActivity(message.sender, message.timestamp),)
-
-
 @dataclass(frozen=True, slots=True)
-class ConversationRole(ConversationActivity, SendableRole):
+class ConversationRole(SendableRole):
 
     category = InboundCategory
 
@@ -1310,7 +1296,7 @@ class BusRecord(CarriesEnvelope, DeclaredFamily, affix="Record"):
         # Task rows are written by the record that carries the task, so the record kinds own
         # them too: that is what lets a carry replay old records into a new task row.
         return tuple(dict.fromkeys((
-            BusActivityIndex, SentActivity, BusDisplayIndex, BusRouteCounts, BusRouteKeys,
+            BusActivityIndex, BusDisplayIndex, BusRouteCounts, BusRouteKeys,
             MessageIdentitySource, AnsweredSource,
             *(row for task in TaskAttachment.members_with(TaskAttachment)
               for owner in task.writer_declarations() for row in owner.writes),
@@ -1324,7 +1310,6 @@ class BusRecord(CarriesEnvelope, DeclaredFamily, affix="Record"):
         participants = {self.sender, *self.addressed_threads()}
         for participant in participants:
             yield BusDisplayIndex.from_message(self, participant=participant)
-        yield from self.role.activity_rows(self)
         yield from self.type.route_rows(self)
         yield MessageIdentitySource(self.seq, self.message_id, self.sender)
         for original in self.answers:

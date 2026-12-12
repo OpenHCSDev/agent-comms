@@ -6,24 +6,16 @@ from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from metaclass_registry.class_fact import ClassFact
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.messaging.bus_activity_index import SentActivity
-from agent_comms.messaging.projection_source import ProducedRow, ProjectionSource
+from agent_comms.messaging.projection_source import AwaitingAnswerOutputs, ProjectionSource
 from agent_comms.nominal.field_codec import NullMember
 
 
-class RoleActivitySource(ProjectionSource):
-    """A message's role and membership write its sender's activity and its awaited answers."""
+class RoleActivitySource(ProjectionSource, AwaitingAnswerOutputs):
+    """A message's role and membership determine its awaited answers."""
 
     __slots__ = ()
-
-    @ClassFact
-    def writes(cls) -> tuple[type[ProducedRow], ...]:
-        from agent_comms.messaging.bus_tables import AwaitingAnswerSource
-        return (SentActivity, AwaitingAnswerSource)
-
 
 class MembershipTransition(DeclaredFamily, RoleActivitySource, affix="Membership"):
     @classmethod
