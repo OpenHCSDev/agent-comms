@@ -12,7 +12,6 @@ from abc import ABC, abstractmethod
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
-from io import BufferedReader
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import ClassVar, Self
@@ -177,31 +176,6 @@ class LinuxHostFilesystem(HostFilesystem):
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, self.CLIENT_KEEPALIVE_INTERVAL_SECONDS)
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, self.CLIENT_KEEPALIVE_COUNT)
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT, self.CLIENT_TCP_USER_TIMEOUT_MS)
-
-    @classmethod
-    @contextmanager
-    def native_image(cls, address: ctypes.c_void_p) -> Generator[BufferedReader]:
-        # glibc's main-image filename aliases argv[0]; setproctitle changes it.
-        # Resolve the actual symbol mapping instead, including shared libpython.
-        # ctypes represents C null as None; kernel mapping addresses are integers.
-        pointer = address.value or 0
-        if pointer == 0:
-            raise ValueError("A null address has no native image")
-        with Path("/proc/self/maps").open() as mappings:
-            for line in mappings:
-                extent, _permissions, _offset, device, inode, *_name = line.split(maxsplit=5)
-                first, stop = (int(value, 16) for value in extent.split("-"))
-                if first <= pointer < stop:
-                    link = Path("/proc/self/map_files") / f"{first:x}-{stop:x}"
-                    with link.resolve(strict=True).open("rb") as stream:
-                        observed = os.fstat(stream.fileno())
-                        major, minor = (int(value, 16) for value in device.split(":"))
-                        # Decode kernel metadata once at this native boundary.
-                        if (observed.st_dev, observed.st_ino) != (os.makedev(major, minor), int(inode)):
-                            raise ValueError("The native image file no longer matches its mapping")
-                        yield stream
-                    return
-        raise ValueError("The kernel did not identify the native symbol image")
 
     @contextmanager
     def socket_address(self, path: Path, descriptor: int) -> Generator[Path]:

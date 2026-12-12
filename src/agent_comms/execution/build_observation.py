@@ -58,7 +58,7 @@ class FileRevisionFields:
 
 
 class NativeImageReader:
-    """The POSIX loader's symbol-image lookup, shared with the host platform."""
+    """Open the symbol's native image through the host's stable mapping authority."""
 
     class NativeImage(ctypes.Structure):
         _fields_ = (
@@ -71,6 +71,28 @@ class NativeImageReader:
     @classmethod
     @contextmanager
     def native_image(cls, address: ctypes.c_void_p) -> Generator[BufferedReader]:
+        # Decode the foreign host identity once, at the native-system boundary.
+        if sys.platform == "linux":
+            # glibc's main-image filename aliases argv[0]; setproctitle changes it.
+            # Resolve the actual symbol mapping, including shared libpython.
+            pointer = address.value or 0
+            if pointer == 0:
+                raise ValueError("A null address has no native image")
+            with Path("/proc/self/maps").open() as mappings:
+                for line in mappings:
+                    extent, _permissions, _offset, device, inode, *_name = line.split(maxsplit=5)
+                    first, stop = (int(value, 16) for value in extent.split("-"))
+                    if first <= pointer < stop:
+                        link = Path("/proc/self/map_files") / f"{first:x}-{stop:x}"
+                        with link.resolve(strict=True).open("rb") as stream:
+                            observed = os.fstat(stream.fileno())
+                            major, minor = (int(value, 16) for value in device.split(":"))
+                            expected = FileIdentity(os.makedev(major, minor), int(inode))
+                            if FileIdentity.from_stat(observed) != expected:
+                                raise ValueError("The native image file no longer matches its mapping")
+                            yield stream
+                        return
+            raise ValueError("The kernel did not identify the native symbol image")
         lookup = ctypes.CDLL(None).dladdr
         lookup.argtypes = (ctypes.c_void_p, ctypes.POINTER(cls.NativeImage))
         lookup.restype = ctypes.c_int
