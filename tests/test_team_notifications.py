@@ -98,7 +98,7 @@ from agent_comms.ui_model.observation import (
     ReadOperation,
     ReadRefused,
 )
-from agent_comms.ui_model.team_board_observation import TeamHudObserved
+from agent_comms.ui_model.surface_observation import TeamHudObserved
 from agent_comms.ui_model.observation_service import (
     ObservationService,
     RetryObservationStep,

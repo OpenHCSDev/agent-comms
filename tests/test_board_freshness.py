@@ -53,7 +53,7 @@ from agent_comms.ui_model.observation import (
     TeamHudUnreadable,
     ThreadsObserved,
 )
-from agent_comms.ui_model.team_board_observation import TeamHudObserved
+from agent_comms.ui_model.surface_observation import TeamHudObserved
 from agent_comms.ui_model.observation_service import ObservationService
 from test_holder_standing_rules import held_bus  # noqa: F401
 
