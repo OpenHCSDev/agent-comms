@@ -26,7 +26,6 @@ from agent_comms.planning.goal_states import ActiveGoal
 from agent_comms.planning.goals import Goal, ProblemGoalOrder
 from agent_comms.planning.orders import (
     PendingProblemOrder,
-    RecordOrderHeadVerdict,
     SendBackVerdict,
     Todo,
     TodoCommand,
@@ -67,11 +66,6 @@ class HeldOrderGoalAction(GoalAction[Goal], RuntimeInvocable):
 @dataclass(frozen=True, kw_only=True)
 class SentBackOrderGoalAction(HeldOrderGoalAction):
     operation: SendBackVerdict
-
-
-@dataclass(frozen=True, kw_only=True)
-class HeadReviewedOrderGoalAction(HeldOrderGoalAction):
-    operation: RecordOrderHeadVerdict
 
 
 @dataclass(frozen=True, kw_only=True)
