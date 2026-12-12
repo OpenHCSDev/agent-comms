@@ -220,20 +220,18 @@ class CheckoutSync(TaggedUnion, affix="CheckoutSync"):
     def require_start(self, checkout: PublishingCheckout, state: CheckoutSyncState) -> None: ...
 
     def require_target(self, target: str) -> None:
-        """The ordinary clean sync follows the freshly fetched default branch."""
+        """The ordinary sync follows the freshly fetched default branch."""
 
     def select_branch(self, checkout: PublishingCheckout, branch: str) -> None:
-        """The ordinary clean sync is already on the selected branch."""
+        """The ordinary sync is already on the selected branch."""
 
 
 @dataclass(frozen=True, kw_only=True)
 class FastForwardCheckoutSync(TaggedRecordMember, CheckoutSync):
-    """The existing clean/default-branch update contract."""
+    """Fast-forward the default branch while retaining unrelated local work."""
 
     def require_start(self, checkout: PublishingCheckout, state: CheckoutSyncState) -> None:
         checkout.default_ref()
-        if Repo.git(checkout.path, "--no-optional-locks", "status", "--porcelain", "--untracked-files=no").strip():
-            raise ValueError("Canonical sync refuses local tracked changes")
 
 
 @dataclass(frozen=True, kw_only=True)
