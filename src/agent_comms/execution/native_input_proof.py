@@ -19,6 +19,7 @@ from pydantic import JsonValue
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.backend_query import ContextCommitProof
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_integer import PositiveNativeIntegerBounds
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
@@ -31,7 +32,6 @@ from agent_comms.nominal.field_codec import (
     Sha256Text,
     WireName,
 )
-from agent_comms.storage.file_observation import FileIdentity
 from agent_comms.storage.locked_store import DurableFile, PatternFile, SQLiteFile
 from agent_comms.storage.private_path import PrivateFileRole
 from agent_comms.storage.typed_table import (

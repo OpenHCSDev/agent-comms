@@ -8,7 +8,11 @@ from typing import Annotated
 from pydantic import JsonValue
 
 from agent_comms.team.team_comms import TeamComms
-from agent_comms.installer.build_identity import InstalledBuild
+from agent_comms.installer.build_identity import (
+    ApplicationTarget,
+    InstalledBuild,
+    RuntimeApplicationTarget,
+)
 from agent_comms.nominal.field_codec import FieldCodec, OrderId
 from agent_comms.planning.delivery_evidence import TodoProblems
 from agent_comms.planning.goals import Goal
@@ -310,9 +314,15 @@ class CommsProblemCloseTool(WorkArea, CommsTodoTool):
         str, *tool_field("What worked, quoting the order's requested run or source review")
     ]
     artifact: Annotated[str, *tool_field("Existing verification artifact file")]
+    target: Annotated[
+        ApplicationTarget,
+        *tool_field(
+            "Application interpreter and manifest provider; default is the installed Core stack"
+        ),
+    ] = field(default_factory=RuntimeApplicationTarget)
 
     def operation_for(self, todo: Todo, actor: ThreadIncarnation, comms: TeamComms) -> TodoOperation:
-        return RecordRunTodo(todo.revision, actor, self.works, self.artifact)
+        return RecordRunTodo(todo.revision, actor, self.works, self.artifact, target=self.target)
 
     def result(self, changed: Todo) -> ProblemClosed:
         return ProblemClosed(changed)

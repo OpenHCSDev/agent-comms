@@ -11,6 +11,7 @@ import pytest
 
 from agent_comms.comms import wire
 from agent_comms.errors import HumanSendRefusedError
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.native_transcript import NativeTranscript
 from agent_comms.execution.transcript_sources import (
     NativeTranscriptCursor,
@@ -34,7 +35,6 @@ from agent_comms.presentation import WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.threads import NativeThread
-from agent_comms.storage.file_observation import FileIdentity
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.typed_table import RowNotFoundError
 

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import ClassVar, Self
 
 from agent_comms.errors import RelationViolationError, UnclaimedError
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.messaging.claim_registry_read import ClaimRegistryRead
 from agent_comms.registry.presence_reads import PresenceThread
 from agent_comms.registry.registry_names import RegistryNames
@@ -69,7 +70,7 @@ from agent_comms.messaging.message_reads import MessageWriter, RecordBuilder
 from agent_comms.messaging.read_basis import CursorRow, ReadCursor, RepliesDisplayScope, UnreadQuery
 from agent_comms.messaging.watched import Watched
 from agent_comms.nominal.field_codec import ClaimId, FieldCodec, MessageId, ThreadLookup
-from agent_comms.storage.file_observation import FileIdentity, FileRevision
+from agent_comms.storage.file_observation import FileRevision
 from agent_comms.storage.locked_store import (
     BusStoreFile,
     CompleteInputReader,

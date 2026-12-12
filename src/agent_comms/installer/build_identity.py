@@ -11,10 +11,16 @@ from typing import TYPE_CHECKING, Annotated, ClassVar
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.installer.probes.interpreter import InterpreterBuild, RecordedInterpreterBuild
+from agent_comms.installer.commands import InstallCommands
+from agent_comms.installer.probes.interpreter import (
+    InterpreterBuild,
+    InterpreterBuildProgram,
+    ProjectFileBuildProgram,
+    RecordedInterpreterBuild,
+    RecordedProjectBuild,
+)
 from agent_comms.installer.runtime_record import RecordedResolution, RuntimePackage
 from agent_comms.nominal.field_codec import GitCommitText, WireOmitDefault
-from agent_comms.planning.order_runs import OrderRun
 from agent_comms.projects.git_errors import FailedGitCommand
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
@@ -35,6 +41,13 @@ class UninstalledRepositoryError(ValueError):
     """The checkout's repository is not carried by the recorded installation."""
 
 
+class InstallationRun:
+    """Whether a verified installation still needs its holder's application run."""
+
+    def holder_runs(self) -> bool:
+        return False
+
+
 class CommitInstallation(DeclaredFamily, affix="CommitInstallation"):
     """Whether the installed build contains a set of delivered commits."""
 
@@ -46,7 +59,7 @@ class CommitInstallation(DeclaredFamily, affix="CommitInstallation"):
     @abstractmethod
     def after_merge(self, todo: Todo, merged: MergedProblemOrder) -> Todo: ...
 
-    def awaits_holder(self, run: OrderRun) -> bool:
+    def awaits_holder(self, run: InstallationRun) -> bool:
         """Whether the merged order now waits on its holder rather than the teammate's install."""
         return False
 
@@ -54,7 +67,7 @@ class CommitInstallation(DeclaredFamily, affix="CommitInstallation"):
 class NoInstallOwedCommitInstallation(CommitInstallation, declared_name=None):
     """A merge has no remaining runtime-install step; actual presence is separate."""
 
-    def awaits_holder(self, run: OrderRun) -> bool:
+    def awaits_holder(self, run: InstallationRun) -> bool:
         return run.holder_runs()
 
     def after_merge(self, todo: Todo, merged: MergedProblemOrder) -> Todo:
@@ -160,6 +173,9 @@ class BuildIdentity(DeclaredFamily, affix="BuildIdentity"):
     @abstractmethod
     def recorded(self) -> RecordedBuildIdentity: ...
 
+    def require_application(self) -> RecordedBuildIdentity:
+        raise ProofBuildMismatchError("Observe the application build before recording its run.")
+
     @abstractmethod
     def installation(self, commits: tuple[str, ...], directory: Path) -> CommitInstallation: ...
 
@@ -205,6 +221,9 @@ class RecordedBuildIdentity(BuildIdentity, InstalledBuild):
             ) from error
         return self
 
+    def require_application(self) -> RecordedBuildIdentity:
+        return self.recorded()
+
     @classmethod
     def installed(cls) -> RecordedBuildIdentity:
         return cls.at(LaunchRuntime.installed())
@@ -220,6 +239,22 @@ class RecordedBuildIdentity(BuildIdentity, InstalledBuild):
                 for member in RuntimePackage.members_with(RuntimePackage)
             ),
             interpreter=resolution.interpreter,
+        )
+
+    @classmethod
+    def observed_project(
+        cls, repository: Repo, observed: RecordedProjectBuild,
+    ) -> RecordedBuildIdentity:
+        """Bind a project's own observation to the repository requesting installation evidence."""
+        actual = Repo.repository_url(observed.project.repository)
+        if actual != repository.github:
+            raise ProofBuildMismatchError(
+                f"Project observer reported {actual.to_wire()}, "
+                f"expected {repository.github.to_wire()}."
+            )
+        return cls(
+            (RepositoryCommit(actual, GitCommitText.decode(observed.project.revision)),),
+            interpreter=observed.interpreter.require_recorded(),
         )
 
     def recorded_in(self, repos: Iterable[Repo]) -> tuple[tuple[Repo, RepositoryCommit], ...]:
@@ -261,3 +296,57 @@ class RecordedBuildIdentity(BuildIdentity, InstalledBuild):
                 f"Proof build {self} differs from installed {installed}; run the proof again."
             )
         return installed.containing(commits, directory)
+
+
+class ApplicationTarget(DeclaredFamily, affix="ApplicationTarget"):
+    """Where the recorded application ran, separate from its earlier source proof."""
+
+    @abstractmethod
+    def observe(self, repository: Repo) -> RecordedBuildIdentity: ...
+
+
+@dataclass(frozen=True)
+class RuntimeApplicationTarget(ApplicationTarget):
+    """The installed Core stack; foreign projects must name their own target."""
+
+    def observe(self, repository: Repo) -> RecordedBuildIdentity:
+        runtime = LaunchRuntime.installed()
+        build = RecordedBuildIdentity.at(runtime).recorded()
+        build.for_repository(repository)
+        with InstallCommands() as commands:
+            output = commands.run(
+                runtime.interpreter, *InterpreterBuildProgram().entry(),
+                cwd=repository.checkout,
+            )
+        actual = RecordedInterpreterBuild.model_validate_json(output)
+        if not build.interpreter.matches(actual):
+            raise ProofBuildMismatchError(
+                f"Installed interpreter {build.interpreter} differs from observed {actual}."
+            )
+        return build
+
+
+@dataclass(frozen=True)
+class PythonProjectApplicationTarget(ApplicationTarget):
+    """Observe a pinned project interpreter with its own manifest provider."""
+
+    python: Path
+    provider: Path
+
+    def observe(self, repository: Repo) -> RecordedBuildIdentity:
+        with InstallCommands() as commands:
+            output = commands.run(
+                self.python, *ProjectFileBuildProgram(self.provider).entry(),
+                cwd=repository.checkout,
+            )
+        observed = RecordedProjectBuild.model_validate_json(output)
+        pinned = LaunchRuntime.at_prefix(observed.project.prefix).interpreter
+        if self.python != pinned:
+            raise ProofBuildMismatchError(
+                f"Application target {self.python} is not pinned to observed {pinned}."
+            )
+        if observed.interpreter.invoked != self.python:
+            raise ProofBuildMismatchError(
+                f"Application target {self.python} invoked {observed.interpreter.invoked}."
+            )
+        return RecordedBuildIdentity.observed_project(repository, observed)

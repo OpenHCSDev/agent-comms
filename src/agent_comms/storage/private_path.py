@@ -19,8 +19,8 @@ from typing import BinaryIO, ClassVar
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.host_platform import HostPlatform
-from agent_comms.storage.file_observation import FileIdentity
 
 
 class ObservedPath(ABC):

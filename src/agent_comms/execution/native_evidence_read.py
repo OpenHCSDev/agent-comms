@@ -8,13 +8,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.pi_vocabulary import PendingStopReason
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
-from agent_comms.storage.file_observation import (
-    FileIdentity,
-    FileRevision,
-)
+from agent_comms.storage.file_observation import FileRevision
 from agent_comms.storage.private_path import (
     PrivateFileRole,
     TrustedAncestorRole,

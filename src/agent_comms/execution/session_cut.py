@@ -7,10 +7,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from agent_comms.coordination.errors import TranscriptChanged
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.transcript_record_base import PublishedReplyRevision, RecordsCut
 from agent_comms.messaging.transcript_read_mark import MarksTranscriptRead
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
-from agent_comms.storage.file_observation import FileIdentity, FileRevision, MissingFile
+from agent_comms.storage.file_observation import FileRevision, MissingFile
 
 
 class ReadsPublicationRevision(ABC):

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 
 from agent_comms.execution.agent_backend import RuntimeLocation
+from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.transcript_sources import (
     FileTranscriptCursor,
     NoOpReadTranscriptCursor,
@@ -10,7 +11,7 @@ from agent_comms.execution.transcript_sources import (
     TranscriptCursor,
     WireFrontier,
 )
-from agent_comms.storage.file_observation import FileIdentity, MissingFile
+from agent_comms.storage.file_observation import MissingFile
 
 
 @dataclass(frozen=True, slots=True)
