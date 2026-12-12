@@ -5,6 +5,7 @@
 import pytest
 
 from agent_comms.execution.native_session_prepare import NativeSessionPreparation
+from agent_comms.execution.pi_counts import UnreportedCount
 from agent_comms.execution.pi_vocabulary import OffThinkingLevel
 from agent_comms.execution.turn_failure import QueuedInputMissing
 from agent_comms.execution.turn_inbox import (
@@ -43,7 +44,8 @@ def test_inbox_owns_ready_work_and_retains_parked_input():
 @pytest.mark.parametrize("control", (
     ClearQueuedInputs((InputId.mint(),)),
     SendNow((InputId.mint(),)),
-    UseSettings(model=UndeclaredModel(), thinking_level=OffThinkingLevel),
+    UseSettings(model=UndeclaredModel(), thinking_level=OffThinkingLevel,
+                context_window=UnreportedCount()),
 ))
 def test_returned_controls_are_not_undelivered_user_inputs(
     control: TurnInboxItem, native_response_session: NativeSessionPreparation,

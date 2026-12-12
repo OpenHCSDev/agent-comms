@@ -32,5 +32,5 @@ class ModelContextArguments:
             return
         selected = SelectedModel.decode(model.require_reported().text)
         NativeModelConfiguration.set_context_window(
-            configuration.native_config, selected, self.max_context,
+            configuration.models_file, selected, self.max_context,
         )

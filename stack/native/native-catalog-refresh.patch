@@ -8,7 +8,15 @@
  import { flushRawStdout, takeOverStdout, waitForRawStdoutBackpressure, writeRawStdout, writeRawStdoutRecord, } from "../../core/output-guard.js";
  import { killTrackedDetachedChildren } from "../../utils/shell.js";
  import { writeDiagnosticsToStderr } from "../diagnostics-stderr.js";
-@@ -399,7 +400,12 @@
+@@ -382,6 +383,7 @@
+             case "set_model": {
++                await session.modelRuntime.refresh();
+                 const models = session.modelRuntime.getAvailableSnapshot();
+                 const model = models.find((m) => m.provider === command.provider && m.id === command.modelId);
+                 if (!model) {
+                     return error(id, "set_model", `Model not found: ${command.provider}/${command.modelId}`);
+                 }
+@@ -399,7 +401,12 @@
                  return success(id, "cycle_model", result);
              }
              case "get_available_models": {
