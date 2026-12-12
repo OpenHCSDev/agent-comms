@@ -183,7 +183,7 @@ class OnlineHistory(History):
         return reader.connected(thread, address, directory)
 
 
-class JsonLines[Record: HistoryRecord]:
+class JsonLines[Record: HistoryRecord](ABC):
     """A session stored as one JSON record per line, read up to the size it had when opened.
 
     Records appended while reading belong to a later read. Reading starts at the newest record
@@ -198,13 +198,6 @@ class JsonLines[Record: HistoryRecord]:
 
     def decode_line(self, raw: bytes, position: int) -> Record:
         return self.records.validate_json(raw)
-
-
-class PositionedJsonLines[Record: HistoryRecord](JsonLines[Record]):
-    """A JSONL stream whose wire records carry their byte offset as ``position``."""
-
-    def decode_line(self, raw: bytes, position: int) -> Record:
-        return self.records.validate_python({**json.loads(raw), "position": position})
 
     def start_state(self):
         return self.state()
@@ -281,6 +274,13 @@ class PositionedJsonLines[Record: HistoryRecord](JsonLines[Record]):
                 return
             if raw.strip():
                 yield offset, raw[:-1]
+
+
+class PositionedJsonLines[Record: HistoryRecord](JsonLines[Record]):
+    """A JSONL stream whose wire records carry their byte offset as ``position``."""
+
+    def decode_line(self, raw: bytes, position: int) -> Record:
+        return self.records.validate_python({**json.loads(raw), "position": position})
 
 
 class JsonLinesFile[Record: HistoryRecord](JsonLines[Record], ReadAtOnce):

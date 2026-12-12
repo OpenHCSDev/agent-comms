@@ -26,7 +26,7 @@ from agent_comms.execution.native_input_proof import NativeInputProof
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.execution.session_revision import ObservedSessionFiles
-from agent_comms.nominal.field_codec import FieldCodec, NullMember, WireName
+from agent_comms.nominal.field_codec import FieldCodec, JsonValue, NullMember, WireName
 from agent_comms.storage.locked_store import DurableFile, PatternFile
 from agent_comms.storage.private_path import PrivateDirectoryRole, PrivateFileRole, TrustedAncestorRole
 from agent_comms.storage.store_files import AtomicFile
@@ -301,6 +301,23 @@ class PiCompactionSettings:
     reserve_tokens: Annotated[int, WireName("reserveTokens")]
     keep_recent_tokens: Annotated[int, WireName("keepRecentTokens")]
 
+    def applied(self, model: SelectedModel, current: dict[str, object]) -> dict[str, object]:
+        """Pi switches compaction on per session, but budgets tokens per provider/model."""
+        overrides = FieldCodec.decode(
+            dict[str, dict[str, JsonValue]], current.get("modelOverrides", {})
+        )
+        budget = FieldCodec.encode_record(self)
+        enabled = budget.pop("enabled")
+        selected = model.qualified
+        overrides[selected] = {**overrides.get(selected, {}), **budget}
+        # On an existing managed session, move its previously flat budget
+        # under the selected model. Keep independently set Pi defaults.
+        result = dict(current)
+        if current.get("enabled") is enabled and budget.items() <= current.items():
+            for name in budget:
+                del result[name]
+        return {**result, "enabled": enabled, "modelOverrides": overrides}
+
 
 class FleetCompactionPolicy(DeclaredFamily, affix="CompactionPolicy"):
     """A selected model's managed-session compaction settings, declared for that model
@@ -429,7 +446,7 @@ class NativeAgentSettings(DurableFile, PatternFile):
         if type(existing) is not dict:
             raise NativePiUnavailable("Native Pi compaction settings must be a JSON object")
         updated = dict(current)
-        updated["compaction"] = {**existing, **FieldCodec.encode(policy)}
+        updated["compaction"] = policy.applied(model, existing)
         if updated == current:
             return False
         AtomicFile(path, PrivateFileRole.permissions).write_text(

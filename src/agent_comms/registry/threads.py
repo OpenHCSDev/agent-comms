@@ -886,9 +886,16 @@ class Thread(
         return type(self) is type(other)
 
     def as_member(self, member: type[Thread], **changes: object) -> Thread:
-        """The same declaration under another execution; replace() keeps the class."""
-        return member(**{**{item.name: getattr(self, item.name) for item in fields(self)
-                            if item.init}, **changes})
+        """Carry shared declarations; the new execution owns its own defaults."""
+        # Inherited fields share a declaration. A redeclared field (e.g. the
+        # execution backend) is a new choice even when its name is the same.
+        source = frozenset(fields(self))
+        shared = {
+            plan.name: plan.current(self)
+            for plan in FieldCodec.field_plans(member)
+            if plan.declared.init and plan.declared in source
+        }
+        return FieldCodec.construct(member, shared | changes)
 
     def require_goal_assignment(self, actor: ThreadIncarnation) -> None:
         if not actor.represents(self.incarnation):
