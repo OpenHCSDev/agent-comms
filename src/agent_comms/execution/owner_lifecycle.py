@@ -200,17 +200,16 @@ class PreparedOwnerStart(ABC):
         refusal = RelationViolationError("Only visible agent threads can be started.")
         thread.role.require_executable(refusal)
         status.require_visible(str(refusal))
-        if not thread.process_alive:
-            return LaunchingOwnerStart(thread)
-        return status.select_owner_start(
-            active=lambda: ExistingOwnerStart(
-                thread, OwnerStartResult(thread.name, thread.require_process().pid, False)
-            ),
-            stopping=lambda: RetiringOwnerStart(
+        if status.stopping_items(thread) and thread.process_alive:
+            return RetiringOwnerStart(
                 thread, snapshot.owner_identity(thread.name), snapshot.claim_generation(thread.name)
-            ),
-            vacant=lambda: LaunchingOwnerStart(thread),
-        )
+            )
+        if status.holds_process() and thread.process_alive:
+            status.require_active("Stopped owner session has not retired yet.")
+            return ExistingOwnerStart(
+                thread, OwnerStartResult(thread.name, thread.require_process().pid, False)
+            )
+        return LaunchingOwnerStart(thread)
 
     @abstractmethod
     def launch(
@@ -245,15 +244,10 @@ class RetiringOwnerStart(PreparedOwnerStart):
         snapshot = lifecycle.registry.snapshot()
         fresh = snapshot.require_member(self.thread.name, NativeThread)
         status = snapshot.status(fresh.name)
-        if not fresh.process_alive:
-            return LaunchingOwnerStart(fresh).launch(lifecycle, launches, agent_bin, agent_args)
-        def _still_stopping() -> OwnerStartResult:
-            raise RelationViolationError("Stopped owner session has not retired yet.")
-        return status.select_owner_start(
-            active=lambda: OwnerStartResult(fresh.name, fresh.require_process().pid, False),
-            stopping=_still_stopping,
-            vacant=lambda: LaunchingOwnerStart(fresh).launch(lifecycle, launches, agent_bin, agent_args),
-        )
+        if status.holds_process() and fresh.process_alive:
+            status.require_active("Stopped owner session has not retired yet.")
+            return OwnerStartResult(fresh.name, fresh.require_process().pid, False)
+        return LaunchingOwnerStart(fresh).launch(lifecycle, launches, agent_bin, agent_args)
 
 
 @dataclass(frozen=True, slots=True)
@@ -493,13 +487,9 @@ class OwnerLifecycle:
         """Complete an already-fenced stop if that exact stopping lease is still held."""
         snapshot = self.registry.snapshot()
         entry = snapshot.entry(name)
-        if (
-            entry.owner_identity != expected_owner
-            or snapshot.claim_generation(name) != expected_generation
-            or not entry.status.stopping_items(entry.thread)
-        ):
-            return
-        self.stop_fenced(((entry.thread, expected_generation),))
+        for thread in entry.status.stopping_items(entry.thread):
+            if entry.owner_identity == expected_owner and snapshot.claim_generation(name) == expected_generation:
+                self.stop_fenced(((thread, expected_generation),))
 
     def stop_requests(self, owners: Sequence[tuple[Thread, int]]) -> tuple[StopOwnerRuntimeRequest, ...]:
         """Project the fenced originals into the one session retirement operation."""
