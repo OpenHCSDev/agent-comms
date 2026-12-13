@@ -2938,10 +2938,25 @@ class TypedTable(
         return f'JOIN {_identifier(cls.declared_name)} ON {condition}'
 
     @classmethod
+    def decode_fields_into(
+        cls, target: dict[str, object], row: tuple[object, ...], offset: int
+    ) -> None:
+        """Decode this table's columns, selected by ``qualified`` in declaration order, into ``target``."""
+        for index, item in enumerate(cls._fields):
+            target[item.name] = item.decode(row[offset + index])
+
+    @classmethod
     def decode_at(cls, row: tuple[object, ...], offset: int) -> Self:
         """Decode this table's columns, selected by ``qualified`` in declaration order at ``offset``."""
-        return cls._decode_row(row, {name: offset + index
-                                     for index, name in enumerate(cls.column_projection())})
+        values = {item.name: item.decode(row[offset + index])
+                  for index, item in enumerate(cls._fields)}
+        instance = FieldCodec.construct(
+            cls, {item.name: values[item.name] for item in cls._fields if item.init}
+        )
+        for item in cls._fields:
+            if not item.init:
+                object.__setattr__(instance, item.name, values[item.name])
+        return instance
 
     @ClassFact
     @staticmethod

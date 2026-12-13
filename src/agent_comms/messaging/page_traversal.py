@@ -62,10 +62,10 @@ class PageCursor(SubclassUnion, affix=""):
     def lower(self) -> int: ...
 
     @abstractmethod
-    def opposite_older(
-        self, source: BusReader, scope: MessageDisplayScope, *, limit: int,
+    def has_opposite_older(
+        self, source: BusReader, scope: MessageDisplayScope, *,
         kinds: tuple[type[MessageKind], ...],
-    ) -> tuple[Message, ...]: ...
+    ) -> bool: ...
 
 
 @dataclass(frozen=True)
@@ -84,11 +84,11 @@ class SequenceCursor(PageCursor, declared_name=None):
     def lower(self) -> int:
         return self.sequence
 
-    def opposite_older(
-        self, source: BusReader, scope: MessageDisplayScope, *, limit: int,
+    def has_opposite_older(
+        self, source: BusReader, scope: MessageDisplayScope, *,
         kinds: tuple[type[MessageKind], ...],
-    ) -> tuple[Message, ...]:
-        return scope.records(source, lower=self.sequence - 1, limit=limit, kinds=kinds)
+    ) -> bool:
+        return scope.has_records(source, lower=self.sequence - 1, kinds=kinds)
 
 
 @dataclass(frozen=True)
@@ -115,11 +115,11 @@ class NewestCursor(NullMember, PageCursor):
     def lower(self) -> int:
         return 0
 
-    def opposite_older(
-        self, source: BusReader, scope: MessageDisplayScope, *, limit: int,
+    def has_opposite_older(
+        self, source: BusReader, scope: MessageDisplayScope, *,
         kinds: tuple[type[MessageKind], ...],
-    ) -> tuple[Message, ...]:
-        return ()
+    ) -> bool:
+        return False
 
 
 @dataclass(frozen=True)
@@ -172,16 +172,16 @@ class PageTraversal(TaggedUnion, affix="Traversal"):
         return self if current else type(self)()
 
     @abstractmethod
-    def records(
+    def window_records(
         self, source: BusReader, scope: MessageDisplayScope, *, limit: int,
         kinds: tuple[type[MessageKind], ...] = (),
-    ) -> tuple[Message, ...]: ...
+    ) -> tuple[tuple[Message, ...], bool]: ...
 
     @abstractmethod
-    def opposite(
-        self, source: BusReader, scope: MessageDisplayScope, *, limit: int,
+    def has_opposite(
+        self, source: BusReader, scope: MessageDisplayScope, *,
         kinds: tuple[type[MessageKind], ...] = (),
-    ) -> tuple[Message, ...]: ...
+    ) -> bool: ...
 
     @staticmethod
     @abstractmethod
@@ -207,17 +207,19 @@ class OlderTraversal(TaggedRecordMember, PageTraversal):
     def source_indexes(self, start: int, count: int) -> range:
         return range(start, -1, -1)
 
-    def records(
+    def window_records(
         self, source: BusReader, scope: MessageDisplayScope, *, limit: int,
         kinds: tuple[type[MessageKind], ...] = (),
-    ) -> tuple[Message, ...]:
-        return scope.records(source, upper=self.cursor.upper, descending=True, limit=limit, kinds=kinds)
+    ) -> tuple[tuple[Message, ...], bool]:
+        return scope.window_records(
+            source, upper=self.cursor.upper, descending=True, limit=limit, kinds=kinds,
+        )
 
-    def opposite(
-        self, source: BusReader, scope: MessageDisplayScope, *, limit: int,
+    def has_opposite(
+        self, source: BusReader, scope: MessageDisplayScope, *,
         kinds: tuple[type[MessageKind], ...] = (),
-    ) -> tuple[Message, ...]:
-        return self.cursor.opposite_older(source, scope, limit=limit, kinds=kinds)
+    ) -> bool:
+        return self.cursor.has_opposite_older(source, scope, kinds=kinds)
 
     def continuation(self, page: MessagePage) -> OlderTraversal | None:
         cursor = page.oldest_cursor
@@ -252,18 +254,19 @@ class NewerTraversal(TaggedRecordMember, PageTraversal):
     def source_indexes(self, start: int, count: int) -> range:
         return range(start, count)
 
-    def records(
+    def window_records(
         self, source: BusReader, scope: MessageDisplayScope, *, limit: int,
         kinds: tuple[type[MessageKind], ...] = (),
-    ) -> tuple[Message, ...]:
-        return scope.records(source, lower=self.cursor.lower, limit=limit, kinds=kinds)
+    ) -> tuple[tuple[Message, ...], bool]:
+        return scope.window_records(source, lower=self.cursor.lower, limit=limit, kinds=kinds)
 
-    def opposite(
-        self, source: BusReader, scope: MessageDisplayScope, *, limit: int,
+    def has_opposite(
+        self, source: BusReader, scope: MessageDisplayScope, *,
         kinds: tuple[type[MessageKind], ...] = (),
-    ) -> tuple[Message, ...]:
-        return scope.records(source, upper=self.cursor.lower + 1, descending=True,
-                             limit=limit, kinds=kinds)
+    ) -> bool:
+        return scope.has_records(
+            source, upper=self.cursor.lower + 1, descending=True, kinds=kinds,
+        )
 
     def continuation(self, page: MessagePage) -> NewerTraversal | None:
         cursor = page.newest_cursor

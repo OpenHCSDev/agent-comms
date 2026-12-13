@@ -557,28 +557,37 @@ class BusCapability(TypedRow, ProjectionSource):
         return tuple(found[seq] for seq in sequences)
 
     @staticmethod
-    def stored_records(
-        db: sqlite3.Connection, where: str, parameters: tuple[object, ...],
-    ) -> Iterator[tuple[BusRow, BusRecord]]:
-        """Each selected header with the record its capability rows assemble, decoded once."""
-        tables = TypedTable.members_with(CapabilityRow)
+    @cache
+    def _stored_records_query(
+        tables: tuple[type[CapabilityRow], ...],
+    ) -> tuple[str, dict[type[CapabilityRow], int]]:
         offsets = dict(zip(tables, accumulate(
             (len(BusRow.columns()), *(len(table.columns()) for table in tables)))))
         header = BusRow.qualified("seq")
         columns = [BusRow.qualified(*BusRow.column_projection())]
         columns.extend(table.qualified(*table.column_projection()) for table in tables)
-        with closing(db.execute(
+        prefix = (
             f"SELECT {', '.join(columns)} "
             f'FROM "{BusRow.declared_name}" '
             + " ".join(f'LEFT JOIN "{table.declared_name}" ON {table.qualified("seq")} = {header}'
                        for table in tables)
-            + f" WHERE {where}",
-            parameters,
-        )) as cursor:
+            + " WHERE "
+        )
+        return prefix, offsets
+
+    @staticmethod
+    def stored_records(
+        db: sqlite3.Connection, where: str, parameters: tuple[object, ...],
+    ) -> Iterator[tuple[BusRow, BusRecord]]:
+        """Each selected header with the record its capability rows assemble, decoded once."""
+        prefix, offsets = BusCapability._stored_records_query(TypedTable.members_with(CapabilityRow))
+        with closing(db.execute(prefix + where, parameters)) as cursor:
             for stored in cursor:
                 row = BusRow.decode_at(stored, 0)
-                yield row, row.kind.assembled(
-                    table.decode_at(stored, offsets[table]) for table in row.kind.tables())
+                values: dict[str, object] = {}
+                for table in row.kind.tables():
+                    table.decode_fields_into(values, stored, offsets[table])
+                yield row, FieldCodec.construct(row.kind, values)
 
     def projections(self) -> Iterator[TypedTable]:
         return iter(())

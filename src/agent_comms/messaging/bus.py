@@ -447,7 +447,39 @@ class BusReader(
             rows = db.execute(
                 f'SELECT seq FROM "{Addressed.table.declared_name}" '
                 'WHERE target=? AND seq>? ORDER BY seq LIMIT ?', (target, after, limit))
-            return self._at_sequences(db, tuple(FieldCodec.decode(int, row[0]) for row in rows))
+            return self._at_sequences(db, tuple(row[0] for row in rows))
+
+    def _scoped_sequences(
+        self, db: sqlite3.Connection, predicate: str, parameters: tuple[object, ...], *,
+        lower: int = 0, upper: int | None = None, descending: bool = False,
+        limit: int = 100, kinds: tuple[type[MessageKind], ...] = (),
+    ) -> tuple[int, ...]:
+        rendered = MessageInput.render(predicate)
+        upper = BusRow.last_seq(db) + 1 if upper is None else upper
+        order = "DESC" if descending else "ASC"
+        members = ""
+        if kinds:
+            members = MessageInput.render(' AND {type} IN (') + ','.join('?' for _ in kinds) + ')'
+        rows = db.execute(
+            f'SELECT seq FROM "{Addressed.table.declared_name}" '
+            f'JOIN "{MessageInput.table.declared_name}" USING(seq) '
+            f'WHERE ({rendered}) AND seq > ? AND seq < ?{members} '
+            f'ORDER BY seq {order} LIMIT ?',
+            (*parameters, lower, upper, *(kind.declared_name for kind in kinds), limit),
+        )
+        return tuple(row[0] for row in rows)
+
+    def scoped_sequences(
+        self, predicate: str, parameters: tuple[object, ...], *, lower: int = 0,
+        upper: int | None = None, descending: bool = False, limit: int = 100,
+        kinds: tuple[type[MessageKind], ...] = (),
+    ) -> tuple[int, ...]:
+        """Matching sequences in display order without decoding capability rows."""
+        with self.observing() as db:
+            return self._scoped_sequences(
+                db, predicate, parameters, lower=lower, upper=upper,
+                descending=descending, limit=limit, kinds=kinds,
+            )
 
     def scoped_page(
         self, predicate: str, parameters: tuple[object, ...], *, lower: int = 0,
@@ -456,20 +488,24 @@ class BusReader(
     ) -> tuple[Message, ...]:
         """A captured display scope narrows the addressed table before decoding."""
         with self.observing() as db:
-            rendered = MessageInput.render(predicate)
-            upper = BusRow.last_seq(db) + 1 if upper is None else upper
-            order = "DESC" if descending else "ASC"
-            members = ""
-            if kinds:
-                members = MessageInput.render(' AND {type} IN (') + ','.join('?' for _ in kinds) + ')'
-            rows = db.execute(
-                f'SELECT seq FROM "{Addressed.table.declared_name}" '
-                f'JOIN "{MessageInput.table.declared_name}" USING(seq) '
-                f'WHERE ({rendered}) AND seq > ? AND seq < ?{members} '
-                f'ORDER BY seq {order} LIMIT ?',
-                (*parameters, lower, upper, *(kind.declared_name for kind in kinds), limit),
+            return self._at_sequences(db, self._scoped_sequences(
+                db, predicate, parameters, lower=lower, upper=upper,
+                descending=descending, limit=limit, kinds=kinds,
+            ))
+
+    def scoped_window(
+        self, predicate: str, parameters: tuple[object, ...], *, lower: int = 0,
+        upper: int | None = None, descending: bool = False, limit: int = 100,
+        kinds: tuple[type[MessageKind], ...] = (),
+    ) -> tuple[tuple[Message, ...], bool]:
+        """Decode at most ``limit`` matching records while probing ``limit + 1`` for continuation."""
+        with self.observing() as db:
+            sequences = self._scoped_sequences(
+                db, predicate, parameters, lower=lower, upper=upper,
+                descending=descending, limit=limit + 1, kinds=kinds,
             )
-            return self._at_sequences(db, tuple(FieldCodec.decode(int, row[0]) for row in rows))
+            more = len(sequences) > limit
+            return self._at_sequences(db, sequences[:limit]), more
 
     def newest_per_conversation(
         self, predicate: str, parameters: tuple[object, ...], *, after: int, through: int,
@@ -485,7 +521,7 @@ class BusReader(
                 f'GROUP BY sender, target ORDER BY MAX(seq) ASC',
                 (*parameters, after, through),
             )
-            return self._at_sequences(db, tuple(FieldCodec.decode(int, row[0]) for row in rows))
+            return self._at_sequences(db, tuple(row[0] for row in rows))
 
     def latest_conversations(
         self, predicate: str, parameters: tuple[object, ...], through: int,

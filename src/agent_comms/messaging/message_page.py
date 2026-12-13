@@ -177,12 +177,12 @@ class MessagePageRequest(MessageReadRequest[MessagePage]):
         traversal = self.bounds.traversal
         window = PageWindow(self.bounds)
         with source.reading() as reader:
-            opposite = bool(traversal.opposite(reader, self.scope, limit=1, kinds=self.kinds()))
-            more = False
-            for row in traversal.records(reader, self.scope, limit=self.bounds.limit + 1, kinds=self.kinds()):
-                if not window.take(traversal, row):
-                    more = True
-                    break
+            opposite = traversal.has_opposite(reader, self.scope, kinds=self.kinds())
+            rows, more = traversal.window_records(
+                reader, self.scope, limit=self.bounds.limit, kinds=self.kinds(),
+            )
+            for row in rows:
+                window.take(traversal, row)
         return traversal.result(window, more, opposite)
 
     @classmethod
