@@ -42,6 +42,10 @@ class ThreadRow(ABC):
     def birth(self) -> CreationTime:
         return self.thread.created_at
 
+    @property
+    def incarnation(self) -> ThreadIncarnation:
+        return self.thread.incarnation
+
     def matches_parent(self, parent: str) -> bool:
         return self.thread.parent.named(parent)
 
@@ -62,6 +66,7 @@ class ThreadRow(ABC):
 
 @dataclass(eq=False)
 class StoredThreadRow(ThreadRow):
+    name: str
     row: dict[str, JsonValue]
     binding: Callable[[Thread], Thread]
 
@@ -83,11 +88,15 @@ class StoredThreadRow(ThreadRow):
         except ValueError as error:
             raise InvalidRegistryDocument(error) from error
 
+    @cached_property
+    def incarnation(self) -> ThreadIncarnation:
+        return ThreadIncarnationRecord(self.name, self.birth.to_wire()).incarnation()
+
     def matches_parent(self, parent: str) -> bool:
         return self.row.get(FieldCodec.record_key(Thread, "parent")) == FieldCodec.encode(ForkedParent(parent))
 
     def rebound(self, binding: Callable[[Thread], Thread]) -> ThreadRow:
-        return self if self.binding == binding else StoredThreadRow(self.row, binding)
+        return self if self.binding == binding else StoredThreadRow(self.name, self.row, binding)
 
     def same(self, other: ThreadRow) -> bool:
         return other.same_stored(self)
@@ -253,7 +262,7 @@ class ThreadRows(ExternalJsonShape, WireValue, MutableMapping[str, Thread]):
 
     def incarnation(self, name: str) -> ThreadIncarnation:
         """One row's identity, read from its name and birth alone."""
-        return ThreadIncarnationRecord(name, self.birth(name).to_wire()).incarnation()
+        return self._rows[name].incarnation
 
     def lookup_names(self) -> dict[ThreadLookup, str]:
         """Each row's creation lookup, read from its birth alone: resolving one owner never
@@ -270,7 +279,7 @@ class ThreadRows(ExternalJsonShape, WireValue, MutableMapping[str, Thread]):
     def from_wire(cls, raw: object) -> Self:
         result = cls()
         for name, row in cls.checked_rows(raw).items():
-            result._put_row(name, StoredThreadRow(row, result._binding))
+            result._put_row(name, StoredThreadRow(name, row, result._binding))
         return result
 
     @classmethod

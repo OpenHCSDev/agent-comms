@@ -444,17 +444,20 @@ class ActivityStore(ThreadOwnedState, DerivedStore):
         """Read only the requested threads, including absent ones."""
         return self.captured_for(threads, active=active).activity
 
+    def _read_all(self) -> dict[str, Activity]:
+        with self.snapshot() as db:
+            return {row.thread: row for row in ActivityRow.select(db)}
+
     def captured_for(self, threads: Iterable[str], *,
                      active: frozenset[str] = frozenset()) -> ActivityCapture[Activity]:
         threads = tuple(dict.fromkeys(threads))
-        with self.snapshot() as db:
-            latest = {row.thread: row for row in ActivityRow.stream_keys(
-                db, tuple({"thread": thread} for thread in threads))}
+        latest = self.remembered("latest", self._read_all)
+        present = {thread: latest[thread] for thread in threads if thread in latest}
         now = time.time()
         return ActivityCapture(
-            {thread: self._observed(thread, latest, active=thread in active, now=now)
+            {thread: self._observed(thread, present, active=thread in active, now=now)
              for thread in threads},
-            min((at for thread, event in latest.items()
+            min((at for thread, event in present.items()
                  if (at := self.stale_at(event, active=thread in active)) >= now),
                 default=math.inf),
         )

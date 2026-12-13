@@ -22,7 +22,7 @@ from agent_comms.messaging.activity_clocks import ChannelActivity
 from agent_comms.messaging.bus import BusSnapshot, DisplayUnread
 from agent_comms.messaging.bus_read_source import BusReadSource
 from agent_comms.messaging.channel_targets import CommandTarget
-from agent_comms.messaging.channels import Channel, ChannelMemberIndex, Channels
+from agent_comms.messaging.channels import Channel, Channels
 from agent_comms.messaging.display_references import CurrentDisplayReferences
 from agent_comms.messaging.mentions import MentionCandidate
 from agent_comms.messaging.message_notification import MessageNotification
@@ -186,12 +186,13 @@ class BusPresentation:
             basis = CapturedSelection.load(
                 self.registry, self.catalog, self.bus.reads, NamedViewer(viewer), activity,
             )
-            snapshot = CoordinationSnapshot.capture(
-                self._path.parent, basis.registry, basis.catalog,
-                ThreadView.roster(basis.registry, self.agents, self.goals, visibility), basis.channels,
-                {}, {}, unread={}, channel_unread={}, visibility=visibility,
-                read_marker_notice=basis.document.notice,
-            )
+            with basis.registry.observing_statuses():
+                snapshot = CoordinationSnapshot.capture(
+                    self._path.parent, basis.registry, basis.catalog,
+                    ThreadView.roster(basis.registry, self.agents, self.goals, visibility), basis.channels,
+                    {}, {}, unread={}, channel_unread={}, visibility=visibility,
+                    read_marker_notice=basis.document.notice,
+                )
         return replace(
             snapshot, read_marker_notice=basis.document.notice.take(self.bus.reads),
             unread={name: IndexingUnread() for name in basis.registry.threads},
@@ -267,20 +268,13 @@ class ChannelView(ToolResult, ChannelSortView[type[ChannelSort]]):
         activity: Mapping[str, ObservedActivity], sent: Mapping[str, float],
         messages: Mapping[str, ChannelActivity], visibility: RosterVisibility,
     ) -> tuple[ChannelView, ...]:
-        index = ChannelMemberIndex(snapshot.threads.values())
-        statuses: dict[str, ThreadStatus] = {}
-
-        def status_of(name: str) -> ThreadStatus:
-            cached = statuses.get(name)
-            if cached is None:
-                cached = statuses[name] = snapshot.status(name)
-            return cached
-
-        return tuple(sorted((cls._capture_with(
-            channel, channel.members(index), status_of,
-            pins.get(channel.name, frozenset()), activity, sent,
-            messages.get(channel.name, ChannelActivity()), visibility,
-        ) for channel in channels), key=order.key))
+        index = snapshot.channel_members
+        with snapshot.observing_statuses():
+            return tuple(sorted((cls._capture_with(
+                channel, channel.members(index), snapshot.status,
+                pins.get(channel.name, frozenset()), activity, sent,
+                messages.get(channel.name, ChannelActivity()), visibility,
+            ) for channel in channels), key=order.key))
 
     @classmethod
     def capture(

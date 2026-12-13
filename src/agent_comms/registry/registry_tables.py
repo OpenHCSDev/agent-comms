@@ -710,10 +710,20 @@ class RegistryRowStore(SharedFileTables, DurableStore, RegistryFile, TurnRows):
             NamespaceSchema.require_schema(db)
             RegistryNamespace.delete(db)
 
-    def turn_wires(self, identities: tuple[TurnIdentity, ...]) -> dict[TurnIdentity, JsonValue]:
+    def _read_all_turn_wires(self) -> dict[tuple[ThreadLookup, int], JsonValue]:
         with self.family_snapshot(TurnSchema) as db:
-            return {identity: rows[0].active.wire for identity in identities
-                    if (rows := TurnRow.select(db, **TurnRow.key(identity)))}
+            return {(row.lookup, row.generation): row.active.wire for row in TurnRow.select(db)}
+
+    def turn_wires(self, identities: tuple[TurnIdentity, ...]) -> dict[TurnIdentity, JsonValue]:
+        if not identities:
+            return {}
+        wires = self.remembered("turn_wires", self._read_all_turn_wires)
+        result: dict[TurnIdentity, JsonValue] = {}
+        for identity in identities:
+            key = (identity.incarnation.require_recorded().lookup, identity.generation)
+            if key in wires:
+                result[identity] = wires[key]
+        return result
 
     def change_turn_wire[Result](
         self, identity: TurnIdentity,

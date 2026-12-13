@@ -102,7 +102,7 @@ class RuntimeInfoStore(SingleFileStore, ThreadOwnedState, CarriedDocument[Runtim
         return self.for_threads((thread,))[thread]
 
     def for_threads(self, names: Iterable[str]) -> dict[str, RuntimeInfo]:
-        values = self.read().observations
+        values = self.read_shared().observations
         resolved = {}
         for name in names:
             try:

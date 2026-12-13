@@ -473,14 +473,21 @@ class GoalAttemptStore(
 
     def read_generations(self, goal_ids: Iterable[GoalId]) -> dict[GoalId, GoalGenerationObservation]:
         """Close the ledger cut before callers consult registry-backed owners."""
-        goal_ids = tuple(goal_ids)
-        if not goal_ids:
+        wanted = tuple(dict.fromkeys(goal_ids))
+        if not wanted:
             return {}
+        self.require_path()
+        cached: dict[GoalId, GoalGenerationObservation] = self.remembered("observations", dict)
+        if all(goal_id in cached for goal_id in wanted):
+            return {goal_id: cached[goal_id] for goal_id in wanted}
         with self.reader_snapshot() as connection:
-            return {
+            fetched = {
                 goal_id: GoalGenerationObservation.capture(connection, generation)
-                for goal_id, generation in Generation.require_all_in(connection, goal_ids).items()
+                for goal_id, generation in Generation.require_all_in(connection, wanted).items()
             }
+        for goal_id, observation in fetched.items():
+            observation.remember_in(cached, goal_id)
+        return fetched
 
     def snapshot(self, goal_id: GoalId) -> Generation | None:
         with closing(self._connect()) as conn:

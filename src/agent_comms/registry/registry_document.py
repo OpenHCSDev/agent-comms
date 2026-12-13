@@ -20,6 +20,8 @@ from collections.abc import (
     MutableMapping,
     Sequence,
 )
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
@@ -983,6 +985,11 @@ class RegistryEntry(PresenceEntry):
         return OwnerIdentity(self.thread.incarnation, self.owner_generation)
 
 
+_OBSERVED_STATUSES: ContextVar[tuple[object, dict[str, ThreadStatus]]] = ContextVar(
+    "_OBSERVED_STATUSES", default=(object(), {}),
+)
+
+
 @SnapshotValue.required
 @dataclass(frozen=True, slots=True)
 class RegistrySnapshot(
@@ -1029,6 +1036,41 @@ class RegistrySnapshot(
         for alias, target in self.aliases.items():
             grouped.setdefault(target, {target}).add(alias)
         return {canonical: frozenset(names) for canonical, names in grouped.items()}
+
+    @cached_property
+    def channel_members(self) -> ChannelMemberIndex[Thread]:
+        """Executable threads indexed by channel tag, built once per immutable snapshot."""
+        return ChannelMemberIndex(self.threads.values())
+
+    @contextmanager
+    def observing_statuses(self) -> Iterator[None]:
+        """Share one presence observation across a multi-consumer read pass without caching
+        live process liveness beyond this block."""
+        owner, _ = _OBSERVED_STATUSES.get()
+        if owner is self:
+            yield
+            return
+        token = _OBSERVED_STATUSES.set((self, {}))
+        try:
+            yield
+        finally:
+            _OBSERVED_STATUSES.reset(token)
+
+    def status(self, name: str) -> ThreadStatus:
+        owner, observed = _OBSERVED_STATUSES.get()
+        if owner is self:
+            try:
+                return observed[name]
+            except KeyError:
+                canonical = self.canonical_name(name)
+                try:
+                    result = observed[canonical]
+                except KeyError:
+                    result = super().status(canonical)
+                    observed[canonical] = result
+                observed[name] = result
+                return result
+        return super().status(name)
 
     def names_for(self, name: str) -> frozenset[str]:
         canonical = self.canonical_name(name)
@@ -1147,7 +1189,7 @@ class RegistrySnapshot(
 
     def teammates_channel(self) -> tuple[Thread, ...]:
         """Every member of #teammates, forks included: each may answer for any teammate."""
-        return tuple(ChannelMemberIndex(self.threads.values())[TeammatesTag.declared_name])
+        return tuple(self.channel_members[TeammatesTag.declared_name])
 
     def threads_for(self, incarnation: RecordedThreadIncarnation) -> tuple[Thread, ...]:
         return (

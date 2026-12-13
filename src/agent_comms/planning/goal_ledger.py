@@ -479,6 +479,9 @@ class GoalGenerationObservation(ABC):
     def require(self) -> ObservedGoalGeneration:
         """Return the original records or raise this owner's original read error."""
 
+    def remember_in(self, cache: dict[GoalId, GoalGenerationObservation], goal_id: GoalId) -> None:
+        """Retain committed observations in the current data-version cache; read errors stay uncached."""
+
 
 @dataclass(frozen=True)
 class ObservedGoalGeneration(GoalGenerationObservation):
@@ -489,6 +492,9 @@ class ObservedGoalGeneration(GoalGenerationObservation):
 
     def require(self) -> ObservedGoalGeneration:
         return self
+
+    def remember_in(self, cache: dict[GoalId, GoalGenerationObservation], goal_id: GoalId) -> None:
+        cache[goal_id] = self
 
 
 @dataclass(frozen=True)

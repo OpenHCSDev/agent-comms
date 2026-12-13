@@ -77,6 +77,8 @@ class RegistryTurnRead(Mapping[StoredTurnRecord, TurnDeclaration]):
     snapshot: RegistrySnapshot
     rows: Mapping[TurnIdentity, JsonValue]
     held: tuple[StoredTurnRecord, ...]
+    decoded_turns: dict[TurnIdentity, TurnDeclaration] = field(default_factory=dict,
+                                                               repr=False, compare=False)
     _decoded: dict[StoredTurnRecord, TurnDeclaration] = field(default_factory=dict,
                                                             init=False, compare=False)
 
@@ -88,7 +90,16 @@ class RegistryTurnRead(Mapping[StoredTurnRecord, TurnDeclaration]):
         if record not in self.members:
             raise KeyError(record)
         if record not in self._decoded:
-            self._decoded[record] = self.snapshot.current_turn(record).read_held(record, self.rows)
+            current = self.snapshot.current_turn(record)
+            if current == record and record.identity in self.rows:
+                try:
+                    value = self.decoded_turns[record.identity]
+                except KeyError:
+                    value = current.read_held(record, self.rows)
+                    self.decoded_turns[record.identity] = value
+                self._decoded[record] = value
+            else:
+                self._decoded[record] = current.read_held(record, self.rows)
         return self._decoded[record]
 
     def __iter__(self) -> Iterator[StoredTurnRecord]:
@@ -544,8 +555,11 @@ class RegistryStore(
         with self.guarded_read():
             registry = self._capture_unlocked()
             turns = self.rows.turn_wires(tuple(record.identity for record in held))
+            decoded_turns: dict[TurnIdentity, TurnDeclaration] = self.rows.remembered(
+                "decoded_turns", dict,
+            )
         decoded = self._decode_snapshot(registry)
-        return RegistryTurnRead(decoded, turns, tuple(dict.fromkeys(held)))
+        return RegistryTurnRead(decoded, turns, tuple(dict.fromkeys(held)), decoded_turns)
 
     def prepare_native_root(self) -> PrivateRegistry:
         """Commit this store's namespace before preparing runtime tables outside its writer."""

@@ -263,7 +263,7 @@ class GoalWaits(ThreadOwnedState, DurableStore, GoalWakeFile):
         for stored in StoredGoalWaitRow.select(db):
             stored.record_targets(db)
 
-    def read(self) -> dict[str, RecordedGoalWait]:
+    def _read_all(self) -> dict[str, RecordedGoalWait]:
         with self.snapshot() as db:
             return {
                 row.goal_id: row.wait
@@ -271,6 +271,9 @@ class GoalWaits(ThreadOwnedState, DurableStore, GoalWakeFile):
                     db.execute(f"SELECT * FROM {StoredGoalWaitRow.declared_name}")
                 )
             }
+
+    def read(self) -> dict[str, RecordedGoalWait]:
+        return dict(self.remembered("rows", self._read_all))
 
     def record(self, wait: RecordedGoalWait) -> None:
         self.record_many((wait,))
