@@ -958,6 +958,22 @@ class FieldPlan(ViewColumn):
     ) -> dict[str, object]:
         return self.decoded(data)
 
+    def _validate_raw(self, value: object) -> None:
+        if self.reject_null and value is None:
+            raise MalformedRecord(f"Null field {self.key}")
+        if self.choices is not None and value not in self.choices:
+            raise MalformedRecord(
+                f"Field {self.key} must be one of: {', '.join(self.choices)}")
+
+    def decode_into(
+        self, target: dict[str, object], data: dict[str, object], context: Mapping[str, object]
+    ) -> None:
+        if self.key not in data:
+            return
+        value = data[self.key]
+        self._validate_raw(value)
+        target[self.name] = self.value.decode_bound(value, {})
+
     def decoded_external(self, data: dict[str, object]) -> dict[str, object]:
         return self.decoded_using(data, lambda raw: self.value.decode_external(raw, data))
 
@@ -1011,6 +1027,13 @@ class NullDefaultFieldPlan(DeclaredFieldPlan):
         return {name: value for name, value in super().captured(data).items()
                 if value is not None}
 
+    def decode_into(
+        self, target: dict[str, object], data: dict[str, object], context: Mapping[str, object]
+    ) -> None:
+        if data.get(self.key) is None:
+            return
+        super().decode_into(target, data, context)
+
 
 class NullMemberOmission(DeclaredFieldPlan):
     """A declared null member is absent from the wire, as its key's absence."""
@@ -1030,6 +1053,13 @@ class MissingNoneFieldPlan(NullMemberOmission):
 
     def captured(self, data: object) -> dict[str, object]:
         return {self.name: super().captured(data).get(self.name)}
+
+    def decode_into(
+        self, target: dict[str, object], data: dict[str, object], context: Mapping[str, object]
+    ) -> None:
+        value = data.get(self.key)
+        self._validate_raw(value)
+        target[self.name] = self.value.decode_bound(value, {})
 
 
 class ContextFieldPlan(DeclaredFieldPlan):
@@ -1065,6 +1095,13 @@ class ContextFieldPlan(DeclaredFieldPlan):
             raise MalformedRecord(f"Missing decode context: {self.name}")
         return {self.name: self.value.decode_bound(context[self.name], context)}
 
+    def decode_into(
+        self, target: dict[str, object], data: dict[str, object], context: Mapping[str, object]
+    ) -> None:
+        if self.name not in context:
+            raise MalformedRecord(f"Missing decode context: {self.name}")
+        target[self.name] = self.value.decode_bound(context[self.name], context)
+
 
 class BoundFieldPlan(DeclaredFieldPlan):
     """A nested record receives its context from declared sibling fields."""
@@ -1080,6 +1117,16 @@ class BoundFieldPlan(DeclaredFieldPlan):
     ) -> dict[str, object]:
         bound = {name: data[source] for name, source in self.bound_sources.items()}
         return self.decoded_using(data, lambda raw: self.value.decode_bound(raw, bound))
+
+    def decode_into(
+        self, target: dict[str, object], data: dict[str, object], context: Mapping[str, object]
+    ) -> None:
+        if self.key not in data:
+            return
+        value = data[self.key]
+        self._validate_raw(value)
+        bound = {name: data[source] for name, source in self.bound_sources.items()}
+        target[self.name] = self.value.decode_bound(value, bound)
 
 
 class InlineFieldPlan(DeclaredFieldPlan):
@@ -1128,6 +1175,11 @@ class InlineFieldPlan(DeclaredFieldPlan):
         if not isinstance(data, dict):
             raise MalformedRecord("Expected a record object.")
         return {self.name: {key: data[key] for key in self.wire_keys if key in data}}
+
+    def decode_into(
+        self, target: dict[str, object], data: dict[str, object], context: Mapping[str, object]
+    ) -> None:
+        target.update(self.decoded_bound(data, context))
 
 
 class InlineFamilyPlan(InlineFieldPlan):
@@ -4656,6 +4708,23 @@ class _RecordDecoder[T](_SharedValueEncoder[T], _ContextDecoder[T]):
     ) -> T:
         return self.decode_entries(data, self.plan.bindings, selections, context, field_types)
 
+    def _decode_fast(
+        self, data: dict[str, object], entries: tuple[FieldPlan, ...],
+        context: Mapping[str, object],
+    ) -> T:
+        values: dict[str, object] = {}
+        problems: dict[str, str] = {}
+        unknown: list[UnknownField] = []
+        for entry in entries:
+            try:
+                entry.decode_into(values, data, context)
+            except MalformedRecord as refused:
+                entry.locate(problems, refused)
+                unknown.extend(entry.unknown_under(refused, self))
+        if problems or unknown:
+            raise RecordProblems(problems, tuple(unknown))
+        return FieldCodec.construct(self.target, values)
+
     def decode_entries(
         self, data: object, entries: tuple[FieldPlan, ...],
         selections: Mapping[tuple[type, str], object], context: Mapping[str, object],
@@ -4663,6 +4732,10 @@ class _RecordDecoder[T](_SharedValueEncoder[T], _ContextDecoder[T]):
     ) -> T:
         if not isinstance(data, dict):
             raise MalformedRecord("Expected a record object; fix: supply a JSON object.")
+        plan = self.plan
+        if not selections and not field_types:
+            if plan.required_wire_keys <= data.keys() <= plan.accepted_keys:
+                return self._decode_fast(data, entries, context)
         problems = self.missing_fields(data)
         unknown = list(self.unknown_fields(data))
         target = self.target

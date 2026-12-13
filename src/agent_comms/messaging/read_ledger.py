@@ -161,11 +161,11 @@ class ReadLedger(MarksTranscriptRead, SingleFileStore, Sealed, ThreadOwnedState,
         """Find the first unread scoped seq; never decode the intervening history."""
         through = max((*sequences, *previous.exceptions, previous.high_water))
         predicate, parameters = scope.condition
-        missing = source.scoped_page(
+        missing = source.scoped_sequences(
             f"({predicate}) AND seq NOT IN (SELECT value FROM json_each(?))",
             (*parameters, json.dumps((*sequences, *previous.exceptions))),
             lower=previous.high_water, upper=through + 1, limit=1)
-        return missing[0].seq - 1 if missing else through
+        return missing[0] - 1 if missing else through
 
     def mark_displayed(self, viewer: str, displayed: DisplayBasis) -> None:
         if not displayed.bus_identity.matches(ObservedPath.at(Bus.path_in(self.path.parent))):

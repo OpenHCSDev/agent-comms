@@ -58,6 +58,7 @@ if TYPE_CHECKING:
     from agent_comms.messaging.history_views import HistoryViews
     from agent_comms.messaging.message_bus import MessageBus
     from agent_comms.messaging.message_page import MessagePage, PageBounds
+    from agent_comms.messaging.messages import Message, MessageKind
     from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger
     from agent_comms.messaging.read_selection import CapturedSelection
     from agent_comms.presentation import BusPresentation
@@ -1050,6 +1051,22 @@ class MessageDisplayScope(DeclaredFamily, ProjectionSource, affix="DisplayScope"
         predicate, parameters = self.condition
         return source.scoped_page(predicate, parameters, lower=lower, upper=upper,
                                   descending=descending, limit=limit, kinds=kinds)
+
+    def window_records(
+        self, source: BusReader, *, lower: int = 0, upper: int | None = None,
+        descending: bool = False, limit: int = 100, kinds: tuple[type[MessageKind], ...] = (),
+    ) -> tuple[tuple[Message, ...], bool]:
+        predicate, parameters = self.condition
+        return source.scoped_window(predicate, parameters, lower=lower, upper=upper,
+                                    descending=descending, limit=limit, kinds=kinds)
+
+    def has_records(
+        self, source: BusReader, *, lower: int = 0, upper: int | None = None,
+        descending: bool = False, kinds: tuple[type[MessageKind], ...] = (),
+    ) -> bool:
+        predicate, parameters = self.condition
+        return bool(source.scoped_sequences(predicate, parameters, lower=lower, upper=upper,
+                                            descending=descending, limit=1, kinds=kinds))
 
     def history(self, source: BusReader, *, limit: int) -> tuple[ScopedMessage, ...]:
         """A bounded recent selection closed over its answers, without crossing this scope.
