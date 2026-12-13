@@ -7,12 +7,13 @@ not import orders.py, pull_requests.py, or head_review.py at startup.
 from __future__ import annotations
 
 import time
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 from typing import Annotated, Self
 
+from agent_comms.errors import RelationViolationError
 from agent_comms.nominal import field_codec
-from agent_comms.nominal.field_codec import GoalId
+from agent_comms.nominal.field_codec import GoalId, WireTransient
 from agent_comms.planning.attempt_resolution import OrderDecision
 from agent_comms.planning.goal_actions import (
     GoalAction,
@@ -34,7 +35,7 @@ from agent_comms.planning.owner_requests import OwnerRequestId
 from agent_comms.planning.problem_findings import ExpectedProblem
 from agent_comms.projects.change_report import CitationProject, FileLine, NoSourceReference
 from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.registry.registry_document import TeamProject
+from agent_comms.registry.registry_document import RegistrySnapshot, TeamProject
 from agent_comms.registry.thread_identity import CoreWatcherIncarnation, ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.recorded_time import EventTime
@@ -76,6 +77,41 @@ class ProblemOrder:
     order: PendingProblemOrder
 
 
+class OrderRecipientReadiness(ABC):
+    """Whether a target thread may receive a new problem order."""
+
+    @abstractmethod
+    def require_ready(self, snapshot: RegistrySnapshot, thread: Thread) -> None: ...
+
+
+@dataclass(frozen=True)
+class ActiveOrderRecipient(OrderRecipientReadiness):
+    """An existing teammate must be live/active before receiving new work."""
+
+    def require_ready(self, snapshot: RegistrySnapshot, thread: Thread) -> None:
+        snapshot.status(thread.name).require_active(
+            f"@{thread.name} is stopped or unavailable. Choose a live teammate before "
+            "assigning new work; the existing holder and order history remain recorded."
+        )
+
+
+@dataclass(frozen=True)
+class FreshChildOrderRecipient(OrderRecipientReadiness):
+    """A freshly declared child receiving its initial order immediately before owner startup."""
+
+    expected: ThreadIncarnation
+
+    def require_ready(self, snapshot: RegistrySnapshot, thread: Thread) -> None:
+        if thread.incarnation != self.expected:
+            raise RelationViolationError(
+                f"@{thread.name} incarnation changed before initial order publication."
+            )
+        if thread.goal:
+            raise RelationViolationError(
+                f"@{thread.name} already holds a goal and cannot accept fresh-child publication."
+            )
+
+
 @dataclass(frozen=True, kw_only=True)
 class ProblemOrderGoalAction(
     ProblemOrder,
@@ -87,6 +123,7 @@ class ProblemOrderGoalAction(
     review_at: EventTime
     assigner: ThreadIncarnation
     """Who sent the order: the teammate, or a fork working inside its turn."""
+    recipient: Annotated[OrderRecipientReadiness, WireTransient()] = ActiveOrderRecipient()
 
     def bound_to(self, actor: ThreadIncarnation) -> ProblemOrderGoalAction:
         return replace(self, assigner=actor)
@@ -137,12 +174,22 @@ class ProblemOrderGoalAction(
                            text, goal.id, revision, ctx.thread,
                            ctx.goals.registry.snapshot()))
 
-    def require_ready(self, ctx: GoalActionContext) -> None:
-        """Recheck local request facts before reserving work or a child; the Todo write that
-        reserves the work decides holder and goal consent."""
-        self.require_sendable(ctx.goals.registry.snapshot().team_project)
+    def require_order_ready(
+        self, ctx: GoalActionContext, snapshot: RegistrySnapshot | None = None
+    ) -> RegistrySnapshot:
+        """Recheck order/request facts before reserving work or declaring a fresh child."""
+        current = ctx.goals.registry.snapshot() if snapshot is None else snapshot
+        self.require_sendable(current.team_project)
         ctx.goals.todos.owner_request(self.request).require_open(self.authority(ctx))
         self.review_at.require_recorded("A review time")
+        return current
+
+    def require_ready(self, ctx: GoalActionContext) -> None:
+        """Recheck local recipient and request facts before reserving work; the Todo write that
+        reserves the work decides holder and goal consent."""
+        snapshot = ctx.goals.registry.snapshot()
+        self.recipient.require_ready(snapshot, ctx.thread)
+        self.require_order_ready(ctx, snapshot)
 
     def require_sendable(self, project: TeamProject) -> None:
         """A new order's wording and source references hold at its declared revision."""

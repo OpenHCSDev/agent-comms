@@ -468,7 +468,7 @@ class EngagedAssignment(SelectedResponseNotification, BoundAssignment):
             source.exact_reply_target,
         ):
             raise IdentityConflict("full wake frame requires the current response obligation")
-        return self.mode.full_expectation(), "you owe a response: " + FieldCodec.compact(
+        return self.mode.full_expectation(), "source for this turn: " + FieldCodec.compact(
             {
                 "target": obligation.exact_target,
                 "source_seq": source.seq,

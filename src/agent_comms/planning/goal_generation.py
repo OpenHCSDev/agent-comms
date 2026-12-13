@@ -35,6 +35,9 @@ class GenerationState(DeclaredFamily, LifecycleState, affix="Generation"):
     def has_ready_grant(self, matching: bool) -> bool:
         return False
 
+    def after_settlement_number(self, number: int) -> int:
+        return number
+
     def resume_status(self, active_turn: bool) -> None:
         if not self.allows_resume(active_turn):
             raise GoalRefused("The goal attempt is unresolved; inspect it before Retry.")
@@ -135,6 +138,9 @@ class ReadyGeneration(GenerationState):
 
 @dataclass(frozen=True)
 class ReservedGeneration(GenerationState):
+    def after_settlement_number(self, number: int) -> int:
+        return number + 1
+
     def authorize_retry(
         self, store: GoalGenerationChanges, generation: GoalGenerationRead, decision: WorkDecision,
     ) -> None:

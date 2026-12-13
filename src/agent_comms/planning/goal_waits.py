@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from sqlite3 import Connection
 from typing import Annotated, ClassVar
+
+from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.bus_publication import Delivered
@@ -33,7 +35,100 @@ from agent_comms.storage.typed_table import (
 )
 
 
-class GoalWait(ABC):
+class WaitAvailability:
+    """The dependency wait state owns its input admission and lost producers."""
+
+    def allows_routed_input(self) -> bool:
+        return False
+
+    def allows_goal_continuation(self, generation: int) -> bool:
+        return False
+
+    def lost_producers(self) -> tuple[GoalWaitTarget, ...]:
+        return ()
+
+    def notice(self) -> str:
+        return ""
+
+
+class WaitReadiness(WaitAvailability, DeclaredFamily, affix="WaitReadiness"):
+    """Whether the original dependency record still holds the waiter asleep."""
+
+    def after_silence(self, generation: int) -> WaitReadiness:
+        return CoordinationRequiredWaitReadiness(wake_generation=generation)
+
+    def execution[Execution](self, source: GoalWaitProjection[Execution]) -> Execution:
+        return source.standby_execution()
+
+    def reply_sequence(self) -> int:
+        return 0
+
+    def recover(self, name: str, recovery) -> bool:
+        return (recovery.recover_replied_goal_wait(name)
+                or recovery.recover_unavailable_goal_wait(name)
+                or recovery.recover_closed_goal_wait(name))
+
+
+@dataclass(frozen=True)
+class AwaitingProducerWaitReadiness(WaitReadiness):
+    """Every declared result still has its original producer."""
+
+
+@dataclass(frozen=True)
+class AwakeWaitReadiness(WaitReadiness, declared_name=None):
+    """A wake returns control without claiming that any result was supplied."""
+
+    wake_generation: int = field(kw_only=True)
+    through_seq: int = 0
+    unavailable: tuple[GoalWaitTarget, ...] = ()
+
+    def allows_routed_input(self) -> bool:
+        return True
+
+    def allows_goal_continuation(self, generation: int) -> bool:
+        return generation == self.wake_generation
+
+    def after_silence(self, generation: int) -> WaitReadiness:
+        """An already-returned wait cannot turn another quiet finish into a fresh grant."""
+        return self
+
+    def execution[Execution](self, source: GoalWaitProjection[Execution]) -> Execution:
+        if self.allows_goal_continuation(source.wait_generation()):
+            return source.generation_execution()
+        return source.standby_execution()
+
+    def reply_sequence(self) -> int:
+        return self.through_seq
+
+    def lost_producers(self) -> tuple[GoalWaitTarget, ...]:
+        return self.unavailable
+
+    def recover(self, name: str, recovery) -> bool:
+        return (recovery.recover_replied_goal_wait(name)
+                or recovery.recover_unavailable_goal_wait(name))
+
+
+@dataclass(frozen=True)
+class ReplyReceivedWaitReadiness(AwakeWaitReadiness):
+    """A message arrived; the waiter still decides which results it supplies."""
+
+
+@dataclass(frozen=True)
+class CoordinationRequiredWaitReadiness(AwakeWaitReadiness):
+    """Return control once after silence while retaining the original dependencies."""
+
+
+@dataclass(frozen=True)
+class ProducerUnavailableWaitReadiness(AwakeWaitReadiness):
+    """The waiter must arrange a producer; none of these results was supplied."""
+
+    def notice(self) -> str:
+        stopped = " ".join(f"@{target.incarnation.name} is stopped."
+                           for target in self.unavailable)
+        return f"{stopped} Who can get you that result?"
+
+
+class GoalWait(WaitAvailability, ABC):
     """A resolved dependency state; only RecordedGoalWait is persisted."""
 
     @property
@@ -65,21 +160,34 @@ class GoalWait(ABC):
     def clear(self, waits: GoalWaits) -> bool:
         return False
 
+    def publish_over(self, prior: GoalWait, waits: GoalWaits) -> bool:
+        return prior.clear(waits)
+
+    def after_silence(self, generation: int) -> GoalWait:
+        raise ValueError("Only a recorded dependency wait can return control after silence.")
+
+    def interrupted_by(self, unavailable: tuple[GoalWaitTarget, ...],
+                       generation: int) -> GoalWait:
+        raise ValueError("Only a recorded dependency wait can lose its producer.")
+
+    def after_reply(self, original: Delivered, agents: AgentActivity,
+                    snapshot: RegistrySnapshot, generation: int) -> GoalWait:
+        raise ValueError("Only a recorded dependency wait can receive a reply.")
+
     def current_for(self, goal: Goal, owner: RecordedThreadIncarnation) -> bool:
         return False
 
+    def replies(self, bus: BusReader, owner: RecordedThreadIncarnation) -> tuple[Delivered, ...]:
+        return ()
+
     def has_reply(self, bus: BusReader, owner: RecordedThreadIncarnation) -> bool:
-        return False
+        return bool(self.replies(bus, owner))
 
     @abstractmethod
     def execution[Execution](self, source: GoalWaitProjection[Execution]) -> Execution: ...
 
-    def recover_if_blocked(self, name: str, recovery) -> tuple[str, ...]:
-        """Release a blocked wait if this wait state prevents routed input."""
-        return ()
-
-    def allows_routed_input(self) -> bool:
-        """Whether routed input may start a turn under this wait: a recorded wait holds it."""
+    def recover_if_blocked(self, name: str, recovery) -> bool:
+        """Report whether recovery released this wait's scheduling hold."""
         return False
 
 
@@ -104,6 +212,9 @@ class NoGoalWait(GoalWait):
     def allows_routed_input(self) -> bool:
         return True
 
+    def allows_goal_continuation(self, generation: int) -> bool:
+        return True
+
 
 @dataclass(frozen=True, slots=True)
 class RecordedGoalWait(GoalWait):
@@ -118,6 +229,7 @@ class RecordedGoalWait(GoalWait):
     # Runtime declarations outside a turn explicitly carry no reporting turn.
     report_turn_id: TurnId | None
     report_turn_generation: int | None
+    readiness: WaitReadiness = field(default_factory=AwaitingProducerWaitReadiness)
 
     def __post_init__(self) -> None:
         if (
@@ -162,7 +274,44 @@ class RecordedGoalWait(GoalWait):
         return waits.consume(self.goal_id, self.wait_id)
 
     def execution[Execution](self, source: GoalWaitProjection[Execution]) -> Execution:
-        return source.standby_execution()
+        return self.readiness.execution(source)
+
+    def allows_routed_input(self) -> bool:
+        return self.readiness.allows_routed_input()
+
+    def allows_goal_continuation(self, generation: int) -> bool:
+        return self.readiness.allows_goal_continuation(generation)
+
+    def publish_over(self, prior: GoalWait, waits: GoalWaits) -> bool:
+        waits.record(self)
+        return True
+
+    def after_silence(self, generation: int) -> RecordedGoalWait:
+        return replace(self, readiness=self.readiness.after_silence(generation))
+
+    def interrupted_by(self, unavailable: tuple[GoalWaitTarget, ...],
+                       generation: int) -> RecordedGoalWait:
+        return replace(self, readiness=ProducerUnavailableWaitReadiness(
+            wake_generation=generation,
+            through_seq=self.readiness.reply_sequence(), unavailable=unavailable,
+        ))
+
+    def lost_producers(self) -> tuple[GoalWaitTarget, ...]:
+        return self.readiness.lost_producers()
+
+    def notice(self) -> str:
+        return self.readiness.notice()
+
+    def after_reply(self, original: Delivered, agents: AgentActivity,
+                    snapshot: RegistrySnapshot, generation: int) -> RecordedGoalWait:
+        unavailable = tuple(target for target in self.targets
+                            if not agents.answers_later(target.incarnation, snapshot))
+        readiness = (ProducerUnavailableWaitReadiness if unavailable
+                     else ReplyReceivedWaitReadiness)(
+            wake_generation=generation,
+            through_seq=original.message.seq, unavailable=unavailable,
+        )
+        return replace(self, readiness=readiness)
 
     def current_for(self, goal: GoalDeclaration, owner: RecordedThreadIncarnation) -> bool:
         """A retained wait can survive edits, but not replacement of its owner.
@@ -180,7 +329,7 @@ class RecordedGoalWait(GoalWait):
         if not self.owner_matches(owner):
             return False
         return (
-            original.message.seq > self.after_seq
+            original.message.seq > self.reply_after_seq
             and original.direct_for(owner.lookup)
             and any(target.sent(original.sender_lookup) for target in self.targets)
         )
@@ -192,19 +341,22 @@ class RecordedGoalWait(GoalWait):
             return self.after_seq
         return super().review_after_seq(goal, owner, targets)
 
-    def has_reply(self, bus: BusReader, owner: RecordedThreadIncarnation) -> bool:
+    @property
+    def reply_after_seq(self) -> int:
+        return max(self.after_seq, self.readiness.reply_sequence())
+
+    def replies(self, bus: BusReader, owner: RecordedThreadIncarnation) -> tuple[Delivered, ...]:
         if not self.owner_matches(owner):
-            return False
-        return any(
-            self.matches(original, owner)
-            for original in bus.direct_replies(
-                owner.lookup, after=self.after_seq, limit=1, descending=False,
+            return ()
+        return tuple(
+            original for original in bus.direct_replies(
+                owner.lookup, after=self.reply_after_seq, limit=1, descending=False,
                 sender_lookups=tuple(target.incarnation.lookup for target in self.targets),
-            )
+            ) if self.matches(original, owner)
         )
 
-    def recover_if_blocked(self, name: str, recovery) -> tuple[str, ...]:
-        return recovery.recover_replied_goal_wait(name) or recovery.recover_closed_goal_wait(name)
+    def recover_if_blocked(self, name: str, recovery) -> bool:
+        return self.readiness.recover(name, recovery)
 
 
 @dataclass(frozen=True, kw_only=True)

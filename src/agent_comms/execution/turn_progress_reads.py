@@ -39,8 +39,6 @@ class ProgressTurn(ABC):
 class ProgressGoalAccount(ABC):
     __slots__ = ()
 
-    has_productive_tool: bool
-
     @abstractmethod
     def provider_usage(self, event: ProviderUsage) -> None: ...
 

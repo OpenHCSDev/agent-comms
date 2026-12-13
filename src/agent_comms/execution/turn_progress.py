@@ -284,18 +284,6 @@ class TurnProgress(AgentEventConsumer[Comms]):
                 ok=False,
                 text=("An identified follow-up input was not started; inspect local diagnostics."),
             )
-        if event.ok and not (event.text.strip() or self.goals.has_productive_tool):
-            # The declared fact decides, not the output's absence: a turn answering
-            # delivered inputs owes the model's reply, so silence is the backend
-            # broken. An autonomous scheduled turn (a goal-continue wake) owes no
-            # reply — it had no ingress, and its empty completion is the agent
-            # declaring nothing was due.
-            if self.original.origins or self.turn.resumed_routing.outgoing:
-                event = replace(
-                    event,
-                    ok=False,
-                    text="Backend reported success without assistant output or tool activity.",
-                )
         event = self.turn.terminal.reported(event)
         event = event.resolve(
             self.terminal_error, partial(self.original.failed_outcome, document=document),

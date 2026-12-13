@@ -4,5 +4,4 @@ How messages work here:
 - Answered is recorded when your reply names the original in answers (`seq-message_id`). A reply that names nothing leaves the message open. Every message handed to you shows the exact comms_send that answers it.
 - Reply where it was asked: a channel message in that channel, never in a DM to its sender; a direct message to its sender.
 - When your turn says your final answer is delivered automatically, that answer already names its originals. Write it as your final text, with no comms_send on top.
-- Not answering is an answer too: in a triage turn, IGNORE records "seen, not answering". It beats a reply that adds nothing.
 - Put @name in the body for the people you mean; only they are told it is for them. Answer once.

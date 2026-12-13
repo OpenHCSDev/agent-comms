@@ -185,7 +185,7 @@ class WakePolicy(LifecycleCapability, CoordinatorVocabulary, SourceProofRequirem
         raise CoordinationError("wake policy does not permit triage")
 
     def full_expectation(self):
-        return "this is yours; answer the original committed message"
+        return "read the original committed message; answer its questions and requested work; passing information can stay quiet"
 
     def recipient_decision(self, recipient: ThreadLookup, audience: MessageAudience):
         return WakeDecision(recipient, audience, self)

@@ -14,7 +14,6 @@ from agent_comms.nominal.field_codec import GoalId, GoalWaitId
 from agent_comms.nominal.lifecycle_capability import Settled
 from agent_comms.planning.attempt_resolution import ComplianceDecision, RetryDecision
 from agent_comms.planning.goal_action_store import GoalActionStore, PreparedStandbyReview
-from agent_comms.planning.goal_store_access import GoalStoreAccess
 from agent_comms.planning.goal_wait_recovery import (
     GoalInputReview,
     GoalWaitRecovery,
@@ -84,15 +83,14 @@ class RecordedGoalInputReview(GoalInputReview, PreparedStandbyReview):
                 "This does not mark them STARTED or replay them."
             )
         snapshot = self.goals.registry.snapshot()
-        if not any(
-            self.goals.agents.answers_later(target.incarnation, snapshot)
-            for target in wait_targets
-        ):
-            names = ", ".join(f"@{target.incarnation.name}" for target in wait_targets)
-            raise ValueError(
-                f"No thread this wait names will answer ({names}): none has a live bridge or "
-                "process. Inspect its registered process before declaring standby."
-            )
+        unavailable = tuple(
+            target for target in wait_targets
+            if not self.goals.agents.answers_later(target.incarnation, snapshot)
+        )
+        if unavailable:
+            stopped = " ".join(f"@{target.incarnation.name} is stopped."
+                               for target in unavailable)
+            raise ValueError(f"{stopped} Who can get you that result?")
         closed = GoalWaits.closed_wait_group(
             thread.name,
             wait_targets,
@@ -137,7 +135,7 @@ class RecordedGoalInputReview(GoalInputReview, PreparedStandbyReview):
         )
 
 
-class GoalRecords(GoalStoreAccess, GoalWaitRecovery, GoalActionStore):
+class GoalRecords(GoalWaitRecovery, GoalActionStore):
     def __init__(self, root: Path, registry: Registration, bus: PublishedBus, agents: AgentActivity):
         super().__init__(root, agents)
         self.registry = registry
