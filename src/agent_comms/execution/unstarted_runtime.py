@@ -23,8 +23,8 @@ class ExternalTranscriptLocation(RuntimeLocation):
         return ()
 
     def history_locations(self, thread, registry, visited):
-        yield from thread.inherited_history(registry, visited)
         yield self, thread.parent.own_history
+        yield from thread.inherited_history(registry, visited)
 
     def view_from_fork(self, view, fork_birth):
         """history_source reads the asking thread's own records, whichever thread this location
@@ -58,6 +58,10 @@ class ExternalTranscriptLocation(RuntimeLocation):
 
 class UnwrittenRuntimeLocation(ExternalTranscriptLocation, declared_name=None):
     """A runtime location with no recorded transcript write timestamp."""
+
+    def history_locations(self, thread, registry, visited):
+        yield from thread.inherited_history(registry, visited)
+        yield self, thread.parent.own_history
 
     def is_resumable(self) -> bool:
         return False
