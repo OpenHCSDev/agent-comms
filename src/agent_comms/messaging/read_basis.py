@@ -30,6 +30,7 @@ from agent_comms.messaging.channels import AnyChannel
 from agent_comms.messaging.mentions import ThreadMention
 from agent_comms.messaging.message_reads import ScopedMessage
 from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.messaging.messages import Message, MessageKind
 from agent_comms.messaging.notification_evidence import AllOutcomes, DisplayOutcomes, OutcomeViewer
 from agent_comms.messaging.projection_source import ProjectionSource
 from agent_comms.messaging.recorded_bus import RecordedBus, RecordedBusIdentity
@@ -58,7 +59,6 @@ if TYPE_CHECKING:
     from agent_comms.messaging.history_views import HistoryViews
     from agent_comms.messaging.message_bus import MessageBus
     from agent_comms.messaging.message_page import MessagePage, PageBounds
-    from agent_comms.messaging.messages import Message, MessageKind
     from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger
     from agent_comms.messaging.read_selection import CapturedSelection
     from agent_comms.presentation import BusPresentation
