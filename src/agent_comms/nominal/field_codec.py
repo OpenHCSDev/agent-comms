@@ -3634,7 +3634,7 @@ class FieldCodec(MroDispatch, Sealed):
         # Cache immutable declarations only. Each consumer still invokes the
         # original property on the current record; projected values are never cached.
         return types.MappingProxyType({
-            name: member for name, member in Projected.of(declaration) if member.view == view
+            name: member for name, member in Projected.of(declaration) if issubclass(view, member.view)
         })
 
 
