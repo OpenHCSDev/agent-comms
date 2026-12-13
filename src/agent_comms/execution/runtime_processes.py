@@ -47,6 +47,12 @@ class RuntimeReference(DeclaredFamily, affix="Reference"):
     def as_unattributed_process(self, pid: int) -> tuple[RuntimeProcessOutcome, ...]:
         return (UnattributedRuntimeProcess(pid, self),)
 
+    def attributed(
+        self, identity: ProcessIdentity, runtimes: Path, proc: Path,
+    ) -> tuple[RuntimeReference, ...]:
+        """Resolve a moving pointer through kernel-observed process mappings when readable."""
+        return (self,)
+
     def hidden(self, identity: ProcessIdentity,
                error: Exception) -> tuple[RuntimeProcessOutcome, ...]:
         """What a process described by this reference contributes when its environment
@@ -113,8 +119,9 @@ class PointerReference(HoldsNoPaths, RuntimeReference):
     """A path through the installation's moving pointer, which names no build.
 
     `current` named whichever runtime was published when the process reached for it, and
-    once it has moved nothing in the path says which that was. The process holds a build
-    and will not say which, so none of them can be decided about.
+    once it has moved nothing in the path says which that was. On procfs hosts, the kernel's
+    resolved `exe`, `cwd`, `maps` and open `fd` links expose every concrete build the process
+    actually holds; any future lookup through `current` resolves to the published build.
     """
 
     path: Path
@@ -124,6 +131,62 @@ class PointerReference(HoldsNoPaths, RuntimeReference):
 
     def describes(self) -> str:
         return f"{self.path}, which names the installation's pointer rather than a build"
+
+    def attributed(
+        self, identity: ProcessIdentity, runtimes: Path, proc: Path,
+    ) -> tuple[RuntimeReference, ...]:
+        proc_dir = proc / str(identity.pid)
+        try:
+            observed = _kernel_observed_paths(proc_dir)
+        except FileNotFoundError:
+            try:
+                identity.require_alive()
+            except (ProcessLookupError, IdentityMismatchError):
+                return ()
+            return (self,)
+        identity.require_alive()
+        roots = {
+            runtimes / candidate.relative_to(runtimes).parts[0]
+            for candidate in observed
+            if candidate.is_relative_to(runtimes) and candidate.relative_to(runtimes).parts
+        }
+        if not roots:
+            pointer = LaunchRuntime.pointer_in(runtimes.parent).resolve()
+            if pointer.is_relative_to(runtimes) and pointer.relative_to(runtimes).parts:
+                roots.add(runtimes / pointer.relative_to(runtimes).parts[0])
+        if not roots:
+            return (self,)
+        return tuple(
+            BuildReference(LaunchRuntime.at_prefix(root).interpreter)
+            for root in sorted(roots)
+        )
+
+
+def _strip_deleted_suffix(raw: str) -> str:
+    return raw.removesuffix(" (deleted)")
+
+
+def _kernel_observed_paths(proc_dir: Path) -> tuple[Path, ...]:
+    """Read kernel-resolved exe, cwd, maps and open fd paths for one procfs PID."""
+    paths: list[Path] = []
+    for link_name in ("exe", "cwd"):
+        target = _strip_deleted_suffix(os.readlink(proc_dir / link_name))
+        if target.startswith("/"):
+            paths.append(Path(target))
+    for line in (proc_dir / "maps").read_text(encoding="utf-8", errors="surrogateescape").splitlines():
+        parts = line.split(None, 5)
+        if len(parts) == 6:
+            mapped = _strip_deleted_suffix(parts[5].strip())
+            if mapped.startswith("/"):
+                paths.append(Path(mapped))
+    for fd_entry in (proc_dir / "fd").iterdir():
+        try:
+            target = _strip_deleted_suffix(os.readlink(fd_entry))
+        except FileNotFoundError:
+            continue
+        if target.startswith("/"):
+            paths.append(Path(target))
+    return tuple(paths)
 
 
 @dataclass(frozen=True)
@@ -323,7 +386,7 @@ class RuntimeProcesses:
 
     @classmethod
     def imports(cls, platform: ProcessPlatform, identity: ProcessIdentity, directory: Path,
-                command: RuntimeReference) -> tuple[RuntimeProcessOutcome, ...]:
+                command: RuntimeReference, proc: Path = Path("/proc")) -> tuple[RuntimeProcessOutcome, ...]:
         """What this process can import from inside the installation.
 
         Read from its environment rather than guessed: `PYTHONPATH` entries and a
@@ -342,8 +405,18 @@ class RuntimeProcesses:
         named = (*environment.get("PYTHONPATH", "").split(os.pathsep),
                  environment.get("VIRTUAL_ENV", ""))
         references = (RuntimeReference.to(Path(value), directory) for value in named if value)
-        return tuple(process for reference in references
-                     for process in reference.as_importing_process(identity.pid))
+        results: list[RuntimeProcessOutcome] = []
+        for reference in references:
+            try:
+                attributed = reference.attributed(identity, directory, proc)
+            except ProcessLookupError:
+                return ()
+            except (OSError, IdentityMismatchError) as error:
+                results.append(UnreadableRuntimeProcess(identity.pid, str(error)))
+                continue
+            for resolved in attributed:
+                results.extend(resolved.as_importing_process(identity.pid))
+        return tuple(results)
 
     @classmethod
     def observe(cls, target: LaunchRuntime, proc: Path = Path("/proc")) -> RuntimeProcesses:
@@ -369,35 +442,45 @@ class RuntimeProcesses:
             except (OSError, IdentityMismatchError) as error:
                 outcomes.append(UnreadableRuntimeProcess(pid, str(error)))
                 continue
-            # A reference holds a path only when it names one build; the others are the
-            # pointer, which names a build it will not say, and somewhere else entirely.
+            # A reference holds a path only when it names one build; a moving pointer is
+            # resolved through kernel-observed procfs paths when readable.
             interpreter = Path(invoked)
             command = RuntimeReference.to(interpreter, directory)
             # Independent of the command: a process importing from a build holds it even
             # when it was launched by a system interpreter from somewhere else entirely.
-            outcomes.extend(cls.imports(platform, identity, directory, command))
-            if not command.held():
-                outcomes.extend(command.as_unattributed_process(pid))
-                continue
-            runtime = LaunchRuntime.from_interpreter(interpreter)
+            outcomes.extend(cls.imports(platform, identity, directory, command, proc))
             try:
-                if scope.skips(runtime, identity, observer):
-                    continue
-                parent = platform.parent_identity(pid)
-                application = RuntimeApplication(parent, platform.process_name(parent.pid))
-                parent.require_alive()
-                identity.require_alive()
+                attributed = command.attributed(identity, directory, proc)
+            except ProcessLookupError:
+                continue
             except (OSError, IdentityMismatchError) as error:
                 outcomes.append(UnreadableRuntimeProcess(pid, str(error)))
                 continue
-            outcomes.append(
-                UnretiredRuntimeProcess(
-                    RuntimeProcess(
-                        pid=identity.pid,
-                        start_time=identity.start_time,
-                        interpreter=runtime.interpreter,
-                        application=application,
+            for resolved in attributed:
+                held = resolved.held()
+                if not held:
+                    outcomes.extend(resolved.as_unattributed_process(pid))
+                    continue
+                for held_path in sorted(held):
+                    runtime = LaunchRuntime.from_interpreter(held_path)
+                    try:
+                        if scope.skips(runtime, identity, observer):
+                            continue
+                        parent = platform.parent_identity(pid)
+                        application = RuntimeApplication(parent, platform.process_name(parent.pid))
+                        parent.require_alive()
+                        identity.require_alive()
+                    except (OSError, IdentityMismatchError) as error:
+                        outcomes.append(UnreadableRuntimeProcess(pid, str(error)))
+                        continue
+                    outcomes.append(
+                        UnretiredRuntimeProcess(
+                            RuntimeProcess(
+                                pid=identity.pid,
+                                start_time=identity.start_time,
+                                interpreter=runtime.interpreter,
+                                application=application,
+                            )
+                        )
                     )
-                )
-            )
         return cls(tuple(outcomes))
