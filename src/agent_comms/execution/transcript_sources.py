@@ -1011,18 +1011,21 @@ class StoreRead(TranscriptSource):
         with closing(ExternalItemRow.stream(
             self.connection, where=where, parameters=parameters, order_by=("seq",),
             descending=descending, thread=self.transcript.lookup)) as rows:
-            for row in rows:
-                yield row.record(self.connection)
+            yield from ExternalItemRow.records_in(self.connection, self.transcript.lookup, rows)
 
     def capture_turns(self, bound: TurnBound) -> CapturedTurns:
         with closing(ExternalItemRow.recent_turn_ids(self.connection, self.transcript.lookup)) as ids:
             turns = bound.take(
                 TurnDigest(turn_id, tuple(
                     event
-                    for row in ExternalItemRow.select(
-                        self.connection, thread=self.transcript.lookup, turn_id=turn_id,
-                        order_by=("seq",))
-                    for event in row.events_in(self.connection)))
+                    for record in ExternalItemRow.records_in(
+                        self.connection,
+                        self.transcript.lookup,
+                        ExternalItemRow.select(
+                            self.connection, thread=self.transcript.lookup, turn_id=turn_id,
+                            order_by=("seq",)),
+                    )
+                    for event in record.events))
                 for turn_id in ids)
         return CapturedTurns(self.cut(), turns)
 
@@ -1231,7 +1234,7 @@ class ExternalTranscript(TranscriptSource, ExternalTranscriptFile, DurableStore)
             yield StoreRead(self, connection)
 
     def _cut(self, connection) -> ExternalCut:
-        return ExternalItemRow.select(connection, row_type=ExternalCut, thread=self.lookup)[0]
+        return ExternalItemRow.cut(connection, self.lookup)
 
 
 @dataclass(frozen=True)
