@@ -11,7 +11,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 from types import MappingProxyType
-from typing import Annotated, Self
+from typing import Annotated, Self, overload
 
 from metaclass_registry.declared_family import DeclaredFamily
 
@@ -219,6 +219,9 @@ class ReferenceContext(ABC):
     def find(self, text):
         return ()
 
+    def match_whole(self, text: str) -> DisplayReference | None:
+        return None
+
     def contains(self, reference):
         return False
 
@@ -340,52 +343,98 @@ class DisplayReferences(RootedReferences):
         return {}
 
     @cached_property
-    def _name_index(self) -> tuple[int, dict[str, tuple[str, ...]], re.Pattern[str]]:
-        """Prefix buckets (longest name first) and a start matcher restricted to declared initials."""
+    def _name_index(
+        self,
+    ) -> tuple[int, dict[str, tuple[str, ...]], dict[str, tuple[str, ...]], re.Pattern[str]]:
+        """3-char prefix buckets (plus 1-char buckets for <3-char names), longest first,
+        and a start matcher restricted to declared initials."""
         names = tuple(name for name in self.targets if name and not name[0].isspace())
         if not names:
-            return 1, {}, re.compile(r"(?!)")
-        prefix_len = min(3, min(len(name) for name in names))
-        buckets: dict[str, list[str]] = {}
+            return 1, {}, {}, re.compile(r"(?!)")
+        min_len = min(len(name) for name in names)
+        long_buckets: dict[str, list[str]] = {}
+        short_buckets: dict[str, list[str]] = {}
         initials: set[str] = set()
         for name in names:
-            buckets.setdefault(name[:prefix_len], []).append(name)
+            if len(name) >= 3:
+                long_buckets.setdefault(name[:3], []).append(name)
+            else:
+                short_buckets.setdefault(name[0], []).append(name)
             initials.add(name[0])
-        ordered = {
+        ordered_long = {
             prefix: tuple(sorted(group, key=len, reverse=True))
-            for prefix, group in buckets.items()
+            for prefix, group in long_buckets.items()
+        }
+        ordered_short = {
+            prefix: tuple(sorted(group, key=len, reverse=True))
+            for prefix, group in short_buckets.items()
         }
         escaped = "".join(re.escape(ch) for ch in sorted(initials))
         start_pattern = re.compile(rf"(?<![\w@/\\.#:-])@?(?=[{escaped}])")
-        return prefix_len, ordered, start_pattern
+        return min_len, ordered_long, ordered_short, start_pattern
+
+    @staticmethod
+    def _match_in_buckets(
+        text: str,
+        start: int,
+        long_buckets: dict[str, tuple[str, ...]],
+        short_buckets: dict[str, tuple[str, ...]],
+    ) -> int:
+        candidates = long_buckets.get(text[start:start + 3])
+        if candidates is not None:
+            for name in candidates:
+                if text.startswith(name, start):
+                    end = start + len(name)
+                    if not _NAME_END.match(text, end):
+                        return end
+        if short_buckets:
+            candidates = short_buckets.get(text[start:start + 1])
+            if candidates is not None:
+                for name in candidates:
+                    if text.startswith(name, start):
+                        end = start + len(name)
+                        if not _NAME_END.match(text, end):
+                            return end
+        return start
 
     def name_end(self, text: str, start: int) -> int:
         """Where the longest declared name beginning at start ends; start itself when none does."""
-        prefix_len, buckets, _ = self._name_index
-        candidates = buckets.get(text[start:start + prefix_len])
-        if not candidates:
-            return start
-        for name in candidates:
-            if text.startswith(name, start):
-                end = start + len(name)
-                if not _NAME_END.match(text, end):
-                    return end
-        return start
+        _min_len, long_buckets, short_buckets, _ = self._name_index
+        return self._match_in_buckets(text, start, long_buckets, short_buckets)
+
+    def match_whole(self, text: str) -> DisplayReference | None:
+        """Exact whole-string reference lookup (with optional leading `@`), O(1) without regex."""
+        if not text or not self.targets:
+            return None
+        if text[0] == "@":
+            candidate = text[1:]
+            if candidate and not candidate[0].isspace():
+                found = self.targets.get(candidate)
+                if found is not None:
+                    return found
+        if not text[0].isspace():
+            return self.targets.get(text)
+        return None
 
     def find(self, text: str) -> tuple[DisplayReferenceMatch, ...]:
         """Names are looked up where a declared initial can start: thousands of threads never become a regex."""
         if not self.targets:
             return ()
-        _, _, start_pattern = self._name_index
-        found = []
+        min_len, long_buckets, short_buckets, start_pattern = self._name_index
+        if len(text) < min_len:
+            return ()
+        found: list[DisplayReferenceMatch] = []
         position = 0
-        while candidate := start_pattern.search(text, position):
+        search = start_pattern.search
+        match_buckets = self._match_in_buckets
+        targets = self.targets
+        while candidate := search(text, position):
             start = candidate.end()
-            end = self.name_end(text, start)
+            end = match_buckets(text, start, long_buckets, short_buckets)
             if end == start:
-                position = max(end, candidate.start() + 1)
+                position = candidate.start() + 1
             else:
-                found.append(DisplayReferenceMatch(self.targets[text[start:end]], candidate.start(), end))
+                found.append(DisplayReferenceMatch(targets[text[start:end]], candidate.start(), end))
                 position = end
         return tuple(found)
 
@@ -419,8 +468,29 @@ class CurrentTargets(Mapping[str, DisplayReference]):
     def __iter__(self) -> Iterator[str]:
         return iter(dict.fromkeys((*self.members, *self.channels)))
 
+    @overload
+    def get(self, key: str, /) -> DisplayReference | None: ...
+
+    @overload
+    def get[Default](self, key: str, default: Default, /) -> DisplayReference | Default: ...
+
+    def get(self, key: str, default: object = None, /) -> object:
+        if key in self.channel_set:
+            return ChannelDisplayReference(self.root, key)
+        incarnation = self.members.get(key)
+        if incarnation is not None:
+            return ThreadDisplayReference(self.root, incarnation)
+        return default
+
+    def __bool__(self) -> bool:
+        return bool(self.members or self.channels)
+
+    @cached_property
+    def _length(self) -> int:
+        return len(self.members) + len(self.channel_set - self.members.keys())
+
     def __len__(self) -> int:
-        return len(self.members) + len(set(self.channels) - self.members.keys())
+        return self._length
 
 
 class ThreadNames(ABC):
