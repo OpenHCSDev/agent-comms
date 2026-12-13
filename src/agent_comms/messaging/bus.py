@@ -478,17 +478,14 @@ class BusReader(
         oldest first: one row per conversation is read, never the window."""
         with self.observing() as db:
             rendered = MessageInput.render(predicate)
-            positions = sorted(
-                row.seq for row in AddressedRow.matching(
-                    db,
-                    f'{{seq}} IN (SELECT MAX(seq) FROM '
-                    f'"{Addressed.table.declared_name}" '
-                    f'JOIN "{MessageInput.table.declared_name}" USING(seq) '
-                    f'WHERE ({rendered}) AND seq > ? AND seq <= ? GROUP BY sender, target)',
-                    (*parameters, after, through),
-                )
+            rows = db.execute(
+                f'SELECT MAX(seq) FROM "{Addressed.table.declared_name}" '
+                f'JOIN "{MessageInput.table.declared_name}" USING(seq) '
+                f'WHERE ({rendered}) AND seq > ? AND seq <= ? '
+                f'GROUP BY sender, target ORDER BY MAX(seq) ASC',
+                (*parameters, after, through),
             )
-            return self._at_sequences(db, tuple(positions))
+            return self._at_sequences(db, tuple(FieldCodec.decode(int, row[0]) for row in rows))
 
     def latest_conversations(
         self, predicate: str, parameters: tuple[object, ...], through: int,

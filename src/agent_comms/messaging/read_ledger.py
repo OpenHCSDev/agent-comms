@@ -124,7 +124,7 @@ class ReadLedger(MarksTranscriptRead, SingleFileStore, Sealed, ThreadOwnedState,
                           snapshot: RegistryProvenance) -> ReadDocument:
         owners = tuple(snapshot.threads[snapshot.canonical_name(viewer)].incarnation.recorded_names(snapshot))
         conversations = (AllConversation(), *conversation.recorded_keys(snapshot))
-        return self._read_using(lambda data: FieldCodec.decode_selected(ReadDocument, data,
+        return self.read_shared_or_using(lambda data: FieldCodec.decode_selected(ReadDocument, data,
             {(ReadDocument, "messages"): owners, (ReadCursor, "conversations"): conversations},
             fields=("messages", "bus_identity")))
 

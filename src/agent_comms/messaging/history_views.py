@@ -456,7 +456,7 @@ class HistoryViews(HistoryReadSource, BusViews):
     ) -> tuple[ChannelView, ...]:
         """Channel declarations and current members; clients never infer membership."""
         snapshot = self.registry.snapshot()
-        catalog = self.channels.catalog.read()
+        catalog = self.channels.catalog.read_shared()
         with self.bus.opened_activity() as clocks:
             channels = catalog.views(clocks)
             return ChannelView.roster(
@@ -475,7 +475,7 @@ class HistoryViews(HistoryReadSource, BusViews):
     def channel_view(self, name: str, visibility: RosterVisibility = DEFAULT_ROSTER) -> ChannelView:
         """Read one channel; observe and order only its own members."""
         snapshot = self.registry.snapshot()
-        catalog = self.channels.catalog.read()
+        catalog = self.channels.catalog.read_shared()
         with self.bus.opened_activity() as clocks:
             channel = catalog.require_channel(name, clocks)
             registered = channel.members(snapshot.channel_members)
@@ -495,10 +495,14 @@ class HistoryViews(HistoryReadSource, BusViews):
         return self.thread_views_from(snapshot, visibility)
 
     def thread_views_from(
-        self, snapshot: RegistrySnapshot, visibility: RosterVisibility = DEFAULT_ROSTER,
+        self,
+        snapshot: RegistrySnapshot,
+        visibility: RosterVisibility = DEFAULT_ROSTER,
+        *,
+        names: Iterable[str] | None = None,
     ) -> tuple[ThreadView, ...]:
         """Project the supplied registry, without reading a newer one."""
-        return ThreadView.roster(snapshot, self.agents, self.goals, visibility)
+        return ThreadView.roster(snapshot, self.agents, self.goals, visibility, names=names)
 
     def retired_views(self, threads: Iterable[ThreadIncarnation], channels: Iterable[str]) -> RetiredViews:
         """Which of these thread incarnations and channel views no longer exist.
@@ -507,7 +511,7 @@ class HistoryViews(HistoryReadSource, BusViews):
         incarnation; a channel when it is gone from the catalog or archived.
         """
         snapshot = self.registry.snapshot()
-        catalog = self.channels.catalog.read()
+        catalog = self.channels.catalog.read_shared()
         retired = set()
         with self.bus.opened_activity() as activity:
             for name in channels:

@@ -443,7 +443,7 @@ class ThreadRelationships(RecentRelationshipHistory, MroDispatch):
     def collaborations(self, owner: str) -> tuple[Collaboration, ...]:
         registry = self.views.registry.snapshot()
         thread = self.views.registry.require(owner)
-        edges = self.store.read().resolved(registry).collaborations
+        edges = self.store.read_shared().resolved(registry).collaborations
         return tuple(edge.oriented(thread) for edge in edges if edge.incident(thread))
 
     @staticmethod
@@ -494,7 +494,7 @@ class ThreadRelationships(RecentRelationshipHistory, MroDispatch):
         self, registry: RegistrySnapshot, thread: Thread,
     ) -> tuple[PeerRelation, ...]:
         """Derive peer relevance from the caller's already-owned registry cut."""
-        edges = self.store.read().resolved(registry).collaborations
+        edges = self.store.read_shared().resolved(registry).collaborations
         contacts, _ = self._goal_contacts(registry, thread)
         granted: dict[ThreadIncarnation, list[type[PeerRelevance]]] = {}
         records: dict[ThreadIncarnation, list[RelationRecord]] = {}
@@ -558,7 +558,7 @@ class ThreadRelationships(RecentRelationshipHistory, MroDispatch):
         """Combine manual and bound-goal contacts without reading a bus row."""
         registry = self.views.registry.snapshot()
         thread = self.views.registry.require(owner)
-        edges = self.store.read().resolved(registry).collaborations
+        edges = self.store.read_shared().resolved(registry).collaborations
         explicit = tuple(edge.oriented(thread) for edge in edges if edge.incident(thread))
         contacts, diagnostics = self._goal_contacts(registry, thread)
         visible: dict[ThreadIncarnation, RelationshipEntry] = {}
@@ -705,16 +705,30 @@ class ThreadRelationships(RecentRelationshipHistory, MroDispatch):
     @handles(ChannelTarget)
     def channel_snapshot(self, owner: str) -> CommsRelationshipSnapshot:
         registry = self.views.registry.snapshot()
-        catalog = self.views.channels.catalog.read()
-        people = self.views.thread_views_from(registry, RosterVisibility(archived=True))
+        catalog = self.views.channels.catalog.read_shared()
+        with self.views.bus.bus.reading() as source:
+            channel = catalog.require_channel(owner, source.activity_clocks())
+            scope = channel.history_scope(ChannelDisplayScope)
+            history = RelationshipHistoryWindow.capture(source, self.RECENT_MESSAGES)
+        lookups = {
+            lookup
+            for record in history.records()
+            for message in record.messages()
+            if scope.includes(message)
+            for delivery in record.deliveries()
+            for lookup in delivery.delivery_lookups()
+        }
+        by_lookup = {
+            thread.incarnation.require_recorded().lookup: thread.name
+            for thread in registry.threads.values()
+        }
+        names = tuple(by_lookup[lookup] for lookup in lookups if lookup in by_lookup)
+        people = self.views.thread_views_from(registry, RosterVisibility(archived=True), names=names)
         history_reader = ChannelRelationshipHistory({
             view.thread.incarnation.require_recorded().lookup: view for view in people
         })
-        with self.views.bus.bus.reading() as source:
-            channel = catalog.require_channel(owner, source.activity_clocks())
-            history = RelationshipHistoryWindow.capture(source, self.RECENT_MESSAGES)
-            rows = history_reader.read(history, channel.history_scope(ChannelDisplayScope))
-            limited = history.limited
+        rows = history_reader.read(history, scope)
+        limited = history.limited
         return CommsRelationshipSnapshot(
             channel.name, str(self.views.root.resolve()),
             (InboundRelationshipGroup(rows.inbound), OutboundRelationshipGroup(rows.outbound)),
@@ -728,10 +742,10 @@ class ThreadRelationships(RecentRelationshipHistory, MroDispatch):
         # One coherent identity/metadata basis; wire payload work is bounded.
         registry = self.views.registry.snapshot()
         thread = registry.require(owner)
-        state = self.store.read().resolved(registry)
+        state = self.store.read_shared().resolved(registry)
         edges = state.collaborations
         goal_contacts, goal_diagnostics = self._goal_contacts(registry, thread)
-        delivery = DeliveryScope.capture(thread.name, registry, self.views.channels.catalog.read())
+        delivery = DeliveryScope.capture(thread.name, registry, self.views.channels.catalog.read_shared())
         people = {
             view.thread.name: view
             for view in self.views.thread_views_from(registry, RosterVisibility(archived=True))

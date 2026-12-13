@@ -110,7 +110,7 @@ class Comms(
     def notification_evidence(self) -> CapturedNotificationEvidence:
         reads = self.bus.reads
         return CapturedNotificationEvidence(
-            self.root, reads, reads.read(), self.registry.snapshot())
+            self.root, reads, reads.read_shared(), self.registry.snapshot())
 
     async def watch(
         self, name: str, *, after: InboxStart = TakenInputStart(),

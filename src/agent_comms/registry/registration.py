@@ -114,6 +114,15 @@ class Registration(
             edit.commit()
         return path
 
+    def retire_checkout_selection(self, owner: ThreadIncarnation, path: Path) -> None:
+        """Clear a retired checkout from its owner's recorded selections under the registry lock."""
+        path = path.expanduser().absolute()
+        with self.store.editing() as edit:
+            current = edit.document.require(owner.name)
+            updated = edit.document.unselect_checkout(owner, self.storage_rule, path)
+            if updated != current:
+                edit.commit()
+
     def adopt_checkout(
         self, original: Thread, source: Path, repository: Repo,
         require_target: Callable[[], None],

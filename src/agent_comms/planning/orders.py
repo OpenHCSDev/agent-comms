@@ -200,6 +200,7 @@ from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.slop import DeclarationDerivation, Slop
 from agent_comms.projects.storage_rules import CheckoutAllocation, StorageRule
+from agent_comms.transport.tool_denial import StorageDenied
 from agent_comms.projects.work_branches import (
     BranchComparison,
     BranchDifference,
@@ -7061,8 +7062,8 @@ class ObservedBoundaryRead(AssignedBoundaryRead):
                    generation: GoalId) -> frozenset[Path]:
         try:
             return super().boundaries(rule, owner, todo, generation)
-        except FailedGitCommand:
-            # Git ran and refused the checkout; a timeout or launch failure still fails loud.
+        except (FailedGitCommand, StorageDenied):
+            # Git or storage preflight refused the checkout; a timeout or launch failure still fails loud.
             return frozenset()
 
 

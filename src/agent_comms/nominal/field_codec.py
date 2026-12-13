@@ -1514,6 +1514,14 @@ class ValueDecoder[T](DecoderPlan, JsonSchemaOwner):
     def decode_bound(self, data: object, context: Mapping[str, object]) -> T:
         return self.decode(data)
 
+    def decode_array[C](
+        self, data: list[object], container: Callable[[Iterable[T]], C],
+    ) -> C:
+        return container(self.decode_bound(value, {}) for value in data)
+
+    def encode_array(self, items: Iterable[object], encoding: ValueEncoding) -> list[object]:
+        return [encoding.encode(self, item) for item in items]
+
     @property
     def uses_representation(self) -> bool:
         return False
@@ -3743,6 +3751,21 @@ class _ExactScalarDecoder[T](_ScalarDecoder[T, type[T]], JsonScalar):
             raise TypeError(f"Expected {self.target}, received {type(value).__name__}")
         return value
 
+    def decode_array[C](
+        self, data: list[object], container: Callable[[Iterable[T]], C],
+    ) -> C:
+        target = self.target
+        if all(type(item) is target for item in data):
+            return container(cast(list[T], data))
+        return super().decode_array(data, container)
+
+    def encode_array(self, items: Iterable[object], encoding: ValueEncoding) -> list[object]:
+        target = self.target
+        result = list(items)
+        if all(type(item) is target for item in result):
+            return result
+        return super().encode_array(result, encoding)
+
 
 class _BytesDecoder(_ScalarDecoder[bytes, type[bytes]], JsonString):
     """Binary fields cross JSON as strict RFC 4648 base64, without text decoding."""
@@ -3828,6 +3851,19 @@ class _RealDecoder(_NumberDecoder[float]):
 
     def accepts(self, data: object) -> TypeGuard[float]:
         return self.fits_wire(data) and math.isfinite(data)
+
+    def decode_array[C](
+        self, data: list[object], container: Callable[[Iterable[float]], C],
+    ) -> C:
+        if all(self.accepts(item) for item in data):
+            return container(cast(list[float], data))
+        return ValueDecoder.decode_array(self, data, container)
+
+    def encode_array(self, items: Iterable[object], encoding: ValueEncoding) -> list[object]:
+        result = list(items)
+        if all(self.accepts(item) for item in result):
+            return result
+        return ValueDecoder.encode_array(self, result, encoding)
 
 
 
@@ -4195,10 +4231,13 @@ class _ArrayDecoder[T: Iterable[object]](_SharedValueEncoder[T]):
             plan.compile_comparison(compiled)
 
     def decode(self, data: object) -> T:
-        return self.decode_items(data, lambda plan, value: plan.decode_bound(value, {}))
+        if not self.fits_wire(data):
+            raise _ArrayDecoder.shape_refusal(self, data)
+        construct: Callable[[Iterable[object]], T] = self.container
+        return self.items[0].decode_array(cast(list[object], data), construct)
 
     def encode_items(self, items: Iterable[object], encoding: ValueEncoding) -> list[object]:
-        return [encoding.encode(self.items[0], item) for item in items]
+        return self.items[0].encode_array(items, encoding)
 
     def decode_items(
         self, data: object, read: Callable[[ValueDecoder[object], object], object],
@@ -4263,6 +4302,9 @@ class _FixedTupleDecoder[E](_TupleDecoder[E]):
         if not self.fits_wire(data):
             raise self.shape_refusal(data)
         return tuple(zip(self.items, data, strict=True))
+
+    def decode(self, data: object) -> tuple[E, ...]:
+        return self.decode_items(data, lambda plan, value: plan.decode_bound(value, {}))
 
     def encode_items(self, items: Iterable[object], encoding: ValueEncoding) -> list[object]:
         return [encoding.encode(plan, item) for plan, item in zip(self.items, items, strict=True)]

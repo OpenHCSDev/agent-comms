@@ -437,6 +437,13 @@ def default_bus_root(home: Path | None = None) -> Path:
     return home.expanduser() / ".agent-comms"
 
 
+_RESOLVED_SETTINGS_CACHE: dict[
+    tuple[Path, AgentSettingsScope, str],
+    tuple[AgentSettingsDocument, object, ResolvedAgentSettings],
+] = {}
+_RESOLVED_SETTINGS_CACHE_LIMIT = 512
+
+
 @dataclass(frozen=True, slots=True)
 class AgentSettings:
     """Resolves and persists hierarchical agent settings over ``AgentSettingsStore``."""
@@ -460,8 +467,18 @@ class AgentSettings:
     ) -> ResolvedAgentSettings:
         """Resolve the declared scope graph through ObjectState's native C3 and snapshots."""
         _ensure_base_config_registered()
-        saved = self.store.read() if document is None else document
-        context = self.catalog.read().settings_context(channel)
+        use_cache = document is None
+        saved: AgentSettingsDocument = self.store.read_shared() if document is None else document
+        context = self.catalog.read_shared().settings_context(channel)
+        cache_key = (self.store.path, scope, channel)
+        if use_cache:
+            try:
+                cached_saved, cached_context, cached_resolved = _RESOLVED_SETTINGS_CACHE[cache_key]
+            except KeyError:
+                pass
+            else:
+                if (cached_saved is saved or cached_saved == saved) and cached_context == context:
+                    return cached_resolved
         groups = setting_groups()
 
         def record(objects: tuple[object, ...]) -> AgentSettingsConfig:
@@ -500,7 +517,7 @@ class AgentSettings:
                 })
                 for group in groups
             }
-            return ResolvedAgentSettings(
+            resolved = ResolvedAgentSettings(
                 scope=scope,
                 ancestry=chain,
                 parents=parent_scopes,
@@ -508,6 +525,11 @@ class AgentSettings:
                 resolved_fields=resolved_fields,
                 values=GlobalAgentSettings(**resolved_groups),
             )
+            if use_cache:
+                if len(_RESOLVED_SETTINGS_CACHE) >= _RESOLVED_SETTINGS_CACHE_LIMIT:
+                    _RESOLVED_SETTINGS_CACHE.clear()
+                _RESOLVED_SETTINGS_CACHE[cache_key] = (saved, context, resolved)
+            return resolved
         finally:
             for state in reversed(created):
                 state.close()
