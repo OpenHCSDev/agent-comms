@@ -159,7 +159,7 @@ class RepositoryReads:
         self._histories: dict[Path, CheckoutHistory] = {}
         self._worktree_histories: dict[Path, CheckoutHistory] = {}
         self._common_dirs: dict[Path, Path] = {}
-        self._remote_cuts: dict[Path, dict[str, dict[str, str]]] = {}
+        self._remote_cuts: dict[Path, dict[str, dict[str, tuple[str, ...]]]] = {}
 
     @classmethod
     def retaining(cls, previous: RepositoryReads) -> Self:
@@ -222,7 +222,7 @@ class RepositoryReads:
             self._common_dirs[checkout.path] = common
         return common
 
-    def remote_cuts(self, checkout: Checkout) -> dict[str, dict[str, str]]:
+    def remote_cuts(self, checkout: Checkout) -> dict[str, dict[str, tuple[str, ...]]]:
         """Each remote's published refs: worktrees of one repository share their remotes.
         Resolving the common directory does not capture a history cut, so a following fetch
         (require_commits / unservable_commits) cannot invalidate a cut taken before it."""

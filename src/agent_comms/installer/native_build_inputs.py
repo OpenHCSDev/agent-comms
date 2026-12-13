@@ -349,7 +349,7 @@ class GitLaunch(Executable):
             name: value
             for name, value in source.items()
             if name not in local or name.startswith("GIT_CONFIG_")
-        } | {"LC_ALL": "C"}
+        } | {"LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0"}
 
     @staticmethod
     def opening(
