@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Generator, Iterable, Iterator
 from contextlib import closing
 from dataclasses import dataclass, field
+from itertools import batched
 from sqlite3 import Connection
 from typing import Annotated, ClassVar
 
@@ -283,6 +284,30 @@ class ExternalItemRow(ExternalTranscriptRows, ExternalPageRow, TypedTable):
         return ExternalRecord(self.seq, self.events_in(connection))
 
     @classmethod
+    def records_in(
+        cls, connection: Connection, thread: ThreadLookup, rows: Iterable[ExternalPageRow],
+    ) -> Iterator[ExternalRecord]:
+        """Load each bounded chunk of item events in one indexed query instead of per-row."""
+        for chunk in batched(rows, 32):
+            events_by_seq = ExternalEventRow.by_seq(
+                connection, thread, tuple(row.seq for row in chunk),
+            )
+            for row in chunk:
+                yield ExternalRecord(row.seq, events_by_seq.get(row.seq, ()))
+
+    @classmethod
+    def cut(cls, connection: Connection, thread: ThreadLookup) -> ExternalCut:
+        """Read max and min sequence via two B-tree seeks instead of a full thread scan."""
+        table = f'"{cls.declared_name}"'
+        return ExternalCut.read(
+            connection.execute(
+                f"SELECT coalesce((SELECT max(seq) FROM {table} WHERE thread=?), 0) AS offset, "
+                f"coalesce((SELECT min(seq) - 1 FROM {table} WHERE thread=?), 0) AS start",
+                (thread, thread),
+            )
+        )[0]
+
+    @classmethod
     def recent_turn_ids(
         cls, connection: Connection, thread: ThreadLookup
     ) -> Generator[NativeTurnId]:
@@ -342,6 +367,25 @@ class ExternalEventRow(ExternalTranscriptRows, TypedTable):
             cls(thread, seq, ordinal, event).insert(connection)
 
     @classmethod
+    def by_seq(
+        cls, connection: Connection, thread: ThreadLookup, sequences: tuple[int, ...],
+    ) -> dict[int, tuple[TranscriptEvent, ...]]:
+        """Load events for a batch of item sequences in one primary-key range query."""
+        if not sequences:
+            return {}
+        placeholders = ",".join("?" for _ in sequences)
+        grouped: dict[int, list[TranscriptEvent]] = {}
+        for row in cls.select(
+            connection,
+            thread=thread,
+            where=f"seq IN ({placeholders})",
+            parameters=sequences,
+            order_by=("seq", "ordinal"),
+        ):
+            grouped.setdefault(row.seq, []).append(row.event)
+        return {seq: tuple(events) for seq, events in grouped.items()}
+
+    @classmethod
     def unjudged_query(cls, thread, todo, since, tools: tuple[str, ...]):
         judged = todo.judged_calls
         placeholders = lambda values: ",".join("?" for _ in values)
@@ -378,8 +422,8 @@ class ExternalRecord(TranscriptRecord):
 class ExternalCut(RecordsCut, TypedRow):
     """The complete stored sequence bounds of one thread's finished items."""
 
-    offset: Annotated[int, Column(generated="coalesce(max({seq}), 0)")]
-    start: Annotated[int, Column(generated="coalesce(min({seq}) - 1, 0)")] = 0
+    offset: int
+    start: int = 0
 
     def contains(self, current: ExternalCut, through: int) -> bool:
         # A prepended page preserves every already-read item and cursor.
