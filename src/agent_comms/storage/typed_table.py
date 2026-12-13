@@ -773,8 +773,16 @@ class TypedRow(SqlProjection):
         """Stream strictly decoded rows; close this iterator to release its query."""
         try:
             positions = cls._positions(cls.result_columns(cursor))
-            for row in cursor:
-                yield cls._decode_row(row, positions)
+            plan = tuple((item, positions[item.name]) for item in cls._fields)
+            all_init = all(item.init for item in cls._fields)
+            if all_init:
+                for row in cursor:
+                    yield FieldCodec.construct(
+                        cls, {item.name: item.decode(row[pos]) for item, pos in plan}
+                    )
+            else:
+                for row in cursor:
+                    yield cls._decode_row(row, positions)
         finally:
             cursor.close()
 

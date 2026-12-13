@@ -20,13 +20,22 @@ class BusActivityIndex(activity_clocks.ChannelActivity, ActivityMaximum):
 
     @classmethod
     def clocks(cls, db: sqlite3.Connection) -> activity_clocks.ActivityClocks:
-        display = tuple(BusDisplayIndex.select(db))
-        return activity_clocks.ActivityClocks(
-            cls.channels(cls.select(db)),
-            {row.participant: row.last_user_input for row in display},
-            {row.participant: activity_clocks.ChannelActivity(row.last_message, row.last_user_input)
-             for row in display},
-        )
+        channel_cols = cls.qualified("target", "last_message", "last_user_input")
+        channels = {
+            target: activity_clocks.ChannelActivity(last_message, last_user_input)
+            for target, last_message, last_user_input in db.execute(
+                f'SELECT {channel_cols} FROM "{cls.declared_name}"'
+            )
+        }
+        display_cols = BusDisplayIndex.qualified("participant", "last_message", "last_user_input")
+        sent: dict[str, float] = {}
+        participants: dict[str, activity_clocks.ChannelActivity] = {}
+        for participant, last_message, last_user_input in db.execute(
+            f'SELECT {display_cols} FROM "{BusDisplayIndex.declared_name}"'
+        ):
+            sent[participant] = last_user_input
+            participants[participant] = activity_clocks.ChannelActivity(last_message, last_user_input)
+        return activity_clocks.ActivityClocks(channels, sent, participants)
 
     @classmethod
     def clocks_of(cls, db: sqlite3.Connection, target: str) -> activity_clocks.ActivityClocks:
