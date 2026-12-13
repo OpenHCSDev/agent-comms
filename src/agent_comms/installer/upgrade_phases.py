@@ -29,7 +29,6 @@ from agent_comms.installer.interpreter_operation import (
     RuntimePublicationPhase,
     StartServicesPhase,
     StopServicesPhase,
-    SubjectPhase,
 )
 from agent_comms.installer.owner_starts import OwnerStart
 from agent_comms.installer.practice import PracticeCopy
@@ -76,20 +75,10 @@ class RuntimeWriter(RootWriter):
         self.stack.probe(InstallReportProbe(self.root, "\n".join(lines)))
 
 
-@dataclass(frozen=True, kw_only=True)
-class OwnersPhase(SubjectPhase):
-    """One concurrent batch of owner requests, measured by its elapsed wall time."""
-
-    command: type[CliCommand]
-
-    @property
-    def subject(self) -> str:
-        return self.command.declared_name
-
-
 from agent_comms.installer.upgrade_records import (
     CarriedPass,
     CarryStepRunner,
+    OwnersPhase,
     RehearsalFiles,
     RestartedServices,
     StepRun,
