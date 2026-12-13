@@ -251,7 +251,9 @@ class CompactionEnd(CompactionFinish):
     def deal_rules(self, deal: CompactionRedeal) -> None:
         """The summary that replaced the context is a paraphrase of the rules: deal them again,
         saying when it compacted so the fresh context reads the cause instead of guessing it."""
-        deal.redeal_compacted(datetime.now().astimezone().isoformat(timespec="seconds"))
+        deal.redeal_compacted(
+            datetime.now().astimezone().isoformat(timespec="seconds"), self.context_used,
+        )
 
     async def transcript_changed(self, publish: Callable[[], Awaitable[None]]) -> None:
         await publish()

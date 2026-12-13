@@ -34,6 +34,10 @@ from agent_comms.cli_bridges.delivery_outcome import (
     UnconfirmedOutcome,
 )
 from agent_comms.cli_bridges.harness_delivery_states import SentInputMonitor
+from agent_comms.cli_bridges.context_input import ContextInputMonitor
+from agent_comms.context_segments.watcher import WatcherSegment
+from agent_comms.execution.context_receipts import RetainedInstructions
+from agent_comms.execution.turn_context import ContextSegment
 from agent_comms.cli_bridges.harness_questions import QuestionsOnBus
 from agent_comms.transport.asked_questions import AskedQuestions
 from agent_comms.cli_bridges.history import CodexHistory, HarnessAddress, OnlineHistory
@@ -102,7 +106,8 @@ class CodexAppServer(CodexHistory, OnlineHistory):
         yield resumed.thread.status.update()
 
 
-class CodexBridge(CodexAppServer, DirectDeliveryBridge[CodexOptions]):
+class CodexBridge(RetainedInstructions[ContextSegment], CodexAppServer,
+                  DirectDeliveryBridge[CodexOptions]):
     state_directory = Path('.local/state/codex-comms-inbox')
     reconnect_seconds: ClassVar[float] = 1.0
     goal_harness = CodexGoalHarness
@@ -156,7 +161,18 @@ class CodexBridge(CodexAppServer, DirectDeliveryBridge[CodexOptions]):
         """The input for ``message``, recorded on its attempt before it is sent: Codex echoes
         it, and the echo is judged against what was sent, never a rendering made later."""
         text = self.incoming_frame(message, await self.files_of(message)).text
-        sending = partial(replace, monitor=SentInputMonitor(SentInputMonitor.digest((text,))))
+        owner = self.comms.registry.require_lookup(
+            self.binding.recipient(self.comms).require_recorded().lookup)
+        watcher = WatcherSegment.capture(
+            owner, self.comms.relationships.shadows(watcher=owner.name))
+        instructions = ()
+        if watcher is not None and watcher.needed_after(
+            self.received_instructions.get(type(watcher), ()),
+        ):
+            text += watcher.text()
+            instructions = (watcher.manifest(0),)
+        sending = partial(replace, monitor=ContextInputMonitor(
+            SentInputMonitor.digest((text,)), instructions))
         await self.coordinator_write(partial(self.attempt(message, UnconfirmedOutcome).apply, sending))
         return text
 

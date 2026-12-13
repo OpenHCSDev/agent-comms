@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Self
 
 from agent_comms.comms import Comms
+from agent_comms.context_segments.watcher import WatcherSegment
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.transcript_sources import TranscriptSource
 from agent_comms.installer.native_package import SYSTEM_PROMPT
@@ -126,14 +127,19 @@ class PiRedeal(PiThreadGate, Redeals):
         self.deal_from(DeckReader, trigger)
 
     def reread(self, trigger: DealTrigger) -> None:
-        self.deal_from(RulesOnly, trigger)
+        watcher = WatcherSegment.capture(
+            self.thread, self.comms.relationships.shadows(watcher=self.thread.name))
+        guidance = (watcher.cue(),) if watcher is not None else ()
+        self.deal_from(RulesOnly, trigger, guidance)
 
-    def deal_from(self, reader: type[DeckReader], trigger: DealTrigger) -> None:
+    def deal_from(
+        self, reader: type[DeckReader], trigger: DealTrigger, guidance: tuple[str, ...] = (),
+    ) -> None:
         """Material selection is explicit; the captured incarnation still binds the deal."""
         snapshot = self.comms.registry.snapshot()
         snapshot.born(self.thread.incarnation.require_recorded().lookup)
         self.deal(reader, AuditDue(self.owner_words(snapshot),
-                                   snapshot.team_project.unique_repositories()), trigger)
+                                   snapshot.team_project.unique_repositories(), guidance), trigger)
 
     def owner_words(self, snapshot: RegistrySnapshot) -> tuple[str, ...]:
         """What the registry's human last typed to this thread, oldest first: the same person

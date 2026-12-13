@@ -23,6 +23,7 @@ from pydantic import (
 )
 
 from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire
+from agent_comms.cli_bridges.context_input import ContextReplacedItem
 from agent_comms.cli_bridges.harness_questions import AsksPerson, HarnessQuestions, IgnoredQuestions, OnceOrReject
 from agent_comms.execution.questions import ChoiceField, FormField, FormQuestion, Question, TextField
 from agent_comms.cli_bridges.harness_delivery_states import ObservedBridgeInput
@@ -810,6 +811,11 @@ class CompactionItem(Item):
 
     def events(self, timestamp: float) -> tuple[TranscriptEvent, ...]:
         return self.notice('Context compacted.', timestamp)
+
+    def completed(
+        self, turn_id: NativeTurnId, events: tuple[TranscriptEvent, ...],
+    ) -> RuntimeUpdate:
+        return ContextReplacedItem(turn_id, self.id, events)
 
 
 class HookPromptItem(NoTranscript, Item):

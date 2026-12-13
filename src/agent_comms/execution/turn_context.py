@@ -20,6 +20,7 @@ from agent_comms.execution.annotation_disclosure import (
     WithheldDisclosure,
 )
 from agent_comms.execution.context_owner import ContextOwner
+from agent_comms.execution.context_receipts import InstructionReceiver
 from agent_comms.execution.context_provenance import (
     FileProvenance,
     OwnerProvenance,
@@ -1036,15 +1037,21 @@ class PeerState:
         )
 
 
-@dataclass(frozen=True, kw_only=True)
-class CoordinationSegment(InstructionSegment):
+class ReceivedInstructions(ContextSegment, declared_name=None):
+    """Instructions withheld after their harness receipt is acknowledged."""
+
     def needed_after(self, received: tuple[Provenance, ...]) -> bool:
         return not all(source in received for source in self.provenance)
 
     @classmethod
-    def remember_received(cls, child, provenance):
-        child.remember_coordination(provenance)
+    def remember_received(
+        cls, child: InstructionReceiver[ContextSegment], provenance: tuple[Provenance, ...],
+    ) -> None:
+        child.remember_instruction(cls, provenance)
 
+
+@dataclass(frozen=True, kw_only=True)
+class CoordinationSegment(ReceivedInstructions, InstructionSegment):
     response_instruction: InstructionFile
     owner: ThreadIncarnation
     parent: str | None
@@ -1400,9 +1407,11 @@ class TurnContext(DeclaredReply, GoalContextSource[ContextOwner, GoalWorkSource,
     def append(self, segment: ContextSegment) -> TurnContext:
         return replace(self, segments=(*self.segments, segment))
 
-    def after_received(self, received: tuple[Provenance, ...]) -> TurnContext:
+    def after_received(
+        self, received: Mapping[type[ContextSegment], tuple[Provenance, ...]],
+    ) -> TurnContext:
         return replace(self, segments=tuple(segment for segment in self.segments
-                                           if segment.needed_after(received)))
+                                           if segment.needed_after(received.get(type(segment), ()))))
 
     def render(self, *, images=()) -> RenderedInput:
         return self.render_segments(self.segments, images=images)

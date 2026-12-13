@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from agent_comms.execution.context_reading import ContextUsage
+from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, MessageId
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.rule_probes import Probe, ProbeContext
@@ -221,6 +222,9 @@ class AuditDue:
     file:line is read. Recorded with the deal because the gate answers from the audit on
     every tool call, long after the registry snapshot that knew them."""
 
+    guidance: tuple[str, ...] = ()
+    """Role instructions accompanying this deal, separate from the human's words."""
+
     def reminder(self) -> str:
         """His last words, shown once with the template; the audit carries them after."""
         return "\n\n".join(
@@ -318,9 +322,39 @@ class RefreshAt:
 
     remaining: float
 
-    def due(self, usage: ContextUsage) -> bool:
-        return usage.used >= (1 - self.remaining) * usage.size
+    def due(self, usage: ContextUsage, retained: PiCount) -> bool:
+        """Only measured, positive post-compaction room can cross a relative threshold."""
+        return any(
+            usage.size > count.count
+            and usage.size - usage.used <= self.remaining * (usage.size - count.count)
+            for count in retained.present()
+        )
 
     @property
     def key(self) -> str:
         return f"{self.remaining}"
+
+
+@dataclass(frozen=True)
+class RefreshCycle:
+    """The retained count and consumed crossings from one successful replacement.
+
+    An unreported retained count leaves the budget unknown. Ordinary usage reports,
+    restarts and aborted compactions cannot manufacture or move this baseline.
+    """
+
+    retained: PiCount = field(default_factory=UnreportedCount)
+    passed: frozenset[str] = frozenset()
+
+    def consume(self, keys: tuple[str, ...]) -> RefreshCycle:
+        return replace(self, passed=self.passed.union(keys))
+
+
+@dataclass(frozen=True, slots=True)
+class RefreshCycleStore(SingleFileStore, LockedStore[RefreshCycle], DependentStateTier):
+    """One session's relative refresh budget and once-per-crossing receipts."""
+
+    record_type = RefreshCycle
+
+    def empty(self) -> RefreshCycle:
+        return RefreshCycle()
