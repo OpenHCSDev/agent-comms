@@ -235,7 +235,7 @@ class GroupedChannel(ChannelHistorySource):
         return True
 
     def sort_key(self, ordering, view) -> tuple:
-        return not self.pinned, len(BuiltinChannelView.names()), *ordering.sort_fields(view)
+        return not self.pinned, len(BuiltinChannelView.addresses()), *ordering.sort_fields(view)
 
 
 class MembershipChannel(Channel, declared_name=None):

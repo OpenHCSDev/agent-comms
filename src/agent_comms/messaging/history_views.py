@@ -25,7 +25,7 @@ from agent_comms.messaging.channel_targets import (
     CommandTarget,
     ThreadTarget,
 )
-from agent_comms.messaging.channels import ChannelMemberIndex, Channels
+from agent_comms.messaging.channels import Channels
 from agent_comms.messaging.exporting import (
     WireExportBoundary,
     WireExportFormat,
@@ -275,8 +275,9 @@ class SidebarCut:
     visibility: RosterVisibility
 
     def snapshot(self, views: HistoryViews) -> CoordinationSnapshot:
-        return self.present(views.root, ThreadView.roster(
-            self.registry, views.agents, views.goals, self.visibility))
+        with self.registry.observing_statuses():
+            return self.present(views.root, ThreadView.roster(
+                self.registry, views.agents, views.goals, self.visibility))
 
     def present(self, root: Path, rows: Iterable[ThreadView]) -> CoordinationSnapshot:
         """Combine acquired thread rows with this cut's current counts and channel clocks."""
@@ -477,7 +478,7 @@ class HistoryViews(HistoryReadSource, BusViews):
         catalog = self.channels.catalog.read()
         with self.bus.opened_activity() as clocks:
             channel = catalog.require_channel(name, clocks)
-            registered = channel.members(ChannelMemberIndex(snapshot.threads.values()))
+            registered = channel.members(snapshot.channel_members)
             rows = ((alias, clocks.sent[alias]) for thread in registered
                     for alias in snapshot.names_for(thread.name) if alias in clocks.sent)
             sent = self.last_sent_timestamps(rows, registry=snapshot)

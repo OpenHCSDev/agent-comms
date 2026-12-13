@@ -205,40 +205,41 @@ class ThreadView(ThreadRecord):
         *,
         names: Iterable[str] | None = None,
     ) -> tuple[ThreadView, ...]:
-        threads = tuple(snapshot.visible_threads(visibility, names=names))
-        if not threads:
-            return ()
-        runtime = agents.runtime_info.for_threads(thread.name for thread in threads)
-        waits = partial(GoalWaits.for_goal, rows=goals.waits.read())
-        # A standby goal asks whether its wait targets work; one capture of the rows and
-        # their goals' targets answers both, where each target once re-read its own.
-        targets = {
-            snapshot.canonical_name(target.incarnation.name)
-            for thread in threads
-            for goal in thread.goal
-            for target in waits(goal).targets
-        }
-        captured = {thread.name: thread for thread in threads} | {
-            name: snapshot.threads[name] for name in targets if name in snapshot.threads
-        }
-        activity = CapturedActivity(agents.all_activity(captured.values(), snapshot=snapshot))
-        executions = goals.snapshots_for(threads, snapshot, waits, activity)
-        # A parent's forks working inside its turns are its work, whatever its own turn says.
-        shown = {**activity.observed, **{
-            parent: activity.observed[parent].through_forks(forks)
-            for parent, forks in snapshot.working_forks().items() if parent in activity.observed}}
-        return tuple(
-            cls(
-                thread,
-                snapshot.status(thread.name),
-                shown[thread.name],
-                goal.execution,
-                runtime[thread.name],
-                snapshot.seen_at(thread.name),
-                snapshot.owner_binding(thread.name),
+        with snapshot.observing_statuses():
+            threads = tuple(snapshot.visible_threads(visibility, names=names))
+            if not threads:
+                return ()
+            runtime = agents.runtime_info.for_threads(thread.name for thread in threads)
+            waits = partial(GoalWaits.for_goal, rows=goals.waits.read())
+            # A standby goal asks whether its wait targets work; one capture of the rows and
+            # their goals' targets answers both, where each target once re-read its own.
+            targets = {
+                snapshot.canonical_name(target.incarnation.name)
+                for thread in threads
+                for goal in thread.goal
+                for target in waits(goal).targets
+            }
+            captured = {thread.name: thread for thread in threads} | {
+                name: snapshot.threads[name] for name in targets if name in snapshot.threads
+            }
+            activity = CapturedActivity(agents.all_activity(captured.values(), snapshot=snapshot))
+            executions = goals.snapshots_for(threads, snapshot, waits, activity)
+            # A parent's forks working inside its turns are its work, whatever its own turn says.
+            shown = {**activity.observed, **{
+                parent: activity.observed[parent].through_forks(forks)
+                for parent, forks in snapshot.working_forks().items() if parent in activity.observed}}
+            return tuple(
+                cls(
+                    thread,
+                    snapshot.status(thread.name),
+                    shown[thread.name],
+                    goal.execution,
+                    runtime[thread.name],
+                    snapshot.seen_at(thread.name),
+                    snapshot.owner_binding(thread.name),
+                )
+                for thread, goal in zip(threads, executions, strict=True)
             )
-            for thread, goal in zip(threads, executions, strict=True)
-        )
 
     @property
     def presentation(self) -> ThreadPresentation:
