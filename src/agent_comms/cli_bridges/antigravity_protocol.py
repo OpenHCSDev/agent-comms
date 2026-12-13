@@ -186,6 +186,10 @@ class AntigravityRecord(TaggedWire, CompactionAwareWire, HistoryRecord, affix=""
         """Step or system text scanned for parent background-task and subagent signals."""
         return None
 
+    def context_tokens(self) -> int:
+        """Context tokens retained or used by this step, or 0 when unreported."""
+        return 0
+
 
 class UserInputRecord(AntigravityRecord, declared_name="USER_INPUT"):
     """Explicit user turn starting a new conversation exchange."""
@@ -227,6 +231,9 @@ class PlannerResponseRecord(AntigravityRecord, declared_name="PLANNER_RESPONSE")
     cache_read_tokens: int = 0
     output_tokens: int = 0
     tool_calls: list[AntigravityToolCallWire] = Field(default_factory=list)
+
+    def context_tokens(self) -> int:
+        return self.input_tokens + self.cache_read_tokens
 
     def subagent_disk_finished(self) -> bool:
         return self.status == "DONE" and not self.tool_calls
@@ -371,6 +378,10 @@ class CheckpointRecord(
     """Compaction checkpoint marking where current history begins."""
 
     content: str = ""
+    output_tokens: int = 0
+
+    def context_tokens(self) -> int:
+        return self.output_tokens
 
     def compacted_at(self) -> tuple[tuple[int, str], ...]:
         return ((self.step_index, self.created_at),)

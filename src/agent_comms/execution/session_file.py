@@ -34,6 +34,11 @@ class SessionFile(SubclassUnion, affix="SessionFile"):
     @abstractmethod
     def applied(self, previous: SessionFile) -> SessionFile: ...
 
+    def matches_conversation(self, conversation_id: str) -> bool:
+        """Whether this session location belongs to ``conversation_id``."""
+        del conversation_id
+        return False
+
 
 @dataclass(frozen=True, slots=True, eq=False)
 class RegistrySessionLocation(RecordMember, SessionFile, declared_name=None):
@@ -71,6 +76,11 @@ class RegistrySessionLocation(RecordMember, SessionFile, declared_name=None):
 
     def applied(self, previous: SessionFile) -> SessionFile:
         return self
+
+    def matches_conversation(self, conversation_id: str) -> bool:
+        return bool(conversation_id) and (
+            self.path.stem == conversation_id or conversation_id in self.path.parts
+        )
 
     @abstractmethod
     def resolve(self, root: Path) -> Path: ...
