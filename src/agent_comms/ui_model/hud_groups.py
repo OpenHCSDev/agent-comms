@@ -25,14 +25,6 @@ from agent_comms.task_attachments.disclosure_text import (
 )
 
 
-class ExpandedHudGroup:
-    """Expanded sections consume their tables; collapsed sections do not prepare them."""
-
-    @classmethod
-    def table_lines(cls, tables: Iterable[tuple[str, ...]]) -> tuple[str, ...]:
-        return tuple(line for table in tables for line in table)
-
-
 class HudGroup(ViewHeading, affix="Group"):
     """The declared order and headings shared by heartbeat and native table views."""
 
@@ -45,7 +37,19 @@ class HudGroup(ViewHeading, affix="Group"):
         return False
 
 
-class ProblemsGroup(ExpandedHudGroup, HudGroup):
+class ExpandedHudGroup(HudGroup, declared_name=None):
+    """Expanded sections consume their tables; collapsed sections do not prepare them."""
+
+    @classmethod
+    def table_lines(cls, tables: Iterable[tuple[str, ...]]) -> tuple[str, ...]:
+        return tuple(line for table in tables for line in table)
+
+
+class RequestsGroup(ExpandedHudGroup):
+    """Original asks and current contributors, including accepted work needing a next action."""
+
+
+class ProblemsGroup(ExpandedHudGroup):
     """Every problem, first, because they are what the board is about.
 
     Tristan, 2026-11-08, on the team window: there is no way to view all of the problems.
@@ -55,7 +59,7 @@ class ProblemsGroup(ExpandedHudGroup, HudGroup):
     """
 
 
-class UrgentGroup(ExpandedHudGroup, HudGroup):
+class UrgentGroup(ExpandedHudGroup):
     tone = WarningTone
 
     @classmethod
@@ -63,7 +67,7 @@ class UrgentGroup(ExpandedHudGroup, HudGroup):
         return True
 
 
-class InProgressGroup(ExpandedHudGroup, HudGroup):
+class InProgressGroup(ExpandedHudGroup):
     """Ordinary ink, deliberately. It was SuccessTone, so the busiest group on the board
     was painted green - and a tone is a row's BACKGROUND (declared_table.py:125), so a
     team of working units was a wall of solid green for the one urgent row to compete
@@ -71,7 +75,7 @@ class InProgressGroup(ExpandedHudGroup, HudGroup):
     Colour is left to the two groups that want something from a person."""
 
 
-class ReadyToTestGroup(ExpandedHudGroup, HudGroup):
+class ReadyToTestGroup(ExpandedHudGroup):
     tone = AccentTone
 
 

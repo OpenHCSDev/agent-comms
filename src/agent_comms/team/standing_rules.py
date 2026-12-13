@@ -69,6 +69,7 @@ from agent_comms.planning.orders import (
     TodoStore,
 )
 from agent_comms.planning.owner_requests import OwnerRequestId, RequestDirective
+from agent_comms.planning.request_reading import RequestWithOrders
 from agent_comms.planning.plan_phase_base import PlanPhase
 from agent_comms.planning.plan_reading import PlanReading, PlanReadings
 from agent_comms.planning.pull_requests import MergeBlock
@@ -1120,6 +1121,7 @@ class HeartbeatFrame(TeamInputs):
     head_reviews: Mapping[PullRequestHead, tuple[HeadReviewRecord, ...]]
     workplaces: Mapping[ThreadIncarnation, EditWorkplaces]
     review_timers: tuple[tuple[Todo, RecordedEventTime], ...]
+    requests: tuple[RequestWithOrders, ...] = field(default=(), kw_only=True)
     recent: ClassVar[LastTurns] = LastTurns(2)
 
     @cached_property
@@ -1170,7 +1172,8 @@ class HeartbeatFrame(TeamInputs):
         """One team board: every teammate's owed answers, never one lead's."""
         snapshot = snapshot if snapshot is not None else inputs.snapshot
         project = snapshot.team_project.require()
-        with comms.goals.todos.snapshot() as db:
+        todo_store = comms.goals.todos
+        with todo_store.snapshot() as db:
             closed = StoredClosedHead.current(db, project.repository_names())
             reviews = StoredHeadReview.head_reviews_among(
                 db, (head.request for head in closed.lost))
@@ -1182,6 +1185,7 @@ class HeartbeatFrame(TeamInputs):
             pulls=inputs.pulls,
             plan=plan,
             open_orders=inputs.open_orders,
+            requests=RequestWithOrders.board(todo_store),
             snapshot=snapshot,
             edit_count_readings=inputs.edit_count_readings,
             answers=answers if answers is not None else tuple({

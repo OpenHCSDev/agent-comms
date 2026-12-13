@@ -36,6 +36,7 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.nominal.shared_json import SharedJson
 from agent_comms.planning.orders import NoCommitProgress, Todo
+from agent_comms.planning.request_reading import RequestWithOrders
 from agent_comms.planning.plan_phase_base import Plan, PlanPhase
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.storage.file_observation import FileRevision
@@ -57,6 +58,7 @@ from agent_comms.team.team_hud_records import (
     FinishedPhases,
     HudSection,
     ProblemCard,
+    RequestCard,
     Teammate,
     TeamOrder,
     TeamPhase,
@@ -244,6 +246,7 @@ class TeamHudRecord(TeamLoad):
     forks: tuple[ThreadIncarnation, ...]
     usage: CodexUsage
     packets: tuple[TeamUpdate, ...] = ()
+    requests: tuple[RequestWithOrders, ...] = field(default=(), kw_only=True)
     open_pings: tuple[Ping, ...] = field(kw_only=True)
     stopped: frozenset[str] = field(default=frozenset(), kw_only=True)
     phases: Annotated[tuple[TeamPhase, ...], WireTransient()] = field(default=(), kw_only=True)
@@ -289,7 +292,8 @@ class TeamHud(TeamHudRecord):
         thread = snapshot.require(recipient)
         owner = snapshot.require(thread.teammate()).incarnation.require_recorded()
         installed = InstalledBuild.read()
-        todos = tuple(comms.goals.todos.board())
+        todo_store = comms.goals.todos
+        todos = tuple(todo_store.board())
         by_holder: dict[str, list[Todo]] = {}
         for todo in todos:
             if todo.holder:
@@ -331,6 +335,7 @@ class TeamHud(TeamHudRecord):
         return LiveTeamHud(
             teammate=owner,
             units=units,
+            requests=RequestWithOrders.board(todo_store),
             phases=(),
             load=OverloadDegradation.from_orders(todos, 0, 0),
             forks=(),
@@ -389,6 +394,7 @@ class TeamHud(TeamHudRecord):
         )
         passes = ServicePassStore.at(comms.root).read()
         return cls(teammate=owner, units=tuple(units), phases=phases,
+                   requests=frame.requests,
                    load=OverloadDegradation.from_orders(held, len(timers), sum(edits.values())),
                    forks=forks, usage=usage, packets=(delivery.packet,),
                    open_pings=delivery.open_pings, services=passes,
@@ -478,15 +484,13 @@ class TeamHud(TeamHudRecord):
                        for plan in Plan.members_with(Plan) if plan in live
                        for phases in (tuple(phase for phase in finished if phase.plan is plan),)
                        if phases)
+        linked = frozenset(todo.id for request in self.requests for todo in request.pending_orders)
         return HudSection.partition((
-            # Problems first, each with every unit holding it. They were already here,
-            # inside the unit cards, with Teammate.work flattening every one of a unit's
-            # orders into a single cell; a card per problem is the same facts where they
-            # can be read. Grouped by the order itself, so one problem held by three units
-            # is one row naming three holders rather than three rows that read as three
-            # problems - and so the table's unique-identity rule is not broken by the
-            # second holder of anything.
-            *(ProblemCard(order, tuple(holders)) for order, holders in self.held_problems().items()),
+            *(RequestCard(request) for request in self.requests),
+            # Linked orders are actions of the shared ask, not duplicate board items.
+            # Unlinked problems remain visible beside all their current actors.
+            *(ProblemCard(order, tuple(holders)) for order, holders in self.held_problems().items()
+              if order.problem not in linked),
             *self.units, *(phase for phase in self.phases if not phase.finished), *folded,
         ))
 

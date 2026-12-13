@@ -83,6 +83,9 @@ class RequestSelection(RequestValue, declared_name=None):
 class OwnerRequestId(SingleFieldValue, RequestLink, RequestSelection):
     value: OwnerRequestKey
 
+    def __str__(self) -> str:
+        return self.value
+
     @classmethod
     def new(cls) -> Self:
         return cls(OwnerRequestKey.mint())
