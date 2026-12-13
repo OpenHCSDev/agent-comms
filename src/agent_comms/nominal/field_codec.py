@@ -4020,7 +4020,7 @@ class _UndeclaredDecoder(_JsonValueRepresentation, ValueDecoder[JsonValue]):
         value_type = type(value)
         if value is None or value_type is str or value_type is bool or value_type is int:
             return value
-        if value_type is float and math.isfinite(value):
+        if value_type is float and math.isfinite(cast(float, value)):
             return value
         if value_type is list:
             return [cls.encode(item) for item in value]

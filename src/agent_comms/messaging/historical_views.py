@@ -240,8 +240,7 @@ class ChannelDisplayHistory(ConversationHistoryView):
     def _selection(cls, views: HistoryReadSource, snapshot: RegistrySnapshot, catalog: CatalogDocument,
                    viewer: Thread, target: NamedTarget, worktree: Checkout,
                    history_revision: FileObservation) -> ChannelDisplayIdentity:
-        with views.bus.opened_activity() as activity:
-            channel = catalog.require_channel(target.selected_name(snapshot), activity)
+        channel = views.bus.channel_in(catalog, target.selected_name(snapshot))
         return ChannelDisplayIdentity(
             viewer=viewer.incarnation,
             bus_identity=RecordedBusIdentity.capture(views.bus.bus.path),
