@@ -33,10 +33,10 @@ def test_unread_advances_over_new_rows_and_recounts_after_a_read_mark(bus):
         db.set_trace_callback(queries.append)
         first = DisplayUnread().advanced(source, selection)
         assert first.counts == {"#team": 500, "#other": 0}
-        assert sum(query.startswith("WITH read_cursors") for query in queries) == 2
+        assert sum('"bus_addressed"' in query for query in queries) == 1
         queries.clear()
         assert first.advanced(source, selection) is first
-        assert not any(query.startswith("WITH read_cursors") for query in queries)
+        assert not any('"bus_addressed"' in query for query in queries)
 
     for index in range(3):
         bus.append(lambda seq, db, index=index: PublicRecord.from_message(
@@ -46,7 +46,7 @@ def test_unread_advances_over_new_rows_and_recounts_after_a_read_mark(bus):
     with bus.reading() as source, source.observing() as db:
         db.set_trace_callback(queries.append)
         second = first.advanced(source, selection)
-        assert sum(query.startswith("WITH read_cursors") for query in queries) == 2
+        assert sum('"bus_addressed"' in query for query in queries) == 1
         assert second.counts == {"#team": 503, "#other": 0}
         full = source.display_unread(selection, through=source.revision())
         assert second == full
@@ -90,8 +90,8 @@ def test_a_registry_revision_that_changes_no_query_counts_only_appended_rows(bus
         db.set_trace_callback(queries.append)
         second = first.advanced(source, revised)
         assert second.counts == {"#team": 201, "#other": 0}
-        counted = [query for query in queries if query.startswith("WITH read_cursors")]
-        assert len(counted) == 2 and all(f"seq > {first.through}" in query for query in counted)
+        counted = [query for query in queries if '"bus_addressed"' in query]
+        assert len(counted) == 1 and all(f"seq > {first.through}" in query for query in counted)
     marked = replace(revised, seen=revised.seen.add((
         DisplayedConversation(ChannelConversation("#team"), (), prefix_through=150),
     )))
@@ -99,7 +99,7 @@ def test_a_registry_revision_that_changes_no_query_counts_only_appended_rows(bus
     with bus.reading() as source, source.observing() as db:
         db.set_trace_callback(queries.append)
         third = second.advanced(source, marked)
-        recounted = [query for query in queries if query.startswith("WITH read_cursors")]
+        recounted = [query for query in queries if '"bus_addressed"' in query]
         assert len(recounted) == 2 and all("target IN ('#team')" in query for query in recounted)
         assert third.counts == {"#team": 51, "#other": 0}
         assert third == source.display_unread(marked, through=source.revision())
@@ -110,7 +110,7 @@ def test_a_registry_revision_that_changes_no_query_counts_only_appended_rows(bus
     with bus.reading() as source, source.observing() as db:
         db.set_trace_callback(queries.append)
         fourth = third.advanced(source, reread)
-        recounted = [query for query in queries if query.startswith("WITH read_cursors")]
+        recounted = [query for query in queries if '"bus_addressed"' in query]
         assert len(recounted) == 2
         assert sorted("seq > 150" in query for query in recounted) == [False, True]
         assert sorted("seq > 180" in query for query in recounted) == [False, True]
@@ -159,7 +159,7 @@ def test_reading_the_newest_rows_recounts_from_them_not_from_the_stale_prefix(bu
     with bus.reading() as source, source.observing() as db:
         db.set_trace_callback(queries.append)
         second = first.advanced(source, newest)
-        recounted = [query for query in queries if query.startswith("WITH read_cursors")]
+        recounted = [query for query in queries if '"bus_addressed"' in query]
         assert len(recounted) == 2 and all("seq > 194" in query for query in recounted)
         assert second.counts == {"#team": 47}
         assert second == source.display_unread(newest, through=source.revision())

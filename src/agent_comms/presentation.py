@@ -231,7 +231,7 @@ class BusPresentation:
         Derived maxima are committed by the append, never prepared by this reader.
         """
         selection = basis.unread_selection(source)
-        activity = {scope.channel: scope.activity(source) for scope in selection.scopes}
+        activity = {scope.channel: scope.activity(basis.activity) for scope in selection.scopes}
         counted = self._display_unread.advanced(source, selection)
         self._display_unread = counted
         return activity, counted.counts

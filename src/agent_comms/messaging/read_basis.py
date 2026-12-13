@@ -9,20 +9,21 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sqlite3
 from abc import ABC, abstractmethod
 from bisect import bisect_left, bisect_right
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from itertools import product
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, NoReturn, Self, TextIO
+from typing import TYPE_CHECKING, Annotated, ClassVar, NoReturn, Self, TextIO
 
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.coordination.errors import DMPaintedBoundChanged, DMScopeChanged
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
 from agent_comms.execution.launch_runtime import CallingThreadUnavailable
-from agent_comms.messaging.activity_clocks import ChannelActivity
+from agent_comms.messaging.activity_clocks import ActivityClocks, ChannelActivity
 from agent_comms.messaging.channel_sources import ChannelHistorySource, ChannelScopeFactory
 from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
 from agent_comms.messaging.channels import AnyChannel
@@ -51,8 +52,6 @@ from agent_comms.storage.bound_set import BoundSet
 from agent_comms.storage.file_observation import FileObservation, MissingFile
 
 if TYPE_CHECKING:
-    import sqlite3
-
     from agent_comms.messaging.bus import Bus, BusReader, BusSnapshot
     from agent_comms.messaging.historical_views import DMHistory
     from agent_comms.messaging.history_source import HistoricalSelection, HistorySource
@@ -407,6 +406,40 @@ class CursorRow(ActorRoute):
         return json.dumps([(row.actor, row.target, row.sender, row.cursor.high_water,
                             row.cursor.exceptions) for row in rows])
 
+    @staticmethod
+    def active_rows(
+        rows: Iterable[CursorRow], *, after: int, through: int,
+    ) -> tuple[tuple[str, str, str, int, tuple[int, ...]], ...]:
+        """Only cursors that can suppress a sequence inside (after, through], with exceptions trimmed."""
+        active: list[tuple[str, str, str, int, tuple[int, ...]]] = []
+        for row in rows:
+            exceptions = row.cursor.exceptions_in(after, through)
+            if row.cursor.high_water > after or exceptions:
+                active.append((row.actor, row.target, row.sender, row.cursor.high_water, exceptions))
+        return tuple(active)
+
+
+@dataclass(frozen=True, slots=True)
+class CursorIndex:
+    """One actor's read cursors resolved once against a registry, indexed by target."""
+
+    all_rows: tuple[CursorRow, ...]
+    entries: tuple[tuple[CursorRow, ...], ...]
+    global_ordinals: tuple[int, ...]
+    by_target: Mapping[str, tuple[int, ...]]
+
+    def for_targets(self, targets: Collection[str]) -> tuple[CursorRow, ...]:
+        matched: set[int] = set(self.global_ordinals)
+        for target in targets:
+            ordinals = self.by_target.get(target)
+            if ordinals:
+                matched.update(ordinals)
+        if not matched:
+            return ()
+        if len(matched) == 1:
+            return self.entries[next(iter(matched))]
+        return tuple(row for ordinal in sorted(matched) for row in self.entries[ordinal])
+
 
 @dataclass(frozen=True, slots=True)
 class ConversationCursor:
@@ -447,6 +480,12 @@ class ConversationCursor:
     def through(self, sequence: int) -> ConversationCursor:
         sequence = max(sequence, self.high_water)
         return type(self)(sequence, self.exceptions[bisect_right(self.exceptions, sequence):])
+
+    def exceptions_in(self, after: int, through: int) -> tuple[int, ...]:
+        """Out-of-order reads falling strictly inside (after, through]."""
+        if not self.exceptions or after >= through:
+            return ()
+        return self.exceptions[bisect_right(self.exceptions, after):bisect_right(self.exceptions, through)]
 
     def __contains__(self, sequence: int) -> bool:
         index = bisect_left(self.exceptions, sequence)
@@ -562,6 +601,35 @@ class ReadCursor:
             for conversation, value in cursor.conversations.items():
                 grouped.setdefault(conversation, []).append(value)
         return cls({key: ConversationCursor.union(values) for key, values in grouped.items()})
+
+    def index(self, actor: str, snapshot: RegistryProvenance) -> CursorIndex:
+        """Resolve every conversation's SQL keys once for repeated scope projections."""
+        all_rows: list[CursorRow] = []
+        entries: list[tuple[CursorRow, ...]] = []
+        by_target: dict[str, list[int]] = {}
+        for ordinal, (conversation, cursor) in enumerate(self.conversations.items()):
+            rows = tuple(
+                CursorRow(actor, target, sender, cursor)
+                for target, sender in conversation.sql_keys(snapshot)
+            )
+            entries.append(rows)
+            all_rows.extend(rows)
+            for target in dict.fromkeys(row.target for row in rows):
+                by_target.setdefault(target, []).append(ordinal)
+        global_ordinals = tuple(by_target.pop("", ()))
+        return CursorIndex(
+            tuple(all_rows),
+            tuple(entries),
+            global_ordinals,
+            {target: tuple(ordinals) for target, ordinals in by_target.items()},
+        )
+
+    def high_water_for(self, conversation: Conversation) -> int:
+        empty = ConversationCursor()
+        return max(
+            self.conversations.get(AllConversation(), empty).high_water,
+            self.conversations.get(conversation, empty).high_water,
+        )
 
     def for_conversation(self, conversation: Conversation) -> ConversationCursor:
         return ConversationCursor.union((
@@ -1033,6 +1101,9 @@ class MessageDisplayScope(DeclaredFamily, ProjectionSource, affix="DisplayScope"
         return ((key, value) for key, value in cursor.conversations.items()
                 if key.in_targets(targets, snapshot))
 
+    def cursor_rows(self, index: CursorIndex) -> tuple[CursorRow, ...]:
+        return index.for_targets(self.index_targets)
+
     @abstractmethod
     def includes(self, message: ScopedMessage) -> bool:
         """Apply the captured predicate to a validated authoritative message."""
@@ -1048,8 +1119,11 @@ class AnyTargetDisplayScope(MessageDisplayScope, declared_name=None):
                 ) -> Iterable[tuple[Conversation, ConversationCursor]]:
         return cursor.conversations.items()
 
+    def cursor_rows(self, index: CursorIndex) -> tuple[CursorRow, ...]:
+        return index.all_rows
+
     def lower_bound(self, cursor: ReadCursor, snapshot: RegistryProvenance) -> int:
-        return cursor.for_conversation(AllConversation()).high_water
+        return cursor.high_water_for(AllConversation())
 
 
 @dataclass(frozen=True, slots=True)
@@ -1161,9 +1235,360 @@ class ListedDeliveries(TargetedDisplayScope):
         return message.seq in self.sequences and self.scope.includes(message)
 
 
+class UnreadScanMode(ABC):
+    """How a group of unread queries reads the bus tables without unnecessary joins."""
+
+    __slots__ = ()
+    rank: ClassVar[int] = -1
+
+    @classmethod
+    @abstractmethod
+    def plan_query(
+        cls,
+        query: UnreadQuery,
+        batches: list[_UnreadBatch],
+        standalone: list[UnreadQuery],
+    ) -> None: ...
+
+
+class StandaloneQueryScan(UnreadScanMode):
+    """One narrowed predicate executed directly against its scope's required tables."""
+
+    @classmethod
+    def plan_query(
+        cls,
+        query: UnreadQuery,
+        batches: list[_UnreadBatch],
+        standalone: list[UnreadQuery],
+    ) -> None:
+        standalone.append(query)
+
+    @classmethod
+    def execute_one(
+        cls,
+        db: sqlite3.Connection,
+        query: UnreadQuery,
+        *,
+        through: int,
+        after: int,
+        addressed: str,
+        message_input: str,
+        render: Callable[[str], str],
+    ) -> int:
+        low = max(after, query.lower_bound)
+        if low >= through:
+            return 0
+        tables = query.scope.unread_table_sql(addressed, message_input)
+        rendered = render(query.predicate)
+        active = CursorRow.active_rows(query.cursors, after=low, through=through)
+        if not active:
+            return FieldCodec.decode(int, db.execute(
+                f'SELECT count(*) FROM {tables} WHERE seq > ? AND seq <= ? '
+                f'AND ({rendered}) AND sender NOT IN (SELECT value FROM json_each(?))',
+                (low, through, *query.parameters, query.viewer_names),
+            ).fetchone()[0])
+        return FieldCodec.decode(int, db.execute(
+            f'WITH {ReadCursor.sql("?")}, requests AS ('
+            f'SELECT \'viewer\' AS actor, seq, sender, target FROM {tables} '
+            f'WHERE seq > ? AND seq <= ? AND ({rendered}) '
+            f'AND sender NOT IN (SELECT value FROM json_each(?))), '
+            f'{ReadCursor.joined_sql} SELECT count(*) FROM cursors WHERE {ReadCursor.unread_sql}',
+            (json.dumps(active), low, through, *query.parameters, query.viewer_names),
+        ).fetchone()[0])
+
+
+_UNSET_FULL_CURSORS: object = object()
+
+
+class BatchableUnreadScan(UnreadScanMode):
+    """Queries sharing compatible read cursors share one single SQLite pass."""
+
+    @classmethod
+    def plan_query(
+        cls,
+        query: UnreadQuery,
+        batches: list[_UnreadBatch],
+        standalone: list[UnreadQuery],
+    ) -> None:
+        for batch in batches:
+            if batch.try_add(query, cls):
+                return
+        batches.append(_UnreadBatch.start(query, cls))
+
+    @classmethod
+    def execute_batch(
+        cls,
+        db: sqlite3.Connection,
+        queries: Sequence[UnreadQuery],
+        cursors: Iterable[CursorRow],
+        *,
+        through: int,
+        after: int,
+        addressed: str,
+        message_input: str,
+    ) -> dict[UnreadQuery, int]:
+        low = max(after, min(query.lower_bound for query in queries))
+        if low >= through:
+            return {query: 0 for query in queries}
+        return cls._execute_window(
+            db, queries, cursors,
+            low=low, through=through, addressed=addressed, message_input=message_input,
+        )
+
+    @classmethod
+    @abstractmethod
+    def _execute_window(
+        cls,
+        db: sqlite3.Connection,
+        queries: Sequence[UnreadQuery],
+        cursors: Iterable[CursorRow],
+        *,
+        low: int,
+        through: int,
+        addressed: str,
+        message_input: str,
+    ) -> dict[UnreadQuery, int]: ...
+
+
+class GroupedAddressedScan(BatchableUnreadScan):
+    """Scopes needing only bus_addressed share one GROUP BY target query."""
+
+    @classmethod
+    def _target_clause(cls, queries: Sequence[UnreadQuery]) -> tuple[str, tuple[object, ...]]:
+        return "", ()
+
+    @classmethod
+    def _execute_window(
+        cls,
+        db: sqlite3.Connection,
+        queries: Sequence[UnreadQuery],
+        cursors: Iterable[CursorRow],
+        *,
+        low: int,
+        through: int,
+        addressed: str,
+        message_input: str,
+    ) -> dict[UnreadQuery, int]:
+        target_filter, target_params = cls._target_clause(queries)
+        viewer_names = queries[0].viewer_names
+        active = CursorRow.active_rows(cursors, after=low, through=through)
+        if not active:
+            rows = db.execute(
+                f'SELECT target, count(*) FROM "{addressed}" '
+                f'WHERE seq > ? AND seq <= ?{target_filter} '
+                f'AND sender NOT IN (SELECT value FROM json_each(?)) GROUP BY target',
+                (low, through, *target_params, viewer_names),
+            ).fetchall()
+        else:
+            rows = db.execute(
+                f'WITH {ReadCursor.sql("?")}, requests AS ('
+                f'SELECT \'viewer\' AS actor, seq, sender, target FROM "{addressed}" '
+                f'WHERE seq > ? AND seq <= ?{target_filter} '
+                f'AND sender NOT IN (SELECT value FROM json_each(?))), '
+                f'{ReadCursor.joined_sql} '
+                f'SELECT target, count(*) FROM cursors WHERE {ReadCursor.unread_sql} GROUP BY target',
+                (json.dumps(active), low, through, *target_params, viewer_names),
+            ).fetchall()
+        by_target = {
+            FieldCodec.decode(str, target): FieldCodec.decode(int, count)
+            for target, count in rows
+        }
+        total = sum(by_target.values())
+        return {query: query.scope.unread_count_from(total, by_target, ()) for query in queries}
+
+
+class TargetOnlyScan(GroupedAddressedScan):
+    """Targeted channel scopes share one GROUP BY target query on bus_addressed."""
+
+    rank = 0
+
+    @classmethod
+    def _target_clause(cls, queries: Sequence[UnreadQuery]) -> tuple[str, tuple[object, ...]]:
+        targets = BoundSet(frozenset().union(*(query.scope.targets for query in queries)))
+        if not targets.parameters:
+            return " AND 0", ()
+        return f' AND {targets.within("target")}', targets.parameters
+
+
+class AllAddressedScan(GroupedAddressedScan):
+    """Whole-bus and targeted scopes share one GROUP BY target query on bus_addressed."""
+
+    rank = 1
+
+
+class MentionJoinedScan(BatchableUnreadScan):
+    """All scopes in one pass: filter unread rows on bus_addressed, then CROSS JOIN mentions."""
+
+    rank = 2
+
+    @classmethod
+    def _execute_window(
+        cls,
+        db: sqlite3.Connection,
+        queries: Sequence[UnreadQuery],
+        cursors: Iterable[CursorRow],
+        *,
+        low: int,
+        through: int,
+        addressed: str,
+        message_input: str,
+    ) -> dict[UnreadQuery, int]:
+        viewer_names = queries[0].viewer_names
+        active = CursorRow.active_rows(cursors, after=low, through=through)
+        if not active:
+            raw_rows = db.execute(
+                f'SELECT a.target, a.sender, m.mentions '
+                f'FROM "{addressed}" AS a '
+                f'CROSS JOIN "{message_input}" AS m ON m.seq = a.seq '
+                f'WHERE a.seq > ? AND a.seq <= ? '
+                f'AND a.sender NOT IN (SELECT value FROM json_each(?))',
+                (low, through, viewer_names),
+            ).fetchall()
+        else:
+            raw_rows = db.execute(
+                f'WITH {ReadCursor.sql("?")}, requests AS ('
+                f'SELECT \'viewer\' AS actor, seq, sender, target '
+                f'FROM "{addressed}" '
+                f'WHERE seq > ? AND seq <= ? '
+                f'AND sender NOT IN (SELECT value FROM json_each(?))), '
+                f'{ReadCursor.joined_sql}, '
+                f'unread_rows AS MATERIALIZED ('
+                f'SELECT seq, sender, target FROM cursors WHERE {ReadCursor.unread_sql}) '
+                f'SELECT u.target, u.sender, m.mentions '
+                f'FROM unread_rows AS u '
+                f'CROSS JOIN "{message_input}" AS m ON m.seq = u.seq',
+                (json.dumps(active), low, through, viewer_names),
+            ).fetchall()
+        mention_key = FieldCodec.field_plan(ThreadMention, "thread").key
+        by_target: dict[str, int] = {}
+        decoded_rows: list[tuple[str, str, frozenset[str]]] = []
+        for raw_target, raw_sender, raw_mentions in raw_rows:
+            target = FieldCodec.decode(str, raw_target)
+            sender = FieldCodec.decode(str, raw_sender)
+            by_target[target] = by_target.get(target, 0) + 1
+            mentions = (
+                frozenset(item[mention_key] for item in json.loads(raw_mentions))
+                if len(raw_mentions) > 2
+                else frozenset()
+            )
+            decoded_rows.append((target, sender, mentions))
+        total = len(decoded_rows)
+        return {
+            query: query.scope.unread_count_from(total, by_target, decoded_rows)
+            for query in queries
+        }
+
+
+class _UnreadBatch:
+    """Queries proved cursor-compatible for one shared SQLite unread scan."""
+
+    __slots__ = (
+        "viewer_names",
+        "scan",
+        "queries",
+        "cursors",
+        "cursors_by_target",
+        "covered_targets",
+        "all_rows_ref",
+    )
+
+    def __init__(
+        self,
+        query: UnreadQuery,
+        scan: type[BatchableUnreadScan],
+    ) -> None:
+        self.viewer_names = query.viewer_names
+        self.scan = scan
+        self.queries: list[UnreadQuery] = [query]
+        self.cursors: dict[tuple[str, str, str], CursorRow] = {}
+        self.cursors_by_target: dict[str, dict[tuple[str, str, str], CursorRow]] = {}
+        self.covered_targets: set[str] = set()
+        self.all_rows_ref: object = _UNSET_FULL_CURSORS
+        query.scope.record_in_batch(self, query.cursors)
+        for row in query.cursors:
+            self._insert_cursor(row)
+
+    @classmethod
+    def start(cls, query: UnreadQuery, scan: type[BatchableUnreadScan]) -> _UnreadBatch:
+        return cls(query, scan)
+
+    def _insert_cursor(self, row: CursorRow) -> None:
+        self.cursors[row.key] = row
+        self.cursors_by_target.setdefault(row.target, {})[row.key] = row
+
+    def shares_full_rows(self, cursors: tuple[CursorRow, ...]) -> bool:
+        return self.all_rows_ref is cursors
+
+    def try_add(self, query: UnreadQuery, scan: type[BatchableUnreadScan]) -> bool:
+        if query.viewer_names != self.viewer_names:
+            return False
+        if query.scope.shares_full_cursors(self, query.cursors):
+            self.queries.append(query)
+            if scan.rank > self.scan.rank:
+                self.scan = scan
+            return True
+        query_map: dict[tuple[str, str, str], CursorRow] = {}
+        query_whole: dict[tuple[str, str, str], CursorRow] = {}
+        for row in query.cursors:
+            query_map[row.key] = row
+            if not row.target:
+                query_whole[row.key] = row
+        if query_whole != self.cursors_by_target.get("", {}):
+            return False
+        for key, row in query_map.items():
+            if key in self.cursors:
+                if self.cursors[key] != row:
+                    return False
+            elif self.all_rows_ref is not _UNSET_FULL_CURSORS or row.target in self.covered_targets:
+                return False
+        if not query.scope.compatible_with_batch(self, query_map):
+            return False
+        self.queries.append(query)
+        if scan.rank > self.scan.rank:
+            self.scan = scan
+        query.scope.record_in_batch(self, query.cursors)
+        for row in query.cursors:
+            if row.key not in self.cursors:
+                self._insert_cursor(row)
+        return True
+
+
+def execute_unread_queries(
+    db: sqlite3.Connection,
+    queries: Sequence[UnreadQuery],
+    *,
+    through: int,
+    after: int,
+    addressed: str,
+    message_input: str,
+    render: Callable[[str], str],
+) -> dict[UnreadQuery, int]:
+    """Run all unread queries in the fewest sound SQLite passes."""
+    if not queries:
+        return {}
+    batches: list[_UnreadBatch] = []
+    standalone: list[UnreadQuery] = []
+    for query in queries:
+        query.scan.plan_query(query, batches, standalone)
+    counts: dict[UnreadQuery, int] = {}
+    for batch in batches:
+        counts.update(batch.scan.execute_batch(
+            db, batch.queries, batch.cursors.values(),
+            through=through, after=after, addressed=addressed, message_input=message_input,
+        ))
+    for query in standalone:
+        counts[query] = StandaloneQueryScan.execute_one(
+            db, query, through=through, after=after,
+            addressed=addressed, message_input=message_input, render=render,
+        )
+    return counts
+
+
 @dataclass(frozen=True, slots=True)
 class ChannelDisplayScope(TargetedDisplayScope, ChannelScopeFactory["ChannelDisplayScope"]):
     """One captured local display predicate; it never changes delivery or history ownership."""
+
+    unread_scan: ClassVar[type[BatchableUnreadScan]] = TargetOnlyScan
 
     channel: str
     targets: frozenset[str]
@@ -1186,11 +1611,39 @@ class ChannelDisplayScope(TargetedDisplayScope, ChannelScopeFactory["ChannelDisp
     def target_values[V](self, values: Mapping[str, V]) -> Iterable[V]:
         return (values[target] for target in self.targets if target in values)
 
-    def activity(self, source: BusReader):
-        return source.target_activity(*self.condition)
+    def activity(self, clocks: ActivityClocks) -> ChannelActivity:
+        return ChannelActivity.combine(self.target_values(clocks.channels))
+
+    def unread_table_sql(self, addressed: str, message_input: str) -> str:
+        return f'"{addressed}"'
+
+    def shares_full_cursors(self, batch: _UnreadBatch, cursors: tuple[CursorRow, ...]) -> bool:
+        return False
+
+    def compatible_with_batch(
+        self, batch: _UnreadBatch, query_map: Mapping[tuple[str, str, str], CursorRow],
+    ) -> bool:
+        for target in self.targets:
+            target_rows = batch.cursors_by_target.get(target)
+            if target_rows:
+                for key, row in target_rows.items():
+                    if query_map.get(key) != row:
+                        return False
+        return True
+
+    def record_in_batch(self, batch: _UnreadBatch, cursors: tuple[CursorRow, ...]) -> None:
+        batch.covered_targets.update(self.targets)
+
+    def unread_count_from(
+        self,
+        total: int,
+        by_target: Mapping[str, int],
+        rows: Sequence[tuple[str, str, frozenset[str]]],
+    ) -> int:
+        return sum(by_target.get(target, 0) for target in self.targets)
 
     def lower_bound(self, cursor: ReadCursor, snapshot: RegistryProvenance) -> int:
-        return min((cursor.for_conversation(ChannelConversation(target)).high_water
+        return min((cursor.high_water_for(ChannelConversation(target))
                     for target in self.index_targets), default=0)
 
     @property
@@ -1220,6 +1673,19 @@ class AllTargetsDisplayScope(AnyTargetDisplayScope, ChannelDisplayScope, declare
 
     targets: frozenset[str] = frozenset()
 
+    def shares_full_cursors(self, batch: _UnreadBatch, cursors: tuple[CursorRow, ...]) -> bool:
+        return batch.shares_full_rows(cursors)
+
+    def compatible_with_batch(
+        self, batch: _UnreadBatch, query_map: Mapping[tuple[str, str, str], CursorRow],
+    ) -> bool:
+        return len(batch.cursors) <= len(query_map) and all(
+            query_map.get(key) == row for key, row in batch.cursors.items()
+        )
+
+    def record_in_batch(self, batch: _UnreadBatch, cursors: tuple[CursorRow, ...]) -> None:
+        batch.all_rows_ref = cursors
+
     @property
     def condition(self) -> tuple[str, tuple]:
         return "1", ()
@@ -1232,6 +1698,16 @@ class AllTargetsDisplayScope(AnyTargetDisplayScope, ChannelDisplayScope, declare
 class AllChannelDisplayScope(AllTargetsDisplayScope):
     """Only the complete wire view can acknowledge every conversation at once."""
 
+    unread_scan: ClassVar[type[BatchableUnreadScan]] = AllAddressedScan
+
+    def unread_count_from(
+        self,
+        total: int,
+        by_target: Mapping[str, int],
+        rows: Sequence[tuple[str, str, frozenset[str]]],
+    ) -> int:
+        return total
+
     def capture_all(self, reads: ReadLedger, viewer: str, snapshot: RegistrySnapshot,
                     source: BusSnapshot, *, document: ReadDocument, through: int) -> DisplayBasis:
         return DisplayBasis(viewer, snapshot.require(viewer).incarnation.wire_birth,
@@ -1242,6 +1718,8 @@ class AllChannelDisplayScope(AllTargetsDisplayScope):
 @dataclass(frozen=True, slots=True)
 class MemberActivityDisplayScope(AllTargetsDisplayScope):
     """Member activity may match a sender, DM peer or mention on any target."""
+
+    unread_scan: ClassVar[type[BatchableUnreadScan]] = MentionJoinedScan
 
     participant_names: frozenset[str] = frozenset()
 
@@ -1266,20 +1744,39 @@ class MemberActivityDisplayScope(AllTargetsDisplayScope):
         mention_key = FieldCodec.field_plan(ThreadMention, "thread").key
         return (f"{targets.within('{target}')} OR {names.within('{sender}')} OR "
                 f"({{target}} NOT LIKE '#%' AND {names.within('{target}')}) OR "
-                f"EXISTS (SELECT 1 FROM json_each({{mentions}}) "
-                f"WHERE {names.within('json_extract(value,?)')})",
+                f"({{mentions}} != '[]' AND EXISTS (SELECT 1 FROM json_each({{mentions}}) "
+                f"WHERE {names.within('json_extract(value,?)')}))",
                 (*targets.parameters, *names.parameters, *names.parameters, f"$.{mention_key}",
                  *names.parameters))
+
+    def unread_table_sql(self, addressed: str, message_input: str) -> str:
+        return f'"{addressed}" JOIN "{message_input}" USING(seq)'
+
+    def unread_count_from(
+        self,
+        total: int,
+        by_target: Mapping[str, int],
+        rows: Sequence[tuple[str, str, frozenset[str]]],
+    ) -> int:
+        targets = self.targets
+        names = self.participant_names
+        return sum(
+            1
+            for target, sender, mentions in rows
+            if target in targets
+            or sender in names
+            or (not target.startswith("#") and target in names)
+            or (mentions and not names.isdisjoint(mentions))
+        )
 
     def includes(self, message: ScopedMessage) -> bool:
         return self._includes(message.sender, message.target,
                               (mention.thread for mention in message.mentions))
 
-    def activity(self, source: BusReader):
-
+    def activity(self, clocks: ActivityClocks) -> ChannelActivity:
         return ChannelActivity.combine((
-            ChannelDisplayScope(self.channel, self.targets).activity(source),
-            source.participant_activity(self.participant_names),
+            *(clocks.channels[target] for target in self.targets if target in clocks.channels),
+            *(clocks.participants[name] for name in self.participant_names if name in clocks.participants),
         ))
 
     def _includes(self, sender: str, target: str, mentions: Iterable[str]) -> bool:
@@ -1302,6 +1799,8 @@ class UnreadQuery:
     predicate: str
     parameters: tuple
     viewer_names: str
+    scope: ChannelDisplayScope
+    scan: type[UnreadScanMode] = TargetOnlyScan
 
     @property
     def counting(self) -> UnreadQuery:
@@ -1332,4 +1831,5 @@ class UnreadQuery:
         moved conversation's lower high water is read under both cursors."""
         return replace(self, lower_bound=max(self.lower_bound, floor),
                        predicate=f"({self.predicate}) AND {targets.within('target')}",
-                       parameters=(*self.parameters, *targets.parameters))
+                       parameters=(*self.parameters, *targets.parameters),
+                       scan=StandaloneQueryScan)

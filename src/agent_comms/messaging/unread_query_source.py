@@ -10,3 +10,15 @@ class UnreadQuerySource(ABC):
 
     @abstractmethod
     def queries(self) -> tuple[UnreadQuery, ...]: ...
+
+
+class NoUnreadSelection(UnreadQuerySource):
+    """Sentinel selection before any unread snapshot has been evaluated."""
+
+    __slots__ = ()
+
+    def queries(self) -> tuple[UnreadQuery, ...]:
+        return ()
+
+
+NO_UNREAD_SELECTION = NoUnreadSelection()

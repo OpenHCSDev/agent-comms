@@ -325,8 +325,13 @@ class Messaging(BusMessaging, InputUserIdentity[Thread], PresenceMessageSender):
         path = str(CoordinationStore.path_in(self.root))
         with NativeCoordinationSession(path) as session, session.writing() as db:
             assignments = AssignmentStore(session)
+            by_reference: dict[MessageReference, list[HarnessDelivery]] = {}
+            for row in HarnessDelivery.for_recipients(
+                db, tuple((lookup, ref) for ref in references),
+            ):
+                by_reference.setdefault(row.reference, []).append(row)
             for ref in references:
-                existing = HarnessDelivery.for_recipients(db, ((lookup, ref),))
+                existing = by_reference.get(ref)
                 if existing:
                     for row in existing:
                         choice.update_existing(row, timestamp, assignments, db)

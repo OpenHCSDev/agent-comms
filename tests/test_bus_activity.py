@@ -34,7 +34,7 @@ def test_activity_family_tracks_original_roles_targets_and_member_scope(bus):
     clocks = bus.activity_clocks()
     assert clocks.channels == {"#team": ChannelActivity(30.0, 0.0),
                                "worker": ChannelActivity(20.0, 20.0)}
-    assert clocks.sent == {"author": 30.0, "human": 20.0}
+    assert clocks.sent == {"author": 0.0, "human": 20.0, "mentioned": 20.0, "worker": 20.0}
     scopes = (
         (ChannelDisplayScope("#team", frozenset({"#team"})), ChannelActivity(30.0, 0.0)),
         (AllChannelDisplayScope("#any"), ChannelActivity(30.0, 20.0)),
@@ -49,7 +49,7 @@ def test_activity_family_tracks_original_roles_targets_and_member_scope(bus):
     with bus.reading() as captured, captured.observing() as db:
         changes = db.total_changes
         for scope, expected in scopes:
-            assert scope.activity(captured) == expected
+            assert scope.activity(clocks) == expected
         assert db.total_changes == changes
 
 
