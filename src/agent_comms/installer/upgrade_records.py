@@ -15,12 +15,13 @@ from typing import Annotated, ClassVar, Self, TextIO
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.cli_bridges.bridge_pause import BridgeResume
+from agent_comms.cli_verbs.cli_verb import CliCommand
 from agent_comms.cli_verbs.read_back import BusReadBack
 from agent_comms.cli_verbs.reconcile_stores import StoreDifference
 from agent_comms.execution.runtime_processes import RuntimeProcesses
 from agent_comms.host_services import RestartedService
 from agent_comms.installer.backup import BackupReport, RestoreSpace
-from agent_comms.installer.interpreter_operation import PhaseTiming
+from agent_comms.installer.interpreter_operation import PhaseTiming, SubjectPhase
 from agent_comms.installer.owner_starts import OwnerStart
 from agent_comms.installer.practice import PracticeMeasurement
 from agent_comms.installer.probes.carry import (
@@ -46,6 +47,17 @@ class CarryStepRunner(ABC):
     def call_steps[Answer](
         self, steps: tuple[Carry, ...], operation: CarryOperation[Answer]
     ) -> tuple[Answer, ...]: ...
+
+
+@dataclass(frozen=True, kw_only=True)
+class OwnersPhase(SubjectPhase):
+    """One concurrent batch of owner requests, measured by its elapsed wall time."""
+
+    command: type[CliCommand]
+
+    @property
+    def subject(self) -> str:
+        return self.command.declared_name
 
 
 @dataclass(frozen=True)
