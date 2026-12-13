@@ -86,7 +86,7 @@ from agent_comms.projects.slop import Derivation, Slop
 from agent_comms.storage.recorded_time import EventTime
 from agent_comms.team import order
 from agent_comms.team.forwarder_check import forwarders_added
-from agent_comms.team.order import TeamVerb
+from agent_comms.team.order import TeamCommandVerb
 from agent_comms.team.publication_rules import ClosedUnmergedPullRequest
 from agent_comms.team.standing_rules import HeadReviewRule, StandingRule
 from agent_comms.transport.tool_caller import ThreadCaller
@@ -179,7 +179,7 @@ def alarm(ctx) -> NoReturn:
         time.sleep(60)
 
 
-class JudgeVerb(TeamVerb):
+class JudgeVerb(TeamCommandVerb):
     """A verb of `judge`."""
 
 

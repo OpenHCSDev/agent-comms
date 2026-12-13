@@ -40,7 +40,7 @@ from agent_comms.installer.launch import InstallRun
 from agent_comms.installer.logs import InstallLogs, InstallRunning, InstallUnit
 from agent_comms.installer.request import InstallRequest
 from agent_comms.installer.runtime_record import CorePackage
-from agent_comms.installer.upgrade import RehearsedUpgrade
+from agent_comms.installer.upgrade_records import RehearsedUpgrade
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.messages import Message

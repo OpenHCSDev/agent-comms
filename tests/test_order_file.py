@@ -22,13 +22,12 @@ from agent_comms.team.judge import FixText, RoastText
 from agent_comms.team.order import (
     EndVerb,
     InstallVerb,
-    OrderActionResult,
     OrderFile,
     OrderVerb,
-    ReadOrderAction,
     SessionEndVerb,
     main,
 )
+from agent_comms.team.team_verb import OrderActionResult, ReadOrderAction
 from agent_comms.team.request import RequestAddVerb
 from agent_comms.team.standing import InstallDue
 from agent_comms.transport.tool_caller import ForkCaller

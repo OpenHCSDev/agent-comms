@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.team.order import OrderActionResult
 from agent_comms.team.request import RequestVerb
 from agent_comms.team.team_comms import TeamComms
+from agent_comms.team.team_verb import OrderActionResult
 from agent_comms.transport.request import tool_field
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tool_request import ThreadToolRequest, WorkArea

@@ -15,7 +15,7 @@ from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.active_route import active_route_path
 from agent_comms.installer.backup import StoreBackup
 from agent_comms.installer.install_choices import RehearsalMode
-from agent_comms.installer.launch import InstallReport
+from agent_comms.installer.install_report import InstallReport
 from agent_comms.installer.probes.carry import Carried, Carry
 from agent_comms.installer.refusals import UpgradeRefused
 from agent_comms.installer.request import InstallRequest

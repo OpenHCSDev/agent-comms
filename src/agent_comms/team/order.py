@@ -126,9 +126,19 @@ from agent_comms.storage.typed_table import RowNotFoundError
 from agent_comms.team.board_actions import BoardActionApplied, BoardActionOffer
 from agent_comms.team.forwarder_check import forwarders_added
 from agent_comms.team.standing import DeliveryAwaitingJudgement, InstallDue, UnownedWheelSpin
-from agent_comms.team.standing_rules import ClearingVerb, HuntDue, OwedAnswer
+from agent_comms.team.standing_rules import HuntDue, OwedAnswer
 from agent_comms.team.team_comms import TeamComms, team_wire
 from agent_comms.team.team_hud import TeamBoardPublicationStore
+from agent_comms.team.team_verb import (
+    AppliedOrderAction,
+    OrderActionIdentity,
+    OrderActionResult,
+    ReadOrderAction,
+    Reasoned,
+    TeamExecutionContext,
+    TeamVerb,
+    TeamVerbActionOffer,
+)
 from agent_comms.transport.tool_caller import ForkCaller, NoThreadCaller, PeerCaller
 from agent_comms.transport.tool_request import ServedRequest
 from agent_comms.transport.tools.order_commands import (
@@ -150,15 +160,6 @@ def refuse(text, *families):
     """Core's text families decide what the teammate may write; nothing is recorded when one refuses."""
     if refused := [r for family in families if (r := family.refused(text))]:
         sys.exit('REFUSED, nothing recorded: ' + ' '.join(refused))
-
-
-class OrderActionIdentity(
-    DeclaredFamily, affix="OrderActionIdentity", discovery_package="agent_comms.team"
-):
-    """One typed identity an order action affected or attempted."""
-
-    @abstractmethod
-    def text(self) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -275,39 +276,6 @@ class HuntQueueIdentity(OrderActionIdentity):
 class TeamRosterIdentity(OrderActionIdentity):
     def text(self) -> str:
         return "roster=team"
-
-
-class OrderActionResult(ReportPublication, DeclaredFamily, affix="OrderActionResult"):
-    """One unmistakable outcome from the shared teammate-verb boundary."""
-
-    def with_notes(self, notes: tuple[str, ...]) -> OrderActionResult:
-        return self
-
-
-@dataclass(frozen=True)
-class AppliedOrderAction(OrderActionResult):
-    verb: type[TeamVerb]
-    identity: tuple[OrderActionIdentity, ...]
-    notes: tuple[str, ...] = ()
-
-    def lines(self) -> tuple[str, ...]:
-        detail = " ".join(identity.text() for identity in self.identity) or "completed"
-        return (f"APPLIED {self.verb.declared_name}: {detail}", *self.notes)
-
-    def with_notes(self, notes: tuple[str, ...]) -> AppliedOrderAction:
-        return replace(self, notes=(*self.notes, *notes))
-
-
-@dataclass(frozen=True)
-class ReadOrderAction(OrderActionResult):
-    """An attempted action that changed nothing, with its declared target identity."""
-
-    verb: type[TeamVerb]
-    identity: tuple[OrderActionIdentity, ...]
-
-    def lines(self) -> tuple[str, ...]:
-        detail = " ".join(identity.text() for identity in self.identity)
-        return (f"NO CHANGE {self.verb.declared_name}: {detail}",)
 
 
 class CommandDeliverySource(DeliverySource, declared_name=None):
@@ -575,7 +543,7 @@ STAGES = (
 )  # where a mistake was caught; later is worse
 
 
-class TeamContext(BaseModel):
+class TeamContext(TeamExecutionContext, BaseModel):
     """The selected root's bus and canonical reads, shared by command families."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -585,6 +553,9 @@ class TeamContext(BaseModel):
         InstanceOf[ForkCaller] | InstanceOf[PeerCaller] | InstanceOf[NoThreadCaller], Field(exclude=True)
     ] = NoThreadCaller()
     _comms: TeamComms = PrivateAttr()
+
+    def with_actor(self, actor: ForkCaller | PeerCaller | NoThreadCaller) -> Self:
+        return self.model_copy(update={"actor": actor})
 
     def model_post_init(self, context: object) -> None:
         self._comms = team_wire(self.root)
@@ -1058,108 +1029,15 @@ class Team(TeamContext):
         return tuple(todo.id for todo in todos)
 
 
-@dataclass(frozen=True, kw_only=True)
-class TeamVerb(ClearingVerb, affix="Verb", discovery_package="agent_comms.team"):
-    """One teammate verb: its options are its fields, its parser comes from them, and run() does the work."""
+class TeamCommandVerb(TeamVerb, declared_name=None):
+    """A teammate verb that executes against a full ``Team`` context."""
 
-    fork: Annotated[
-        ForkCaller | NoThreadCaller,
-        Normalize(FieldCodec.encode),
-        Argument(
-            flags=("--fork",), options={"type": ForkCaller, "help": "the acting thread's name"}
-        ),
-    ] = NoThreadCaller()
-    acting_as: Annotated[
-        PeerCaller | NoThreadCaller,
-        Normalize(FieldCodec.encode),
-        Argument(flags=("--as",), options={
-            "type": PeerCaller,
-            "help": "another teammate in #teammates acting under its own name"}),
-    ] = NoThreadCaller()
-
-    @property
-    def actor(self) -> ForkCaller | PeerCaller | NoThreadCaller:
-        """A fork acts for the teammate; a peer teammate acts as itself."""
-        return self.fork.acting_caller(self.acting_as)
-
-    def __post_init__(self) -> None:
-        if problems := self.argument_problems():
-            raise TodoProblems(problems)
-
-    def argument_problems(self) -> dict[str, str]:
-        """Members add their cross-field rules; FieldCodec owns their field rules."""
-        return {}
-
-    def who(self, ctx: Team) -> str:
-        return ctx.actor_name
-
-    def acting(self, ctx: Team) -> Team:
-        """The verb acts as the teammate its arguments name, else as the one its context holds."""
-        return ctx.model_copy(update={'actor': self.actor.acting_caller(ctx.actor)})
-
-    def apply(self, ctx: Team) -> OrderActionResult:
-        ctx = self.acting(ctx)
-        ctx.actor.rejoin(ctx.comms)
-        return self.present(self.act(ctx))
-
-    @staticmethod
-    def present(result: OrderActionResult) -> OrderActionResult:
-        for line in result.lines():
-            print(line)
-        return result
-
-    def act(self, ctx: Team) -> OrderActionResult:
-        return self.run(ctx)
-
-    def applied(self, *identity: OrderActionIdentity) -> AppliedOrderAction:
-        """Build this declared member's result from identities its own code supplies."""
-        return AppliedOrderAction(type(self), tuple(identity))
-
-    def unchanged(self, *identity: OrderActionIdentity) -> ReadOrderAction:
-        """Name the attempted member and targets when no state changed."""
-        return ReadOrderAction(type(self), tuple(identity))
-
-    @classmethod
-    def action_offers(
-        cls,
-        values: Mapping[str, str],
-        observation: TextDigest,
-        recipient: ThreadIncarnation | None,
-    ) -> tuple[BoardActionOffer, ...]:
-        return tuple(TeamVerbActionOffer(cls, arguments, observation, recipient)
-                     for arguments in cls.command_arguments(values))
-
-    @abstractmethod
-    def run(self, ctx: Team) -> OrderActionResult: ...
-
-
-@dataclass(frozen=True)
-class TeamVerbActionOffer(BoardActionOffer):
-    """A teammate verb with every argument supplied by one current rule observation."""
-
-    verb: type[TeamVerb]
-    arguments: tuple[str, ...]
-    observation: TextDigest
-    recipient: ThreadIncarnation | None = None
-
-    @property
-    def label(self) -> str:
-        return self.verb.help
-
-    @property
-    def words(self) -> tuple[str, ...]:
-        return (self.verb.tool(), self.verb.declared_name, *self.arguments)
-
-    def execute(self, root: Path, actor: str) -> BoardActionApplied:
-        action = TeamVerb.parse((self.verb.declared_name, *self.arguments))
-        if type(action) is not self.verb:
-            raise RelationViolationError("The board action declaration changed")
-        result = action.apply(Team(root=root, actor=PeerCaller(actor)))
-        return BoardActionApplied(result.lines())
+    def run_on_root(self, root: Path, actor: PeerCaller) -> OrderActionResult:
+        return self.apply(Team(root=root, actor=actor))
 
 
 @dataclass(frozen=True, kw_only=True)
-class DirectiveVerb(TeamVerb):
+class DirectiveVerb(TeamCommandVerb):
     """An action may answer named directives; unrelated work cannot clear them."""
 
     answers: Annotated[
@@ -1259,15 +1137,8 @@ class DirectiveVerb(TeamVerb):
     ) -> OrderActionResult: ...
 
 
-class OrderVerb(TeamVerb):
+class OrderVerb(TeamCommandVerb):
     """A verb of `order`."""
-
-
-@dataclass(frozen=True, kw_only=True)
-class Reasoned:
-    """A verb that records why the teammate acted."""
-
-    why: Annotated[str, Argument(flags=("--why",))]
 
 
 @dataclass(frozen=True, kw_only=True)
