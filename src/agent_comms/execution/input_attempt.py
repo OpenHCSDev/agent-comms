@@ -59,6 +59,9 @@ class ClearedInputState(KnownInputState):
     def require_not_cleared(self) -> None:
         raise InputAlreadyCleared("Input was explicitly cleared")
 
+    def direct_ignored_items[T](self, item: T) -> tuple[T, ...]:
+        return (item,)
+
 
 @dataclass(frozen=True, slots=True)
 class GoalInputDecision:
@@ -114,6 +117,16 @@ class InputAttempt(
 
     def unstored_items(self) -> tuple[InputAttempt, ...]:
         return (self,)
+
+    def direct_acknowledged_items[T](self, item: T) -> tuple[T, ...]:
+        """Return ``item`` when this stored disposition already started and needs harness-delivery reconciliation."""
+        del item
+        return ()
+
+    def direct_ignored_items[T](self, item: T) -> tuple[T, ...]:
+        """Return ``item`` when this stored disposition settled unsent and needs harness-delivery reconciliation."""
+        del item
+        return ()
 
     def require_stored_key(self, key: InputKey) -> None:
         raise ValueError("Input document key differs from its attempt")
@@ -493,6 +506,9 @@ class ClearedNativeInput(ClearedInputState, SentInput):
 class StartedInput(KnownInputState, SentInput):
     def counts_as_started(self) -> bool:
         return True
+
+    def direct_acknowledged_items[T](self, item: T) -> tuple[T, ...]:
+        return (item,)
     public_status = "started"
     cancellation_feedback = "Native input started; turn cancelled."
 
@@ -573,6 +589,9 @@ class NotSentInput(KnownInputState, Unresolved, RecoverableUnboundInput):
     cancellation_feedback = (
         "Not sent — cancellation completed before native delivery."
     )
+
+    def direct_ignored_items[T](self, item: T) -> tuple[T, ...]:
+        return (item,)
 
 
 class MissingInput(InputAttempt):
