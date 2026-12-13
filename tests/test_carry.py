@@ -28,7 +28,7 @@ from agent_comms.installer.backup import StoreBackup, bus_files
 from agent_comms.installer.carry import CarryChain, FinishedCarryStore
 from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.interpreter_operation import InstallClock, TargetProgram
-from agent_comms.installer.launch import InstallReport
+from agent_comms.installer.install_report import InstallReport
 from agent_comms.installer.practice import PracticeCopy
 from agent_comms.installer.probes.carry import Carried, Carry, MigrateOperation
 from agent_comms.installer.probes.commands import CliOutput, CliUndecodableError
@@ -39,16 +39,18 @@ from agent_comms.installer.upgrade import (
     ExistingBusInstall,
     PreparedMigration,
     UnchangedInstall,
-    UnchangedRehearsal,
     carried,
 )
 from agent_comms.installer.upgrade_phases import (
     OwnersStopped,
     PracticeBus,
-    RehearsalFiles,
     Stack,
-    StepRun,
     TargetStack,
+)
+from agent_comms.installer.upgrade_records import (
+    RehearsalFiles,
+    StepRun,
+    UnchangedRehearsal,
 )
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_store import RegistryStore

@@ -29,7 +29,7 @@ from agent_comms.installer.probes.native import PrepareProducerDigestsProbe
 from agent_comms.installer.runtime_home import TestHome
 from agent_comms.installer.runtime_record import CorePackage
 from agent_comms.installer.runtime_stack import RuntimeStack
-from agent_comms.installer.upgrade import (
+from agent_comms.installer.upgrade_records import (
     CarriedRehearsal,
     CarriedRun,
     CreatedRun,

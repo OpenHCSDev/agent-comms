@@ -87,77 +87,13 @@ class OwnersPhase(SubjectPhase):
         return self.command.declared_name
 
 
-@dataclass(frozen=True)
-class StepRun:
-    """One step's run on one bus, and the schema objects it rebuilt each store for: a rebuild
-    of a 1.18 GB bus that said only "1 changed" took a host read to explain. The differences
-    live on the step itself, because a report holds its steps as StepRun and the codec
-    encodes each by that declared type: a subclass's field never reached the reader."""
-
-    carry: str
-    carried: Carried
-    differences: tuple[StoreDifference, ...] = ()
-
-    def lines(self) -> tuple[str, ...]:
-        return (f"Carried {self.carry}: {self.carried.changed} changed", *(
-            f"  {each.path}: {each.difference}" for each in self.differences))
-
-
-@dataclass(frozen=True)
-class RehearsalFiles:
-    """The rehearsal's named rewrite set and the restore reservation it requires."""
-
-    identical: int
-    rewritten: int
-    names: tuple[Annotated[Path, PathText], ...]
-    restore_bytes: int
-
-    @classmethod
-    def none(cls) -> RehearsalFiles:
-        """The files of a rehearsal that rewrote nothing."""
-        return cls(0, 0, (), 0)
-
-    @staticmethod
-    def declared(steps: tuple[StepRun, ...]) -> frozenset[Path]:
-        return frozenset(name for step in steps for name in step.carried.rewritten)
-
-    def require_rehearsal(self, rehearsal: RehearsalFiles) -> None:
-        outside = sorted(set(self.names) - set(rehearsal.names))
-        if outside:
-            raise UpgradeRefused(f"Live carries changed files absent from rehearsal: {outside}")
-
-
-@dataclass(frozen=True)
-class CarriedPass(Extendable):
-    """What a rehearsal and a live install share: the steps, the files they changed, and the
-    bus read back."""
-
-    steps: tuple[StepRun, ...]
-    files: RehearsalFiles
-    read: BusReadBack
-    retired_inputs: tuple[StepRun, ...] = field(default=(), kw_only=True)
-
-    def after_acceptance(self, pending: tuple[Carry, ...], stack: TargetStack) -> Self:
-        return replace(self, retired_inputs=tuple(
-            StepRun(step.declared_name, retired) for step, retired in
-            zip(pending, stack.call_steps(pending, RetireInputsOperation()), strict=True)
-        ))
-
-    def require_read(self, carried_from: BusReadBack) -> None:
-        """The bus reads back after its carry what it read before it, or the carry lost
-        something on this root."""
-        if self.read != carried_from:
-            raise UpgradeRefused(
-                f"The carried bus read back {self.read}; before its carry it read {carried_from}")
-
-
-@dataclass(frozen=True)
-class RestartedServices:
-    services: tuple[RestartedService, ...]
-
-    def service_lines(self) -> tuple[str, ...]:
-        return (f"Restarted services: "
-                f"{', '.join(service.line() for service in self.services) or 'none'}",)
+from agent_comms.installer.upgrade_records import (
+    CarriedPass,
+    CarryStepRunner,
+    RehearsalFiles,
+    RestartedServices,
+    StepRun,
+)
 
 
 @dataclass(frozen=True)
@@ -391,7 +327,7 @@ class Stack(RuntimeStack):
 
 
 @dataclass(frozen=True)
-class TargetStack(TargetRuntime, Stack):
+class TargetStack(CarryStepRunner, TargetRuntime, Stack):
     """The built target owns carry declarations and the locks its worker borrows."""
 
     @contextmanager

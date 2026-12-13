@@ -15,12 +15,9 @@ from agent_comms.installer.reporting import RootWriter, UnpostedWriter
 from agent_comms.nominal.field_codec import SingleFieldValue, SubclassUnion
 
 if TYPE_CHECKING:
-    from agent_comms.installer.launch import InstallReport
-    from agent_comms.installer.upgrade import (
-        Install,
-        Rehearsal,
-        RehearsedUpgrade,
-    )
+    from agent_comms.installer.install_report import InstallReport
+    from agent_comms.installer.upgrade import Install
+    from agent_comms.installer.upgrade_records import Rehearsal, RehearsedUpgrade
     from agent_comms.installer.upgrade_phases import (
         OwnersStopped,
         Stack,

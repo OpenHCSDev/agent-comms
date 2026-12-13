@@ -26,7 +26,7 @@ from agent_comms.task_attachments.team_pings import (
     WatchingAlarms,
 )
 from agent_comms.team import judge
-from agent_comms.team.order import TeamVerbActionOffer
+from agent_comms.team.team_verb import TeamVerbActionOffer
 from agent_comms.team.standing_rules import ServicePassFailing
 from agent_comms.team.team_hud import CodexUsage, TeamHud, UnreadableUsage
 from agent_comms.team.team_hud_records import HudRecord, Teammate, TeamOrder

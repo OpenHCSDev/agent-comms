@@ -110,13 +110,13 @@ from agent_comms.storage.store_files import ExclusiveLock, StoreLockContention, 
 from agent_comms.task_attachments.owner_notices import ChokeholdNotice, VibeCheckNotice
 from agent_comms.task_attachments.team_pings import RulePing, TeamUpdate
 from agent_comms.team.order import (
-    AppliedOrderAction,
     ListedProblems,
     OrderFile,
     SayVerb,
     SendVerb,
     Team,
 )
+from agent_comms.team.team_verb import AppliedOrderAction
 from agent_comms.team.questions import UnansweredTeammateAsks
 from agent_comms.team.standing import (
     DeliveryAwaitingJudgement,

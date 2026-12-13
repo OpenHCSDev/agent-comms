@@ -18,7 +18,7 @@ from agent_comms.installer.backup import BackupReport, RestoreSpace
 from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.install_choices import LiveMode, RehearsalMode
 from agent_comms.installer.interpreter_operation import CommandPhase, InstalledProgram, PhaseTiming
-from agent_comms.installer.launch import InstallReport
+from agent_comms.installer.install_report import InstallReport
 from agent_comms.installer.owner_starts import RefusedOwner, StartedOwner
 from agent_comms.installer.probes.carry import Carried
 from agent_comms.installer.probes.harnesses import InstallResult
@@ -31,24 +31,21 @@ from agent_comms.installer.reporting import (
 )
 from agent_comms.installer.request import InstallRequest
 from agent_comms.installer.target_tree import TargetTree
-from agent_comms.installer.upgrade import (
+from agent_comms.installer.upgrade import upgrade
+from agent_comms.installer.upgrade_phases import RuntimeWriter, Stack
+from agent_comms.installer.upgrade_records import (
+    CarriedPass,
     CarriedRun,
     CreatedRun,
     FinishedInstall,
     FreshRehearsal,
     InstalledUpgrade,
+    RehearsalFiles,
     RetiredRun,
+    StepRun,
     UnchangedRun,
     UnresumedUpgrade,
     Upgrade,
-    upgrade,
-)
-from agent_comms.installer.upgrade_phases import (
-    CarriedPass,
-    RehearsalFiles,
-    RuntimeWriter,
-    Stack,
-    StepRun,
 )
 from agent_comms.messaging.channel_targets import CommsTag
 from agent_comms.nominal.field_codec import FieldCodec

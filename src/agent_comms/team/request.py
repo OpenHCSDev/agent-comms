@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from dataclasses import dataclass
 from functools import partial
+from pathlib import Path
 from typing import Annotated
 
 from agent_comms.messaging.bus_write import HeldBusWrite
@@ -13,8 +14,14 @@ from agent_comms.planning.order_words import StrikeReason
 from agent_comms.planning.owner_requests import OwnerRequestId
 from agent_comms.planning.request_reading import RequestWithOrders
 from agent_comms.registry.thread_identity import ThreadIncarnation
-from agent_comms.team.order import OrderActionResult, Reasoned, Team, TeamVerb
-from agent_comms.team.team_comms import TeamComms
+from agent_comms.team.team_comms import TeamComms, team_wire
+from agent_comms.team.team_verb import (
+    OrderActionResult,
+    Reasoned,
+    TeamExecutionContext,
+    TeamVerb,
+)
+from agent_comms.transport.tool_caller import PeerCaller
 
 
 @dataclass(frozen=True)
@@ -43,7 +50,13 @@ class ListedRequestsResult(OrderActionResult):
 class RequestVerb(TeamVerb, affix="Verb"):
     """One operation family shared by CLI and native tools; the caller supplies its actor."""
 
-    def run(self, ctx: Team) -> OrderActionResult:
+    def run_on_root(self, root: Path, actor: PeerCaller) -> OrderActionResult:
+        comms = team_wire(root)
+        acting = self.actor.acting_caller(actor)
+        acting.rejoin(comms)
+        return self.present(self.execute(comms, acting.identity(comms)))
+
+    def run(self, ctx: TeamExecutionContext) -> OrderActionResult:
         return self.execute(ctx.comms, ctx.actor_identity)
 
     def execute(self, comms: TeamComms, actor: ThreadIncarnation) -> OrderActionResult:
@@ -118,5 +131,5 @@ class RequestListVerb(RequestVerb, declared_name="list"):
         return ListedRequestsResult(RequestWithOrders.board(comms.goals.todos))
 
 
-def main(a: list[str], ctx: Team) -> None:
+def main(a: list[str], ctx: TeamExecutionContext) -> None:
     RequestVerb.parse(a).apply(ctx)
