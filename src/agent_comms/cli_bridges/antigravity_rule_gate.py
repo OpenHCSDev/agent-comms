@@ -9,6 +9,7 @@ same startup and post-compaction rule deal as Pi and Claude Code.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shlex
@@ -28,7 +29,10 @@ from agent_comms.cli_bridges.antigravity_transcript import (
 from agent_comms.cli_bridges.goal_semantics import AntigravityGoalHarness, GoalCursorState
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.cli_bridges.shared import Serve
-from agent_comms.comms import client_wire
+from agent_comms.comms import Comms, client_wire
+from agent_comms.context_segments.watcher import WatcherRole
+from agent_comms.execution.context_reading import ContextUsage
+from agent_comms.execution.pi_counts import PiCount, ReportedCount, UnreportedCount
 from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.repo import Repo
@@ -40,7 +44,9 @@ from agent_comms.registry.agent_settings_wire import (
     ThreadSettingsScope,
 )
 from agent_comms.registry.scoped_rule_deal import ScopedRuleDeal, default_settings_root_if_present
+from agent_comms.registry.threads import Thread
 from agent_comms.storage.store_files import AtomicFile
+from agent_comms.team.compaction_recovery import ThreadCompactionRecovery
 from agent_comms.team.deal_delivery import (
     DealDelivery,
     EmptyDealDelivery,
@@ -53,6 +59,7 @@ from agent_comms.team.rule_deal import (
     DealTrigger,
     DealtRuleGate,
     Owed,
+    Redeals,
     RuleGateSettings,
     StartedDeal,
     TupleDealDeliveryAction,
@@ -60,17 +67,27 @@ from agent_comms.team.rule_deal import (
 )
 from agent_comms.team.rule_deal_audit import AuditDue
 from agent_comms_hooks.shell_commands import EmergencyHookStop
-from agent_comms_hooks.skill import DeckReader
+from agent_comms_hooks.skill import DeckReader, RulesOnly
 from agent_comms_hooks.watch import SessionCommandError
 
 @dataclass(frozen=True, slots=True)
 class _InjectedDealAction(TupleDealDeliveryAction):
     gate: AntigravityRuleGate
+    reader: type[DeckReader]
     trigger: DealTrigger
     repos: tuple[Repo, ...]
+    guidance: tuple[str, ...] = ()
 
     def deliver_deal(self) -> tuple[str, ...]:
-        return self.gate._deliver_injected(self.trigger, self.repos)
+        return self.gate._deliver_injected(self.reader, self.trigger, self.repos, self.guidance)
+
+
+@dataclass(frozen=True, slots=True)
+class _AntigravityCompactionRecovery(ThreadCompactionRecovery):
+    """Bound Antigravity session reusing Core's shared `ThreadCompactionRecovery` owner."""
+
+    comms: Comms
+    thread: Thread
 
 
 _CHECKPOINT_SUFFIX = ".agy-checkpoint.json"
@@ -159,6 +176,9 @@ class AntigravityCheckpointCursor:
     deal_mtime_ns: int = 0
     bypass: bool = False
     workspace_key: tuple[str, ...] = ()
+    recovery_step: int = -1
+    watcher_sha256: str = ""
+    owner_bus_sha256: str = ""
 
     @classmethod
     def read(cls, path: Path) -> AntigravityCheckpointCursor:
@@ -182,6 +202,9 @@ class AntigravityCheckpointCursor:
             deal_mtime_ns=int(raw.get("deal_mtime_ns", 0)),
             bypass=bool(raw.get("bypass", False)),
             workspace_key=workspace_key,
+            recovery_step=int(raw.get("recovery_step", -1)),
+            watcher_sha256=str(raw.get("watcher_sha256", "")),
+            owner_bus_sha256=str(raw.get("owner_bus_sha256", "")),
         )
 
     def write(self, path: Path) -> None:
@@ -196,6 +219,9 @@ class AntigravityCheckpointCursor:
                     "deal_mtime_ns": self.deal_mtime_ns,
                     "bypass": self.bypass,
                     "workspace_key": list(self.workspace_key),
+                    "recovery_step": self.recovery_step,
+                    "watcher_sha256": self.watcher_sha256,
+                    "owner_bus_sha256": self.owner_bus_sha256,
                 }
             ).encode("utf-8")
         )
@@ -305,17 +331,22 @@ class BoundThreadRecord:
 
 
 @dataclass
-class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate):
+class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate, Redeals):
     """One Antigravity conversation's rule deal, stored beside its `transcript.jsonl`."""
 
     transcript_path: Path
     artifact_dir: Path
     cwd: Path
     workspace_paths: tuple[Path, ...]
+    conversation_id: str = ""
     settings_root: Path | None = None
     settings_scope: AgentSettingsScope | None = None
     denied_reason: str = field(default="", init=False)
     active_delivery: DealDelivery = field(default_factory=EmptyDealDelivery, init=False)
+    _emitted_messages: list[str] = field(default_factory=list, init=False)
+    _active_repos: tuple[Repo, ...] = field(default=(), init=False)
+    _active_guidance: tuple[str, ...] = field(default=(), init=False)
+    _cached_thread_name: str | None = field(default=None, init=False)
 
     def delivery(self) -> DealDelivery:
         return self.active_delivery
@@ -374,14 +405,21 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate):
 
     def latest_checkpoint(self) -> tuple[int, str, int]:
         """Return ``(step_index, created_at, transcript_size)`` for the newest ``CHECKPOINT``."""
+        step, created_at, size, _tokens = self.latest_transcript_state()
+        return (step, created_at, size)
+
+    def latest_transcript_state(self) -> tuple[int, str, int, int]:
+        """Return ``(checkpoint_step, checkpoint_at, transcript_size, latest_tokens)``."""
         if self.transcript_path == Path() or not self.transcript_path.is_file():
-            return (-1, "", 0)
+            return (-1, "", 0, 0)
         size = self.transcript_path.stat().st_size
+        reader = AntigravityJsonLines()
         with self.transcript_path.open("rb") as stream:
-            found = AntigravityJsonLines().latest_checkpoint(stream, size)
+            found = reader.latest_checkpoint(stream, size)
+            tokens = reader.latest_usage_tokens(stream, size)
         if found is None:
-            return (-1, "", size)
-        return (found[0], found[1], size)
+            return (-1, "", size, tokens)
+        return (found[0], found[1], size, tokens)
 
     def team_repositories(self) -> tuple[Repo, ...]:
         try:
@@ -426,13 +464,27 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate):
             workspace_key=self._workspace_key(),
         ).write(self.checkpoint_cursor_path)
 
-    def _save_cursor(self, step: int, at: str, size: int) -> None:
+    def _save_cursor(
+        self,
+        step: int,
+        at: str,
+        size: int,
+        *,
+        recovery_step: int | None = None,
+        watcher_sha256: str | None = None,
+        owner_bus_sha256: str | None = None,
+        previous: AntigravityCheckpointCursor | None = None,
+    ) -> None:
+        base = previous if previous is not None else AntigravityCheckpointCursor()
         AntigravityCheckpointCursor(
             checkpoint_step=step,
             checkpoint_at=at,
             transcript_size=size,
             gate_open=self.state().is_open(),
             deal_mtime_ns=self._deal_mtime_ns(),
+            recovery_step=base.recovery_step if recovery_step is None else recovery_step,
+            watcher_sha256=base.watcher_sha256 if watcher_sha256 is None else watcher_sha256,
+            owner_bus_sha256=base.owner_bus_sha256 if owner_bus_sha256 is None else owner_bus_sha256,
         ).write(self.checkpoint_cursor_path)
 
     def owner_bus_words(self) -> str:
@@ -484,21 +536,48 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate):
     def deal_fresh(self, trigger: DealTrigger, repos: tuple[Repo, ...]) -> str:
         self.active_delivery = EmptyDealDelivery()
         prompts = self.owner_words()
-        self.deal(DeckReader, AuditDue(prompts, repos), trigger)
+        guidance, _text, _sha = self._watcher_state()
+        self.deal(DeckReader, AuditDue(prompts, repos, guidance), trigger)
         return self._order_text(trigger, prompts)
 
-    def _deliver_injected(self, trigger: DealTrigger, repos: tuple[Repo, ...]) -> tuple[str, ...]:
+    def _deliver_injected(
+        self,
+        reader: type[DeckReader],
+        trigger: DealTrigger,
+        repos: tuple[Repo, ...],
+        guidance: tuple[str, ...] = (),
+    ) -> tuple[str, ...]:
         settings = RuleGateSettings.capture(self.current())
         chunks, delivery = InjectedDelivery.render(
-            DeckReader.sources_for(settings), max_bytes=_MAX_INJECT_BYTES
+            reader.sources_for(settings), max_bytes=_MAX_INJECT_BYTES
         )
         self.active_delivery = delivery
         prompts = self.owner_words()
-        self.deal(DeckReader, AuditDue(prompts, repos), trigger)
+        self.deal(reader, AuditDue(prompts, repos, guidance), trigger)
         return (*chunks, self._order_text(trigger, prompts))
 
-    def _deal_injected(self, trigger: DealTrigger, repos: tuple[Repo, ...]) -> tuple[str, ...]:
-        return trigger.deliver(self.current().mode, _InjectedDealAction(self, trigger, repos))
+    def _deal_injected(
+        self,
+        reader: type[DeckReader],
+        trigger: DealTrigger,
+        repos: tuple[Repo, ...],
+        guidance: tuple[str, ...] = (),
+    ) -> tuple[str, ...]:
+        return trigger.deliver(
+            self.current().mode, _InjectedDealAction(self, reader, trigger, repos, guidance)
+        )
+
+    def renew(self, trigger: DealTrigger) -> None:
+        """Start or compaction: inject papers + rules through the shared `Redeals` owner."""
+        self._emitted_messages.extend(
+            self._deal_injected(DeckReader, trigger, self._active_repos, self._active_guidance)
+        )
+
+    def reread(self, trigger: DealTrigger) -> None:
+        """Mid-turn context-threshold refresh: inject rules + watcher guidance without re-dealing papers."""
+        self._emitted_messages.extend(
+            self._deal_injected(RulesOnly, trigger, self._active_repos, self._active_guidance)
+        )
 
     def _inject_pending_unread(self) -> tuple[str, ...]:
         pending = self.state().unread_paths()
@@ -527,8 +606,22 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate):
     def bound_thread_path(self) -> Path:
         return self.artifact_dir / _BOUND_THREAD_NAME
 
+    def _resolved_conversation_id(self) -> str:
+        if self.conversation_id.strip():
+            return self.conversation_id.strip()
+        if self.transcript_path != Path():
+            return AntigravityTranscript.conversation_id_of(self.transcript_path)
+        return ""
+
     def bound_thread_name(self) -> str:
         """Resolve the bus thread bound to this Antigravity conversation, if any."""
+        if self._cached_thread_name is not None:
+            return self._cached_thread_name
+        resolved = self._lookup_bound_thread_name()
+        self._cached_thread_name = resolved
+        return resolved
+
+    def _lookup_bound_thread_name(self) -> str:
         try:
             binding = FieldCodec.decode(
                 BoundThreadRecord,
@@ -538,16 +631,99 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate):
                 return binding.thread.strip()
         except (OSError, ValueError, TypeError):
             pass
-        if self.transcript_path != Path():
-            conversation_id = AntigravityTranscript.conversation_id_of(self.transcript_path)
-            if conversation_id:
-                try:
-                    recorded = WatchClaim(conversation_id).recorded()
-                    if recorded.thread:
-                        return recorded.thread
-                except (OSError, ValueError):
-                    pass
+        conversation_id = self._resolved_conversation_id()
+        if not conversation_id:
+            return ""
+        try:
+            recorded = WatchClaim(conversation_id).recorded()
+            if recorded.thread:
+                return recorded.thread
+        except (OSError, ValueError):
+            pass
+        try:
+            with client_wire() as comms:
+                snapshot = comms.registry.snapshot()
+                for thread in snapshot.threads.values():
+                    if thread.session_file.matches_conversation(conversation_id):
+                        return thread.name
+        except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
+            pass
         return ""
+
+    def _watcher_state(self) -> tuple[tuple[str, ...], str, str]:
+        """Resolve active watcher guidance and segment text through Core's shared `WatcherRole`."""
+        thread_name = self.bound_thread_name()
+        if not thread_name:
+            return ((), "", "")
+        try:
+            with client_wire() as comms:
+                snapshot = comms.registry.snapshot()
+                thread = snapshot.threads.get(thread_name)
+                if thread is None:
+                    return ((), "", "")
+                role = WatcherRole.for_owner(
+                    thread, comms.relationships.shadows(watcher=thread.name)
+                )
+                segments = role.segments()
+                if not segments:
+                    return ((), "", "")
+                text = "".join(segment.text() for segment in segments).strip()
+                sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
+                return (role.guidance(), text, sha)
+        except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
+            return ((), "", "")
+
+    def _compaction_recovery_text(self) -> str:
+        """Collect private worktree recovery, next-step cue, goal state, and voice via
+        Core's shared `ThreadCompactionRecovery` owner."""
+        thread_name = self.bound_thread_name()
+        if not thread_name:
+            return ""
+        try:
+            with client_wire() as comms:
+                snapshot = comms.registry.snapshot()
+                thread = snapshot.threads.get(thread_name)
+                if thread is None:
+                    return ""
+                return _AntigravityCompactionRecovery(comms=comms, thread=thread).recovery_text()
+        except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
+            return ""
+
+    def _observe_live_context(self, transcript_tokens: int) -> None:
+        """Feed live context usage into shared `Redeals.observe_context` for mid-turn refreshes."""
+        thread_name = self.bound_thread_name()
+        if not thread_name:
+            return
+        try:
+            with client_wire() as comms:
+                info = comms.agents.runtime_info.read().observations.get(thread_name)
+                if info is None:
+                    return
+                size = next((item.count for item in info.context_size.present()), 0)
+                if size <= 0:
+                    return
+                used = transcript_tokens if transcript_tokens > 0 else next(
+                    (item.count for item in info.context_used.present()), 0
+                )
+        except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
+            return
+        if used > 0:
+            self.observe_context(ContextUsage(used=used, size=size))
+
+    @staticmethod
+    def _changed_text(text: str, sha: str, previous_sha: str) -> str:
+        if not text or sha == previous_sha:
+            return ""
+        return text
+
+    @staticmethod
+    def _compose_deal_messages(
+        deal_messages: list[str], extras: tuple[str, ...],
+    ) -> tuple[str, ...]:
+        filtered = tuple(item for item in extras if item)
+        if not deal_messages:
+            return filtered
+        return (*deal_messages[:-1], *filtered, deal_messages[-1])
 
     def inject_goal_context(self, *, force: bool = False) -> tuple[str, ...]:
         """Inject the bound thread's live bus goal on startup, compaction, or goal change."""
@@ -621,31 +797,85 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate):
         return ""
 
     def inject_deal(self, *, startup: bool = False) -> tuple[str, ...]:
-        """Inject dealt sources directly on `SessionStart` / `PreInvocation` so static papers
-        and rules arrive in context with zero tool-call round-trips."""
+        """Inject dealt sources, compaction recovery, watcher assignments, mid-turn refreshes,
+        and owner bus steering directly on `SessionStart` / `PreInvocation`."""
         repos = self.team_repositories()
         if not self.in_team_workspace(repos):
             self._save_bypass_cursor()
             return ()
         cursor = AntigravityCheckpointCursor.read(self.checkpoint_cursor_path)
-        step, created_at, size = self.latest_checkpoint()
+        step, created_at, size, latest_tokens = self.latest_transcript_state()
+        watcher_guidance, watcher_text, watcher_sha = self._watcher_state()
+        bus_words = self.owner_bus_words()
+        bus_sha = hashlib.sha256(bus_words.encode("utf-8")).hexdigest() if bus_words else ""
+        self._active_repos = repos
+        self._active_guidance = watcher_guidance
+        self._emitted_messages = []
+
         if not self.record.exists():
-            messages = self._deal_injected(StartedDeal(), repos)
-            self._save_cursor(step, created_at, size)
-            return (*messages, *self.inject_goal_context(force=True))
+            self.redeal(StartedDeal(), UnreportedCount())
+            extras = (
+                self._changed_text(watcher_text, watcher_sha, ""),
+                *self.inject_goal_context(force=True),
+            )
+            self._save_cursor(
+                step,
+                created_at,
+                size,
+                recovery_step=step,
+                watcher_sha256=watcher_sha,
+                owner_bus_sha256=bus_sha,
+            )
+            return self._compose_deal_messages(self._emitted_messages, extras)
+
         if step > cursor.checkpoint_step:
             trigger: CompactionDeal = (
                 CompactedDeal(created_at) if created_at else UnstampedCompactionDeal()
             )
-            messages = self._deal_injected(trigger, repos)
-            self._save_cursor(step, created_at, size)
-            return (*messages, *self.inject_goal_context(force=True))
-        messages = self._inject_pending_unread()
-        if startup:
-            self._save_cursor(step, created_at, size)
-            return (*messages, *self.inject_goal_context(force=True))
-        self._save_cursor(cursor.checkpoint_step, cursor.checkpoint_at, size)
-        return (*messages, *self.inject_goal_context(force=False))
+            retained: PiCount = (
+                ReportedCount(latest_tokens) if latest_tokens > 0 else UnreportedCount()
+            )
+            self.redeal(trigger, retained)
+            extras = (
+                self._compaction_recovery_text(),
+                self._changed_text(watcher_text, watcher_sha, ""),
+                *self.inject_goal_context(force=True),
+            )
+            self._save_cursor(
+                step,
+                created_at,
+                size,
+                recovery_step=step,
+                watcher_sha256=watcher_sha,
+                owner_bus_sha256=bus_sha,
+            )
+            return self._compose_deal_messages(self._emitted_messages, extras)
+
+        pending_messages = list(self._inject_pending_unread())
+        needs_recovery = step >= 0 and step > cursor.recovery_step
+        recovery = self._compaction_recovery_text() if needs_recovery else ""
+        if not pending_messages:
+            self._observe_live_context(latest_tokens)
+            pending_messages.extend(self._emitted_messages)
+        prev_watcher_sha = "" if (startup or needs_recovery) else cursor.watcher_sha256
+        watcher_msg = self._changed_text(watcher_text, watcher_sha, prev_watcher_sha)
+        steering_msg = (
+            "" if pending_messages else self._changed_text(bus_words, bus_sha, cursor.owner_bus_sha256)
+        )
+        goal_msgs = self.inject_goal_context(force=startup or needs_recovery)
+        next_step = step if startup else cursor.checkpoint_step
+        next_at = created_at if startup else cursor.checkpoint_at
+        next_recovery = step if (startup or needs_recovery) else cursor.recovery_step
+        self._save_cursor(
+            next_step,
+            next_at,
+            size,
+            recovery_step=next_recovery,
+            watcher_sha256=watcher_sha,
+            owner_bus_sha256=bus_sha,
+        )
+        extras = (recovery, watcher_msg, steering_msg, *goal_msgs)
+        return self._compose_deal_messages(pending_messages, extras)
 
     def check_deal(self, *, startup: bool = False) -> str:
         """Deal without injection (used by `PreToolUse`, which cannot return `injectSteps`)."""
@@ -654,30 +884,36 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate):
             self._save_bypass_cursor()
             return ""
         cursor = AntigravityCheckpointCursor.read(self.checkpoint_cursor_path)
-        step, created_at, size = self.latest_checkpoint()
+        step, created_at, size, _tokens = self.latest_transcript_state()
         if not self.record.exists():
             text = self.deal_fresh(StartedDeal(), repos)
-            self._save_cursor(step, created_at, size)
+            self._save_cursor(step, created_at, size, previous=cursor)
             return text
         if step > cursor.checkpoint_step:
             trigger: CompactionDeal = (
                 CompactedDeal(created_at) if created_at else UnstampedCompactionDeal()
             )
             text = self.deal_fresh(trigger, repos)
-            self._save_cursor(step, created_at, size)
+            self._save_cursor(step, created_at, size, previous=cursor)
             return text
         if startup:
-            self._save_cursor(step, created_at, size)
+            self._save_cursor(step, created_at, size, previous=cursor)
             return ""
-        self._save_cursor(cursor.checkpoint_step, cursor.checkpoint_at, size)
+        self._save_cursor(cursor.checkpoint_step, cursor.checkpoint_at, size, previous=cursor)
         return ""
 
     def refresh_cursor(self) -> None:
+        """Refresh gate status after a tool completes without advancing `transcript_size` past
+        any `CHECKPOINT` record that may have been appended concurrently."""
         if not self.record.exists():
             return
         cursor = AntigravityCheckpointCursor.read(self.checkpoint_cursor_path)
-        size = self.transcript_path.stat().st_size if self.transcript_path.is_file() else 0
-        self._save_cursor(cursor.checkpoint_step, cursor.checkpoint_at, size)
+        self._save_cursor(
+            cursor.checkpoint_step,
+            cursor.checkpoint_at,
+            cursor.transcript_size,
+            previous=cursor,
+        )
 
 
 @contextmanager
@@ -773,6 +1009,7 @@ def handle_hook(payload: Mapping[str, object]) -> dict[str, object]:
     raw_transcript = _str_value(payload, "transcriptPath")
     raw_artifact = _str_value(payload, "artifactDirectoryPath")
     raw_cwd = _str_value(payload, "cwd")
+    conversation_id = _str_value(payload, "conversationId")
     transcript = Path(raw_transcript).expanduser() if raw_transcript else Path()
     artifact = Path(raw_artifact).expanduser() if raw_artifact else Path.cwd()
     cwd = Path(raw_cwd).expanduser() if raw_cwd else Path.cwd()
@@ -782,6 +1019,7 @@ def handle_hook(payload: Mapping[str, object]) -> dict[str, object]:
         artifact_dir=artifact,
         cwd=cwd,
         workspace_paths=workspaces,
+        conversation_id=conversation_id,
     )
     event = AntigravityHookEvent.of(_str_value(payload, "hookEventName"))
     with _in_agent_cwd(cwd):

@@ -46,6 +46,14 @@ class AntigravityJsonLines(PositionedJsonLines[AntigravityRecord]):
                 return checkpoint
         return None
 
+    def latest_usage_tokens(self, stream: BinaryIO, boundary: int) -> int:
+        """Return ``input_tokens + cache_read_tokens`` from the newest token-reporting step."""
+        for offset, raw in self.reverse_lines(stream, boundary):
+            tokens = self.decode_line(raw, offset).context_tokens()
+            if tokens > 0:
+                return tokens
+        return 0
+
 
 class AntigravityTranscriptIdentity(TranscriptIdentity):
     """Decode an Antigravity transcript path into its conversation identity."""

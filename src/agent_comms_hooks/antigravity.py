@@ -10,12 +10,14 @@ the transcript tail, it hands off to `agent_comms.cli_bridges.antigravity_rule_g
 from __future__ import annotations
 
 import json
+import os
 import sys
 from collections.abc import Mapping
 from pathlib import Path
 
 ANTIGRAVITY_HOOK_NAME = "agent-comms-rule-gate"
 _CHECKPOINT_MARKER = b'"CHECKPOINT"'
+_TOOL_FAST_EVENTS = frozenset({"PreToolUse", "PostToolUse"})
 _FAST_EVENTS = frozenset({"PreInvocation", "PreToolUse", "PostToolUse"})
 
 
@@ -69,6 +71,12 @@ def _has_checkpoint_record(chunk: bytes) -> bool:
     return False
 
 
+def _atomic_write_json(path: Path, payload: Mapping[str, object]) -> None:
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(payload), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def _fast_path(payload: Mapping[str, object]) -> dict[str, object] | None:
     event = payload.get("hookEventName")
     if not isinstance(event, str) or event not in _FAST_EVENTS:
@@ -87,6 +95,11 @@ def _fast_path(payload: Mapping[str, object]) -> dict[str, object] | None:
     if cursor.get("bypass") is True and not deal_path.exists():
         if cursor.get("workspace_key") == _workspace_key(payload):
             return {"decision": "allow"} if event == "PreToolUse" else {}
+        return None
+    # Team workspaces always hand non-tool events (PreInvocation) to Core so compaction
+    # recovery, mid-turn context-threshold rule refreshes (Redeals), watcher assignments,
+    # owner bus steering, and goal updates can return injectSteps before each model call.
+    if event not in _TOOL_FAST_EVENTS:
         return None
     try:
         deal_mtime_ns = deal_path.stat().st_mtime_ns
@@ -107,10 +120,18 @@ def _fast_path(payload: Mapping[str, object]) -> dict[str, object] | None:
             if size > prev:
                 with transcript.open("rb") as fh:
                     fh.seek(prev)
-                    if _has_checkpoint_record(fh.read(size - prev)):
+                    chunk = fh.read(size - prev)
+                last_nl = chunk.rfind(b"\n")
+                if last_nl < 0:
+                    if _CHECKPOINT_MARKER in chunk:
                         return None
-                cursor["transcript_size"] = size
-                cursor_path.write_text(json.dumps(cursor), encoding="utf-8")
+                    return {"decision": "allow"} if event == "PreToolUse" else {}
+                complete = chunk[: last_nl + 1]
+                trailing = chunk[last_nl + 1 :]
+                if _CHECKPOINT_MARKER in trailing or _has_checkpoint_record(complete):
+                    return None
+                cursor["transcript_size"] = prev + last_nl + 1
+                _atomic_write_json(cursor_path, cursor)
         except (OSError, ValueError):
             return None
     return {"decision": "allow"} if event == "PreToolUse" else {}

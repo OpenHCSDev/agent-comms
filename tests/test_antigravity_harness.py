@@ -755,7 +755,7 @@ def test_antigravity_harness_installs_hooks_and_gate_stop_uses_agent_settings(
     saved = json.loads(hooks_path.read_text(encoding="utf-8"))
     assert "user-hook" in saved
     gate_entry = saved[ANTIGRAVITY_HOOK_NAME]
-    assert set(gate_entry) == {"SessionStart", "PreInvocation", "PreToolUse", "PostToolUse"}
+    assert set(gate_entry) == {"SessionStart", "PreInvocation", "PreToolUse", "PostToolUse", "Stop"}
 
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
     StopVerb(sender="comms-a", why="test", scope=FamilyStop("gate")).run(tmp_path)
