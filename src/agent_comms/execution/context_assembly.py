@@ -3,7 +3,7 @@
 from agent_comms.context_segments.awareness import AwarenessSegment
 from agent_comms.context_segments.partner_activity import PartnerActivitySegment
 from agent_comms.context_segments.relationships import RelationshipsSegment
-from agent_comms.context_segments.watcher import WatcherSegment
+from agent_comms.context_segments.watcher import WatcherRole
 from agent_comms.execution.context_owner import ContextOwner
 from agent_comms.execution.turn_context import NextContextTurn, TurnContext
 from agent_comms.messaging.history_views import HistoryViews
@@ -38,10 +38,9 @@ class ContextAssembly:
     ) -> TurnContext:
         """Append relationships, addressed messages and partner goal changes."""
         segments = list(AwarenessSegment.for_owner(self.bus.bus, owner, relations))
-        if (watcher := WatcherSegment.capture(
+        segments.extend(WatcherRole.for_owner(
             owner, self.relationships.shadows(watcher=owner.name),
-        )) is not None:
-            segments.append(watcher)
+        ).segments())
         if (rel := RelationshipsSegment.capture(owner, relations)) is not None:
             segments.append(rel)
         if (act := PartnerActivitySegment.capture(owner, relations, self.goals)) is not None:

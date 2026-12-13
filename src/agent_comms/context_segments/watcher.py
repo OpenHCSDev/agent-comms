@@ -14,11 +14,49 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.team.package import TeamPackage
 
 
+class WatcherRole:
+    """An assigned role supplies instructions; an unassigned role supplies none."""
+
+    def segments(self) -> tuple[WatcherSegment, ...]:
+        return ()
+
+    def guidance(self) -> tuple[str, ...]:
+        return tuple(segment.cue() for segment in self.segments())
+
+    @classmethod
+    def for_owner(cls, owner: ContextOwner, assignments: tuple[ShadowRelation, ...]) -> WatcherRole:
+        assigned = tuple(sorted(
+            {row.target_incarnation for row in assignments
+             if row.watcher_incarnation == owner.incarnation},
+            key=lambda identity: (identity.name, identity.created_at),
+        ))
+        if not assigned:
+            return UnassignedWatcher()
+        path = TeamPackage.watcher_skill()
+        raw = path.read_bytes()
+        revision = hashlib.sha256(FieldCodec.compact(FieldCodec.encode(assigned)).encode()).hexdigest()
+        return WatcherSegment(
+            provenance=(
+                OwnerProvenance(owner=owner.incarnation, revision=revision),
+                FileProvenance(path=str(path), sha256=hashlib.sha256(raw).hexdigest()),
+            ),
+            targets=assigned,
+            content=raw.decode("utf-8"),
+        )
+
+
+class UnassignedWatcher(WatcherRole):
+    """Inheriting a conversation does not assign its previous participant's role."""
+
+
 @dataclass(frozen=True, kw_only=True)
-class WatcherSegment(SuppliedSegment, ReceivedInstructions):
+class WatcherSegment(SuppliedSegment, ReceivedInstructions, WatcherRole):
     """A role delivered once per retained context and whenever its assignments change."""
 
     targets: tuple[ThreadIncarnation, ...]
+
+    def segments(self) -> tuple[WatcherSegment, ...]:
+        return (self,)
 
     def assignment_header(self) -> str:
         return ("\n\nExplicit watcher assignments: "
@@ -30,26 +68,3 @@ class WatcherSegment(SuppliedSegment, ReceivedInstructions):
     def cue(self) -> str:
         """The packaged wake section on the existing rule-refresh delivery."""
         return self.assignment_header() + TeamPackage.watcher_cue()
-
-    @classmethod
-    def capture(
-        cls, owner: ContextOwner, assignments: tuple[ShadowRelation, ...],
-    ) -> WatcherSegment | None:
-        assigned = tuple(sorted(
-            {row.target_incarnation for row in assignments
-             if row.watcher_incarnation == owner.incarnation},
-            key=lambda identity: (identity.name, identity.created_at),
-        ))
-        if not assigned:
-            return None
-        path = TeamPackage.watcher_skill()
-        raw = path.read_bytes()
-        revision = hashlib.sha256(FieldCodec.compact(FieldCodec.encode(assigned)).encode()).hexdigest()
-        return cls(
-            provenance=(
-                OwnerProvenance(owner=owner.incarnation, revision=revision),
-                FileProvenance(path=str(path), sha256=hashlib.sha256(raw).hexdigest()),
-            ),
-            targets=assigned,
-            content=raw.decode("utf-8"),
-        )

@@ -35,7 +35,7 @@ from agent_comms.cli_bridges.delivery_outcome import (
 )
 from agent_comms.cli_bridges.harness_delivery_states import SentInputMonitor
 from agent_comms.cli_bridges.context_input import ContextInputMonitor
-from agent_comms.context_segments.watcher import WatcherSegment
+from agent_comms.context_segments.watcher import WatcherRole
 from agent_comms.execution.context_receipts import RetainedInstructions
 from agent_comms.execution.turn_context import ContextSegment
 from agent_comms.cli_bridges.harness_questions import QuestionsOnBus
@@ -163,14 +163,11 @@ class CodexBridge(RetainedInstructions[ContextSegment], CodexAppServer,
         text = self.incoming_frame(message, await self.files_of(message)).text
         owner = self.comms.registry.require_lookup(
             self.binding.recipient(self.comms).require_recorded().lookup)
-        watcher = WatcherSegment.capture(
-            owner, self.comms.relationships.shadows(watcher=owner.name))
-        instructions = ()
-        if watcher is not None and watcher.needed_after(
-            self.received_instructions.get(type(watcher), ()),
-        ):
-            text += watcher.text()
-            instructions = (watcher.manifest(0),)
+        watchers = tuple(watcher for watcher in WatcherRole.for_owner(
+            owner, self.comms.relationships.shadows(watcher=owner.name)).segments()
+            if watcher.needed_after(self.received_instructions.get(type(watcher), ())))
+        text += "".join(watcher.text() for watcher in watchers)
+        instructions = tuple(watcher.manifest(0) for watcher in watchers)
         sending = partial(replace, monitor=ContextInputMonitor(
             SentInputMonitor.digest((text,)), instructions))
         await self.coordinator_write(partial(self.attempt(message, UnconfirmedOutcome).apply, sending))

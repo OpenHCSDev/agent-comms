@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Self
 
 from agent_comms.comms import Comms
-from agent_comms.context_segments.watcher import WatcherSegment
+from agent_comms.context_segments.watcher import WatcherRole
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.transcript_sources import TranscriptSource
 from agent_comms.installer.native_package import SYSTEM_PROMPT
@@ -127,9 +127,8 @@ class PiRedeal(PiThreadGate, Redeals):
         self.deal_from(DeckReader, trigger)
 
     def reread(self, trigger: DealTrigger) -> None:
-        watcher = WatcherSegment.capture(
-            self.thread, self.comms.relationships.shadows(watcher=self.thread.name))
-        guidance = (watcher.cue(),) if watcher is not None else ()
+        guidance = WatcherRole.for_owner(
+            self.thread, self.comms.relationships.shadows(watcher=self.thread.name)).guidance()
         self.deal_from(RulesOnly, trigger, guidance)
 
     def deal_from(
