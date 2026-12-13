@@ -66,14 +66,23 @@ class TeamPackage:
     @classmethod
     def watcher_cue(cls) -> str:
         """The wake section of that same role for existing context refreshes."""
-        _before, heading, body = cls.watcher_skill().read_text(encoding="utf-8").partition(
-            "\n## When you wake\n")
+        return cls.instruction_section(cls.watcher_skill(), "When you wake")
+
+    @classmethod
+    def recovery_cue(cls) -> str:
+        """The spine owns recovery guidance, including stale proposed next steps."""
+        return cls.instruction_section(cls.rules() / "spine.md", "After context replacement")
+
+    @staticmethod
+    def instruction_section(path: Path, title: str) -> str:
+        """Read one declared Markdown section; missing or empty instructions fail loudly."""
+        _before, heading, body = path.read_text(encoding="utf-8").partition(f"\n## {title}\n")
         if not heading:
-            raise ValueError("The packaged watcher skill has no wake section.")
+            raise ValueError(f"Packaged instructions {path} have no section {title!r}.")
         cue = body.partition("\n## ")[0].strip()
         if not cue:
-            raise ValueError("The packaged watcher wake section is empty.")
-        return f"## When you wake\n\n{cue}"
+            raise ValueError(f"Packaged instructions {path} have an empty section {title!r}.")
+        return f"## {title}\n\n{cue}"
 
     @classmethod
     def patterns(cls) -> Path:

@@ -33,6 +33,7 @@ class ThreadCompactionRecovery:
             work = comms.goals.wake_context(thread)
             sections = [
                 "Private worktree recovery at compaction start:",
+                TeamPackage.recovery_cue(),
                 "Current task and goal:\n" + FieldCodec.compact(FieldCodec.encode(work), ensure_ascii=True),
             ]
             for path in sorted(roots):
