@@ -9,7 +9,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Self
 
-from agent_comms.transport.connector import LOOPBACK, PORT, ConnectorOptions, ConnectorVerb, ServeVerb
+from agent_comms.transport.connector_verbs import (
+    LOOPBACK,
+    PORT,
+    ConnectorOptions,
+    ConnectorVerb,
+    ServeEndpoint,
+)
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_process import ResidentManager
 from agent_comms.execution.launch_root import LaunchRoot
@@ -130,7 +136,7 @@ class SystemdConnectorService(ConnectorService, SystemdUserService):
     @classmethod
     def from_process(cls, pid: int) -> Self:
         # Our installed console script's argv is interpreter, script, verb, options.
-        endpoint = ServeVerb.parse(cls.running_arguments(pid)[2:])
+        endpoint = ServeEndpoint.parse_serve(cls.running_arguments(pid)[2:])
         return cls(launch=LaunchRoot.from_path(endpoint.root), port=endpoint.port)
 
     @classmethod
@@ -155,7 +161,7 @@ class SystemdConnectorService(ConnectorService, SystemdUserService):
                 )
 
     def exec_arguments(self, issuer: str) -> tuple[str, ...]:
-        endpoint = ServeVerb(root=self.launch.path, port=self.port, issuer=issuer)
+        endpoint = ServeEndpoint(root=self.launch.path, port=self.port, issuer=issuer)
         return endpoint.command_arguments()
 
 

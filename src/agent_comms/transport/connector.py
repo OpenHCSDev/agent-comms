@@ -26,7 +26,6 @@ import secrets
 import signal
 import socket
 import sys
-from abc import abstractmethod
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -36,7 +35,13 @@ from aiohttp import web
 from metaclass_registry.declared_family import UnknownFamilyMember
 from yarl import URL
 
-from agent_comms.cli_verbs.declared_verb import DeclaredVerb
+from agent_comms.transport.connector_verbs import (
+    LOOPBACK,
+    PORT,
+    ConnectorOptions,
+    ConnectorRootOptions,
+    ConnectorVerb,
+)
 from agent_comms.comms import Comms
 from agent_comms.errors import UnexposedToolError
 from agent_comms.execution.child_process import (
@@ -56,7 +61,6 @@ from agent_comms.transport.connector_server import Connector
 from agent_comms_hooks import ToolRefusedError
 from pydantic import JsonValue
 from agent_comms.execution.launch_root import started
-from agent_comms.host_services import HostService
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.messaging.bus_identity import BusIdentityStore
 from agent_comms.messaging.channel_targets import NamedTarget
@@ -69,7 +73,6 @@ from agent_comms.nominal.field_codec import (
     WireTransient,
     boundary_decoder,
 )
-from agent_comms.planning.command import Command
 from agent_comms.planning.owner_requests import NewestOpenRequest, RequestSelection
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.storage.locked_store import DocumentChange
@@ -125,10 +128,6 @@ from agent_comms.transport.tools.ui_grant import (
 )
 
 """A JSON-RPC request id, as the client chose it."""
-
-
-LOOPBACK = "127.0.0.1"
-PORT = 18766
 
 
 class SystemdSite(web.TCPSite):
@@ -442,54 +441,6 @@ class ConnectorHeadVerdictTool(WorkArea, HeadVerdictTool, ConnectorTool,
 
 
 @dataclass(frozen=True, kw_only=True)
-class ConnectorVerb(
-    DeclaredVerb, Command[ConnectorStore, int | str],
-    affix="Verb", discovery_package=HostService.__module__,
-):
-    """One connector command: its options are its fields, and its parser comes from them."""
-
-    program: ClassVar[str] = "agent-comms-connector"
-
-    @abstractmethod
-    def apply(self, ctx: ConnectorStore) -> int | str: ...
-
-    @classmethod
-    def tool(cls) -> str:
-        return cls.program
-
-
-@dataclass(frozen=True, kw_only=True)
-class ConnectorRootOptions(ConnectorVerb, declared_name=None):
-    root: Annotated[
-        Path,
-        PathText,
-        Argument(flags=("--root",), options={"help": "Explicit Comms root"}),
-    ]
-
-
-@dataclass(frozen=True, kw_only=True)
-class ConnectorOptions(ConnectorRootOptions, declared_name=None):
-    """The endpoint's CLI fields and their declared argument spelling."""
-
-    port: Annotated[
-        int,
-        Argument(
-            flags=("--port",), options={"help": "The loopback port it listens on"}
-        ),
-    ] = PORT
-    issuer: Annotated[
-        str,
-        Argument(
-            flags=("--issuer",), options={"help": "Public origin the OAuth metadata names"}
-        ),
-    ] = f"http://{LOOPBACK}:{PORT}"
-
-    def command_arguments(self) -> tuple[str, ...]:
-        return (self.declared_name, *(word for plan in FieldCodec.field_plans(type(self))
-                for word in (Argument.declared(plan.annotation).flags_for(plan.name)[0],
-                             str(plan.current(self)))))
-
-
 @dataclass(frozen=True, kw_only=True)
 class ServeVerb(ConnectorOptions):
     help = f"Serve MCP on {LOOPBACK}:{PORT}{MCP_PATH}"
