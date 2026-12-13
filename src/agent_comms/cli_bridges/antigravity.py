@@ -8,6 +8,7 @@ from pathlib import Path
 
 from agent_comms.cli_bridges.antigravity_subagents import AntigravityActivityObserver
 from agent_comms.cli_bridges.antigravity_transcript import (
+    AntigravityTranscriptIdentity,
     RecentAntigravityWindow,
     RunningAntigravity,
 )
@@ -23,7 +24,11 @@ from agent_comms.storage.file_observation import FileRevision
 
 
 class AntigravityBridge(
-    RecentAntigravityWindow, AntigravityHistory, LineMonitorBridge, ClaudeMonitorRoute,
+    RecentAntigravityWindow,
+    AntigravityHistory,
+    LineMonitorBridge,
+    ClaudeMonitorRoute,
+    AntigravityTranscriptIdentity,
 ):
     """Follow an Antigravity conversation's `transcript.jsonl` and deliver bus messages
     through the shared `LineMonitorBridge` delivery journal."""

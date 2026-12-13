@@ -21,6 +21,7 @@ from agent_comms.cli_bridges.history import (
     PositionedJsonLines,
 )
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, SessionFacts
+from agent_comms.cli_bridges.transcript_identity import TranscriptIdentity
 from agent_comms.nominal.field_codec import StoredSessionId
 from agent_comms.registry.thread_text import NamedSession
 
@@ -46,8 +47,26 @@ class AntigravityJsonLines(PositionedJsonLines[AntigravityRecord]):
         return None
 
 
+class AntigravityTranscriptIdentity(TranscriptIdentity):
+    """Decode an Antigravity transcript path into its conversation identity."""
+
+    @staticmethod
+    def conversation_id_of(source: Path) -> str:
+        """The conversation directory owns the ID (`.../<conversation_id>/.system_generated/logs/transcript.jsonl`)."""
+        parts = source.parts
+        if ".system_generated" in parts:
+            idx = parts.index(".system_generated")
+            if idx > 0:
+                return parts[idx - 1]
+        return source.stem
+
+
 class AntigravityTranscript(
-    AntigravityJsonLines, JsonLinesFile[AntigravityRecord], AntigravityHistory, OfflineHistory
+    AntigravityTranscriptIdentity,
+    AntigravityJsonLines,
+    JsonLinesFile[AntigravityRecord],
+    AntigravityHistory,
+    OfflineHistory,
 ):
     """Antigravity writes one JSONL transcript per conversation at
     `~/.gemini/<product>/brain/<conversation_id>/.system_generated/logs/transcript.jsonl`."""
@@ -65,16 +84,6 @@ class AntigravityTranscript(
             if sibling.is_file():
                 return sibling
         return source
-
-    @staticmethod
-    def conversation_id_of(source: Path) -> str:
-        """The conversation directory owns the ID (`.../<conversation_id>/.system_generated/logs/transcript.jsonl`)."""
-        parts = source.parts
-        if ".system_generated" in parts:
-            idx = parts.index(".system_generated")
-            if idx > 0:
-                return parts[idx - 1]
-        return source.stem
 
     def facts(self, stream: BinaryIO, boundary: int) -> Iterator[RuntimeUpdate]:
         del stream, boundary

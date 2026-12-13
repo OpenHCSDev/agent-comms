@@ -34,6 +34,7 @@ from typing import (
 
 from pydantic import Field, InstanceOf, PlainSerializer, PlainValidator, model_validator
 
+from agent_comms.cli_bridges.transcript_identity import TranscriptIdentity
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.cli_bridges.cli_arguments import CliArguments
 from agent_comms.cli_bridges.cli_protocol import CoreError, DeliveryAwareWire, TaggedWire
@@ -899,8 +900,8 @@ class Serve[ServeBridge: LineMonitorBridge](Watch[ServeBridge]):
         bridge.retirement.finish(self, bridge.watch_record(bridge.binding))
 
     async def execute(self, bridge: ServeBridge) -> None:
-        if self.transcript.stem != bridge.binding.thread:
-            raise ValueError('The live transcript belongs to another Claude session')
+        if bridge.conversation_id_of(self.transcript) != bridge.binding.thread:
+            raise ValueError('The live transcript belongs to another session')
         self.owner.require_alive()
         await bridge.registered_watch(self)
 
@@ -1743,7 +1744,7 @@ class MonitorRoute(TranscriptConfirmsDelivery, DeliveryRoute):
             await self.reader.remind(frame.owed(waited))
 
 
-class LineMonitorBridge(MonitorRoute, TranscriptBridge[Options]):
+class LineMonitorBridge(TranscriptIdentity, MonitorRoute, TranscriptBridge[Options]):
     """Session-owned subscription and delivery journal, with replaceable readers."""
 
     output_type: ClassVar[type[ThreadOutput]] = ReplyingThreadOutput

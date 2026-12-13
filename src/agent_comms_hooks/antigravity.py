@@ -20,10 +20,11 @@ _FAST_EVENTS = frozenset({"PreInvocation", "PreToolUse", "PostToolUse"})
 
 
 def hook_entry(command: str) -> dict[str, object]:
-    """The named `hooks.json` entry Antigravity runs on start, invocation, and tools."""
+    """The named `hooks.json` entry for session, invocation, tool, and stop events."""
     handler = {"type": "command", "command": command}
     return {
         "SessionStart": [handler],
+        "Stop": [handler],
         "PreInvocation": [handler],
         "PreToolUse": [{"matcher": "*", "hooks": [handler]}],
         "PostToolUse": [{"matcher": "*", "hooks": [handler]}],

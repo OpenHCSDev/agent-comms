@@ -157,7 +157,7 @@ class ClaudeGoalHarness(ContinuesActiveGoalOnStop):
 
 
 class AntigravityGoalHarness(ContinuesActiveGoalOnStop):
-    """Antigravity session bridging PreInvocation/AfterAgent hooks and `/goal` to the bus."""
+    """Antigravity session bridging PreInvocation/Stop hooks and `/goal` to the bus."""
 
     @classmethod
     def goal_sync_guidance(cls, thread_name: str) -> str:

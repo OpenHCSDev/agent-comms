@@ -27,6 +27,10 @@ class GoalExecution(DeclaredFamily, GoalExecutionDisplay[Goal], affix="Execution
     def runnable(self) -> bool:
         return False
 
+    def continues_on_stop(self) -> bool:
+        """Whether the current execution may keep working after a normal turn end."""
+        return False
+
     def standby(self) -> bool:
         return False
 
