@@ -2490,7 +2490,8 @@ class StoredColumnCarry:
         Compare through the same DDL owner; only writable non-key fields may widen.
         """
         stored = SQLiteColumnNullability.read(db.execute(
-            'SELECT name, "notnull" FROM pragma_table_info(?)', (row.declared_name,),
+            'SELECT name, "notnull" FROM pragma_table_xinfo(?) WHERE hidden != 1',
+            (row.declared_name,),
         ))
         if tuple(column.name for column in stored) != tuple(
             item.wire_name for item in row._columns
@@ -2717,9 +2718,11 @@ class TypedTable(
 
     @classmethod
     def stored_columns(cls, db: sqlite3.Connection) -> tuple[str, ...]:
-        """The columns the stored table has now, which a carry compares with the declaration."""
+        """The columns the stored table has now, including generated ones, which a carry compares with the declaration."""
         return tuple(name for (name,) in db.execute(
-            "SELECT name FROM pragma_table_info(?)", (cls.declared_name,)))
+            "SELECT name FROM pragma_table_xinfo(?) WHERE hidden != 1",
+            (cls.declared_name,),
+        ))
 
     @classmethod
     def rename_stored_column(cls, db: sqlite3.Connection, stored: str, field_name: str) -> None:

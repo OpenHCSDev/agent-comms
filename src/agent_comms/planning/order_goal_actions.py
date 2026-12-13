@@ -7,13 +7,13 @@ not import orders.py, pull_requests.py, or head_review.py at startup.
 from __future__ import annotations
 
 import time
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from dataclasses import dataclass, replace
 from typing import Annotated, Self
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.nominal import field_codec
-from agent_comms.nominal.field_codec import GoalId, WireTransient
+from agent_comms.nominal.field_codec import GoalId, TaggedRecordMember, TaggedUnion, WireTransient
 from agent_comms.planning.attempt_resolution import OrderDecision
 from agent_comms.planning.goal_actions import (
     GoalAction,
@@ -77,7 +77,7 @@ class ProblemOrder:
     order: PendingProblemOrder
 
 
-class OrderRecipientReadiness(ABC):
+class OrderRecipientReadiness(TaggedRecordMember, TaggedUnion, affix="OrderRecipient"):
     """Whether a target thread may receive a new problem order."""
 
     @abstractmethod

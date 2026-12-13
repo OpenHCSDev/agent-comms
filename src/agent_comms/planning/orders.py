@@ -55,6 +55,7 @@ from agent_comms.nominal.field_codec import (
     DefaultNonNull,
     Description,
     DisclosedRecord,
+    DisclosureIdentity,
     FieldCodec,
     GitCommitText,
     GoalId,
@@ -3811,6 +3812,13 @@ class TodoCommand(Command[DirectedTodo, DirectedTodo], DeclaredFamily, StorySour
             for event in (*events, *self.assignment_events(current, result, events)):
                 StoredOrderStory.append(db, current.id, event)
             result.upsert(db)
+            for pending in result.order.items_with(DeliverableProblemOrder, result):
+                for request in pending.request.existing_ids():
+                    for assignment in pending.current_holder.current_assignments():
+                        record = OwnerRequest.require(db, id=request)
+                        joined = record.with_contributor(assignment.owner_identity)
+                        if joined != record:
+                            joined.upsert(db)
         return result
 
     def archive_order(self, db: sqlite3.Connection, current: Todo, following: ProblemOrder) -> None:
@@ -5237,6 +5245,17 @@ class ReleaseTodo(ReleasesHold, TodoOperation, StoryEvent, TodoHolder):
 
 
 @dataclass(frozen=True)
+class LeaveRequestTodo(ReleaseTodo):
+    """Leaving a shared request releases only this contribution, without reviving it later."""
+
+    def retained_assignments(self, current: Todo, pulls: PullRequests) -> tuple[Assignment, ...]:
+        return ()
+
+    def restored(self, current: Todo) -> Todo:
+        return current
+
+
+@dataclass(frozen=True)
 class RestoreHolderTodo(TodoCommand):
     """Restore released work without reissuing its order or replacing the unit's goal."""
     actor: ThreadIncarnation
@@ -5781,12 +5800,21 @@ class ChangeTodoState(TodoOperation):
 
 
 @dataclass(frozen=True, slots=True)
-class OwnerRequest(TodoStoreRows, TypedTable, SharedFileTables, DurableTables):
-    """One owner's request, independent of any current turn goal."""
+class OwnerRequest(
+    TodoStoreRows,
+    TypedTable,
+    SharedFileTables,
+    DurableTables,
+    DisclosedRecord,
+):
+    """One original ask and its participation, independent of any current turn goal."""
 
-    indexes = (Index(("teammate_created_at", "state", "created_at")),)
+    indexes = (
+        Index(("teammate_created_at", "state", "created_at")),
+        Index(("state", "created_at", "id")),
+    )
 
-    id: Annotated[OwnerRequestId, Column(primary_key=True, storage=TextStorage)]
+    id: Annotated[OwnerRequestId, DisclosureIdentity(), Column(primary_key=True, storage=TextStorage)]
     teammate: RecordedThreadIncarnation
     teammate_created_at: ClassVar[Generated] = Generated(
         float, Column(generated="json_extract({teammate}, '$.created_at')"),
@@ -5795,6 +5823,8 @@ class OwnerRequest(TodoStoreRows, TypedTable, SharedFileTables, DurableTables):
     state: RequestState = OpenRequestState()
     directives: tuple[RequestDirective, ...] = ()
     created_at: float = field(default_factory=time.time)
+    contributors: tuple[RecordedThreadIncarnation, ...] = ()
+    """People who joined beyond an individual order; serving orders also contribute their actors."""
 
     def __post_init__(self) -> None:
         if not self.text.strip():
@@ -5804,8 +5834,23 @@ class OwnerRequest(TodoStoreRows, TypedTable, SharedFileTables, DurableTables):
     def new(cls, requester: ThreadIncarnation, text: str) -> Self:
         return cls(OwnerRequestId.new(), requester.require_recorded(), text)
 
+    def with_contributor(self, actor: ThreadIncarnation) -> Self:
+        """Join the ask without replacing its recipient, another goal, or any serving order."""
+        self.state.require_open(self.id)
+        return replace(self, contributors=tuple(dict.fromkeys((
+            *self.contributors, actor.require_recorded(),
+        ))))
+
+    def without_contributor(self, actor: ThreadIncarnation) -> Self:
+        """An empty roster leaves the request open, with its original directives and outcome."""
+        self.state.require_open(self.id)
+        identity = actor.require_recorded()
+        return replace(self, contributors=tuple(
+            contributor for contributor in self.contributors if contributor != identity
+        ))
+
     def require_maintainer(self, actor: ThreadIncarnation) -> None:
-        if not actor.acts_for(self.teammate):
+        if not any(actor.acts_for(member) for member in (self.teammate, *self.contributors)):
             raise ForeignRequest(f"Request {self.id.value} is outside this actor's work scope.")
 
     def require_open(self, actor: ThreadIncarnation) -> OpenRequestState:
@@ -6525,6 +6570,28 @@ class OwnerRequestStore(DurableStore):
         with self.snapshot() as db:
             return OwnerRequest.require(db, id=request)
 
+    def request_snapshot(self, request: OwnerRequestId) -> tuple[OwnerRequest, tuple[Todo, ...]]:
+        """The original ask and its complete work history from one transaction."""
+        with self.snapshot() as db:
+            return OwnerRequest.require(db, id=request), tuple(Todo.stream(db, request=request))
+
+    def request_board(self) -> tuple[tuple[OwnerRequest, tuple[Todo, ...]], ...]:
+        """Every open ask, including those with no people or next action.
+
+        Two bounded queries share a snapshot. Closed order history is read on demand,
+        never rescanned on the heartbeat's display path.
+        """
+        with self.snapshot() as db:
+            requests = tuple(OwnerRequest.stream(
+                db, state=OpenRequestState(), order_by=self._OPEN_REQUEST_ORDER,
+            ))
+            work: dict[OwnerRequestId, list[Todo]] = {request.id: [] for request in requests}
+            for todo in Todo.stream(db, where=Todo.serving_request):
+                for request in todo.request.existing_ids():
+                    if request in work:
+                        work[request].append(todo)
+            return tuple((request, tuple(work[request.id])) for request in requests)
+
     _OPEN_REQUEST_ORDER: ClassVar[tuple[str, ...]] = ("created_at", "id")
 
     def open_requests(
@@ -6573,6 +6640,13 @@ class OwnerRequestStore(DurableStore):
             current = OwnerRequest.require(db, id=request)
             current.state.require_open(current.id)
             replace(current, directives=(*current.directives, directive)).upsert(db)
+
+    def join_request(self, actor: ThreadIncarnation, request: OwnerRequestId) -> OwnerRequest:
+        """Participation is nonexclusive; joining never takes a colleague's order or goal."""
+        with self.writing() as db:
+            joined = OwnerRequest.require(db, id=request).with_contributor(actor)
+            joined.upsert(db)
+        return joined
 
     def complete_request(
         self, actor: ThreadIncarnation, request: OwnerRequestId, reason: str,
@@ -6633,7 +6707,7 @@ class RecordMergedTodo(RecordsAssignmentHistory, TodoCommand, declared_name=None
 
 @dataclass(frozen=True, slots=True)
 class TodoStore(OwnerRequestStore, TodoHistory, GoalAssignments, DirectiveWriter, TodoStoreFile):
-    """One SQLite row owns both todo state and its exclusive assignment.
+    """One row owns a concrete order's state and delivery binding; its request owns participation.
 
     Assignment identity and revision deduplicate known operations. An uncertain
     input is not permission to replay it; inspect its original retained result.
@@ -6937,13 +7011,35 @@ class TodoStore(OwnerRequestStore, TodoHistory, GoalAssignments, DirectiveWriter
             proposed.held().require_available_in(
                 db, todo_id, IncomingWork(frozenset({todo_id}), frozenset({order.id})),
                 snapshot, prepared.prepared_edits())
-            OwnerRequest.require(db, id=request).require_open(creator.acting_identity)
+            request_record = OwnerRequest.require(db, id=request)
+            request_record.require_open(creator.acting_identity)
             proposed.insert_if_absent(db)
             current = self._current(db, todo_id)
             current.require_same_creation(proposed)
             current.require_assignment(proposed.assignment)
+            request_record.with_contributor(assignee).upsert(db)
             ProblemAllocation.delete(db, number=number.number)
             return self._snapshot_rows(db, (current,))[0]
+
+    def leave_request(
+        self, actor: ThreadIncarnation, request: OwnerRequestId, reason: StrikeReason,
+    ) -> OwnerRequest:
+        """Release only this person's serving orders and participation, atomically.
+
+        Completed orders and outstanding actions keep their request link. Neither the
+        last departure nor a reply completes the ask.
+        """
+        with self.writing() as db:
+            current = OwnerRequest.require(db, id=request)
+            following = current.without_contributor(actor)
+            identity = actor.require_recorded()
+            orders = TransactionTodoHistory(db).attach(Todo.capture_rows(db, *self._serving(request)))
+            for todo in orders:
+                for assignment in todo.current_holder.current_assignments():
+                    if assignment.owner_identity == identity:
+                        LeaveRequestTodo(todo.revision, actor, assignment, reason).write(db, todo, self)
+            following.upsert(db)
+        return following
 
     def record_head(self, record: HeadReviewRecord) -> None:
         with self.writing() as db:

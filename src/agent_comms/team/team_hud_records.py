@@ -22,6 +22,8 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.planning.order_story import OrderStory
 from agent_comms.planning.orders import OrderProgress, PullRequest
 from agent_comms.planning.plan_phase_base import Plan, PlanPhase
+from agent_comms.planning.owner_requests import OwnerRequestId
+from agent_comms.planning.request_reading import RequestWithOrders
 from agent_comms.planning.progress_readings import ProgressPoint
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.recorded_time import RecordedEventTime
@@ -32,6 +34,7 @@ from agent_comms.ui_model.hud_groups import (
     PhasesDoneByPlanGroup,
     PlanPhasesGroup,
     ProblemsGroup,
+    RequestsGroup,
     UrgentGroup,
 )
 from agent_comms.ui_model.teammate_state import TeammateClock, TeammateState
@@ -60,6 +63,33 @@ class HudRecord(DisclosedRecord, ABC):
 
     def needs_hand(self) -> bool:
         return self.hud_group.needs_hand()
+
+
+@dataclass(frozen=True)
+class RequestCard(HudRecord):
+    """One original ask, irrespective of how many people or concrete orders contribute."""
+
+    reading: Annotated[RequestWithOrders, DisclosureIdentity(), HudExclude()]
+    hud_group: ClassVar[type[HudGroup]] = RequestsGroup
+
+    def needs_hand(self) -> bool:
+        return not self.reading.pending_orders
+
+    @projected(view=HudExclude)
+    def ask(self) -> str:
+        return self.reading.request.text
+
+    @projected(view=HudExclude)
+    def contributors(self) -> str:
+        return ", ".join(person.name for person in self.reading.contributors) or "nobody"
+
+    @projected(view=HudExclude)
+    def next(self) -> str:
+        return "\n".join(self.reading.next_actions) or "Needs next action"
+
+    @projected(view=HudExclude)
+    def id(self) -> OwnerRequestId:
+        return self.reading.request.id
 
 
 @dataclass(frozen=True)
