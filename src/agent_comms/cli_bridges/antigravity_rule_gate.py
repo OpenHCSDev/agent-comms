@@ -17,7 +17,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import ClassVar, cast
+from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 
@@ -27,8 +27,9 @@ from agent_comms.cli_bridges.antigravity_transcript import (
 )
 from agent_comms.cli_bridges.goal_semantics import AntigravityGoalHarness, GoalCursorState
 from agent_comms.cli_bridges.session_watch import WatchClaim
+from agent_comms.cli_bridges.shared import Serve
 from agent_comms.comms import client_wire
-from agent_comms.messaging.sending import Messaging
+from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.repo import Repo
 from agent_comms.registry.agent_settings import AgentSettings
@@ -60,6 +61,7 @@ from agent_comms.team.rule_deal import (
 from agent_comms.team.rule_deal_audit import AuditDue
 from agent_comms_hooks.shell_commands import EmergencyHookStop
 from agent_comms_hooks.skill import DeckReader
+from agent_comms_hooks.watch import SessionCommandError
 
 @dataclass(frozen=True, slots=True)
 class _InjectedDealAction(TupleDealDeliveryAction):
@@ -567,22 +569,56 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate):
         cursor.write(self.goal_cursor_path)
         return (message,)
 
-    def continue_goal_on_stop(self) -> bool:
-        """Wake the bound thread through its bus inbox if its goal remains active on stop."""
+    def _session_owner(self) -> ProcessIdentity:
+        """Resolve the living Antigravity host process owning this hook invocation."""
+        conversation_id = AntigravityTranscript.conversation_id_of(self.transcript_path)
+        env_conv = os.environ.get("ANTIGRAVITY_CONVERSATION_ID", "").strip()
+        if env_conv and env_conv != conversation_id:
+            raise ValueError(
+                "Antigravity hook conversation and ANTIGRAVITY_CONVERSATION_ID disagree"
+            )
+        exe_hint = os.environ.get("ANTIGRAVITY_AGENTAPI_EXE", "").strip()
+        exe_name = Path(exe_hint).name if exe_hint else "agy"
+        for ancestor in ProcessIdentity.current().lineage():
+            if ancestor.runs_here():
+                continue
+            try:
+                argv = ancestor.arguments()
+            except (OSError, ProcessLookupError):
+                continue
+            if argv and Path(argv[0]).name == exe_name:
+                return ancestor
+        return ProcessIdentity.capture(os.getppid())
+
+    def connect_session_bridge(self) -> tuple[str, ...]:
+        """Connect or verify an explicitly enrolled session bridge on `SessionStart`.
+
+        Unclaimed sessions remain a no-op (never inferring identity from inherited Pi env).
+        Occupied endpoints are preserved and reported without stealing ownership.
+        """
+        if self.transcript_path == Path():
+            return ()
+        conversation_id = AntigravityTranscript.conversation_id_of(self.transcript_path)
+        if not conversation_id:
+            return ()
+        try:
+            Serve.launch(WatchClaim(conversation_id), self._session_owner, self.transcript_path)
+        except SessionCommandError as conflict:
+            return (f"Session bridge conflict preserved (existing owner untouched): {conflict}",)
+        return ()
+
+    def stop_context(self) -> str:
+        """Continue only the bound goal's current, permitted execution."""
         thread_name = self.bound_thread_name()
         if not thread_name:
-            return False
-        try:
-            with client_wire() as comms:
-                snapshot = comms.registry.snapshot()
-                if thread_name not in snapshot.threads:
-                    return False
-                thread = snapshot.threads[thread_name]
-                return AntigravityGoalHarness.continue_on_stop(
-                    cast(Messaging, comms.messaging), thread, 0,
-                )
-        except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
-            return False
+            return ""
+        with client_wire() as comms:
+            snapshot = comms.goals.goal_snapshot(thread_name)
+            if not snapshot.execution.continues_on_stop():
+                return ""
+            for goal in snapshot.goal:
+                return "\n".join(goal.held_stop())
+        return ""
 
     def inject_deal(self, *, startup: bool = False) -> tuple[str, ...]:
         """Inject dealt sources directly on `SessionStart` / `PreInvocation` so static papers
@@ -682,7 +718,8 @@ class AntigravityOtherEvent(AntigravityHookEvent):
 class AntigravitySessionStartEvent(AntigravityHookEvent, declared_name="SessionStart"):
     def run(self, gate: AntigravityRuleGate, payload: Mapping[str, object]) -> dict[str, object]:
         del payload
-        return _inject_system_messages(gate.inject_deal(startup=True))
+        bridge_notes = gate.connect_session_bridge()
+        return _inject_system_messages((*bridge_notes, *gate.inject_deal(startup=True)))
 
 
 class AntigravityPreInvocationEvent(AntigravityHookEvent, declared_name="PreInvocation"):
@@ -717,10 +754,17 @@ class AntigravityPostToolUseEvent(AntigravityHookEvent, declared_name="PostToolU
         return {}
 
 
-class AntigravityAfterAgentEvent(AntigravityHookEvent, declared_name="AfterAgent"):
+class AntigravityStopEvent(AntigravityHookEvent, declared_name="Stop"):
     def run(self, gate: AntigravityRuleGate, payload: Mapping[str, object]) -> dict[str, object]:
-        del payload
-        gate.continue_goal_on_stop()
+        # These are the upstream StopHookArgs fields, not bus execution states.
+        if _str_value(payload, "terminationReason") != "NO_TOOL_CALL":
+            return {}
+        if _str_value(payload, "error"):
+            return {}
+        if payload.get("continuationActive", False) is not False:
+            return {}
+        if context := gate.stop_context():
+            return {"decision": "continue", "reason": context}
         return {}
 
 

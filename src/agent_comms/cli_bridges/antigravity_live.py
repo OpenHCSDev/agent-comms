@@ -311,9 +311,7 @@ class AntigravitySessionSupervisor:
         """A bus message was pushed to this watch: arm fallback wake if the session stays idle."""
         summary = line.splitlines()[0][:140] if line else "Comms message arrived"
         self._pending_wake = True
-        self._wake_reason = (
-            f"Comms wakeup ({summary}): check comms_inbox, re-arm --wait-log, and respond."
-        )
+        self._wake_reason = f"Comms wakeup ({summary}): check comms_inbox and respond."
         now = time.monotonic()
         if self._wake_attempts == 0:
             self._wake_not_before = now + self.wake_grace
@@ -326,27 +324,34 @@ class AntigravitySessionSupervisor:
         return self.retry_backoff[index]
 
     def _on_active(self) -> None:
+        if not self._was_running:
+            self._pending_wake = False
+            self._wake_attempts = 0
         self._was_running = True
-        self._pending_wake = False
-        self._wake_attempts = 0
 
     async def _on_idle(self, socket: ClientWebSocketResponse) -> None:
         # Authoritatively idle: retire any open turn on the bus immediately.
         if self._turn_possibly_open or self._was_running:
             await socket.send_str(TurnIdle(printed=()).line())
             self._turn_possibly_open = False
-            if self._was_running and self.wake is not None and not self._pending_wake:
-                tail = await self.wake.capture_tail()
-                quota_info = self.wake.quota_retry_info(tail)
-                if quota_info is not None and quota_info[1] != self._quota_waited_signature:
-                    quota_wait, signature = quota_info
-                    self._quota_waited_signature = signature
-                    self._pending_wake = True
-                    self._wake_attempts = 0
-                    self._wake_not_before = time.monotonic() + quota_wait
-                    self._wake_reason = (
-                        "Quota reset — check comms_inbox, re-arm --wait-log, and resume."
+            if self._was_running and self.wake is not None:
+                if self._pending_wake:
+                    self._wake_not_before = max(
+                        self._wake_not_before,
+                        time.monotonic() + self.wake_grace,
                     )
+                else:
+                    tail = await self.wake.capture_tail()
+                    quota_info = self.wake.quota_retry_info(tail)
+                    if quota_info is not None and quota_info[1] != self._quota_waited_signature:
+                        quota_wait, signature = quota_info
+                        self._quota_waited_signature = signature
+                        self._pending_wake = True
+                        self._wake_attempts = 0
+                        self._wake_not_before = time.monotonic() + quota_wait
+                        self._wake_reason = (
+                            "Quota reset — check comms_inbox and resume."
+                        )
             self._was_running = False
 
         if self._pending_wake and self.wake is not None and time.monotonic() >= self._wake_not_before:
@@ -357,7 +362,7 @@ class AntigravitySessionSupervisor:
                 self._quota_waited_signature = signature
                 self._wake_not_before = time.monotonic() + quota_wait
                 self._wake_reason = (
-                    "Quota reset — check comms_inbox, re-arm --wait-log, and resume."
+                    "Quota reset — check comms_inbox and resume."
                 )
                 return
             if not self.wake.prompt_is_empty(tail):

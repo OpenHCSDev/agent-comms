@@ -39,6 +39,11 @@ class ClaudeBridge(FollowsClaudeTranscript, ClaudeHistory, LineMonitorBridge, Cl
     state_directory = Path('.local/state/claude-comms-inbox')
     goal_harness = ClaudeGoalHarness
 
+    @staticmethod
+    def conversation_id_of(source: Path) -> str:
+        """Claude names its transcript file after the session ID."""
+        return source.stem
+
     @classmethod
     def environment_session(cls) -> str:
         return WatchClaim.environment_session()

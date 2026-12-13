@@ -69,6 +69,9 @@ class ControlledExecution(GoalExecutionControls, BoundGoalExecution, declared_na
 
 
 class ActiveExecution(ControlledExecution, declared_name=None):
+    def continues_on_stop(self) -> bool:
+        return True
+
     @property
     def toggle(self) -> type[GoalAction]:
         return PausedGoalAction
@@ -130,6 +133,9 @@ class StandbyExecution(ActiveExecution, WaitingExecution):
 
     def standby(self) -> bool:
         return True
+
+    def continues_on_stop(self) -> bool:
+        return False
 
     def waiting_for(self, goal: Goal) -> bool:
         return goal.id == self.goal_id and bool(goal.state.items_with(Active, goal))
