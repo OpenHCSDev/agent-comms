@@ -1584,6 +1584,21 @@ class DocumentTransactions(CopyingStore, JsonDocument[T], FileTransactions, decl
         """Read the cached document without copying; callers must treat the value as read-only."""
         return self._read_with(lambda captured: captured.value)
 
+    def read_shared_or_using(self, decode: Callable[[JsonValue], T]) -> T:
+        """Reuse the fresh cached full document when present; otherwise perform the narrow decode."""
+        try:
+            revision = FileRevision.from_stat(self.path.stat())
+        except FileNotFoundError:
+            _read_cache.pop(self.path, None)
+            return self.empty()
+        try:
+            cached = _read_cache[self.path]
+        except KeyError:
+            return self._read_using(decode)
+        if cached.revision == revision and cached.owner_type is type(self):
+            return cast(DecodedDocument[T], cached).value
+        return self._read_using(decode)
+
     def read(self) -> T:
         return self._read_with(lambda captured: captured.detached())
 

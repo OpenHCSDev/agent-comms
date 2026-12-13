@@ -169,9 +169,6 @@ class ChannelReferenceReader[Result](
     """A question whose answer differs between a declared and a retired channel."""
 
 
-_NAME_START = re.compile(r"(?<![\w@/\\.#:-])@?(?=\S)")
-
-
 _NAME_END = re.compile(r"[\w/\\@:-]|\.\w")
 
 
@@ -343,25 +340,52 @@ class DisplayReferences(RootedReferences):
         return {}
 
     @cached_property
-    def name_lengths(self) -> tuple[int, ...]:
-        """Longest first: a name wins over any shorter name it starts with."""
-        return tuple(sorted({len(name) for name in self.targets}, reverse=True))
+    def _name_index(self) -> tuple[int, dict[str, tuple[str, ...]], re.Pattern[str]]:
+        """Prefix buckets (longest name first) and a start matcher restricted to declared initials."""
+        names = tuple(name for name in self.targets if name and not name[0].isspace())
+        if not names:
+            return 1, {}, re.compile(r"(?!)")
+        prefix_len = min(3, min(len(name) for name in names))
+        buckets: dict[str, list[str]] = {}
+        initials: set[str] = set()
+        for name in names:
+            buckets.setdefault(name[:prefix_len], []).append(name)
+            initials.add(name[0])
+        ordered = {
+            prefix: tuple(sorted(group, key=len, reverse=True))
+            for prefix, group in buckets.items()
+        }
+        escaped = "".join(re.escape(ch) for ch in sorted(initials))
+        start_pattern = re.compile(rf"(?<![\w@/\\.#:-])@?(?=[{escaped}])")
+        return prefix_len, ordered, start_pattern
 
     def name_end(self, text: str, start: int) -> int:
         """Where the longest declared name beginning at start ends; start itself when none does."""
-        ends = (start + length for length in self.name_lengths)
-        return next((end for end in ends if text[start:end] in self.targets and not _NAME_END.match(text, end)), start)
+        prefix_len, buckets, _ = self._name_index
+        candidates = buckets.get(text[start:start + prefix_len])
+        if not candidates:
+            return start
+        for name in candidates:
+            if text.startswith(name, start):
+                end = start + len(name)
+                if not _NAME_END.match(text, end):
+                    return end
+        return start
 
     def find(self, text: str) -> tuple[DisplayReferenceMatch, ...]:
-        """Names are looked up where one can start: thousands of threads never become a regex."""
+        """Names are looked up where a declared initial can start: thousands of threads never become a regex."""
+        if not self.targets:
+            return ()
+        _, _, start_pattern = self._name_index
         found = []
         position = 0
-        while self.targets and (candidate := _NAME_START.search(text, position)):
-            end = self.name_end(text, candidate.end())
-            if end == candidate.end():
+        while candidate := start_pattern.search(text, position):
+            start = candidate.end()
+            end = self.name_end(text, start)
+            if end == start:
                 position = max(end, candidate.start() + 1)
             else:
-                found.append(DisplayReferenceMatch(self.targets[text[candidate.end():end]], candidate.start(), end))
+                found.append(DisplayReferenceMatch(self.targets[text[start:end]], candidate.start(), end))
                 position = end
         return tuple(found)
 
@@ -380,13 +404,17 @@ class CurrentTargets(Mapping[str, DisplayReference]):
     members: Mapping[str, ThreadIncarnation] = field(repr=False)
     channels: tuple[str, ...]
 
+    @cached_property
+    def channel_set(self) -> frozenset[str]:
+        return frozenset(self.channels)
+
     def __getitem__(self, name: str) -> DisplayReference:
-        if name in self.channels:
+        if name in self.channel_set:
             return ChannelDisplayReference(self.root, name)
         return ThreadDisplayReference(self.root, self.members[name])
 
     def __contains__(self, name: object) -> bool:
-        return name in self.members or name in self.channels
+        return name in self.members or name in self.channel_set
 
     def __iter__(self) -> Iterator[str]:
         return iter(dict.fromkeys((*self.members, *self.channels)))

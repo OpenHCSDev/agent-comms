@@ -674,6 +674,17 @@ class RegistryDocument(RegistryPresence[MutableMapping[str, ThreadStatus]]):
         self.threads[current.name] = updated
         return updated
 
+    def unselect_checkout(
+        self, identity: ThreadIncarnation, rule: CheckoutSelectionRule, path: Path,
+    ) -> Thread:
+        """Clear this incarnation's retired checkout selection, if it still holds one."""
+        current = self.require(identity.name)
+        if current.incarnation != identity:
+            raise RelationViolationError("Checkout owner changed before retirement")
+        updated = replace(current, storage_roots=rule.roots_of(current).unselecting(path))
+        self.threads[current.name] = updated
+        return updated
+
     def set_work_state(self, name: str, state: ThreadWorkState) -> Thread:
         """Change order availability without replacing the thread's owner or presence."""
         current = self.require(name)

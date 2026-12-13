@@ -138,7 +138,7 @@ class ClaimWrites(Publisher):
         make_transition: Callable[..., ClaimTransition], *, activity: ActivityClocks,
     ) -> RecordBuilder[BusRecord]:
         sender, target, require_channel = self._validate_publish_request(
-            message, registry_snapshot=snapshot, catalog=self.channels.read(), activity=activity,
+            message, registry_snapshot=snapshot, catalog=self.channels.read_shared(), activity=activity,
             destination=CommandTarget.named(message.target))
 
         def build(seq: int, db: sqlite3.Connection) -> ClaimRecord:
@@ -258,7 +258,7 @@ class ResponseWrites(Publisher):
         message = intent.message
         # A durable exact replay above wins even after registry/route renames.
         sender, target, require_channel = self._validate_publish_request(
-            message, registry_snapshot=registry_snapshot, catalog=self.channels.read(), activity=activity,
+            message, registry_snapshot=registry_snapshot, catalog=self.channels.read_shared(), activity=activity,
             destination=CommandTarget.named(message.target),
         )
         role = registry_snapshot.threads[sender].role

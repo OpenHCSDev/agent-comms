@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections.abc import Iterable
 from pathlib import Path
 
 from agent_comms import presentation
@@ -30,5 +31,9 @@ class RelationshipSource(SentHistorySource[RegistrySnapshot]):
 
     @abstractmethod
     def thread_views_from(
-        self, snapshot: RegistrySnapshot, visibility: RosterVisibility,
+        self,
+        snapshot: RegistrySnapshot,
+        visibility: RosterVisibility,
+        *,
+        names: Iterable[str] | None = None,
     ) -> tuple[ThreadView, ...]: ...

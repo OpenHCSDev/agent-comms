@@ -90,6 +90,9 @@ class Delivered(
     def deliveries(self) -> tuple[Self, ...]:
         return (self,)
 
+    def delivery_lookups(self) -> tuple[ThreadLookup, ...]:
+        return (self.sender_lookup, *(recipient.recipient_lookup for recipient in self.recipients))
+
     def direct_for(self, recipient_lookup: ThreadLookup) -> bool:
         """Direct reply semantics and the committed addressed incarnation agree."""
         policy = self.message.role.response_policy(self.message)

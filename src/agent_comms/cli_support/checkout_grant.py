@@ -260,4 +260,5 @@ class RemoveCheckoutOperation(CheckoutOperation):
         if projection.reads.repository(destination).github != repository.github:
             raise ValueError(f'{destination} is not a checkout of {repository.github}')
         Checkout(destination).retire()
+        projection.comms.registry.retire_checkout_selection(thread.incarnation, destination)
         return CheckoutResult(destination)

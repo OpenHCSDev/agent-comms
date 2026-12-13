@@ -120,10 +120,13 @@ class StorageRoots(RecordMember, ThreadStorage):
             SelectedCheckout(repository, path)),
             released_checkouts=tuple(old for old in self.released_checkouts if old != path))
 
-    def releasing(self, path: Path) -> StorageRoots:
+    def unselecting(self, path: Path) -> StorageRoots:
         return replace(self,
             selected_checkouts=tuple(choice for choice in self.selected_checkouts if choice.path != path),
-            adopted_checkouts=tuple(claim for claim in self.adopted_checkouts if claim.path != path),
+            adopted_checkouts=tuple(claim for claim in self.adopted_checkouts if claim.path != path))
+
+    def releasing(self, path: Path) -> StorageRoots:
+        return replace(self.unselecting(path),
             released_checkouts=tuple(dict.fromkeys((*self.released_checkouts, path))))
 
     def relocated(self, source: Path, destination: Path) -> StorageRoots:

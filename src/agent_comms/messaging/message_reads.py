@@ -96,6 +96,9 @@ class MessageDeliveryRead[Message](ABC):
     @abstractmethod
     def includes_lookup(self, lookup: ThreadLookup) -> bool: ...
 
+    @abstractmethod
+    def delivery_lookups(self) -> tuple[ThreadLookup, ...]: ...
+
 
 class MessageReferencesRead[Message](ABC):
     __slots__ = ()
