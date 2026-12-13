@@ -106,6 +106,7 @@ class SessionLifecycle(SessionConfigurationSource[RuntimeProxy | IncompatibleOwn
         self.proxies: dict[AcpSessionId, RuntimeProxy | IncompatibleOwner] = {}
         self._attachment_lock = asyncio.Lock()
         self._identity_lock = asyncio.Lock()
+        self._completion_lock = asyncio.Lock()
         self.transcript = TranscriptReplay(comms)
         self.config = SessionConfigOptions(comms, runtime, self, effects)
 
@@ -325,10 +326,11 @@ class SessionLifecycle(SessionConfigurationSource[RuntimeProxy | IncompatibleOwn
     async def complete_unheld(self, expected: OwnerIdentity, claim: ClaimedIdentity) -> None:
         """A fenced owner whose session this host never held (an aborted start) completes
         here, the process its row is bound to."""
-        await CoordinationWork.run_worker(partial(
-            self.comms.owners.complete_session, expected, expected,
-            ProcessIdentity.capture(os.getpid()), claim.claimed_generation,
-        ))
+        async with self._completion_lock:
+            await CoordinationWork.run_worker(partial(
+                self.comms.owners.complete_session, expected, expected,
+                ProcessIdentity.capture(os.getpid()), claim.claimed_generation,
+            ))
 
     async def retire_owner(self, state: OwnedSessionLifetime, expected: OwnerIdentity, claim: ClaimedIdentity) -> None:
         """Only a completed retirement is remembered: a failed attempt (a busy store lock)
@@ -342,10 +344,11 @@ class SessionLifecycle(SessionConfigurationSource[RuntimeProxy | IncompatibleOwn
             await state.join_observations()
             await self.effects.turns.close_sessions((state,))
             self.effects.cursors.close_session(state.identifier)
-            await CoordinationWork.run_worker(partial(
-                self.comms.owners.complete_session, state.owner, expected,
-                state.configuration.launch.process, claim.claimed_generation,
-            ))
+            async with self._completion_lock:
+                await CoordinationWork.run_worker(partial(
+                    self.comms.owners.complete_session, state.owner, expected,
+                    state.configuration.launch.process, claim.claimed_generation,
+                ))
             self.config.stop_observing_configuration(state.identifier)
             del self.published[state.identifier]
             self.effects.inputs.end_session(state.identifier)

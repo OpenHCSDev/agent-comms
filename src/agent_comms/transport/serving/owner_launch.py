@@ -11,6 +11,7 @@ from pathlib import Path
 
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.owner_lifecycle import wait_store_lock
 from agent_comms.execution.process_identity import ProcessIdentity, ProportionalMemory, ResidentMemory
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 from agent_comms.registry.registry_document import RegistryEntry
@@ -150,7 +151,7 @@ class ServedStopOwnerRuntimeRequest(
     async def result(self, ctx: RuntimeRequestContext) -> OwnerRetiredReply:
         agent = ctx.server.agent
         entry = (await CoordinationWork.run_worker(partial(
-            agent._comms.registry.entry, self.thread,
+            wait_store_lock, partial(agent._comms.registry.entry, self.thread),
         ))).entry
         owner = self.require_owner(entry)
         session = next(agent.sessions.fenced_sessions(owner.incarnation), AcpSessionId(owner.name))
