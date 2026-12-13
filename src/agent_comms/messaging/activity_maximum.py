@@ -1,10 +1,7 @@
 from __future__ import annotations
 
-import sqlite3
-
 from metaclass_registry.class_fact import ClassFact
 
-from agent_comms.messaging import activity_clocks
 from agent_comms.messaging.bus_projection_tables import BusDerivedTables
 from agent_comms.messaging.projection_source import ProducedRow
 
@@ -24,13 +21,3 @@ class ActivityMaximum(BusDerivedTables, declared_name=None):
         statement += f" ON CONFLICT ({self._column_list(keys)}) DO UPDATE SET "
         statement += ", ".join(f'"{name}"=max("{name}",excluded."{name}")' for name in updates)
         return statement, values
-
-
-    @classmethod
-    def aggregate(cls, db: sqlite3.Connection, predicate: str,
-                  parameters: tuple[object, ...]) -> activity_clocks.ChannelActivity:
-        result, = activity_clocks.ChannelActivity.read(db.execute(
-            f'SELECT coalesce(max(last_message),0.0) AS last_message, '
-            f'coalesce(max(last_user_input),0.0) AS last_user_input '
-            f'FROM "{cls.declared_name}" WHERE {predicate}', parameters))
-        return result

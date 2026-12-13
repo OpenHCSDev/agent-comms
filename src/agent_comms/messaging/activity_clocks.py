@@ -45,7 +45,8 @@ class ChannelActivity(TypedRow, ActivityDisplayOutputs, ProjectionSource):
 
 @dataclass(frozen=True)
 class ActivityClocks(SentClocks):
-    """Target activity and each recipient's last human input."""
+    """Target activity, participant display activity, and each recipient's last human input."""
 
     channels: dict[str, ChannelActivity] = field(default_factory=dict)
     sent: dict[str, float] = field(default_factory=dict)
+    participants: dict[str, ChannelActivity] = field(default_factory=dict)

@@ -19,9 +19,8 @@ from agent_comms.messaging.claim_registry_read import ClaimRegistryRead
 from agent_comms.registry.presence_reads import PresenceThread
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource
-from agent_comms.messaging.activity_clocks import ActivityClocks, ChannelActivity
+from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.bus_activity_index import BusActivityIndex
-from agent_comms.messaging.bus_display_index import BusDisplayIndex
 from agent_comms.messaging.bus_publication import Delivered, KeyedPublication
 from agent_comms.messaging.bus_route_counts import RouteCounts
 from agent_comms.messaging.bus_tables import (
@@ -36,7 +35,7 @@ from agent_comms.messaging.bus_tables import (
     SentSource,
 )
 from agent_comms.messaging.channel_targets import NamedTarget
-from agent_comms.messaging.unread_query_source import UnreadQuerySource
+from agent_comms.messaging.unread_query_source import NO_UNREAD_SELECTION, UnreadQuerySource
 from agent_comms.messaging.envelope_claim_transitions import (
     ClaimOwner,
     ClaimProjection,
@@ -67,7 +66,11 @@ from agent_comms.messaging.messages import (
     StoredWireHistory,
 )
 from agent_comms.messaging.message_reads import MessageWriter, RecordBuilder
-from agent_comms.messaging.read_basis import CursorRow, ReadCursor, RepliesDisplayScope, UnreadQuery
+from agent_comms.messaging.read_basis import (
+    RepliesDisplayScope,
+    UnreadQuery,
+    execute_unread_queries,
+)
 from agent_comms.messaging.watched import Watched
 from agent_comms.nominal.field_codec import ClaimId, FieldCodec, MessageId, ThreadLookup
 from agent_comms.storage.file_observation import FileRevision
@@ -181,16 +184,22 @@ class DisplayUnread:
 
     through: int = -1
     counted: Mapping[UnreadQuery, int] = field(default_factory=dict)
+    selection: UnreadQuerySource = field(default=NO_UNREAD_SELECTION, compare=False)
 
     @property
     def counts(self) -> dict[str, int]:
         return {query.channel: count for query, count in self.counted.items()}
 
+    def matches_cut(self, through: int, selection: UnreadQuerySource) -> bool:
+        return through == self.through and selection == self.selection
+
     def advanced(self, source: BusReader, selection: UnreadQuerySource) -> DisplayUnread:
-        queries = selection.queries()
         through = source.revision()
-        if through == self.through and tuple(self.counted) == queries:
+        if self.matches_cut(through, selection):
             return self
+        queries = selection.queries()
+        if through == self.through and tuple(self.counted) == queries:
+            return DisplayUnread(through, self.counted, selection)
         earlier = {query.counting: query for query in self.counted}
         kept = {query: query for query in queries if query in self.counted}
         moved = {query: (earlier[query.counting], parts) for query in queries
@@ -211,7 +220,7 @@ class DisplayUnread:
                - corrections[before] + corrections[after]
                for query, (previous, (before, after)) in moved.items()},
         }
-        return DisplayUnread(through, {query: counted[query] for query in queries})
+        return DisplayUnread(through, {query: counted[query] for query in queries}, selection)
 
 
 class DecodedRecords(OpenSQLiteReadConnection):
@@ -310,15 +319,6 @@ class BusReader(
     def channel_clocks(self, target: str) -> ActivityClocks:
         with self.observing() as db:
             return BusActivityIndex.clocks_of(db, target)
-
-    def target_activity(self, predicate: str, parameters: tuple[object, ...]) -> ChannelActivity:
-        with self.observing() as db:
-            return BusActivityIndex.aggregate(db, MessageInput.render(predicate), parameters)
-
-    def participant_activity(self, names: frozenset[str]) -> ChannelActivity:
-        marks = ','.join('?' for _ in names)
-        with self.observing() as db:
-            return BusDisplayIndex.aggregate(db, f'participant IN ({marks})', tuple(names))
 
     def claim_projection(self) -> ClaimProjection:
         with self.observing() as db:
@@ -684,20 +684,18 @@ class BusReader(
         self, queries: tuple[UnreadQuery, ...], *, through: int, after: int = -1,
     ) -> dict[UnreadQuery, int]:
         """Count each query's unread rows in (max(after, its lower bound), through]."""
-        counts = {}
+        if not queries:
+            return {}
         with self.observing() as db:
-            for query in queries:
-                rendered = MessageInput.render(query.predicate)
-                counts[query] = FieldCodec.decode(int, db.execute(
-                    f'WITH {ReadCursor.sql("?")}, requests AS ('
-                    f'SELECT \'viewer\' AS actor,* FROM "{Addressed.table.declared_name}" '
-                    f'JOIN "{MessageInput.table.declared_name}" USING(seq) WHERE seq > ? AND seq <= ? '
-                    f'AND ({rendered}) AND sender NOT IN (SELECT value FROM json_each(?))), '
-                    f'{ReadCursor.joined_sql} SELECT count(*) FROM cursors WHERE {ReadCursor.unread_sql}',
-                    (CursorRow.binding(query.cursors), max(after, query.lower_bound), through,
-                     *query.parameters, query.viewer_names),
-                ).fetchone()[0])
-        return counts
+            return execute_unread_queries(
+                db,
+                queries,
+                through=through,
+                after=after,
+                addressed=Addressed.table.declared_name,
+                message_input=MessageInput.table.declared_name,
+                render=MessageInput.render,
+            )
 
     def selected_sequences(
         self, predicate: str, parameters: tuple[object, ...], through: int,

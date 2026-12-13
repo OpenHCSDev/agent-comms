@@ -407,21 +407,22 @@ class HistoryArchive(EmptyTupleDocument, SingleFileStore, CarriedDocument[tuple[
             snapshot = source.provenance
             current = replace(bounds, traversal=traversal.for_source(index == start))
             request = view.page_request(view.capture(snapshot), current)
-            current_snapshot = presentation.registry.snapshot()
-            document = presentation.bus.reads.read_shared()
             opened = Bus(Bus.path_in(Path(source.root)))
             raw = request.read_opened(opened)
+            if not raw.messages:
+                continue
+            current_snapshot = presentation.registry.snapshot()
+            document = presentation.bus.reads.read_shared()
             projected = replace(raw, messages=tuple(
                 HistoricalMessage.project(message, source, index, snapshot)
                 for message in raw.messages))
             page = replace(projected, selection=view.viewer.historical_selection(
                 projected, presentation, source, opened, document, current_snapshot))
-            if page.messages:
-                return replace(
-                    page,
-                    has_older=page.has_older or index > 0,
-                    has_newer=page.has_newer or index < len(sources) - 1,
-                )
+            return replace(
+                page,
+                has_older=page.has_older or index > 0,
+                has_newer=page.has_newer or index < len(sources) - 1,
+            )
         return MessagePage((), False, False, NoDisplaySelection())
 
     def integrated_page(

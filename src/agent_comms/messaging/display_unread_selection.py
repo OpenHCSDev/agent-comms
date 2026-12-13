@@ -20,13 +20,16 @@ class DisplayUnreadSelection(UnreadQuerySource):
     def queries(self) -> tuple[UnreadQuery, ...]:
         """Each scope's count resolved against this registry and cursor."""
         names = json.dumps(self.viewer_names)
+        cursor_index = self.seen.index("viewer", self.registry)
         return tuple(
             UnreadQuery(
                 scope.channel,
-                ReadCursor.rows(self.registry, {"viewer": self.seen.counted(scope, self.registry)}),
+                scope.cursor_rows(cursor_index),
                 self.seen.lower_bound(scope, self.registry),
                 *scope.condition,
                 names,
+                scope,
+                scope.unread_scan,
             )
             for scope in self.scopes
         )

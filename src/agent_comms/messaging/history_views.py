@@ -543,8 +543,7 @@ class HistoryViews(HistoryReadSource, BusViews):
         with self.presentation.snapshot(viewer=self.display_viewer(worktree)) as (basis, source):
             captured_viewer = basis.require_viewer()
             display_activity, display_unread = self.presentation.display_view_metrics(source, basis)
-            clocks = source.activity_clocks()
-            sent = self.last_sent_timestamps(clocks.sent.items(), registry=basis.registry)
+            sent = self.last_sent_timestamps(basis.activity.sent.items(), registry=basis.registry)
             unread = self.bus.pending_counts_opened(
                 source, basis, conversations=basis.registry.threads)
         # Native file IO never holds the display/bus snapshot locks.

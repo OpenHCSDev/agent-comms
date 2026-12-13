@@ -20,9 +20,12 @@ class BusActivityIndex(activity_clocks.ChannelActivity, ActivityMaximum):
 
     @classmethod
     def clocks(cls, db: sqlite3.Connection) -> activity_clocks.ActivityClocks:
+        display = tuple(BusDisplayIndex.select(db))
         return activity_clocks.ActivityClocks(
             cls.channels(cls.select(db)),
-            {row.participant: row.last_user_input for row in BusDisplayIndex.select(db)},
+            {row.participant: row.last_user_input for row in display},
+            {row.participant: activity_clocks.ChannelActivity(row.last_message, row.last_user_input)
+             for row in display},
         )
 
     @classmethod

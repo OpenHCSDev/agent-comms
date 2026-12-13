@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from functools import cached_property
 
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.bus import BusSnapshot
@@ -18,7 +19,7 @@ from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class CapturedSelection:
     """One captured registry/catalog/read basis for local human presentation."""
 
@@ -54,7 +55,7 @@ class CapturedSelection:
         snapshot, channels, read_document = registry.store.snapshot_with_pair(catalog, reads)
         return cls.capture(snapshot, channels, reads, read_document, viewer, activity)
 
-    @property
+    @cached_property
     def channels(self) -> Channels:
         """Every channel, each thread's own included: it has a row and unread like any
         channel, though no list shows it at the top."""
@@ -65,7 +66,7 @@ class CapturedSelection:
             for address in thread.own_channels()
             for channel in (self.catalog.require_channel(address, self.activity),)}})
 
-    @property
+    @cached_property
     def scopes(self) -> tuple[ChannelDisplayScope, ...]:
         return tuple(
             channel.display_scope(self.registry, ChannelDisplayScope)
