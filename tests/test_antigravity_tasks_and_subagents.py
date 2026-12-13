@@ -29,7 +29,7 @@ from agent_comms.transport.background_runs import (
     ReturnedOutcome,
     ToldState,
 )
-from agent_comms.transport.served_tools.served import ServedCommsThreadBranchTool
+from agent_comms.transport.served_tools.ui_reads import ServedCommsThreadBranchTool
 from agent_comms.transport.tool_caller import PeerCaller
 
 

@@ -33,12 +33,12 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.threads import NativeThread
+from agent_comms.transport.served_tools.ui_reads import ServedCommsConversationPageTool
 from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller
 from agent_comms.transport.tools.inbox import CommsInboxTool
 from agent_comms.transport.tools.send import CommsSendTool
 from agent_comms.transport.served_tools.served import (
     ServedCommsHistoryTool as CommsHistoryTool,
-    ServedCommsConversationPageTool,
     ServedCommsUserSendTool,
 )
 from agent_comms.transport.tools.sidebar import CommsUserSendTool

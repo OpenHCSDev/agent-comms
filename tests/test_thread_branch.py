@@ -24,7 +24,7 @@ from agent_comms.transport.background_runs import (
     ExitedOutcome,
     ShellRun,
 )
-from agent_comms.transport.served_tools.served import ServedCommsThreadBranchTool
+from agent_comms.transport.served_tools.ui_reads import ServedCommsThreadBranchTool
 from agent_comms.transport.tool_caller import ActsForTeam
 from agent_comms.transport.tools.background import CommsRunBackgroundTool
 from agent_comms.transport.tools.sidebar import ThreadBranch
