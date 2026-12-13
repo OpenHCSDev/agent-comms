@@ -21,7 +21,7 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.published_bus import PublishedBus
 from agent_comms.nominal.field_codec import GoalId, NullMember
 from agent_comms.planning.goal_waits import (
-    GoalWait, GoalWaits, NoGoalWait, OwnerWaitRead,
+    GoalWait, GoalWaits, OwnerWaitRead,
 )
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
@@ -129,8 +129,8 @@ class GoalWaitReview(OwnerWaitRead):
             )
 
     def publish_unanswered(
-        self, goals: GoalWaitRecovery, publish: Callable[[RegistryEdit], tuple[str, ...]],
-    ) -> tuple[str, ...]:
+        self, goals: GoalWaitRecovery, publish: Callable[[RegistryEdit], bool],
+    ) -> bool:
         """Publish once through the checked edit after an unlocked read proves silence."""
         owner = self.owner.incarnation.require_recorded()
         review = self
@@ -139,15 +139,15 @@ class GoalWaitReview(OwnerWaitRead):
                 replied = self.wait.has_reply(source, owner)
                 through_seq = source.revision()
             if replied:
-                return ()
+                return False
             with goals.registry.store.editing() as edit:
                 if not review.current_for(goals):
                     try:
                         review = GoalWaitReview.capture(goals, owner)
                     except UnregisteredThreadError:
-                        return ()
+                        return False
                     if review.wait != self.wait or not review._current_goal(review.owner):
-                        return ()
+                        return False
                     # A new owner/turn fence needs a fresh silence read for this
                     # same wait. Re-evaluate here; a terminal callback runs once.
                     continue
@@ -227,125 +227,119 @@ class GoalWaitRecovery(GoalStoreAccess):
         goal = self.registry.require(name).goal
         return self.waits.resolve(goal)
 
-    def recover_goal_wait(self, name: str) -> tuple[str, ...]:
-        """Release a standby wait when a declared target replied or the wait group closed."""
+    def recover_goal_wait(self, name: str) -> bool:
+        """Report whether a dependency transition released the standby hold."""
         try:
             wait = self.goal_wait(name)
         except UnregisteredThreadError:
-            return ()
+            return False
         return wait.recover_if_blocked(name, self)
 
-    def recover_replied_goal_wait(self, name: str) -> tuple[str, ...]:
+    def recover_replied_goal_wait(self, name: str) -> bool:
         """Release a standby whose declared target sent a qualifying direct reply."""
         try:
             incarnation = self.registry.require(name).incarnation.require_recorded()
             review = GoalWaitReview.capture(self, incarnation)
         except UnregisteredThreadError:
-            return ()
+            return False
         owner = review.owner
         if not any(
             review.wait.current_for(goal, owner.incarnation.require_recorded())
             for goal in owner.goal.active()
         ):
-            return ()
+            return False
         owner_incarnation = owner.incarnation.require_recorded()
         with self.bus.bus.reading() as source:
             replies = review.wait.replies(source, owner_incarnation)
             if not replies:
-                return ()
+                return False
         original, = replies
-        def release(edit: RegistryEdit) -> tuple[str, ...]:
+        def release(edit: RegistryEdit) -> bool:
             snapshot = edit.original.snapshot
-            actual_owner, = snapshot.threads_for(owner_incarnation)
             awake = review.wait.after_reply(
                 original, self.agents, snapshot, self.wait_wake_generation(review.goal_id),
             )
             note = f"A dependency replied. {awake.notice()}".strip()
-            if self._release_reviewed_wait(edit, review, note, awake):
-                return (actual_owner.name,)
-            return ()
+            return self._release_reviewed_wait(edit, review, note, awake)
         with self.registry.store.editing() as edit:
             if not review.current_for(self):
-                return ()
+                return False
             return release(edit)
 
-    def recover_unavailable_goal_wait(self, name: str) -> tuple[str, ...]:
+    def recover_unavailable_goal_wait(self, name: str) -> bool:
         """Return a lost producer to the waiter without discarding other dependencies."""
         try:
             incarnation = self.registry.require(name).incarnation.require_recorded()
             review = GoalWaitReview.capture(self, incarnation)
         except UnregisteredThreadError:
-            return ()
+            return False
         if not review._current_goal(review.owner):
-            return ()
+            return False
         if not any(not self.agents.answers_later(target.incarnation, review.snapshot)
                    and target not in review.wait.lost_producers()
                    for target in review.wait.targets):
-            return ()
+            return False
 
-        def release(edit: RegistryEdit) -> tuple[str, ...]:
+        def release(edit: RegistryEdit) -> bool:
             snapshot = edit.original.snapshot
             unavailable = tuple(target for target in review.wait.targets
                                 if not self.agents.answers_later(target.incarnation, snapshot))
             if not set(unavailable).difference(review.wait.lost_producers()):
-                return ()
-            owner, = snapshot.threads_for(incarnation)
+                return False
             interrupted = review.wait.interrupted_by(
                 unavailable, self.wait_wake_generation(review.goal_id),
             )
-            if self._release_reviewed_wait(edit, review, interrupted.notice(), interrupted):
-                return (owner.name,)
-            return ()
+            return self._release_reviewed_wait(edit, review, interrupted.notice(), interrupted)
 
         return review.publish_unanswered(self, release)
 
-    def recover_closed_goal_wait(self, name: str) -> tuple[str, ...]:
+    def recover_closed_goal_wait(self, name: str) -> bool:
         """Read silence outside the registry, then release only the observed wait."""
         try:
             incarnation = self.registry.require(name).incarnation.require_recorded()
             review = GoalWaitReview.capture(self, incarnation)
         except UnregisteredThreadError:
-            return ()
+            return False
         owner = review.owner
         snapshot = review.snapshot
         if self.agents.is_working(owner.incarnation, snapshot) or not any(
             review.wait.current_for(goal, owner.incarnation.require_recorded())
             for goal in owner.goal.active()
         ):
-            return ()
+            return False
         closed = GoalWaits.closed_wait_group(
             owner.name, review.wait.targets, self.waits.read(), snapshot, self.agents,
         )
         if not closed:
-            return ()
+            return False
         # A failed read is a diagnostic, never evidence of silence.
-        def release(edit: RegistryEdit) -> tuple[str, ...]:
+        def release(edit: RegistryEdit) -> bool:
             snapshot = edit.original.snapshot
             owner, = snapshot.threads_for(review.owner.incarnation.require_recorded())
             if self.agents.is_working(owner.incarnation, snapshot):
-                return ()
+                return False
             closed = GoalWaits.closed_wait_group(
                 owner.name, review.wait.targets, self.waits.read(), snapshot, self.agents,
             )
             if not closed:
-                return ()
+                return False
             names = ", ".join(f"@{member}" for member in closed)
             note = (
                 f"Dependency wait group ({names}) has no independent worker. "
                 "Standby was released; inspect dependencies and continue useful work."
             )
-            return closed if self._release_reviewed_wait(edit, review, note) else ()
+            returned = review.wait.after_silence(self.wait_wake_generation(review.goal_id))
+            return self._release_reviewed_wait(edit, review, note, returned)
 
         return review.publish_unanswered(self, release)
 
-    def release_waits_after_terminal_turn(self, fence: TurnCompletion) -> tuple[str, ...]:
+    def release_waits_after_terminal_turn(self, fence: TurnCompletion) -> None:
         """A completed turn may release silence observed outside the registry lock."""
         snapshot = self.registry.snapshot()
         sources = fence.idle_sources(snapshot.idle_after)
         if not sources:
-            return ()
+            return
         source, = sources
-        released: list[str] = []
         for wait in self.waits.targeting(source.incarnation.require_recorded()):
             for owner in snapshot.threads_for(wait.owner):
                 try:
@@ -353,25 +347,24 @@ class GoalWaitRecovery(GoalStoreAccess):
                 except UnregisteredThreadError:
                     continue
                 if review.wait == wait:
-                    released.extend(self._release_finished_wait(review, fence))
-        return tuple(released)
+                    self._release_finished_wait(review, fence)
 
     def _release_finished_wait(
         self, review: GoalWaitReview, fence: TurnCompletion,
-    ) -> tuple[str, ...]:
+    ) -> bool:
         wait, owner = review.wait, review.owner
         if not any(wait.current_for(goal, owner.incarnation.require_recorded())
                    for goal in owner.goal.active()):
-            return ()
+            return False
         if any(self.agents.is_working(target.incarnation, review.snapshot)
                for target in wait.targets):
-            return ()
-        def release(edit: RegistryEdit) -> tuple[str, ...]:
+            return False
+        def release(edit: RegistryEdit) -> bool:
             current = edit.original.snapshot
             sources = fence.idle_sources(current.idle_after)
             if not sources or any(self.agents.is_working(target.incarnation, current)
                                   for target in wait.targets):
-                return ()
+                return False
             actual_source, = sources
             note = (
                 f"Declared dependency @{actual_source.name} finished without a qualifying direct "
@@ -380,18 +373,18 @@ class GoalWaitRecovery(GoalStoreAccess):
                 "continue independent work or coordinate the next step with its context owner. "
                 "No input was replayed."
             )
-            if self._release_reviewed_wait(edit, review, note):
-                actual_owner, = current.threads_for(owner.incarnation.require_recorded())
-                return (actual_owner.name,)
-            return ()
+            returned = wait.after_silence(self.wait_wake_generation(review.goal_id))
+            return self._release_reviewed_wait(edit, review, note, returned)
 
         return review.publish_unanswered(self, release)
 
     def _release_reviewed_wait(
         self, edit: RegistryEdit, review: GoalWaitReview, note: str,
-        next_wait: GoalWait = NoGoalWait(),
+        next_wait: GoalWait,
     ) -> bool:
-        """Release the scheduling hold, retaining dependencies when their producer was lost."""
+        """Release a scheduling hold once without discarding its dependency record."""
+        if next_wait == review.wait:
+            return False
         snapshot = edit.original.snapshot
         owner, = snapshot.threads_for(review.owner.incarnation.require_recorded())
         goal = owner.goal.require_active()

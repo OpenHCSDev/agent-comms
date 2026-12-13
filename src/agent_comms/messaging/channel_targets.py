@@ -26,6 +26,7 @@ from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.bus_display_index import BusDisplayIndex
 from agent_comms.messaging.channel_sources import ChannelScopeFactory
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
+from agent_comms.messaging.mentions import ThreadMention
 from agent_comms.messaging.projection_source import ProducedRow, ProjectionSource
 from agent_comms.messaging.response_policy import DirectPolicy, MentionedPolicy, ResponsePolicy
 from agent_comms.nominal.field_codec import NullMember, SingleFieldValue, SubclassUnion
@@ -722,8 +723,10 @@ class ChannelTarget(NamedTarget):
         )
 
     def addressed(self, threads: tuple[str, ...], body: str) -> str:
-        """Keep collective posts unchanged; prefix mentions for a named audience."""
-        return " ".join((*(f"@{thread}" for thread in threads), body))
+        """Prefix only audience names not already addressed in the message."""
+        mentioned = {mention.thread for mention in ThreadMention.find(body, lambda name: name)}
+        return " ".join((*(f"@{thread}" for thread in dict.fromkeys(threads)
+                           if thread not in mentioned), body))
 
     def wake_policy(self, recipient: FrozenRecipient, mentions: frozenset[str]) -> WakePolicy:
         if recipient.canonical_thread in mentions:

@@ -165,8 +165,14 @@ class CollectivePolicy(ResponsePolicy):
     ) -> tuple[str, ...]:
         return tuple(dict.fromkeys(audience))
 
+    def response_instructions(self) -> str:
+        return (
+            "answer questions and requested work that need you; passing information can stay quiet "
+            "(comms_ack can record answering/not_answering)"
+        )
+
     def guidance(self, message: ResponseMessageSource, *, aliases: Mapping[str, str] = NO_ALIASES) -> str:
-        return "collective; reply if you are answering, or say IGNORE if you are not answering (you can mark answering/not_answering with comms_ack)"
+        return "collective; " + self.response_instructions()
 
     def steered_guidance(
         self, message: ResponseMessageSource, *, aliases: Mapping[str, str] = NO_ALIASES
@@ -263,7 +269,7 @@ class MentionedPolicy(CollectivePolicy):
         names = ", ".join(f"@{name}" for name in self.mentioned(message, aliases))
         return (
             f"mentioned; addressed to {names}; "
-            "reply if you are answering, or say IGNORE if you are not answering (you can mark answering/not_answering with comms_ack)"
+            + self.response_instructions()
         )
 
 

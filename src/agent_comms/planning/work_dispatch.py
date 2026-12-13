@@ -18,6 +18,7 @@ from agent_comms.planning.goal_actions import GoalActionContext
 from agent_comms.planning.order_goal_actions import (
     CreateProblemGoalAction,
     FiledProblem,
+    FreshChildOrderRecipient,
     OrderGoalAction,
     ProblemOrder,
     ProblemOrderGoalAction,
@@ -67,7 +68,7 @@ class WorkDispatch:
             Checkout(checkout),
             **NativeThreadDefaults.field_values(defaults),
         )
-        self.action.require_ready(GoalActionContext(comms.goals, candidate))
+        self.action.require_order_ready(GoalActionContext(comms.goals, candidate))
         comms.registry.require_declaration_available(candidate, StoppedThreadStatus())
         repository = Repo.of(self.action.order.check.directory)
         source = LocalRepositorySource(repository)
@@ -87,7 +88,10 @@ class WorkDispatch:
         )
         # A failed publication leaves a stopped unit and its checkout, not an
         # untracked running task. A failed/uncertain start never releases its order.
-        self.publish(comms, child)
+        comms.goals.update_goal(
+            child.name,
+            replace(self.action, recipient=FreshChildOrderRecipient(child.incarnation)),
+        )
         comms.owners.start_many((child.name,))
         return comms.registry.require(child.name)
 

@@ -96,7 +96,6 @@ class TurnGoalAccount(ProgressGoalAccount):
     claims: ExitStack
     originated: dict[GoalId, GoalTurnPermit] = field(default_factory=dict, init=False)
     unattributed_usage: list[tuple[UsageChargeId, PiUsage]] = field(default_factory=list, init=False)
-    has_productive_tool: bool = field(default=False, init=False)
 
     @staticmethod
     def reserve(
@@ -107,6 +106,10 @@ class TurnGoalAccount(ProgressGoalAccount):
             with comms.registry.store.current_snapshot() as cut:
                 claim_scope = cut.snapshot.claim_generation(owner.name)
                 generation = store.require_generation(goal.id)
+                if autonomous and not comms.goals.waits.resolve(owner.goal).allows_goal_continuation(
+                    generation.number
+                ):
+                    return NoLaunchPermit()
                 return generation.lifecycle.turn_permit(
                     store, comms.goals, owner, claim_scope, generation
                 )
@@ -134,7 +137,6 @@ class TurnGoalAccount(ProgressGoalAccount):
         self.unattributed_usage.append((event.response_id, event.usage))
 
     def tool_ended(self, event: events.ToolEnd) -> None:
-        self.has_productive_tool |= bool(event.ok)
         if event.name != CommsSetGoalTool.declared_name or event.ok is not True:
             return
         with self.comms.registry.store.current_snapshot() as cut:
