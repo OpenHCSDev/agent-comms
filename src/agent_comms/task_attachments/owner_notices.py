@@ -1,10 +1,7 @@
-"""What Core says in the owner's voice, under his own thread.
+"""Bus-system notices, wakes, and escalations published under the `system` service thread.
 
-The heartbeat, its escalations and a restarted unit's reminder are his: he set every rule they
-enforce, and a reader who sees a service name skims them as automation. So they publish under
-the human thread his typed messages come from. What separates them from a message he typed is
-the notice task each one carries: a notice directs nothing, records no request and adds no owner
-words to any task. The sender says who speaks; the task says nobody typed it.
+Core's heartbeat, escalations, wakes, and fleet alerts publish under `system` (`ServiceThreadRole`)
+rather than the human user thread, so real user messages and user-message search stay clean.
 """
 from __future__ import annotations
 
@@ -41,7 +38,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class OwnerNotice(TaskAttachment, declared_name=None):
-    """A message Core writes for the owner and publishes under his thread."""
+    """A bus-system notice Core publishes under the `system` service thread."""
 
     role: ClassVar[MessageRole] = ConversationRole()
 
@@ -51,8 +48,8 @@ class OwnerNotice(TaskAttachment, declared_name=None):
 
     def require_publication(self, sender: str, registry: RegistrySnapshot,
                             original_source: BusReader) -> None:
-        registry.require(sender).role.require_user(
-            RelationViolationError("Only the owner's own thread carries an owner notice"))
+        registry.require(sender).role.require_service_publication(
+            RelationViolationError("Only a declared service publisher carries a bus system notice"))
 
     def publish(self, messaging: BusMessaging, target: NamedTarget, body: str) -> Message:
         return messaging.send_owner_notice(target, body, self, role=self.role)

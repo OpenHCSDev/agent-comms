@@ -29,3 +29,9 @@ class ServiceSender:
                 role=ServiceThreadRole,
             )
         )
+
+
+class BusSystemSender(ServiceSender):
+    """Bus-system publisher for notices, wakes, and escalations, separate from the human user."""
+
+    sender: ClassVar[str] = "system"

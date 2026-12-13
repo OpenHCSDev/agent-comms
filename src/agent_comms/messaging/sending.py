@@ -29,6 +29,7 @@ from agent_comms.execution.input_ingress import InputUserIdentity
 from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.execution.turn_context import ContextSegment
 from agent_comms.execution.turn_item import NoSourceTurn, SourceTurn
+from agent_comms.registry.service_sender import BusSystemSender
 from agent_comms.messaging.bus_publication import AgentOrigin, AutomatedOrigin
 from agent_comms.messaging.channel_targets import (
     CommandTarget,
@@ -371,20 +372,20 @@ class Messaging(BusMessaging, InputUserIdentity[Thread], PresenceMessageSender):
     def prepare_owner_notice(self, target: NamedTarget, body: str, notice: TaskAttachment, *,
                              role: MessageRole) -> Message:
         """Allocate the notice's original identity before a caller records its pending send."""
-        user = self.user_identity(Checkout(self.root))
-        return Message(user.name, target.name, body, InfoKind, task=notice, role=role)
+        BusSystemSender.register(self.registry)
+        return Message(BusSystemSender.sender, target.name, body, InfoKind, task=notice, role=role)
 
     def publish_owner_notice(self, message: Message) -> Message:
         """Publish that exact prepared notice; callers reconcile its identity after uncertainty."""
-        user = self.user_identity(Checkout(self.root))
-        if message.sender != user.name:
-            raise ValueError("An owner notice must name this root's human thread.")
-        return self._publish(message, HumanOrigin.of(user),
+        BusSystemSender.register(self.registry)
+        if message.sender != BusSystemSender.sender:
+            raise ValueError("A bus system notice must name this root's system publisher.")
+        return self._publish(message, BusSystemSender.origin,
                              destination=CommandTarget.named(message.target))
 
     def send_owner_notice(self, target: NamedTarget, body: str, notice: TaskAttachment, *,
                           role: MessageRole) -> Message:
-        """Core speaks in the owner's voice; the notice says nobody typed it."""
+        """Core publishes a bus-system notice under the `system` service thread."""
         return self.publish_owner_notice(self.prepare_owner_notice(target, body, notice, role=role))
 
     def pin_user_constraint(self, recipient: str, subject: MessageReference, *, worktree: Checkout,
