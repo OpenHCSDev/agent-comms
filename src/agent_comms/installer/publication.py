@@ -15,7 +15,7 @@ from typing import Annotated
 import agent_comms
 from nominal_refactor_advisor.runtime_layout import RuntimeLayout
 
-from agent_comms.transport.connector import LOOPBACK, PORT
+from agent_comms.transport.connector_verbs import LOOPBACK, PORT
 from agent_comms.execution.child_process import ResidentManager
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.commands import InstallCommands
