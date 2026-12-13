@@ -91,8 +91,13 @@ from agent_comms.execution.turn_input_source import (
 )
 from agent_comms.execution.turn_outcome import TurnOutcome
 from agent_comms.execution.turn_terminal import OwnerStop
-from agent_comms.messaging.agent_inbox import TakenInputStart
+from agent_comms.messaging.agent_inbox import (
+    NewestTakenInput,
+    TakenInputAfterSeq,
+    TakenInputStart,
+)
 from agent_comms.messaging.bus import Bus
+from agent_comms.messaging.message_reference import InboxStart
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.read_basis import DisplayBasis
 from agent_comms.messaging.routing import ScheduledTurn
@@ -101,7 +106,7 @@ from agent_comms.nominal.field_codec import AcpSessionId, InputId, RootId, Threa
 from agent_comms.nominal.lifecycle_capability import Executing
 from agent_comms.planning.goals import GoalDeclaration
 from agent_comms.registry.activity import FailedWakeDiagnostic, StoppedDrainDiagnostic
-from agent_comms.registry.registry_document import RegistryDocument, RegistryEntry
+from agent_comms.registry.registry_document import RegistryDocument, RegistryEntry, RegistrySnapshot
 from agent_comms.registry.registry_store import RegistryEntryRevision
 from agent_comms.registry.thread_identity import ClaimedIdentity, OwnerIdentity
 from agent_comms.registry.threads import NativeThread, Thread
@@ -1644,11 +1649,69 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
         if not waking:
             return ()
         document = self.dispositions.read(tuple(message.bus_key(owner) for message in waking))
+        acknowledged = tuple(
+            item
+            for message in waking
+            for item in document.lookup(message.bus_key(owner)).direct_acknowledged_items(message)
+        )
+        if acknowledged:
+            owner.backend.acknowledge_turn_inputs(self.comms, owner, acknowledged)
+        ignored = tuple(
+            item
+            for message in waking
+            for item in document.lookup(message.bus_key(owner)).direct_ignored_items(message)
+        )
+        if ignored:
+            owner.backend.ignore_turn_inputs(self.comms, owner, ignored)
         return tuple(
             message
             for message in waking
             for _ in document.lookup(message.bus_key(owner)).unstored_items()
         )
+
+    def _collect_direct_waking(
+        self, owner: Thread, snapshot: RegistrySnapshot,
+    ) -> tuple[Message, ...]:
+        """Drain untaken direct-inbox pages, reconciling settled dispositions and ensuring
+        newest directly addressed messages are never starved behind a large backlog."""
+        after: InboxStart = TakenInputStart()
+        collected: list[Message] = []
+        last_seq = 0
+        more_pages = False
+        while True:
+            inbox = self.comms.bus.untaken_at(owner.name, snapshot, after=after)
+            messages = tuple(sorted(inbox.page.messages, key=lambda item: item.seq))
+            if not messages:
+                break
+            last_seq = messages[-1].seq
+            collected.extend(
+                self._partition_direct_inbox(owner, messages, inbox.displayed, snapshot.aliases)
+            )
+            more_pages = inbox.page.has_newer
+            if not more_pages or len(collected) >= 32:
+                break
+            after = TakenInputAfterSeq(last_seq)
+        if more_pages:
+            newest = self.comms.bus.untaken_at(
+                owner.name, snapshot, after=NewestTakenInput(after_seq=last_seq),
+            )
+            newest_messages = tuple(sorted(newest.page.messages, key=lambda item: item.seq))
+            if newest_messages:
+                seen_seqs = frozenset(item.seq for item in collected)
+                for item in self._partition_direct_inbox(
+                    owner, newest_messages, newest.displayed, snapshot.aliases,
+                ):
+                    if item.seq not in seen_seqs:
+                        collected.append(item)
+        return tuple(sorted(
+            collected,
+            key=lambda item: (
+                0 if item.role.response_policy(item).is_directed_to(
+                    item, owner.name, snapshot.aliases
+                ) else 1,
+                item.seq,
+            ),
+        ))
 
     async def _steer_direct_inbox(self, session_id: AcpSessionId, thread: Thread) -> None:
         turn = (await self.effects.turns.active_backend_turn(session_id)).turn
@@ -1660,18 +1723,16 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
                 owner = snapshot.require(thread.name)
                 for _ in snapshot.status(owner.name).stopped_items(owner):
                     return ()
-                inbox = self.comms.bus.untaken_at(
-                    owner.name, snapshot, after=TakenInputStart())
-                messages = tuple(sorted(inbox.page.messages, key=lambda item: item.seq))
-                if not messages:
-                    return ()
-                waking = self._partition_direct_inbox(owner, messages, inbox.displayed, snapshot.aliases)
+                waking = self._collect_direct_waking(owner, snapshot)
                 if not waking:
                     return ()
                 return ((owner, waking),)
 
             for owner, waking in await Coordination.run_worker(capture_pending):
-                await DirectDeliveredInput.deliver_direct(self, session_id, owner, waking)
+                placed = await DirectDeliveredInput.deliver_direct(self, session_id, owner, waking)
+                if placed < len(waking):
+                    state = self.state(session_id)
+                    state.inbox = state.inbox.changed()
 
     async def drain_direct_inbox(self, session_id: AcpSessionId, thread: Thread) -> None:
         root_id = self.comms.owners.require_private_launch().wire_root_id
@@ -1695,12 +1756,7 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
             owner = snapshot.require(thread.name)
             for _ in snapshot.status(owner.name).stopped_items(owner):
                 return ()
-            inbox = self.comms.bus.untaken_at(
-                owner.name, snapshot, after=TakenInputStart())
-            messages = tuple(sorted(inbox.page.messages, key=lambda item: item.seq))
-            if not messages:
-                return ()
-            waking = self._partition_direct_inbox(owner, messages, inbox.displayed, snapshot.aliases)
+            waking = self._collect_direct_waking(owner, snapshot)
             return tuple(
                 ScheduledTurn.incoming(message, aliases=snapshot.aliases)
                 for message in waking

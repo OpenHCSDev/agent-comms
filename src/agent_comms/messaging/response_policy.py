@@ -59,6 +59,16 @@ class ResponsePolicy(DeclaredFamily, AwaitingAnswerOutputs, ProjectionSource, af
         """Whether ``name`` owes an answer when checked without a frozen channel audience."""
         return name in self.required_responders(message, (name,))
 
+    def is_directed_to(
+        self,
+        message: ResponseMessageSource[ResponsePolicy],
+        name: str,
+        aliases: Mapping[str, str] = NO_ALIASES,
+    ) -> bool:
+        """Whether this message directly addresses ``name`` (DM or explicit @mention)."""
+        del message, name, aliases
+        return False
+
     def direct_wake_for(
         self,
         message: ResponseMessageSource[ResponsePolicy],
@@ -112,6 +122,15 @@ class DirectPolicy(NoChannelRecipients, ResponsePolicy):
     separate_turn = True
 
     def starts_turn_for(self, message: ResponseMessageSource, name: str, aliases: Mapping[str, str] = NO_ALIASES) -> bool:
+        return self.starts_turn
+
+    def is_directed_to(
+        self,
+        message: ResponseMessageSource[ResponsePolicy],
+        name: str,
+        aliases: Mapping[str, str] = NO_ALIASES,
+    ) -> bool:
+        del message, name, aliases
         return self.starts_turn
 
     def direct_wake_for(
@@ -208,6 +227,14 @@ class TriagePolicy(CollectivePolicy):
 class MentionedPolicy(CollectivePolicy):
     def awaits_answer_for(self, message: ResponseMessageSource[ResponsePolicy], name: str) -> bool:
         return name in self.mentioned(message, NO_ALIASES)
+
+    def is_directed_to(
+        self,
+        message: ResponseMessageSource[ResponsePolicy],
+        name: str,
+        aliases: Mapping[str, str] = NO_ALIASES,
+    ) -> bool:
+        return name in self.mentioned(message, aliases)
 
     def direct_wake_for(
         self,

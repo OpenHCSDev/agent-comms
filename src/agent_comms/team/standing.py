@@ -23,6 +23,7 @@ from agent_comms.team.heartbeat_subjects import (
     RequestSubject,
 )
 from agent_comms.team.team_comms import TeamComms
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.cli_bridges.bridge_pause import SessionBridge
 from agent_comms.cli_bridges.claude_transcript import ClaudeTranscript
 from agent_comms.cli_bridges.session_watch import DeafWatch
@@ -41,8 +42,10 @@ from agent_comms.installer.logs import InstallLogs, InstallRunning, InstallUnit
 from agent_comms.installer.request import InstallRequest
 from agent_comms.installer.runtime_record import CorePackage
 from agent_comms.installer.upgrade_records import RehearsedUpgrade
+from agent_comms.messaging.agent_inbox import NewestTakenInput
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.channel_targets import ThreadTarget
+from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, Id128
 from agent_comms.planning.order_goal_actions import ReissuedOrderGoalAction
@@ -833,6 +836,58 @@ class UnitDeaf(InboxUnavailable):
                 f"{RecordedEventTime(self.since - self.seconds).clock()}, so every order to it"
                 " sits unread. who's it supposed to hear? -> read its drain diagnostic and fix"
                 " that owner")
+
+
+@dataclass(frozen=True)
+class DirectedDeliveryStalled(InboxUnavailable):
+    """A running thread has a directed message (DM or @mention) sitting untaken past the
+    delivery window with no harness delivery or model-context entry."""
+
+    unit: RecordedThreadIncarnation
+    message_ref: str = field(compare=False)
+    undelivered_count: int = field(compare=False)
+
+    @classmethod
+    def paused(cls, comms: TeamComms, *,
+               snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
+        snapshot = snapshot if snapshot is not None else comms.registry.snapshot()
+        bounds = PageBounds(limit=50)
+        stalled: list[Self] = []
+        for thread in snapshot.active_threads(snapshot.active_candidates()):
+            if not snapshot.status(thread.name).running_items(thread):
+                continue
+            inbox = comms.bus.untaken_at(
+                thread.name, snapshot, after=NewestTakenInput(after_seq=0), bounds=bounds,
+            )
+            directed = tuple(
+                message for message in inbox.page.messages
+                if message.sender != thread.name
+                and message.timestamp >= thread.created_at
+                and message.role.response_policy(message).is_directed_to(
+                    message, thread.name, snapshot.aliases,
+                )
+            )
+            if not directed:
+                continue
+            oldest = min(directed, key=lambda item: item.seq)
+            stalled.append(cls(
+                oldest.timestamp + cls.seconds,
+                thread.incarnation.require_recorded(),
+                f"{oldest.reference.seq}-{oldest.reference.message_id}",
+                len(directed),
+            ))
+        return tuple(stalled)
+
+    def line(self) -> str:
+        return (
+            f"STALLED DELIVERY {self.unit.name} is running but has {self.undelivered_count} "
+            f"directed message(s) undelivered since "
+            f"{RecordedEventTime(self.since - self.seconds).clock()} "
+            f"(oldest {self.message_ref}) — inspect its steering/inbox drain or restart it"
+        )
+
+    def enforce(self, comms: BusContext) -> None:
+        TeamNotice().announce(comms.messaging, f"{self.unit.name}: {self.line()}")
 
 
 @dataclass(frozen=True)
