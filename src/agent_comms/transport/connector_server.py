@@ -89,8 +89,8 @@ from agent_comms.transport.progress import CancellableWireExport, WireExportObse
 from agent_comms.transport.provider_login import ProviderLoginSession
 from agent_comms.transport.provider_login_wire import PROVIDER_LOGIN_PATH
 from agent_comms.transport.tool_request import ConnectorService, ServedRequest
-from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.ui_grant import UiGrantRenewed
+from agent_comms.transport.watch_url import InboxWatchUrl
 from agent_comms.ui_model.observation_service import OBSERVATION_PRELOAD_MODULE, serve_encoded
 from agent_comms.ui_model.observation_wire import (
     WEBSOCKET_HEARTBEAT_SECONDS,
@@ -236,7 +236,8 @@ class Connector(ConnectorService, McpServer):
     def watch_tickets(self) -> WatchTickets:
         return WatchTickets(self.store)
 
-    def watch_url(self, thread: str) -> ToolResult:
+    def watch_url(self, thread: str, root: Path) -> InboxWatchUrl:
+        del root
         return self.watch_tickets.issued(thread, URL(self.issuer))
 
     def ui_renewed(self, grant_id: UiGrantId) -> UiGrantRenewed:

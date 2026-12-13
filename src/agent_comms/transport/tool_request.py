@@ -5,17 +5,23 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from annotationlib import Format, ForwardRef, get_annotations
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
-from typing import ClassVar, NoReturn, Self, cast
+from typing import Annotated, ClassVar, NoReturn, Self, cast
 
 from pydantic import JsonValue
 
 from agent_comms.coordination.tables.board_delivery import NoObservedBoard, ObservedBoard
 from agent_comms.execution.async_retirement import AsyncWork
 from agent_comms.execution.child_process import ReadWork
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, ToolCallId, UiGrantId
+from agent_comms.nominal.field_codec import (
+    FieldCodec,
+    MalformedRecord,
+    ToolCallId,
+    UiGrantId,
+    WireTransient,
+)
 from agent_comms.nominal.served_declaration import ServesDeclaration
 from agent_comms.registry.threads import ThreadCommandAvailability
 from agent_comms.transport.background_runs import (
@@ -40,6 +46,7 @@ from agent_comms.transport.tool_caller import NoThreadCaller, ThreadCaller, Tool
 from agent_comms.transport.tool_declaration import NativeRequestTools
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.ui_grant import UiGrantRenewed
+from agent_comms.transport.watch_url import InboxWatchUrl
 from agent_comms_hooks import ToolRefusedError
 
 class ToolArgumentsRefusedError(MalformedRecord, ToolRefusedError):
@@ -51,18 +58,29 @@ class ConnectorService(ABC):
     """What a tool can ask of the connector serving it; only a connector call has one."""
 
     @abstractmethod
-    def watch_url(self, thread: str) -> ToolResult: ...
+    def watch_url(self, thread: str, root: Path) -> InboxWatchUrl: ...
 
     @abstractmethod
     def ui_renewed(self, grant_id: UiGrantId) -> UiGrantRenewed: ...
 
 
 class NoConnectorService(ConnectorService):
-    def watch_url(self, thread: str) -> ToolResult:
+    def watch_url(self, thread: str, root: Path) -> InboxWatchUrl:
         raise ToolRefusedError("Only a connector call can open an inbox watch.")
 
     def ui_renewed(self, grant_id: UiGrantId) -> UiGrantRenewed:
         raise ToolRefusedError("Only a connector call can renew a UI grant.")
+
+
+@dataclass(frozen=True, kw_only=True)
+class ServedByConnector:
+    """A tool that asks the connector serving it; outside a connector call nothing answers."""
+
+    service: Annotated[ConnectorService, WireTransient()] = field(
+        default_factory=NoConnectorService, compare=False)
+
+    def served_by(self, service: ConnectorService) -> Self:
+        return replace(self, service=service)
 
 
 class ShortListed:
@@ -368,14 +386,21 @@ class ThreadReadTool[
     """Serving a read about one thread."""
 
 
+class ThreadServedRequest[
+    Result: ToolResult = ToolResult,
+    Context: TeamBusContext = BusContext,
+](ServedRequest[ThreadCaller, Result, Context], declared_name=None):
+    """A served request whose caller must name a thread."""
+
+    def apply_without_thread(self, comms: Context, caller: NoThreadCaller) -> NoReturn:
+        caller.refuse_thread()
+
+
 class ThreadToolRequest[
     Result: ToolResult = ToolResult,
     Context: TeamBusContext = BusContext,
-](NativeToolRequest[ThreadCaller, Result, Context]):
+](ThreadServedRequest[Result, Context], NativeToolRequest[ThreadCaller, Result, Context]):
     """Self-relative requests declare their required caller at the shared boundary."""
-
-    def apply_without_thread(self, comms: Context, caller: NoThreadCaller) -> NoReturn:
-        return caller.refuse_thread()
 
 
 class ThreadContextAction[Caller: ToolCaller = ToolCaller](

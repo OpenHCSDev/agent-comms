@@ -18,9 +18,16 @@ from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.storage.locked_store import BusStoreFile
 from agent_comms.nominal.field_codec import Argument, FieldCodec, MalformedRecord, PathText
-from agent_comms.transport.connector_store import ConnectorStore, ReadServiceAccess
-from agent_comms.transport.mcp_wire import ToolsCallMessage, ToolsCallReply
+from agent_comms.transport.connector_store import (
+    ConnectorStore,
+    ReadServiceAccess,
+    ServiceAccess,
+    TemporaryServiceAccess,
+)
+from agent_comms.transport.mcp_wire import ToolsCallMessage, ToolsCallReply, ToolsCallResult
+from agent_comms.transport.request import ToolCall
 from agent_comms.transport.tools.channels import CommsChannelsTool
+from agent_comms.transport.watch_url import InboxWatchUrl
 from agent_comms_hooks import ToolRefusedError
 
 
@@ -44,11 +51,15 @@ class ConnectorService:
     def result(self) -> RoundTripResult:
         return RoundTripResult(f"{CommsChannelsTool.declared_name} answered on port {self.port}")
 
-    def serves(self) -> None:
-        read = CommsChannelsTool().called()
-        call = ToolsCallMessage(jsonrpc="2.0", id=0, params=read)
+    def call_mcp(
+        self,
+        call: ToolsCallMessage,
+        *,
+        purpose: str,
+        grant_type: type[TemporaryServiceAccess] = ReadServiceAccess,
+    ) -> ToolsCallResult:
         try:
-            with self.store.granted("upgrade round trip", ReadServiceAccess) as token:
+            with self.store.granted(purpose, grant_type) as token:
                 request = urllib.request.Request(
                     f"http://{LOOPBACK}:{self.port}/mcp",
                     data=json.dumps(FieldCodec.encode(call)).encode(),
@@ -61,7 +72,7 @@ class ConnectorService:
                     reply = FieldCodec.decode(ToolsCallReply, json.load(response)).result
             if reply.is_error:
                 raise ServiceNotServingError(
-                    "Connector round trip returned an error: "
+                    f"Connector {purpose} returned an error: "
                     f"{' '.join(item.text for item in reply.content)}"
                 )
         except (
@@ -71,8 +82,27 @@ class ConnectorService:
             RelationViolationError,
             ToolRefusedError,
         ) as error:
-            raise ServiceNotServingError(f"Connector round trip failed: {error}") from error
+            raise ServiceNotServingError(f"Connector {purpose} failed: {error}") from error
+        return reply
+
+    def serves(self) -> None:
+        call = ToolsCallMessage(jsonrpc="2.0", id=0, params=CommsChannelsTool().called())
+        self.call_mcp(call, purpose="round trip", grant_type=ReadServiceAccess)
         print(f"connector round trip: {self.result.round_trip}", file=sys.stderr)
+
+    def watch_url(self, thread: str, *, tool_name: str) -> InboxWatchUrl:
+        call = ToolsCallMessage(
+            jsonrpc="2.0",
+            id=0,
+            params=ToolCall(name=tool_name, arguments={"fork": {"name": thread}}),
+        )
+        reply = self.call_mcp(call, purpose=f"watch {thread}", grant_type=ServiceAccess)
+        try:
+            return FieldCodec.decode(InboxWatchUrl, reply.structured_content)
+        except MalformedRecord as error:
+            raise ServiceNotServingError(
+                f"Connector watch {thread} returned a malformed watch URL: {error}"
+            ) from error
 
 
 @dataclass(frozen=True)
@@ -102,6 +132,27 @@ class SystemdConnectorService(ConnectorService, SystemdUserService):
         # Our installed console script's argv is interpreter, script, verb, options.
         endpoint = ServeVerb.parse(cls.running_arguments(pid)[2:])
         return cls(launch=LaunchRoot.from_path(endpoint.root), port=endpoint.port)
+
+    @classmethod
+    def for_root(cls, root: Path) -> Self:
+        """The running connector serving ``root``."""
+        match cls.running():
+            case ():
+                raise ServiceNotServingError(f"No connector service is running for {root}")
+            case (service,):
+                served = BusStoreFile.path_in(service.launch.path)
+                requested = BusStoreFile.path_in(root)
+                if not RecordedBusIdentity.capture(served).matches(
+                    RecordedBusIdentity.capture(requested)
+                ):
+                    raise ServiceNotServingError(
+                        f"Connector on port {service.port} serves {served}; requested {requested}"
+                    )
+                return service
+            case services:
+                raise ServiceNotServingError(
+                    f"Expected one connector service for {root}, found {len(services)}"
+                )
 
     def exec_arguments(self, issuer: str) -> tuple[str, ...]:
         endpoint = ServeVerb(root=self.launch.path, port=self.port, issuer=issuer)
@@ -140,20 +191,15 @@ class RoundTripVerb(ConnectorVerb):
     ] = PORT
 
     def apply(self, ctx: ConnectorStore) -> int | str:
-        match SystemdConnectorService.running():
-            case ():
-                return f"No connector service is running for {self.root}"
-            case (service,):
+        try:
+            service = SystemdConnectorService.for_root(self.root)
+            if service.port != self.port:
                 served = BusStoreFile.path_in(service.launch.path)
                 requested = BusStoreFile.path_in(self.root)
-                if service.port != self.port or not RecordedBusIdentity.capture(served).matches(
-                    RecordedBusIdentity.capture(requested)
-                ):
-                    return (
-                        f"Connector on port {service.port} serves {served}; "
-                        f"requested {requested} on port {self.port}"
-                    )
-        try:
+                return (
+                    f"Connector on port {service.port} serves {served}; "
+                    f"requested {requested} on port {self.port}"
+                )
             service.serves()
         except ServiceNotServingError as error:
             return str(error)
