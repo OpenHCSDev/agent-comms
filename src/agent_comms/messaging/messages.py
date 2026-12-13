@@ -1166,7 +1166,12 @@ class Message(
 
     @projected(view=WireExclude, name="id")
     def message_id(self) -> MessageId:
-        return MessageId.mint(f"{self.sender}:{self.target}:{self.timestamp}:{self.body}")
+        try:
+            return self.__dict__["_message_id"]
+        except KeyError:
+            minted = MessageId.mint(f"{self.sender}:{self.target}:{self.timestamp}:{self.body}")
+            self.__dict__["_message_id"] = minted
+            return minted
 
     @property
     def history_source(self) -> MessageHistory:
