@@ -408,6 +408,7 @@ class AgentBackend(DeclaredFamily, affix="Backend"):
     location_type: ClassVar[type[RuntimeLocation]]
     event_kinds: ClassVar[frozenset[str]]
     provider_type: ClassVar[type[ModelProvider]] = ModelProvider
+    drains_owned_inbox: ClassVar[bool] = True
     _sealed: ClassVar[bool] = False
     _served_declarations: ClassVar[tuple[type[AgentBackend], ...]] = ()
 

@@ -854,6 +854,8 @@ class DirectedDeliveryStalled(InboxUnavailable):
         bounds = PageBounds(limit=50)
         stalled: list[Self] = []
         for thread in snapshot.active_threads(snapshot.active_candidates()):
+            if not thread.backend.drains_owned_inbox:
+                continue
             if not snapshot.status(thread.name).running_items(thread):
                 continue
             inbox = comms.bus.untaken_at(
