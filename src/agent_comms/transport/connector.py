@@ -441,7 +441,6 @@ class ConnectorHeadVerdictTool(WorkArea, HeadVerdictTool, ConnectorTool,
 
 
 @dataclass(frozen=True, kw_only=True)
-@dataclass(frozen=True, kw_only=True)
 class ServeVerb(ConnectorOptions):
     help = f"Serve MCP on {LOOPBACK}:{PORT}{MCP_PATH}"
 

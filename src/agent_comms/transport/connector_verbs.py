@@ -95,7 +95,7 @@ class ConnectorRootOptions(ConnectorRootFields, ConnectorVerb, declared_name=Non
 
 
 @dataclass(frozen=True, kw_only=True)
-class ConnectorOptions(ServeEndpoint, ConnectorRootOptions, declared_name=None):
+class ConnectorOptions(ServeEndpoint, ConnectorVerb, declared_name=None):
     """The endpoint's CLI fields and their declared argument spelling."""
 
     def command_arguments(self) -> tuple[str, ...]:
