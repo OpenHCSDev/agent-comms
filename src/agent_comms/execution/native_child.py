@@ -12,6 +12,7 @@ from typing import NoReturn, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 
+from agent_comms.execution.context_receipts import RetainedInstructions
 from agent_comms.execution.pi_payloads import AttestedChild, PiResponseData, StateData
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.execution.async_retirement import join_retirement
@@ -33,8 +34,7 @@ from agent_comms.execution.pi_rpc import PiRpcChannel
 from agent_comms.execution.publication_measurements import PublicationMeasurements
 from agent_comms.execution.session_retention import NativeSessionRetention
 from agent_comms.execution.session_revision import SessionRevision
-from agent_comms.execution.context_provenance import Provenance
-from agent_comms.execution.turn_context import TurnContext
+from agent_comms.execution.turn_context import ContextSegment, TurnContext
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.private_path import PrivateSocketRole
@@ -292,18 +292,11 @@ class PiChild:
 
 
 @dataclass
-class PiSessionChild(PiChild, AttestedChild):
+class PiSessionChild(RetainedInstructions[ContextSegment], PiChild, AttestedChild):
     key: tuple[NativePiRpcLaunch, tuple[tuple[int, int], ...]]
     attestation: NativeAttestation
     sensitive_diagnostics: bool = False
-    coordination_revision: tuple[Provenance, ...] = ()
     published: PublishedContext = field(default_factory=PublishedContext, repr=False)
-
-    def remember_coordination(self, provenance: tuple[Provenance, ...]) -> None:
-        self.coordination_revision = provenance
-
-    def forget_context(self) -> None:
-        self.coordination_revision = ()
 
     @classmethod
     async def start(
@@ -481,4 +474,4 @@ class RetainedNative(ChildNative):
             self.child.forget_context()
         if not self.current or self.identity.session_file != thread.runtime.read_key:
             return context
-        return context.after_received(self.child.coordination_revision)
+        return context.after_received(self.child.received_instructions)

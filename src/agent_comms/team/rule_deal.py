@@ -33,6 +33,7 @@ from python_introspect.validation import validate_annotated_dataclass
 
 from agent_comms.execution.compaction_redeal import CompactionRedeal
 from agent_comms.execution.context_reading import ContextUsage
+from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 from agent_comms.execution.native_arguments import UndealtRuleDeal
 from agent_comms.nominal.field_codec import (
     Description,
@@ -62,6 +63,8 @@ from agent_comms.team.rule_deal_audit import (
     OpenedReads,
     OpenedReadsStore,
     RefreshAt,
+    RefreshCycle,
+    RefreshCycleStore,
     SessionAudit,
 )
 
@@ -487,7 +490,7 @@ class PrimedDeal(DealTrigger):
 
 @dataclass(frozen=True)
 class RefreshDeal(DealTrigger):
-    """A declared share of the context window filled before any compaction."""
+    """A declared share of post-compaction free room was consumed."""
 
     def deliver[Said](self, mode: type[DealMode], action: DealDeliveryAction[Said]) -> Said:
         return mode.run_refresh(action)
@@ -516,7 +519,7 @@ class RuleGateSettings(DealtSourceSelection):
     owner_prompts: Annotated[int, Ge(1),
                              Description("Recent owner prompts included in each deal")] = 6
     refresh_remaining: Annotated[tuple[Annotated[float, Gt(0), Lt(1)], ...],
-                                 Description("Context remaining at each periodic refresh")] = (0.66, 0.33)
+                                 Description("Fraction of post-compaction free room left at each refresh; needs a reported retained count")] = (0.66, 0.33)
     silence_off_alarm: Annotated[bool,
                                  Description("Silence the warning shown when the rule gate is turned off")] = False
 
@@ -582,9 +585,9 @@ class DealRecord(RuleGateSettings, DealPromptRecord):
     def refreshes(self) -> tuple[RefreshAt, ...]:
         return tuple(RefreshAt(remaining) for remaining in self.refresh_remaining)
 
-    def refreshes_passed(self, usage: ContextUsage) -> tuple[RefreshAt, ...]:
-        """The refreshes this deal declares that the context has reached."""
-        return tuple(refresh for refresh in self.refreshes if refresh.due(usage))
+    def refreshes_passed(self, usage: ContextUsage, retained: PiCount) -> tuple[RefreshAt, ...]:
+        """The refreshes reached within the room left by the confirmed replacement."""
+        return tuple(refresh for refresh in self.refreshes if refresh.due(usage, retained))
 
     def for_model(self, provider) -> DealRecord:
         """A dealt session keeps the settings it was dealt under, whatever its model."""
@@ -620,7 +623,7 @@ class UndealtRecord(DealRecord, UndealtRuleDeal):
         """A session never dealt starts from its model's defaults (ModelProvider.undealt)."""
         return provider.undealt(self)
 
-    def refreshes_passed(self, usage: ContextUsage) -> tuple[RefreshAt, ...]:
+    def refreshes_passed(self, usage: ContextUsage, retained: PiCount) -> tuple[RefreshAt, ...]:
         """Nothing was dealt, so nothing comes back."""
         return ()
 
@@ -1086,9 +1089,13 @@ class ToolGate(RuleDeal):
             self.judge_tool(tool)
 
     def blocked(self, cause: Owed, tool: str) -> None:
-        template = self.template_once(cause.record.due)
+        refusal = self.count_refusal()
+        template = "\n\n".join(part for part in (
+            *((cause.record.due.guidance) if refusal == 1 else ()),
+            self.template_once(cause.record.due),
+        ) if part)
         self.count_call()
-        self.refuse(cause.explain_refusal(tool, self.count_refusal(), template))
+        self.refuse(cause.explain_refusal(tool, refusal, template))
 
     @abstractmethod
     def refuse(self, reason: str) -> None:
@@ -1119,19 +1126,19 @@ class DealtRuleGate(ParsesItsAudit, AsksIfMeant, ReadsDealtSources, AuditsDealtR
 
 class Redeals(RuleDeal, CompactionRedeal):
     """A deal its backend renews itself: at the first start, after each compaction, and at
-    each declared share of context left, read from the backend's own context-use report."""
+    each declared share of post-compaction free room, using the backend's retained count."""
 
-    def redeal_compacted(self, compacted_at: str) -> None:
-        self.redeal(CompactedDeal(compacted_at))
+    def redeal_compacted(self, compacted_at: str, retained: PiCount) -> None:
+        self.redeal(CompactedDeal(compacted_at), retained)
 
     @property
     def refreshes(self) -> tuple[RefreshAt, ...]:
         return self.stored().refreshes
 
     @property
-    def refreshed(self) -> Path:
-        """The refreshes already dealt since the last compaction, one key per line."""
-        return self.stem.with_suffix(".refreshed")
+    def refresh_cycle(self) -> RefreshCycleStore:
+        """The confirmed retained context and its consumed crossings share one owner."""
+        return RefreshCycleStore(self.stem.with_suffix(".refresh-cycle"))
 
     @abstractmethod
     def renew(self, trigger: DealTrigger) -> None:
@@ -1142,10 +1149,9 @@ class Redeals(RuleDeal, CompactionRedeal):
         """Deal the rules again before a compaction: the papers are still in the context, so a
         refresh deals the rules and the owner's latest words without them."""
 
-    def redeal(self, trigger: DealTrigger) -> None:
-        """A start or compaction arms every refresh again, then deals."""
-        self.stem.parent.mkdir(parents=True, exist_ok=True)
-        self.refreshed.write_text("", encoding="utf-8")
+    def redeal(self, trigger: DealTrigger, retained: PiCount = UnreportedCount()) -> None:
+        """A new context arms its crossings using only its confirmed retained count."""
+        self.refresh_cycle.update(lambda previous: DocumentChange(RefreshCycle(retained), None))
         self.renew(trigger)
 
     def start(self) -> None:
@@ -1160,8 +1166,9 @@ class Redeals(RuleDeal, CompactionRedeal):
 
     def refresh_due(self, usage: ContextUsage) -> None:
         """Every refresh the context passed that this compaction has not dealt yet deals once."""
-        if self.passed(usage):
+        if self.refreshes_owed(self.stored(), usage):
             self.reread(RefreshDeal(round(100 * usage.used / usage.size)))
+            self.passed(usage)
 
     def refresh_answered(self, usage: ContextUsage) -> None:
         """Every refresh the context passed while the deal is read counts as dealt."""
@@ -1169,15 +1176,17 @@ class Redeals(RuleDeal, CompactionRedeal):
 
     def refreshes_owed(self, record: DealRecord, usage: ContextUsage) -> tuple[str, ...]:
         """The refreshes of this deal the context reached that this compaction has not dealt."""
-        reached = record.refreshes_passed(usage)
-        if not reached:
-            return ()
-        done = frozenset(self.refreshed.read_text(encoding="utf-8").split())
-        return tuple(refresh.key for refresh in reached if refresh.key not in done)
+        cycle = self.refresh_cycle.read()
+        reached = record.refreshes_passed(usage, cycle.retained)
+        return tuple(refresh.key for refresh in reached if refresh.key not in cycle.passed)
 
     def passed(self, usage: ContextUsage) -> tuple[str, ...]:
         """The refreshes the context passed since the last compaction, each recorded once."""
-        due = self.refreshes_owed(self.current(), usage)
-        with self.refreshed.open("a", encoding="utf-8") as record:
-            record.write("".join(f"{key}\n" for key in due))
-        return due
+        current = self.current()
+
+        def consume(cycle: RefreshCycle) -> DocumentChange[RefreshCycle, tuple[str, ...]]:
+            due = tuple(refresh.key for refresh in current.refreshes_passed(usage, cycle.retained)
+                        if refresh.key not in cycle.passed)
+            return DocumentChange(cycle.consume(due), due)
+
+        return self.refresh_cycle.update(consume)

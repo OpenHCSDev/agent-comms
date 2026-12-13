@@ -171,6 +171,10 @@ class ShownMonitor(EmittedRecord, ReceivingMonitor):
 class SentInputMonitor(EmittedRecord):
     """Input sent to a harness that echoes it in its own transcript, with what was sent."""
 
+    def remember_received(self, bridge: TranscriptBridge) -> None:
+        """An instruction-bearing input retains its sources after the matching echo."""
+        return
+
     async def confirm_input(self, bridge: TranscriptBridge, delivery: HarnessDelivery,
                             text: str, record: ObservedBridgeInput) -> tuple[MessageReference, ...]:
         if not self.emitted((text,)):
@@ -180,6 +184,7 @@ class SentInputMonitor(EmittedRecord):
         if message is None:
             return ()
         await bridge.finish(delivery, partial(replace, outcome=DeliveredOutcome, monitor=record))
+        self.remember_received(bridge)
         return message.opening_references(bridge.transcript_thread)
 
 
