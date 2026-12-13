@@ -77,20 +77,8 @@ from agent_comms.storage.maintenance_barrier import MaintenanceHeldError
 from agent_comms.transport.connector_profile import BearerSecret
 from agent_comms.transport.connector_store import ConnectorStore, ExpiresAt, digest
 from agent_comms.transport.served_endpoints import HttpUrlScheme
-from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.inbox import CommsInboxTool
-
-
-@dataclass(frozen=True)
-class InboxWatchUrl(ToolResult):
-    """Where to open this thread's push; it opens once and only until it expires."""
-
-    url: str
-    expires_at: float
-
-    def compact_text(self) -> str:
-        remaining = max(0, int(self.expires_at - time.time()))
-        return f"Watch URL: {self.url} (expires in {remaining}s)"
+from agent_comms.transport.watch_url import InboxWatchUrl
 
 
 @dataclass(frozen=True)

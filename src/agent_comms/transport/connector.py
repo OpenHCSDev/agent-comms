@@ -38,7 +38,6 @@ from yarl import URL
 
 from agent_comms.cli_verbs.declared_verb import DeclaredVerb
 from agent_comms.comms import Comms
-from agent_comms.registry.threads import ExternalThread
 from agent_comms.errors import UnexposedToolError
 from agent_comms.execution.child_process import (
     OutlivesLauncherLifetime,
@@ -78,7 +77,6 @@ from agent_comms.transport.connector_caller import (
     CALLER,
     ConnectorCaller,
     ConnectorTool,
-    ThreadConnectorTool,
     UiConnectorTool,
 )
 from agent_comms.transport.connector_profile import (
@@ -104,12 +102,11 @@ from agent_comms.transport.served_endpoints import HttpUrlScheme, ServedEndpoint
 from agent_comms.transport.tool_caller import ThreadCaller, ToolCaller
 from agent_comms.transport.tool_request import (
     ChannelsArea,
-    ConnectorService,
     GoalsArea,
     HostArea,
     MessagesArea,
-    NoConnectorService,
     ScreensArea,
+    ServedByConnector,
     ServedRequest,
     ShortListed,
     ThreadsArea,
@@ -160,44 +157,6 @@ class ConnectorSendTool(
     def attachment(self, comms: Comms, target: NamedTarget) -> OwnerRequestAttachment:
         requests = self.request.for_message(comms.goals.todos, target, comms.registry)
         return OwnerRequestAttachment(tuple(request.id for request in requests))
-
-
-@dataclass(frozen=True, kw_only=True)
-class ServedByConnector:
-    """A tool that asks the connector serving it; outside a connector call nothing answers."""
-
-    service: Annotated[ConnectorService, WireTransient()] = field(
-        default_factory=NoConnectorService, compare=False)
-
-    def served_by(self, service: ConnectorService) -> Self:
-        return replace(self, service=service)
-
-
-@dataclass(frozen=True, kw_only=True)
-class ConnectorWatchTool(ServedByConnector, MessagesArea, ThreadConnectorTool,
-                         declared_name="comms_watch"):
-    label = "Watch Inbox"
-    description = (
-        "Get a one-use wss:// URL that pushes your inbox, so a message wakes this session. Open it "
-        "at once by running agent-comms-inbox-watch URL under your Monitor tool, with the longest "
-        "timeout; from an agent-comms checkout, uv run --locked --no-dev agent-comms-inbox-watch URL. "
-        "Reading your inbox is not this: only a running watch wakes you. Each message "
-        "arrives as an event naming a file to read, and your thread shows as bridged while it runs. "
-        "The URL expires in a minute. When the Monitor expires or the watch says it ended, call "
-        "this again. Never post the URL anywhere."
-    )
-    handshake = (
-        "Connecting under a name is not done until your inbox watch is open, exactly as a local "
-        "session's bridge is: call comms_watch and at once run the URL it returns with "
-        "agent-comms-inbox-watch under your Monitor tool (longest timeout), and open it again "
-        "whenever it ends. While it runs your thread shows bridged and each message wakes you; "
-        "without it you show 'no bridge' whenever you are idle and nothing reaches you."
-    )
-
-    def apply(self, comms: Comms, caller: ThreadCaller) -> ToolResult:
-        name = caller.identity(comms).name
-        comms.registry.require_member(name, ExternalThread)
-        return self.service.watch_url(name)
 
 
 @dataclass(frozen=True, kw_only=True)

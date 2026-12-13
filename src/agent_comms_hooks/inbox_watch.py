@@ -20,6 +20,18 @@ def main() -> None:
     )
     parser.add_argument("url", nargs="?", help="The one-use URL comms_watch returned")
     parser.add_argument(
+        "--from",
+        dest="thread",
+        default=None,
+        help="External thread name: mint a fresh one-use watch URL via the local connector and open it",
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=None,
+        help="Comms root when minting a watch URL with --from (default: published active route)",
+    )
+    parser.add_argument(
         "--transcript",
         type=Path,
         default=None,
@@ -44,11 +56,16 @@ def main() -> None:
         sys.stdout.write(chunk)
         sys.stdout.flush()
         sys.exit(0)
-    if not args.url:
-        parser.error("the following arguments are required: url (or pass --wait-log PATH)")
-    from agent_comms.cli_bridges.inbox_watch_client import run_watch_url
+    if args.url and args.thread:
+        parser.error("pass either url or --from THREAD, not both")
+    if not args.url and not args.thread:
+        parser.error("the following arguments are required: url (or pass --from THREAD / --wait-log PATH)")
+    from agent_comms.cli_bridges.inbox_watch_client import run_watch_thread, run_watch_url
 
-    run_watch_url(args.url, args.transcript)
+    if args.thread:
+        run_watch_thread(args.thread, args.root, args.transcript)
+    else:
+        run_watch_url(args.url, args.transcript)
 
 
 if __name__ == "__main__":
