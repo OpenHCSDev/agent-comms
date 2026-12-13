@@ -936,7 +936,14 @@ class FieldPlan(ViewColumn):
         )
 
     def omitted(self, value: object) -> bool:
-        return self.omit_default and value == self.default()
+        if not self.omit_default:
+            return False
+        declared = self.declared
+        if declared.default is not MISSING:
+            return value == declared.default
+        if declared.default_factory is not MISSING:
+            return value == declared.default_factory()
+        return False
 
     def captured(self, data: object) -> dict[str, object]:
         if not isinstance(data, dict):
@@ -3614,10 +3621,19 @@ class FieldCodec(MroDispatch, Sealed):
         def encoded(self, value, view, encode_value) -> dict[str, object]:
             result: dict[str, object] = {}
             for entry, key, _ in self._bindings_for(view):
-                current = entry.current(value)
+                current = getattr(value, entry.name)
                 if entry.omitted(current):
                     continue
                 entry.write_encoded(result, encode_value(entry, current), key)
+            return result
+
+        def encoded_with(self, value, view, encoding: ValueEncoding) -> dict[str, object]:
+            result: dict[str, object] = {}
+            for entry, key, _ in self._bindings_for(view):
+                current = getattr(value, entry.name)
+                if entry.omitted(current):
+                    continue
+                entry.write_encoded(result, encoding.encode(entry.value, current), key)
             return result
 
         def schema_fields(self, properties, required):
@@ -4004,10 +4020,17 @@ class _UndeclaredDecoder(_JsonValueRepresentation, ValueDecoder[JsonValue]):
         value_type = type(value)
         if value is None or value_type is str or value_type is bool or value_type is int:
             return value
+        if value_type is float and math.isfinite(value):
+            return value
+        if value_type is list:
+            return [cls.encode(item) for item in value]
         if value_type is dict:
-            if all(type(key) is str for key in value):
-                return {key: cls.encode(item) for key, item in value.items()}
-            return [[cls.encode(key), cls.encode(item)] for key, item in value.items()]
+            encoded: dict[str, object] = {}
+            for key, item in value.items():
+                if type(key) is not str:
+                    return [[cls.encode(k), cls.encode(v)] for k, v in value.items()]
+                encoded[key] = cls.encode(item)
+            return encoded
         if isinstance(value, type) and issubclass(value, DeclaredFamily):
             return value.declared_name
         return compile_decoder(value_type).encode(value)
@@ -4650,13 +4673,11 @@ class _RecordDecoder[T](_SharedValueEncoder[T], _ContextDecoder[T]):
     def encode_shared(self, value: object, encoding: ValueEncoding) -> dict[str, object]:
         if not isinstance(value, self.target):
             raise MalformedRecord(f"Expected {self.target.__name__} record")
-        result = self.plan.encoded(
-            value, WireExclude, lambda entry, current: encoding.encode(entry.value, current)
-        )
-        result.update(
-            (member.wire_name, FieldCodec.encode(getattr(value, name)))
-            for name, member in FieldCodec.projections(self.target, WireExclude).items()
-        )
+        result = self.plan.encoded_with(value, WireExclude, encoding)
+        projections = FieldCodec.projections(self.target, WireExclude)
+        if projections:
+            for name, member in projections.items():
+                result[member.wire_name] = FieldCodec.encode(getattr(value, name))
         return result
 
     def compared(self, value: T) -> object:
