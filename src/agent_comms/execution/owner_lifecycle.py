@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from abc import ABC, abstractmethod
 from collections.abc import (
     Callable,
@@ -70,6 +71,7 @@ from agent_comms.registry.thread_identity import ClaimedIdentity, OwnerIdentity
 from agent_comms.registry.thread_text import GivenThreadText, NoThreadText, ThreadText
 from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
+from agent_comms.storage.store_files import StoreLockBusyError
 from agent_comms.task_attachments.owner_notices import RestartNotice
 from agent_comms.transport.owner_connection import OwnerConnection
 from agent_comms.transport.owner_requests import (
@@ -79,6 +81,21 @@ from agent_comms.transport.owner_requests import (
 )
 
 _LOG = logging.getLogger(__name__)
+_STOP_STORE_LOCK_BUDGET_SECONDS = 30.0
+
+
+def wait_store_lock[Result](
+    operation: Callable[[], Result], *, budget: float = _STOP_STORE_LOCK_BUDGET_SECONDS,
+) -> Result:
+    """Retry transient store-lock contention during owner retirement within a bounded budget."""
+    deadline = time.monotonic() + budget
+    while True:
+        try:
+            return operation()
+        except StoreLockBusyError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.05)
 
 
 class LaunchInput:
@@ -177,17 +194,23 @@ class PreparedOwnerStart(ABC):
 
     @classmethod
     def preflight(cls, lifecycle: OwnerLifecycle, name: str) -> PreparedOwnerStart:
-        thread = lifecycle.registry.require_member(name, NativeThread)
-        status = lifecycle.registry.status(thread.name)
+        snapshot = lifecycle.registry.snapshot()
+        thread = snapshot.require_member(name, NativeThread)
+        status = snapshot.status(thread.name)
         refusal = RelationViolationError("Only visible agent threads can be started.")
         thread.role.require_executable(refusal)
         status.require_visible(str(refusal))
-        if status.holds_process() and thread.process_alive:
-            status.require_active("Stopped owner session has not retired yet.")
-            return ExistingOwnerStart(
+        if not thread.process_alive:
+            return LaunchingOwnerStart(thread)
+        return status.select_owner_start(
+            active=lambda: ExistingOwnerStart(
                 thread, OwnerStartResult(thread.name, thread.require_process().pid, False)
-            )
-        return LaunchingOwnerStart(thread)
+            ),
+            stopping=lambda: RetiringOwnerStart(
+                thread, snapshot.owner_identity(thread.name), snapshot.claim_generation(thread.name)
+            ),
+            vacant=lambda: LaunchingOwnerStart(thread),
+        )
 
     @abstractmethod
     def launch(
@@ -205,6 +228,32 @@ class ExistingOwnerStart(PreparedOwnerStart):
         agent_bin: LaunchBinary, agent_args: LaunchArguments,
     ) -> OwnerStartResult:
         return self.result
+
+
+@dataclass(frozen=True, slots=True)
+class RetiringOwnerStart(PreparedOwnerStart):
+    """A fenced stop whose host session has not finished retiring yet; complete it before launch."""
+
+    owner_identity: OwnerIdentity
+    claim_generation: int
+
+    def launch(
+        self, lifecycle: OwnerLifecycle, launches: ExitStack,
+        agent_bin: LaunchBinary, agent_args: LaunchArguments,
+    ) -> OwnerStartResult:
+        lifecycle.retire_stopping_owner(self.thread.name, self.owner_identity, self.claim_generation)
+        snapshot = lifecycle.registry.snapshot()
+        fresh = snapshot.require_member(self.thread.name, NativeThread)
+        status = snapshot.status(fresh.name)
+        if not fresh.process_alive:
+            return LaunchingOwnerStart(fresh).launch(lifecycle, launches, agent_bin, agent_args)
+        def _still_stopping() -> OwnerStartResult:
+            raise RelationViolationError("Stopped owner session has not retired yet.")
+        return status.select_owner_start(
+            active=lambda: OwnerStartResult(fresh.name, fresh.require_process().pid, False),
+            stopping=_still_stopping,
+            vacant=lambda: LaunchingOwnerStart(fresh).launch(lifecycle, launches, agent_bin, agent_args),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -425,11 +474,32 @@ class OwnerLifecycle:
     def _stop_processes(self, owners: Sequence[tuple[Thread, int]]) -> None:
         """Join independent session retirements; never signal their shared host PID."""
         self._finish_stopped_owners(tuple(item for item in owners if not item[0].process_alive))
-        requests = self.stop_requests(tuple(item for item in owners if item[0].process_alive))
+        living = tuple(item for item in owners if item[0].process_alive)
+        requests = self.stop_requests(living)
+        targets = tuple(
+            (thread.require_process(), request)
+            for (thread, _), request in zip(living, requests, strict=True)
+        )
         with ThreadPoolExecutor() as calls:
-            tuple(calls.map(lambda request: OwnerConnection.exchange(
-                self.root, self.registry.require(request.thread).require_process(), request), requests))
+            tuple(calls.map(
+                lambda target: OwnerConnection.exchange(self.root, target[0], target[1]),
+                targets,
+            ))
         RootHostStore.at(self.root).retire_host()
+
+    def retire_stopping_owner(
+        self, name: str, expected_owner: OwnerIdentity, expected_generation: int,
+    ) -> None:
+        """Complete an already-fenced stop if that exact stopping lease is still held."""
+        snapshot = self.registry.snapshot()
+        entry = snapshot.entry(name)
+        if (
+            entry.owner_identity != expected_owner
+            or snapshot.claim_generation(name) != expected_generation
+            or not entry.status.stopping_items(entry.thread)
+        ):
+            return
+        self.stop_fenced(((entry.thread, expected_generation),))
 
     def stop_requests(self, owners: Sequence[tuple[Thread, int]]) -> tuple[StopOwnerRuntimeRequest, ...]:
         """Project the fenced originals into the one session retirement operation."""
@@ -612,17 +682,20 @@ class OwnerLifecycle:
         self, owner: OwnerIdentity, expected: OwnerIdentity, process: ProcessIdentity, before: int,
     ) -> None:
         """Called only after the session's producers, turn and native child have joined."""
-        with self.registry.store.editing() as edit:
-            entry = edit.document.entry(expected.incarnation.name)
-            if entry.owner_identity != expected or entry.thread.process_identity != process:
-                raise RelationViolationError("Owner changed before completed session release")
-            if owner.incarnation != expected.incarnation or owner.generation > expected.generation:
-                raise RelationViolationError("Completed session names another owner lease")
-            original = entry.thread
-            original.turn_record.read().require_idle()
-            edit.document.unregister(original.name)
-            edit.commit()
-            self.releases.record_session(edit.original.snapshot, original, before, owner)
+        def _commit() -> None:
+            with self.registry.store.editing() as edit:
+                entry = edit.document.entry(expected.incarnation.name)
+                if entry.owner_identity != expected or entry.thread.process_identity != process:
+                    raise RelationViolationError("Owner changed before completed session release")
+                if owner.incarnation != expected.incarnation or owner.generation > expected.generation:
+                    raise RelationViolationError("Completed session names another owner lease")
+                original = entry.thread
+                original.turn_record.read().require_idle()
+                edit.document.unregister(original.name)
+                edit.commit()
+                self.releases.record_session(edit.original.snapshot, original, before, owner)
+
+        wait_store_lock(_commit)
 
     def release(self, name: str) -> None:
         """Let the calling participant mark itself stopped without signalling."""

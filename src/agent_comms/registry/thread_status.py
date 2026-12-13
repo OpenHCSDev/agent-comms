@@ -4,7 +4,7 @@ import time
 from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 
@@ -98,6 +98,16 @@ class ThreadStatus(
 
     def unstopped_items[T](self, item: T) -> tuple[T, ...]:
         return (item,)
+
+    def stopping_items[T](self, item: T) -> tuple[T, ...]:
+        """Return ``item`` only while this thread is fenced awaiting host session retirement."""
+        return ()
+
+    def select_owner_start[R](
+        self, *, active: Callable[[], R], stopping: Callable[[], R], vacant: Callable[[], R],
+    ) -> R:
+        """Choose how starting a native owner treats a thread that still has a live host."""
+        return vacant()
 
     def classify_listing(
         self, record, live: list[str], stopped_unread: list[str], stopped_idle: list[str],
@@ -318,6 +328,11 @@ class ActiveThreadPresence(
     def require_inactive(self, message: str) -> None:
         raise RelationViolationError(message)
 
+    def select_owner_start[R](
+        self, *, active: Callable[[], R], stopping: Callable[[], R], vacant: Callable[[], R],
+    ) -> R:
+        return active()
+
     def starts_owner(self, nxt: ThreadStatus) -> bool:
         return False
 
@@ -472,6 +487,14 @@ class StoppingThreadStatus(HostBoundPresence, StoppedPresence):
 
     def declaration(self) -> ThreadStatus:
         return StoppedThreadStatus()
+
+    def stopping_items[T](self, item: T) -> tuple[T, ...]:
+        return (item,)
+
+    def select_owner_start[R](
+        self, *, active: Callable[[], R], stopping: Callable[[], R], vacant: Callable[[], R],
+    ) -> R:
+        return stopping()
 
 
 class CliInboxPresence:
