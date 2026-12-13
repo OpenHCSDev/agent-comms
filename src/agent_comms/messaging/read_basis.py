@@ -451,7 +451,11 @@ class ConversationCursor:
     @classmethod
     def union(cls, cursors: Iterable[ConversationCursor]) -> ConversationCursor:
         cursors = tuple(cursors)
-        through = max((cursor.high_water for cursor in cursors), default=0)
+        if not cursors:
+            return cls()
+        if len(cursors) == 1:
+            return cursors[0]
+        through = max(cursor.high_water for cursor in cursors)
         return cls(through, tuple(sorted({sequence for cursor in cursors
                                           for sequence in cursor.exceptions if sequence > through})))
 
@@ -596,11 +600,19 @@ class ReadCursor:
 
     @classmethod
     def union(cls, cursors: Iterable[ReadCursor]) -> ReadCursor:
-        grouped: dict[Conversation, list[ConversationCursor]] = {}
-        for cursor in cursors:
+        selected = tuple(cursors)
+        if not selected:
+            return cls()
+        if len(selected) == 1:
+            return selected[0]
+        merged: dict[Conversation, ConversationCursor] = {}
+        for cursor in selected:
             for conversation, value in cursor.conversations.items():
-                grouped.setdefault(conversation, []).append(value)
-        return cls({key: ConversationCursor.union(values) for key, values in grouped.items()})
+                if conversation in merged:
+                    merged[conversation] = ConversationCursor.union((merged[conversation], value))
+                else:
+                    merged[conversation] = value
+        return cls(merged)
 
     def index(self, actor: str, snapshot: RegistryProvenance) -> CursorIndex:
         """Resolve every conversation's SQL keys once for repeated scope projections."""
@@ -645,8 +657,15 @@ class ReadCursor:
         return type(self)(conversations)
 
     def current(self, snapshot: RegistryProvenance) -> ReadCursor:
-        return type(self).union(type(self)({key.resolved(snapshot): value})
-            for key, value in self.conversations.items() if key.current(snapshot))
+        resolved: dict[Conversation, ConversationCursor] = {}
+        for key, value in self.conversations.items():
+            if key.current(snapshot):
+                target = key.resolved(snapshot)
+                if target in resolved:
+                    resolved[target] = ConversationCursor.union((resolved[target], value))
+                else:
+                    resolved[target] = value
+        return type(self)(resolved)
 
 
 class Conversation(DeclaredFamily, affix="Conversation"):

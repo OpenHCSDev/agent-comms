@@ -38,8 +38,6 @@ from agent_comms.storage.locked_store import (
     RuntimeFile,
     SQLiteFile,
 )
-from agent_comms.registry.registry_document import RegistrySnapshot, RosterVisibility
-from agent_comms.storage.locked_store import PublishedSQLiteFile, RuntimeFile, SQLiteFile
 from agent_comms.storage.store_files import StoreBusy
 from agent_comms.storage.typed_table import (
     Column,
@@ -357,6 +355,9 @@ class ReplyPreparation:
     ) -> frozenset[Future[ReplyIndexResult]]:
         return frozenset()
 
+    def has_finished(self) -> bool:
+        return False
+
 
 class IdleReplyPreparation(ReplyPreparation):
     """No authorized source reads and no worker-completion subscription."""
@@ -443,6 +444,9 @@ class NativeReplyPreparation(ReplyPreparation):
             future.add_done_callback(on_done)
         return current
 
+    def has_finished(self) -> bool:
+        return any(reader.future.done() for reader in self.readers.values())
+
 
 @dataclass(frozen=True)
 class TranscriptReadKeys:
@@ -467,6 +471,93 @@ class TranscriptReadKeys:
         })
 
 
+class TranscriptUnreadCut:
+    """Cached transcript unread counts and the exact cut inputs that produced them."""
+
+    def resolve(
+        self,
+        state: TranscriptReadState,
+        viewer: str,
+        registry: RegistrySnapshot,
+        document: ReadDocument,
+        visibility: RosterVisibility,
+        keys_generation: int,
+    ) -> tuple[TranscriptUnreadCut, TranscriptUnread]:
+        return state._compute_counts(viewer, registry, document, visibility, keys_generation)
+
+
+@dataclass(frozen=True, slots=True)
+class CachedTranscriptUnreadCut(TranscriptUnreadCut):
+    viewer: str
+    registry: RegistrySnapshot
+    document: ReadDocument
+    visibility: RosterVisibility
+    keys_generation: int
+    unread: TranscriptUnread
+
+    def _same_view(self, viewer: str, visibility: RosterVisibility, keys_generation: int) -> bool:
+        return (self.keys_generation, self.viewer, self.visibility) == (
+            keys_generation, viewer, visibility,
+        )
+
+    def _same_documents(self, registry: RegistrySnapshot, document: ReadDocument) -> bool:
+        return self.registry is registry and self.document is document
+
+    def _ready_for(
+        self,
+        state: TranscriptReadState,
+        viewer: str,
+        registry: RegistrySnapshot,
+        document: ReadDocument,
+        visibility: RosterVisibility,
+        keys_generation: int,
+    ) -> bool:
+        return (
+            not state._preparation.has_finished()
+            and self._same_view(viewer, visibility, keys_generation)
+            and self._same_documents(registry, document)
+        )
+
+    def resolve(
+        self,
+        state: TranscriptReadState,
+        viewer: str,
+        registry: RegistrySnapshot,
+        document: ReadDocument,
+        visibility: RosterVisibility,
+        keys_generation: int,
+    ) -> tuple[TranscriptUnreadCut, TranscriptUnread]:
+        if self._ready_for(state, viewer, registry, document, visibility, keys_generation):
+            return self, self.unread
+        return super().resolve(state, viewer, registry, document, visibility, keys_generation)
+
+
+@dataclass(frozen=True, slots=True)
+class IndexedTranscriptUnreadCut(CachedTranscriptUnreadCut):
+    database_version: tuple[int | None, int, int]
+
+    def resolve(
+        self,
+        state: TranscriptReadState,
+        viewer: str,
+        registry: RegistrySnapshot,
+        document: ReadDocument,
+        visibility: RosterVisibility,
+        keys_generation: int,
+    ) -> tuple[TranscriptUnreadCut, TranscriptUnread]:
+        if (
+            self._ready_for(state, viewer, registry, document, visibility, keys_generation)
+            and state._database_version() == self.database_version
+        ):
+            return self, self.unread
+        return TranscriptUnreadCut.resolve(
+            self, state, viewer, registry, document, visibility, keys_generation,
+        )
+
+
+_NO_TRANSCRIPT_UNREAD_CUT = TranscriptUnreadCut()
+
+
 class TranscriptReadState(
     RuntimeFile,
     PublishedSQLiteFile,
@@ -485,6 +576,8 @@ class TranscriptReadState(
         self._thread_keys: dict[str, TranscriptReadKeys] = {}
         self._path_threads: dict[Path, set[str]] = {}
         self._key_snapshot: RegistrySnapshot | None = None
+        self._keys_generation = 0
+        self._cached: TranscriptUnreadCut = _NO_TRANSCRIPT_UNREAD_CUT
         self._source_resources = ExitStack()
         self._source_watch = self._source_resources.enter_context(Bus.register_sources())
         self.path = ReadLedger.path_in(path.parent)
@@ -569,9 +662,18 @@ class TranscriptReadState(
 
     def _discard_database(self) -> None:
         self._close_database()
+        self._cached = _NO_TRANSCRIPT_UNREAD_CUT
         for path in self.files(self.index_path):
             path.unlink(missing_ok=True)
         self.publish_change(self.index_path)
+
+    def _database_version(self) -> tuple[int | None, int, int]:
+        database = self._database()
+        return self._snapshot_version(database)
+
+    def _snapshot_version(self, database: sqlite3.Connection) -> tuple[int | None, int, int]:
+        (data_version,) = database.execute("PRAGMA data_version").fetchone()
+        return (self._database_inode, data_version, database.total_changes)
 
     def remove_threads(self, threads: Sequence[Thread]) -> None:
         """Drop the reply projection of each deleted thread's transcript."""
@@ -582,6 +684,8 @@ class TranscriptReadState(
             return
         with self._lock:
             self._preparation.retire(sources)
+            self._keys_generation += 1
+            self._cached = _NO_TRANSCRIPT_UNREAD_CUT
             if not self.index_path.exists():
                 return
             with (closing(self.writer(self.index_path)) as database,
@@ -626,6 +730,8 @@ class TranscriptReadState(
                 rebuild |= prior is None or prior.revisions.keys() != keys.revisions.keys()
                 current[thread.name] = keys
             rebuild |= bool(self._thread_keys.keys() - current.keys())
+            if current != self._thread_keys:
+                self._keys_generation += 1
             self._thread_keys = current
             self._key_snapshot = snapshot
         names = {name for path in changed for name in self._path_threads.get(path, ())}
@@ -637,6 +743,7 @@ class TranscriptReadState(
                 current_keys = keys.refresh(observed)
                 rebuild |= keys.revisions.keys() != current_keys.revisions.keys()
                 self._thread_keys[name] = current_keys
+                self._keys_generation += 1
         if rebuild:
             self._path_threads = {}
             for name, keys in self._thread_keys.items():
@@ -658,6 +765,7 @@ class TranscriptReadState(
                 observed = {key: FileRevision.capture(path) for key, path in keys.paths.items()}
                 if observed != keys.revisions:
                     self._thread_keys[name] = keys.refresh(observed)
+                    self._keys_generation += 1
 
     def counts(self, viewer: str, *, registry: RegistrySnapshot, document: ReadDocument,
                visibility: RosterVisibility) -> TranscriptUnread:
@@ -668,25 +776,54 @@ class TranscriptReadState(
             if not self._cleanup.alive:
                 raise RuntimeError("Transcript reader is closed")
             self._refresh_keys(registry)
-            keys = {name: keys for name, keys in self._thread_keys.items()
-                    if registry.status(name).in_view(visibility)}
             try:
-                result = self._counts_locked(viewer, document, keys)
+                self._cached, result = self._cached.resolve(
+                    self, viewer, registry, document, visibility, self._keys_generation,
+                )
             except sqlite3.DatabaseError as error:
                 if error.sqlite_errorcode not in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
                     CoordinationReadUnavailable.raise_from(error)
                 self._discard_database()
-                result = self._counts_locked(viewer, document, keys)
+                self._cached, result = self._cached.resolve(
+                    self, viewer, registry, document, visibility, self._keys_generation,
+                )
             return result
         finally:
             self._lock.release()
 
-    def _counts_locked(self, viewer: str, document: ReadDocument,
-                       threads: Mapping[str, TranscriptReadKeys]) -> TranscriptUnread:
-        revisions = {source: revision for keys in threads.values()
-                     for source, revision in keys.revisions.items()}
+    def _compute_counts(
+        self,
+        viewer: str,
+        registry: RegistrySnapshot,
+        document: ReadDocument,
+        visibility: RosterVisibility,
+        keys_generation: int,
+    ) -> tuple[TranscriptUnreadCut, TranscriptUnread]:
+        keys = {name: keys for name, keys in self._thread_keys.items()
+                if registry.status(name).in_view(visibility)}
+        revisions = {source: revision for thread_keys in keys.values()
+                     for source, revision in thread_keys.revisions.items()}
         if not revisions:
-            return TranscriptUnread({name: ReplyUnread(0) for name in threads})
+            unread = TranscriptUnread({name: ReplyUnread(0) for name in keys})
+            return (
+                CachedTranscriptUnreadCut(viewer, registry, document, visibility, keys_generation, unread),
+                unread,
+            )
+        unread, version = self._counts_locked(viewer, document, keys, revisions)
+        return (
+            IndexedTranscriptUnreadCut(
+                viewer, registry, document, visibility, keys_generation, unread, version,
+            ),
+            unread,
+        )
+
+    def _counts_locked(
+        self,
+        viewer: str,
+        document: ReadDocument,
+        threads: Mapping[str, TranscriptReadKeys],
+        revisions: dict[str, FileObservation],
+    ) -> tuple[TranscriptUnread, tuple[int | None, int, int]]:
         # A missing transcript has no replies.
         per_file: dict[str, FileReplyCount] = {source: Counted(0) for source in revisions}
         present = {source: revision for source, observed in revisions.items()
@@ -698,6 +835,7 @@ class TranscriptReadState(
             )
             seen[source] = mark if mark <= revision.size else 0
         with self._indexed_sources(revisions, seen) as (database, indexes):
+            version = self._snapshot_version(database)
             ends: dict[str, int] = {}
             for source, revision in present.items():
                 if seen[source] == revision.size:
@@ -712,7 +850,7 @@ class TranscriptReadState(
         for name, keys in threads.items():
             total = sum((per_file[source] for source in keys.revisions), Counted(0))
             total.record(name, result)
-        return TranscriptUnread(result)
+        return TranscriptUnread(result), version
 
     def mark_read(self, viewer: str, source: str, through: int, cut: SessionCut) -> None:
         cut.mark_read(self.reads, viewer, source, through)

@@ -310,12 +310,13 @@ class ChannelView(ToolResult, ChannelSortView[type[ChannelSort]]):
             for _ in status.items_with(ActiveThreadPresence, thread):
                 active_agents += 1
 
-        def clocks(name: str) -> tuple[float, float, float]:
-            return (people[name].created_at.to_wire(),
-                    activity[name].timestamp if name in activity else 0, sent.get(name, 0))
-
+        member_clocks = {
+            name: (thread.created_at.to_wire(),
+                   activity[name].timestamp if name in activity else 0, sent.get(name, 0))
+            for name, thread in people.items()
+        }
         members = tuple(sorted(people, key=lambda name: (
-            name not in pins, channel.order.key(name, *clocks(name)),
+            name not in pins, channel.order.key(name, *member_clocks[name]),
         )))
         return cls(
             channel, members,
@@ -323,7 +324,7 @@ class ChannelView(ToolResult, ChannelSortView[type[ChannelSort]]):
                 max((activity[name].timestamp for name in members if name in activity), default=0)),
             history.last_user_input, pins & frozenset(members),
             active_agents, len(registered), archived_agents,
-            tuple((name, channel.order.timestamp(*clocks(name))) for name in members),
+            tuple((name, channel.order.timestamp(*member_clocks[name])) for name in members),
         )
 
 

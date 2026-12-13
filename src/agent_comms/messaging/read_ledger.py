@@ -93,7 +93,9 @@ class ReadDocument:
         if self.bus_identity.matches(source):
             thread = snapshot.threads[snapshot.canonical_name(viewer)]
             for owner in thread.incarnation.recorded_names(snapshot):
-                yield self.messages.get(owner, ReadCursor())
+                cursor = self.messages.get(owner, ReadCursor())
+                if cursor.conversations:
+                    yield cursor
 
     def cursor(self, viewer: str, snapshot: RegistryProvenance,
                source: ObservedPath) -> ReadCursor:

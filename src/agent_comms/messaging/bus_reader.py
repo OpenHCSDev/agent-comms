@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ from pathlib import Path
 
 from agent_comms.coordination.session import CaptureBus
 from agent_comms.execution.build_observation import FileIdentity
+from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.bus import Bus, BusSnapshot
 from agent_comms.messaging.bus_read_source import BusReadSource
 from agent_comms.messaging.bus_route_counts import HeldUnseenCounts
@@ -36,41 +38,86 @@ from agent_comms.messaging.read_basis import (
     ReadCursor,
 )
 from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger
-from agent_comms.messaging.read_selection import CapturedSelection
+from agent_comms.messaging.read_selection import (
+    NO_SELECTION_CUT,
+    CapturedSelection,
+    ReadCutBasis,
+    SelectionCut,
+)
 from agent_comms.messaging.recorded_bus import RecordedBus
 from agent_comms.messaging.routing import DeliveryScope
-from agent_comms.registry.catalog_document import CatalogDocument
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_store import RegistryCut
 
 
-@dataclass(frozen=True, slots=True)
-class _CachedPendingProjection:
-    held: HeldUnseenCounts
-    registry: RegistrySnapshot
-    catalog: CatalogDocument
-    document: ReadDocument
-    actors: frozenset[str]
+class PendingProjection(ABC):
+    """Held unseen counts and the cut they were computed against."""
 
-    def same_cut(self, basis: CapturedSelection) -> bool:
-        return (
-            self.registry is basis.registry
-            and self.catalog is basis.catalog
-            and self.document is basis.document
-        )
+    @abstractmethod
+    def counts_for(self, actor: str) -> Mapping[str, int]: ...
 
     def serves(self, basis: CapturedSelection, actor_set: frozenset[str], source: BusSnapshot) -> bool:
-        return (
-            self.same_cut(basis)
-            and actor_set <= self.actors
-            and source.revision() == self.held.through
-        )
+        return False
 
+    def base_for(self, source: BusSnapshot) -> HeldUnseenCounts:
+        return HeldUnseenCounts()
+
+
+class NoPendingProjection(PendingProjection):
+    def counts_for(self, actor: str) -> Mapping[str, int]:
+        return {}
+
+
+@dataclass(frozen=True, slots=True)
+class CachedPendingProjection(ReadCutBasis, PendingProjection):
+    held: HeldUnseenCounts
+    actors: frozenset[str]
+    source_identity: FileIdentity
+
+    def counts_for(self, actor: str) -> Mapping[str, int]:
+        return self.held.counts[actor]
+
+    def same_bus(self, source: BusSnapshot) -> bool:
+        return self.source_identity == source.identity and source.revision() == self.held.through
+
+    def serves(self, basis: CapturedSelection, actor_set: frozenset[str], source: BusSnapshot) -> bool:
+        return self.same_bus(source) and self.same_cut(basis) and actor_set <= self.actors
+
+    def base_for(self, source: BusSnapshot) -> HeldUnseenCounts:
+        return self.held if self.source_identity == source.identity else HeldUnseenCounts()
+
+
+_NO_PENDING_PROJECTION = NoPendingProjection()
+
+
+class ActivityClockCut:
+    """Last observed ActivityClocks and the bus cut that produced them."""
+
+    def read(self, source: BusSnapshot) -> tuple[ActivityClockCut, ActivityClocks]:
+        through = source.revision()
+        clocks = source.activity_clocks()
+        return CachedActivityClocks(source.identity, through, clocks), clocks
+
+
+@dataclass(frozen=True, slots=True)
+class CachedActivityClocks(ActivityClockCut):
+    source_identity: FileIdentity
+    through: int
+    clocks: ActivityClocks
+
+    def read(self, source: BusSnapshot) -> tuple[ActivityClockCut, ActivityClocks]:
+        through = source.revision()
+        if self.source_identity == source.identity and self.through == through:
+            return self, self.clocks
+        return super().read(source)
+
+
+_NO_ACTIVITY_CLOCK_CUT = ActivityClockCut()
 
 _pending_counts_lock = threading.Lock()
-_pending_counts_cache: dict[tuple[Path, FileIdentity], _CachedPendingProjection] = {}
+_pending_counts_cache: dict[tuple[Path, FileIdentity], PendingProjection] = {}
 
 
 @dataclass(frozen=True)
@@ -103,7 +150,9 @@ class BusReader(CaptureBus, BusCatalog, BusReadSource):
         self.reads = ReadLedger.at(root)
         self._registry = registry
         self._channels = ChannelCatalog.at(root)
-        self._pending = HeldUnseenCounts()
+        self._pending: PendingProjection = _NO_PENDING_PROJECTION
+        self._activity_cut: ActivityClockCut = _NO_ACTIVITY_CLOCK_CUT
+        self._selection: SelectionCut = NO_SELECTION_CUT
 
     def capture_registry_cut(self) -> RegistryCut:
         return self._registry.store.snapshot_with_authority()
@@ -117,9 +166,12 @@ class BusReader(CaptureBus, BusCatalog, BusReadSource):
     @contextmanager
     def snapshot(self, viewer: DisplayViewer = AnonymousViewer()) -> Iterator[tuple[CapturedSelection, BusSnapshot]]:
         with self.bus.reading() as source:
+            self._activity_cut, activity = self._activity_cut.read(source)
             basis = CapturedSelection.load(
-                self._registry, self._channels, self.reads, viewer, source.activity_clocks(),
+                self._registry, self._channels, self.reads, viewer, activity,
+                previous=self._selection,
             )
+            self._selection = basis
             yield basis, source
 
     def inbox(
@@ -202,18 +254,17 @@ class BusReader(CaptureBus, BusCatalog, BusReadSource):
         actor_set = frozenset(actors.values())
         cache_key = (self.bus.path, source.identity)
         with _pending_counts_lock:
-            cached = _pending_counts_cache.get(cache_key)
-        if cached is not None and cached.serves(basis, actor_set, source):
-            return {name: cached.held.counts[actor] for name, actor in actors.items()}
+            cached = _pending_counts_cache.get(cache_key, _NO_PENDING_PROJECTION)
+        if cached.serves(basis, actor_set, source):
+            return {name: cached.counts_for(actor) for name, actor in actors.items()}
         deliveries = {actor: DeliveryScope.capture(actor, basis.registry, basis.catalog)
                       for actor in actor_set}
         seen = {actor: basis.document.cursor(actor, basis.registry, source)
                 for actor in deliveries}
-        held = cached.held if cached is not None else HeldUnseenCounts()
-        updated = source.advanced_unseen_counts(held, basis.registry, deliveries, seen)
+        updated = source.advanced_unseen_counts(cached.base_for(source), basis.registry, deliveries, seen)
         with _pending_counts_lock:
-            _pending_counts_cache[cache_key] = _CachedPendingProjection(
-                updated, basis.registry, basis.catalog, basis.document, actor_set,
+            _pending_counts_cache[cache_key] = CachedPendingProjection(
+                basis.registry, basis.catalog, basis.document, updated, actor_set, source.identity,
             )
         return {name: updated.counts[actor] for name, actor in actors.items()}
 
@@ -221,11 +272,19 @@ class BusReader(CaptureBus, BusCatalog, BusReadSource):
         self, source: BusSnapshot, selection: CapturedSelection, *, conversations: Iterable[str] = (),
     ) -> Mapping[str, int]:
         actor = selection.require_viewer()
-        delivery = DeliveryScope.capture(actor, selection.registry, selection.catalog)
-        # Every viewer snapshot asks; between two of them only appended rows can be new.
-        self._pending = source.advanced_unseen_counts(
-            self._pending, selection.registry, {actor: delivery}, {actor: selection.seen(source)})
-        return {**dict.fromkeys(conversations, 0), **self._pending.counts[actor]}
+        actor_set = frozenset((actor,))
+        if not self._pending.serves(selection, actor_set, source):
+            delivery = DeliveryScope.capture(actor, selection.registry, selection.catalog)
+            # Every viewer snapshot asks; between two of them only appended rows can be new.
+            updated = source.advanced_unseen_counts(
+                self._pending.base_for(source),
+                selection.registry, {actor: delivery}, {actor: selection.seen(source)},
+            )
+            self._pending = CachedPendingProjection(
+                selection.registry, selection.catalog, selection.document,
+                updated, actor_set, source.identity,
+            )
+        return {**dict.fromkeys(conversations, 0), **self._pending.counts_for(actor)}
 
     def mark_read_through(
         self, name: str, sequence: int, *, target: NamedTarget = AnyChannel.target(),
