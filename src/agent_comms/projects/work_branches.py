@@ -9,7 +9,7 @@ worktrees. Nothing here is stored.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import cached_property, lru_cache
@@ -395,7 +395,7 @@ query($owner: String!, $name: String!, $after: String) {
         return Repo.git(self.checkout, *arguments, timeout=self.timeout, input=input)
 
     @cached_property
-    def _remote_heads(self) -> dict[str, dict[str, str]]:
+    def _remote_heads(self) -> dict[str, dict[str, tuple[str, ...]]]:
         return self.reads.remote_cuts(Checkout(self.checkout))
 
     @cached_property
@@ -433,28 +433,37 @@ query($owner: String!, $name: String!, $after: String) {
         """Uncommitted files or HEAD commits absent from every published remote ref."""
         return bool(self.uncommitted()) or bool(self.history.unpublished(self.head.revision()))
 
-    def remote_heads(self, remote: str, reference: str) -> tuple[str, ...]:
-        """One complete published-ref cut per remote for this pass's repository, not one call per
-        worktree or branch."""
-        if remote in self._remote_heads:
-            return self.selected_heads(remote, reference)
+    def prepare_remote_heads(self, remote: str, references: Iterable[str]) -> None:
+        """Query only the requested published refs from ``remote`` in one ls-remote call,
+        reusing this pass's repository cut without downloading unrelated pull/tag refs."""
+        cached = self._remote_heads.get(remote)
+        missing = tuple(dict.fromkeys(
+            ref for ref in references if cached is None or ref not in cached
+        ))
+        if not missing:
+            return
         with Repo.acquiring():
-            heads = {
-                reference: head
-                for head, reference in (line.split() for line in self._git(
-                    "ls-remote", "--refs", remote,
+            found = {
+                ref: head
+                for head, ref in (line.split() for line in self._git(
+                    "ls-remote", "--refs", remote, "--", *missing,
                 ).splitlines())
             }
-        self._remote_heads[remote] = heads
+        bucket = self._remote_heads.setdefault(remote, {})
+        for ref in missing:
+            bucket[ref] = (found[ref],) if ref in found else ()
+
+    def remote_heads(self, remote: str, reference: str) -> tuple[str, ...]:
+        """One scoped published-ref lookup per remote for this pass's repository."""
+        self.prepare_remote_heads(remote, (reference,))
         return self.selected_heads(remote, reference)
 
     def selected_heads(self, remote: str, reference: str) -> tuple[str, ...]:
         """Select locally; absence in the captured remote cut is a deleted publication."""
-        if remote not in self._remote_heads:
+        if remote not in self._remote_heads or reference not in self._remote_heads[remote]:
             raise WorkBranchError(
                 f"Unprepared remote head {remote}:{reference} in {self.checkout}")
-        heads = self._remote_heads[remote]
-        return (heads[reference],) if reference in heads else ()
+        return self._remote_heads[remote][reference]
 
     def _pull_request_base(self, base: str) -> str:
         published = self.selected_heads(Repo.remote, f"refs/heads/{base}")
@@ -501,9 +510,11 @@ query($owner: String!, $name: String!, $after: String) {
                     references.setdefault(remote, set()).add(reference)
             for remote, refs in references.items():
                 Repo.enter_phase()
+                ordered = tuple(sorted(refs))
+                self.prepare_remote_heads(remote, ordered)
                 heads = tuple(dict.fromkeys(
-                    head for reference in sorted(refs)
-                    for head in self.remote_heads(remote, reference)))
+                    head for reference in ordered
+                    for head in self.selected_heads(remote, reference)))
                 Repo.require_commits(self.checkout, remote, *heads)
                 self.history.include(*heads)
 
