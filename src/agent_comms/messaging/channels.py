@@ -252,6 +252,12 @@ class MembershipChannel(Channel, declared_name=None):
 
 
 class BuiltinChannelView(PredicateChannel, MembershipChannel, declared_name=None):
+    _addresses_cache: ClassVar[dict[type[BuiltinChannelView], tuple[str, ...]]] = {}
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+        BuiltinChannelView._addresses_cache.clear()
+
     @classmethod
     def address(cls) -> str:
         """The channel's address, derived from its declared name with the channel sigil."""
@@ -259,7 +265,9 @@ class BuiltinChannelView(PredicateChannel, MembershipChannel, declared_name=None
 
     @classmethod
     def addresses(cls) -> tuple[str, ...]:
-        return tuple(member.address() for member in cls.members_with(cls))
+        if cls not in cls._addresses_cache:
+            cls._addresses_cache[cls] = tuple(member.address() for member in cls.members_with(cls))
+        return cls._addresses_cache[cls]
 
     @classmethod
     def addressed(cls, address: str) -> type[BuiltinChannelView]:
