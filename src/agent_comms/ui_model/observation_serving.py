@@ -5,9 +5,9 @@ from __future__ import annotations
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.messaging.owner_scoped_read import OwnerScopedRead
 from agent_comms.registry.thread_identity import ThreadIncarnation
-from agent_comms.transport import served_tools
 from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.request import ToolRequest
+from agent_comms.transport.served_tools import ui_reads as _ui_reads
 from agent_comms.transport.tool_caller import HumanCaller
 from agent_comms.transport.tool_request import ReadTool
 from agent_comms.transport.tool_result import ToolResult
@@ -19,7 +19,8 @@ class CoreObservationServing(ObservationServing):
 
     @classmethod
     def warm(cls) -> None:
-        ReadTool.discover_package(served_tools)
+        """Fast-path UI read handlers are already registered by importing `_ui_reads`."""
+        _ = _ui_reads
 
     @classmethod
     def read_core(cls, operation: ToolRequest, comms: BusContext) -> object:

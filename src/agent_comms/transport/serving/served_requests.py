@@ -12,8 +12,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from functools import partial
-from pathlib import Path
-from typing import Annotated, ClassVar, Self
+from typing import ClassVar, Self
 
 from acp.exceptions import RequestError
 from acp.schema import PromptResponse, SetSessionConfigOptionResponse
@@ -24,7 +23,6 @@ from agent_comms.coordination.annotation_correction import CorrectsAnnotation
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import Refused
 from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
-from agent_comms.errors import RelationViolationError
 from agent_comms.execution.acp_extension import GoalSnapshotReply, UpdateMetadata
 from agent_comms.execution.acp_request_consumer import AcpRequestConsumer
 from agent_comms.execution.agent_event_updates import AcpEventConsumer
@@ -38,7 +36,7 @@ from agent_comms.execution.owner_protocol import (
 )
 from agent_comms.execution.pi_payloads import NativeContextData
 from agent_comms.execution.turn_context import ContextManifest, ContextSourceText
-from agent_comms.messaging.owner_scoped_read import OwnerReadRuntimeRequest, OwnerScopedRead
+from agent_comms.messaging.owner_scoped_read import OwnerReadRuntimeRequest
 from agent_comms.nominal.field_codec import FieldCodec, WireValue
 from agent_comms.planning.goal_actions import (
     EditGoalAction,
@@ -52,11 +50,9 @@ from agent_comms.planning.goal_history import RecordedGoalHistory
 from agent_comms.planning.goal_scope import OneGoal
 from agent_comms.planning.goals import GoalDeclaration, GoalReply, GoalRevision
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.task_attachments.owner_notices import GoalWakeNotice
 from agent_comms.transport.acp_runtime_requests import PromptRuntimeRequest
-from agent_comms.transport.owner_connection import NoControllerToken, OwnerConnection
 from agent_comms.transport.project_request import ProjectRuntimeRequest
 from agent_comms.transport.runtime_requests import (
     CancelRuntimeRequest,
@@ -91,23 +87,12 @@ from agent_comms.transport.runtime_server import (
     ServedAttachedRuntimeRequest,
     SubscriberClosed,
 )
+from agent_comms.transport.serving.owned_read import OwnedRead
 from agent_comms.transport.tool_result import DeclaredReply, ToolResult
 from agent_comms.transport.tools.reads import OwnerGoalRead
 from agent_comms.transport.tools.sidebar import ClearQueueQueueAction, SendNowQueueAction
 from agent_comms.ui_model.observation import SubscribeTranscript
 from agent_comms.working_memory.working_memory_labels import ModelLabel
-
-
-class OwnedRead[Result: ToolResult = ToolResult](OwnerScopedRead[Result]):
-    @abstractmethod
-    async def owned(self, ctx: AttachedRuntimeRequestContext) -> Result: ...
-
-
-class OwnerLiveRead[Result: ToolResult = ToolResult](OwnedRead[Result]):
-    """This subfamily has no answer without the selected live native owner."""
-
-    def unavailable(self, comms: Comms, owner: ThreadIncarnation) -> Result:
-        raise RelationViolationError("The read requires the live native owner.")
 
 
 class ServedOwnerReadRuntimeRequest(

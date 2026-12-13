@@ -152,7 +152,7 @@ def test_search_messages_tool_finds_channel_and_bus_wide_matches(comms, tmp_path
     import os
     from agent_comms.execution.process_identity import ProcessIdentity
     from agent_comms.projects.checkouts import Checkout
-    from agent_comms.transport.served_tools.served import ServedCommsSearchMessagesTool
+    from agent_comms.transport.served_tools.ui_reads import ServedCommsSearchMessagesTool
 
     project = tmp_path / "proj"
     project.mkdir()

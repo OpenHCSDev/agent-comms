@@ -35,11 +35,11 @@ from agent_comms.transport.mcp_wire import ToolsCallMessage, ToolsCallReply
 from agent_comms.transport.request import ToolCall, ToolRequest
 from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller
 from agent_comms.transport.tools.send import CommsSendTool
-from agent_comms.transport.served_tools.served import (
+from agent_comms.transport.served_tools.served import ServedCommsUserSendTool
+from agent_comms.transport.served_tools.ui_reads import (
     ServedCommsConversationPageTool,
     ServedCommsMessageFilesTool,
     ServedCommsMessageFileTool,
-    ServedCommsUserSendTool,
 )
 from agent_comms.transport.tools.sidebar import (
     CommsMessageFilesTool,

@@ -9,7 +9,8 @@ from dataclasses import dataclass, field, replace
 from types import get_original_bases
 from typing import Annotated, ClassVar, ParamSpec, Self, TypeVar, cast, get_args, get_origin
 
-from metaclass_registry.declared_family import DeclaredFamily
+from metaclass_registry.core import import_module_preserving_root_logging
+from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from metaclass_registry.mro_dispatch import MroDispatch
 from pydantic import JsonValue
 from typing_extensions import TypeVarTuple
@@ -48,8 +49,17 @@ class ServedToolDiscovery:
 
     @classmethod
     def serving(cls, request: DeclaredFamily) -> Self:
-        cls.discover_package(served_tools)
-        return super().serving(request)
+        for acquire in (
+            lambda: None,
+            lambda: import_module_preserving_root_logging("agent_comms.transport.served_tools.ui_reads"),
+            lambda: cls.discover_package(served_tools),
+        ):
+            acquire()
+            try:
+                return super().serving(request)
+            except UnknownFamilyMember:
+                continue
+        raise UnknownFamilyMember(f"Unknown {cls.__name__} name: {request.selection_key()!r}")
 
 
 class ArgumentTool:

@@ -54,6 +54,7 @@ from zmqruntime import (
 from zmqruntime.client import SubprocessEndpointProcess
 
 import agent_comms.transport.served_tools.served  # noqa: F401 - register served tools
+import agent_comms.transport.served_tools.ui_reads  # noqa: F401 - register served tools
 from agent_comms.comms import Comms
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.installer.active_route import CommsRoute

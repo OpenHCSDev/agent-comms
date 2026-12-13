@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from dataclasses import dataclass, replace
-from functools import partial
+from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import JsonValue
@@ -36,28 +35,15 @@ from agent_comms.comms import Comms
 from agent_comms.coordination.tables.refusals import SendRefusal
 from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
 from agent_comms.errors import SourceOutsideImport
-from agent_comms.execution.acp_extension import CoordinationChangedUpdate
 from agent_comms.execution.imported_session_metadata import ImportedSessionMetadata
 from agent_comms.execution.input_origin import HumanInputOrigin
 from agent_comms.execution.owner_lifecycle import OwnerStartResult
 from agent_comms.execution.restart_queue import QueuedRestart, RestartQueue, RestartQueued
 from agent_comms.execution.turn_context import ContextManifest, ContextSourceText, SegmentManifest
-from agent_comms.messaging.bus_identity import BusIdentityStore
 from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget
 from agent_comms.messaging.channels import Channel, SavedView, ViewPredicate
-from agent_comms.messaging.display_references import ReferenceNames
 from agent_comms.messaging.exporting import WireExportProvenance
-from agent_comms.messaging.historical_views import ChannelHistory, DMHistory
-from agent_comms.messaging.historical_wire import (
-    ConversationRevision,
-    ConversationSnapshot,
-    UnobservedConversation,
-)
 from agent_comms.messaging.history_result import HistoryPageResult
-from agent_comms.messaging.message_files import MessageFileContent, MessageFilesRead
-from agent_comms.messaging.message_page import MessagePage, PageBounds
-from agent_comms.messaging.page_traversal import LatestSequence, LiveCursor, OlderTraversal
-from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import NoticeRole
 from agent_comms.messaging.notification_evidence import AfterRecipient
 from agent_comms.messaging.notification_reads import LiveNotificationRead
@@ -67,18 +53,11 @@ from agent_comms.messaging.send_result import (
     SendResult,
 )
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.presentation import ChannelView, WireRevision
+from agent_comms.presentation import ChannelView
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.work_branches import WorkBranches
-from agent_comms.registry.registry_document import (
-    ProjectThreadSelection,
-    RegistrySlice,
-    RegistrySnapshot,
-)
-from agent_comms.registry.relationships import CommsRelationshipSnapshot
 from agent_comms.registry.thread_identity import ToolName
 from agent_comms.registry.thread_model import UndeclaredModel
-from agent_comms.registry.setting_roles import ModelSetting
 from agent_comms.registry.thread_results import (
     ProjectChangeResult,
     RenameThreadResult,
@@ -96,7 +75,6 @@ from agent_comms.registry.threads import (
 )
 from agent_comms.task_attachments.task_sources import Constraint, Decision, Subtask
 from agent_comms.team.standing import InstallDue
-from agent_comms.transcript.transcript_wire import NotifiedThreadPresentation
 from agent_comms.transport.host_logs import HostLogRead
 from agent_comms.transport.native_tools import CommunicationCall
 from agent_comms.transport.owner_connection import OwnerConnection
@@ -119,7 +97,6 @@ from agent_comms.transport.tool_request import (
     PublishingToolRequest,
     ReadTool,
     ScreensArea,
-    ServedRequest,
     ShortListed,
     ThreadContextAction,
     ThreadReadTool,
@@ -181,88 +158,53 @@ from agent_comms.transport.tools.commands import (
     VisibleCollaborator,
     WorkBranchList,
 )
-from agent_comms.transport.background_runs import BackgroundRunStore
 from agent_comms.transport.asked_questions import AskedQuestions
 from agent_comms.transport.tools.checkout_tools import (
     CommsCheckoutActionTool,
     CommsCheckoutChangesTool,
 )
 from agent_comms.transport.tools.model_tools import (
-    CommsModelCatalogTool,
     CommsModelTool,
-    ModelCatalog,
     ModelChanged,
 )
-from agent_comms.transport.tools.settings_tools import (
-    CommsAgentSettingsTool,
-    CommsSetAgentSettingsTool,
-)
+from agent_comms.transport.tools.settings_tools import CommsSetAgentSettingsTool
 from agent_comms.transport.tools.sidebar import (
-    BackgroundRuns,
     ChannelOrderSet,
     CommsCaptureHumanInputTool,
-    CommsChannelTool,
     CommsContextInspectionTool,
-    CommsConversationPageTool,
-    CommsConversationRevisionTool,
-    CommsConversationSnapshotTool,
     CommsExportWireTool,
-    CommsHistoricalThreadsTool,
     CommsImportedSourceTool,
     CommsImportThreadTool,
-    CommsLatestSequenceTool,
     CommsMarkPageReadTool,
     CommsMarkThreadViewReadTool,
-    CommsMessageFilesTool,
-    CommsMessageFileTool,
     CommsMoveThreadProjectTool,
     CommsOwnerRequestTool,
     CommsPrepareTargetActionTool,
     CommsQueueActionTool,
-    CommsReferenceNamesTool,
-    CommsRegistrySliceTool,
-    CommsRegistryTool,
     CommsRenameManagedThreadTool,
-    CommsRetiredViewsTool,
     CommsSavedSegmentTool,
     CommsSavedSourceTool,
-    CommsSearchMessagesTool,
-    CommsServedRootTool,
-    CommsSessionThreadTool,
     CommsSetRelationshipOrderTool,
     CommsShadowTool,
     CommsSortChannelsTool,
     CommsSortChannelTool,
     CommsTargetActionsTool,
     CommsTargetEditTool,
-    CommsThreadConfigurationTool,
     CommsAnswerQuestionTool,
-    CommsThreadBranchTool,
-    CommsThreadPresentationTool,
-    CommsThreadRelationshipsTool,
     CommsThreadsTool,
     CommsUserSendTool,
-    CommsWireRevisionTool,
     ContextInspectionRead,
-    HistoricalThreadsRead,
-    MessageFileRead,
     OwnerAnswered,
     PageMarked,
     QueueActionApplied,
     RelationshipOrdered,
     SavedManifestRequest,
-    ServedRoot,
     ShadowToggled,
     TargetActionsRead,
     QuestionAnswered,
-    ThreadBranch,
     ThreadListing,
     ThreadViewMarked,
 )
-from agent_comms.messaging.historical_views import HistoryView
-from agent_comms.messaging.message_page import PageBounds
-from agent_comms.messaging.message_search_wire import MessageSearchHit, MessageSearchResult
-from agent_comms.messaging.page_traversal import NewestCursor
 from agent_comms.projects.checkout_changes import (
     execute_checkout_action,
     read_checkout_changes,
@@ -277,7 +219,6 @@ from agent_comms.registry.agent_settings_wire import (
     ScopedSettingsProjection,
 )
 from agent_comms.team.shadow_watch import ShadowWatch
-from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.working_memory.working_memory_labels import JevClassifier
 from agent_comms_hooks import ToolRefusedError
 
@@ -320,22 +261,6 @@ class ServedCommsDiscoverTool(HostArea, ReadTool, NativeToolRequest, CommsDiscov
                 )
             )
         )
-
-
-class ServedCommsChannelTool(ShortListed, ChannelsArea, CoreRead[Channel], CommsChannelTool):
-    """Serving CommsChannelTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> Channel:
-        return comms.bus.require_channel(self.name)
-
-
-class ServedCommsHistoricalThreadsTool(
-    ThreadsArea, CoreRead[HistoricalThreadsRead], CommsHistoricalThreadsTool
-):
-    """Serving CommsHistoricalThreadsTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> HistoricalThreadsRead:
-        return HistoricalThreadsRead(comms.bus.history.threads(self.senders))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -494,15 +419,6 @@ class ServedCommsCaptureHumanInputTool(
         return HumanInputOrigin.capture(comms, self.claimed_identity)
 
 
-class ServedCommsThreadPresentationTool(
-    ScreensArea, CoreRead[NotifiedThreadPresentation], CommsThreadPresentationTool
-):
-    """Serving CommsThreadPresentationTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> NotifiedThreadPresentation:
-        return comms.views.thread_presentations((self.thread,)).read(self.thread).published()
-
-
 class ServedCommsQueueActionTool(
     ScreensArea, HumanToolRequest[QueueActionApplied], CommsQueueActionTool
 ):
@@ -514,31 +430,12 @@ class ServedCommsQueueActionTool(
         return QueueActionApplied(original.name)
 
 
-class ServedCommsWireRevisionTool(ScreensArea, CoreRead[WireRevision], CommsWireRevisionTool):
-    """Serving CommsWireRevisionTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> WireRevision:
-        return comms.views.revision()
-
-
 class ServedCommsMarkPageReadTool(ScreensArea, HumanToolRequest[PageMarked], CommsMarkPageReadTool):
     """Serving CommsMarkPageReadTool."""
 
     def answered(self, comms: Comms) -> PageMarked:
         comms.views.mark_page_read(self.page, worktree=self.worktree)
         return PageMarked(len(self.page.messages))
-
-
-class ServedCommsThreadBranchTool(ScreensArea, CoreRead[ThreadBranch], CommsThreadBranchTool):
-    """Serving CommsThreadBranchTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> ThreadBranch:
-        owner = comms.registry.snapshot().require(self.thread)
-        return ThreadBranch(
-            background_runs=BackgroundRuns(
-                live=BackgroundRunStore.of(comms).live_for_thread(owner.incarnation)),
-            questions=AskedQuestions(comms).open_for(owner.incarnation),
-        )
 
 
 class ServedCommsAnswerQuestionTool(
@@ -549,15 +446,6 @@ class ServedCommsAnswerQuestionTool(
     def answered(self, comms: Comms) -> QuestionAnswered:
         AskedQuestions(comms).answer(self.question_id, self.answer)
         return QuestionAnswered(self.question_id)
-
-
-class ServedCommsThreadRelationshipsTool(
-    ScreensArea, CoreRead[CommsRelationshipSnapshot], CommsThreadRelationshipsTool
-):
-    """Serving CommsThreadRelationshipsTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> CommsRelationshipSnapshot:
-        return comms.relationships.subject_snapshot(self.owner)
 
 
 class ServedCommsSetRelationshipOrderTool(
@@ -608,47 +496,6 @@ class ServedCommsTargetEditTool(
         return self.edit.apply_as(HumanCaller(), comms)
 
 
-class ServedCommsRetiredViewsTool(ScreensArea, CoreRead[RetiredViews], CommsRetiredViewsTool):
-    """Serving CommsRetiredViewsTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> RetiredViews:
-        return comms.views.retired_views(self.threads, self.channels)
-
-
-class ServedCommsModelCatalogTool(ScreensArea, CoreRead[ModelCatalog], CommsModelCatalogTool):
-    """Serving CommsModelCatalogTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> ModelCatalog:
-        """Picks for one captured connection, using that thread's resolved settings."""
-        selection = comms.threads.running_selection(self.thread)
-        settings = AgentSettings.at(comms.root).model_settings_for(
-            selection.project_path, selection.thread.name)
-        option = comms.configuration_catalogs.catalog_for(ModelSetting)
-        return ModelCatalog(
-            tuple(replace(instance, listing=instance.listing.preferred_by(selection.thread, ()))
-                  for instance in option.catalogue(selection, settings, refresh=self.refresh)),
-            selection.connection)
-
-
-class ServedCommsThreadConfigurationTool(
-    ScreensArea, CoreRead[CoordinationChangedUpdate], CommsThreadConfigurationTool
-):
-    """Serving CommsThreadConfigurationTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> CoordinationChangedUpdate:
-        return comms.configuration.answer(self.thread)
-
-
-class ServedCommsAgentSettingsTool(
-    ScreensArea, CoreRead[ScopedSettingsProjection], CommsAgentSettingsTool
-):
-    """Serving CommsAgentSettingsTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> ScopedSettingsProjection:
-        scope = AgentSettingsScope.parse(self.scope)
-        return AgentSettings.at(comms.root).projection(scope, channel=self.channel)
-
-
 class ServedCommsSetAgentSettingsTool(
     ScreensArea, HumanToolRequest[ScopedSettingsProjection], CommsSetAgentSettingsTool
 ):
@@ -681,69 +528,6 @@ class ServedCommsCheckoutActionTool(
 
     def answered(self, comms: Comms) -> CheckoutActionResult:
         return execute_checkout_action(comms, Path(self.checkout), self.action)
-
-
-def _message_snippet(body: str, needle: str, radius: int = 70) -> str:
-    flat = " ".join(body.split())
-    if not flat:
-        return ""
-    pos = flat.lower().find(needle)
-    if pos < 0:
-        return flat[: radius * 2]
-    start = max(0, pos - radius)
-    end = min(len(flat), pos + len(needle) + radius)
-    prefix = "…" if start > 0 else ""
-    suffix = "…" if end < len(flat) else ""
-    return f"{prefix}{flat[start:end]}{suffix}"
-
-
-class ServedCommsSearchMessagesTool(
-    MessagesArea, CoreRead[MessageSearchResult], CommsSearchMessagesTool
-):
-    """Serving CommsSearchMessagesTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> MessageSearchResult:
-        cleaned = self.query.strip()
-        if not cleaned:
-            return MessageSearchResult(query=self.query, target=self.target, hits=(), scanned=0)
-        needle = cleaned.lower()
-        target = CommandTarget.named(self.target)
-        viewer = caller.history_viewer("")
-        bounds = PageBounds(NewestCursor().older(), 600)
-        page = HistoryView.read_page(target, comms.views.presentation, bounds, viewer=viewer)
-        max_hits = max(1, min(self.limit, 200))
-        hits: list[MessageSearchHit] = []
-        for msg in page.messages:
-            haystack = f"{msg.sender} {msg.target} {msg.body}".lower()
-            if needle not in haystack:
-                continue
-            hits.append(
-                MessageSearchHit(
-                    seq=msg.seq,
-                    message_id=msg.message_id,
-                    sender=msg.sender,
-                    target=msg.target,
-                    timestamp=str(msg.timestamp),
-                    snippet=_message_snippet(msg.body, needle),
-                )
-            )
-            if len(hits) >= max_hits:
-                break
-        return MessageSearchResult(
-            query=self.query,
-            target=self.target,
-            hits=tuple(hits),
-            scanned=len(page.messages),
-        )
-
-
-class ServedCommsSessionThreadTool(
-    ScreensArea, CoreRead[ProjectThreadSelection], CommsSessionThreadTool
-):
-    """Serving CommsSessionThreadTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> ProjectThreadSelection:
-        return comms.registry.session_thread(Path(self.project), self.preferred)
 
 
 class ServedCommsPinChannelTool(ChannelsArea, NativeToolRequest, CommsPinChannelTool):
@@ -810,65 +594,6 @@ class ServedCommsThreadTagsTool(ThreadsArea, NativeToolRequest, CommsThreadTagsT
         return ThreadTags(thread.name, tuple(sorted(thread.tags)))
 
 
-def _read_conversation_page(comms: Comms, history, bounds: PageBounds) -> MessagePage:
-    page = history.page(comms.views.presentation, bounds)
-    references = tuple(ref for message in page.messages for ref in message.live_references())
-    files = comms.messaging.files.of(references) if references else ()
-    return replace(page, files=files) if files else page
-
-
-class ServedCommsConversationPageTool(
-    ScreensArea, CoreRead[MessagePage], CommsConversationPageTool
-):
-    """Serving CommsConversationPageTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> MessagePage:
-        history = self.conversation.display_history(comms.views, self.project)
-        return _read_conversation_page(comms, history, self.bounds)
-
-
-class ServedCommsConversationSnapshotTool(
-    ScreensArea, CoreRead[ConversationSnapshot], CommsConversationSnapshotTool
-):
-    """Serving CommsConversationSnapshotTool: initial revision and newest page in one read."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> ConversationSnapshot:
-        history = self.conversation.display_history(comms.views, self.project)
-        revision = history.revision(
-            comms.views, self.conversation, UnobservedConversation(), worktree=self.project,
-        )
-        bounds = PageBounds(OlderTraversal(LiveCursor(revision.latest_sequence.sequence + 1)), self.limit)
-        page = _read_conversation_page(comms, history, bounds)
-        return ConversationSnapshot(revision, page)
-
-
-class ServedCommsConversationRevisionTool(
-    ScreensArea, CoreRead[ConversationRevision], CommsConversationRevisionTool
-):
-    """Serving CommsConversationRevisionTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> ConversationRevision:
-        history = self.conversation.display_history(comms.views, self.project)
-        return history.revision(comms.views, self.conversation, self.seen, worktree=self.project)
-
-
-class ServedCommsLatestSequenceTool(
-    ScreensArea, CoreRead[LatestSequence], CommsLatestSequenceTool
-):
-    """Serving CommsLatestSequenceTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> LatestSequence:
-        return LatestSequence(LiveCursor(comms.views.latest_sequence()))
-
-
-class ServedCommsServedRootTool(ScreensArea, CoreRead[ServedRoot], CommsServedRootTool):
-    """Serving CommsServedRootTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> ServedRoot:
-        root = comms.root.resolve()
-        return ServedRoot(str(root), BusIdentityStore.serving(root))
-
-
 class ServedCommsSetChannelMetadataTool(
     ChannelsArea, NativeToolRequest, CommsSetChannelMetadataTool
 ):
@@ -932,31 +657,6 @@ class ServedCommsThreadsTool(ThreadsArea, ShortListed, ReadTool, NativeToolReque
     def apply(self, comms: Comms, caller: ToolCaller) -> ThreadListing:
         threads = ThreadsCliCommand(active_only=self.active_only).apply(comms)
         return caller.listing(comms, threads.threads)
-
-
-class ServedCommsRegistryTool(ThreadsArea, CoreRead[RegistrySnapshot], CommsRegistryTool):
-    """Serving CommsRegistryTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> RegistrySnapshot:
-        return comms.registry.snapshot()
-
-
-class ServedCommsRegistrySliceTool(ScreensArea, CoreRead[RegistrySlice], CommsRegistrySliceTool):
-    """Serving CommsRegistrySliceTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> RegistrySlice:
-        return comms.registry.snapshot().only(self.threads)
-
-
-class ServedCommsReferenceNamesTool(
-    ScreensArea, CoreRead[ReferenceNames], CommsReferenceNamesTool
-):
-    """Serving CommsReferenceNamesTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> ReferenceNames:
-        return ReferenceNames.of(
-            comms.registry.snapshot(), comms.channels.catalog.read().channel_names()
-        )
 
 
 class ServedCommsMessageOutcomesTool(
@@ -1113,67 +813,6 @@ class ServedCommsUserSendTool(
             files=self.files,
         )
         return MessagePublished.from_send(SendResult(message, CorrectionComplete()))
-
-
-class ServedMessageFileRead(
-    MessagesArea, MessageFileRead, NativeToolRequest, declared_name=None,
-):
-    """Files are read through their messages, by the rule that reads the messages: the
-    conversation's display scope, captured for this caller, must include every one."""
-
-    def readable(
-        self,
-        comms: Comms,
-        caller: ToolCaller,
-        references: tuple[MessageReference, ...],
-    ) -> tuple[MessageReference, ...]:
-        target = CommandTarget.named(self.conversation)
-        scope = target.history_view(
-            caller.history_viewer(self.participant),
-            comms.bus.require_channel,
-            ChannelHistory,
-            DMHistory,
-        ).capture(comms.registry.snapshot())
-        found = {
-            message.reference: message
-            for message in comms.bus.bus.messages_for_references(references)
-        }
-        refused = tuple(
-            reference.name
-            for reference in references
-            if reference not in found or not scope.includes(found[reference])
-        )
-        if refused:
-            raise ToolRefusedError(
-                f"Not in {self.conversation} as you may read it: {', '.join(refused)}"
-            )
-        return references
-
-
-class ServedCommsMessageFilesTool(
-    ServedMessageFileRead,
-    CoreRead[MessageFilesRead],
-    CommsMessageFilesTool,
-):
-    """Serving CommsMessageFilesTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> MessageFilesRead:
-        return MessageFilesRead(
-            comms.messaging.files.of(self.readable(comms, caller, self.messages))
-        )
-
-
-class ServedCommsMessageFileTool(
-    ServedMessageFileRead,
-    CoreRead[MessageFileContent],
-    CommsMessageFileTool,
-):
-    """Serving CommsMessageFileTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> MessageFileContent:
-        (message,) = self.readable(comms, caller, (self.message,))
-        files = comms.messaging.files
-        return files.content(files.require(message, self.position))
 
 
 class ServedCommsMarkThreadViewReadTool(

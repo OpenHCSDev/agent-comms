@@ -3,20 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import partial
 
 from agent_comms.comms import Comms
-from agent_comms.coordination.work import CoordinationWork
-from agent_comms.execution.acp_extension import (
-    GoalSnapshotReply,
-    TurnChangedUpdate,
-    UpdateMetadata,
-)
-from agent_comms.execution.input_attempt import UNOBSERVED_DELIVERY_SCOPE
-from agent_comms.execution.input_disposition import DeliveryOverview
 from agent_comms.execution.turn_bound import LastTurns
 from agent_comms.execution.turn_digests import OrderEditsRead, UnavailableOrderEdits
-from agent_comms.messaging.bus_read import CapturesTranscriptPage, UiRead
+from agent_comms.messaging.bus_read import UiRead
 from agent_comms.messaging.channel_targets import CommsTag
 from agent_comms.messaging.read_basis import ReadAuthority
 from agent_comms.planning.goal_actions import CompliedGoalAction, OwnerInvocable
@@ -31,25 +22,18 @@ from agent_comms.planning.problem_number import ProblemNumber
 from agent_comms.projects.work_branches import WorkBranchError
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
-from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.task_attachments.team_pings import TeamUpdate
 from agent_comms.team.board_actions import BoardActionApplied
 from agent_comms.team.rule_deal import OffDealMode
 from agent_comms.team.team_hud import TeamBoardPublicationStore
 from agent_comms.team.team_hud_records import Teammate, TeammateDetail, TeamOrderDetail
-from agent_comms.transcript.transcripts import TranscriptRead
 from agent_comms.transport.native_tools import CommunicationCall
-from agent_comms.transport.runtime_server import AttachedRuntimeRequestContext
-from agent_comms.transport.serving.served_requests import OwnedRead, OwnerLiveRead
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tool_request import (
-    GoalsArea,
     HumanToolRequest,
     NativeToolRequest,
     ReadTool,
     ScreensArea,
-    ThreadReadTool,
-    ThreadsArea,
     ThreadToolRequest,
     WorkArea,
 )
@@ -58,11 +42,6 @@ from agent_comms.transport.tools.orders import (
     EmergencyRelease,
     EmergencyReleased,
     WaivedEdits,
-)
-from agent_comms.transport.tools.reads import (
-    InputDeliveryRead,
-    OwnerGoalRead,
-    TranscriptPageRead,
 )
 from agent_comms.transport.tools.team_reads import CommsBoardActionTool, TeammateRead
 from agent_comms_hooks import ToolRefusedError
@@ -87,65 +66,6 @@ class ServedCommsBoardActionTool(
         if self.offer not in current:
             raise ToolRefusedError("The board action is stale; read the current board")
         return self.offer.execute(comms.root, recipient.name)
-
-
-class ServedInputDeliveryRead(ThreadsArea, OwnedRead, InputDeliveryRead):
-    """Serving the delivery projection: the owner's queue when observed, else the stored one."""
-
-    def unavailable(self, comms: Comms, owner: ThreadIncarnation) -> DeliveryOverview:
-        return comms.goals.input_delivery(
-            owner.name, include_history=self.include_history, scope=UNOBSERVED_DELIVERY_SCOPE,
-        )
-
-    async def owned(self, ctx: AttachedRuntimeRequestContext) -> DeliveryOverview:
-        scope = await ctx.server.agent.inputs.delivery_scope(ctx.session)
-        return await CoordinationWork.run_worker(
-            partial(
-                ctx.server.agent._comms.goals.input_delivery,
-                ctx.name,
-                include_history=self.include_history,
-                scope=scope,
-            )
-        )
-
-
-class ServedOwnerGoalRead(GoalsArea, OwnerLiveRead, OwnerGoalRead):
-    """Serving the goal snapshot from the live native owner, with the turn it read; an
-    external CLI's goal is the bus's own, read with no native turn."""
-
-    def held(self, comms: Comms, owner: ThreadIncarnation) -> GoalSnapshotReply:
-        return GoalSnapshotReply.from_snapshot(
-            comms.goals.goal_snapshot(owner.name), UpdateMetadata.of()
-        )
-
-    async def owned(self, ctx: AttachedRuntimeRequestContext) -> GoalSnapshotReply:
-        snapshot = await CoordinationWork.run_worker(
-            partial(
-                ctx.server.agent._comms.goals.goal_snapshot,
-                ctx.name,
-            )
-        )
-        turn = await CoordinationWork.run_worker(
-            partial(
-                ctx.server.agent.turns.turn_state,
-                ctx.session,
-            )
-        )
-        return GoalSnapshotReply.from_snapshot(snapshot, UpdateMetadata.of(TurnChangedUpdate(turn)))
-
-
-class ServedTranscriptPageRead(
-    ThreadsArea, CapturesTranscriptPage, ThreadReadTool, TranscriptPageRead
-):
-    """Serving one transcript page under the reader's authority."""
-
-    def capture_as(self, comms: Comms, reader: ReadAuthority) -> TranscriptRead:
-        return comms.transcripts.capture_page_read(
-            reader.subject(self.thread),
-            position=self.position,
-            limit=self.limit,
-            page_source=self.page_source,
-        )
 
 
 class ServedTeammateRead(WorkArea, UiRead, ReadTool, NativeToolRequest, TeammateRead):

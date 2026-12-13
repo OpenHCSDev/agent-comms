@@ -29,10 +29,8 @@ from agent_comms.transport.asked_questions import (
     AskingCall,
     QuestionSettledError,
 )
-from agent_comms.transport.served_tools.served import (
-    ServedCommsAnswerQuestionTool,
-    ServedCommsThreadBranchTool,
-)
+from agent_comms.transport.served_tools.served import ServedCommsAnswerQuestionTool
+from agent_comms.transport.served_tools.ui_reads import ServedCommsThreadBranchTool
 from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller
 from agent_comms.transport.tools.sidebar import ThreadBranch
 from agent_comms_hooks import ToolRefusedError
