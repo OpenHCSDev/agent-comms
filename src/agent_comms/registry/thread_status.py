@@ -103,12 +103,6 @@ class ThreadStatus(
         """Return ``item`` only while this thread is fenced awaiting host session retirement."""
         return ()
 
-    def select_owner_start[R](
-        self, *, active: Callable[[], R], stopping: Callable[[], R], vacant: Callable[[], R],
-    ) -> R:
-        """Choose how starting a native owner treats a thread that still has a live host."""
-        return vacant()
-
     def classify_listing(
         self, record, live: list[str], stopped_unread: list[str], stopped_idle: list[str],
     ) -> None:
@@ -328,11 +322,6 @@ class ActiveThreadPresence(
     def require_inactive(self, message: str) -> None:
         raise RelationViolationError(message)
 
-    def select_owner_start[R](
-        self, *, active: Callable[[], R], stopping: Callable[[], R], vacant: Callable[[], R],
-    ) -> R:
-        return active()
-
     def starts_owner(self, nxt: ThreadStatus) -> bool:
         return False
 
@@ -490,11 +479,6 @@ class StoppingThreadStatus(HostBoundPresence, StoppedPresence):
 
     def stopping_items[T](self, item: T) -> tuple[T, ...]:
         return (item,)
-
-    def select_owner_start[R](
-        self, *, active: Callable[[], R], stopping: Callable[[], R], vacant: Callable[[], R],
-    ) -> R:
-        return stopping()
 
 
 class CliInboxPresence:
