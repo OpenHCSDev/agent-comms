@@ -3251,9 +3251,12 @@ class FieldCodec(MroDispatch, Sealed):
     def compared_fields(cls, record: type) -> tuple[FieldPlan, ...]:
         """Construct comparison plans at the codec's declared-record boundary."""
         return tuple(
-            cls._field_plan(item, annotation)(declared=item, _annotation=annotation)
+            recorded
             for item in fields(record) if item.compare
             for annotation in (cls.field_annotation(record, item.name),)
+            for recorded in cls._field_plan(item, annotation)(
+                declared=item, _annotation=annotation
+            ).recorded()
         )
 
     @classmethod
