@@ -61,6 +61,7 @@ class CliInboxBackend(Forks, ExplicitlyRegisteredBackend):
 
     location_type = CliInboxRuntime
     event_kinds = frozenset()
+    drains_owned_inbox = False
 
     @classmethod
     def for_worker(cls, runner, session_id: AcpSessionId) -> Self:
