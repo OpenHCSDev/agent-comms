@@ -10,7 +10,7 @@ from typing import (
 from agent_comms.execution.context_provenance import PreviewProvenance, Provenance
 from agent_comms.execution.context_store import ContextManifestReference
 from agent_comms.execution.turn_context import DispatchRequest, RecordedContextTurn, SegmentManifest
-from agent_comms.nominal.field_codec import GoalId, WireName
+from agent_comms.nominal.field_codec import GoalId, WireName, WireOmitDefault
 from agent_comms.planning.goal_actions import GoalAction
 from agent_comms.planning.goal_scope import AllGoals, OneGoal
 from agent_comms.projects.checkouts import Checkout
@@ -40,7 +40,8 @@ class FreshSubscribeRuntimeRequest(SubscribeRuntimeRequest):
 
 @dataclass(frozen=True, kw_only=True)
 class CancelRuntimeRequest(AttachedResultRuntimeRequest):
-    pass
+    # The bus clock on the activity the person saw, never the phone's clock.
+    observed_at: Annotated[float, WireOmitDefault()] = 0.0
 
 
 @dataclass(frozen=True, kw_only=True)

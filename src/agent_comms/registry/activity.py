@@ -297,7 +297,7 @@ class ActivityData:
 
     def ordinary_presentation(self, title: str) -> ThreadPresentation:
         """Activity alone; the view joins readiness after selecting its source."""
-        return self.state.presentation(title, self.detail)
+        return replace(self.state.presentation(title, self.detail), observed_at=self.timestamp)
 
     def __post_init__(self) -> None:
         if not self.thread:

@@ -14,18 +14,22 @@ from typing import AsyncIterator, ClassVar, Self
 
 import aiohttp
 
-from agent_comms.cli_bridges.runtime_updates import EarlierItems
+from agent_comms.cli_bridges.turn_interrupt import InterruptibleTurnStarted
 from agent_comms.cli_bridges.codex_connection import CodexConnection
 from agent_comms.cli_bridges.goal_semantics import CodexGoalHarness
 from agent_comms.cli_bridges.codex_protocol import (
     BusInput,
     CodexDraining,
     DisplayOutput,
+    InterruptTurn,
     ItemsList,
     ItemsPage,
     ItemStream,
+    LatestTurn,
+    LatestTurnPage,
     ResumedThread,
     ResumeThread,
+    ThreadStatus,
     ToolOutput,
 )
 from agent_comms.cli_bridges.delivery_outcome import (
@@ -42,12 +46,14 @@ from agent_comms.cli_bridges.harness_questions import QuestionsOnBus
 from agent_comms.transport.asked_questions import AskedQuestions
 from agent_comms.cli_bridges.history import CodexHistory, HarnessAddress, OnlineHistory
 from agent_comms.cli_bridges.runtime_updates import (
+    EarlierItems,
     EarlierPublishedPage,
     OfferedToolsObserved,
     PublishedPage,
     RuntimeUpdate,
     SessionFacts,
     ThreadOutput,
+    TurnStarted,
 )
 from agent_comms.cli_bridges.session_watch import WatchClaim, WatchRecord
 from agent_comms.cli_bridges.shared import (
@@ -61,6 +67,7 @@ from agent_comms.cli_bridges.shared import (
     run_bridge,
 )
 from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.turn_item import NativeTurnId
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.host_services.codex_inbox import CodexInboxService
 from agent_comms.messaging.messages import Message
@@ -90,11 +97,20 @@ class CodexAppServer(CodexHistory, OnlineHistory):
             async for update in self.seen(codex):
                 yield update
 
+    async def interrupt(self, turn_id: NativeTurnId) -> None:
+        # The transcript socket already has a reader. A separate RPC keeps its
+        # replies out of that stream and never resumes or starts a session.
+        async with CodexConnection.open(self.socket) as codex:
+            await codex.call(InterruptTurn(threadId=self.thread, turnId=turn_id))
+
     async def entries(self, codex: CodexConnection) -> PublishedPage:
         """Only the newest page; the pager requests an earlier page when it reaches it."""
         return ItemsPage.model_validate(await codex.call(ItemsList(threadId=self.thread))).publication()
 
-    async def seen(self, codex: CodexConnection) -> AsyncIterator[RuntimeUpdate]:
+    def seen(self, codex: CodexConnection) -> AsyncIterator[RuntimeUpdate]:
+        return self.opening(codex, ItemStream(self.thread))
+
+    async def opening(self, codex: CodexConnection, stream: ItemStream) -> AsyncIterator[RuntimeUpdate]:
         resumed = ResumedThread.model_validate(await codex.call(ResumeThread(threadId=self.thread)))
         yield SessionFacts(source_id=self.thread, project=resumed.thread.cwd)
         yield OfferedToolsObserved(UnreportedTools(codex.initialized.userAgent))
@@ -103,7 +119,26 @@ class CodexAppServer(CodexHistory, OnlineHistory):
         # fetched concurrently with those deltas.
         yield await self.entries(codex)
         # Codex's own thread status says whether its newest turn still runs.
-        yield resumed.thread.status.update()
+        yield await stream.attached(resumed.thread.status)
+
+
+class ConnectedItemStream(ItemStream):
+    """Only the live subscription can advertise Stop for a source turn."""
+
+    def __init__(self, server: CodexAppServer, codex: CodexConnection, **kwargs) -> None:
+        super().__init__(server.thread, **kwargs)
+        self.server = server
+        self.codex = codex
+
+    async def attached(self, status: ThreadStatus) -> RuntimeUpdate:
+        return await status.attached(self.active_turn)
+
+    async def active_turn(self) -> RuntimeUpdate:
+        latest = LatestTurnPage.model_validate(await self.codex.call(LatestTurn(threadId=self.thread)))
+        return latest.update(self)
+
+    def turn_started(self, turn_id: NativeTurnId) -> TurnStarted:
+        return InterruptibleTurnStarted(address=self.server.socket, turn_id=turn_id)
 
 
 class CodexBridge(RetainedInstructions[ContextSegment], CodexAppServer,
@@ -135,11 +170,11 @@ class CodexBridge(RetainedInstructions[ContextSegment], CodexAppServer,
 
     async def transcript(self) -> AsyncIterator[RuntimeUpdate]:
         async with CodexConnection.open(self.socket) as codex:
-            async for update in self.seen(codex):
-                yield update
             async with QuestionsOnBus(AskedQuestions(self.comms), partial(self.binding.recipient, self.comms),
                                       codex.respond, self.report_failure) as questions:
-                stream = ItemStream(self.thread, questions)
+                stream = ConnectedItemStream(self, codex, questions=questions)
+                async for update in self.opening(codex, stream):
+                    yield update
                 async for message in codex.incoming():
                     if (update := message.received(stream)) is not None:
                         yield update

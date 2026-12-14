@@ -12,7 +12,7 @@ from agent_comms.cli_bridges.shared import Binding, Watch
 from agent_comms.execution.session_file import BusSessionLocation
 from agent_comms.host_services.codex_inbox import CodexInboxService
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import ExternalThread
+from agent_comms.registry.threads import NativeThread
 from conftest import installed_comms
 
 
@@ -97,7 +97,7 @@ async def test_connect_refuses_a_native_history_before_enrolling_or_starting(
         tmp_path, monkeypatch, codex_socket):
     monkeypatch.setenv('HOME', str(tmp_path / 'home'))
     comms = installed_comms(tmp_path / 'bus')
-    original = comms.registry.declare(ExternalThread(
+    original = comms.registry.declare(NativeThread(
         'imported', frozenset(), Checkout(tmp_path),
         session_file=BusSessionLocation(Path('imported.jsonl')).bound_to(comms.root)))
     started = []

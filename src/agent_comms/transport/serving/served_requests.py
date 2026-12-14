@@ -7,17 +7,20 @@ commands do not own coordination, backend or identity lifecycles.
 
 from __future__ import annotations
 
+import asyncio
 from abc import abstractmethod
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from functools import partial
+from pathlib import Path
 from typing import ClassVar, Self
 
 from acp.exceptions import RequestError
 from acp.schema import PromptResponse, SetSessionConfigOptionResponse
 from pydantic import BaseModel, JsonValue
 
+from agent_comms.cli_bridges.history import GivenAddress, OnlineHistory
 from agent_comms.comms import Comms
 from agent_comms.coordination.annotation_correction import CorrectsAnnotation
 from agent_comms.coordination.work import CoordinationWork
@@ -50,7 +53,7 @@ from agent_comms.planning.goal_history import RecordedGoalHistory
 from agent_comms.planning.goal_scope import OneGoal
 from agent_comms.planning.goals import GoalDeclaration, GoalReply, GoalRevision
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import Thread
+from agent_comms.registry.threads import ExternalThread, Thread
 from agent_comms.task_attachments.owner_notices import GoalWakeNotice
 from agent_comms.transport.acp_runtime_requests import PromptRuntimeRequest
 from agent_comms.transport.project_request import ProjectRuntimeRequest
@@ -277,6 +280,20 @@ class ServedCancelRuntimeRequest(
     async def result(self, ctx: AttachedRuntimeRequestContext) -> CancelReply:
         await ctx.server.agent.turns.cancel(ctx.session)
         return CancelReply()
+
+    def held_by_bus(self, comms: Comms, thread: Thread) -> object:
+        if not isinstance(thread, ExternalThread) or thread.name != self.thread:
+            raise ValueError("Stop needs the selected CLI thread.")
+        info = comms.agents.runtime_info.for_thread(thread.name)
+        turn = info.cli_turn.require_current(
+            thread.incarnation.require_recorded().lookup, thread.require_process(), self.observed_at,
+        )
+        if turn.session != info.cli_session or not comms.agents.activity.current(thread.name, active=True).state.busy:
+            raise ValueError("That CLI turn is no longer running.")
+        server = OnlineHistory.running(thread.cli_identity.require_harness(), turn.session,
+                                       GivenAddress(turn.address), Path(info.cli_directory))
+        asyncio.run(server.interrupt(turn.turn_id))
+        return FieldCodec.encode(CancelReply())
 
 
 class ServedSendNowRuntimeRequest(

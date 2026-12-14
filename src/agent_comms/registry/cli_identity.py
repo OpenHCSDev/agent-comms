@@ -13,6 +13,9 @@ class CliIdentity(SubclassUnion, affix="CliIdentity"):
     @abstractmethod
     def label(self) -> str: ...
 
+    def require_harness(self) -> type[Harness]:
+        raise ValueError("The CLI hasn't identified its bridge.")
+
 
 @dataclass(frozen=True)
 class UnreportedCliIdentity(NullMember, CliIdentity):
@@ -26,3 +29,6 @@ class ReportedCliIdentity(SingleFieldValue, CliIdentity):
 
     def label(self) -> str:
         return self.harness.title
+
+    def require_harness(self) -> type[Harness]:
+        return self.harness
