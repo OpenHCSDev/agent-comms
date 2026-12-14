@@ -676,6 +676,31 @@ class BackgroundRunStore:
         self.settle(run_id, EndedState(outcome))
         self.tell()
 
+    def _recover_record(
+        self, record: BackgroundRunRecord, watched_here: frozenset[str],
+    ) -> None:
+        for run in record.read_shared().present():
+            if run.run_id in watched_here:
+                continue
+            found = run.state.recovered(run)
+            if found is not run.state:
+                self.settle(run.run_id, found)
+            found.watched(self, run)
+
+    def recover_run(self, run_id: str) -> None:
+        """Recover and tell one active run in O(1) without scanning unrelated or told records."""
+        record = self.record(run_id)
+        with self.watching_lock:
+            watched_here = frozenset(self.watching)
+        self._recover_record(record, watched_here)
+        if record.read_shared().present():
+            self._tell_records((record,), sweep=False)
+
+    def status_for_run(self, thread: ThreadIncarnation, run_id: str) -> tuple[BackgroundRun, ...]:
+        """Recover and read one run owned by `thread` without scanning told history."""
+        self.recover_run(run_id)
+        return tuple(run for run in self.run(run_id).present() if run.thread == thread)
+
     def recover(self) -> None:
         """What every tool touch does first. A run no watcher here holds takes the state a
         touch finds it in now (ended if its process is gone, owed again if its teller died)
@@ -683,13 +708,7 @@ class BackgroundRunStore:
         with self.watching_lock:
             watched_here = frozenset(self.watching)
         for record in self.active_records():
-            for run in record.read_shared().present():
-                if run.run_id in watched_here:
-                    continue
-                found = run.state.recovered(run)
-                if found is not run.state:
-                    self.settle(run.run_id, found)
-                found.watched(self, run)
+            self._recover_record(record, watched_here)
         self.tell()
 
     def watch(self, run: BackgroundRun) -> None:
@@ -734,6 +753,24 @@ class BackgroundRunStore:
             .resolved_background_run_retention_seconds()
         )
 
+    @staticmethod
+    def _prune_orphan_locks(directory: Path, now: float, *, grace_seconds: float = 60.0) -> None:
+        """Remove stale `.{stem}.json.lock` dotfiles whose `.json` record no longer exists."""
+        if not directory.is_dir():
+            return
+        for entry in directory.iterdir():
+            name = entry.name
+            if not (name.startswith(".") and name.endswith(".json.lock")):
+                continue
+            if (directory / name[1:-5]).exists():
+                continue
+            try:
+                if now - entry.stat().st_mtime < grace_seconds:
+                    continue
+                entry.unlink(missing_ok=True)
+            except OSError:
+                continue
+
     def forget_told(
         self,
         now: float | None = None,
@@ -741,41 +778,66 @@ class BackgroundRunStore:
         *,
         retention: float | None = None,
     ) -> None:
-        """Drop told runs past retention or whose thread no longer exists."""
+        """Drop told runs past retention or whose thread no longer exists, and prune stale lockfiles."""
         at = time.time() if now is None else now
-        registry = self.comms.registry.snapshot() if snapshot is None else snapshot
-        keep = self._retention_seconds() if retention is None else retention
-        for record in self.told_records():
-            record.forget(at, registry, retention=keep)
+        told = self.told_records()
+        if told:
+            registry = self.comms.registry.snapshot() if snapshot is None else snapshot
+            keep = self._retention_seconds() if retention is None else retention
+            for record in told:
+                record.forget(at, registry, retention=keep)
+        self._prune_orphan_locks(BackgroundRunRecord.directory_in(self.root), at)
+        self._prune_orphan_locks(ToldBackgroundRunRecord.directory_in(self.root), at)
         with self.watching_lock:
             self._last_told_sweep[self.root] = at
+
+    def _schedule_told_sweep(self, now: float) -> None:
+        """Claim the periodic told-retention sweep slot atomically and run it off the hot path."""
+        with self.watching_lock:
+            if now - self._last_told_sweep.get(self.root, 0.0) < self.told_sweep_seconds:
+                return
+            self._last_told_sweep[self.root] = now
+
+        def sweep() -> None:
+            try:
+                self.forget_told()
+            except OSError:
+                pass
+
+        threading.Thread(
+            target=sweep, daemon=True, name="background-forget-told",
+        ).start()
+
+    def _tell_records(
+        self, records: tuple[BackgroundRunRecord, ...], *, sweep: bool = True,
+    ) -> None:
+        now = time.time()
+        if records:
+            snapshot = self.comms.registry.snapshot()
+            retention = self._retention_seconds()
+            teller = ProcessIdentity.current()
+            telling: list[BackgroundRun] = []
+            for record in records:
+                if record.forget(now, snapshot, retention=retention):
+                    continue
+                telling.extend(record.claim(teller))
+            telling.sort(key=lambda run: (run.started_at, run.run_id))
+            try:
+                while telling:
+                    run = telling[0]
+                    run.deliver_notice(self.comms, run.thread.resolved(snapshot).name)
+                    self.settle(run.run_id, run.state.delivered(time.time()))
+                    del telling[0]
+            finally:
+                for run in telling:
+                    self.settle(run.run_id, run.state.undelivered())
+        if sweep:
+            self._schedule_told_sweep(now)
 
     def tell(self) -> None:
         """Tell each thread about its ended runs. Active runs whose thread no longer exists
         are forgotten first, so a later thread of the same name is never told; told runs past
-        retention are swept periodically and on background_status. A run is told only once its
-        notice is on the bus: a delivery that raises leaves it, and every run claimed after it,
-        untold, and the error reaches whoever touched the store."""
-        now = time.time()
-        snapshot = self.comms.registry.snapshot()
-        retention = self._retention_seconds()
-        teller = ProcessIdentity.current()
-        telling: list[BackgroundRun] = []
-        for record in self.active_records():
-            if record.forget(now, snapshot, retention=retention):
-                continue
-            telling.extend(record.claim(teller))
-        telling.sort(key=lambda run: (run.started_at, run.run_id))
-        try:
-            while telling:
-                run = telling[0]
-                run.deliver_notice(self.comms, run.thread.resolved(snapshot).name)
-                self.settle(run.run_id, run.state.delivered(time.time()))
-                del telling[0]
-        finally:
-            for run in telling:
-                self.settle(run.run_id, run.state.undelivered())
-        with self.watching_lock:
-            due = now - self._last_told_sweep.get(self.root, 0.0) >= self.told_sweep_seconds
-        if due:
-            self.forget_told(now, snapshot, retention=retention)
+        retention are swept periodically off the hot path and on unfiltered background_status.
+        A run is told only once its notice is on the bus: a delivery that raises leaves it,
+        and every run claimed after it, untold, and the error reaches whoever touched the store."""
+        self._tell_records(self.active_records(), sweep=True)
