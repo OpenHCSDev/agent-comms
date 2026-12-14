@@ -15,7 +15,6 @@ BUDGET_STEP = """        const settings = this.settingsManager.getCompactionSett
             parallelCalls: assistantMessage.content.filter(block => block.type === "toolCall").length,
             artifactStore: this._toolResultArtifactStore,
         });
-        this._toolResultCompactionState = budgeted.nextCompactionState(this._toolResultCompactionState);
 """
 COMPACT_RESULT_CONTEXT = """    async _compactToolResultContext() {
         const previousCompaction = this.sessionManager.entryStore.latest(
@@ -26,7 +25,6 @@ COMPACT_RESULT_CONTEXT = """    async _compactToolResultContext() {
         if (currentCompaction === previousCompaction) {
             throw new Error("The next model request requires context compaction, but no compaction could be prepared");
         }
-        this._toolResultCompactionState = ToolResultCompactionState.shared;
     }
 """
 
@@ -47,10 +45,9 @@ def main(package: str) -> None:
     replace_once(session,
         'import { InactiveNativeTurnRun, NativeTurnRun } from "./turn-recovery.js";\n',
         'import { InactiveNativeTurnRun, NativeTurnRun } from "./turn-recovery.js";\n'
-        'import { ToolResultArtifactStore, ToolResultCompactionState, budgetToolResult } from "./native-tool-result-budget.js";\n')
+        'import { ToolResultArtifactStore, budgetToolResult, projectedContextTokensWithToolResultCorrection } from "./native-tool-result-budget.js";\n')
     replace_once(session, "    _overflowRecoveryAttempted = false;\n",
         "    _overflowRecoveryAttempted = false;\n"
-        "    _toolResultCompactionState = ToolResultCompactionState.shared;\n"
         "    _toolResultArtifactStore;\n")
     replace_once(session, "        this._modelRuntime = config.modelRuntime;\n",
         "        this._modelRuntime = config.modelRuntime;\n"
@@ -72,9 +69,9 @@ def main(package: str) -> None:
 
     # Both physical and virtual routing share the same projected threshold owner.
     replace_once(session, "        return shouldCompact(estimateProjectedContextTokens(",
-        "        return this._toolResultCompactionState.shouldCompact(estimateProjectedContextTokens(")
-    replace_once(session, "model.contextWindow, this.settingsManager.getCompactionSettings(this.model));",
-        "model.contextWindow, this.settingsManager.getCompactionSettings(this.model), shouldCompact);")
+        "        return shouldCompact(projectedContextTokensWithToolResultCorrection(projection, estimateProjectedContextTokens(")
+    replace_once(session, ")).tokens, model.contextWindow, this.settingsManager.getCompactionSettings(this.model));",
+        "))), model.contextWindow, this.settingsManager.getCompactionSettings(this.model));")
     source = session.read_text()
     before = '        await this._runAutoCompaction("threshold", false);\n'
     if source.count(before) != 2:

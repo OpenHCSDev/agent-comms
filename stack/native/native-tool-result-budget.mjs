@@ -100,38 +100,21 @@ export class ToolResultArtifactStore {
     }
 }
 
-export class ToolResultCompactionState {
-    static shared = new ToolResultCompactionState();
-    include(correctionTokens) {
-        return correctionTokens === 0 ? this : new CorrectedToolResultCompaction(correctionTokens);
+export function projectedContextTokensWithToolResultCorrection(projection, estimate) {
+    const start = estimate.lastUsageIndex === null ? 0 : estimate.lastUsageIndex + 1;
+    let correction = 0;
+    for (let i = start; i < projection.messages.length; i++) {
+        const message = projection.messages[i];
+        if (message?.role === 'toolResult' && Array.isArray(message.content)) {
+            correction += estimationCorrection(message.content);
+        }
     }
-    shouldCompact(contextTokens, contextWindow, settings, shouldCompact) {
-        return shouldCompact(contextTokens, contextWindow, settings);
-    }
-}
-
-export class CorrectedToolResultCompaction extends ToolResultCompactionState {
-    constructor(correctionTokens) {
-        super();
-        this.correctionTokens = correctionTokens;
-    }
-    include(correctionTokens) {
-        return correctionTokens === 0
-            ? this
-            : new CorrectedToolResultCompaction(this.correctionTokens + correctionTokens);
-    }
-    shouldCompact(contextTokens, contextWindow, settings, shouldCompact) {
-        return shouldCompact(contextTokens + this.correctionTokens, contextWindow, settings);
-    }
+    return estimate.tokens + correction;
 }
 
 export class ToolResultBudgetOutcome {
     constructor(content) {
         this.content = content;
-        this.correctionTokens = estimationCorrection(content);
-    }
-    nextCompactionState(current) {
-        return current.include(this.correctionTokens);
     }
 }
 

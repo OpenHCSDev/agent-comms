@@ -7,14 +7,12 @@ import test from 'node:test';
 import {
     ContextExhaustingToolResult,
     ExternalizedToolResult,
-    CorrectedToolResultCompaction,
     ToolResultArtifactStore,
-    ToolResultCompactionState,
     budgetToolResult,
+    projectedContextTokensWithToolResultCorrection,
 } from '../stack/native/native-tool-result-budget.mjs';
 
 const call = { id: 'call/one', name: 'read' };
-const settings = { enabled: true };
 
 async function fixture(options = {}) {
     const root = await mkdtemp(join(tmpdir(), 'pi-tool-result-budget-'));
@@ -35,10 +33,18 @@ async function fixture(options = {}) {
 test('a result inside its live share is unchanged and its conservative correction stays below threshold', async () => {
     const { content, result } = await fixture();
     assert.equal(result.content, content);
-    const state = result.nextCompactionState(ToolResultCompactionState.shared);
-    assert.ok(state instanceof CorrectedToolResultCompaction);
-    assert.equal(state.shouldCompact(1000, 49_152, settings, (tokens, window) =>
-        tokens > window - 16_384), false);
+    const projection = {
+        messages: [
+            { role: 'assistant', content: [] },
+            { role: 'toolResult', content: result.content },
+        ],
+    };
+    const corrected = projectedContextTokensWithToolResultCorrection(projection, {
+        tokens: 1000,
+        lastUsageIndex: 0,
+    });
+    assert.ok(corrected > 1000);
+    assert.ok(corrected <= 49_152 - 16_384);
 });
 
 test('an unknown context window leaves the result unchanged instead of inventing a zero budget', async () => {
@@ -60,10 +66,18 @@ test('a large result is externalized with a bounded head and tail plus exact omi
     const stored = JSON.parse(await readFile(result.artifact.path, 'utf8'));
     assert.deepEqual(stored.content, [{ type: 'text', text }]);
     assert.equal((await stat(result.artifact.path)).mode & 0o777, 0o600);
-    const state = result.nextCompactionState(ToolResultCompactionState.shared);
-    assert.ok(state instanceof CorrectedToolResultCompaction);
-    assert.equal(state.shouldCompact(1000, 128_000, settings, (tokens, window) =>
-        tokens > window - 16_384), false);
+    const projection = {
+        messages: [
+            { role: 'assistant', content: [] },
+            { role: 'toolResult', content: result.content },
+        ],
+    };
+    const corrected = projectedContextTokensWithToolResultCorrection(projection, {
+        tokens: 1000,
+        lastUsageIndex: 0,
+    });
+    assert.ok(corrected > 1000);
+    assert.ok(corrected <= 128_000 - 16_384);
 });
 
 test('the bounded persisted result corrects Pi estimation before deciding compaction', async () => {
@@ -73,13 +87,53 @@ test('the bounded persisted result corrects Pi estimation before deciding compac
         contextTokens: 32_700,
     });
     assert.ok(result instanceof ContextExhaustingToolResult);
-    const state = result.nextCompactionState(ToolResultCompactionState.shared);
-    assert.ok(state instanceof CorrectedToolResultCompaction);
-    assert.ok(state.correctionTokens > 0);
-    assert.equal(state.shouldCompact(32_700, 49_152, settings, (tokens, window, value) =>
-        value.enabled && tokens > window - 16_384), true);
-    assert.equal(state.shouldCompact(32_700, 49_152, { enabled: false }, (tokens, window, value) =>
-        value.enabled && tokens > window - 16_384), false);
+    const projection = {
+        messages: [
+            { role: 'assistant', content: [] },
+            { role: 'toolResult', content: result.content },
+        ],
+    };
+    const corrected = projectedContextTokensWithToolResultCorrection(projection, {
+        tokens: 32_700,
+        lastUsageIndex: 0,
+    });
+    assert.ok(corrected > 49_152 - 16_384);
+});
+
+test('tool results already measured by a later assistant response do not add phantom correction tokens', () => {
+    const largePrior = [{ type: 'text', text: 'a'.repeat(240_000) }];
+    const smallTrailing = [{ type: 'text', text: 'ok' }];
+    const projection = {
+        messages: [
+            { role: 'assistant', content: [] },
+            { role: 'toolResult', content: largePrior },
+            { role: 'assistant', content: [] },
+            { role: 'toolResult', content: smallTrailing },
+        ],
+    };
+    // Assistant at index 2 already measured index 1's 240 KB toolResult in its API usage (228k).
+    // Only the trailing 2-byte toolResult at index 3 is unmeasured (+1 byte correction).
+    const corrected = projectedContextTokensWithToolResultCorrection(projection, {
+        tokens: 228_000,
+        lastUsageIndex: 2,
+    });
+    assert.equal(corrected, 228_001);
+    assert.ok(corrected < 400_000 - 16_384);
+});
+
+test('when no assistant usage exists yet, all projected tool results receive the conservative correction', () => {
+    const content = [{ type: 'text', text: 'x'.repeat(400) }];
+    const projection = {
+        messages: [
+            { role: 'user', content: 'start' },
+            { role: 'toolResult', content },
+        ],
+    };
+    const corrected = projectedContextTokensWithToolResultCorrection(projection, {
+        tokens: 1000,
+        lastUsageIndex: null,
+    });
+    assert.equal(corrected, 1300);
 });
 
 test('parallel tool calls divide the result share before either result is committed', async () => {
