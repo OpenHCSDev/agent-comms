@@ -176,7 +176,6 @@ class PaneWakeTarget(ABC):
     QUOTA_BUFFER_SECONDS: ClassVar[float] = 15.0
     QUOTA_MIN_SECONDS: ClassVar[float] = 30.0
     QUOTA_DEFAULT_SECONDS: ClassVar[float] = 120.0
-    QUOTA_MAX_SECONDS: ClassVar[float] = 3600.0
 
     @classmethod
     def quota_retry_info(cls, pane_text: str) -> tuple[float, str] | None:
@@ -203,7 +202,7 @@ class PaneWakeTarget(ABC):
         total = hours * 3600 + minutes * 60 + seconds
         if total <= 0:
             return cls.QUOTA_DEFAULT_SECONDS, signature
-        wait = max(cls.QUOTA_MIN_SECONDS, min(cls.QUOTA_MAX_SECONDS, total + cls.QUOTA_BUFFER_SECONDS))
+        wait = max(cls.QUOTA_MIN_SECONDS, total + cls.QUOTA_BUFFER_SECONDS)
         return wait, signature
 
 
@@ -276,6 +275,7 @@ class AntigravitySessionSupervisor:
     _wake_attempts: int = field(default=0, init=False)
     _wake_reason: str = field(default="", init=False)
     _quota_waited_signature: str = field(default="", init=False)
+    _quota_reset_at: float = field(default=0.0, init=False)
     _changed: asyncio.Event | None = field(default=None, init=False)
 
     @classmethod
@@ -327,52 +327,47 @@ class AntigravitySessionSupervisor:
         if not self._was_running:
             self._pending_wake = False
             self._wake_attempts = 0
+            self._wake_not_before = 0.0
         self._was_running = True
 
+    @property
+    def _wake_at(self) -> float:
+        """New mail can shorten retry backoff, never the provider's quota reset."""
+        return max(self._wake_not_before, self._quota_reset_at)
+
+    @property
+    def _wake_due(self) -> bool:
+        return self._pending_wake and time.monotonic() >= self._wake_at
+
     async def _on_idle(self, socket: ClientWebSocketResponse) -> None:
-        # Authoritatively idle: retire any open turn on the bus immediately.
-        if self._turn_possibly_open or self._was_running:
+        ended = self._was_running
+        if self._turn_possibly_open or ended:
             await socket.send_str(TurnIdle(printed=()).line())
             self._turn_possibly_open = False
-            if self._was_running and self.wake is not None:
-                if self._pending_wake:
-                    self._wake_not_before = max(
-                        self._wake_not_before,
-                        time.monotonic() + self.wake_grace,
-                    )
-                else:
-                    tail = await self.wake.capture_tail()
-                    quota_info = self.wake.quota_retry_info(tail)
-                    if quota_info is not None and quota_info[1] != self._quota_waited_signature:
-                        quota_wait, signature = quota_info
-                        self._quota_waited_signature = signature
-                        self._pending_wake = True
-                        self._wake_attempts = 0
-                        self._wake_not_before = time.monotonic() + quota_wait
-                        self._wake_reason = (
-                            "Quota reset — check comms_inbox and resume."
-                        )
             self._was_running = False
 
-        if self._pending_wake and self.wake is not None and time.monotonic() >= self._wake_not_before:
-            tail = await self.wake.capture_tail()
-            quota_info = self.wake.quota_retry_info(tail)
-            if quota_info is not None and quota_info[1] != self._quota_waited_signature:
-                quota_wait, signature = quota_info
-                self._quota_waited_signature = signature
-                self._wake_not_before = time.monotonic() + quota_wait
-                self._wake_reason = (
-                    "Quota reset — check comms_inbox and resume."
-                )
-                return
-            if not self.wake.prompt_is_empty(tail):
-                self._wake_not_before = time.monotonic() + self.prompt_busy_delay
-                return
-            poked = await self.wake.poke(self._wake_reason)
-            delay = self._next_backoff()
-            if poked:
-                self._wake_attempts += 1
-            self._wake_not_before = time.monotonic() + delay
+        if self.wake is None or not (ended or self._wake_due):
+            return
+        if ended and self._pending_wake:
+            self._wake_not_before = max(self._wake_not_before, time.monotonic() + self.wake_grace)
+
+        # Check once when a turn ends, even if mail arrived during the turn.
+        tail = await self.wake.capture_tail()
+        quota = self.wake.quota_retry_info(tail)
+        if quota is not None and quota[1] != self._quota_waited_signature:
+            delay, self._quota_waited_signature = quota
+            self._quota_reset_at = time.monotonic() + delay
+            self._pending_wake = True
+            self._wake_reason = "Quota reset — check comms_inbox and resume."
+        if not self._wake_due:
+            return
+        if not self.wake.prompt_is_empty(tail):
+            self._wake_not_before = time.monotonic() + self.prompt_busy_delay
+            return
+        delay = self._next_backoff()
+        if await self.wake.poke(self._wake_reason):
+            self._wake_attempts += 1
+        self._wake_not_before = time.monotonic() + delay
 
     async def _tick(self, session: ClientSession, socket: ClientWebSocketResponse) -> None:
         if self.probe is None:
@@ -384,8 +379,8 @@ class AntigravitySessionSupervisor:
         if self._turn_possibly_open or self._was_running:
             return self.poll_interval
         if self._pending_wake and self.wake is not None:
-            remaining = max(0.05, self._wake_not_before - time.monotonic())
-            return min(remaining, max(self.poll_interval, 5.0))
+            # Transcript activity wakes the supervisor even during a long reset.
+            return max(0.05, self._wake_at - time.monotonic())
         return None
 
     async def run(self, socket: ClientWebSocketResponse) -> None:
