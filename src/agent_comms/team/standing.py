@@ -28,6 +28,7 @@ from agent_comms.cli_bridges.bridge_pause import SessionBridge
 from agent_comms.cli_bridges.claude_transcript import ClaudeTranscript
 from agent_comms.cli_bridges.session_watch import DeafWatch
 from agent_comms.coordination.service_passes import ServicePassStore, TeamPass
+from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.execution.turn_bound import TurnsSince
 from agent_comms.execution.turn_digests import TurnDigestRead
 from agent_comms.execution.watch_passes import ConnectorWatch, WatchPass
@@ -42,7 +43,7 @@ from agent_comms.installer.logs import InstallLogs, InstallRunning, InstallUnit
 from agent_comms.installer.request import InstallRequest
 from agent_comms.installer.runtime_record import CorePackage
 from agent_comms.installer.upgrade_records import RehearsedUpgrade
-from agent_comms.messaging.agent_inbox import NewestTakenInput
+from agent_comms.messaging.agent_inbox import TakenInputAfterSeq
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.message_page import PageBounds
@@ -840,8 +841,7 @@ class UnitDeaf(InboxUnavailable):
 
 @dataclass(frozen=True)
 class DirectedDeliveryStalled(InboxUnavailable):
-    """A running thread has a directed message (DM or @mention) sitting untaken past the
-    delivery window with no harness delivery or model-context entry."""
+    """A connected CLI watch has stopped taking directed messages from its inbox."""
 
     unit: RecordedThreadIncarnation
     message_ref: str = field(compare=False)
@@ -851,14 +851,19 @@ class DirectedDeliveryStalled(InboxUnavailable):
     def paused(cls, comms: TeamComms, *,
                snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         snapshot = snapshot if snapshot is not None else comms.registry.snapshot()
-        bounds = PageBounds(limit=50)
+        readers = snapshot.claimed_readers(thread.name for thread in snapshot.active_candidates())
         stalled: list[Self] = []
-        for thread in snapshot.active_threads(snapshot.active_candidates()):
-            if not snapshot.status(thread.name).running_items(thread):
-                continue
-            messages = thread.backend.untaken_owned_inbox(
-                comms.bus, thread, snapshot, after=NewestTakenInput(after_seq=0), bounds=bounds,
-            )
+        for name in readers:
+            thread = snapshot.require(name)
+            unit = thread.incarnation.require_recorded()
+            # A watch advances in bus order. Old gaps behind an attempt (even an
+            # unconfirmed one) are not work waiting for the connected reader.
+            with comms.registry.store.coordinator_reader.reader_snapshot() as db:
+                latest = HarnessDelivery.select(
+                    db, recipient_lookup=unit.lookup, order_by=("seq",), descending=True, limit=1,
+                )
+            after = TakenInputAfterSeq(max((attempt.seq for attempt in latest), default=0))
+            messages = comms.bus.untaken_at(name, snapshot, after=after, bounds=PageBounds()).page.messages
             directed = tuple(
                 message for message in messages
                 if message.sender != thread.name
@@ -872,18 +877,18 @@ class DirectedDeliveryStalled(InboxUnavailable):
             oldest = min(directed, key=lambda item: item.seq)
             stalled.append(cls(
                 oldest.timestamp + cls.seconds,
-                thread.incarnation.require_recorded(),
-                f"{oldest.reference.seq}-{oldest.reference.message_id}",
+                unit,
+                oldest.reference.name,
                 len(directed),
             ))
         return tuple(stalled)
 
     def line(self) -> str:
         return (
-            f"STALLED DELIVERY {self.unit.name} is running but has {self.undelivered_count} "
-            f"directed message(s) undelivered since "
+            f"STALLED DELIVERY {self.unit.name} has a connected CLI watch but "
+            f"{self.undelivered_count} directed message(s) still waiting since "
             f"{RecordedEventTime(self.since - self.seconds).clock()} "
-            f"(oldest {self.message_ref}) — inspect its steering/inbox drain or restart it"
+            f"(oldest {self.message_ref}) — check its inbox watch"
         )
 
     def enforce(self, comms: BusContext) -> None:
