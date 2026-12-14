@@ -53,7 +53,7 @@ from agent_comms.planning.goal_history import RecordedGoalHistory
 from agent_comms.planning.goal_scope import OneGoal
 from agent_comms.planning.goals import GoalDeclaration, GoalReply, GoalRevision
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import ExternalThread, Thread
+from agent_comms.registry.threads import Thread
 from agent_comms.task_attachments.owner_notices import GoalWakeNotice
 from agent_comms.transport.acp_runtime_requests import PromptRuntimeRequest
 from agent_comms.transport.project_request import ProjectRuntimeRequest
@@ -282,15 +282,16 @@ class ServedCancelRuntimeRequest(
         return CancelReply()
 
     def held_by_bus(self, comms: Comms, thread: Thread) -> object:
-        if not isinstance(thread, ExternalThread) or thread.name != self.thread:
+        if thread.name != self.thread:
             raise ValueError("Stop needs the selected CLI thread.")
+        harness = thread.require_external_cancel_harness()
         info = comms.agents.runtime_info.for_thread(thread.name)
         turn = info.cli_turn.require_current(
             thread.incarnation.require_recorded().lookup, thread.require_process(), self.observed_at,
         )
         if turn.session != info.cli_session or not comms.agents.activity.current(thread.name, active=True).state.busy:
             raise ValueError("That CLI turn is no longer running.")
-        server = OnlineHistory.running(thread.cli_identity.require_harness(), turn.session,
+        server = OnlineHistory.running(harness, turn.session,
                                        GivenAddress(turn.address), Path(info.cli_directory))
         asyncio.run(server.interrupt(turn.turn_id))
         return FieldCodec.encode(CancelReply())

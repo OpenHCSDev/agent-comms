@@ -21,6 +21,7 @@ from agent_comms.execution.agent_backend import (
     FailedCompaction,
     Forks,
     NewThreadBackend,
+    OwnedInboxReader,
     RuntimeLocation,
 )
 from agent_comms.execution.launch_runtime import LaunchRuntime
@@ -61,7 +62,20 @@ class CliInboxBackend(Forks, ExplicitlyRegisteredBackend):
 
     location_type = CliInboxRuntime
     event_kinds = frozenset()
-    drains_owned_inbox = False
+
+    @classmethod
+    def untaken_owned_inbox[Snapshot, After, Bounds, Message](
+        cls,
+        bus: OwnedInboxReader[Snapshot, After, Bounds, Message],
+        thread,
+        snapshot: Snapshot,
+        *,
+        after: After,
+        bounds: Bounds,
+    ) -> tuple[Message, ...]:
+        """External CLI-inbox sessions poll their own inbox rather than a Core worker drain."""
+        del bus, thread, snapshot, after, bounds
+        return ()
 
     @classmethod
     def for_worker(cls, runner, session_id: AcpSessionId) -> Self:

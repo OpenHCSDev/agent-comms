@@ -6,7 +6,7 @@ import asyncio
 import os
 import sqlite3
 from collections.abc import Collection, Iterable, Mapping
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from functools import partial
 from itertools import chain
@@ -34,7 +34,8 @@ from agent_comms.cli_bridges.opencode_protocol import (
     TextInput,
     Toast,
 )
-from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate
+from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, TurnStarted
+from agent_comms.cli_bridges.turn_interrupt import InterruptibleTurnStarted
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.cli_bridges.shared import (
     BridgeArguments,
@@ -52,6 +53,8 @@ from agent_comms.cli_bridges.shared import (
 from agent_comms.comms import wire
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.turn_item import NativeTurnId
+from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.send_result import SendResult
@@ -193,11 +196,16 @@ class OpenCodeConnection:
         async with self.http.get(self.path + '/message', params=query) as history:
             return MESSAGES.validate_json(await history.read())
 
-    async def status(self) -> RuntimeUpdate:
+    async def status(self, stream: OpenCodeStream) -> tuple[RuntimeUpdate, ...]:
         async with self.http.get('/session/status') as status_response:
             statuses = SESSION_STATUSES.validate_json(await status_response.read())
         # OpenCode omits idle sessions from its status map.
-        return (statuses[self.session] if self.session in statuses else IdleStatus()).publication()
+        current = statuses[self.session] if self.session in statuses else IdleStatus()
+        return current.receive(stream)
+
+    async def abort(self) -> None:
+        async with self.http.post(self.path + '/abort') as response:
+            await response.read()
 
     async def deliver(self, text: str) -> UserMessage:
         async with asyncio.timeout(30):
@@ -248,7 +256,7 @@ class OpenCodeServer(OpenCodeHistory, OnlineHistory):
             thread, address.require('Reading a running OpenCode session needs its server address.'),
             directory)
 
-    def connection(self) -> AsyncIterator[OpenCodeConnection]:
+    def connection(self) -> AbstractAsyncContextManager[OpenCodeConnection]:
         return OpenCodeConnection.open(self.server, self.directory, self.session)
 
     async def history(self) -> AsyncIterator[RuntimeUpdate]:
@@ -256,12 +264,33 @@ class OpenCodeServer(OpenCodeHistory, OnlineHistory):
             async for update in self.seen(connection, OpenCodeStream(connection)):
                 yield update
 
+    async def interrupt(self, turn_id: NativeTurnId) -> None:
+        del turn_id
+        async with self.connection() as connection:
+            await connection.abort()
+
     async def seen(self, connection: OpenCodeConnection, stream: OpenCodeStream) -> AsyncIterator[RuntimeUpdate]:
         messages = await connection.messages(self.query)
         stream.know(messages)
         for update in self.saved(connection.info, messages):
             yield update
-        yield await connection.status()
+        for update in await connection.status(stream):
+            yield update
+
+
+class ConnectedOpenCodeStream(OpenCodeStream):
+    """Only the live subscription can advertise Stop for an OpenCode session."""
+
+    def __init__(self, server: OpenCodeServer, connection: OpenCodeConnection, **kwargs) -> None:
+        super().__init__(connection, **kwargs)
+        self.server = server
+
+    def turn_started(self, detail: str = '') -> TurnStarted:
+        return InterruptibleTurnStarted(
+            detail,
+            address=self.server.server,
+            turn_id=FieldCodec.decode(NativeTurnId, self.server.session),
+        )
 
 
 class OpenCodeBridge(OpenCodeServer, DirectDeliveryBridge[OpenCodeOptions]):
@@ -293,7 +322,7 @@ class OpenCodeBridge(OpenCodeServer, DirectDeliveryBridge[OpenCodeOptions]):
                 async with QuestionsOnBus(AskedQuestions(self.comms),
                                           partial(self.binding.recipient, self.comms),
                                           connection.post, self.report_failure) as questions:
-                    stream = OpenCodeStream(connection, questions)
+                    stream = ConnectedOpenCodeStream(self, connection, questions=questions)
                     async for update in self.seen(connection, stream):
                         yield update
                     async for payload in payloads:

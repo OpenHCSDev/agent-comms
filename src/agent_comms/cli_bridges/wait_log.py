@@ -10,16 +10,13 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO
+from typing import ClassVar
 
 from agent_comms.cli_bridges.antigravity_cloud import CloudAntigravityJournal
 from agent_comms.cli_bridges.watch_lines import MonitorLines
 from agent_comms.storage.native_changes import ChangedSources, FileSource
-
-_PTY_CRLF_RE = re.compile(r"\r+\n")
 
 
 def _log_cursor_path(target: Path) -> Path:
@@ -47,8 +44,10 @@ def _write_log_cursor(cursor_path: Path, inode: int, offset: int) -> None:
 
 
 @dataclass
-class LogGrowthState(MonitorLines):
+class LogGrowthState:
     """Tracks one watch log's `(inode, offset)` cursor and reads newly appended text."""
+
+    framing: ClassVar[type[MonitorLines]] = MonitorLines
 
     target: Path
     offset: int | None = None
@@ -68,7 +67,7 @@ class LogGrowthState(MonitorLines):
             stat = os.fstat(source.fileno())
             self.position(stat)
             source.seek(self.pos)
-            chunk, end = self.batch(source)
+            chunk, end = self.framing.read_batch(source)
         if end == self.pos:
             return None
         _write_log_cursor(self.cursor_path, stat.st_ino, end)
@@ -93,33 +92,6 @@ class LogGrowthState(MonitorLines):
         if stat.st_ino != self.cur_inode or cur < self.pos:
             self.cur_inode = stat.st_ino
             self.pos = 0
-
-    @classmethod
-    def batch(cls, source: BinaryIO) -> tuple[str, int]:
-        """Stop before the first event that won't fit. Count normalized UTF-16 units
-        for the reader, but save a byte offset in the original PTY log."""
-        lines: list[str] = []
-        start = boundary = source.tell()
-        keep = used = 0
-        inline = False
-        while raw := source.readline():
-            if not raw.endswith(b'\n'):
-                # A writer is still appending. Don't consume a partial UTF-8 line or body.
-                return ''.join(lines[:keep]), boundary
-            line = _PTY_CRLF_RE.sub('\n', raw.decode('utf-8')).replace('\r', '\n')
-            if not inline or cls.claims(line):
-                keep, boundary = len(lines), source.tell() - len(raw)
-                inline = line.startswith(cls.HEADER_PREFIX)
-            used += cls.units(line)
-            # The final print newline is not part of the event.
-            if used - 1 > cls.BATCH_CHARS:
-                if boundary == start:
-                    raise ValueError(f'Inbox event at byte {start} exceeds the monitor batch limit')
-                return ''.join(lines[:keep]), boundary
-            lines.append(line)
-            if not inline:
-                keep, boundary = len(lines), source.tell()
-        return ''.join(lines), source.tell()
 
 
 def wait_for_log_growth_sync(

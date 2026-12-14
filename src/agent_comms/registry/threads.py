@@ -1236,6 +1236,8 @@ class Thread(
             f"Thread {self.name!r} is not an independent CLI-inbox thread."
         )
 
+    def require_external_cancel_harness(self):
+        raise ValueError("Stop needs the selected CLI thread.")
 
 class NativeThread(Thread):
     __slots__ = ()
@@ -1413,6 +1415,8 @@ class ExternalThread(UnsupportedCliModelAccess, Thread):
         which grant originally created it."""
         del join_child
 
+    def require_external_cancel_harness(self):
+        return self.cli_identity.require_harness()
 
 class ServiceThread(NoChannelInbox, Thread):
     """A platform publisher has neither a prompt executor nor a CLI bridge."""

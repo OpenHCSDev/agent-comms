@@ -22,9 +22,8 @@ class ExternalTranscriptLocation(RuntimeLocation):
         """External-transcript runtimes have no Pi JSONL transcript files to index."""
         return ()
 
-    def history_locations(self, thread, registry, visited):
-        yield self, thread.parent.own_history
-        yield from thread.inherited_history(registry, visited)
+    def own_history_view(self, thread):
+        return thread.parent.own_history
 
     def view_from_fork(self, view, fork_birth):
         """history_source reads the asking thread's own records, whichever thread this location
@@ -61,7 +60,7 @@ class UnwrittenRuntimeLocation(ExternalTranscriptLocation, declared_name=None):
 
     def history_locations(self, thread, registry, visited):
         yield from thread.inherited_history(registry, visited)
-        yield self, thread.parent.own_history
+        yield self, self.own_history_view(thread)
 
     def is_resumable(self) -> bool:
         return False

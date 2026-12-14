@@ -19,11 +19,11 @@ from __future__ import annotations
 
 import asyncio
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import TYPE_CHECKING, ClassVar, Protocol, Self
 
 from metaclass_registry.core import REPLACES_REGISTERED_ATTRIBUTE
 from metaclass_registry.declared_family import DeclaredFamily, FamilyMember
@@ -102,6 +102,29 @@ class OwnedInboxDrainer(ABC):
 
     @abstractmethod
     async def drain_direct_inbox(self, session_id: AcpSessionId, thread: Thread) -> None: ...
+
+
+class OwnedInboxPage[Message](Protocol):
+    @property
+    def messages(self) -> Sequence[Message]: ...
+
+
+class OwnedInboxSlice[Message](Protocol):
+    @property
+    def page(self) -> OwnedInboxPage[Message]: ...
+
+
+class OwnedInboxReader[Snapshot, After, Bounds, Message](Protocol):
+    """Bus inbox reader queried by backends that drain an owned inbox in Core."""
+
+    def untaken_at(
+        self,
+        name: str,
+        snapshot: Snapshot,
+        *,
+        after: After,
+        bounds: Bounds,
+    ) -> OwnedInboxSlice[Message]: ...
 
 
 class TurnInputAcknowledger[Origin, Bridge](ABC):
@@ -225,8 +248,12 @@ class RuntimeLocation(DeclaredFamily, TranscriptRuntime, affix='Runtime'):
             thread=thread,
         )
 
+    def own_history_view(self, thread):
+        del thread
+        return OwnHistory()
+
     def history_locations(self, thread, registry, visited):
-        yield self, OwnHistory()
+        yield self, self.own_history_view(thread)
         yield from thread.inherited_history(registry, visited)
 
     def view_from_fork(self, view, fork_birth):
@@ -408,7 +435,6 @@ class AgentBackend(DeclaredFamily, affix="Backend"):
     location_type: ClassVar[type[RuntimeLocation]]
     event_kinds: ClassVar[frozenset[str]]
     provider_type: ClassVar[type[ModelProvider]] = ModelProvider
-    drains_owned_inbox: ClassVar[bool] = True
     _sealed: ClassVar[bool] = False
     _served_declarations: ClassVar[tuple[type[AgentBackend], ...]] = ()
 
@@ -447,6 +473,19 @@ class AgentBackend(DeclaredFamily, affix="Backend"):
         """Drain this thread's inbox inside the worker host."""
         del thread
         await inputs.drain_private_inbox(session_id)
+
+    @classmethod
+    def untaken_owned_inbox[Snapshot, After, Bounds, Message](
+        cls,
+        bus: OwnedInboxReader[Snapshot, After, Bounds, Message],
+        thread: Thread,
+        snapshot: Snapshot,
+        *,
+        after: After,
+        bounds: Bounds,
+    ) -> tuple[Message, ...]:
+        """Untaken messages in an owned inbox drained by Core."""
+        return tuple(bus.untaken_at(thread.name, snapshot, after=after, bounds=bounds).page.messages)
 
     @classmethod
     def acknowledge_turn_inputs[Origin, Bridge](

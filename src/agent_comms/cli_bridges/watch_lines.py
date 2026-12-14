@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Final
+from typing import BinaryIO, Final
+
+_PTY_CRLF_RE = re.compile(r"\r+\n")
 
 
 class IncomingHeader:
@@ -72,3 +74,30 @@ class MonitorLines(IncomingHeader):
         """Whether the transcript decoder reads this line as one of ours rather than body text."""
         return (line.startswith((cls.wire_prefix, cls.HEADER_PREFIX, *cls.WATCH_NOTICE_PREFIXES))
                 or cls.FILE_NOTICE.match(line) is not None)
+
+    @classmethod
+    def read_batch(cls, source: BinaryIO) -> tuple[str, int]:
+        """Stop before the first event that won't fit. Count normalized UTF-16 units
+        for the reader, but save a byte offset in the original PTY log."""
+        lines: list[str] = []
+        start = boundary = source.tell()
+        keep = used = 0
+        inline = False
+        while raw := source.readline():
+            if not raw.endswith(b'\n'):
+                # A writer is still appending. Don't consume a partial UTF-8 line or body.
+                return ''.join(lines[:keep]), boundary
+            line = _PTY_CRLF_RE.sub('\n', raw.decode('utf-8')).replace('\r', '\n')
+            if not inline or cls.claims(line):
+                keep, boundary = len(lines), source.tell() - len(raw)
+                inline = line.startswith(cls.HEADER_PREFIX)
+            used += cls.units(line)
+            # The final print newline is not part of the event.
+            if used - 1 > cls.BATCH_CHARS:
+                if boundary == start:
+                    raise ValueError(f'Inbox event at byte {start} exceeds the monitor batch limit')
+                return ''.join(lines[:keep]), boundary
+            lines.append(line)
+            if not inline:
+                keep, boundary = len(lines), source.tell()
+        return ''.join(lines), source.tell()
