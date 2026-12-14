@@ -41,6 +41,11 @@ class ContextUsageObservation(RuntimeInfoObservation):
     def project_runtime_info(self, current: AgentRuntimeInfo) -> AgentRuntimeInfo:
         return replace(super().project_runtime_info(current), context_used=self.context_used)
 
+    def observe_context_used(self, previous: int) -> int:
+        for reported in self.context_used.present():
+            return reported.count
+        return previous
+
 
 @dataclass(frozen=True, kw_only=True)
 class ContextSizeObservation(RuntimeInfoObservation):

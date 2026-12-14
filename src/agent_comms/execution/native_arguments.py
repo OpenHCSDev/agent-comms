@@ -204,7 +204,27 @@ class UndealtRuleDeal(ABC):
     def disabled(self) -> Self: ...
 
 
-class ModelProvider(DeclaredFamily, affix="Provider"):
+class CompactionCap:
+    """Fleet-wide context compaction limit inherited by providers and compacting backends.
+
+    Every managed session compacts at ``fleet_compaction_limit`` (500k tokens) unless its
+    provider explicitly manages its own context budget (``ClmLocalProvider``).
+    """
+
+    __slots__ = ()
+    fleet_compaction_limit: ClassVar[int] = 500_000
+
+    @classmethod
+    def exceeds_compaction_limit(cls, used_tokens: int) -> bool:
+        return used_tokens >= cls.fleet_compaction_limit
+
+    @classmethod
+    def pi_compaction_override[T](cls, disable: Callable[[], T]) -> tuple[T, ...]:
+        del disable
+        return ()
+
+
+class ModelProvider(DeclaredFamily, CompactionCap, affix="Provider"):
     """Provider declarations own the native extensions and the action space their models
     require."""
 
@@ -299,6 +319,15 @@ class ClmLocalProvider(ModelProvider, declared_name="clm-local"):
     reference's 28K budget and 2,048-token reserve (the RL arm's configuration, paper App. E)."""
 
     budget_tokens: ClassVar[int] = 28_672
+
+    @classmethod
+    def exceeds_compaction_limit(cls, used_tokens: int) -> bool:
+        del used_tokens
+        return False
+
+    @classmethod
+    def pi_compaction_override[T](cls, disable: Callable[[], T]) -> tuple[T, ...]:
+        return (disable(),)
     reserve_tokens: ClassVar[int] = 2_048
     # When the model must compact, by the rule's declared name in clm_reference.mjs (EditRule).
     # "budget" is the reference harness: only budget reminders press. Under it iter44 edited

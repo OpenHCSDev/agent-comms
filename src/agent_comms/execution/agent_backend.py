@@ -42,7 +42,7 @@ from agent_comms.execution.backend_query import (
 from agent_comms.execution.process_identity import NoProcess, ProcessState
 from agent_comms.execution.history_view import OwnHistory
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.native_arguments import ModelProvider
+from agent_comms.execution.native_arguments import CompactionCap, ModelProvider
 from agent_comms.execution.pi_vocabulary import CompactionReason
 from agent_comms.execution.session_revision import NoSessionObservation, SessionObservation
 from agent_comms.execution.transcript_cursor_reads import (
@@ -362,7 +362,7 @@ class RunsTurns(ABC):
         """Retire the runtime process this backend holds once no turn is using it."""
 
 
-class Compacts(ABC):
+class Compacts(CompactionCap, ABC):
     """The backend owns when and how to compact. Core only asks for a manual one."""
 
     @abstractmethod

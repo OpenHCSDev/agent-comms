@@ -13,21 +13,19 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, fields
 from functools import partial
 from pathlib import Path
-from typing import Annotated, ClassVar, Self
-
-from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
+from typing import Annotated, Self
 
 from agent_comms.nominal.async_types import UnitFuture
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import ProcessPlatform, ProcessIdentity
-from agent_comms.execution.native_arguments import SelectedModel
+from agent_comms.execution.native_arguments import ModelProvider, SelectedModel
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_proof import NativeInputProof
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.session_revision import ObservedSessionFiles
-from agent_comms.nominal.field_codec import FieldCodec, JsonValue, NullMember, WireName
+from agent_comms.nominal.field_codec import FieldCodec, JsonValue, WireName
 from agent_comms.storage.locked_store import DurableFile, PatternFile
 from agent_comms.storage.private_path import PrivateDirectoryRole, PrivateFileRole, TrustedAncestorRole
 from agent_comms.storage.store_files import AtomicFile
@@ -320,62 +318,6 @@ class PiCompactionSettings:
         return {**result, "enabled": enabled, "modelOverrides": overrides}
 
 
-class FleetCompactionPolicy(DeclaredFamily, affix="CompactionPolicy"):
-    """A selected model's managed-session compaction settings, declared for that model
-    (provider/model) or for every model of one provider (provider)."""
-
-    @classmethod
-    def for_model(cls, model: SelectedModel) -> type[FleetCompactionPolicy]:
-        for name in (model.qualified, model.provider):
-            try:
-                return cls.member_named(name)
-            except UnknownFamilyMember:
-                continue
-        return NoFleetCompactionPolicy
-
-    @classmethod
-    @abstractmethod
-    def settings(cls) -> PiCompactionSettings | None: ...
-
-
-class NoFleetCompactionPolicy(NullMember, FleetCompactionPolicy, declared_name=None):
-    """Models without a fleet override keep Pi's own settings."""
-
-    @classmethod
-    def settings(cls) -> None:
-        return None
-
-
-class ClmLocalCompactionPolicy(FleetCompactionPolicy, declared_name="clm-local"):
-    """A context language model manages its own context: the reference harness it runs under
-    (clm_reference.mjs) owns the budget, its nudges and rollback, so Pi must not decide to
-    compact that context too. Pi's pre-response check measured the raw history, ran a
-    compaction the CLM harness cancelled, and ended CLM's turn with 'no compaction could be
-    prepared' at ~6.4k effective tokens (2026-11-20)."""
-
-    @classmethod
-    def settings(cls) -> PiCompactionSettings:
-        return PiCompactionSettings(enabled=False, reserve_tokens=0, keep_recent_tokens=0)
-
-
-class Gpt56SolCompactionPolicy(
-    FleetCompactionPolicy, declared_name="openai-codex/gpt-5.6-sol"
-):
-    """Apply Tristan's 500k fleet limit to GPT-5.6 Sol sessions."""
-
-    context_window: ClassVar[int] = 1_050_000
-    compact_at: ClassVar[int] = 500_000
-    keep_recent_tokens: ClassVar[int] = 20_000
-
-    @classmethod
-    def settings(cls) -> PiCompactionSettings:
-        return PiCompactionSettings(
-            enabled=True,
-            reserve_tokens=cls.context_window - cls.compact_at,
-            keep_recent_tokens=cls.keep_recent_tokens,
-        )
-
-
 class NativeModelConfiguration:
     """The selected Pi route's user-owned model overrides."""
 
@@ -453,23 +395,24 @@ class NativeAgentSettings(DurableFile, PatternFile):
 
     @classmethod
     def reconcile(cls, directory: Path, model: SelectedModel) -> bool:
-        """Merge the selected fleet policy without owning unrelated Pi settings."""
-        policy = FleetCompactionPolicy.for_model(model).settings()
-        if policy is None:
-            return False
-        path = directory / "settings.json"
-        current = cls._read(path)
-        existing = current.get("compaction", {})
-        if type(existing) is not dict:
-            raise NativePiUnavailable("Native Pi compaction settings must be a JSON object")
-        updated = dict(current)
-        updated["compaction"] = policy.applied(model, existing)
-        if updated == current:
-            return False
-        AtomicFile(path, PrivateFileRole.permissions).write_text(
-            json.dumps(updated, indent=2, sort_keys=True) + "\n"
-        )
-        return True
+        """Disable Pi auto-compaction only for providers that manage their own context budget."""
+        for policy in ModelProvider.configured(model.provider).pi_compaction_override(
+            lambda: PiCompactionSettings(enabled=False, reserve_tokens=0, keep_recent_tokens=0)
+        ):
+            path = directory / "settings.json"
+            current = cls._read(path)
+            existing = current.get("compaction", {})
+            if type(existing) is not dict:
+                raise NativePiUnavailable("Native Pi compaction settings must be a JSON object")
+            updated = dict(current)
+            updated["compaction"] = policy.applied(model, existing)
+            if updated == current:
+                return False
+            AtomicFile(path, PrivateFileRole.permissions).write_text(
+                json.dumps(updated, indent=2, sort_keys=True) + "\n"
+            )
+            return True
+        return False
 
     @staticmethod
     def _read(path: Path) -> dict[str, object]:
