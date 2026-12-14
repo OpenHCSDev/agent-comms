@@ -229,9 +229,13 @@ class PiNativeBackend(
         provider = thread.model.native(NativeArguments(())).provider_type
         # A thread that has saved nothing yet has no session to name its conversation by.
         session_file = thread.writable_runtime.arguments().get("session_file")
+        last_context_used = 0
         async with provider.turn(session_file):
             async for event in self._turn_events(thread, content, delivery, images, package):
+                last_context_used = event.observe_context_used(last_context_used)
                 yield event
+        if provider.exceeds_compaction_limit(last_context_used):
+            await self.compact(thread, None)
         # The turn recorded its context when it ended, so what the record says is the whole
         # observation: the model that holds its own context compacted it, and that is the
         # protocol's own compaction whatever engine asked for one.

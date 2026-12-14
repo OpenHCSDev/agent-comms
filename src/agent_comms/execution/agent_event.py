@@ -15,3 +15,6 @@ class AgentEvent:
 
     def record_tool_observation(self, tool_titles, observe) -> None:
         pass
+
+    def observe_context_used(self, previous: int) -> int:
+        return previous

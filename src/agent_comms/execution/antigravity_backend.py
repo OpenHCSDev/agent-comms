@@ -330,6 +330,7 @@ class AntigravityAcpBackend(
                 await self._sync_configuration(session_id, thread)
                 observer = self._ensure_activity_observer(thread, session_id)
                 tool_titles: dict[str, str] = {}
+                last_context_used = 0
                 state = AcpTurnStreamState(
                     current_model=self._applied_model,
                     thought_level=self._applied_thinking,
@@ -390,6 +391,7 @@ class AntigravityAcpBackend(
                                 break
                             for frame in batch:
                                 for event in frame.apply(state, self._remember_applied):
+                                    last_context_used = event.observe_context_used(last_context_used)
                                     if observer is not None:
                                         event.record_tool_observation(
                                             tool_titles, observer.observe_tool_output
@@ -412,6 +414,8 @@ class AntigravityAcpBackend(
                                 await pending_task
                     live.close()
                 identity = self._process.state.require_identity()
+                if self.exceeds_compaction_limit(last_context_used):
+                    await self._compact_session(session_id)
                 yield NativePhaseChanged(SettlingStatsPhase(), identity)
                 yield events.StreamSettled()
                 for event in AcpReply.read(state.full_text).done():
@@ -440,6 +444,25 @@ class AntigravityAcpBackend(
             for active in bound_sessions:
                 await self._process.close_session(active)
 
+    async def _compact_session(
+        self, session_id: AcpSessionId, instructions: str = ""
+    ) -> CompactionOutcome:
+        try:
+            prompt_text = f"/compact {instructions}" if instructions else "/compact"
+            state = AcpTurnStreamState()
+            async for frame in self._process.prompt(
+                session_id,
+                [{"type": "text", "text": prompt_text}],
+            ):
+                for _ in frame.apply(state, self._remember_applied):
+                    pass
+            return PlacedCompaction(
+                summary=state.full_text or "Compacted via Antigravity ACP",
+                tokens_before=UnreportedCount(),
+            )
+        except (AcpRpcError, ConnectionError, TimeoutError) as error:
+            return FailedCompaction(str(error))
+
     async def compact(self, thread, instructions: object = "") -> CompactionOutcome:
         async with self._lock:
             try:
@@ -447,21 +470,10 @@ class AntigravityAcpBackend(
                     thread,
                     worktree=thread.worktree.path,
                 )
-                extra = instructions.strip() if isinstance(instructions, str) else ""
-                prompt_text = f"/compact {extra}" if extra else "/compact"
-                state = AcpTurnStreamState()
-                async for frame in self._process.prompt(
-                    session_id,
-                    [{"type": "text", "text": prompt_text}],
-                ):
-                    for _ in frame.apply(state, self._remember_applied):
-                        pass
-                return PlacedCompaction(
-                    summary=state.full_text or "Compacted via Antigravity ACP",
-                    tokens_before=UnreportedCount(),
-                )
             except (AcpRpcError, ConnectionError, TimeoutError) as error:
                 return FailedCompaction(str(error))
+            extra = instructions.strip() if isinstance(instructions, str) else ""
+            return await self._compact_session(session_id, extra)
 
 
 AntigravityAcpBackend.require_event_family(AntigravityAcpUpdate)
