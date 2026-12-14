@@ -635,12 +635,6 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate, Redeals):
         if not conversation_id:
             return ""
         try:
-            recorded = WatchClaim(conversation_id).recorded()
-            if recorded.thread:
-                return recorded.thread
-        except (OSError, ValueError):
-            pass
-        try:
             with client_wire() as comms:
                 snapshot = comms.registry.snapshot()
                 for thread in snapshot.threads.values():
