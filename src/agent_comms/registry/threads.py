@@ -313,7 +313,7 @@ class ShellAuthority(OwnerAuthority):
 
 class ModelChoice(NextTurnSetting, SubclassUnion, ModelSelection, affix="Model"):
     def require_model_change(self, thread: Thread) -> None:
-        thread.require_model_pick()
+        """Native and kept choices apply to any independent thread (forking CLI-inbox threads)."""
 
     def require_model_launch(self, authority: OwnerAuthority) -> None:
         """Only a pick that launches a session asks for launch authority."""
@@ -363,6 +363,9 @@ class CliInboxModelConfiguration(ModelChoice, declared_name=None):
     """Move a thread onto its CLI inbox with the selected model."""
 
     __slots__ = ()
+
+    def require_model_change(self, thread: Thread) -> None:
+        thread.require_model_pick()
 
     @abstractmethod
     def stored(self, original: Thread) -> ThreadModel:
@@ -420,9 +423,6 @@ class HarnessModelChoice(HarnessSelection, CliInboxModelConfiguration):
 
 class KeptModel(UnselectedModel, KeptSetting, ModelChoice):
     __slots__ = ()
-
-    def require_model_change(self, thread: Thread) -> None:
-        """Keeping a model needs no model-switch authority."""
 
     def apply_to_thread(
         self, threads: ThreadConfigurationTarget, original: Thread, configuration: NextTurnConfiguration,
@@ -1236,6 +1236,11 @@ class Thread(
             f"Thread {self.name!r} is not an independent CLI-inbox thread."
         )
 
+    def can_stop_turn(self, runtime: RuntimeInfo) -> bool:
+        """Native threads always support cancelling their active turn."""
+        del runtime
+        return True
+
     def require_external_cancel_harness(self):
         raise ValueError("Stop needs the selected CLI thread.")
 
@@ -1345,10 +1350,14 @@ class ExternalThread(UnsupportedCliModelAccess, Thread):
         """A thread its owner just moved onto a CLI inbox no longer runs on that runtime."""
         options.schedule_retire_after_switch()
 
+    def can_stop_turn(self, runtime: RuntimeInfo) -> bool:
+        """A CLI-inbox thread can be stopped only when its bridge offered an interruptible turn."""
+        return runtime.cli_turn.is_interruptible()
+
     def apply_chosen_model(
         self, threads: ThreadConfigurationTarget, configuration: NextTurnConfiguration,
     ) -> Thread:
-        self.require_model_pick()
+        return threads.fork_for_model_switch(self, configuration)
 
     def apply_kept_model(
         self, threads: ThreadConfigurationTarget, configuration: NextTurnConfiguration,

@@ -68,6 +68,10 @@ class CliConnection(UnsupportedCliModelAccess, RecordMember, ThreadConnection):
     session_id: str
     directory: str
 
+    def admits_live_cli(self, harness: object) -> bool:
+        """True only while this CLI inbox's bridge is live and matches ``harness``."""
+        return self.process.alive() and self.cli.matches_harness(harness)
+
     def summary(self) -> str:
         return f"{self.cli.label()} · CLI inbox · {self.status}"
 

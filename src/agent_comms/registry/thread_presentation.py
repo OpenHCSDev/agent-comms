@@ -372,6 +372,7 @@ class ThreadStatusDisplay:
     status: ThreadPresentationStatus = IdleThreadPresentationStatus()
     binding: ThreadOwnerBinding = field(default=UnavailableThreadOwnerBinding(), kw_only=True)
     observed_at: float = field(default=0.0, kw_only=True, compare=False)
+    can_stop: bool = field(default=True, kw_only=True)
 
     def status_display(self) -> ThreadStatusDisplay:
         return ThreadStatusDisplay(**{

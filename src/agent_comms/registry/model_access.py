@@ -9,9 +9,14 @@ from agent_comms.errors import RelationViolationError
 
 
 class ModelPickAccess:
-    """Native threads may pick models and launch another harness."""
+    """Model-pick access belongs to the connection, not to an observed model name."""
 
     __slots__ = ()
+
+    def admits_live_cli(self, harness: object) -> bool:
+        """Whether this connection is a live CLI inbox running ``harness``."""
+        del harness
+        return False
 
     def available_model_picks[Pick](self, picks: Iterable[Pick]) -> tuple[Pick, ...]:
         return tuple(picks)
@@ -24,12 +29,9 @@ class ModelPickAccess:
 
 
 class UnsupportedCliModelAccess(ModelPickAccess):
-    """The current CLI bridges deliver input, but expose no live model-switch control."""
+    """A CLI inbox has no live remote model-switch control, but can still fork onto a native backend."""
 
     __slots__ = ()
-
-    def available_model_picks[Pick](self, picks: Iterable[Pick]) -> tuple[Pick, ...]:
-        return ()
 
     def require_model_pick(self) -> Never:
         raise RelationViolationError(self.model_pick_notice())
@@ -37,5 +39,5 @@ class UnsupportedCliModelAccess(ModelPickAccess):
     def model_pick_notice(self) -> str:
         return (
             "This CLI inbox has no live model-switch control. "
-            "Change the model in the CLI itself."
+            "Pick a native model to fork onto a native backend."
         )

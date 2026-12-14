@@ -211,7 +211,8 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
         return thread.available_model_picks(
             (harness, MODEL_LISTINGS.listing(
                 harness, self.owner, root, worktree, refresh=refresh))
-            for harness in Harness.members_with(Harness) if harness.installed())
+            for harness in Harness.members_with(Harness)
+            if harness.installed() and harness.admitted_by(thread))
 
     @staticmethod
     def answered(listing: Future[ModelListing]) -> ModelListing:

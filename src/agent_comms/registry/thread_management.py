@@ -107,6 +107,9 @@ class RunningSelection(CatalogSelection):
     model: ThreadModel = field()
     connection: ThreadConnection
 
+    def admits_live_cli(self, harness: object) -> bool:
+        return self.connection.admits_live_cli(harness)
+
     def available_model_picks[Pick](self, picks: Iterable[Pick]) -> tuple[Pick, ...]:
         return self.thread.available_model_picks(picks)
 

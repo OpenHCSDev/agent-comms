@@ -128,6 +128,12 @@ class Harness(DeclaredFamily, ModelListingMechanism, affix="Harness"):
     bus_threads: ClassVar[tuple[str, ...]] = ()
 
     @classmethod
+    def admitted_by(cls, access: object) -> bool:
+        """External CLI harnesses are never cross-backend targets unless a live bridge supports switching."""
+        del access
+        return False
+
+    @classmethod
     def found(cls) -> bool:
         """Whether install finds this harness on this machine."""
         return False
@@ -198,7 +204,18 @@ class Harness(DeclaredFamily, ModelListingMechanism, affix="Harness"):
 
 
 @dataclass(frozen=True)
-class PiHarness(Harness, declared_name="pi"):
+class NativeHarness:
+    """Native backends run inside Core and are always valid model-picker targets."""
+
+    __slots__ = ()
+
+    @classmethod
+    def admitted_by(cls, access: object) -> bool:
+        del access
+        return True
+
+
+class PiHarness(NativeHarness, Harness, declared_name="pi"):
     """agent-comms' own native Pi: its sessions are already the format every thread runs, so an
     import keeps one byte for byte. Install builds Pi as the native package and never finds,
     links or configures it as a harness. Its models are what Pi's model registry lists, less
@@ -349,7 +366,7 @@ class ConnectorClientHarness(InstalledHarness):
     def register_connector(self, url: str, token: str) -> None: ...
 
 
-class NativeProviderHarness(InstalledHarness):
+class NativeProviderHarness(NativeHarness, InstalledHarness):
     """A harness whose models a native provider runs: a pick on one is that provider's
     `provider/model`, which Core applies as any native pick, forking a thread on another
     provider, and the thread runs on the backend declared for the provider
