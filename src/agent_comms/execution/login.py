@@ -8,6 +8,7 @@ import subprocess
 from dataclasses import dataclass
 
 from agent_comms.execution.config_options import ConfigOptions
+from agent_comms.execution.native_arguments import ModelProvider
 from agent_comms.execution.thread_launch import ThreadLaunch
 
 
@@ -35,12 +36,17 @@ class LoginInvocation:
         if provider and not re.fullmatch(r"[a-zA-Z0-9_-]+", provider):
             raise ValueError("Invalid provider identifier")
         package = configuration.package
-        env = os.environ.copy()
-        ThreadLaunch.strip(env)
-        env = {**package.node_environment(env), "AGENT_COMMS_LOGIN_PROVIDER": provider}
-        env.pop("AGENT_COMMS_PROJECT_SOCKET", None)
-        env.pop("AGENT_COMMS_PROJECT_REQUEST", None)
-        command = package.node("pi_login_control.mjs")
+        base_env = os.environ.copy()
+        ThreadLaunch.strip(base_env)
+        base_env.pop("AGENT_COMMS_PROJECT_SOCKET", None)
+        base_env.pop("AGENT_COMMS_PROJECT_REQUEST", None)
+        command, env = ModelProvider.configured(provider).login_process(
+            lambda: (
+                package.node("pi_login_control.mjs"),
+                {**package.node_environment(base_env), "AGENT_COMMS_LOGIN_PROVIDER": provider},
+            ),
+            base_env,
+        )
         return cls(command=command, env=env)
 
 
