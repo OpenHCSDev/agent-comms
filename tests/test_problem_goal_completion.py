@@ -26,8 +26,8 @@ from agent_comms.planning.order_words import StrikeReason
 from agent_comms.planning.orders import (
     AssignTodo,
     DeliverTodo,
-    InstallTodo,
     OperationDelivery,
+    RecordRunTodo,
     ReleaseTodo,
     StoredOrderStory,
     Todo,
@@ -62,10 +62,8 @@ class AssignedProblems:
             current.revision, actor, OperationDelivery(at=RecordedEventTime(30)),
             current.order.id,
         ))
-        return self.store.apply(problem, InstallTodo(
-            delivered.revision, actor,
-            "The isolated problem's requested application behavior worked.", str(self.artifact),
-        ))
+        run = RecordRunTodo(delivered.revision, actor, "The mechanical check passed.", str(self.artifact))
+        return self.store.apply(problem, run.prepare(self.comms.goals, delivered))
 
     def complete(self) -> Goal:
         return self.comms.goals.update_goal(self.owner.name, CompletedGoalAction(

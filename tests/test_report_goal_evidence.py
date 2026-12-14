@@ -11,12 +11,13 @@ from agent_comms.execution.owner_protocol import OwnerFailure, OwnerLine
 from agent_comms.execution.context_provenance import FileProvenance
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.goal_actions import SetGoalAction
-from agent_comms.planning.goals import ProblemGoalOrder
 from agent_comms.planning.progress_claims import ArtifactClaim, ProgressClaim, ReportClaim
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tools.goals import CommsGoalTool
+
+pytest_plugins = ("test_problem_goal_completion",)
 
 
 @pytest.fixture
@@ -126,16 +127,17 @@ def test_artifact_completion_streams_digest_without_decoding(comms, tmp_path, re
         }
 
 
-def test_report_is_not_implementation_order_completion(comms, tmp_path, report_goal):
+def test_report_is_not_implementation_order_completion(assigned_problems, tmp_path):
+    comms = assigned_problems.comms
+    worker = assigned_problems.owner
+    goal = assigned_problems.goal
     path = tmp_path / "report.md"
     path.write_text("Delivered analysis, not an implemented fix")
-    claim = ReportClaim(FileProvenance(path=str(path), sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
-    ProgressClaim.require_all((claim,), comms, comms.registry.require("editor"))
-    policy = ProblemGoalOrder()
+    ProgressClaim.require_all((ReportClaim(provenance(path)),), comms, worker)
     for operation in (
-        partial(policy.require_completion, report_goal, comms.goals, comms.registry.require("editor").incarnation),
-        policy.require_edit,
-        policy.require_model_block,
+        partial(goal.order.require_completion, goal, comms.goals, worker.incarnation),
+        goal.order.require_edit,
+        partial(goal.order.require_model_block, goal, comms.goals, worker.incarnation),
     ):
         with pytest.raises(GoalRefused) as denied:
             operation()

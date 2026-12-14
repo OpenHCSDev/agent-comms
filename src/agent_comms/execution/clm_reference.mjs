@@ -309,7 +309,7 @@ export class Seen {
   }
 }
 
-/** The literals an answer cites that a tool result showed and the context no longer holds.
+/** The literals an answer cites that an earlier message showed and the context no longer holds.
  * `ContextDocument.inspect`, in the stateless form its bookkeeping reduces to: a retired
  * literal is one an accepted edit stopped holding, and `inspect` only fails when the answer
  * cites it and the active text still does not hold it. So: evidence ever shown, minus what
@@ -996,19 +996,16 @@ export default function clmReference(pi) {
 
   pi.on("agent_start", () => contextEdit.started(acceptedEdits));
 
-  /** The reference's answer check, in the stateless form its bookkeeping reduces to: an answer
-   * may not cite a literal some command output showed and the context it now holds does not.
-   * `evidence` is every literal a tool result ever put in this session; `active` is the request
-   * the answer was produced from. A removed-only literal means the model compacted away what it
-   * is answering from, so the answer is refused the way a missing required edit is. */
+  /** Pi appends the reply after message_end. The branch still holds the original turns
+   * even when the current request no longer does. Read each as the mirror rendered it. */
   function refusesRemovedOnly(message, ctx) {
     if (message?.role !== "assistant" || message.stopReason !== "stop") return null;
     const answer = contentText(message.content);
     if (!answer) return null;
     const evidence = new Set();
     for (const entry of ctx.sessionManager.getBranch()) {
-      if (entry.type !== "message" || entry.message?.role !== "toolResult") continue;
-      for (const literal of literals(contentText(entry.message.content) ?? "")) evidence.add(literal);
+      if (entry.type !== "message") continue;
+      for (const literal of literals(renderedText(entry.message))) evidence.add(literal);
     }
     if (evidence.size === 0) return null;
     const active = Seen.of([ctx.getSystemPrompt?.() ?? "", ...messageTexts(sent.messages)]);

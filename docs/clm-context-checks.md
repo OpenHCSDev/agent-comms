@@ -1,7 +1,8 @@
 # The context check the CLM reference actually runs, and the port into `clm_reference.mjs`
 
-Status: plan, semantics proved against `personal-model` at `58496d0` by running its own
-modules. Implementation goes onto `work/inference-clm-acceptance` (PR #5053).
+The original probes below used `personal-model` at `58496d0`. Its evidence rule changed
+in `56b2a72d`: every message now contributes its editable text. The Pi port follows that
+rule for removed literals. The original probe counts describe the earlier revision.
 
 ## 1. What is being ported
 
@@ -16,23 +17,18 @@ Run with `.venv/bin/python` against the repo modules, not by reading:
 `Support.literals`, `Seen.of`, `Seen.holds`, `TurnEvidence.from_text`, `ContextDocument.append`,
 `reconcile`, `validate`, `inspect`. Probe scripts and outputs are in this file's commits.
 
-### 2.1 Evidence is what a tool result showed
+### 2.1 Every message contributes evidence
 
-`ContextTurn.evidence` is built in `ContextDocument.append` from
-`message.evidence_texts()`. Only `ToolMessage.evidence_texts()` returns content
-(`eval/chat.py:140`); `UserMessage` and `AssistantMessage` return `()`. So:
-
-> `turn.evidence.literals` = `Supported.literals(tool message content)`, and nothing else.
-
-Proved: appending a `UserMessage` carrying `port 49152 and host E4821` yields
-`literals: []`; appending the same text as a `ToolMessage` yields
-`['49152', 'E4821', 'services/billing/settings.conf']`.
+`ContextDocument.append` builds `ContextTurn.evidence` from `message.evidence_texts()`.
+`ChatMessage` supplies `editable_text()` for every role. On `0537a30b`, dropping three
+turns containing `U49152` (user), `A4821` (assistant) and `T9001` (tool) retired all three
+literals. `inspect` reported each one when the answer cited them.
 
 `evidence` is bound to the **turn object**, not to its text: `parse()` rebuilds a turn with
 `original.rewritten(message)`, which keeps `self.evidence`. A turn whose body was rewritten
 still carries the literals its original body showed.
 
-### 2.2 `validate` refuses an edit that loses a fact or grounds a note in nothing
+### 2.2 Historical `validate` checks at `58496d0`
 
 Probes:
 
@@ -45,14 +41,13 @@ Probes:
 | working notes cite a literal only the new text introduces (`559`) | `RejectedContextEdit` — same |
 | working-notes region removed | `RejectedContextEdit` — `the editable working-note region must remain exactly once` |
 
-So a **fact can never be retired by an accepted edit**; the facts rule rejects the edit first.
-`retired_literals` therefore only ever holds non-fact literals.
+At that revision, the facts rule rejected the edit before it could retire a fact.
 
-### 2.3 `reconcile` retires literals
+### 2.3 Accepted edits retire literals (`_commit_turns`, formerly `reconcile`)
 
 ```python
 before_literals = frozenset().union(*(turn.evidence.literals for turn in self.turns))
-after_text = Seen.of(turn.message.content for turn in parsed)
+after_text = Seen.of(turn.message.editable_text() for turn in parsed)
 self.retired_literals |= frozenset(literal for literal in before_literals
                                    if not after_text.holds(literal))
 ```
@@ -60,10 +55,10 @@ self.retired_literals |= frozenset(literal for literal in before_literals
 Accumulates monotonically across accepted edits. Whitespace reflow does **not** retire a
 literal (`Seen.holds` collapses spacing).
 
-### 2.4 `inspect` is the only answer check
+### 2.4 The removed-literal check in `inspect`
 
 ```python
-active = Seen.of([*protected_content, *(turn.message.content for turn in self.turns)])
+active = Seen.of([*protected_content, *(turn.message.editable_text() for turn in self.held())])
 failures = tuple(f"final answer cites removed-only literal: {literal}"
                  for literal in Supported.literals(final.content)
                  if literal in self.retired_literals and not active.holds(literal))
@@ -81,10 +76,10 @@ Probed behaviour:
 `retired_literals` is monotone and `inspect` also requires the literal to be absent from the
 active context, so the bookkeeping collapses to:
 
-> **An answer may not cite a literal that some tool result once showed and that the current
+> **An answer may not cite a literal that an earlier message showed and that the current
 > context does not hold.**
 
-Proved equivalent: 1,125 answer probes over 25 random edit sequences, comparing
+At `58496d0` (tool results only): 1,125 answer probes over 25 random edit sequences, comparing
 `inspect`'s observations against
 `{l ∈ Supported.literals(answer) : l ∈ literals of every tool message ever appended ∧ ¬active.holds(l)}`
 — 0 mismatches. A counter-example run shows why "current turns' evidence" is *not* enough:
@@ -94,7 +89,7 @@ an answer citing `E4821`, because `retired_literals` kept it.
 The stateless form is what the Pi plugin needs: no `retired` set to persist, no
 session-restart reconstruction, and it cannot drift from the reference.
 
-### 2.6 `Supported` is a different check and is not part of `inspect`
+### 2.6 Grounding at `58496d0`
 
 `Supported.passes` additionally requires every answer literal to have been shown (prompt or
 tool result) and every declared fact to appear in a tool result. `inspect` does not. The
@@ -130,13 +125,9 @@ The mirror's roles cannot be used: after the first accepted edit `LiveView.build
 `renderEditable` labels it `user`. Proved by rendering twice in node: `role=tool` on the
 first render, `role=user` on the second.
 
-So evidence reads the session branch, which is what Pi keeps:
-
-> `evidence` = `Supported.literals(contentText(entry.message.content))` over every branch
-> entry with `entry.type === "message" && entry.message.role === "toolResult"`.
-
-That is also what the model actually saw: a stored observation enters the branch as the
-stored notice, not the whole output.
+Use `renderedText` on each original message in `ctx.sessionManager.getBranch()`.
+This includes assistant commands and the notice for a stored observation, not the unshown
+file. Pi appends the answer after `message_end`, so the answer cannot be its own evidence.
 
 ### 3.4 Active context and the answer
 
@@ -151,7 +142,7 @@ and `contentText` takes the answer text without thinking, matching `final.conten
 `message_end` on a final assistant message (`stopReason === "stop"`, no tool call parts):
 
 ```js
-const failures = citedRemovedOnly(answer, active, evidence);
+const failures = citedEvidenceMissing(answer, active, evidence);
 if (failures.length) return { message: { ...event.message, stopReason: "error",
   errorMessage: "Context answer cites removed-only literal(s): …; restore the text …" } };
 ```
@@ -176,10 +167,10 @@ every policy: `optional` means no *edit* is required, not that the proof is skip
   context already held, written again, is a copy and not a summary. Kept as an explicit,
   named check with that evidence, not presented as a reference check.
 
-## 6. Limitations found (they should change)
+## 6. Limitations observed in the original comparison (`58496d0`)
 
 1. **The mirror loses the `tool` role after the first accepted edit** (§3.3). Any check keyed
-   on mirror roles silently stops matching after one edit. Fixed here by reading the branch;
+   on mirror roles silently stops matching after one edit. Evidence reads the branch;
    the mirror itself is still ambiguous for anyone else reading it.
 2. **`inspect` is not a grounding check.** An answer citing a value nothing ever showed
    passes. Grounding lives in `Supported`, which the live CLM path has no equivalent of.
@@ -201,7 +192,7 @@ every policy: `optional` means no *edit* is required, not that the proof is skip
 ## 7. Verification
 
 - Node probes on the real hooks (reuse the `tests/clm-reference.test.mjs` harness): an edit
-  that drops a tool literal, then a final answer citing it, must be refused; the same answer
+  that drops a user, assistant or tool literal, then a final answer citing it, must be refused; the same answer
   after the literal is restored must pass; an answer citing a never-shown literal must pass.
 - `node --test tests/clm-reference.test.mjs` and `pytest tests/test_native_pi.py`.
 - One live `CLM-tristan` probe after install, with `CLM-tristan` told first (it occupies the

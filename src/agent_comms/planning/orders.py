@@ -5934,7 +5934,7 @@ class Todo(TodoStoreRows, TypedTable, GoalAssignment):
                      for item in self.order.items_with(Pending, self))
 
     def progress_line(self) -> str:
-        return " · ".join((f"{self.id}: {self.order.line}",
+        return " · ".join((f"{self.id}: {self.state.display_label()}", f"Order: {self.order.line}",
                            *(verdict.line for verdict in OrderVerdict.latest(self))))
 
     @property
