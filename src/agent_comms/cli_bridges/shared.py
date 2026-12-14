@@ -84,6 +84,7 @@ from agent_comms.cli_bridges.session_watch import (
     WatchClaim,
     WatchRecord,
 )
+from agent_comms.cli_bridges.watch_lines import MonitorLines
 from agent_comms.cli_bridges.wire_models import WireModel, WireReference
 from agent_comms.cli_verbs.declared_verb import DeclaredOptions
 from agent_comms.cli_verbs.send_request import SendRequest
@@ -1284,8 +1285,7 @@ class DeliveredMonitorFrame(MonitorFrame, declared_name=None):
 
 class MonitorProtocolFrame(MonitorFrame, declared_name=None):
     """A line the monitor writes itself; the transcript scan knows it by its protocol prefix."""
-    protocol: Literal['agent-comms-monitor'] = 'agent-comms-monitor'
-    wire_prefix: ClassVar[str] = '{"protocol":' + json.dumps(protocol) + ','
+    protocol: Literal['agent-comms-monitor'] = MonitorLines.PROTOCOL
 
     def emit(self) -> None:
         sys.stdout.write(self.model_dump_json() + '\n')
@@ -1598,7 +1598,7 @@ class TranscriptConfirmsDelivery(PublishesToBus, HarnessDeliveryRecords):
         return tuple(references)
 
 
-class MonitorIncomingFrame(IncomingFrame):
+class MonitorIncomingFrame(MonitorLines, IncomingFrame):
     @property
     @abstractmethod
     def parts(self) -> tuple[str, ...]: ...

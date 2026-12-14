@@ -353,8 +353,8 @@ class WatchEnd(ABC):
 
 
 @dataclass(frozen=True)
-class WatchDropped(WatchEnd):
-    """An install, a network drop or a newer watch: the session is still wanted on the bus."""
+class WatchFailure(WatchEnd):
+    """A watch failure tells the session why it ended. Only a reset spends a reconnect."""
 
     reason: str
     exit_code = 1
@@ -362,6 +362,10 @@ class WatchDropped(WatchEnd):
     def line(self) -> str:
         return (f"{ClaudeMonitorFrame.WATCH_DROPPED_PREFIX}{self.reason}. You are off the bus: call comms_watch and start "
                 "this again.")
+
+
+class WatchDropped(WatchFailure):
+    """An open socket lost its connection."""
 
     async def settled(self, watch: InboxSocket) -> WatchEnd:
         """A socket that opened and then dropped re-dials with the reconnect URL it was given."""
@@ -403,13 +407,13 @@ class BackToModel(WatchEnd):
 
 
 @dataclass(frozen=True)
-class WatchReplaced(BackToModel, WatchDropped):
+class WatchReplaced(BackToModel, WatchFailure):
     """A newer watch of this thread took the socket's place. Reconnecting would take it back
     and the two would replace each other for ever, so this one goes back to the model."""
 
 
 @dataclass(frozen=True)
-class WatchRefused(BackToModel, WatchDropped):
+class WatchRefused(BackToModel, WatchFailure):
     """The connector refused the URL: spent, superseded, or forgotten by a restart. Only the
     model can get another."""
 
@@ -613,7 +617,7 @@ class SocketFailure:
         return f"failed: {type(self.error).__name__}: {FollowedTranscript.hidden(str(self.error))}"
 
     @property
-    def dialled(self) -> type[WatchDropped]:
+    def dialled(self) -> type[WatchFailure]:
         """What a failure before the socket opened means, decided once from the handshake: the
         connector refused the URL itself (403: spent, superseded or forgotten); nothing was
         listening behind the proxy (502 to 504, as while it restarts); or the path failed some
@@ -631,14 +635,14 @@ class SocketStage(ABC):
     """Where a socket's life was when a network failure struck it."""
 
     @abstractmethod
-    def ended(self, failure: SocketFailure) -> WatchDropped: ...
+    def ended(self, failure: SocketFailure) -> WatchFailure: ...
 
 
 class Dialing(SocketStage):
     """Before the socket opened: a refusal of the URL is final; anything else struck the path
     before the connector saw the ticket, so the same URL may still open."""
 
-    def ended(self, failure: SocketFailure) -> WatchDropped:
+    def ended(self, failure: SocketFailure) -> WatchFailure:
         return failure.dialled(failure.reason)
 
 
