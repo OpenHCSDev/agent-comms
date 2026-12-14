@@ -10,13 +10,12 @@ from agent_comms.cli_bridges.cli_protocol import WatchLine
 from agent_comms.cli_bridges.wire_models import WireModel
 from agent_comms.cli_bridges.codex import CodexBridge, CodexOptions
 from agent_comms.cli_bridges.codex_protocol import BusClientId, BusInput, ItemsPage
-from agent_comms.cli_bridges.delivery_outcome import AcceptedOutcome
+from agent_comms.cli_bridges.delivery_outcome import AcceptedOutcome, UnconfirmedOutcome
 from agent_comms.cli_bridges.runtime_updates import EarlierItems, ThreadOutput
 from agent_comms.cli_bridges.shared import Binding, StoredBinding, Watch
 from agent_comms.comms import wire
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.execution.transcript_sources import EarlierThan, Through
-from agent_comms.messaging.messages import InfoKind, Message
 from agent_comms.nominal.field_codec import MessageId
 from agent_comms.projects.checkouts import Checkout
 
@@ -210,7 +209,10 @@ async def test_draining_server_gets_the_same_turn_after_reconnecting(tmp_path):
         with Binding.open(tmp_path / 'bridge') as db:
             options = CodexOptions(Watch(), StoredBinding(), tmp_path / 'bridge', tmp_path, str(socket_path))
             bridge = CodexBridge(options, binding.address(), db)
-            message = Message(sender='sender', target='cli', body='keep going', type=InfoKind)
+            await options.operation.prepare(bridge)
+            comms.registry.declare(NativeThread('sender', frozenset(), Checkout(tmp_path)))
+            message = comms.messaging.send('sender', 'cli', 'keep going').message
+            assert await bridge.coordinator_write(bridge.attempt(message, UnconfirmedOutcome).begin)
             assert await bridge.deliver(message) is AcceptedOutcome
         assert len(turns) == 2 and turns[0] == turns[1]
         assert turns[0]['clientUserMessageId'] == f'comms:{message.message_id}'

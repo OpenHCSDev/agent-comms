@@ -31,6 +31,7 @@ from agent_comms.cli_bridges.runtime_updates import (
     SessionFacts,
 )
 from agent_comms.execution.import_history_source import ImportHistorySource
+from agent_comms.execution.turn_item import NativeTurnId
 from agent_comms.execution.imported_conversation import ImportedConversation
 from agent_comms.execution.imported_messages import ImportLimits
 from agent_comms.execution.importing import ImportSnapshot
@@ -176,6 +177,9 @@ class OnlineHistory(History):
     @abstractmethod
     def connected(cls, thread: str, address: HarnessAddress, directory: Path) -> Self:
         """`directory` is the session's."""
+
+    async def interrupt(self, turn_id: NativeTurnId) -> None:
+        raise ValueError("The connected CLI doesn't expose a turn-specific Stop command.")
 
     @classmethod
     def running(cls, harness: type[Harness], thread: str, address: HarnessAddress, directory: Path) -> OnlineHistory:

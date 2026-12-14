@@ -10,6 +10,7 @@ import time
 from abc import ABC, abstractmethod
 from asyncio import Future
 from collections import deque
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated, ClassVar, Generic, Literal, TypeVar, cast
 
@@ -159,6 +160,19 @@ class RateLimitsResponse(WireModel):
     rate_limits: RateLimits = Field(alias='rateLimits')
 
 
+class InterruptTurn(RequestParams):
+    method = 'turn/interrupt'
+    threadId: str
+    turnId: str
+
+
+class LatestTurn(RequestParams):
+    method = 'thread/turns/list'
+    threadId: str
+    limit: int = 1
+    sortDirection: Literal['desc'] = 'desc'
+
+
 class TurnInput(RequestParams):
     method = 'turn/start'
     threadId: str
@@ -266,6 +280,9 @@ class ThreadStatus(TaggedWire, affix=""):
     def update(self) -> RuntimeUpdate:
         return TurnEnded()
 
+    async def attached(self, active: Callable[[], Awaitable[RuntimeUpdate]]) -> RuntimeUpdate:
+        return self.update()
+
 
 class NotLoadedStatus(ThreadStatus, declared_name='notLoaded'):
     pass
@@ -283,6 +300,9 @@ class ActiveStatus(ThreadStatus, declared_name='active'):
 
     def update(self) -> RuntimeUpdate:
         return TurnStarted()
+
+    async def attached(self, active: Callable[[], Awaitable[RuntimeUpdate]]) -> RuntimeUpdate:
+        return await active()
 
 
 class ResumedThreadState(WireModel):
@@ -1080,6 +1100,23 @@ class TurnError(WireModel):
     message: str
 
 
+class ListedTurn(TurnHeader):
+    status: Literal['inProgress', 'completed', 'interrupted', 'failed']
+
+    def update(self, stream: ItemStream) -> RuntimeUpdate:
+        if self.status == 'inProgress':
+            return stream.turn_started(self.turn_id)
+        return TurnEnded()
+
+
+class LatestTurnPage(WireModel):
+    data: list[ListedTurn] = Field(max_length=1)
+
+    def update(self, stream: ItemStream) -> RuntimeUpdate:
+        # A turn can finish between thread/resume and the bounded snapshot.
+        return next((turn.update(stream) for turn in self.data), TurnEnded())
+
+
 class CompletedTurnHeader(TurnHeader):
     error: TurnError | None = None
 
@@ -1093,7 +1130,7 @@ class TurnBegan(TranscriptNotification, declared_name='turn/started'):
     turn: TurnHeader
 
     def apply(self, stream: ItemStream) -> RuntimeUpdate:
-        return TurnStarted()
+        return stream.turn_started(self.turn.turn_id)
 
 
 class TurnFinished(TranscriptNotification, declared_name='turn/completed'):
@@ -1158,6 +1195,13 @@ class ItemStream:
     def __init__(self, thread: str, questions: HarnessQuestions[CodexReply] = IgnoredQuestions()):
         self.thread = thread
         self.questions = questions
+
+    async def attached(self, status: ThreadStatus) -> RuntimeUpdate:
+        return status.update()
+
+    def turn_started(self, turn_id: NativeTurnId) -> TurnStarted:
+        """Decoding history alone grants no control of the live session."""
+        return TurnStarted()
 
     def requested(self, request: RpcServerRequest) -> None:
         """Codex asks this thread's person only through the requests it declares; any other

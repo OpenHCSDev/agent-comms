@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from metaclass_registry.declared_family import DeclaredFamily
 
+from agent_comms.execution.cli_turn import CliTurn, InterruptibleCliTurn, NoCliTurn
 from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 from agent_comms.execution.runtime_info_projection import RuntimeInfoProjection
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource
@@ -42,6 +43,7 @@ class RuntimeInfo(DeclaredFamily, affix="RuntimeInfo"):
     context_size: PiCount
     cli_session: str
     cli_directory: str
+    cli_turn: CliTurn
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +56,7 @@ class UnobservedRuntimeInfo(RuntimeInfo):
     model = UndeclaredModel()
     context_used = context_size = UnreportedCount()
     cli_session = cli_directory = ""
+    cli_turn = NoCliTurn()
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +69,9 @@ class AgentRuntimeInfo(RuntimeInfo):
     context_size: PiCount = field(default_factory=UnreportedCount)
     cli_session: Annotated[str, WireOmitDefault()] = ""
     cli_directory: Annotated[str, WireOmitDefault()] = ""
+    cli_turn: Annotated[InterruptibleCliTurn | NoCliTurn, WireOmitDefault()] = field(
+        default=NoCliTurn(), kw_only=True,
+    )
     timestamp: Annotated[
         float, WireName("ts"), WireRequired()
     ] = field(kw_only=True)
