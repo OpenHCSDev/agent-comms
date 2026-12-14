@@ -330,7 +330,7 @@ class GoalOrder(DeclaredFamily, affix="GoalOrder"):
     def progress(self, goal: Goal, todos: Sequence[GoalAssignment]) -> str:
         return goal.progress
 
-    def require_model_block(self) -> None:
+    def require_model_block(self, goal: Goal, goals: GoalWorkSource, owner: ThreadIncarnation) -> None:
         pass
 
     @abstractmethod
@@ -396,14 +396,19 @@ class ProblemGoalOrder(GoalOrder):
     def require_edit(self) -> None:
         raise GoalRefused("A problem Goal's text is derived from its assigned problems.")
 
-    def progress(self, goal: Goal, todos: Sequence[GoalAssignment]) -> str:
-        """The owner's current report, followed by each problem's recorded order state."""
-        order_progress = "\n".join(todo.progress_line() for todo in todos)
-        return "\n\n".join(part for part in (goal.progress, order_progress) if part)
+    @staticmethod
+    def assignment_progress(todos: Sequence[GoalAssignment]) -> str:
+        return "\n".join(todo.progress_line() for todo in todos)
 
-    def require_model_block(self) -> None:
-        raise GoalRefused("A problem goal is not blocked by text: ask the teammate to block the "
-                          "problem's Todo, or standby with wait_for naming the decider.")
+    def progress(self, goal: Goal, todos: Sequence[GoalAssignment]) -> str:
+        return "\n\n".join(part for part in (goal.progress, self.assignment_progress(todos)) if part)
+
+    def require_model_block(self, goal: Goal, goals: GoalWorkSource, owner: ThreadIncarnation) -> None:
+        status = self.assignment_progress(self.todos(goals, owner, goal.id))
+        raise GoalRefused(
+            "A goal report cannot change a Todo's state. Use active to report what's missing.\n"
+            + (status or "No pending Todos for this goal.")
+        )
 
 
 @dataclass(frozen=True)

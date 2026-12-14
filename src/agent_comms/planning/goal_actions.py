@@ -416,7 +416,7 @@ class BlockedGoalAction(GoalReportAction, ModelInvocable, OwnerInvocable, Runtim
 
     def next_state(self, goal: Goal, ctx: GoalActionContext) -> GoalState:
         if ctx.model_report:
-            goal.order.require_model_block()
+            goal.order.require_model_block(goal, ctx.goals, ctx.thread.incarnation)
         return BlockedGoal(
             required_block_reason(
                 self.block_reason if self.block_reason is not None else self.progress

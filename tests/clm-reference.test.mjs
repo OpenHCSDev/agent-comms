@@ -441,8 +441,7 @@ test("a final answer citing a literal the compaction dropped is refused, and pas
   const raw = [user("Find the port"),
     assistant([{ type: "toolCall", id: "c0", name: "bash", arguments: { command: "cat settings.conf" } }]),
     toolResult(output)];
-  // Pi persists every message; the check reads what a tool result ever showed.
-  h.branch.push({ type: "message", message: raw[2] });
+  h.branch.push(...raw.map((message) => ({ type: "message", message })));
   await h.hooks.context({ messages: raw }, h.ctx);
   await h.hooks.turn_start({}, h.ctx);
   await h.hooks.tool_call({ toolName: "bash", toolCallId: "c1", input: { command: `sed -i x ${file}` } }, h.ctx);
