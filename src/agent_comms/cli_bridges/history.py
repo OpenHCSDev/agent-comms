@@ -178,13 +178,25 @@ class OnlineHistory(History):
     def connected(cls, thread: str, address: HarnessAddress, directory: Path) -> Self:
         """`directory` is the session's."""
 
-    async def interrupt(self, turn_id: NativeTurnId) -> None:
-        raise ValueError("The connected CLI doesn't expose a turn-specific Stop command.")
-
     @classmethod
-    def running(cls, harness: type[Harness], thread: str, address: HarnessAddress, directory: Path) -> OnlineHistory:
+    def running(cls, harness: type[Harness], thread: str, address: HarnessAddress, directory: Path) -> Self:
         reader, = cls.readers(harness)
         return reader.connected(thread, address, directory)
+
+
+class TurnControl(OnlineHistory, declared_name=None):
+    """The server checks the turn ID when it interrupts, even if a new turn has started."""
+
+    @classmethod
+    def for_stop(cls, harness: type[Harness]) -> type[Self]:
+        readers = cls.readers(harness)
+        if not readers:
+            raise ValueError(f"Use Stop in {harness.display_label()}. Its bridge cannot stop a specific turn.")
+        controller, = readers
+        return controller
+
+    @abstractmethod
+    async def interrupt(self, turn_id: NativeTurnId) -> None: ...
 
 
 class JsonLines[Record: HistoryRecord](ABC):

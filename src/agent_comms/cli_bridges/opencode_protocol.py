@@ -132,9 +132,6 @@ class BusyStatus(SessionStatus, declared_name='busy'):
     def publication(self) -> RuntimeUpdate:
         return TurnStarted()
 
-    def receive(self, stream: OpenCodeStream) -> tuple[RuntimeUpdate, ...]:
-        return (stream.turn_started(),)
-
 
 class RetryStatus(SessionStatus, declared_name='retry'):
     attempt: int
@@ -143,9 +140,6 @@ class RetryStatus(SessionStatus, declared_name='retry'):
 
     def publication(self) -> RuntimeUpdate:
         return TurnStarted(f'Retry {self.attempt}: {self.message}')
-
-    def receive(self, stream: OpenCodeStream) -> tuple[RuntimeUpdate, ...]:
-        return (stream.turn_started(f'Retry {self.attempt}: {self.message}'),)
 
 
 SESSION_STATUSES = WireModel.adapter(dict[str, Declared[SessionStatus]])
@@ -404,10 +398,6 @@ class OpenCodeStream:
         self.connection = connection
         self.questions = questions
         self.messages: dict[str, MessageInfo] = {}
-
-    def turn_started(self, detail: str = '') -> TurnStarted:
-        """Decoding history alone grants no control of the live session."""
-        return TurnStarted(detail)
 
     def snapshot(self, saved: SavedMessage) -> tuple[RuntimeUpdate, ...]:
         self.know((saved,))
