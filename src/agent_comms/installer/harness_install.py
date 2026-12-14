@@ -203,7 +203,6 @@ class Harness(DeclaredFamily, ModelListingMechanism, affix="Harness"):
         }
 
 
-@dataclass(frozen=True)
 class NativeHarness:
     """Native backends run inside Core and are always valid model-picker targets."""
 
