@@ -7,7 +7,6 @@ birth identity and input generation; the registry resolves its name before compa
 from __future__ import annotations
 
 import os
-from abc import ABC
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, ExitStack, asynccontextmanager
 from dataclasses import dataclass, replace
@@ -33,7 +32,7 @@ from agent_comms.execution.image_input import ImageInput
 from agent_comms.execution.input_key import AcpInputKey, InputKey
 from agent_comms.execution.input_origin import InputOrigin, UnattributedInputOrigin, WireInputOrigin
 from agent_comms.execution.ordinary_turn_rules import MissingAcceptedInputCheck
-from agent_comms.execution.reservation_rules import ReservationRule, RuleCheck
+from agent_comms.execution.reservation_rules import ClaimedThreadCheck, ReservationRule, RuleCheck
 from agent_comms.execution.turn_context import TurnContext, UserRequestSegment
 from agent_comms.execution.turn_goal_permission import AcceptedGoalPermission, TurnGoalPermission
 from agent_comms.execution.turn_inbox import InputContent, InputRequest, TurnInbox
@@ -59,10 +58,8 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, kw_only=True)
-class AcceptedInputCheck(RuleCheck):
+class AcceptedInputCheck(ClaimedThreadCheck, RuleCheck):
     acknowledgement: QueuedInput
-    current: Thread
-    claim_generation: int
     input_id: InputId
     keys: tuple[InputKey, ...]
     source_live: bool

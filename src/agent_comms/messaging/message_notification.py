@@ -385,8 +385,8 @@ class MessageNotification(AssignmentNotice[DeliveryProgress]):
                 state = evidence[source.message.reference].consumed_progress(
                     recipient.recipient_lookup, notification.state
                 )
-                notification = replace(notification, state=state,
-                                       changed=notification.changed or state.is_consumed())
+                consumed = state.is_consumed()
+                notification = replace(notification, state=state)
                 notification = evidence[source.message.reference].answered(
                     recipient.recipient_lookup, notification
                 )
@@ -397,7 +397,7 @@ class MessageNotification(AssignmentNotice[DeliveryProgress]):
                 projected = replace(
                     notification,
                     displayed_to=viewer.visible_reads(displayed_to, document.bus_identity),
-                    changed=notification.changed or bool(displayed_to),
+                    changed=notification.changed or consumed or bool(displayed_to),
                 )
                 if observation.shows_notification(projected, displayed=bool(displayed_to)):
                     result[key].append(projected)

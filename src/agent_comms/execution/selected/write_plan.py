@@ -56,13 +56,22 @@ from agent_comms.storage.private_path import (
 )
 from agent_comms.storage.store_files import AtomicFile
 
+
+@dataclass(frozen=True)
+class ExistingFileWriteContent:
+    """An existing-file write carrying its target resource claim and byte contents."""
+
+    __slots__ = ()
+
+    resource: ExistingFileClaim
+    contents: bytes
+
+
 _MAX_BYTES = 1024 * 1024
 
 
 @dataclass(frozen=True)
-class PlannedWrite:
-    resource: ExistingFileClaim
-    contents: bytes
+class PlannedWrite(ExistingFileWriteContent):
     operation_id: ClaimId
 
 

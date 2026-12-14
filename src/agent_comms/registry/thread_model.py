@@ -39,9 +39,6 @@ class ModelSelection(TextChoice):
 
     __slots__ = ()
 
-    def thinking_level_models(self) -> tuple[ModelSelection, ...]:
-        return (self,)
-
     def __copy__(self) -> Self:
         return self
 
@@ -68,16 +65,22 @@ class ModelSelection(TextChoice):
         )
 
 
-class NoThinkingLevels:
-    """A model selection that discovers no Pi thinking levels."""
+class TypeIdentitySingleton:
+    """Stateless value object whose equality, hash, and repr are determined by its concrete type."""
 
     __slots__ = ()
 
-    def thinking_level_models(self) -> tuple[ModelSelection, ...]:
-        return ()
+    def __eq__(self, other: object) -> bool:
+        return type(self) is type(other)
+
+    def __hash__(self) -> int:
+        return hash(type(self))
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}()"
 
 
-class CliInboxSelection(NoThinkingLevels, StrWireStructure, ExternalWireValue, ModelSelection):
+class CliInboxSelection(TypeIdentitySingleton, StrWireStructure, ExternalWireValue, ModelSelection):
     """Selects external CLI-inbox execution instead of a native Pi provider/model."""
 
     __slots__ = ()
@@ -110,15 +113,6 @@ class CliInboxSelection(NoThinkingLevels, StrWireStructure, ExternalWireValue, M
             return cls()
         raise ValueError(f"Expected {cls.wire_value!r}")
 
-
-    def __eq__(self, other: object) -> bool:
-        return type(self) is type(other)
-
-    def __hash__(self) -> int:
-        return hash(type(self))
-
-    def __repr__(self) -> str:
-        return f"{type(self).__name__}()"
 
     def __str__(self) -> str:
         return self.wire_value
@@ -168,7 +162,7 @@ class NamedModel(RequiredTextChoice, StrWireStructure, ExternalWireValue, TextWi
         return cls(FieldCodec.decode(str, data))
 
 
-class HarnessSelection(NoThinkingLevels, NamedModel):
+class HarnessSelection(NamedModel):
     """A model a CLI harness runs, spelled `harness:model`. The selection names its harness, so
     a thread on it records which harness drives it, and picking it starts that harness."""
 
@@ -207,17 +201,8 @@ class HarnessSelection(NoThinkingLevels, NamedModel):
         return self.harness.declared_name
 
 
-class UnselectedModel(AbsentText, ModelSelection):
+class UnselectedModel(TypeIdentitySingleton, AbsentText, ModelSelection):
     __slots__ = ()
-
-    def __eq__(self, other: object) -> bool:
-        return type(self) is type(other)
-
-    def __hash__(self) -> int:
-        return hash(type(self))
-
-    def __repr__(self) -> str:
-        return f"{type(self).__name__}()"
 
     def __str__(self) -> str:
         return ""
@@ -225,6 +210,9 @@ class UnselectedModel(AbsentText, ModelSelection):
 
 class ThreadModel(SubclassUnion, ModelSelection, affix="Model"):
     """A thread's declared model; an undeclared one is observed from its runtime."""
+
+    def thinking_level_models(self) -> tuple[ModelSelection, ...]:
+        return (self,)
 
     @staticmethod
     @boundary_decoder
@@ -332,6 +320,9 @@ class DeclaredModel(NativeModelText, ThreadModel):
 
 class CliInboxExecution(ThreadModel, declared_name=None):
     """CLI inbox execution shared by plain inbox and named harness models."""
+
+    def thinking_level_models(self) -> tuple[ModelSelection, ...]:
+        return ()
 
     __slots__ = ()
 
@@ -442,7 +433,7 @@ class _ThreadModelChoiceSequence(Sequence[object]):
         return len(self._items)
 
 
-class ThreadModelChoices(AnnotationChoices):
+class ThreadModelChoices(TypeIdentitySingleton, AnnotationChoices):
     """Provider-driven choice set for ``ThreadModel`` fields in ``ConfigWindow`` and forms."""
 
     _sources: ClassVar[list[Callable[[], Sequence[tuple[str, ThreadModel]]]]] = []
@@ -482,15 +473,6 @@ class ThreadModelChoices(AnnotationChoices):
             if model == choice:
                 return display_label
         return choice.picker_label()
-
-    def __eq__(self, other: object) -> bool:
-        return type(self) is type(other)
-
-    def __hash__(self) -> int:
-        return hash(type(self))
-
-    def __repr__(self) -> str:
-        return f"{type(self).__name__}()"
 
 
 ThreadModelField = Annotated[ThreadModel, ThreadModelChoices()]

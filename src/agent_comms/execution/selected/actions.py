@@ -18,7 +18,7 @@ from agent_comms.execution.selected.claim import (
     publish_selected_resource_claim,
     write_selected_claimed_file,
 )
-from agent_comms.execution.selected.write_plan import PlannedWrite
+from agent_comms.execution.selected.write_plan import ExistingFileWriteContent, PlannedWrite
 from agent_comms.execution.turn_context import InstructionFile
 from agent_comms.messaging.envelope_claim_transitions import ExistingFileClaim
 from agent_comms.nominal.field_codec import ClaimId
@@ -139,11 +139,8 @@ class CodingSelectedAction(SelectedAction):
 
 
 @dataclass(frozen=True, slots=True)
-class SelectedExistingFileWrite(NoSelectedTools):
+class SelectedExistingFileWrite(ExistingFileWriteContent, NoSelectedTools):
     """Trusted foreground replacement; no model tool or input authority."""
-
-    resource: ExistingFileClaim
-    contents: bytes
 
     def __post_init__(self) -> None:
         if len(self.contents) > 1024 * 1024:

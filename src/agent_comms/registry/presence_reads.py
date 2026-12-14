@@ -1,6 +1,7 @@
 """Original participant/process facts borrowed by the presence family."""
 from __future__ import annotations
 from abc import ABC, abstractmethod
+from typing import Protocol
 
 from agent_comms.execution.process_identity import ProcessIdentity, ProcessState
 from agent_comms.registry.thread_identity import OwnerIdentity, ThreadIncarnation, ThreadRole
@@ -29,12 +30,13 @@ class PresenceThread(ProcessOwner, ABC):
     def require_process(self) -> ProcessIdentity: ...
 
 
-class PresenceEntry(ABC):
-    __slots__ = ()
-    thread: PresenceThread
-    owner_generation: int
+class PresenceEntry(Protocol):
+    @property
+    def thread(self) -> PresenceThread: ...
 
-    @abstractmethod
+    @property
+    def owner_generation(self) -> int: ...
+
     def matches_name(self, name: str) -> bool: ...
 
 

@@ -41,6 +41,7 @@ from agent_comms.execution.ordinary_turn_rules import (
     UnconsumedDependencyRule,
 )
 from agent_comms.execution.reservation_rules import (
+    ClaimedThreadCheck,
     ReservationRule,
     ReservationViolationError,
     RuleCheck,
@@ -67,12 +68,10 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, kw_only=True)
-class OrdinaryOwnerCheck(RuleCheck):
+class OrdinaryOwnerCheck(ClaimedThreadCheck, RuleCheck):
     expected: Thread
-    current: Thread
     registry: RegistrySnapshot
     canonical: str
-    claim_generation: int
     turn: TurnId
 
     def worktree_matches(self) -> bool:
