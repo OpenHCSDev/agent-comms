@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from functools import reduce
+import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Self
 
@@ -280,6 +281,16 @@ class ModelProvider(DeclaredFamily, CompactionCap, affix="Provider"):
         """``model`` of this provider, as a native pick spells it."""
         return SelectedModel(cls.declared_name, model).qualified
 
+    @classmethod
+    def login_process(
+        cls,
+        pi_login: Callable[[], tuple[tuple[str, ...], dict[str, str]]],
+        base_env: dict[str, str],
+    ) -> tuple[tuple[str, ...], dict[str, str]]:
+        """Command and environment that authenticate this provider in a terminal PTY."""
+        del base_env
+        return pi_login()
+
 
 class NoSelectedModel(ModelProvider, declared_name=None):
     """A thread with no native model selected."""
@@ -311,6 +322,15 @@ class AntigravityProvider(ModelProvider, declared_name="antigravity"):
     @classmethod
     def thinking_levels(cls) -> tuple[str, ...]:
         return cls.LEVELS
+
+    @classmethod
+    def login_process(
+        cls,
+        pi_login: Callable[[], tuple[tuple[str, ...], dict[str, str]]],
+        base_env: dict[str, str],
+    ) -> tuple[tuple[str, ...], dict[str, str]]:
+        del pi_login
+        return ((shutil.which("agy") or "agy", "acp", "--login"), base_env)
 
 
 class ClmLocalProvider(ModelProvider, declared_name="clm-local"):
