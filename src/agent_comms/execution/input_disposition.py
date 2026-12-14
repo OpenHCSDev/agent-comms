@@ -204,7 +204,7 @@ class InputDocument(OriginalInputs, InputLookup[InputAttempt]):
                     historical.append(
                         HistoricalInput.notice(row, row.notice_dismissed))
             else:
-                current.append(UnresolvedInput.of(row))
+                current.append(UnresolvedInput.of(row, scope=scope))
         return DeliveryOverview(
             tuple(current), historical_count, dismissed, tuple(historical), type(scope))
 
@@ -303,16 +303,22 @@ class InputDispositions(DurableStore, CompleteInputReader, InputLookup[InputAtte
     def harness_attempts(self, entries: tuple[RegistryEntry, ...]) -> tuple[ReservedInput, ...]:
         """Uncertain harness attempts for these entries' frozen incarnations, as the inputs
         they are. Derived on every read and never stored by reading."""
+        return tuple(row for row, _ in self._harness_inputs(entries))
+
+    def _harness_inputs(
+        self, entries: tuple[RegistryEntry, ...],
+    ) -> tuple[tuple[ReservedInput, HarnessDelivery], ...]:
+        """Keep the coordinator evidence beside its reservation for the duration of this read."""
         owners = {entry.thread.incarnation.require_recorded().lookup: entry for entry in entries}
         attempts = self._harness_deliveries(tuple(owners))
         messages = bus.Bus(bus.Bus.path_in(self.root)).input_messages_for_references(
             attempt.reference for attempt in attempts)
         return tuple(
-            ReservedInput(
+            (ReservedInput(
                 message.bus_key(entry.thread), message.seq, entry.thread.name,
                 entry.claimed_generation, message.target, message.body,
                 origin=HarnessAttemptOrigin(attempt.bridge, attempt.reference),
-            )
+            ), attempt)
             for attempt, message in zip(attempts, messages, strict=True)
             for entry in (owners[attempt.recipient_lookup],)
         )
@@ -337,12 +343,17 @@ class InputDispositions(DurableStore, CompleteInputReader, InputLookup[InputAtte
     ) -> DeliveryOverview:
         """A live reader and a recorded attempt establish the bridge queue. A process
         alone cannot classify old native notices as history. A settled queue stays visible."""
-        attempted = self.harness_attempts((entry,))
+        queue = self._harness_inputs((entry,))
+        attempted = tuple(row for row, _ in queue)
         for _ in entry.status.claimed_readers(entry.thread.name):
             lookup = entry.thread.incarnation.require_recorded().lookup
             with self.coordinator_reader.reader_snapshot() as db:
                 if attempted or HarnessDelivery.select(db, recipient_lookup=lookup, limit=1):
-                    scope = HarnessQueueInputDeliveryScope(frozenset(row.key for row in attempted))
+                    scope = HarnessQueueInputDeliveryScope(
+                        frozenset(row.key for row in attempted),
+                        {source: delivery.outcome for row, delivery in queue
+                         for source in row.origin.harness_sources()},
+                    )
         return self._pending(entry.names, attempted).delivery_overview(
             entry.names, include_history=include_history, scope=scope,
         )

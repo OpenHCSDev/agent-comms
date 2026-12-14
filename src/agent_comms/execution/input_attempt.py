@@ -9,6 +9,7 @@ from typing import Annotated, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 
+from agent_comms.cli_bridges.delivery_outcome import Outcome
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.context_provenance_source import ContextProvenanceSource
 from agent_comms.execution.input_key import InputKey, InputKeyText, PublicInputKeyText
@@ -253,6 +254,9 @@ class InputDeliveryScope(DeclaredFamily, affix="InputDeliveryScope"):
     "unconfirmed" and "historical notices", which name the read's own bookkeeping rather
     than telling the reader what happened to their input (rules/talk.md)."""
 
+    def status_of(self, row: StoredInput) -> str:
+        return row.public_status
+
     @abstractmethod
     def historical_notice(self, row: StoredInput) -> bool:
         raise NotImplementedError
@@ -273,10 +277,18 @@ class OwnerQueueInputDeliveryScope(InputDeliveryScope, declared_name="owner_queu
         return row.key not in self.keys
 
 
+@dataclass(frozen=True)
 class HarnessQueueInputDeliveryScope(OwnerQueueInputDeliveryScope, declared_name="harness_queue"):
-    """A connected bridge took these inputs but has not confirmed them in context."""
+    """One recipient's pending attempts. Only the matching bridge can report emission."""
 
+    outcomes: dict[input_origin.HarnessAttemptOrigin, type[Outcome]]
     pending_label = "awaiting confirmation"
+
+    def status_of(self, row: StoredInput) -> str:
+        for source in row.origin.harness_sources():
+            if source in self.outcomes:
+                return self.outcomes[source].declared_name
+        return super().status_of(row)
 
 
 UNOBSERVED_DELIVERY_SCOPE = UnobservedInputDeliveryScope()
@@ -296,11 +308,14 @@ class UnresolvedInputReference:
     ] = ()
 
     @classmethod
-    def of(cls, row: StoredInput, **declared: object) -> Self:
+    def of(
+        cls, row: StoredInput, *, scope: InputDeliveryScope = UNOBSERVED_DELIVERY_SCOPE,
+        **declared: object,
+    ) -> Self:
         """Every member is built from a stored row the same way; a member adds only its own
         fields, through row_fields or the caller's declared ones."""
         return cls(target=row.target, input_id=row.key,
-                   status=row.public_status, reviewed_for_goals=tuple(sorted(row.goal_reviews)),
+                   status=scope.status_of(row), reviewed_for_goals=tuple(sorted(row.goal_reviews)),
                    **cls.row_fields(row), **declared)
 
     @classmethod
