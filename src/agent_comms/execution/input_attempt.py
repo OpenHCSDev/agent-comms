@@ -273,6 +273,12 @@ class OwnerQueueInputDeliveryScope(InputDeliveryScope, declared_name="owner_queu
         return row.key not in self.keys
 
 
+class HarnessQueueInputDeliveryScope(OwnerQueueInputDeliveryScope, declared_name="harness_queue"):
+    """A connected bridge took these inputs but has not confirmed them in context."""
+
+    pending_label = "awaiting confirmation"
+
+
 UNOBSERVED_DELIVERY_SCOPE = UnobservedInputDeliveryScope()
 
 

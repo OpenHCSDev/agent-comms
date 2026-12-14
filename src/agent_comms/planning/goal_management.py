@@ -318,8 +318,8 @@ class Goals(
     ) -> DeliveryOverview:
         """Project durable notices using current owner queue facts when available."""
         entry = self.registry.entry(name).entry
-        return self.dispositions.unresolved((entry,)).delivery_overview(
-            entry.names, include_history=include_history, scope=scope)
+        return self.dispositions.delivery_overview(
+            entry, include_history=include_history, scope=scope)
 
     def dismiss_historical_inputs(
         self, name: str, *, scope: InputDeliveryScope = UNOBSERVED_DELIVERY_SCOPE

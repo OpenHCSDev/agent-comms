@@ -13,6 +13,7 @@ from typing import ClassVar, Self
 
 from agent_comms.cli_bridges.delivery_outcome import FilteredOutcome, Outcome, UnconfirmedOutcome
 from agent_comms.cli_bridges.harness_delivery_states import MismatchedMonitor
+from agent_comms.cli_bridges.watch_lines import IncomingHeader
 from agent_comms.comms import Comms
 from agent_comms.coordination.assignment_store import AssignmentStore
 from agent_comms.coordination.coordinator import Coordination
@@ -33,14 +34,11 @@ from agent_comms.transcript.transcript_publication import WaitsOnBusyStore
 
 
 @dataclass(frozen=True)
-class IncomingFrame(ABC):
+class IncomingFrame(IncomingHeader, ABC):
     message: Message
     files: tuple[MessageFile, ...]
     """The message's files, each named after its body with the read that returns its bytes."""
 
-    HEADER = 'Comms in'
-    HEADER_PREFIX = HEADER + ' · '
-    """How a shown message's first line starts; no body line shown inline may start so."""
     reply_route: ClassVar[str] = ''
     """How a session of this harness answers a person while it is still working, as one line
     naming `{target}`; a frame with none shows no such line. A session's turn can run for

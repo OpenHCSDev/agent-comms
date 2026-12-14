@@ -18,6 +18,7 @@ from agent_comms.execution.channel_input_batch import SingleInputBatch
 from agent_comms.execution.input_attempt import (
     UNOBSERVED_DELIVERY_SCOPE,
     GoalInputDecision,
+    HarnessQueueInputDeliveryScope,
     HistoricalInput,
     InputAttempt,
     InputDeliveryScope,
@@ -98,6 +99,15 @@ class InputDocument(OriginalInputs, InputLookup[InputAttempt]):
             if row.key not in self.rows:
                 additions.setdefault(row.key, row)
         return replace(self, rows={**self.rows, **additions}) if additions else self
+
+    def with_harness_attempts(self, attempted: tuple[ReservedInput, ...]) -> InputDocument:
+        """Reviews and dismissals annotate a bridge attempt; they don't keep it pending
+        after its coordinator row settles. Native rows still win at every matching key."""
+        pending = {row.key for row in attempted}
+        return InputDocument({
+            key: row for key, row in self.record(*attempted).rows.items()
+            if key in pending or not row.origin.harness_sources()
+        })
 
     def originals(self, keys: tuple[InputKey, ...]) -> tuple[StoredInput, ...]:
         """Capture ordered originals from their sole durable declaration owner."""
@@ -320,15 +330,31 @@ class InputDispositions(DurableStore, CompleteInputReader, InputLookup[InputAtte
     def unresolved(self, entries: tuple[RegistryEntry, ...]) -> InputDocument:
         """Stored unresolved inputs plus uncertain harness attempts with no stored row.
         A stored row wins in every state, so a completed input is never resurrected."""
-        return self._unknown(_names(entries), self.harness_attempts(entries))
+        return self._pending(_names(entries), self.harness_attempts(entries))
+
+    def delivery_overview(
+        self, entry: RegistryEntry, *, include_history: bool, scope: InputDeliveryScope,
+    ) -> DeliveryOverview:
+        """A live reader and a recorded attempt establish the bridge queue. A process
+        alone cannot classify old native notices as history. A settled queue stays visible."""
+        attempted = self.harness_attempts((entry,))
+        for _ in entry.status.claimed_readers(entry.thread.name):
+            lookup = entry.thread.incarnation.require_recorded().lookup
+            with self.coordinator_reader.reader_snapshot() as db:
+                if attempted or HarnessDelivery.select(db, recipient_lookup=lookup, limit=1):
+                    scope = HarnessQueueInputDeliveryScope(frozenset(row.key for row in attempted))
+        return self._pending(entry.names, attempted).delivery_overview(
+            entry.names, include_history=include_history, scope=scope,
+        )
 
     def stored_unresolved(self, entries: tuple[RegistryEntry, ...]) -> InputDocument:
         """Stored unresolved inputs only. Native recovery asks this: a harness attempt supplies
         no native-recoverable reference, so recovery never reads the coordinator for one."""
-        return self._unknown(_names(entries), ())
+        owners = _names(entries)
+        return self._select(*self._owned_or_attempted(owners, ()))
 
-    def _unknown(self, owners: frozenset[str], attempted: tuple[ReservedInput, ...]) -> InputDocument:
-        document = self._select(*self._owned_or_attempted(owners, attempted)).record(*attempted)
+    def _pending(self, owners: frozenset[str], attempted: tuple[ReservedInput, ...]) -> InputDocument:
+        document = self._select(*self._owned_or_attempted(owners, attempted)).with_harness_attempts(attempted)
         return InputDocument({row.key: row for row in document.unknown(owners)})
 
     def in_turn(self, turn_id: TurnId) -> InputDocument:
@@ -545,15 +571,15 @@ class InputDispositions(DurableStore, CompleteInputReader, InputLookup[InputAtte
         def dismiss(document: InputDocument) -> DocumentChange[InputDocument, InputDocument]:
             changed = {
                 row.key: replace(row, notice_dismissed=True)
-                for row in document.record(*attempted).unknown(owners)
+                for row in document.with_harness_attempts(attempted).unknown(owners)
                 if scope.historical_notice(row) and not row.notice_dismissed
             }
             return DocumentChange.to(
                 replace(document, rows={**document.rows, **changed}) if changed else document
             )
 
-        return self._update(*self._owned_or_attempted(owners, attempted), dismiss).record(
-            *attempted).delivery_overview(owners, scope=scope)
+        return self._update(*self._owned_or_attempted(owners, attempted), dismiss).with_harness_attempts(
+            attempted).delivery_overview(owners, scope=scope)
 
 
 @dataclass(frozen=True)
