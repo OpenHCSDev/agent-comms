@@ -6,6 +6,19 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+from agent_comms.execution.queued_input import AcceptedInputCheck
+from agent_comms.execution.reservation_rules import ClaimedThreadCheck
+from agent_comms.execution.selected.actions import SelectedExistingFileWrite
+from agent_comms.execution.selected.write_plan import ExistingFileWriteContent, PlannedWrite
+from agent_comms.execution.turn_input_source import OrdinaryOwnerCheck
+from agent_comms.registry.registration_change import RegistrationChange, ThreadStatusRecord
+from agent_comms.registry.registry_document import RegistryEntry, ResolvedThread
+from agent_comms.registry.thread_model import (
+    CliInboxThreadModel,
+    DeclaredModel,
+    UndeclaredModel,
+)
+
 from agent_comms.cli_bridges.antigravity_live import (
     AntigravitySummaryDbProbe,
     IdleRunState,
@@ -127,3 +140,25 @@ def test_can_stop_turn_respects_cli_interruptibility(tmp_path: Path) -> None:
     assert native.can_stop_turn(non_interruptible) is True
     assert external.can_stop_turn(non_interruptible) is False
     assert external.can_stop_turn(interruptible) is True
+
+
+
+def test_hoisted_mixins_mro_and_equality() -> None:
+    """NRA-extracted shared mixins preserve equality, hashing, repr, and MRO contracts."""
+    assert CliInboxThreadModel() == CliInboxThreadModel()
+    assert hash(CliInboxThreadModel()) == hash(CliInboxThreadModel())
+    assert repr(CliInboxThreadModel()) == "CliInboxThreadModel()"
+    assert UndeclaredModel() == UndeclaredModel()
+    assert UndeclaredModel() != CliInboxThreadModel()
+    assert DeclaredModel("openai/gpt-5") == DeclaredModel("openai/gpt-5")
+    assert DeclaredModel("openai/gpt-5") != DeclaredModel("openai/gpt-4")
+
+    assert issubclass(RegistrationChange, ThreadStatusRecord)
+    assert issubclass(RegistryEntry, ThreadStatusRecord)
+    assert issubclass(ResolvedThread, ThreadStatusRecord)
+
+    assert issubclass(AcceptedInputCheck, ClaimedThreadCheck)
+    assert issubclass(OrdinaryOwnerCheck, ClaimedThreadCheck)
+
+    assert issubclass(SelectedExistingFileWrite, ExistingFileWriteContent)
+    assert issubclass(PlannedWrite, ExistingFileWriteContent)

@@ -26,11 +26,18 @@ if TYPE_CHECKING:
     from agent_comms.registry.registry_store import RegistryStore
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RegistrationChange(ABC):
+@dataclass(frozen=True, kw_only=True)
+class ThreadStatusRecord:
+    """Record pairing a thread with its current status."""
+
+    __slots__ = ()
+
     thread: Thread
     status: ThreadStatus
 
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RegistrationChange(ThreadStatusRecord, ABC):
     @property
     @abstractmethod
     def prior_goal(self) -> GoalDeclaration: ...

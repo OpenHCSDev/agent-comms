@@ -3,9 +3,20 @@
 from __future__ import annotations
 
 from abc import abstractmethod
+from dataclasses import dataclass
 from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
+
+from agent_comms.registry.threads import Thread
+
+
+@dataclass(frozen=True, kw_only=True)
+class ClaimedThreadCheck:
+    """Rule check carrying the current thread and claim generation."""
+
+    current: Thread
+    claim_generation: int
 
 
 

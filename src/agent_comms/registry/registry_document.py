@@ -3,7 +3,6 @@ from copy import copy
 from agent_comms.cli_verbs.target_command_bindings import TargetCommandBindings
 from agent_comms.messaging.claim_registry_read import ClaimRegistryRead
 from agent_comms.registry.activity_registry_reads import ActivityRegistryRead
-from agent_comms.registry.presence_reads import PresenceEntry
 from agent_comms.registry.thread_rows import InvalidRegistryDocument, ThreadRows, ThreadRowsSlice
 
 """One registry document: thread facts, identity domains and lifecycle behavior."""
@@ -84,6 +83,7 @@ from agent_comms.registry.presence import PresenceCapture, PresenceRowsSlice
 from agent_comms.registry.registration_change import (
     InitialRegistration,
     RegistrationChange,
+    ThreadStatusRecord,
     UpdatedRegistration,
 )
 from agent_comms.registry.registry_names import DeletedThread
@@ -119,11 +119,8 @@ from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import ToolRefusedError
 
 
-@dataclass(frozen=True)
-class ResolvedThread(ResolvedTarget):
-    thread: Thread
-    status: ThreadStatus
-
+@dataclass(frozen=True, kw_only=True)
+class ResolvedThread(ThreadStatusRecord, ResolvedTarget):
     def bindings[Context, C: TargetCommandBindings[Context, Thread, ThreadStatus, SurroundingChannel, Checkout, RegistrySnapshot, CatalogAccess, ResolvedChannel]](
         self, declaration: type[C], comms: Context, channel: SurroundingChannel,
         *, project: Checkout, snapshot: RegistrySnapshot, catalog: CatalogAccess,
@@ -238,7 +235,7 @@ class RegistryPresence[StatusMap: Mapping[str, ThreadStatus]](
     def resolve_thread(self, name: str) -> ResolvedThread:
         """Bind a thread and its status from this same acquired registry."""
         thread = self.require(name)
-        return ResolvedThread(thread, self.status(thread.name))
+        return ResolvedThread(thread=thread, status=self.status(thread.name))
 
     def resolve_channel(self, channel: Channel) -> ResolvedChannel:
         """A channel's visible members and statuses share this one registry cut."""
@@ -957,16 +954,14 @@ class RegistryDocument(RegistryPresence[MutableMapping[str, ThreadStatus]]):
         return True, completion
 
 
-@dataclass(frozen=True, slots=True)
-class RegistryEntry(PresenceEntry):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RegistryEntry(ThreadStatusRecord):
     """Everything the registry records about one thread, and nothing about the others.
 
     The document-wide generation counters are allocation state, not this
     thread's entry; only the generations assigned to this thread belong here.
     """
 
-    thread: Thread
-    status: ThreadStatus
     last_seen: float
     owner_generation: int
     claimed_generation: int
