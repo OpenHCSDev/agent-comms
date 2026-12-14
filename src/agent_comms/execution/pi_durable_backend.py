@@ -25,7 +25,7 @@ from agent_comms.execution.launch_runtime import RestartEnvironment
 from agent_comms.execution.native_child import PiChild
 from agent_comms.execution.native_entries import StoredEntry
 from agent_comms.execution.native_records import StoredRecord
-from agent_comms.execution.native_session_files import NativeModelConfiguration, SessionFiles
+from agent_comms.execution.native_session_files import SessionFiles
 from agent_comms.execution.pi_commands import Compact, ExactResponse, PiCommand, SetModel
 from agent_comms.execution.pi_events import AutoRetryEnd, DurablePiEvent, RetryEnd
 from agent_comms.execution.pi_payloads import PiResponseData
@@ -221,7 +221,7 @@ class PiDurableBackend(ServedAgentBackend, PiDurableBackendDeclaration):
                     await child.request(Open(
                         str(path), str(thread.worktree), model.provider, model.model_id,
                         thread.thinking_level, str(configuration.auth_file),
-                        str(configuration.native_config / NativeModelConfiguration.filename),
+                        str(configuration.models_file),
                     ))
                     await child.request(Resume())
                 self.child = child

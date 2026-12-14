@@ -383,11 +383,36 @@ class ViewName(ValueDirective[str], DeclaredFamily, affix="Name"):
 
 
 class ViewExclusion(FlagDirective, DeclaredFamily, affix="Exclude"):
-    """The nominal encoded view owns exclusion and optional field naming."""
+    """The nominal encoded view owns exclusion, optional field naming, and projection selection."""
 
     @classmethod
     def key_in(cls, annotation: object, default: str) -> str:
         return default
+
+    @classmethod
+    def projection_views(cls) -> tuple[type, ...]:
+        """Views whose declared projections participate in this view, in C3 priority order."""
+        return cls.__mro__
+
+    @classmethod
+    def select_projected_fields(cls, fields: dict[str, Projected]) -> dict[str, Projected]:
+        """Prefer the nearest view for wire aliases; equal-view aliases are ambiguous."""
+        priorities = {owner: index for index, owner in enumerate(cls.projection_views())}
+        selected: dict[str, tuple[str, Projected]] = {}
+        for name, member in fields.items():
+            if member.wire_name in selected:
+                previous_name, previous_member = selected[member.wire_name]
+                priority = priorities[member.view]
+                previous_priority = priorities[previous_member.view]
+                if priority == previous_priority:
+                    raise TypeError(
+                        f"Conflicting projected wire name {member.wire_name!r} "
+                        f"for {cls.__qualname__}: {previous_name}, {name}."
+                    )
+                if priority > previous_priority:
+                    continue
+            selected[member.wire_name] = (name, member)
+        return dict(selected.values())
 
 
 class WireName(ViewName):
@@ -3712,9 +3737,12 @@ class FieldCodec(MroDispatch, Sealed):
     def projections(declaration: type, view: type[ViewExclusion]) -> types.MappingProxyType[str, Projected]:
         # Cache immutable declarations only. Each consumer still invokes the
         # original property on the current record; projected values are never cached.
-        return types.MappingProxyType({
-            name: member for name, member in Projected.of(declaration) if issubclass(view, member.view)
-        })
+        views = frozenset(view.projection_views())
+        visible = {
+            name: member for name, member in Projected.of(declaration)
+            if member.view in views
+        }
+        return types.MappingProxyType(view.select_projected_fields(visible))
 
 
 
