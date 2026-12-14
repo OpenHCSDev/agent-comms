@@ -288,10 +288,9 @@ class UnfoundTranscript(TranscriptRoute):
 
 
 def _antigravity_route(source: Path) -> AntigravityFollowedTranscript:
-    conversation_id = AntigravityTranscript.conversation_id_of(source)
     return AntigravityFollowedTranscript(
         source=source,
-        supervisor=AntigravitySessionSupervisor.from_env(conversation_id),
+        supervisor=AntigravitySessionSupervisor.for_transcript(source),
     )
 
 

@@ -11,6 +11,9 @@ from agent_comms.nominal.field_codec import ThreadLookup
 
 
 class CliTurn(ABC):
+    def is_interruptible(self) -> bool:
+        return False
+
     @abstractmethod
     def require_current(self, owner: ThreadLookup, bridge: ProcessIdentity,
                         observed_at: float) -> InterruptibleCliTurn: ...
@@ -31,6 +34,9 @@ class InterruptibleCliTurn(CliTurn):
     address: str
     turn_id: NativeTurnId
     opened_at: float
+
+    def is_interruptible(self) -> bool:
+        return True
 
     def require_current(self, owner: ThreadLookup, bridge: ProcessIdentity,
                         observed_at: float) -> InterruptibleCliTurn:

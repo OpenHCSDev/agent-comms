@@ -16,6 +16,10 @@ class CliIdentity(SubclassUnion, affix="CliIdentity"):
     def require_harness(self) -> type[Harness]:
         raise ValueError("The CLI hasn't identified its bridge.")
 
+    def matches_harness(self, harness: object) -> bool:
+        del harness
+        return False
+
 
 @dataclass(frozen=True)
 class UnreportedCliIdentity(NullMember, CliIdentity):
@@ -32,3 +36,6 @@ class ReportedCliIdentity(SingleFieldValue, CliIdentity):
 
     def require_harness(self) -> type[Harness]:
         return self.harness
+
+    def matches_harness(self, harness: object) -> bool:
+        return self.harness is harness

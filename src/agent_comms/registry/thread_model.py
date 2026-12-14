@@ -85,6 +85,9 @@ class CliInboxSelection(NoThinkingLevels, StrWireStructure, ExternalWireValue, M
     choice_label: ClassVar[str] = "CLI inbox"
     choice_description: ClassVar[str] = "External CLI or MCP session on this thread's inbox"
 
+    def provider_name(self) -> str | None:
+        return self.wire_value
+
     def otherwise[Default](self, default: Default) -> str:
         return self.wire_value
 

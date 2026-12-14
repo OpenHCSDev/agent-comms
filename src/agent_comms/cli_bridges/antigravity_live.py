@@ -18,24 +18,35 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import sqlite3
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import ClassVar, Self
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, ClientWebSocketResponse
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import Field
 
+from agent_comms.cli_bridges.antigravity_transcript import AntigravityTranscript
 from agent_comms.cli_bridges.claude_transcript import TurnIdle
 from agent_comms.cli_bridges.wire_models import WireModel
 from agent_comms.execution.antigravity_acp_events import AcpReply
 
 
 class AntigravityRunState(DeclaredFamily, affix="RunState"):
-    """Live execution state reported by Antigravity's local `ConversationService`."""
+    """Live execution state reported by Antigravity (`conversation_summaries.db` or API)."""
 
     is_idle: ClassVar[bool] = False
+
+    @classmethod
+    def from_status(cls, raw: str) -> type[AntigravityRunState]:
+        """Decode either `RUN_STATE_*` (HTTP API) or `CASCADE_RUN_STATUS_*` (SQLite DB)."""
+        normalized = raw.strip()
+        if normalized.startswith("CASCADE_RUN_STATUS_"):
+            normalized = "RUN_STATE_" + normalized.removeprefix("CASCADE_RUN_STATUS_")
+        return cls.member_or_default(normalized, UnknownRunState)
 
     @classmethod
     async def apply(
@@ -95,7 +106,7 @@ class ConversationReply(WireModel):
     state: ConversationStatePayload = Field(default_factory=ConversationStatePayload)
 
     def run_state(self) -> type[AntigravityRunState]:
-        return AntigravityRunState.member_or_default(self.state.run_state, UnknownRunState)
+        return AntigravityRunState.from_status(self.state.run_state)
 
 
 class RunStateProbe(ABC):
@@ -103,6 +114,46 @@ class RunStateProbe(ABC):
 
     @abstractmethod
     async def run_state(self, session: ClientSession) -> type[AntigravityRunState]: ...
+
+
+@dataclass(frozen=True)
+class AntigravitySummaryDbProbe(RunStateProbe):
+    """Reads Antigravity's authoritative on-disk `conversation_summaries.db` with zero env vars."""
+
+    db_path: Path
+    conversation_id: str
+
+    @classmethod
+    def from_transcript(cls, source: Path) -> Self | None:
+        conversation_id = AntigravityTranscript.conversation_id_of(source)
+        if not conversation_id:
+            return None
+        for ancestor in source.parents:
+            if ancestor.name == "brain":
+                return cls(
+                    db_path=ancestor.parent / "conversation_summaries.db",
+                    conversation_id=conversation_id,
+                )
+        return None
+
+    def _read_status(self) -> type[AntigravityRunState]:
+        if not self.db_path.exists():
+            return UnknownRunState
+        try:
+            with sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True, timeout=1.0) as con:
+                row = con.execute(
+                    "SELECT status FROM conversation_summaries WHERE conversation_id = ?",
+                    (self.conversation_id,),
+                ).fetchone()
+        except (sqlite3.Error, OSError):
+            return UnknownRunState
+        if not row or not row[0]:
+            return UnknownRunState
+        return AntigravityRunState.from_status(str(row[0]))
+
+    async def run_state(self, session: ClientSession) -> type[AntigravityRunState]:
+        del session
+        return await asyncio.to_thread(self._read_status)
 
 
 @dataclass(frozen=True)
@@ -283,11 +334,9 @@ class AntigravitySessionSupervisor:
         return cls(probe=None, wake=None)
 
     @classmethod
-    def from_env(cls, conversation_id: str) -> Self:
-        return cls(
-            probe=AntigravityConversationApi.from_env(conversation_id),
-            wake=TmuxPaneWake.from_env(conversation_id),
-        )
+    def for_transcript(cls, source: Path) -> Self:
+        """Build a disk-backed supervisor directly from the transcript path (zero env vars)."""
+        return cls(probe=AntigravitySummaryDbProbe.from_transcript(source))
 
     @property
     def active(self) -> bool:

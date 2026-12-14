@@ -248,7 +248,9 @@ class ThreadView(ThreadRecord):
             self.thread.display_title, self.activity, self._idle_presentation
         )
         return replace(
-            self.thread.presentation(self.status, ordinary, self.binding), binding=self.binding
+            self.thread.presentation(self.status, ordinary, self.binding),
+            binding=self.binding,
+            can_stop=self.thread.can_stop_turn(self.runtime),
         )
 
     def _idle_presentation(self, ordinary: ThreadPresentation) -> ThreadPresentation:
