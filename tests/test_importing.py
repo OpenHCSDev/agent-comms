@@ -41,8 +41,8 @@ from agent_comms.cli_bridges.history import (
 )
 from agent_comms.cli_bridges.opencode import OpenCodeConnection, OpenCodeServer
 from agent_comms.cli_bridges.opencode_parts import SavedMessage
-from agent_comms.cli_bridges.opencode_protocol import OpenCodeStream, Session
-from agent_comms.cli_bridges.runtime_updates import FinishedItem, TurnEnded
+from agent_comms.cli_bridges.opencode_protocol import IdleStatus, OpenCodeStream, Session
+from agent_comms.cli_bridges.runtime_updates import FinishedItem, RuntimeUpdate
 from agent_comms.comms import Comms
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import NO_PROCESS
@@ -787,9 +787,8 @@ class FakeOpenCode(OpenCodeConnection):
     async def messages(self, query: dict[str, str]) -> list[SavedMessage]:
         return self.saved
 
-    async def status(self) -> TurnEnded:
-
-        return TurnEnded()
+    async def status(self, stream: OpenCodeStream) -> tuple[RuntimeUpdate, ...]:
+        return IdleStatus().receive(stream)
 
 
 def test_opencode_server_reads_all_messages_including_the_users() -> None:

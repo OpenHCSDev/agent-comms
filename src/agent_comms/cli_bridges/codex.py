@@ -44,7 +44,7 @@ from agent_comms.execution.context_receipts import RetainedInstructions
 from agent_comms.execution.turn_context import ContextSegment
 from agent_comms.cli_bridges.harness_questions import QuestionsOnBus
 from agent_comms.transport.asked_questions import AskedQuestions
-from agent_comms.cli_bridges.history import CodexHistory, HarnessAddress, OnlineHistory
+from agent_comms.cli_bridges.history import CodexHistory, HarnessAddress, TurnControl
 from agent_comms.cli_bridges.runtime_updates import (
     EarlierItems,
     EarlierPublishedPage,
@@ -81,7 +81,7 @@ class CodexOptions(Options):
     socket: str
 
 
-class CodexAppServer(CodexHistory, OnlineHistory):
+class CodexAppServer(CodexHistory, TurnControl):
     """A thread the running Codex app-server can resume, read through its item list."""
 
     def __init__(self, thread: str, socket: str) -> None:

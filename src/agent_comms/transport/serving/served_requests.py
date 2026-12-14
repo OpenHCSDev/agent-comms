@@ -20,7 +20,7 @@ from acp.exceptions import RequestError
 from acp.schema import PromptResponse, SetSessionConfigOptionResponse
 from pydantic import BaseModel, JsonValue
 
-from agent_comms.cli_bridges.history import GivenAddress, OnlineHistory
+from agent_comms.cli_bridges.history import GivenAddress, TurnControl
 from agent_comms.comms import Comms
 from agent_comms.coordination.annotation_correction import CorrectsAnnotation
 from agent_comms.coordination.work import CoordinationWork
@@ -284,15 +284,16 @@ class ServedCancelRuntimeRequest(
     def held_by_bus(self, comms: Comms, thread: Thread) -> object:
         if thread.name != self.thread:
             raise ValueError("Stop needs the selected CLI thread.")
-        harness = thread.require_external_cancel_harness()
+        controller = TurnControl.for_stop(thread.require_external_cancel_harness())
         info = comms.agents.runtime_info.for_thread(thread.name)
         turn = info.cli_turn.require_current(
             thread.incarnation.require_recorded().lookup, thread.require_process(), self.observed_at,
         )
         if turn.session != info.cli_session or not comms.agents.activity.current(thread.name, active=True).state.busy:
             raise ValueError("That CLI turn is no longer running.")
-        server = OnlineHistory.running(harness, turn.session,
-                                       GivenAddress(turn.address), Path(info.cli_directory))
+        server: TurnControl = controller.connected(
+            turn.session, GivenAddress(turn.address), Path(info.cli_directory),
+        )
         asyncio.run(server.interrupt(turn.turn_id))
         return FieldCodec.encode(CancelReply())
 

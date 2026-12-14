@@ -89,6 +89,11 @@ a suffix received without its start cannot reconstruct the missing prefix.
 Restarting the watch does not retry inputs or append duplicate finished items.
 `inbox` remains available for input-only use.
 
+Use OpenCode's own interrupt to stop its current work. In OpenCode 1.19.5 both
+`session.abort` and `v2.session.interrupt` take a session ID, not a turn ID.
+A delayed remote click could stop the next turn, so the bridge reports activity
+without offering turn control.
+
 The window plugin owns selection and process lifetime; the Python bridge owns
 Core delivery and transcript publication. The plugin does not run model turns.
 

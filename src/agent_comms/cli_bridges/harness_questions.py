@@ -9,6 +9,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import ClassVar, Self
 
+from aiohttp import ClientError, ClientResponseError
+
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.execution.process_identity import ProcessIdentity
@@ -144,6 +146,12 @@ class QuestionsOnBus[Reply](HarnessQuestions[Reply]):
                 await asyncio.to_thread(self.questions.withdraw, await recorded)
                 raise
             await self.deliver(answer.answer(request))
+            return
+        except ClientResponseError as error:
+            # The exception repr includes request headers, which can contain credentials.
+            reason = f"HTTP {error.status}"
+        except ClientError as error:
+            reason = type(error).__name__
         except (
             CommandFailure,
             OSError,
@@ -152,4 +160,5 @@ class QuestionsOnBus[Reply](HarnessQuestions[Reply]):
             RuntimeError,
             LookupError,
         ) as error:
-            await self.failed(f"{request.kind} request {request.key} got no answer from the bus: {error!r}")
+            reason = repr(error)
+        await self.failed(f"Could not complete {request.kind} request {request.key}: {reason}")
