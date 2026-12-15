@@ -3638,11 +3638,9 @@ class Assignment(TodoHolder):
         """
         current.require_assignment(self)
         for holder in self.holder_in(snapshot):
-            if (
-                holder.goal.matching(self.generation).owns_active_hold
-                and snapshot.status(holder.name).owns_active_hold
-            ):
-                self.require_consent(actor, current)
+            holder.goal.matching(self.generation).require_hold_consent(
+                partial(snapshot.status(holder.name).require_hold_consent,
+                        partial(self.require_consent, actor, current)))
 
     def require_consent(self, actor: ThreadIncarnation, current: Todo) -> None:
         if not self.represented_by(actor):

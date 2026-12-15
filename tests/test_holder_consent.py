@@ -458,10 +458,19 @@ def test_automatic_dispatch_uses_goal_owned_availability(fork_bus, state, availa
     assert free.order_candidates() == (free,)
 
 
+class ConsentAsked(Exception):
+    pass
+
+
+def _ask_consent():
+    raise ConsentAsked
+
+
 def test_a_stopped_holders_work_does_not_wait_on_it():
-    assert not StoppedThreadStatus().owns_active_hold
+    StoppedThreadStatus().require_hold_consent(_ask_consent)
 
 
 @pytest.mark.parametrize("status", (NoBridgeThreadStatus(), PausedBridgeThreadStatus(), StoppingThreadStatus()))
 def test_a_session_that_can_still_act_keeps_its_holds(status):
-    assert status.owns_active_hold
+    with pytest.raises(ConsentAsked):
+        status.require_hold_consent(_ask_consent)

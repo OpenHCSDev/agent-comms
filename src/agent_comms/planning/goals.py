@@ -52,17 +52,12 @@ from agent_comms.transport.tool_result import DeclaredReply
 from agent_comms.ui_model.goal import GoalDisplay, GoalExecutionDisplay
 
 
-class HoldConsent:
-    """A holder that can still act owns the work it holds: changing it needs its consent."""
-
-    owns_active_hold: ClassVar[bool] = True
-
-
-class OrphansHolds(HoldConsent):
+class OrphansHolds:
     """A holder that can never answer: the work it held is orphaned, and any teammate may
     release or withdraw it, as the REHOME line tells them to."""
 
-    owns_active_hold: ClassVar[bool] = False
+    def require_hold_consent(self, require_consent: Callable[[], None]) -> None:
+        pass
 
 
 class _GoalDisplay(GoalDisplay["GoalDeclaration", "Goal"]):
@@ -425,7 +420,7 @@ class GoalPeerChange:
 
 class GoalDeclaration(
     _GoalDisplay, SubclassUnion,
-    RegistrationInheritance["GoalDeclaration"], GoalObservation, HoldConsent,
+    RegistrationInheritance["GoalDeclaration"], GoalObservation,
 ):
     """The recorded goal state, including a thread with no goal."""
 
@@ -484,6 +479,10 @@ class GoalDeclaration(
 
     def work_candidates[Owner](self, thread: Owner) -> tuple[Owner, ...]:
         return (thread,)
+
+    def require_hold_consent(self, require_consent: Callable[[], None]) -> None:
+        """A current or unavailable goal preserves its holder's assignment consent."""
+        require_consent()
 
     @property
     def snapshot(self) -> GoalDeclaration:
