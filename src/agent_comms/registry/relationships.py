@@ -40,7 +40,7 @@ from agent_comms.registry.peer_relevance import (
     StrangerRelevance,
 )
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.relationship_history import RecentRelationshipHistory, RelationshipHistoryWindow
+from agent_comms.registry.relationship_history import RelationshipHistoryWindow
 from agent_comms.registry.relationship_source import RelationshipSource
 from agent_comms.registry.relationship_store import (
     Collaboration,
@@ -429,7 +429,7 @@ class RemoveRelationshipEdit(RelationshipEdit[None]):
         return ctx.collaboration.removed(ctx.document), None
 
 
-class ThreadRelationships(RecentRelationshipHistory, MroDispatch):
+class ThreadRelationships(MroDispatch):
     """Relationships read configuration from their one supplied view owner."""
 
     def __init__(self, views: RelationshipSource):
@@ -771,3 +771,14 @@ class ThreadRelationships(RecentRelationshipHistory, MroDispatch):
             len(messages),
             unresolved_goal_mentions=goal_diagnostics,
         )
+
+
+    RECENT_MESSAGES = 512
+
+    views: RelationshipSource
+
+    def _recent_messages(self) -> tuple[tuple[Message, ...], bool]:
+        """Keep the thread projection's sender/target fast path."""
+        with self.views.bus.bus.reading() as source:
+            history = RelationshipHistoryWindow.capture(source, self.RECENT_MESSAGES)
+            return history.thread_messages(), history.limited

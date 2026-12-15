@@ -56,7 +56,6 @@ from agent_comms.installer.upgrade_phases import (
     PracticeBus,
     RuntimeWriter,
     Stack,
-    StopsOwners,
     TargetStack,
 )
 from agent_comms.installer.upgrade_records import (
@@ -753,7 +752,7 @@ class FreshInstall(Install[FreshRehearsal]):
             return CreatedRun(services.services, route)
 
 
-class RetiringInstall(StopsOwners, FreshInstall):
+class RetiringInstall(FreshInstall):
     """The bus at the root is runtime state the target cannot carry: its owners stop, it
     moves aside intact, and a fresh bus takes its place."""
 
@@ -766,3 +765,13 @@ class RetiringInstall(StopsOwners, FreshInstall):
         report.owners.retired()
         return super().live(rehearsal, report).extended(
             RetiredRun, stopped=tuple(report.owners.stopped), retired=retired)
+
+
+    @classmethod
+    @contextmanager
+    def owners_stopped(cls, root: Path, installed: Stack,
+                       staged: TargetStack) -> Iterator[OwnersStopped]:
+        owners = OwnersStopped()
+        with owners.given_back_on(installed, root):
+            owners.stop(installed, root)
+            yield owners

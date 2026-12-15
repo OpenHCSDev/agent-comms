@@ -393,18 +393,3 @@ class PracticeBus:
             self.copy.include(paths)
             self.copy.retain(paths)
         return self.copy.copied_names
-
-
-class StopsOwners:
-    """A bus whose agent owners run: they stop the moment the install announces its start,
-    not after the rehearsal, and start again on the installed runtime on any exit that
-    no published runtime took them over from."""
-
-    @classmethod
-    @contextmanager
-    def owners_stopped(cls, root: Path, installed: Stack,
-                       staged: TargetStack) -> Iterator[OwnersStopped]:
-        owners = OwnersStopped()
-        with owners.given_back_on(installed, root):
-            owners.stop(installed, root)
-            yield owners
