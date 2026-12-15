@@ -159,11 +159,6 @@ class NameArgument:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ThreadArgument:
-    thread: Annotated[str, Argument(flags=("--thread",))]
-
-
-@dataclass(frozen=True, kw_only=True)
 class WorktreeArgument:
     worktree: Annotated[Checkout, Argument(flags=("--worktree",))]
 

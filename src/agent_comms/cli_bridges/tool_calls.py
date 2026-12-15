@@ -222,16 +222,11 @@ class AntigravityReadArguments(CliReadArguments):
         )
 
 
-class CliReplacement(WireModel):
-    old_string: str = Field(validation_alias=AliasChoices("old_string", "oldString"))
-    new_string: str = Field(validation_alias=AliasChoices("new_string", "newString"))
-
-
 class CliReplacingArguments(CliPathArguments):
     """A file edit by replacements, however many the runtime's call shape carries."""
 
     @abstractmethod
-    def replacements(self) -> Sequence[CliReplacement]: ...
+    def replacements(self) -> Sequence[CliEditArguments]: ...
 
     def record(self, *, call_id: ToolCallId) -> EditTool:
         edits = tuple(
@@ -252,22 +247,26 @@ class CliReplacingArguments(CliPathArguments):
         )
 
 
-class CliEditArguments(CliReplacement, CliReplacingArguments):
+class CliEditArguments(CliReplacingArguments):
     """One replacement, its fields in the call itself (Claude Code's Edit, OpenCode's edit)."""
 
     cli_names = ("Edit", "edit")
 
-    def replacements(self) -> Sequence[CliReplacement]:
+    def replacements(self) -> Sequence[CliEditArguments]:
         return (self,)
+
+    old_string: str = Field(validation_alias=AliasChoices("old_string", "oldString"))
+
+    new_string: str = Field(validation_alias=AliasChoices("new_string", "newString"))
 
 
 class CliMultiEditArguments(CliReplacingArguments):
     """A list of replacements (Claude Code's MultiEdit)."""
 
     cli_names = ("MultiEdit",)
-    edits: list[CliReplacement]
+    edits: list[CliEditArguments]
 
-    def replacements(self) -> Sequence[CliReplacement]:
+    def replacements(self) -> Sequence[CliEditArguments]:
         return self.edits
 
 

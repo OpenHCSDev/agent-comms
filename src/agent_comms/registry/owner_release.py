@@ -65,14 +65,6 @@ class NoRelease(OwnerRelease):
         raise RelationViolationError("native owner release acknowledgement is missing")
 
 
-@dataclass(frozen=True)
-class ReleasedOwner(ThreadIncarnationRecord):
-    process_identity: Annotated[ProcessState, Column(storage=JsonStorage, nullable=True)]
-
-    def matches(self, expected: Thread) -> bool:
-        return self.incarnation() == expected.incarnation and self.process_identity == expected.process_identity
-
-
 class OwnerReleaseStoreRows(StoreRows):
     """The tables of OwnerReleaseStore; each row declares itself one."""
 
@@ -140,7 +132,8 @@ class SessionRetiredOwnerCompletion(OwnerCompletion):
 
 
 @dataclass(frozen=True)
-class OwnerReleaseEvidence(OwnerReleaseStoreRows, ReleasedOwner, OwnerRelease, TypedTable):
+class OwnerReleaseEvidence(OwnerReleaseStoreRows, ThreadIncarnationRecord, OwnerRelease, TypedTable):
+    process_identity: Annotated[ProcessState, Column(storage=JsonStorage, nullable=True)]
     name: Annotated[str, Column(primary_key=True)]
     before: int
     after: int
@@ -184,6 +177,9 @@ class OwnerReleaseEvidence(OwnerReleaseStoreRows, ReleasedOwner, OwnerRelease, T
         if not actual.includes(released):
             raise RelationViolationError("Native release claim_scope regressed")
         return self
+
+    def matches(self, expected: Thread) -> bool:
+        return self.incarnation() == expected.incarnation and self.process_identity == expected.process_identity
 
 
 @dataclass(frozen=True)

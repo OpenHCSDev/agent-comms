@@ -137,14 +137,9 @@ class Part(TaggedWire, affix=""):
         return ()
 
 
-class PartTime(WireModel):
-    start: int | float
-    end: int | float | None = None
-
-
 class TextualPart(Part, declared_name=None):
     text: str
-    time: PartTime | None = None
+    time: EndedPartTime | None = None
     event_type: ClassVar[builtins.type[LiveTextTranscript]]
     phase: ClassVar[TurnPhase]
 
@@ -232,7 +227,7 @@ class PendingTool(ToolState, declared_name='pending'):
 class RunningTool(PendingTool, declared_name='running'):
     """The call has its arguments and has started: its draft holds its start."""
 
-    time: PartTime
+    time: EndedPartTime
 
     def started_at(self, message: AssistantMessage) -> RecordedEventTime:
         return RecordedEventTime(self.time.start / 1000)
@@ -241,8 +236,10 @@ class RunningTool(PendingTool, declared_name='running'):
         return (call.started(part.id, at.at),)
 
 
-class EndedPartTime(PartTime):
+class EndedPartTime(WireModel):
     end: int | float = Field(...)
+
+    start: int | float
 
 
 class EndedTool(ToolState):

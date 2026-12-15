@@ -78,87 +78,9 @@ class NoCatalog(CatalogAccess):
 
 
 @dataclass(slots=True)
-class CatalogPreferences(CatalogAccess):
-    """The channel preference map owns ordering, pin edits and cleanup."""
-
+class CatalogDocument(CatalogAccess):
     preferences: dict[str, ChannelPreferences] = field(default_factory=dict)
     list_order: type[ChannelSort] = NameChannelSort
-
-    def pinned_threads(self, channel: str) -> frozenset[str]:
-        return self.preferences.get(channel, ChannelPreferences()).pinned_threads
-
-
-    def pinned_members(self) -> dict[str, frozenset[str]]:
-        return {
-            name: value.pinned_threads
-            for name, value in self.preferences.items()
-            if value.pinned_threads
-        }
-
-
-    def set_preferences(self, name: str, activity: ActivityClocks, **changes) -> Channel:
-        channel = self.require_channel(name, activity)
-        preference = self.preferences.get(channel.name, ChannelPreferences(created_at=channel.created_at))
-        self.preferences[channel.name] = replace(preference, **changes)
-        return self.require_channel(channel.name, activity)
-
-
-    def set_list_order(self, order: type[ChannelSort]) -> type[ChannelSort]:
-        self.list_order = order
-        return order
-
-
-    def set_any_mode(self, name: str, enabled: bool, activity: ActivityClocks) -> Channel:
-        if type(enabled) is not bool:
-            raise ValueError("Channel any_mode must be boolean.")
-        unsupported = ValueError("Only existing exact tag channels support any_mode.")
-        try:
-            channel = self.require_channel(name, activity)
-        except UnknownChannelError as error:
-            raise unsupported from error
-        channel.require_exact(unsupported)
-        return self.set_preferences(name, activity, any_mode=enabled)
-
-
-    def set_thread_pinned(self, channel: str, thread: str, pinned: bool) -> None:
-        preference = self.preferences.get(channel, ChannelPreferences())
-        selected = preference.pinned_threads
-        selected = selected | {thread} if pinned else selected - {thread}
-        self.preferences[channel] = replace(preference, pinned_threads=selected)
-
-
-    def rename_thread(self, previous: str, current: str) -> None:
-        """Everything kept under the thread's name follows it: its pin in every channel, and
-        its own channel's sort, pin and place under a parent."""
-        old, new = PersonalChannelTarget.address(previous), PersonalChannelTarget.address(current)
-        self.preferences = {
-            new if name == old else name: replace(
-                preference,
-                pinned_threads=(preference.pinned_threads - {previous}) | {current}
-                if previous in preference.pinned_threads else preference.pinned_threads,
-                parent=new if preference.parent == old else preference.parent,
-            )
-            for name, preference in self.preferences.items()
-        }
-
-
-    def remove_thread(self, thread: str) -> None:
-        """Nothing the thread had stays behind: its pins, and its own channel's preferences."""
-        self.remove_channel(PersonalChannelTarget.address(thread))
-        for name in tuple(self.preferences):
-            self.set_thread_pinned(name, thread, False)
-
-
-    def remove_channel(self, name: str) -> None:
-        self.preferences.pop(name, None)
-        self.preferences = {
-            child: replace(p, parent=None) if p.parent == name else p
-            for child, p in self.preferences.items()
-        }
-
-
-@dataclass(slots=True)
-class CatalogDocument(CatalogPreferences):
     tags: frozenset[str] = frozenset()
     saved_views: dict[str, SavedView] = field(default_factory=dict)
     def __post_init__(self) -> None:
@@ -397,3 +319,67 @@ class CatalogDocument(CatalogPreferences):
             self.list_order = source.list_order
         self.validate_parents()
         return tuple(missing)
+
+    def pinned_threads(self, channel: str) -> frozenset[str]:
+        return self.preferences.get(channel, ChannelPreferences()).pinned_threads
+
+    def pinned_members(self) -> dict[str, frozenset[str]]:
+        return {
+            name: value.pinned_threads
+            for name, value in self.preferences.items()
+            if value.pinned_threads
+        }
+
+    def set_preferences(self, name: str, activity: ActivityClocks, **changes) -> Channel:
+        channel = self.require_channel(name, activity)
+        preference = self.preferences.get(channel.name, ChannelPreferences(created_at=channel.created_at))
+        self.preferences[channel.name] = replace(preference, **changes)
+        return self.require_channel(channel.name, activity)
+
+    def set_list_order(self, order: type[ChannelSort]) -> type[ChannelSort]:
+        self.list_order = order
+        return order
+
+    def set_any_mode(self, name: str, enabled: bool, activity: ActivityClocks) -> Channel:
+        if type(enabled) is not bool:
+            raise ValueError("Channel any_mode must be boolean.")
+        unsupported = ValueError("Only existing exact tag channels support any_mode.")
+        try:
+            channel = self.require_channel(name, activity)
+        except UnknownChannelError as error:
+            raise unsupported from error
+        channel.require_exact(unsupported)
+        return self.set_preferences(name, activity, any_mode=enabled)
+
+    def set_thread_pinned(self, channel: str, thread: str, pinned: bool) -> None:
+        preference = self.preferences.get(channel, ChannelPreferences())
+        selected = preference.pinned_threads
+        selected = selected | {thread} if pinned else selected - {thread}
+        self.preferences[channel] = replace(preference, pinned_threads=selected)
+
+    def rename_thread(self, previous: str, current: str) -> None:
+        """Everything kept under the thread's name follows it: its pin in every channel, and
+        its own channel's sort, pin and place under a parent."""
+        old, new = PersonalChannelTarget.address(previous), PersonalChannelTarget.address(current)
+        self.preferences = {
+            new if name == old else name: replace(
+                preference,
+                pinned_threads=(preference.pinned_threads - {previous}) | {current}
+                if previous in preference.pinned_threads else preference.pinned_threads,
+                parent=new if preference.parent == old else preference.parent,
+            )
+            for name, preference in self.preferences.items()
+        }
+
+    def remove_thread(self, thread: str) -> None:
+        """Nothing the thread had stays behind: its pins, and its own channel's preferences."""
+        self.remove_channel(PersonalChannelTarget.address(thread))
+        for name in tuple(self.preferences):
+            self.set_thread_pinned(name, thread, False)
+
+    def remove_channel(self, name: str) -> None:
+        self.preferences.pop(name, None)
+        self.preferences = {
+            child: replace(p, parent=None) if p.parent == name else p
+            for child, p in self.preferences.items()
+        }
