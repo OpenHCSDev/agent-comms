@@ -125,10 +125,12 @@ _BULK_STOP_MARKER = "All your subagents and background tasks have been stopped"
 
 
 @dataclass(frozen=True)
-class ObservedBackgroundTask:
-    """Own the run_id, task_id declarations."""
+class ObservedBackgroundTaskStart:
+    """One detached Antigravity background task observed at launch."""
 
     task_id: str
+    log: Path
+    description: str
 
     @property
     def run_id(self) -> str:
@@ -136,18 +138,15 @@ class ObservedBackgroundTask:
 
 
 @dataclass(frozen=True)
-class ObservedBackgroundTaskStart(ObservedBackgroundTask):
-    """One detached Antigravity background task observed at launch."""
-
-    log: Path
-    description: str
-
-
-@dataclass(frozen=True)
-class ObservedBackgroundTaskEnd(ObservedBackgroundTask):
+class ObservedBackgroundTaskEnd:
     """Completion or cancellation of a previously launched Antigravity background task."""
 
+    task_id: str
     outcome: RunOutcome
+
+    @property
+    def run_id(self) -> str:
+        return harness_run_id(self.task_id)
 
 
 @dataclass(frozen=True)
