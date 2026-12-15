@@ -53,8 +53,8 @@ class ShadowWorkWakes(Carry):
             cursor_document = FieldCodec.decode(ShadowCursorDocument, document)
             relation_document = assignments.get(path.parent, RelationshipDocument())
             relations = {relation.pair_identity: relation for relation in relation_document.shadows}
-            carried_cursors = tuple(replace(cursor, assigned_at=relations[cursor.pair_identity].created_at)
-                                    if cursor.assigned_at == 0 and cursor.pair_identity in relations else cursor
+            carried_cursors = tuple(replace(cursor, shadow_relation=relations[cursor.shadow_relation.pair_identity])
+                                    if cursor.shadow_relation.created_at == 0 and cursor.shadow_relation.pair_identity in relations else cursor
                                     for cursor in cursor_document.cursors)
             cursor_document = replace(cursor_document, cursors=carried_cursors)
             encoded = FieldCodec.compact(FieldCodec.encode(cursor_document))
