@@ -38,10 +38,10 @@ from agent_comms.team.standing_rules import (
     Degradation,
     FamilyScan,
     HeartbeatFrame,
-    IndependentStandingRule,
     OwedAnswer,
     ReviewTimerUp,
     Sign,
+    UndatedIndependentStandingRule,
     UndatedStandingRule,
 )
 from agent_comms.team.team_service import TeamService
@@ -183,7 +183,7 @@ class VibeCheckUnanswered(Escalation, UndatedStandingRule):
 
 
 @dataclass(frozen=True)
-class Chokehold(IndependentStandingRule, UndatedStandingRule):
+class Chokehold(UndatedIndependentStandingRule):
     """A vibe check ignored past its window: the teammate who ignored it is paused, never the
     teammates whose work shares its board, and told in a burst it cannot skim what resumes it."""
 

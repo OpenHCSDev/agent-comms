@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
-from agent_comms.cli_verbs.cli_commands import HeartbeatResult, NameArgument
+from agent_comms.cli_verbs.cli_verb import CliBus
+from agent_comms.cli_verbs.cli_commands import HeartbeatResult, NamedTargetCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 
 
 @dataclass(frozen=True, kw_only=True)
-class HeartbeatCliCommand(NameArgument, CliCommand):
+class HeartbeatCliCommand(NamedTargetCliCommand):
     help = "Mark thread running"
 
     def apply(self, ctx: CliBus) -> CliResult:

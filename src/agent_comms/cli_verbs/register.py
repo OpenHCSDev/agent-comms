@@ -4,8 +4,8 @@ import dataclasses
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
-from agent_comms.cli_verbs.cli_commands import NameArgument, _tags
+from agent_comms.cli_verbs.cli_verb import CliBus
+from agent_comms.cli_verbs.cli_commands import NamedTargetCliCommand, _tags
 from agent_comms.cli_verbs.cli_result import CliResult, RegisteredResult
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity, ProcessState
 from agent_comms.nominal.field_codec import Argument, Normalize
@@ -15,7 +15,7 @@ from agent_comms.registry.threads import ExternalThread, Thread
 
 
 @dataclass(frozen=True, kw_only=True)
-class RegisterCliCommand(NameArgument, CliCommand):
+class RegisterCliCommand(NamedTargetCliCommand):
     help = "Register a thread"
     worktree: Annotated[Checkout, Argument(flags=("--worktree",))]
     tags: Annotated[

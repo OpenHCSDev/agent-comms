@@ -8,7 +8,7 @@ from typing import Annotated, ClassVar, Generic, Self, TypeVar
 from pydantic import JsonValue
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
-from agent_comms.cli_verbs.cli_result import CliResult, ResultShower, TargetEditResult
+from agent_comms.cli_verbs.cli_result import CliResult, ResultShower, TargetEditResult, TargetReport
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.target_command_bindings import TargetCommandBindings
 from agent_comms.cli_verbs.target_fields import TargetField
@@ -317,7 +317,7 @@ class PreparedTargetAction(TargetAction, ToolResult):
                      for item, options in zip(self.editable_fields, self.offered, strict=True))
 
 
-class TargetOutcome(LifecycleCapability, ABC):
+class TargetOutcome(TargetReport, LifecycleCapability, ABC):
     """One attempted selection member; failure never claims absence of effects."""
 
     @abstractmethod
@@ -330,12 +330,6 @@ class TargetOutcome(LifecycleCapability, ABC):
 
     @abstractmethod
     def owner_start_for(self, target_name: str) -> OwnerStart: ...
-
-    def reconnect_targets(self) -> tuple[str, ...]:
-        return ()
-
-    def open_targets(self) -> tuple[str, ...]:
-        return ()
 
 
 @dataclass(frozen=True)

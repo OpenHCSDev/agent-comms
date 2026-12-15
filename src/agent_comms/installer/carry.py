@@ -14,7 +14,7 @@ from agent_comms.installer.runtime_resolution import RuntimeResolution
 from agent_comms.installer.target_tree import STEPS
 from agent_comms.projects.repo import Repo
 from agent_comms.storage.locked_store import DocumentChange, DurableFile, LockedStore
-from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
+from agent_comms.storage.store_files import DependentSingleFileStore
 
 
 @dataclass(frozen=True)
@@ -140,7 +140,11 @@ class FinishedCarries:
 
 
 @dataclass(frozen=True, slots=True)
-class FinishedCarryStore(SingleFileStore, DurableFile, LockedStore[FinishedCarries], DependentStateTier):
+class FinishedCarryStore(
+    DependentSingleFileStore,
+    DurableFile,
+    LockedStore[FinishedCarries],
+):
     """The bus owns which carries it has run; installs read it instead of dry-running them."""
 
     filename: ClassVar[str] = "finished_carries.json"

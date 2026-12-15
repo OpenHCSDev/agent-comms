@@ -13,6 +13,18 @@ from agent_comms.nominal.field_codec import FieldCodec, PresenceExclude, Subclas
 from agent_comms.transport.tool_result import DeclaredReply, ToolResult
 
 
+class TargetReport:
+    """Own the open_targets, reconnect_targets declarations."""
+
+    __slots__ = ()
+
+    def reconnect_targets(self) -> tuple[str, ...]:
+        return ()
+
+    def open_targets(self) -> tuple[str, ...]:
+        return ()
+
+
 class ResultShower(ABC):
     """A front end that displays successful and failed command outcomes."""
 
@@ -23,19 +35,13 @@ class ResultShower(ABC):
     def show_error(self, error: Exception | str, title: str) -> None: ...
 
 
-class CliResult(DeclaredReply):
+class CliResult(TargetReport, DeclaredReply):
     """Every result a command returns; a result kind overrides what it decides."""
 
     __slots__ = ()
 
     def show(self, shower: ResultShower, label: str, title: str) -> None:
         shower.show_done(label, title)
-
-    def reconnect_targets(self) -> tuple[str, ...]:
-        return ()
-
-    def open_targets(self) -> tuple[str, ...]:
-        return ()
 
     def exit_code(self) -> int:
         return 0

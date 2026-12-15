@@ -29,8 +29,6 @@ from agent_comms.cli_bridges.claude_transcript import ClaudeTranscript
 from agent_comms.cli_bridges.session_watch import DeafWatch
 from agent_comms.coordination.service_passes import ServicePassStore, TeamPass
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
-from agent_comms.execution.turn_bound import TurnsSince
-from agent_comms.execution.turn_digests import TurnDigestRead
 from agent_comms.execution.watch_passes import ConnectorWatch, WatchPass
 from agent_comms.installer.build_identity import (
     InstalledBuild,
@@ -89,6 +87,7 @@ from agent_comms.team.standing_rules import (
     SinceDatedStandingRule,
     StandingRule,
     SubjectsStandingRule,
+    UndatedIndependentStandingRule,
     UndatedStandingRule,
     UrgentStandingRule,
 )
@@ -279,7 +278,11 @@ class DiedInstallDue(RunInstallDue):
 
 
 @dataclass(frozen=True)
-class RequestStalled(UrgentStandingRule, OwnerFlaggedStandingRule, IndependentStandingRule, UndatedStandingRule):
+class RequestStalled(
+    UrgentStandingRule,
+    OwnerFlaggedStandingRule,
+    UndatedIndependentStandingRule,
+):
     """Tristan's own request with nothing serving it: his lines lead the board and wake the
     teammate every beat until an order serves it, never sit under WATCHING."""
 
@@ -497,7 +500,7 @@ class DeliveryAwaitingJudgement(
 
 
 @dataclass(frozen=True)
-class GoalBlocked(UrgentStandingRule, IndependentStandingRule, UndatedStandingRule):
+class GoalBlocked(UrgentStandingRule, UndatedIndependentStandingRule):
     """A visible thread's own goal is blocked, with or without a teammate order."""
 
     thread: ThreadIncarnation
@@ -522,7 +525,7 @@ class GoalBlocked(UrgentStandingRule, IndependentStandingRule, UndatedStandingRu
 
 
 @dataclass(frozen=True)
-class HolderGone(IndependentStandingRule, UndatedStandingRule):
+class HolderGone(UndatedIndependentStandingRule):
     """An order still held by a unit that was deleted or registered again since the order:
     no registered thread can deliver it, so its order state names what clears it."""
 
@@ -550,7 +553,7 @@ class HolderGone(IndependentStandingRule, UndatedStandingRule):
 
 
 @dataclass(frozen=True)
-class UnownedWheelSpin(IdleExecutors, IndependentStandingRule, UndatedStandingRule, FamilyScan):
+class UnownedWheelSpin(IdleExecutors, UndatedIndependentStandingRule, FamilyScan):
     """A unit holds no next order while the board has unowned rows; Core hands the row to it
     without a teammate turn, restarting the row's review window at the handoff."""
 
@@ -943,7 +946,7 @@ class ForkStalled(IndependentStandingRule, DatedStandingRule):
 
 
 @dataclass(frozen=True)
-class SlowInstallPhase(IndependentStandingRule, UndatedStandingRule):
+class SlowInstallPhase(UndatedIndependentStandingRule):
     """A phase of the install that built the running runtime took longer than the healthy
     line (rules/no-waiting.md). The install's own result record holds every phase's
     exclusive seconds; its stderr and bus summary are renderings of the same clock."""
@@ -980,7 +983,7 @@ class SlowInstallPhase(IndependentStandingRule, UndatedStandingRule):
 
 
 @dataclass(frozen=True)
-class Scrutinize(IndependentStandingRule, UndatedStandingRule):
+class Scrutinize(UndatedIndependentStandingRule):
     threshold: ClassVar[int] = 2
     holder: Assignment
     todo: Todo
@@ -1011,7 +1014,7 @@ class Scrutinize(IndependentStandingRule, UndatedStandingRule):
 
 
 @dataclass(frozen=True)
-class RuleGateDisabled(UrgentStandingRule, IndependentStandingRule, UndatedStandingRule):
+class RuleGateDisabled(UrgentStandingRule, UndatedIndependentStandingRule):
     """Rules are not being dealt on this host, and the off-alarm has not been silenced in Settings."""
 
     cause: str

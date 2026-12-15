@@ -512,23 +512,27 @@ class SessionSelectionArgument:
         raise ValueError("Managed Pi session selection belongs to SelectedSession")
 
 
-class SessionArgument(SessionSelectionArgument, NamedOption, ValueArgument):
+class NamedSessionOption(SessionSelectionArgument, NamedOption, ValueArgument, declared_name=None):
+    """Composes NamedOption, SessionSelectionArgument, ValueArgument."""
+
+
+class SessionArgument(NamedSessionOption):
     pass
 
 
-class SessionDirArgument(SessionSelectionArgument, NamedOption, ValueArgument):
+class SessionDirArgument(NamedSessionOption):
     pass
 
 
-class NativeInputProofArgument(SessionSelectionArgument, NamedOption, ValueArgument):
+class NativeInputProofArgument(NamedSessionOption):
     """Only the captured bus owner supplies native proof storage."""
 
 
-class SessionIdArgument(SessionSelectionArgument, NamedOption, ValueArgument):
+class SessionIdArgument(NamedSessionOption):
     pass
 
 
-class ForkArgument(SessionSelectionArgument, NamedOption, ValueArgument):
+class ForkArgument(NamedSessionOption):
     pass
 
 

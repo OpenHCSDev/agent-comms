@@ -52,7 +52,7 @@ from agent_comms.storage.locked_store import (
     PatternFile,
 )
 from agent_comms.storage.recorded_time import EventTime, UnrecordedEventTime
-from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
+from agent_comms.storage.store_files import DependentSingleFileStore
 from agent_comms.storage.typed_table import TypedTable
 from agent_comms.task_attachments.disclosure_text import (
     AccentTone,
@@ -590,9 +590,14 @@ class TeamUpdateNotice(TeamUpdate, declared_name="team_notice"):
 
 
 @dataclass(frozen=True, slots=True)
-class TeamUpdateStore(PatternFile, SingleFileStore, DurableFile,
-                      EmptyTupleDocument, LockedStore[tuple[TeamUpdate, ...]], DependentStateTier,
-                      declared_name="team_update_store"):
+class TeamUpdateStore(
+    PatternFile,
+    DependentSingleFileStore,
+    DurableFile,
+    EmptyTupleDocument,
+    LockedStore[tuple[TeamUpdate, ...]],
+    declared_name="team_update_store",
+):
     """Legacy per-recipient files retained only for their existing migration controls.
 
     Product readers and heartbeat writers use TeamBoardPublicationStore, the one atomic

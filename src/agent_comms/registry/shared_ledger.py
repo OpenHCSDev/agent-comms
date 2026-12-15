@@ -13,7 +13,7 @@ from agent_comms.nominal.field_codec import FieldCodec, JsonShapeFamily, JsonSha
 from agent_comms.registry.thread_owned_state import DocumentThreadOwnedState
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import CarriedDocument
-from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
+from agent_comms.storage.store_files import DependentSingleFileStore
 
 class LedgerValue(DeclaredFamily, JsonShapeFamily, JsonShapeMember, affix="LedgerValue"):
     """Free-form JSON decoded once; each shape owns its structural references."""
@@ -102,7 +102,11 @@ class LedgerDocument(LedgerValue, CliResult):
 
 
 @dataclass(frozen=True, slots=True)
-class SharedLedger(SingleFileStore, DocumentThreadOwnedState, CarriedDocument[LedgerDocument], DependentStateTier):
+class SharedLedger(
+    DependentSingleFileStore,
+    DocumentThreadOwnedState,
+    CarriedDocument[LedgerDocument],
+):
     """One free-form JSON document; no in-memory mirror."""
 
     filename: ClassVar[str] = "ledger.json"

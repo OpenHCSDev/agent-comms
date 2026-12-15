@@ -16,7 +16,7 @@ from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, Message
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.rule_probes import Probe, ProbeContext
 from agent_comms.storage.locked_store import LockedStore
-from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
+from agent_comms.storage.store_files import DependentSingleFileStore
 from agent_comms.team.prompt_reads import DealtSource
 from agent_comms.team.rule_file import RuleFile
 
@@ -34,7 +34,7 @@ class OpenedReads:
 
 
 @dataclass(frozen=True, slots=True)
-class OpenedReadsStore(SingleFileStore, LockedStore[OpenedReads], DependentStateTier):
+class OpenedReadsStore(DependentSingleFileStore, LockedStore[OpenedReads]):
     """One session's opened reads beside its deal. Each read is judged and recorded in one
     change, so concurrent hooks see every read opened before theirs."""
 
@@ -113,7 +113,7 @@ class MeantRecord:
 
 
 @dataclass(frozen=True, slots=True)
-class MeantStore(SingleFileStore, LockedStore[MeantRecord], DependentStateTier):
+class MeantStore(DependentSingleFileStore, LockedStore[MeantRecord]):
     """One session's questions beside its deal. A parallel batch's hooks each decide under the
     lock, so one dodge is answered once, not once per refused call."""
 
@@ -351,7 +351,7 @@ class RefreshCycle:
 
 
 @dataclass(frozen=True, slots=True)
-class RefreshCycleStore(SingleFileStore, LockedStore[RefreshCycle], DependentStateTier):
+class RefreshCycleStore(DependentSingleFileStore, LockedStore[RefreshCycle]):
     """One session's relative refresh budget and once-per-crossing receipts."""
 
     record_type = RefreshCycle
