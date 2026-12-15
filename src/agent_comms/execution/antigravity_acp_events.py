@@ -440,7 +440,7 @@ class SessionInfoUpdateAcpUpdate(AntigravityAcpUpdate, declared_name="session_in
     def convert(self, state: AcpTurnStreamState) -> Iterator[AgentEvent]:
         cleaned = (self.title or "").strip()
         if cleaned:
-            yield events.SessionRenamed(name=cleaned)
+            yield events.SessionRenamed(name=cleaned, initial_only=True)
 
 
 class PlanAcpUpdate(AntigravityAcpUpdate, declared_name="plan"):

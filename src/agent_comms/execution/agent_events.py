@@ -444,3 +444,4 @@ class SessionRenamed(AgentEvent):
     """The underlying harness reported a new display name for this session."""
 
     name: str
+    initial_only: bool = False

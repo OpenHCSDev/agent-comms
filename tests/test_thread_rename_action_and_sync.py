@@ -62,7 +62,7 @@ def test_inbound_pi_and_antigravity_session_rename_events() -> None:
         {"sessionUpdate": "session_info_update", "title": "  Beta Rename  "},
         state,
     )
-    assert acp_events == (SessionRenamed(name="Beta Rename"),)
+    assert acp_events == (SessionRenamed(name="Beta Rename", initial_only=True),)
     assert AntigravityAcpUpdate.decode({"sessionUpdate": "session_info_update"}, state) == ()
 
 
