@@ -79,30 +79,10 @@ class TeammateTalk:
         return sum(message.text_size for message in self.messages)
 
 
-class TeammateTalkRule(HolderLine, FamilyScan, declared_name=None):
-    """Rules over one unit's talk share the heartbeat's existing unit observations."""
-
-    @classmethod
-    def scan_observed(
-        cls, comms: Comms, observed: Sequence[TeammateState], frame: HeartbeatFrame
-    ) -> tuple[Self, ...]:
-        # An unreadable source has no readable unit, so its talk is never re-read here.
-        talks = tuple(TeammateTalk(state.source)
-                      for state in observed for _unit in state.readable_units())
-        return tuple(
-            rule
-            for member in cls.members_with(cls)
-            for talk in talks
-            for rule in member.derive(talk)
-        )
-
-    @classmethod
-    @abstractmethod
-    def derive(cls, talk: TeammateTalk) -> Iterator[Self]: ...
 
 
 @dataclass(frozen=True)
-class Ceremony(TeammateTalkRule, UndatedStandingRule):
+class Ceremony(UndatedStandingRule, HolderLine, FamilyScan):
     """A unit publishes far more text than it commits: the report has become the work."""
 
     characters: int = field(compare=False)
@@ -121,4 +101,18 @@ class Ceremony(TeammateTalkRule, UndatedStandingRule):
             f" {self.commits} commits in the last hour, limit {self.per_commit} per commit."
             " the receipt printer is louder than the compiler -> commit, diff stat,"
             " file:line, Assumed:, nothing else"
+        )
+
+    @classmethod
+    def scan_observed(
+        cls, comms: Comms, observed: Sequence[TeammateState], frame: HeartbeatFrame
+    ) -> tuple[Self, ...]:
+        # An unreadable source has no readable unit, so its talk is never re-read here.
+        talks = tuple(TeammateTalk(state.source)
+                      for state in observed for _unit in state.readable_units())
+        return tuple(
+            rule
+            for member in cls.members_with(cls)
+            for talk in talks
+            for rule in member.derive(talk)
         )

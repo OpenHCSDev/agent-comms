@@ -511,9 +511,11 @@ class WriteDescriptorRedirect(NumberedRedirect, spellings=('>&',)):
         return OutputRedirection(word.value)
 
 
-class DocumentRedirect(NumberedRedirect, spellings=('<<',)):
+
+
+class TabbedDocumentRedirect(NumberedRedirect):
     def bind(self, word: ShellWord) -> Redirection:
-        return word.document()
+        return word.tabbed_document()
 
     def operand(self) -> HereDocumentTarget:
         return HereDocumentTarget(self)
@@ -524,11 +526,6 @@ class DocumentRedirect(NumberedRedirect, spellings=('<<',)):
             parser.target = TabbedDocumentRedirect(
                 '<<-', self.start, parser.lexer.position, '<<-').operand()
         return iter(())
-
-
-class TabbedDocumentRedirect(DocumentRedirect):
-    def bind(self, word: ShellWord) -> Redirection:
-        return word.tabbed_document()
 
 
 class ArgumentTarget:

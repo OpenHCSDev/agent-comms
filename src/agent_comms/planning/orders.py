@@ -1463,69 +1463,9 @@ class PresentCheckout(ProgressCheckout):
         return ((sha, at) for sha, at in self.origin_pushes if sha in published)
 
 
-class CheckoutReads(RepositoryReads):
-    """Share repository histories and distinct worktree readers within one frame."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._checkouts: dict[Path, PresentCheckout] = {}
-        self._branch_mains: dict[RepositoryName, str] = {}
-        self._branch_facts: dict[Path, BranchDifference] = {}
-        self._conflicts: dict[tuple[str, str], tuple[str, ...]] = {}
-
-    def checkout(self, path: Path) -> PresentCheckout:
-        """This read's one reader of the checkout at path."""
-        path = path.resolve()
-        return self._checkouts.setdefault(path, PresentCheckout(path, reads=self))
-
-    def progress_checkout(self, path: Path) -> ProgressCheckout:
-        """The checkout at path, or a retired one that holds no history: this read alone
-        turns the filesystem's answer into the progress family."""
-        if Checkout.git_roots(path):
-            return self.checkout(path)
-        return MissingCheckout(path)
 
 
-    def branch_difference(self, path: Path) -> BranchDifference:
-        """All consumers share each branch read and one main commit per repository."""
-        path = path.resolve()
-        if path not in self._branch_facts:
-            reader = self.checkout(path).branches
-            repository = RepositoryName(*reader.repository)
-            if repository not in self._branch_mains:
-                self._branch_mains[repository] = reader.origin_main
-            self._branch_facts[path] = reader.difference(self._branch_mains[repository])
-        return self._branch_facts[path]
-
-    @property
-    def captured_branch_paths(self) -> frozenset[Path]:
-        """Captured branch membership, including worktrees retired since this cut."""
-        return frozenset(self._branch_facts)
-
-    def require_branch_difference(self, path: Path) -> BranchDifference:
-        """Consume this cut's required branch input without opening another Git read."""
-        path = path.resolve()
-        if path not in self._branch_facts:
-            raise WorkBranchError(f"Unprepared branch difference in {path}")
-        return self._branch_facts[path]
-
-    def branch_conflicts(self, checkout: Path, left: str, right: str) -> tuple[str, ...]:
-        """The paths two commits cannot merge, read once per pair in this cut; a merge has
-        no direction, so either order names the same answer."""
-        pair = (min(left, right), max(left, right))
-        if pair not in self._conflicts:
-            self._conflicts[pair] = Repo.merge_conflicts(checkout, *pair)
-        return self._conflicts[pair]
-
-    def require_branch_conflicts(self, left: str, right: str) -> tuple[str, ...]:
-        """Consume this cut's prepared merge answer without opening another Git read."""
-        pair = (min(left, right), max(left, right))
-        if pair not in self._conflicts:
-            raise WorkBranchError(f"Unprepared merge of {left} and {right}")
-        return self._conflicts[pair]
-
-
-class ProgressRead(PullRequests, CheckoutReads):
+class ProgressRead(PullRequests):
     """One read of order progress: its GitHub facts and its checkouts' Git facts."""
 
     @classmethod
@@ -1565,6 +1505,10 @@ class ProgressRead(PullRequests, CheckoutReads):
 
     def __init__(self, todos: Sequence[Todo] = ()) -> None:
         super().__init__(todos)
+        self._checkouts: dict[Path, PresentCheckout] = {}
+        self._branch_mains: dict[RepositoryName, str] = {}
+        self._branch_facts: dict[Path, BranchDifference] = {}
+        self._conflicts: dict[tuple[str, str], tuple[str, ...]] = {}
         self._progress: dict[str, OrderProgress] = {}
         self._forge_at = time.time()
 
@@ -1583,6 +1527,56 @@ class ProgressRead(PullRequests, CheckoutReads):
                     todo, registry, self, snapshot=snapshot,
                 )
         return {todo.id: self._progress[todo.id] for todo in held}
+
+    def checkout(self, path: Path) -> PresentCheckout:
+        """This read's one reader of the checkout at path."""
+        path = path.resolve()
+        return self._checkouts.setdefault(path, PresentCheckout(path, reads=self))
+
+    def progress_checkout(self, path: Path) -> ProgressCheckout:
+        """The checkout at path, or a retired one that holds no history: this read alone
+        turns the filesystem's answer into the progress family."""
+        if Checkout.git_roots(path):
+            return self.checkout(path)
+        return MissingCheckout(path)
+
+    def branch_difference(self, path: Path) -> BranchDifference:
+        """All consumers share each branch read and one main commit per repository."""
+        path = path.resolve()
+        if path not in self._branch_facts:
+            reader = self.checkout(path).branches
+            repository = RepositoryName(*reader.repository)
+            if repository not in self._branch_mains:
+                self._branch_mains[repository] = reader.origin_main
+            self._branch_facts[path] = reader.difference(self._branch_mains[repository])
+        return self._branch_facts[path]
+
+    @property
+    def captured_branch_paths(self) -> frozenset[Path]:
+        """Captured branch membership, including worktrees retired since this cut."""
+        return frozenset(self._branch_facts)
+
+    def require_branch_difference(self, path: Path) -> BranchDifference:
+        """Consume this cut's required branch input without opening another Git read."""
+        path = path.resolve()
+        if path not in self._branch_facts:
+            raise WorkBranchError(f"Unprepared branch difference in {path}")
+        return self._branch_facts[path]
+
+    def branch_conflicts(self, checkout: Path, left: str, right: str) -> tuple[str, ...]:
+        """The paths two commits cannot merge, read once per pair in this cut; a merge has
+        no direction, so either order names the same answer."""
+        pair = (min(left, right), max(left, right))
+        if pair not in self._conflicts:
+            self._conflicts[pair] = Repo.merge_conflicts(checkout, *pair)
+        return self._conflicts[pair]
+
+    def require_branch_conflicts(self, left: str, right: str) -> tuple[str, ...]:
+        """Consume this cut's prepared merge answer without opening another Git read."""
+        pair = (min(left, right), max(left, right))
+        if pair not in self._conflicts:
+            raise WorkBranchError(f"Unprepared merge of {left} and {right}")
+        return self._conflicts[pair]
 
 
 @dataclass(frozen=True)
@@ -4524,9 +4518,11 @@ class CarriedHeadVerdict(ReviewedHeadVerdict):
         return f"carried from {self.source.head[:9]}: same change"
 
 
+
+
 @dataclass(frozen=True)
-class ExplainedGrowth:
-    """Source review and combined promotion share the same explicit growth contract."""
+class GrownHeadVerdict(ReviewedHeadVerdict):
+    """Acceptance of a source whose growth the reviewer explains file by file."""
 
     growth: GrowthReason
 
@@ -4535,11 +4531,6 @@ class ExplainedGrowth:
                        if not self.growth.names(path)]:
             raise TodoError(f"--growth names no reason for {', '.join(unnamed)} "
                             f"({growth.listing()}).")
-
-
-@dataclass(frozen=True)
-class GrownHeadVerdict(ExplainedGrowth, ReviewedHeadVerdict):
-    """Acceptance of a source whose growth the reviewer explains file by file."""
 
 
 @dataclass(frozen=True)
