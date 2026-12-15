@@ -639,18 +639,16 @@ class GoalAttemptStore(
             )
             return attempt
 
-        result = self._change(
-            write,
-            lambda value: value.readback(
-                self,
-                ReservedAttempt(),
-                Generation(goal_id, expected_generation, ReservedGeneration(), value.attempt_id),
-            ),
-        )
+        result = self._change(write, lambda value: self._readback_reserved(value, ReservedAttempt()))
         # A recovered/new store instance cannot claim an old reservation.
         self._ready_grants.pop((goal_id, expected_generation), None)
         self._owned.add(result.attempt_id)
         return result
+
+    def _readback_reserved(self, reservation: Reservation, state: ReservedAttempt | ClaimedAttempt) -> bool:
+        return reservation.readback(
+            self, state, Generation(reservation.goal_id, reservation.generation, ReservedGeneration(), reservation.attempt_id),
+        )
 
     def claim_launch(self, reservation: Reservation) -> LaunchPermit:
         """One-shot durable pre-launch claim; only this reserving instance may use it."""
@@ -663,19 +661,7 @@ class GoalAttemptStore(
             return LaunchPermit(reservation)
 
         try:
-            return self._change(
-                write,
-                lambda value: value.reservation.readback(
-                    self,
-                    ClaimedAttempt(),
-                    Generation(
-                        reservation.goal_id,
-                        reservation.generation,
-                        ReservedGeneration(),
-                        reservation.attempt_id,
-                    ),
-                ),
-            )
+            return self._change(write, lambda value: self._readback_reserved(value.reservation, ClaimedAttempt()))
         finally:
             # Even an uncertain claim cannot be used twice in this process.
             self._owned.discard(reservation.attempt_id)

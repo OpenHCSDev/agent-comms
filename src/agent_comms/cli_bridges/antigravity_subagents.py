@@ -303,19 +303,6 @@ class FollowedAntigravitySubagent(AntigravityJsonLines):
     def transcript_path(self) -> Path:
         return AntigravityTranscript.full_source(self.source)
 
-    def _read_lines(self, path: Path, start: int) -> tuple[int, list[AntigravityRecord]]:
-        if not path.is_file():
-            return start, []
-        records: list[AntigravityRecord] = []
-        with path.open("rb") as stream:
-            end = stream.seek(0, 2)
-            if end <= start:
-                return start, records
-            for offset, raw in self.complete_lines(stream, start, end):
-                with suppress(ValueError, KeyError):
-                    records.append(self.decode_line(raw, offset))
-            return stream.tell(), records
-
     def _reverse_records(self) -> Iterator[AntigravityRecord]:
         path = self.transcript_path()
         if not path.is_file():
@@ -377,7 +364,7 @@ class FollowedAntigravitySubagent(AntigravityJsonLines):
                 signal: ChangeSignal | None = None
                 while not self.stop_event.is_set() and not finished:
                     path = self.transcript_path()
-                    cursor, records = await asyncio.to_thread(self._read_lines, path, cursor)
+                    cursor, records = await asyncio.to_thread(self.read_complete_records, path, cursor)
                     for record in records:
                         for update in self.record_updates(record, session, record.position, b""):
                             await self.comms.bus.when_open(partial(update.publish, output))
@@ -525,20 +512,8 @@ class AntigravityActivityObserver(RecentAntigravityWindow):
         self, path: Path, start: int
     ) -> tuple[int, list[tuple[AntigravityRecord, str]]]:
         """Read complete parent transcript lines from `start` (or recent window when `start < 0`)."""
-        if not path.is_file():
-            return start, []
-        collected: list[tuple[AntigravityRecord, str]] = []
-        with path.open("rb") as stream:
-            end = stream.seek(0, 2)
-            offset_start = self.history_start(stream, end) if start < 0 else start
-            if end <= offset_start:
-                return offset_start, collected
-            for offset, raw in self.complete_lines(stream, offset_start, end):
-                with suppress(ValueError, KeyError):
-                    record = self.decode_line(raw, offset)
-                    if (text := record.parent_signal_text()) is not None:
-                        collected.append((record, text))
-            return stream.tell(), collected
+        pos, records = self.read_complete_records(path, start, recent_if_negative=True)
+        return pos, [(r, text) for r in records if (text := r.parent_signal_text()) is not None]
 
     def _reconcile_initial(self, records: list[tuple[AntigravityRecord, str]]) -> None:
         """Replay the recent parent window so only STILL-OPEN tasks and subagents are started."""

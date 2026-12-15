@@ -389,14 +389,22 @@ class InboxWatch:
         with client_wire(self.root) as comms:
             yield comms
 
+    def _read_deliveries(
+        self, comms: Comms, after: TakenInputPosition, limit: int | None = None,
+    ) -> tuple[WatchedDelivery, ...]:
+        request = (
+            CommsInboxTool(thread=self.thread, after=after, wait=NoWait())
+            if limit is None
+            else CommsInboxTool(thread=self.thread, after=after, limit=limit, wait=NoWait())
+        )
+        return WatchedDelivery.read(comms, request.messages(comms))
+
     def untaken(self, after: TakenInputPosition = TakenInputStart()) -> tuple[WatchedDelivery, ...]:
         """What no harness took after ``after``, with its files: a socket that took a message
         never has an older untaken one, so its next read starts past it instead of at the
         thread's birth."""
         with self.wire() as comms:
-            request = CommsInboxTool(
-                thread=self.thread, after=after, wait=NoWait())
-            return WatchedDelivery.read(comms, request.messages(comms))
+            return self._read_deliveries(comms, after)
 
     def untaken_since(
         self, after: TakenInputPosition, last_seq: int,
@@ -421,9 +429,7 @@ class InboxWatch:
                         db, last_seq, bus_seq, delivery.index_targets,
                     ):
                         return bus_seq, ()
-            request = CommsInboxTool(
-                thread=self.thread, after=after, limit=self.live_page_limit, wait=NoWait())
-            deliveries = WatchedDelivery.read(comms, request.messages(comms))
+            deliveries = self._read_deliveries(comms, after, self.live_page_limit)
             next_seq = deliveries[-1].message.reference.seq if deliveries else bus_seq
             return next_seq, deliveries
 
@@ -438,13 +444,9 @@ class InboxWatch:
             with comms.registry.store.coordinator_reader.reader_snapshot() as db:
                 latest = HarnessDelivery.latest(db, RemoteWatchHistory, lookup)
             high_water = latest[0].seq if latest else 0
-            request = CommsInboxTool(
-                thread=self.thread,
-                after=NewestTakenInput(after_seq=high_water),
-                limit=self.initial_backlog_limit,
-                wait=NoWait(),
+            deliveries = self._read_deliveries(
+                comms, NewestTakenInput(after_seq=high_water), self.initial_backlog_limit,
             )
-            deliveries = WatchedDelivery.read(comms, request.messages(comms))
             if deliveries:
                 newest = deliveries[-1].message.reference
                 return max(bus_seq, newest.seq), TakenInputStart().advanced(newest), deliveries
