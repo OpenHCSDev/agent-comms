@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, is_dataclass, make_dataclass, replace
 from functools import cache
 from pathlib import Path
-from typing import Annotated
+from typing import cast, Annotated
 
 from objectstate import (
     GlobalConfigBase,
@@ -558,6 +558,17 @@ class AgentSettings:
     ) -> TeamBoardSettings:
         """Effective team-board enforcement settings at ``scope`` (Global -> Project)."""
         return self.resolve(scope).values.team_board
+
+    def cli_model_for[Settings: CliModelSettings](
+        self,
+        settings_type: type[Settings],
+        scope: AgentSettingsScope = GlobalSettingsScope(),
+    ) -> Settings:
+        """Effective per-harness CLI model/account settings at ``scope`` (Global -> Project -> Thread)."""
+        group = self.resolve(scope).groups().get(settings_type)
+        if group is not None:
+            return cast(Settings, group)
+        return settings_type()
 
     def model_settings_for(self, project: Path, thread: str) -> dict[type, object]:
         """Each group as the model catalogue reads it for a picker on ``thread``: resolved at

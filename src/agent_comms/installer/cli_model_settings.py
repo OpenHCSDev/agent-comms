@@ -15,6 +15,7 @@ from typing import Annotated
 from python_introspect import FieldLabel
 
 from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ServiceTier, ThinkingLevelField
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from agent_comms.installer.model_listing import CliModelId
 from agent_comms.nominal.configuration_record import ConfigurationRecord
 from agent_comms.nominal.field_codec import Catalog, Description
@@ -30,6 +31,11 @@ class CliModelSettings(ConfigurationRecord):
         FieldLabel("Preferred models"),
         Description("The models this CLI's picker lists first, in this order, by its own ids"),
     ] = ()
+    account: Annotated[
+        ProviderAccount,
+        FieldLabel("Account"),
+        Description("Named credential profile for this CLI/provider (`default` uses the standard home)"),
+    ] = DEFAULT_PROVIDER_ACCOUNT
 
 
 @dataclass(frozen=True)
@@ -68,7 +74,7 @@ class OpenCodeModelSettings(CliModelSettings):
 
 @dataclass(frozen=True)
 class AntigravityModelSettings(CliModelSettings, ReasoningPreference):
-    """Antigravity's models run on native Pi, which takes the reasoning level."""
+    """Antigravity's models run on multiplexed native `agy acp`, which takes the reasoning level."""
 
 
 @dataclass(frozen=True)

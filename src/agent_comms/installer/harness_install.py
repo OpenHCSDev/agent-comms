@@ -32,6 +32,15 @@ import agent_comms_hooks
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_process import Platform, ResidentManager
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.provider_account import (
+    AntigravityAccountStorage,
+    ClaudeCodeAccountStorage,
+    CodexAccountStorage,
+    OpenCodeAccountStorage,
+    PiAccountStorage,
+    ProviderAccount,
+    ProviderAccountStorage,
+)
 from agent_comms.execution.native_arguments import (
     AntigravityProvider,
     ModelProvider,
@@ -156,6 +165,18 @@ class Harness(DeclaredFamily, ModelListingMechanism, affix="Harness"):
         except ModelListingFailed as failure:
             return UnlistedModels(str(failure))
 
+    account_storage: ClassVar[type[ProviderAccountStorage]] = PiAccountStorage
+
+    @classmethod
+    def login_provider(cls) -> str:
+        """The provider identifier passed to Core's `/provider-login` endpoint."""
+        return cls.declared_name
+
+    @classmethod
+    def list_accounts(cls) -> tuple[ProviderAccount, ...]:
+        """Known credential profiles for this harness/provider."""
+        return cls.account_storage.list_accounts()
+
     @classmethod
     @abstractmethod
     def login_command(cls) -> tuple[str, ...]:
@@ -166,7 +187,13 @@ class Harness(DeclaredFamily, ModelListingMechanism, affix="Harness"):
     def catalogued(cls, listing: ModelListing, settings: Mapping[type, object]) -> CliModels:
         """This harness in the catalogue, as ``settings`` (each settings group by its class)
         configure its picks."""
-        return CliModels(cls.title, listing, cls.login_command())
+        return CliModels(
+            cls.title,
+            listing,
+            cls.login_command(),
+            provider=cls.login_provider(),
+            accounts=cls.list_accounts(),
+        )
 
     @classmethod
     def present(cls, home: Path) -> tuple[Self, ...]:
@@ -221,6 +248,11 @@ class PiHarness(NativeHarness, Harness, declared_name="pi"):
     the providers an installed harness lists for itself (`NativeProviderHarness`)."""
 
     title: ClassVar[str] = "Pi"
+    account_storage: ClassVar[type[ProviderAccountStorage]] = PiAccountStorage
+
+    @classmethod
+    def login_provider(cls) -> str:
+        return ""
 
     @classmethod
     def installed(cls) -> bool:
@@ -297,7 +329,7 @@ class InstalledHarness(Harness):
         group = settings[cls.settings]
         first = tuple(cls.catalog_model(model, model, "", ()).value
                       for model in group.preferred_models)
-        return CliModels(cls.title, listing.preferred_by(group, first), cls.login_command())
+        return super().catalogued(listing.preferred_by(group, first), settings)
 
     @staticmethod
     def bin(name: str) -> Path:
@@ -523,6 +555,7 @@ class ClaudeCodeHarness(ClaudeCodeModelListing, TmuxStartedHarness, ConnectorCli
     skills_dir: ClassVar[str] = ".claude/skills"
     bus_threads: ClassVar[tuple[str, ...]] = ("claude-code",)
     title: ClassVar[str] = "Claude Code"
+    account_storage: ClassVar[type[ProviderAccountStorage]] = ClaudeCodeAccountStorage
     settings: ClassVar[type[CliModelSettings]] = ClaudeCodeModelSettings
     login_arguments: ClassVar[tuple[str, ...]] = _AUTH_LOGIN_ARGUMENTS
 
@@ -609,6 +642,7 @@ class AntigravityHarness(AcpModelListing, NativeProviderHarness, ConnectorClient
     skills_dir: ClassVar[str] = ".gemini/config/skills"
     bus_threads: ClassVar[tuple[str, ...]] = ("antigravity",)
     title: ClassVar[str] = "Antigravity"
+    account_storage: ClassVar[type[ProviderAccountStorage]] = AntigravityAccountStorage
     settings: ClassVar[type[CliModelSettings]] = AntigravityModelSettings
     native_provider: ClassVar[type[ModelProvider]] = AntigravityProvider
     acp_arguments: ClassVar[tuple[str, ...]] = ("acp", "--disable-telemetry")
@@ -661,6 +695,7 @@ class CodexHarness(CodexModelListing, NativeProviderHarness):
     executable: ClassVar[str] = "codex"
     skills_dir: ClassVar[str] = ".codex/skills"
     title: ClassVar[str] = "Codex"
+    account_storage: ClassVar[type[ProviderAccountStorage]] = CodexAccountStorage
     settings: ClassVar[type[CliModelSettings]] = CodexModelSettings
     native_provider: ClassVar[type[ModelProvider]] = OpenAICodexProvider
 
@@ -714,6 +749,7 @@ class OpenCodeHarness(AcpModelListing, TmuxStartedHarness, declared_name="openco
     executable: ClassVar[str] = "opencode"
     skills_dir: ClassVar[str] = ".config/opencode/skills"
     title: ClassVar[str] = "OpenCode"
+    account_storage: ClassVar[type[ProviderAccountStorage]] = OpenCodeAccountStorage
     settings: ClassVar[type[CliModelSettings]] = OpenCodeModelSettings
     login_arguments: ClassVar[tuple[str, ...]] = _AUTH_LOGIN_ARGUMENTS
 

@@ -13,13 +13,23 @@ from dataclasses import dataclass
 from functools import reduce
 import shutil
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import Any, TYPE_CHECKING, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.execution.context_sizes import ContextSizes
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.provider_account import (
+    AccountCredentialScope,
+    AntigravityAccountStorage,
+    DEFAULT_PROVIDER_ACCOUNT,
+    LoginAction,
+    PiAccountStorage,
+    ProviderAccount,
+    ProviderAccountStorage,
+    SignInAction,
+)
 from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ThinkingChoice, ThinkingLevel
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, SingleFieldValue, SubclassUnion
 from agent_comms.transport.native_tool_mode import NativeToolMode
@@ -281,15 +291,39 @@ class ModelProvider(DeclaredFamily, CompactionCap, affix="Provider"):
         """``model`` of this provider, as a native pick spells it."""
         return SelectedModel(cls.declared_name, model).qualified
 
+    account_storage: ClassVar[type[ProviderAccountStorage]] = PiAccountStorage
+
+    @classmethod
+    def credential_scope(
+        cls,
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        *,
+        home: Path | None = None,
+    ) -> AccountCredentialScope:
+        """Process arguments and environment delta isolating ``account`` for this provider."""
+        return cls.account_storage.prepare(account, home=home)
+
+    @classmethod
+    def list_accounts(cls, *, home: Path | None = None) -> tuple[ProviderAccount, ...]:
+        """Known credential profiles for this provider, always starting with ``default``."""
+        return cls.account_storage.list_accounts(home=home)
+
     @classmethod
     def login_process(
         cls,
-        pi_login: Callable[[], tuple[tuple[str, ...], dict[str, str]]],
+        package: Any,
         base_env: dict[str, str],
+        *,
+        provider: str = "",
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: type[LoginAction] = SignInAction,
     ) -> tuple[tuple[str, ...], dict[str, str]]:
-        """Command and environment that authenticate this provider in a terminal PTY."""
-        del base_env
-        return pi_login()
+        """Command and environment that authenticate ``account`` in a terminal PTY."""
+        del action
+        scope = cls.credential_scope(account)
+        env = scope.apply_env(package.node_environment(base_env))
+        env["AGENT_COMMS_LOGIN_PROVIDER"] = provider
+        return (package.node("pi_login_control.mjs"), env)
 
 
 class NoSelectedModel(ModelProvider, declared_name=None):
@@ -323,14 +357,25 @@ class AntigravityProvider(ModelProvider, declared_name="antigravity"):
     def thinking_levels(cls) -> tuple[str, ...]:
         return cls.LEVELS
 
+    account_storage: ClassVar[type[ProviderAccountStorage]] = AntigravityAccountStorage
+
     @classmethod
     def login_process(
         cls,
-        pi_login: Callable[[], tuple[tuple[str, ...], dict[str, str]]],
+        package: Any,
         base_env: dict[str, str],
+        *,
+        provider: str = "",
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        action: type[LoginAction] = SignInAction,
     ) -> tuple[tuple[str, ...], dict[str, str]]:
-        del pi_login
-        return ((shutil.which("agy") or "agy", "acp", "--login"), base_env)
+        del package, provider
+        scope = cls.credential_scope(account)
+        agy = shutil.which("agy") or "agy"
+        args = action.antigravity_arguments()
+        if args and args[0] == "acp":
+            return ((agy, "acp", *scope.arguments, *args[1:]), scope.apply_env(base_env))
+        return ((agy, *args), scope.apply_env(base_env))
 
 
 class ClmLocalProvider(ModelProvider, declared_name="clm-local"):
