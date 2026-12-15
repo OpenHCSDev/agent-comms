@@ -9,6 +9,9 @@ from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms.execution import agent_events as events
 from agent_comms.comms import Comms
+from agent_comms.coordination.database import CoordinationStore
+from agent_comms.coordination.session import NativeCoordinationSession
+from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.acp_extension import LiveQueueScope, TranscriptChangedUpdate
 from agent_comms.execution.acp_failure import NativeTurnOutcome
@@ -209,10 +212,45 @@ class TurnProgress(AgentEventConsumer[Comms]):
             )
         return targets
 
+    def _channel_reply_origin_sets(self) -> tuple[frozenset[str], frozenset[str]]:
+        """Partition this turn's channel targets into (open, all) based on not_answering receipts."""
+        channel_origins = self._turn_channel_origins()
+        if not channel_origins:
+            return frozenset(), frozenset()
+        lookup = self.thread.incarnation.require_recorded().lookup
+        keys = tuple((lookup, origin.reference) for origin in channel_origins)
+        path = str(CoordinationStore.path_in(self.comms.root))
+        with NativeCoordinationSession(path) as session, session.observing() as db:
+            rows = HarnessDelivery.for_recipients(db, keys)
+        ignored_refs = frozenset(
+            ref for row in rows for ref in row.monitor.ignored_references(row.reference)
+        )
+        settled_targets = frozenset(origin.exact_reply_target for origin in channel_origins)
+        open_targets = frozenset(
+            origin.exact_reply_target
+            for origin in channel_origins
+            if origin.reference not in ignored_refs
+        )
+        return open_targets, settled_targets
+
     def _publishable_reply_targets(self, text: str) -> tuple[str, ...]:
-        return self._filter_publishable_targets(self.active_reply_targets, text)
+        if not text.strip():
+            return ()
+        targets = self._filter_publishable_targets(self.active_reply_targets, text)
+        if not targets:
+            return ()
+        open_targets, settled_targets = self._channel_reply_origin_sets()
+        return tuple(
+            kept
+            for target in targets
+            for kept in CommandTarget.named(target).keep_without_open_origins(
+                target, open_targets, settled_targets,
+            )
+        )
 
     def _publishable_progress_targets(self, text: str) -> tuple[str, ...]:
+        if not text.strip():
+            return ()
         return self._filter_publishable_targets(self.progress_reply_targets, text)
 
     def _is_suppressed_channel_ignore(self, text: str) -> bool:
@@ -226,7 +264,7 @@ class TurnProgress(AgentEventConsumer[Comms]):
     def publish_progress(self, progress: str) -> tuple[SendResult, ...]:
         """Join the committed notice and consume its streamed text together."""
         results: tuple[SendResult, ...] = ()
-        if self._is_suppressed_channel_ignore(progress):
+        if not progress.strip() or self._is_suppressed_channel_ignore(progress):
             self.reply_parts.clear()
             self.transcript_sink.discard_reply()
             self._settle_unanswered_channel_origins()
@@ -398,10 +436,11 @@ class TurnProgress(AgentEventConsumer[Comms]):
             publications.callback(record_publication)
             if self.reply_parts:
                 reply = "".join(self.reply_parts)
-                if self._is_suppressed_channel_ignore(reply):
+                targets = self._publishable_reply_targets(reply)
+                if not targets:
                     self.transcript_sink.discard_reply()
                 else:
-                    for target in self._publishable_reply_targets(reply):
+                    for target in targets:
                         published.append(self.comms.messaging.send(
                             self.thread_name,
                             target,
@@ -420,8 +459,8 @@ class TurnProgress(AgentEventConsumer[Comms]):
             requests, CommandTarget.named(target), self.comms.registry.snapshot()
         )
 
-    def _settle_unanswered_channel_origins(self) -> None:
-        """Settle channel messages delivered to this turn that received no reply as Not answering."""
+    def _turn_channel_origins(self) -> tuple[Message, ...]:
+        """Collect all channel-targeted origins delivered to this turn from other senders."""
         resumed = (
             tuple(
                 record.message
@@ -432,13 +471,20 @@ class TurnProgress(AgentEventConsumer[Comms]):
             if self.turn.resumed_routing.requests
             else ()
         )
-        origins = {origin.seq: origin for origin in (*resumed, *self.delivered_origins.values())}
-        channel_origins = tuple(
+        origins = {
+            origin.seq: origin
+            for origin in (*resumed, *self.origins, *self.delivered_origins.values())
+        }
+        return tuple(
             settled
             for origin in origins.values()
             if origin.sender != self.thread_name
             for settled in CommandTarget.named(origin.target).settle_unanswered(origin)
         )
+
+    def _settle_unanswered_channel_origins(self) -> None:
+        """Settle channel messages delivered to this turn that received no reply as Not answering."""
+        channel_origins = self._turn_channel_origins()
         if not channel_origins:
             return
         lookup = self.thread.incarnation.require_recorded().lookup

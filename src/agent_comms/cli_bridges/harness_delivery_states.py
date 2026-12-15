@@ -80,6 +80,11 @@ class MonitorEvidence(PassthroughConsumptionEvidence, DeclaredFamily):
         """Only a cloud watch's attempt names the ledger that took it; nothing else is replayed."""
         return False
 
+    def ignored_references(self, reference: MessageReference) -> tuple[MessageReference, ...]:
+        """Return ``reference`` only when this receipt explicitly settled Not answering."""
+        del reference
+        return ()
+
 
 @dataclass(frozen=True)
 class UnrecordedMonitor(MonitorEvidence):
@@ -104,6 +109,9 @@ class IgnoredMonitor(MonitorEvidence):
 
     def claim_steps(self, state: AssignmentState) -> tuple[type[AssignmentState], ...]:
         return state.harness_ignore()
+
+    def ignored_references(self, reference: MessageReference) -> tuple[MessageReference, ...]:
+        return (reference,)
 
 
 @dataclass(frozen=True)
