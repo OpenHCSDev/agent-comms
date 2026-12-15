@@ -200,12 +200,14 @@ class ConnectorClient(UiConnectionProfile, ObservationSource):
         return ConnectorObservationPeer(self, codec)
 
     @asynccontextmanager
-    async def socket(self, path: str) -> AsyncIterator[aiohttp.ClientWebSocketResponse]:
+    async def socket(
+        self, path: str, *, heartbeat: float | None = WEBSOCKET_HEARTBEAT_SECONDS,
+    ) -> AsyncIterator[aiohttp.ClientWebSocketResponse]:
         """One authenticated socket through this profile's route and TLS authority."""
         async with self.route.socket_session() as session, session.ws_connect(
             self.endpoint.url.with_path(path),
             headers={"Authorization": f"Bearer {self.credential.token}"},
-            ssl=self.tls, heartbeat=WEBSOCKET_HEARTBEAT_SECONDS,
+            ssl=self.tls, heartbeat=heartbeat,
             timeout=WEBSOCKET_CLIENT_TIMEOUT,
             max_msg_size=WEBSOCKET_MAX_MESSAGE_BYTES,
         ) as remote:
@@ -216,7 +218,7 @@ class ConnectorClient(UiConnectionProfile, ObservationSource):
         self, opening: OpenProviderLogin,
     ) -> AsyncIterator[ProviderLoginClient]:
         """Operate Core's login UI without changing this client's own credentials."""
-        async with self.socket(PROVIDER_LOGIN_PATH) as remote:
+        async with self.socket(PROVIDER_LOGIN_PATH, heartbeat=None) as remote:
             await remote.send_json(FieldCodec.encode(opening))
             yield ProviderLoginClient(remote)
 

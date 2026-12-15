@@ -713,17 +713,23 @@ class Connector(ConnectorService, McpServer):
             caller.require_observation()
         except GrantRefusedError as error:
             raise web.HTTPForbidden(text=str(error))
-        async with self.serving_viewer(request, OpenObservation) as viewer:
+        async with self.serving_viewer(
+            request, OpenObservation, heartbeat=self.heartbeat_seconds,
+        ) as viewer:
             await ObservationRelay(resolve_comms_route(self.root), self.helper_start).carry(viewer)
         return viewer
 
     @asynccontextmanager
     async def serving_viewer(
-        self, request: web.Request, viewer_type: type[OpenViewer],
+        self,
+        request: web.Request,
+        viewer_type: type[OpenViewer],
+        *,
+        heartbeat: float | None,
     ) -> AsyncIterator[web.WebSocketResponse]:
         """Every long-lived UI socket joins the connector's shutdown owner."""
         viewer = web.WebSocketResponse(
-            heartbeat=self.heartbeat_seconds, max_msg_size=WEBSOCKET_MAX_MESSAGE_BYTES,
+            heartbeat=heartbeat, max_msg_size=WEBSOCKET_MAX_MESSAGE_BYTES,
         )
         await viewer.prepare(request)
         opened = viewer_type(viewer=viewer, handler=request.task)
@@ -740,7 +746,7 @@ class Connector(ConnectorService, McpServer):
             caller.require_provider_login()
         except GrantRefusedError as error:
             raise web.HTTPForbidden(text=str(error)) from error
-        async with self.serving_viewer(request, OpenViewer) as viewer:
+        async with self.serving_viewer(request, OpenViewer, heartbeat=None) as viewer:
             try:
                 await ProviderLoginSession.carry(
                     viewer, ConfigOptions.for_route(resolve_comms_route(self.root)),

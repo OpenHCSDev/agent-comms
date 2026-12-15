@@ -50,8 +50,26 @@ def test_antigravity_account_storage_symlinks_shared_dirs_and_isolates_token(tmp
     assert (work_dir / "settings.json").is_symlink()
     assert not (work_dir / "antigravity-oauth-token").exists()
 
+    # Unauthenticated isolated account must not appear until credentials exist
+    assert AntigravityAccountStorage.list_accounts(home=tmp_path) == (DEFAULT_PROVIDER_ACCOUNT,)
+
+    # Cleanup removes incomplete sign-in directory
+    AntigravityAccountStorage.cleanup_unauthenticated(work, had_credentials=False, home=tmp_path)
+    assert not work_dir.exists()
+
+    # Once credentials are written, account appears with its OAuth email label
+    AntigravityAccountStorage.prepare(work, home=tmp_path)
+    (work_dir / "antigravity-oauth-token").write_text(
+        '{"token": "tok", "id_token_email": "work@example.com"}',
+        encoding="utf-8",
+    )
     accounts = AntigravityAccountStorage.list_accounts(home=tmp_path)
     assert accounts == (DEFAULT_PROVIDER_ACCOUNT, work)
+    labels = AntigravityAccountStorage.account_labels(accounts, home=tmp_path)
+    assert any(entry.account == work and entry.label == "work@example.com" for entry in labels)
+    # Cleanup preserves authenticated directories
+    AntigravityAccountStorage.cleanup_unauthenticated(work, had_credentials=False, home=tmp_path)
+    assert work_dir.is_dir()
 
 
 def test_env_directory_account_storages_isolate_credentials(tmp_path: Path) -> None:
