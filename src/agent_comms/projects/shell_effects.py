@@ -442,17 +442,9 @@ class WritesTargets(ShellProgram):
         return super().effects(args, cwd) + selected
 
 
-class WritesWorkingTree(ShellProgram):
-    verbs: ClassVar[tuple[tuple[str, ...], ...]] = (
-        ('switch',), ('checkout',), ('commit',), ('merge',), ('reset',), ('stash',)
-    )
-
-    def effects(self, args: list[str], cwd: Path) -> tuple[StorageEffect, ...]:
-        selected = (WorkingTreeStorageEffect(cwd),) if self.matches(args, self.verbs) else ()
-        return super().effects(args, cwd) + selected
 
 
-class GitProgram(GitLaunch, ForbidsCommands, WritesWorkingTree):
+class GitProgram(GitLaunch, ForbidsCommands):
 
     forbidden = (('clone',), ('worktree', 'add'), ('worktree', 'move'), ('worktree', 'remove'))
     forbidden_effect = ForbiddenRepositoryStorageEffect
@@ -479,17 +471,20 @@ class GitProgram(GitLaunch, ForbidsCommands, WritesWorkingTree):
         effects = super().effects(invocation.args, cwd)
         return tuple(effect.in_directory(invocation.directory) for effect in effects)
 
-
-class VersionedProgram(ShellProgram):
-    """An executable capability whose external command also accepts version suffixes."""
-
-    @classmethod
-    def accepts(cls, name: str) -> bool:
-        return super().accepts(re.sub(r'\d+(?:\.\d+)*$', '', name))
+    verbs: ClassVar[tuple[tuple[str, ...], ...]] = (
+        ('switch',), ('checkout',), ('commit',), ('merge',), ('reset',), ('stash',)
+    )
 
 
-class PythonProgram(VersionedProgram, ForbidsCommands, BuildsOnCommands, TestsOnCommands,
-                    AllocatesOnCommands, names=frozenset({'python'})):
+
+
+class PythonProgram(
+    ForbidsCommands,
+    BuildsOnCommands,
+    TestsOnCommands,
+    AllocatesOnCommands,
+    names=frozenset({'python'}),
+):
     forbidden = (('-m', 'venv'),)
     prefixes = (('-m', 'pip', 'install'),)
 
@@ -513,6 +508,10 @@ class PythonProgram(VersionedProgram, ForbidsCommands, BuildsOnCommands, TestsOn
         if arguments and not arguments[0].startswith('-'):
             arguments[0] = Path(arguments[0]).name
         return super().effects(arguments, cwd)
+
+    @classmethod
+    def accepts(cls, name: str) -> bool:
+        return super().accepts(re.sub(r'\d+(?:\.\d+)*$', '', name))
 
 
 class UvProgram(ForbidsCommands, AllocatesOnCommands, names=frozenset({'uv'})):

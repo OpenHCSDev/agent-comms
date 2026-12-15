@@ -217,13 +217,6 @@ class ConversationPreparation[T](ABC):
     def external(self) -> T: ...
 
 
-class NoChannelInbox:
-    """A platform publisher takes no channel posts: it has no model to read them."""
-
-    __slots__ = ()
-
-    def channel_recipients(self) -> tuple[Thread, ...]:
-        return ()
 
 
 
@@ -1427,7 +1420,7 @@ class ExternalThread(UnsupportedCliModelAccess, Thread):
     def require_external_cancel_harness(self):
         return self.cli_identity.require_harness()
 
-class ServiceThread(NoChannelInbox, Thread):
+class ServiceThread(Thread):
     """A platform publisher has neither a prompt executor nor a CLI bridge."""
 
     __slots__ = ()
@@ -1435,6 +1428,9 @@ class ServiceThread(NoChannelInbox, Thread):
 
     def registered_status(self, requested: ThreadStatus) -> ThreadStatus:
         return ServiceThreadStatus()
+
+    def channel_recipients(self) -> tuple[Thread, ...]:
+        return ()
 
 
 @dataclass(frozen=True, kw_only=True)

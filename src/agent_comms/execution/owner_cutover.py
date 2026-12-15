@@ -116,25 +116,9 @@ class MaintainedOwnerCutover(OwnerCutover):
         lifecycle.maintenance.require_draining_unlocked(self.maintenance_hold)
 
 
-class StoppedOwnerInstallation(OwnerCutover):
-    """A same-format operation needs no cross-runtime completion transfer."""
-
-    def complete(self, stopped: StoppedOwnerBatch) -> tuple[OwnerRestartResult, ...]:
-        self.after_stopped(stopped.lifecycle)
-        return stopped.launch(self.launch_runtime(stopped))
-
-    def launch_runtime(self, stopped: StoppedOwnerBatch) -> LaunchRuntime:
-        """Only installation selects the runtime after publishing its pointer."""
-        selected = LaunchRuntime.installed()
-        selected.require_available()
-        return selected
-
-    @abstractmethod
-    def after_stopped(self, lifecycle: OwnerLifecycle) -> None:
-        pass
 
 
-class PreserveOwnerRuntime(StoppedOwnerInstallation):
+class PreserveOwnerRuntime(OwnerCutover):
     """Normal retained restart needs no installation."""
 
     def launch_runtime(self, stopped: StoppedOwnerBatch) -> LaunchRuntime:
@@ -154,3 +138,7 @@ class PreserveOwnerRuntime(StoppedOwnerInstallation):
         # This member installs nothing. The shared handoff revalidates EVERY
         # captured thread identity, input generation and process before any launch.
         return stopped.handoff.restore(stopped.lifecycle)
+
+    def complete(self, stopped: StoppedOwnerBatch) -> tuple[OwnerRestartResult, ...]:
+        self.after_stopped(stopped.lifecycle)
+        return stopped.launch(self.launch_runtime(stopped))

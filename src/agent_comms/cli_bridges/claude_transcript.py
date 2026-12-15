@@ -278,10 +278,6 @@ class WatchReportFields(WireModel):
     printed: tuple[WireReference, ...]
 
 
-class LedgerFields(WatchReportFields):
-    """A ledger report's fields: the common ones, then the ledger's id."""
-
-    ledger: PrintLedgerId
 
 
 class WatchReport(WatchReportFields, TaggedWire, affix="", declared_name=None):
@@ -302,7 +298,7 @@ class PrintedNow(WatchReport, declared_name='printed'):
     """The message just printed under the session's Monitor."""
 
 
-class PrintedLedger(LedgerFields, WatchReport, declared_name='ledger'):
+class PrintedLedger(WatchReport, declared_name='ledger'):
     """Everything this session's client may have printed, sent first on every connect, with the
     ledger's own id. Once it is in, an attempt this ledger took and still unconfirmed provably
     never reached a Monitor and may go again."""
@@ -311,6 +307,8 @@ class PrintedLedger(LedgerFields, WatchReport, declared_name='ledger'):
         await super().received(pushed)
         pushed.reported.arrived(self.ledger)
         return ()
+
+    ledger: PrintLedgerId
 
 
 class ReconnectsAlone(WatchReport, declared_name='reconnects'):
