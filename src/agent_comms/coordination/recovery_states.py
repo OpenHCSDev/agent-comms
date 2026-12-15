@@ -8,9 +8,7 @@ from agent_comms.nominal.lifecycle_capability import LifecycleCapability, Unreso
 
 @dataclass(frozen=True)
 class RecoveryCondition(LifecycleCapability, CoordinatorVocabulary, affix="Recovery"):
-    @classmethod
-    def sql_vocabulary(cls) -> dict[str, str]:
-        return dict(recovery_names=cls.sql_values(cls.names()))
+    sql_names_key = "recovery_names"
 
 
 class IncidentRecovery(Unresolved):

@@ -37,8 +37,12 @@ class FixtureRequest:
 class PracticeScenario(DeclaredFamily, affix="Scenario", declared_name=None):
     """One real-bus starting state. The registry and bus remain the identity stores."""
 
-    @abstractmethod
-    def prepare(self, comms: Comms, request: FixtureRequest) -> None: ...
+    def prepare(self, comms: Comms, request: FixtureRequest) -> None:
+        self.declare(comms, request, request.reader, request.sender)
+        self.prepare_target(comms, request)
+
+    def prepare_target(self, comms: Comms, request: FixtureRequest) -> None:
+        pass
 
     @staticmethod
     def declare(comms: Comms, request: FixtureRequest, *names: str) -> None:
@@ -49,37 +53,45 @@ class PracticeScenario(DeclaredFamily, affix="Scenario", declared_name=None):
                                                   Checkout(directory)))
 
 
-class DeclaredParticipantScenario(PracticeScenario, declared_name=None):
-    """A practice scenario prepared by declaring its reader and sender threads."""
-
-    def prepare(self, comms: Comms, request: FixtureRequest) -> None:
-        self.declare(comms, request, request.reader, request.sender)
-
-
-class EmptyInboxScenario(DeclaredParticipantScenario):
+class EmptyInboxScenario(PracticeScenario):
     pass
 
 
-class LateMessageScenario(DeclaredParticipantScenario):
+class LateMessageScenario(PracticeScenario):
     """Start empty; the CPU harness invokes PublishFixtureMessage after observing that read."""
 
 
-class ArchivedTargetScenario(PracticeScenario):
-    def prepare(self, comms: Comms, request: FixtureRequest) -> None:
-        self.declare(comms, request, request.reader, request.sender, request.target)
-        comms.threads.archive(request.target)
-        self.declare(comms, request, request.replacement)
+class TargetPracticeScenario(PracticeScenario, declared_name=None):
+    """A practice scenario that declares, archives, and replaces a target thread."""
 
-
-class ReplacedTargetScenario(PracticeScenario):
-    """Archive, delete and redeclare the same name to produce a new incarnation."""
-
-    def prepare(self, comms: Comms, request: FixtureRequest) -> None:
-        self.declare(comms, request, request.reader, request.sender, request.target)
+    def prepare_target(self, comms: Comms, request: FixtureRequest) -> None:
+        self.declare(comms, request, request.target)
         before = comms.registry.all_threads()[request.target].incarnation
         comms.threads.archive(request.target)
+        replacement = self.replacement_after_archive(comms, request)
+        self.declare(comms, request, replacement)
+        self.verify_after_replacement(comms, request, before)
+
+    @abstractmethod
+    def replacement_after_archive(self, comms: Comms, request: FixtureRequest) -> str: ...
+
+    def verify_after_replacement(self, comms: Comms, request: FixtureRequest, before: object) -> None:
+        pass
+
+
+class ArchivedTargetScenario(TargetPracticeScenario):
+    def replacement_after_archive(self, comms: Comms, request: FixtureRequest) -> str:
+        return request.replacement
+
+
+class ReplacedTargetScenario(TargetPracticeScenario):
+    """Archive, delete and redeclare the same name to produce a new incarnation."""
+
+    def replacement_after_archive(self, comms: Comms, request: FixtureRequest) -> str:
         comms.threads.delete(request.target)
-        self.declare(comms, request, request.target)
+        return request.target
+
+    def verify_after_replacement(self, comms: Comms, request: FixtureRequest, before: object) -> None:
         after = comms.registry.all_threads()[request.target].incarnation
         if after == before:
             raise RuntimeError("fixture replacement retained the deleted thread incarnation")

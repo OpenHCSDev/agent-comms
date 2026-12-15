@@ -160,9 +160,7 @@ class WakePolicy(LifecycleCapability, CoordinatorVocabulary, SourceProofRequirem
     def require_not_triage(self) -> None:
         pass
 
-    @classmethod
-    def sql_vocabulary(cls) -> dict[str, str]:
-        return dict(wake_names=cls.sql_values(cls.names()))
+    sql_names_key = "wake_names"
 
     @classmethod
     @abstractmethod

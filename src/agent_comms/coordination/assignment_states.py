@@ -100,6 +100,8 @@ class AssignmentState(CoordinatorVocabulary, LifecycleState, UnengagedDefaults, 
             return ProvedByInput()
         return Unproved()
 
+    sql_names_key = "assignment_names"
+
     @classmethod
     def sql_vocabulary(cls) -> dict[str, str]:
         members = cls.members_with(cls)
@@ -114,7 +116,7 @@ class AssignmentState(CoordinatorVocabulary, LifecycleState, UnengagedDefaults, 
             )
 
         vocabulary = dict(
-            assignment_names=cls.sql_values(cls.names()),
+            **super().sql_vocabulary(),
             assignment_binding=case(
                 "disposition", ((member, f"({member.binding_expression()})") for member in members)
             ),

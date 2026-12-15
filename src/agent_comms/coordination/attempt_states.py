@@ -9,7 +9,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from agent_comms.coordination.errors import (
     BlocksFinalResponse,
@@ -36,14 +36,15 @@ from agent_comms.nominal.lifecycle_capability import Failed, Terminal
 
 @dataclass(frozen=True)
 class AttemptState(BlocksFinalResponse, CoordinatorVocabulary, LifecycleState, affix="Attempt"):
+    sql_names_key = "attempt_names"
+
     @classmethod
-    def sql_vocabulary(cls) -> dict[str, str]:
-        return dict(
-            attempt_names=cls.sql_values(cls.names()),
-            terminal_attempt_names=cls.sql_members(cls.members_with(Terminal)),
-            failed_attempt_phases=cls.sql_members(cls.members_with(Failed)),
-            retry_attempt_phases=cls.sql_members(cls.members_with(RetryPredecessor)),
-        )
+    def sql_subset_markers(cls) -> dict[str, type[Any]]:
+        return {
+            "terminal_attempt_names": Terminal,
+            "failed_attempt_phases": Failed,
+            "retry_attempt_phases": RetryPredecessor,
+        }
 
     def permits_retry(self) -> bool:
         return False
