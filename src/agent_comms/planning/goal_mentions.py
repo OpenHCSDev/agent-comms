@@ -4,12 +4,10 @@ import hashlib
 import re
 
 from agent_comms.nominal.field_codec import GoalId
-from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.planning.goals import (
     AliasMentionBinding,
     GoalMentionBinding,
     GoalMentionSource,
-    GoalRevision,
     LimitExceededMentionBinding,
     MalformedMentionBinding,
     NonExecutableMentionBinding,
@@ -18,7 +16,6 @@ from agent_comms.planning.goals import (
     UnknownMentionBinding,
 )
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.registry.threads import Thread
 
 _GOAL_TOKEN = re.compile(
@@ -65,9 +62,8 @@ def bind_goal_mentions(
                     (
                         ResolvedMentionBinding(
                             token=token,
-                            peer=RecordedThreadIncarnation(
-                                executor.name, executor.incarnation.wire_birth
-                            ),
+                            peer_name=executor.name,
+                            peer_created_at=executor.incarnation.wire_birth,
                         )
                         for executor in peer.role.executor(peer)
                     ),
@@ -75,8 +71,10 @@ def bind_goal_mentions(
                 )
             )
     return GoalMentionSource(
-        revision_key=GoalRevision(goal_id, revision),
-        digest=TextDigest(hashlib.sha256(text.encode("utf-8")).hexdigest()),
-        incarnation=RecordedThreadIncarnation(owner.name, owner.incarnation.wire_birth),
+        goal_id=goal_id,
+        text_revision=revision,
+        text_digest=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        owner_name=owner.name,
+        owner_created_at=owner.incarnation.wire_birth,
         bindings=tuple(bindings),
     )

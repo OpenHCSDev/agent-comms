@@ -106,13 +106,16 @@ class GoalMentionBinding(DeclaredFamily, affix="MentionBinding"):
 class UnresolvedMention(GoalMentionBinding, declared_name=None):
     """Shared diagnostic capability; never a separately registered state."""
 
+    peer_name: Literal[None] = None
+    peer_created_at: Literal[None] = None
+
     def project[Contact, Diagnostic](
         self, registry, owner, goal, source,
         make_contact: GoalContactFactory[Contact], make_diagnostic: GoalDiagnosticFactory[Diagnostic],
     ) -> tuple[tuple[Contact, ...], tuple[Diagnostic, ...]]:
         return (), (
             make_diagnostic(
-                owner.name, goal.id, source.revision_key.revision, self.token, type(self)
+                owner.name, goal.id, source.text_revision, self.token, type(self)
             ),
         )
 
@@ -149,14 +152,23 @@ class NonExecutableMentionBinding(UnresolvedMention):
 
 @dataclass(frozen=True, kw_only=True)
 class ResolvedMentionBinding(GoalMentionBinding):
-    peer: RecordedThreadIncarnation
+    peer_name: str
+    peer_created_at: float
+
+    def __post_init__(self):
+        super().__post_init__()
+        RecordedThreadIncarnation(self.peer_name, self.peer_created_at)
+
+    @property
+    def peer(self) -> ThreadIncarnation:
+        return RecordedThreadIncarnation(self.peer_name, self.peer_created_at)
 
     def project[Contact, Diagnostic](
         self, registry, owner, goal, source,
         make_contact: GoalContactFactory[Contact], make_diagnostic: GoalDiagnosticFactory[Diagnostic],
     ) -> tuple[tuple[Contact, ...], tuple[Diagnostic, ...]]:
         diagnostic = make_diagnostic(
-            owner.name, goal.id, source.revision_key.revision, self.token, "stale_incarnation"
+            owner.name, goal.id, source.text_revision, self.token, "stale_incarnation"
         )
         if not self.peer.current(registry):
             return (), (diagnostic,)
@@ -168,7 +180,7 @@ class ResolvedMentionBinding(GoalMentionBinding):
                 executor.name,
                 executor.incarnation.wire_birth,
                 goal.id,
-                source.revision_key.revision,
+                source.text_revision,
             )
             for executor in peer.role.executor(peer)
             if executor.created_at != owner.created_at
@@ -180,13 +192,32 @@ class ResolvedMentionBinding(GoalMentionBinding):
 class GoalMentionSource:
     """Text-revision and owner-incarnation proof saved with its registry Goal."""
 
-    revision_key: GoalRevision
-    digest: TextDigest
-    incarnation: RecordedThreadIncarnation
+    goal_id: GoalId
+    text_revision: int
+    text_digest: str
+    owner_name: str
+    owner_created_at: float
     bindings: tuple[GoalMentionBinding, ...]
 
+    def __post_init__(self) -> None:
+        GoalRevision(self.goal_id, self.text_revision)
+        TextDigest(self.text_digest)
+        RecordedThreadIncarnation(self.owner_name, self.owner_created_at)
+
+    @property
+    def revision_key(self) -> GoalRevision:
+        return GoalRevision(self.goal_id, self.text_revision)
+
+    @property
+    def digest(self) -> TextDigest:
+        return TextDigest(self.text_digest)
+
+    @property
+    def incarnation(self) -> ThreadIncarnation:
+        return RecordedThreadIncarnation(self.owner_name, self.owner_created_at)
+
     def matches(self, goal, owner, registry) -> bool:
-        if self.revision_key.id != goal.id or self.revision_key.revision > goal.revision:
+        if self.goal_id != goal.id or self.text_revision > goal.revision:
             return False
         return (
             self.digest.matches(goal.text)
