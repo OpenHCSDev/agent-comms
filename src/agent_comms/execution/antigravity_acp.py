@@ -32,6 +32,11 @@ from weakref import WeakKeyDictionary
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import Field, JsonValue, ValidationError
 
+from agent_comms.execution.provider_account import (
+    AntigravityAccountStorage,
+    DEFAULT_PROVIDER_ACCOUNT,
+    ProviderAccount,
+)
 from agent_comms.execution.antigravity_acp_events import (
     AcpConfigOptionKind,
     AcpDescriptorBuilder,
@@ -409,6 +414,9 @@ class AcpSubprocessState(ABC):
     def alive(self) -> bool:
         return False
 
+    def live_pid(self) -> int | None:
+        return None
+
     @property
     @abstractmethod
     def identity(self) -> ProcessState: ...
@@ -485,6 +493,9 @@ class RunningAcpSubprocess(AcpSubprocessState):
     @property
     def alive(self) -> bool:
         return self._running and not self._has_exited
+
+    def live_pid(self) -> int | None:
+        return self._pid if self.alive else None
 
     @property
     def identity(self) -> ProcessState:
@@ -926,18 +937,91 @@ class AntigravityAcpProcess:
             await self._stop_locked()
 
 
-class AntigravityAcpPool:
-    """Shares one ``AntigravityAcpProcess`` across every Antigravity session in a worker."""
+    def live_pid(self) -> int | None:
+        """Return the live child PID if this ACP process is still running."""
+        return self.state.live_pid()
 
-    _by_runner: ClassVar[WeakKeyDictionary[object, AntigravityAcpProcess]] = WeakKeyDictionary()
+class AntigravityAcpPool:
+    """Shares one ``AntigravityAcpProcess`` per ``(worker, account)`` pair."""
+
+    _by_runner: ClassVar[WeakKeyDictionary[object, dict[ProviderAccount, AntigravityAcpProcess]]] = (
+        WeakKeyDictionary()
+    )
+
+    @classmethod
+    def command_for_account(cls, account: ProviderAccount) -> tuple[str, ...]:
+        scope = AntigravityAccountStorage.prepare(account)
+        if not scope.arguments:
+            return AntigravityAcpProcess.default_command()
+        return (
+            resolve_agy_binary(),
+            "acp",
+            *scope.arguments,
+            "--dangerously-skip-permissions",
+            "--disable-telemetry",
+        )
 
     @classmethod
     def for_runner(
         cls,
         runner: object,
         *,
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
         command: Sequence[str] = (),
     ) -> AntigravityAcpProcess:
-        if runner not in cls._by_runner:
-            cls._by_runner[runner] = AntigravityAcpProcess(command=command)
-        return cls._by_runner[runner]
+        by_account = cls._by_runner.get(runner)
+        if by_account is None:
+            by_account = {}
+            cls._by_runner[runner] = by_account
+        if account not in by_account:
+            resolved_command = tuple(command) if command else cls.command_for_account(account)
+            by_account[account] = AntigravityAcpProcess(command=resolved_command)
+        return by_account[account]
+
+    @classmethod
+    def managed_pids(cls) -> set[int]:
+        pids: set[int] = set()
+        for by_account in list(cls._by_runner.values()):
+            for proc in list(by_account.values()):
+                pid = proc.live_pid()
+                if pid is not None:
+                    pids.add(pid)
+        return pids
+
+    @classmethod
+    def external_antigravity_pids(cls) -> tuple[int, ...]:
+        """Return PIDs of running ``agy`` processes not managed by this pool."""
+        proc_root = Path("/proc")
+        if not proc_root.is_dir():
+            return ()
+        managed = cls.managed_pids()
+        external: list[int] = []
+        for entry in proc_root.iterdir():
+            if not entry.name.isdigit():
+                continue
+            pid = int(entry.name)
+            if pid in managed:
+                continue
+            try:
+                raw = (entry / "cmdline").read_bytes()
+            except OSError:
+                continue
+            parts = [part for part in raw.decode("utf-8", errors="ignore").split("\x00") if part]
+            if not parts:
+                continue
+            exe = Path(parts[0]).name
+            if exe == "agy" or any(Path(arg).name == "agy" for arg in parts[:2]):
+                external.append(pid)
+        return tuple(sorted(external))
+
+    @classmethod
+    async def retire_account(cls, account: ProviderAccount) -> int:
+        """Stop every pooled ``agy acp`` process for ``account`` before re-auth/logout."""
+        processes: list[AntigravityAcpProcess] = []
+        for by_account in list(cls._by_runner.values()):
+            proc = by_account.pop(account, None)
+            if proc is not None:
+                processes.append(proc)
+        for proc in processes:
+            await proc.shutdown()
+        return len(processes)

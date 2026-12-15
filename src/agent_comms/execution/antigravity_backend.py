@@ -34,6 +34,8 @@ from agent_comms.execution.agent_backend import (
     TurnTranscriptSink,
 )
 from agent_comms.execution.agent_event import AgentEvent
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
+from agent_comms.installer.cli_model_settings import AntigravityModelSettings
 from agent_comms.execution.antigravity_acp import (
     AcpRpcError,
     AntigravityAcpPool,
@@ -175,9 +177,18 @@ class AntigravityAcpBackend(
     ) -> TurnTranscriptSink:
         return ExternalTurnTranscriptSink.for_turn(root, incarnation, turn_id, opening)
 
-    def __init__(self, process: AntigravityAcpProcess, *, comms: Comms | None = None) -> None:
+    def __init__(
+        self,
+        process: AntigravityAcpProcess,
+        *,
+        comms: Comms | None = None,
+        runner: AcpBackendRunner | None = None,
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+    ) -> None:
         self._process = process
         self._comms = comms
+        self._runner = runner
+        self._account = account
         self._acp_session: AcpSessionSelection = NoAcpSessionId()
         self._applied_model: str = ""
         self._applied_thinking: str = ""
@@ -191,7 +202,21 @@ class AntigravityAcpBackend(
     @classmethod
     def for_worker(cls, runner: AcpBackendRunner, session_id: AcpSessionId) -> Self:
         del session_id
-        return cls(AntigravityAcpPool.for_runner(runner), comms=runner.comms)
+        return cls(
+            AntigravityAcpPool.for_runner(runner, account=DEFAULT_PROVIDER_ACCOUNT),
+            comms=runner.comms,
+            runner=runner,
+            account=DEFAULT_PROVIDER_ACCOUNT,
+        )
+
+    def _resolved_account(self, thread) -> ProviderAccount:
+        if self._comms is None:
+            return self._account
+        project = Path(thread.worktree) if thread.worktree else self._comms.root
+        return AgentSettings.at(self._comms.root).cli_model_for(
+            AntigravityModelSettings,
+            ThreadSettingsScope(project.name, thread.name),
+        ).account
 
     @classmethod
     def new_location(cls, root: Path, worktree: Path) -> AntigravitySession:
@@ -229,6 +254,15 @@ class AntigravityAcpBackend(
         *,
         worktree: Path,
     ) -> tuple[AcpSessionId, bool, Path]:
+        wanted_account = self._resolved_account(thread)
+        if wanted_account != self._account and self._runner is not None:
+            for sid in self._bound_sessions():
+                await self._process.close_session(sid)
+            self._acp_session = NoAcpSessionId()
+            self._applied_model = ""
+            self._applied_thinking = ""
+            self._account = wanted_account
+            self._process = AntigravityAcpPool.for_runner(self._runner, account=wanted_account)
         storage = AntigravitySessionStorage.from_db_path(Path(thread.writable_runtime.path))
         bound_sessions = self._bound_sessions()
         if bound_sessions and self._process.state.alive:

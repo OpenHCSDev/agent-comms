@@ -11,7 +11,9 @@ from dataclasses import dataclass
 from aiohttp import WSMsgType, web
 
 from agent_comms.execution.config_options import ConfigOptions
+from agent_comms.execution.antigravity_acp import AntigravityAcpPool
 from agent_comms.execution.login import LoginInvocation
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, LoginAction, SignInAction
 from agent_comms.execution.pty_process import PtyProcess
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.transport.provider_login_wire import (
@@ -33,7 +35,25 @@ class ProviderLoginSession(LoginTerminal):
     @classmethod
     async def carry(cls, viewer: web.WebSocketResponse, configuration: ConfigOptions) -> None:
         opening = FieldCodec.decode(OpenProviderLogin, await viewer.receive_json())
-        invocation = LoginInvocation.for_config(configuration, opening.provider)
+        action_cls = LoginAction.member_named(opening.action) if opening.action else SignInAction
+        if opening.provider == "antigravity":
+            await AntigravityAcpPool.retire_account(opening.account)
+            if opening.account == DEFAULT_PROVIDER_ACCOUNT:
+                external = AntigravityAcpPool.external_antigravity_pids()
+                if external:
+                    pids_text = ", ".join(str(pid) for pid in external)
+                    notice = (
+                        f"[agent-comms] Note: another Antigravity (agy) process is running outside Comms "
+                        f"(PIDs: {pids_text}). Close it before signing into 'default' so it cannot overwrite "
+                        f"the refreshed OAuth token, or sign into a named account instead.\r\n"
+                    )
+                    await viewer.send_json(FieldCodec.encode(TextLoginOutput(notice)))
+        invocation = LoginInvocation.for_config(
+            configuration,
+            opening.provider,
+            account=opening.account,
+            action=action_cls,
+        )
         async with AsyncExitStack() as cleanup:
             process = await PtyProcess.acquire(
                 invocation.command,

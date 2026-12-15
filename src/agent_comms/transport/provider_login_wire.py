@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.execution.child_outcome import ChildOutcome
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from agent_comms.nominal.field_codec import TaggedRecordMember, TaggedUnion
 
 PROVIDER_LOGIN_PATH = "/provider-login"
@@ -30,6 +31,8 @@ class LoginGeometry:
 class OpenProviderLogin:
     provider: str
     geometry: LoginGeometry
+    account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT
+    action: str = "login"
 
 
 class LoginTerminal(ABC):

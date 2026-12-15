@@ -30,6 +30,7 @@ from pydantic import ConfigDict, Field, JsonValue, ValidationError
 
 from agent_comms.cli_bridges.wire_models import WireModel
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingLevel
+from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from agent_comms.nominal.field_codec import (
     Catalog,
     FieldCodec,
@@ -237,12 +238,14 @@ class ListingModels(TaggedRecordMember, ModelListing):
 @dataclass(frozen=True)
 class CliModels:
     """One installed CLI in the catalogue: its name, what it listed (its configuration's
-    preferred models first), and the program that signs in to the provider its picks run on,
-    which runs on the bus host."""
+    preferred models first), its typed provider identity + known accounts, and its legacy
+    login command."""
 
     name: str
     listing: ModelListing
     login: tuple[str, ...]
+    provider: str = ""
+    accounts: tuple[ProviderAccount, ...] = (DEFAULT_PROVIDER_ACCOUNT,)
 
 
 class NativeModels(ABC):
