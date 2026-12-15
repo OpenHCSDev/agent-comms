@@ -600,7 +600,9 @@ class ThreadManagement(ThreadArchiver):
         if changed:
             edit.released.append(partial(self._rename_stores, previous, current))
         if sync_session:
-            edit.released.append(partial(thread.session_file.sync_session_name, title.otherwise("")))
+            edit.released.append(
+            partial(thread.session_file.sync_session_name, thread.backend, title.otherwise(""))
+        )
         return RenameThreadResult(previous, current, changed)
 
     def _write_title(self, edit: RegistryEdit, name: str, title: ThreadText) -> None:

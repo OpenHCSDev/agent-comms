@@ -4,14 +4,11 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
-from uuid import uuid4
 from typing import Annotated
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.agent_backend import AgentBackend, RuntimeLocation
-from agent_comms.execution.pi_session_name import sync_pi_session_name
 from agent_comms.execution.unstarted_runtime import UnstartedRuntime
 from agent_comms.nominal.field_codec import (
     NullMember,
@@ -42,9 +39,9 @@ class SessionFile(SubclassUnion, affix="SessionFile"):
         del conversation_id
         return False
 
-    def sync_session_name(self, name: str) -> None:
+    def sync_session_name(self, backend: type[AgentBackend], name: str) -> None:
         """Push a thread rename into the underlying native session file when supported."""
-        del name
+        del backend, name
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -118,8 +115,8 @@ class BoundSessionLocation(RegistrySessionLocation, declared_name=None):
     def writable_location(self, backend: type[AgentBackend]) -> RuntimeLocation:
         return self.located(backend, self.writable(self.root))
 
-    def sync_session_name(self, name: str) -> None:
-        sync_pi_session_name(self.resolve(self.root), name)
+    def sync_session_name(self, backend: type[AgentBackend], name: str) -> None:
+        self.location(backend).sync_session_name(name)
 
     @staticmethod
     def located(backend: type[AgentBackend], path: Path) -> RuntimeLocation:

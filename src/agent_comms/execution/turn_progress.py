@@ -9,6 +9,8 @@ from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms.execution import agent_events as events
 from agent_comms.comms import Comms
+from agent_comms.coordination.database import CoordinationStore
+from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.acp_extension import LiveQueueScope, TranscriptChangedUpdate
 from agent_comms.execution.acp_failure import NativeTurnOutcome
@@ -209,10 +211,47 @@ class TurnProgress(AgentEventConsumer[Comms]):
             )
         return targets
 
+    def _suppressed_settled_channels(self, targets: tuple[str, ...]) -> frozenset[str]:
+        """Return channel targets whose turn origins were all explicitly settled not_answering."""
+        by_target: dict[str, set[MessageReference]] = {}
+        for target in targets:
+            for channel in CommandTarget.named(target).settle_unanswered(target):
+                refs = {
+                    origin.reference
+                    for origin in (*self.origins, *self.delivered_origins.values())
+                    if origin.sender != self.thread_name and origin.exact_reply_target == channel
+                }
+                refs.update(self._resumed_answers_for(channel))
+                if refs:
+                    by_target[channel] = refs
+        if not by_target:
+            return frozenset()
+        lookup = self.thread.incarnation.require_recorded().lookup
+        keys = tuple(
+            (lookup, ref)
+            for ref in dict.fromkeys(ref for refs in by_target.values() for ref in refs)
+        )
+        with CoordinationStore.read_snapshot(CoordinationStore.path_in(self.comms.root)) as db:
+            rows = HarnessDelivery.for_recipients(db, keys)
+        ignored_refs = frozenset(
+            ref for row in rows for ref in row.monitor.ignored_references(row.reference)
+        )
+        return frozenset(
+            channel for channel, refs in by_target.items() if refs <= ignored_refs
+        )
+
     def _publishable_reply_targets(self, text: str) -> tuple[str, ...]:
-        return self._filter_publishable_targets(self.active_reply_targets, text)
+        if not text.strip():
+            return ()
+        targets = self._filter_publishable_targets(self.active_reply_targets, text)
+        if not targets:
+            return ()
+        suppressed = self._suppressed_settled_channels(targets)
+        return tuple(target for target in targets if target not in suppressed)
 
     def _publishable_progress_targets(self, text: str) -> tuple[str, ...]:
+        if not text.strip():
+            return ()
         return self._filter_publishable_targets(self.progress_reply_targets, text)
 
     def _is_suppressed_channel_ignore(self, text: str) -> bool:
@@ -226,7 +265,7 @@ class TurnProgress(AgentEventConsumer[Comms]):
     def publish_progress(self, progress: str) -> tuple[SendResult, ...]:
         """Join the committed notice and consume its streamed text together."""
         results: tuple[SendResult, ...] = ()
-        if self._is_suppressed_channel_ignore(progress):
+        if not progress.strip() or self._is_suppressed_channel_ignore(progress):
             self.reply_parts.clear()
             self.transcript_sink.discard_reply()
             self._settle_unanswered_channel_origins()
@@ -398,10 +437,11 @@ class TurnProgress(AgentEventConsumer[Comms]):
             publications.callback(record_publication)
             if self.reply_parts:
                 reply = "".join(self.reply_parts)
-                if self._is_suppressed_channel_ignore(reply):
+                targets = self._publishable_reply_targets(reply)
+                if not targets:
                     self.transcript_sink.discard_reply()
                 else:
-                    for target in self._publishable_reply_targets(reply):
+                    for target in targets:
                         published.append(self.comms.messaging.send(
                             self.thread_name,
                             target,

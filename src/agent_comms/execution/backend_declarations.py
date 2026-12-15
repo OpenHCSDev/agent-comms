@@ -34,6 +34,7 @@ from agent_comms.execution.agent_backend import (
     TurnTranscriptSink,
 )
 from agent_comms.execution.native_arguments import AntigravityProvider
+from agent_comms.execution.pi_session_name import sync_pi_session_name
 from agent_comms.execution.session_revision import SessionObservation
 from agent_comms.execution.unstarted_runtime import ExternalTranscriptLocation
 from agent_comms.messaging.message_reference import MessageReference
@@ -61,6 +62,9 @@ class PiSessionFileDeclaration(
 
     def session_observation(self, root: Path, thread) -> SessionObservation:
         return self._served().session_observation(root, thread)
+
+    def sync_session_name(self, name: str) -> None:
+        sync_pi_session_name(Path(self.path), name)
 
 
 class PiNativeBackendDeclaration(
