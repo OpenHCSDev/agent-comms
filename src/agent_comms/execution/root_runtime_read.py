@@ -27,7 +27,7 @@ from agent_comms.storage.locked_store import (
     RollbackRetained,
 )
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
-from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
+from agent_comms.storage.store_files import DependentSingleFileStore
 
 
 class Attachment(ABC):
@@ -184,7 +184,11 @@ class RootRuntimeData:
 
 
 @dataclass(frozen=True)
-class RootRuntimeReader(SingleFileStore, LockedStore[RootRuntimeData], RollbackRetained, DependentStateTier):
+class RootRuntimeReader(
+    DependentSingleFileStore,
+    LockedStore[RootRuntimeData],
+    RollbackRetained,
+):
     filename = ".root-runtime.json"
     record_type = RootRuntimeData
 

@@ -26,7 +26,7 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.message_send_reads import PresenceMessageSender
 from agent_comms.nominal.field_codec import FieldCodec, TextRepresentation
 from agent_comms.nominal.lifecycle_capability import LifecycleCapability
-from agent_comms.planning.goals import OrphansHolds
+from agent_comms.planning.goals import HoldConsent, OrphansHolds
 from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.presence_reads import PresenceEntry, PresenceSnapshot, PresenceThread
 from agent_comms.registry.recipient_activity import (
@@ -88,6 +88,7 @@ class ThreadStatus(
     DeclaredFamily,
     ProcessFence['ThreadStatus'],
     ThreadOwnerStatus[PresenceSnapshot, PresenceThread],
+    HoldConsent,
     affix='ThreadStatus',
 ):
     def may_be_active(self) -> bool:
@@ -126,10 +127,6 @@ class ThreadStatus(
 
     def holds_process(self) -> bool:
         return False
-
-    def require_hold_consent(self, require_consent: Callable[[], None]) -> None:
-        """A thread that can still act owns the work it holds: changing it needs its consent."""
-        require_consent()
 
     @abstractmethod
     def in_view(self, visibility: RosterVisibility) -> bool:

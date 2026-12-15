@@ -15,7 +15,7 @@ from agent_comms.registry.thread_identity import RecordedThreadIncarnation, Thre
 from agent_comms.registry.workspace_settings import WorkspaceSettings
 from agent_comms.storage.locked_store import DocumentChange, DurableFile, LockedStore, RuntimeFile
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime, UnrecordedEventTime
-from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
+from agent_comms.storage.store_files import DependentSingleFileStore
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import ToolRefusedError
 
@@ -136,7 +136,10 @@ class ServiceFailures:
 
 @dataclass(frozen=True, slots=True)
 class ServiceFailureStore(
-    SingleFileStore, RuntimeFile, LockedStore[ServiceFailures], DependentStateTier, Watched
+    DependentSingleFileStore,
+    RuntimeFile,
+    LockedStore[ServiceFailures],
+    Watched,
 ):
     """Derived wake source changed only by semantic service failure state."""
 
@@ -154,8 +157,12 @@ class ServiceFailureStore(
 
 
 @dataclass(frozen=True, slots=True)
-class ServicePassStore(SingleFileStore, DurableFile, LockedStore[ServicePasses], DependentStateTier,
-                       Watched):
+class ServicePassStore(
+    DependentSingleFileStore,
+    DurableFile,
+    LockedStore[ServicePasses],
+    Watched,
+):
     """The connector's log reaches nobody; the teammate's standing rules read this file."""
 
     filename: ClassVar[str] = "service_passes.json"

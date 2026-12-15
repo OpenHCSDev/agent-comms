@@ -483,6 +483,10 @@ class DependentStateTier(StoreLockTier):
     __slots__ = ()
 
 
+class DependentSingleFileStore(SingleFileStore, DependentStateTier, declared_name=None):
+    """Composes DependentStateTier, SingleFileStore."""
+
+
 class LentCursor(sqlite3.Cursor):
     """A cursor its connection lent out and retires before that connection closes."""
 

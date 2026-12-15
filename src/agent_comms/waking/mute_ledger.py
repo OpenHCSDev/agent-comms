@@ -18,7 +18,7 @@ from agent_comms.storage.locked_store import (
     EmptyTupleDocument,
     LockedStore,
 )
-from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
+from agent_comms.storage.store_files import DependentSingleFileStore
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,8 +33,13 @@ class Mute:
 
 
 @dataclass(frozen=True, slots=True)
-class MuteLedger(EmptyTupleDocument, SingleFileStore, DurableFile, LockedStore[tuple[Mute, ...]], DependentStateTier,
-                 declared_name="mute_ledger"):
+class MuteLedger(
+    EmptyTupleDocument,
+    DependentSingleFileStore,
+    DurableFile,
+    LockedStore[tuple[Mute, ...]],
+    declared_name="mute_ledger",
+):
     """Every member's active wake mute; the declarations supply the stored shape via FieldCodec."""
 
     filename: ClassVar[str] = "mutes.json"

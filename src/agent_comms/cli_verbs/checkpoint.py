@@ -5,8 +5,8 @@ from pathlib import Path
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
-from agent_comms.cli_verbs.cli_commands import NameArgument
+from agent_comms.cli_verbs.cli_verb import CliBus
+from agent_comms.cli_verbs.cli_commands import NamedTargetCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.repo import Repo
@@ -84,7 +84,7 @@ def embedded_repositories(worktree: Path) -> tuple[str, ...]:
 
 
 @dataclass(frozen=True, kw_only=True)
-class CheckpointCliCommand(NameArgument, CliCommand, declared_name="checkpoint"):
+class CheckpointCliCommand(NamedTargetCliCommand, declared_name="checkpoint"):
     help = "Commit and push a thread's uncommitted worktree changes as a checkpoint branch"
 
     def apply(self, ctx: CliBus) -> CliResult:

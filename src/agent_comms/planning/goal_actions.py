@@ -317,13 +317,15 @@ class ActivatingGoalAction(TransitionGoalAction, declared_name=None):
         return ActiveGoal()
 
 
+class AnyInvocable(ModelInvocable, OwnerInvocable, RuntimeInvocable):
+    """Composes ModelInvocable, OwnerInvocable, RuntimeInvocable."""
+
+
 @dataclass(frozen=True, kw_only=True)
 class ActiveGoalAction(
     ActivatingGoalAction,
     GoalReportAction,
-    ModelInvocable,
-    OwnerInvocable,
-    RuntimeInvocable,
+    AnyInvocable,
     OwnerControlInvocable,
     PeerInvocable,
 ):
@@ -408,7 +410,7 @@ class CompletionGoalAction(GoalReportAction):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CompletedGoalAction(CompletionGoalAction, ModelInvocable, OwnerInvocable, RuntimeInvocable):
+class CompletedGoalAction(CompletionGoalAction, AnyInvocable):
     def before_transition(self, goal: Goal, ctx: GoalActionContext) -> None:
         goal.order.require_completion(goal, ctx.goals, ctx.thread.incarnation)
 
@@ -418,7 +420,7 @@ class CompletedGoalAction(CompletionGoalAction, ModelInvocable, OwnerInvocable, 
 
 
 @dataclass(frozen=True, kw_only=True)
-class BlockedGoalAction(GoalReportAction, ModelInvocable, OwnerInvocable, RuntimeInvocable):
+class BlockedGoalAction(GoalReportAction, AnyInvocable):
     block_reason: str | None = None
 
     def next_state(self, goal: Goal, ctx: GoalActionContext) -> GoalState:
@@ -550,13 +552,7 @@ def required_block_reason(reason: str | None) -> str:
 
 
 @dataclass(frozen=True, kw_only=True)
-class RetryGoalAction(
-    ActivatingGoalAction,
-    GoalReportAction,
-    ModelInvocable,
-    OwnerInvocable,
-    RuntimeInvocable,
-):
+class RetryGoalAction(ActivatingGoalAction, GoalReportAction, AnyInvocable):
     """Retry a blocked goal: the unit itself, its teammate or the owner; authorize_retry fences
     every attempt against the unresolved one."""
 

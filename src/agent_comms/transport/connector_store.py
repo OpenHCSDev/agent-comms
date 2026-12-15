@@ -33,7 +33,7 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.storage.locked_store import DocumentChange, ExternalFile, FilesRequest
 from agent_comms.storage.maintenance_barrier import CarriedDocument
-from agent_comms.storage.store_files import DependentStateTier, DrainedWriters, SingleFileStore
+from agent_comms.storage.store_files import DependentSingleFileStore, DrainedWriters
 from agent_comms.storage.typed_table import GuardedExternalStore
 from agent_comms.transport.connector_caller import (
     CALLER,
@@ -660,8 +660,11 @@ class ConnectorCredentialsFile(DrainedWriters, GuardedExternalStore, ConnectorFi
 
 
 @dataclass(frozen=True, slots=True)
-class ConnectorStore(SingleFileStore, CarriedDocument[ConnectorGrants], ConnectorFile,
-                     DependentStateTier):
+class ConnectorStore(
+    DependentSingleFileStore,
+    CarriedDocument[ConnectorGrants],
+    ConnectorFile,
+):
     @classmethod
     def owned(cls) -> ConnectorStore:
         path = ConnectorCredentialsFile.path()

@@ -206,18 +206,22 @@ class IgnoredDurableEvent(Opaque, DurablePiEvent):
         return cls.ignored_kinds
 
 
+class DurableNativePiEvent(NativePiEvent, DurablePiEvent, declared_name=None):
+    """Composes DurablePiEvent, NativePiEvent."""
+
+
 @dataclass(frozen=True)
-class UnknownPiEvent(UnknownPayload, UnconvertedEvent, NativePiEvent, DurablePiEvent):
+class UnknownPiEvent(UnknownPayload, UnconvertedEvent, DurableNativePiEvent):
     """Ignore unrecognized events; they do not prove permission to start input."""
 
 
 @dataclass(frozen=True)
-class TurnStart(Opaque, NativePiEvent, DurablePiEvent):
+class TurnStart(Opaque, DurableNativePiEvent):
     """Pi starts one model round. Core follows the run, not its rounds."""
 
 
 @dataclass(frozen=True)
-class TurnEnd(NativePiEvent, DurablePiEvent):
+class TurnEnd(DurableNativePiEvent):
     """Pi ends one model round after its original tool results are persisted."""
 
     round_committed: Annotated[NativeRecordLocation | PiOmitted, WireName("roundCommitted")] = PiOmitted()
@@ -233,7 +237,7 @@ class QueueUpdate(Opaque, NativePiEvent):
 
 
 @dataclass(frozen=True)
-class EntryAppended(Opaque, NativePiEvent, DurablePiEvent):
+class EntryAppended(Opaque, DurableNativePiEvent):
     """Pi wrote a session entry. History is read from the session file."""
 
 
@@ -384,7 +388,7 @@ class NativeRetryStart(AutoRetryStart):
 
 
 @dataclass(frozen=True, kw_only=True)
-class NativeLengthContinuation(NativePiEvent, DurablePiEvent):
+class NativeLengthContinuation(DurableNativePiEvent):
     """Native recovery continues the saved response without sending another user input."""
 
     attempt: int
@@ -397,7 +401,7 @@ class NativeLengthContinuation(NativePiEvent, DurablePiEvent):
         session.watchdog.progress()
 
 
-class ReasonedCompaction(NativePiEvent, DurablePiEvent):
+class ReasonedCompaction(DurableNativePiEvent):
     """A compaction record owns decoding its external reason."""
 
     def __post_init__(self):
@@ -747,7 +751,7 @@ class InputCommitted(NativePiEvent, NativeInputLocation):
 
 
 @dataclass(frozen=True, kw_only=True)
-class MessageEnd(AcceptsPrompt, NativePiEvent, DurablePiEvent):
+class MessageEnd(AcceptsPrompt, DurableNativePiEvent):
     message: PiMessage = field(
         default_factory=AbsentMessage
     )
@@ -758,7 +762,7 @@ class MessageEnd(AcceptsPrompt, NativePiEvent, DurablePiEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
-class MessageStart(AcceptsPrompt, NativePiEvent, DurablePiEvent):
+class MessageStart(AcceptsPrompt, DurableNativePiEvent):
     message: PiMessage = field(
         default_factory=AbsentMessage
     )
@@ -776,7 +780,7 @@ class MessageStart(AcceptsPrompt, NativePiEvent, DurablePiEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
-class MessageUpdate(AcceptsPrompt, NativePiEvent, DurablePiEvent):
+class MessageUpdate(AcceptsPrompt, DurableNativePiEvent):
     assistant_message_event: Annotated[
         NoDelta | PiDelta, WireName("assistantMessageEvent")
     ] = NoDelta()
@@ -846,7 +850,7 @@ class ResponseOutcome(DeclaredFamily, DeclaredWireType, affix="ResponseOutcome")
 
 
 @dataclass(frozen=True, kw_only=True)
-class Response(NativePiEvent, DurablePiEvent, NativeResponseFailureRead):
+class Response(DurableNativePiEvent, NativeResponseFailureRead):
     command: type[PiCommand] = UnknownCommand
     data: PiResponseData = field(default_factory=MissingData)
     error: ReportedText | PiOmitted = PiOmitted()
@@ -983,12 +987,7 @@ class PiToolCallEvent(AcceptsPrompt):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ToolExecutionEnd(
-    PiToolCallEvent,
-    NativePiEvent,
-    DurablePiEvent,
-    ends=ToolRunningPhase,
-):
+class ToolExecutionEnd(PiToolCallEvent, DurableNativePiEvent, ends=ToolRunningPhase):
     def leave(self, current: TurnPhase) -> TurnPhase:
         return current.tool_ended(self.tool_id)
 
@@ -1013,12 +1012,7 @@ class ToolExecutionEnd(
 
 
 @dataclass(frozen=True, kw_only=True)
-class ToolExecutionStart(
-    PiToolCallEvent,
-    NativePiEvent,
-    DurablePiEvent,
-    PhaseStartEvent,
-):
+class ToolExecutionStart(PiToolCallEvent, DurableNativePiEvent, PhaseStartEvent):
     starts = ToolRunningPhase
 
     def enter(self, current: TurnPhase) -> TurnPhase:
@@ -1033,7 +1027,7 @@ class ToolExecutionStart(
 
 
 @dataclass(frozen=True, kw_only=True)
-class ToolExecutionUpdate(PiToolCallEvent, NativePiEvent, DurablePiEvent):
+class ToolExecutionUpdate(PiToolCallEvent, DurableNativePiEvent):
 
     partial_result: Annotated[PiToolResult, WireName("partialResult")] = field(
         default_factory=MissingToolResult

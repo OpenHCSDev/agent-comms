@@ -230,30 +230,42 @@ class WorkingThreadPresentationStatus(ThreadPresentationStatus):
         return activity
 
 
-@dataclass(frozen=True, slots=True)
-class StatusPending(ThreadPresentationStatus):
-    """The view opened before its first thread observation."""
+class SelfPresentingStatus(ThreadPresentationStatus, declared_name=None):
+    """A presentation status that renders itself from its glyph and notice."""
+
+    glyph: ClassVar[str]
+    default_notice: ClassVar[str] = ""
+
+    @property
+    def notice(self) -> str:
+        return self.default_notice
 
     def presentation(self, title: str) -> ThreadPresentation:
-        return ThreadPresentation(title, "…", "Waiting for agent status", status=self)
+        return ThreadPresentation(title, self.glyph, self.notice, status=self)
 
 
 @dataclass(frozen=True, slots=True)
-class SessionDisconnected(ThreadPresentationStatus):
+class StatusPending(SelfPresentingStatus):
+    """The view opened before its first thread observation."""
+
+    glyph = "…"
+    default_notice = "Waiting for agent status"
+
+
+@dataclass(frozen=True, slots=True)
+class SessionDisconnected(SelfPresentingStatus):
     """A viewer's session to the thread failed; the owner process may still be live.
 
     Every place a viewer shows the thread (its row, tab, status line and
     input notice) shows this one state while that session stays failed.
     """
 
+    glyph = "✗"
     reason: str
 
     @property
     def notice(self) -> str:
         return f"Thread disconnected: {self.reason}"
-
-    def presentation(self, title: str) -> ThreadPresentation:
-        return ThreadPresentation(title, "✗", self.notice, status=self)
 
     def over(self, ordinary: ThreadPresentation) -> ThreadPresentation:
         """The ordinary presentation, with its notifications, showing the disconnection."""
@@ -261,19 +273,19 @@ class SessionDisconnected(ThreadPresentationStatus):
 
 
 @dataclass(frozen=True, slots=True)
-class ThreadRetired(ThreadPresentationStatus):
+class ThreadRetired(SelfPresentingStatus):
     """An observation explicitly reports that the thread is gone."""
 
-    def presentation(self, title: str) -> ThreadPresentation:
-        return ThreadPresentation(title, "○", "Thread is no longer available", status=self)
+    glyph = "○"
+    default_notice = "Thread is no longer available"
 
 
 @dataclass(frozen=True, slots=True)
-class OtherRouteThread(ThreadPresentationStatus):
+class OtherRouteThread(SelfPresentingStatus):
     """The view thread lives on a Comms route that is not selected."""
 
-    def presentation(self, title: str) -> ThreadPresentation:
-        return ThreadPresentation(title, "↗", RouteChangedError.reader_sentence, status=self)
+    glyph = "↗"
+    default_notice = RouteChangedError.reader_sentence
 
 
 class ThreadOwnerBinding(

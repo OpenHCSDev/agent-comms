@@ -34,7 +34,7 @@ from agent_comms.storage.locked_store import (
     LockedStore,
 )
 from agent_comms.storage.native_changes import ChangedSources, FileSource
-from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
+from agent_comms.storage.store_files import DependentSingleFileStore
 from agent_comms.transport.branch_files import AskedQuestionFile
 from agent_comms.transport.bus_context import BusContext
 from agent_comms_hooks import ClaudeToolHook, ToolRefusedError
@@ -143,8 +143,10 @@ class AskedQuestion(PresentMember, StoredQuestion):
 
 @dataclass(frozen=True, slots=True)
 class AskedQuestionRecord(
-    WakesThreadActivity, AskedQuestionFile, SingleFileStore,
-    LockedStore[StoredQuestion], DependentStateTier,
+    WakesThreadActivity,
+    AskedQuestionFile,
+    DependentSingleFileStore,
+    LockedStore[StoredQuestion],
 ):
     """One question's record: its own file and lock, so no two questions contend."""
 

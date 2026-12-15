@@ -4,8 +4,8 @@ import dataclasses
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
-from agent_comms.cli_verbs.cli_commands import NameArgument
+from agent_comms.cli_verbs.cli_verb import CliBus
+from agent_comms.cli_verbs.cli_commands import NamedTargetCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.execution.process_identity import NoProcess, ProcessIdentity, ProcessState
 from agent_comms.execution.session_file import SessionFile
@@ -22,7 +22,7 @@ class SessionAttachedResult(CliResult):
 
 
 @dataclass(frozen=True, kw_only=True)
-class AttachSessionCliCommand(NameArgument, CliCommand, declared_name="attach-session"):
+class AttachSessionCliCommand(NamedTargetCliCommand, declared_name="attach-session"):
     help = "Attach a live Pi session to a registered thread"
     session_file: Annotated[str, Argument(flags=("--session-file",))]
     process: Annotated[

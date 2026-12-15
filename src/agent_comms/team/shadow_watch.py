@@ -35,7 +35,7 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import CarriedDocument
-from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
+from agent_comms.storage.store_files import DependentSingleFileStore
 from agent_comms.task_attachments.owner_notices import ShadowWakeNotice
 
 _HIGH_LEVERAGE_TOOLS = frozenset({
@@ -152,7 +152,8 @@ class ShadowCursorDocument:
 
 
 class ShadowCursorStore(
-    SingleFileStore, CarriedDocument[ShadowCursorDocument], DependentStateTier
+    DependentSingleFileStore,
+    CarriedDocument[ShadowCursorDocument],
 ):
     """Confirmed positions and original pending notices survive a runtime replacement."""
 

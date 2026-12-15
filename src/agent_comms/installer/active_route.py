@@ -37,16 +37,15 @@ from agent_comms.storage.private_path import (
     PrivateFileRole,
 )
 from agent_comms.storage.store_files import (
-    DependentStateTier,
+    DependentSingleFileStore,
     DirectoryAtomicFile,
     ExclusiveDirectoryAtomicFile,
     FileTransactions,
-    SingleFileStore,
     StoreLockContention,
 )
 
 @dataclass(frozen=True, slots=True)
-class ActiveRouteFile(FileTransactions, SingleFileStore, DependentStateTier):
+class ActiveRouteFile(FileTransactions, DependentSingleFileStore):
     """One route publication; competing installers spend a fresh bounded wait."""
 
     path: Path

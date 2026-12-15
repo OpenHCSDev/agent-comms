@@ -574,6 +574,10 @@ class UndatedStandingRule(StandingRule, declared_name=None):
         return True
 
 
+class UndatedIndependentStandingRule(IndependentStandingRule, UndatedStandingRule, declared_name=None):
+    """Composes IndependentStandingRule, UndatedStandingRule."""
+
+
 @dataclass(frozen=True)
 class StorageViolation(UndatedStandingRule, FamilyScan, declared_name=None):
     """One family scan shares each held unit's storage snapshot between its violations."""
@@ -1846,7 +1850,7 @@ class BoardDisagrees(UndatedStandingRule):
 
 
 @dataclass(frozen=True)
-class HostMemoryHigh(IndependentStandingRule, UndatedStandingRule):
+class HostMemoryHigh(UndatedIndependentStandingRule):
     """A shared control host which has exceeded its measured regression budget."""
 
     process: ProcessIdentity
@@ -1888,7 +1892,7 @@ class HostMemoryHigh(IndependentStandingRule, UndatedStandingRule):
 
 
 @dataclass(frozen=True)
-class MemoryLow(IndependentStandingRule, UndatedStandingRule):
+class MemoryLow(UndatedIndependentStandingRule):
     """Under the memory threshold a cleanup owner is due, told what holds the memory."""
 
     rule: StorageRule
@@ -1910,7 +1914,7 @@ class MemoryLow(IndependentStandingRule, UndatedStandingRule):
 
 
 @dataclass(frozen=True)
-class DiskLow(IndependentStandingRule, UndatedStandingRule, FamilyScan):
+class DiskLow(UndatedIndependentStandingRule, FamilyScan):
     """Under the cleanup threshold a cleanup owner is due; under the floor nothing allocates."""
 
     rule: StorageRule
