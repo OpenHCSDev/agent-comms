@@ -35,7 +35,7 @@ from agent_comms.execution.acp_extension import CoordinationChangedUpdate, GoalC
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.execution.process_identity import ProcessIdentity
-from agent_comms.execution.controller import NO_CONTROLLER, SessionController
+from agent_comms.execution.controller import NO_CONTROLLER, ControllerSeat, SessionController
 from agent_comms.execution.input_key import InputKey, InputKeyText
 from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.owner_protocol import IncompatibleOwner, IncompatibleOwnerError
@@ -586,3 +586,13 @@ class AttachedSessionLifecycle(SessionLifecycle):
                 {"reason": f"Session load not authorized for {thread.name!r}: {error}"}
             ) from error
         return await self.attach_owner(owner, session_id, subscription)
+
+
+class SessionControllerSeat(ControllerSeat):
+    """A controller seat whose current ACP client lives on its session lifecycle."""
+
+    sessions: SessionLifecycle
+
+    @property
+    def current_client(self) -> SessionController:
+        return self.sessions.client

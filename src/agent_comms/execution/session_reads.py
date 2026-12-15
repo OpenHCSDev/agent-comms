@@ -14,6 +14,7 @@ from pydantic import JsonValue
 
 from agent_comms.execution.controller import SessionController
 from agent_comms.nominal.field_codec import AcpSessionId
+from agent_comms.registry.registry_document import RegistryEntry
 from agent_comms.transport.acp_update_sink import AcpUpdateSink
 
 
@@ -27,6 +28,12 @@ class SessionConfigurationSource[Proxy](ABC):
 
     @abstractmethod
     async def sync_identity(self, session_id: AcpSessionId) -> str: ...
+
+    @abstractmethod
+    def binds(self, session_id: AcpSessionId, name: object) -> bool: ...
+
+    @abstractmethod
+    def require_owned_session(self, entry: RegistryEntry) -> AcpSessionId: ...
 
 
 class SessionIdentity(ABC):

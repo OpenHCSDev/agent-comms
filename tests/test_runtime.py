@@ -1,4 +1,5 @@
 """Single-owner attachment and idle wakeup through real processes and sockets."""
+from asked_person_fixture import empty_owner_ready, sample_live_cursor_scope
 import asyncio
 import json
 import os
@@ -117,7 +118,7 @@ async def test_an_input_delivery_read_without_a_reply_is_lost_after_one_dispatch
 async def test_a_held_owner_read_refuses_a_replaced_root_before_dispatch(comms):
     process = ProcessIdentity.capture(os.getpid())
     owner = declare_owner(comms, "held", process)
-    reading = OwnerReadRuntimeRequest(thread="held", operation=InputDeliveryRead(thread="held"))
+    reading = _held_input_delivery_read()
     async with silent_socket(comms, process) as received:
         connection = OwnerReplyConnection.held(comms, owner.incarnation, reading)
         moved = comms.root.with_name(comms.root.name + "-replaced")
@@ -137,7 +138,7 @@ async def test_a_held_owner_read_refuses_a_replaced_root_before_dispatch(comms):
 async def test_a_same_name_recreation_refuses_the_held_read_and_the_old_witness(comms):
     process = ProcessIdentity.capture(os.getpid())
     old = declare_owner(comms, "held", process)
-    reading = OwnerReadRuntimeRequest(thread="held", operation=InputDeliveryRead(thread="held"))
+    reading = _held_input_delivery_read()
     async with silent_socket(comms, process) as received:
         connection = OwnerReplyConnection.held(comms, old.incarnation, reading)
         try:
@@ -162,7 +163,7 @@ async def test_a_same_name_recreation_refuses_the_held_read_and_the_old_witness(
 async def test_a_held_owner_read_refuses_after_its_process_dies(comms, runtime_processes):
     child = runtime_processes[0]
     owner = declare_owner(comms, "held", child.identity)
-    reading = OwnerReadRuntimeRequest(thread="held", operation=InputDeliveryRead(thread="held"))
+    reading = _held_input_delivery_read()
     before = recorded_input(comms)
     async with silent_socket(comms, child.identity) as received:
         connection = OwnerReplyConnection.held(comms, owner.incarnation, reading)
@@ -193,11 +194,10 @@ def test_owner_cursor_scope_rebases_only_attachment_session_alias():
 
     fact = CursorAdvancedUpdate(
         CursorEnvelope(
-            LiveCursorScope(
-                session_id=AcpSessionId("canonical"),
-                wire_root_id=RootId("a" * 32),
-                claimed_identity=ClaimedIdentity(RecordedThreadIncarnation("canonical", 1000.0), 3),
-                owner=ProcessIdentity(1234, 1),
+            sample_live_cursor_scope(
+                "canonical",
+                ClaimedIdentity(RecordedThreadIncarnation("canonical", 1000.0), 3),
+                pid=1234,
             ),
             7,
             EmptyCursorObservation(),
@@ -318,10 +318,7 @@ async def test_existing_proxy_follows_renamed_owner_restart_and_resubscribes(
                 connections.append(writer)
                 writer.write(OwnerAnnouncement().wire())
                 writer.write(
-                    OwnerReady(
-                        ready={"agentComms": {"updates": []}},
-                        controller_token="a" * 64,
-                    ).wire()
+                    empty_owner_ready().wire()
                 )
                 writer.write(OwnerUpdate.of(model_menu(owner)).wire())
                 writer.write(OwnerUpdate.of(SessionInfoUpdate(
@@ -457,3 +454,7 @@ def test_a_queue_action_reply_reaches_its_caller():
 
     line = FieldCodec.compact(FieldCodec.encode(OwnerResult(result=FieldCodec.encode(QueueActionReply()))))
     assert OwnerLine.read(line.encode() if isinstance(line, str) else line).reply() is not None
+
+
+def _held_input_delivery_read() -> OwnerReadRuntimeRequest:
+    return OwnerReadRuntimeRequest(thread="held", operation=InputDeliveryRead(thread="held"))

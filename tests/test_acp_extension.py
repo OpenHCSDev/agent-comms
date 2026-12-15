@@ -1,5 +1,6 @@
 """Declared extension decoding is strict and shares its owner with consumers."""
 
+from asked_person_fixture import sample_live_cursor_scope, sample_live_queue_scope
 import pytest
 
 from agent_comms.execution.acp_extension import (
@@ -102,9 +103,7 @@ def test_declared_family_roundtrip_and_strict_boundary(tmp_path):
     comms.registry.declare(NativeThread('pilot', frozenset(), Checkout(tmp_path)))
     read = comms.transcripts.capture_page_read("pilot")
     owner = ClaimedIdentity(RecordedThreadIncarnation("pilot", 1.0), 1)
-    queue_scope = LiveQueueScope(
-        session_id=AcpSessionId("pilot"), claimed_identity=owner, owner=ProcessIdentity(123, 1),
-    )
+    queue_scope = sample_live_queue_scope("pilot", owner)
     sample_path = tmp_path / "session.jsonl"
     sample_path.write_text("{}\n")
     committed = NativeCommittedPrefix(
@@ -124,12 +123,7 @@ def test_declared_family_roundtrip_and_strict_boundary(tmp_path):
         SelectedWriteAcceptedUpdate(ClaimId("c" * 32), 1, AssignmentId("d" * 32)),
         CursorAdvancedUpdate(
             CursorEnvelope(
-                LiveCursorScope(
-                    session_id=AcpSessionId("pilot"),
-                    wire_root_id=RootId("a" * 32),
-                    claimed_identity=owner,
-                    owner=ProcessIdentity(123, 1),
-                ),
+                sample_live_cursor_scope("pilot", owner),
                 1,
                 UnavailableCursorObservation(),
             )

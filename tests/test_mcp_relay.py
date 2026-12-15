@@ -1,5 +1,6 @@
 """MCP live acknowledgement decoding and owner permission cancellation over a real socket."""
 
+from asked_person_fixture import run_permission_question
 import asyncio
 import json
 
@@ -70,7 +71,7 @@ async def test_explicit_owner_cancellation_is_not_swallowed_by_socket_permission
     server_writer = await attached
     subscriber = SocketClient(server_writer)
     try:
-        pending = asyncio.create_task(subscriber.put(PermissionQuestion(title="Run?", body="Run it.", call_id="call", options=())))
+        pending = asyncio.create_task(subscriber.put(run_permission_question()))
         for _ in range(10):
             if subscriber.pending:
                 break

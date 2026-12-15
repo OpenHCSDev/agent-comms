@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from asked_person_fixture import sample_live_cursor_scope, sample_live_queue_scope
 import os
 from dataclasses import replace
 from pathlib import Path
@@ -285,13 +286,8 @@ def test_attachment_routing_rename_preserves_exact_executor_fences():
     original = ClaimedIdentity(RecordedThreadIncarnation("old-route", 1000.0), 7)
     renamed = replace(original, incarnation=replace(original.incarnation, name="new-route"))
     scopes = (
-        LiveQueueScope(
-            session_id=AcpSessionId("official-acp-id"), claimed_identity=original, owner=ProcessIdentity(123, 1),
-        ),
-        LiveCursorScope(
-            session_id=AcpSessionId("official-acp-id"), wire_root_id=RootId("a" * 32),
-            claimed_identity=original, owner=ProcessIdentity(123, 1),
-        ),
+        sample_live_queue_scope("official-acp-id", original),
+        sample_live_cursor_scope("official-acp-id", original),
     )
     for scope in scopes:
         assert scope.relation(replace(scope, claimed_identity=renamed)).current
@@ -322,10 +318,7 @@ async def test_original_queued_and_routed_starts_own_their_input_identity(tmp_pa
 
     _, agent, incarnation, generation = _owner(tmp_path)
     input_id, native_id = InputId.mint(), InputId.mint()
-    row = StartedInput(
-        AcpInputKey(input_id), None, "beta", generation, "beta", "original",
-        turn_id=TurnId.mint(), native_id=native_id, sent_digest=TextDigest.of("original"),
-    )
+    row = _beta_started_input(AcpInputKey(input_id), None, generation, "original", native_id)
     scope = (await agent.inputs.queue_state(BETA)).scope
     original = OwnerOriginalInput(
         acceptance=NoTurnAcceptance(),
@@ -348,10 +341,7 @@ async def test_original_queued_and_routed_starts_own_their_input_identity(tmp_pa
     assert type(accepted) is IdentifiedInputStarted
     assert accepted.input_id == queued_id and accepted.text == "queued text"
 
-    routed_row = StartedInput(
-        BusInputKey(7), 7, "beta", generation, "beta", "routed",
-        turn_id=TurnId.mint(), native_id=native_id, sent_digest=TextDigest.of("routed"),
-    )
+    routed_row = _beta_started_input(BusInputKey(7), 7, generation, "routed", native_id)
     routed = RoutedOriginalInput(
         acceptance=NoTurnAcceptance(), goal_permission=original.goal_permission,
         prompt="routed", original_display=NoDisplayText(), origins=(), dependency=NoInputDependency(),
@@ -361,3 +351,16 @@ async def test_original_queued_and_routed_starts_own_their_input_identity(tmp_pa
         routed, agent.inputs, AcpSessionId("beta"), routed_row, scope)
     assert type(started) is UnidentifiedInputStarted
     assert not started.started_request(input_id)
+
+
+def _beta_started_input(
+    key: AcpInputKey | BusInputKey,
+    bus_id: int | None,
+    generation: int,
+    text: str,
+    native_id: InputId,
+) -> StartedInput:
+    return StartedInput(
+        key, bus_id, "beta", generation, "beta", text,
+        turn_id=TurnId.mint(), native_id=native_id, sent_digest=TextDigest.of(text),
+    )

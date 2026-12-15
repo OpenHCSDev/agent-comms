@@ -1,5 +1,6 @@
 """Scoped attachment retirement through original stores, sockets and ACP routing."""
 
+from asked_person_fixture import run_permission_question
 import asyncio
 import os
 
@@ -46,8 +47,8 @@ async def test_close_retires_one_real_subscription_and_permission(tmp_path, monk
     monkeypatch.setenv("AGENT_COMMS_AGENT_MODELS", "test/one")
     comms = installed_comms(tmp_path / "w")
     owner = CommsAgent(comms, auto_wake=False)
-    client = CommsClient(comms, auto_wake=False, use_unstable_protocol=True)
-    other = CommsClient(comms, auto_wake=False, use_unstable_protocol=True)
+    client = CommsClient.with_unstable_protocol(comms, auto_wake=False)
+    other = CommsClient.with_unstable_protocol(comms, auto_wake=False)
     callbacks = AttachmentClient()
     client.on_connect(callbacks)
     permissions = []
@@ -67,7 +68,7 @@ async def test_close_retires_one_real_subscription_and_permission(tmp_path, monk
             selected[name] = next(socket for socket in owner._runtime.clients[name]
                                   if socket.token == proxy.controller_token)
             permissions.append(asyncio.create_task(owner._runtime.ask(
-                name, selected[name], PermissionQuestion(title="Run?", body="Run it.", call_id="call", options=()))))
+                name, selected[name], run_permission_question())))
         async with asyncio.timeout(5):
             await asyncio.gather(*(event.wait() for event in callbacks.entered.values()))
         router = build_agent_router(client, use_unstable_protocol=client.use_unstable_protocol)
@@ -109,7 +110,7 @@ async def test_close_retires_one_real_subscription_and_permission(tmp_path, monk
 async def test_close_joins_unsent_request_and_capability_requires_claim(tmp_path):
     comms = wire(tmp_path / "w")
     comms.registry.declare(NativeThread('cold', frozenset(), Checkout(tmp_path), process_identity=ProcessIdentity.capture(os.getpid())))
-    client = CommsClient(comms, auto_wake=False, use_unstable_protocol=True)
+    client = CommsClient.with_unstable_protocol(comms, auto_wake=False)
     identifier = AcpSessionId("cold")
     proxy = client._create_runtime_proxy(comms.registry.require("cold"), identifier)
     client.sessions.proxies[identifier] = proxy
