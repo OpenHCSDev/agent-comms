@@ -81,18 +81,18 @@ class ThreadChange:
     name: str
 
     def contribute(self, content_changed: set[str]) -> None:
-        content_changed.add(self.name)
+        """Record this thread name when the change requires a transcript decode."""
 
 
 @dataclass(frozen=True)
 class ContentChange(ThreadChange):
-    pass
+    def contribute(self, content_changed: set[str]) -> None:
+        content_changed.add(self.name)
 
 
 @dataclass(frozen=True)
 class MetadataChange(ThreadChange):
-    def contribute(self, content_changed: set[str]) -> None:
-        pass
+    pass
 
 
 class ChannelSelection(SubclassUnion, affix="Channel"):

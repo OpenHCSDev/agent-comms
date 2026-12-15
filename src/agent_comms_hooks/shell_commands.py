@@ -295,7 +295,7 @@ class ShellLexer(shlex.shlex, ShellText):
         self.word_type: type[ShellWord] = ShellWord
         self.continuations: list[int] = []
         self.documents: list[HereDocument] = []
-        self.target = ArgumentTarget()
+        self.target: WordTarget = ArgumentTarget()
         super().__init__(self, posix=True, punctuation_chars=';&|><()\n')
         self.whitespace = ' \t\r'
         self.whitespace_split = True
@@ -372,7 +372,7 @@ class ShellLexer(shlex.shlex, ShellText):
         for document in documents:
             document.read_body(self)
 
-    def next_word(self, target: ArgumentTarget) -> ShellWord | None:
+    def next_word(self, target: WordTarget) -> ShellWord | None:
         self.target = target
         self.word_type = ShellWord
         self.continuations.clear()
@@ -467,7 +467,7 @@ class Redirect(Operator):
     def consume_descriptor(self, parser: ShellParser) -> None:
         pass
 
-    def operand(self) -> RedirectionTarget:
+    def operand(self) -> BaseRedirectionTarget:
         return RedirectionTarget(self)
 
     def apply(self, parser: ShellParser) -> Iterator[ShellCommand]:
@@ -528,9 +528,9 @@ class TabbedDocumentRedirect(NumberedRedirect):
         return iter(())
 
 
-class ArgumentTarget:
+class WordTarget:
     def require_expansion(self) -> None:
-        raise NotStandalone('Command substitution is not admitted by the bounded shell grammar')
+        """Reject command substitution on targets that expand their operand word."""
 
     def take(self, parser: ShellParser, word: ShellWord) -> None:
         word.argument(parser)
@@ -539,8 +539,17 @@ class ArgumentTarget:
         pass
 
 
+class ExpandingWordTarget(WordTarget):
+    def require_expansion(self) -> None:
+        raise NotStandalone('Command substitution is not admitted by the bounded shell grammar')
+
+
+class ArgumentTarget(ExpandingWordTarget):
+    pass
+
+
 @dataclass(frozen=True)
-class RedirectionTarget(ArgumentTarget):
+class BaseRedirectionTarget(WordTarget):
     operator: Redirect
 
     def take(self, parser: ShellParser, word: ShellWord) -> None:
@@ -553,11 +562,12 @@ class RedirectionTarget(ArgumentTarget):
         raise NotStandalone('Shell redirection requires a word operand')
 
 
-class HereDocumentTarget(RedirectionTarget):
-    """The shell removes delimiter quotes but never expands its word."""
+class RedirectionTarget(ExpandingWordTarget, BaseRedirectionTarget):
+    pass
 
-    def require_expansion(self) -> None:
-        pass
+
+class HereDocumentTarget(BaseRedirectionTarget):
+    """The shell removes delimiter quotes but never expands its word."""
 
 
 class ShellParser:
@@ -566,7 +576,7 @@ class ShellParser:
         self.pending = ShellCommand(())
         self.words: list[ShellWord] = []
         self.redirections: list[Redirection] = []
-        self.target = ArgumentTarget()
+        self.target: WordTarget = ArgumentTarget()
         self.line: list[ShellCommand] = []
 
     def word(self, word: ShellWord) -> None:

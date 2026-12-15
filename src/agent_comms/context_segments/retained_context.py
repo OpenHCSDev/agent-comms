@@ -15,9 +15,15 @@ class RetainedFormat(WireExportFormat):
 
     segment: RetainedSegment
 
-    def header(self, metadata: Mapping[str, object]) -> bytes:
-        return ("# Authored retained context\n"
-                f"# metadata: {self.json_record(metadata)}\n\n").encode()
+    def header_payload(self, header: Mapping[str, object]) -> Mapping[str, object]:
+        return header
+
+    def format_header(self, encoded_metadata: str, header: Mapping[str, object]) -> str:
+        del header
+        return (
+            "# Authored retained context\n"
+            f"# metadata: {encoded_metadata}\n\n"
+        )
 
     def row(self, message: Message) -> bytes:
         original = self.segment.retained.original_text_source(message.reference)

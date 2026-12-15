@@ -323,8 +323,13 @@ class TargetOutcome(LifecycleCapability, ABC):
     @abstractmethod
     def show(self, shower: ResultShower, label: str, title: str) -> None: ...
 
+    target: CommandTarget
+
+    def owner_start(self) -> OwnerStart:
+        return self.owner_start_for(self.target.display_name())
+
     @abstractmethod
-    def owner_start(self) -> OwnerStart: ...
+    def owner_start_for(self, target_name: str) -> OwnerStart: ...
 
     def reconnect_targets(self) -> tuple[str, ...]:
         return ()
@@ -342,8 +347,8 @@ class TargetCompleted(Successful, TargetOutcome, RecordMember):
     def show(self, shower: ResultShower, label: str, title: str) -> None:
         shower.show_done(f"{label}: {self.target.display_name()}", title)
 
-    def owner_start(self) -> OwnerStart:
-        return StartedOwner(self.target.display_name())
+    def owner_start_for(self, target_name: str) -> OwnerStart:
+        return StartedOwner(target_name)
 
     @classmethod
     def from_wire(cls, data: object) -> Self:
@@ -370,8 +375,8 @@ class TargetFailed(TargetOutcome):
     def show(self, shower: ResultShower, label: str, title: str) -> None:
         shower.show_error(str(self), title)
 
-    def owner_start(self) -> OwnerStart:
-        return RefusedOwner(self.target.display_name(), str(self))
+    def owner_start_for(self, target_name: str) -> OwnerStart:
+        return RefusedOwner(target_name, str(self))
 
 
 @dataclass(frozen=True)

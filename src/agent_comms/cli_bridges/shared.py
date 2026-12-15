@@ -236,9 +236,16 @@ class MonitorAttachment:
 
 
 @dataclass
-class UnreadyReader(ReaderState):
+class BoundReader(ReaderState):
     attachment: MonitorAttachment
 
+    async def detach(self) -> None:
+        """Closing the socket ends the reader's stream; its attach retires it as for any EOF."""
+        self.attachment.peer.writer.close()
+
+
+@dataclass
+class UnreadyReader(BoundReader):
     async def confirm_probe(self, route: MonitorRoute, probe: MonitorProbe) -> None:
         if probe == self.attachment.probe:
             async with route.reader_changed:
@@ -249,18 +256,11 @@ class UnreadyReader(ReaderState):
                 route.reader_changed.notify_all()
             route.log(f"Fresh Monitor probe of {route.transcript_thread} observed; delivery enabled.")
 
-    async def detach(self) -> None:
-        """Closing the socket ends the reader's stream; its attach retires it as for any EOF."""
-        self.attachment.peer.writer.close()
-
 
 @dataclass
-class AttachedReader(UnreadyReader):
+class AttachedReader(BoundReader):
     async def prepare_delivery(self, route: MonitorRoute) -> AttachedReader:
         return self
-
-    async def confirm_probe(self, route: MonitorRoute, probe: MonitorProbe) -> None:
-        """Overlapping observations cannot prove a different attachment."""
 
     async def part_observed(self, message_id: MessageId, number: int) -> None:
         await self.attachment.observed(message_id, number)
