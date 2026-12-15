@@ -31,7 +31,7 @@ from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.messages import Message
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.relationship_store import ShadowRelation
-from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
+from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import CarriedDocument
@@ -63,11 +63,7 @@ _HIGH_LEVERAGE_COMMAND = re.compile(
 class ShadowCursor:
     """Last observed position of one ``(watcher, target)`` shadow watch."""
 
-    watcher: str
-    target: str
-    watcher_created: float
-    target_created: float
-    assigned_at: float = 0.0
+    shadow_relation: ShadowRelation
     last_turn_id: NativeTurnId | None = None
     last_turn_event_count: int = 0
     last_tool_count: int = 0
@@ -82,28 +78,22 @@ class ShadowCursor:
         bus_seq: int, woken_at: float = 0.0, wake_count: int = 0,
     ) -> ShadowCursor:
         return cls(
-            watcher=relation.watcher, target=relation.target,
-            watcher_created=relation.watcher_created, target_created=relation.target_created,
-            assigned_at=relation.created_at, last_turn_id=observation.turn_id,
+            shadow_relation=relation, last_turn_id=observation.turn_id,
             last_turn_event_count=observation.event_count, last_tool_count=observation.tool_count,
             last_bus_seq=bus_seq, last_working=observation.working,
             last_woken_at=woken_at, wake_count=wake_count,
         )
 
     def advances_to(self, following: ShadowCursor) -> bool:
-        return self.assigned_at == following.assigned_at and self.last_woken_at <= following.last_woken_at
+        return (
+            self.shadow_relation.created_at == following.shadow_relation.created_at
+            and self.last_woken_at <= following.last_woken_at
+        )
 
     @property
     def position(self) -> tuple[float, NativeTurnId | None, int, int, int]:
-        return (self.assigned_at, self.last_turn_id, self.last_turn_event_count,
+        return (self.shadow_relation.created_at, self.last_turn_id, self.last_turn_event_count,
                 self.last_tool_count, self.last_bus_seq)
-
-    @property
-    def pair_identity(self) -> tuple[ThreadIncarnation, ThreadIncarnation]:
-        return (
-            RecordedThreadIncarnation(self.watcher, self.watcher_created),
-            RecordedThreadIncarnation(self.target, self.target_created),
-        )
 
 
 @dataclass(frozen=True)
@@ -135,8 +125,8 @@ class SubmittedShadowPublication(ShadowPublication):
     """An interrupted send is reconciled by original identity, never submitted again."""
 
     def unresolved(self) -> tuple[str, ...]:
-        return (f"Shadow wake {self.message.message_id} to {self.cursor.watcher}, following "
-                f"{self.cursor.target}, was interrupted. Check that original message. "
+        return (f"Shadow wake {self.message.message_id} to {self.cursor.shadow_relation.watcher}, following "
+                f"{self.cursor.shadow_relation.target}, was interrupted. Check that original message. "
                 "Its cursor has not advanced and the send has not been repeated.",)
 
 
@@ -146,16 +136,16 @@ class ShadowCursorDocument:
     pending: tuple[ShadowPublication, ...] = ()
 
     def by_pair(self) -> dict[tuple[ThreadIncarnation, ThreadIncarnation], ShadowCursor]:
-        return {cursor.pair_identity: cursor for cursor in self.cursors}
+        return {cursor.shadow_relation.pair_identity: cursor for cursor in self.cursors}
 
     def completed(self, publications: tuple[ShadowPublication, ...]) -> ShadowCursorDocument:
         """Advance only the positions whose original notices are known to exist."""
         cursors = self.by_pair()
         identities = {publication.message.message_id for publication in publications}
         for publication in publications:
-            previous = cursors.get(publication.cursor.pair_identity)
+            previous = cursors.get(publication.cursor.shadow_relation.pair_identity)
             if previous is not None and previous.advances_to(publication.cursor):
-                cursors[publication.cursor.pair_identity] = publication.cursor
+                cursors[publication.cursor.shadow_relation.pair_identity] = publication.cursor
         return replace(self, cursors=tuple(cursors.values()),
                        pending=tuple(publication for publication in self.pending
                                      if publication.message.message_id not in identities))
@@ -350,13 +340,13 @@ class ShadowWatch(JoinedWatch, declared_name="shadow_watch"):
             return
         store = ShadowCursorStore.at(comms.root)
         previous = store.read().by_pair().get(relation.pair_identity)
-        if previous is not None and previous.assigned_at == relation.created_at:
+        if previous is not None and previous.shadow_relation.created_at == relation.created_at:
             return
         obs = observe_target(comms, snapshot, target, None, observer=watcher)
         cursor = ShadowCursor.from_observation(relation, obs, bus_seq=relation.start_bus_seq)
 
         def write(doc: ShadowCursorDocument) -> DocumentChange[ShadowCursorDocument, ShadowCursorDocument]:
-            kept = tuple(c for c in doc.cursors if c.pair_identity != cursor.pair_identity) + (cursor,)
+            kept = tuple(c for c in doc.cursors if c.shadow_relation.pair_identity != cursor.shadow_relation.pair_identity) + (cursor,)
             return DocumentChange.to(replace(doc, cursors=kept))
 
         store.update(write)
@@ -376,7 +366,7 @@ class ShadowWatch(JoinedWatch, declared_name="shadow_watch"):
         confirmed = tuple(publication for publication in document.pending if publication.confirmed(comms))
         assignments = {(relation.pair_identity, relation.created_at) for relation in relations}
         obsolete = frozenset(cursor for cursor in document.cursors
-                             if (cursor.pair_identity, cursor.assigned_at) not in assignments)
+                             if (cursor.shadow_relation.pair_identity, cursor.shadow_relation.created_at) not in assignments)
         if confirmed or obsolete:
             def reconcile(doc: ShadowCursorDocument) -> DocumentChange[ShadowCursorDocument, ShadowCursorDocument]:
                 completed = doc.completed(confirmed)
@@ -389,7 +379,7 @@ class ShadowWatch(JoinedWatch, declared_name="shadow_watch"):
             return ()
 
         current_cursors = document.by_pair()
-        pending_positions = {(publication.cursor.pair_identity, publication.cursor.position)
+        pending_positions = {(publication.cursor.shadow_relation.pair_identity, publication.cursor.position)
                              for publication in document.pending}
         updated_cursors: list[ShadowCursor] = []
         pending_wakes: list[ReadyShadowPublication] = []
@@ -406,7 +396,7 @@ class ShadowWatch(JoinedWatch, declared_name="shadow_watch"):
                 continue
 
             previous = current_cursors.get(relation.pair_identity)
-            if previous is not None and previous.assigned_at != relation.created_at:
+            if previous is not None and previous.shadow_relation.created_at != relation.created_at:
                 previous = None
             obs = observe_target(comms, snapshot, target, previous, observer=watcher)
 
@@ -445,8 +435,7 @@ class ShadowWatch(JoinedWatch, declared_name="shadow_watch"):
                 # turn_ended and tool_call_threshold still trigger accurately.
                 updated_cursors.append(replace(
                     previous,
-                    watcher=watcher.name,
-                    target=target.name,
+                    shadow_relation=relation,
                     last_working=obs.working,
                     last_bus_seq=max(previous.last_bus_seq, obs.latest_bus_seq),
                 ))
@@ -468,7 +457,7 @@ class ShadowWatch(JoinedWatch, declared_name="shadow_watch"):
             )
             # The same interrupted operation keeps its original identity. New target progress
             # may produce a new notice, but an uncertain send is never repeated.
-            if (next_cursor.pair_identity, next_cursor.position) not in pending_positions:
+            if (next_cursor.shadow_relation.pair_identity, next_cursor.position) not in pending_positions:
                 message = comms.messaging.prepare_owner_notice(
                     ThreadTarget(relation.watcher), body, notice, role=notice.role,
                 )
@@ -477,14 +466,14 @@ class ShadowWatch(JoinedWatch, declared_name="shadow_watch"):
         def stage(doc: ShadowCursorDocument) -> DocumentChange[ShadowCursorDocument, ShadowCursorDocument]:
             cursors = doc.by_pair()
             for cursor in updated_cursors:
-                if cursors.get(cursor.pair_identity) == current_cursors.get(cursor.pair_identity):
-                    cursors[cursor.pair_identity] = cursor
-            positions = {(publication.cursor.pair_identity, publication.cursor.position)
+                if cursors.get(cursor.shadow_relation.pair_identity) == current_cursors.get(cursor.shadow_relation.pair_identity):
+                    cursors[cursor.shadow_relation.pair_identity] = cursor
+            positions = {(publication.cursor.shadow_relation.pair_identity, publication.cursor.position)
                          for publication in doc.pending}
             additions = tuple(publication for publication in pending_wakes
-                              if cursors.get(publication.cursor.pair_identity)
-                              == current_cursors.get(publication.cursor.pair_identity)
-                              and (publication.cursor.pair_identity, publication.cursor.position) not in positions)
+                              if cursors.get(publication.cursor.shadow_relation.pair_identity)
+                              == current_cursors.get(publication.cursor.shadow_relation.pair_identity)
+                              and (publication.cursor.shadow_relation.pair_identity, publication.cursor.position) not in positions)
             return DocumentChange.to(replace(doc, cursors=tuple(cursors.values()),
                                              pending=doc.pending + additions))
 
@@ -493,7 +482,7 @@ class ShadowWatch(JoinedWatch, declared_name="shadow_watch"):
                   comms.relationships.store.read().resolved(comms.registry.snapshot()).shadows}
         ready = tuple(publication for publication in document.pending
                       if publication.can_submit
-                      and (publication.cursor.pair_identity, publication.cursor.assigned_at) in active)
+                      and (publication.cursor.shadow_relation.pair_identity, publication.cursor.shadow_relation.created_at) in active)
         if not ready:
             self.require_reconciled(document)
             return ()
