@@ -233,7 +233,7 @@ class TurnProgress(AgentEventConsumer[Comms]):
             for ref in dict.fromkeys(ref for refs in by_target.values() for ref in refs)
         )
         path = str(CoordinationStore.path_in(self.comms.root))
-        with NativeCoordinationSession(path) as session, session.read() as db:
+        with NativeCoordinationSession(path) as session, session.read_snapshot() as db:
             rows = HarnessDelivery.for_recipients(db, keys)
         ignored_refs = frozenset(
             ref for row in rows for ref in row.monitor.ignored_references(row.reference)
