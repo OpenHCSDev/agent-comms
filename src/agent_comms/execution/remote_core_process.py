@@ -23,6 +23,7 @@ from agent_comms.transport.request import (
 )
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.observation_wire import EncodedConnection
+from agent_comms.closable import ClosableResource
 
 _remote: RemoteCoreAccess
 REMOTE_READ_PROCESS = ProcessName("ac-core-read")
@@ -43,7 +44,7 @@ def _read_remote[R: ToolResult](request: ReadRequest[R], generation: int = 0) ->
     return RemoteCoreAccess.call(_remote, request)
 
 
-class RemoteReadProcess:
+class RemoteReadProcess(ClosableResource):
     """One connection's bounded worker processes and accepted read lifetime.
 
     Thread callers wait for their typed result. Network and FieldCodec work
@@ -59,12 +60,6 @@ class RemoteReadProcess:
         # A slow network cannot occupy every interpreter and strand an
         # already-arrived observation packet behind its own remote reads.
         self._read_slots = BoundedSemaphore(max_workers - 1)
-
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        self.close()
 
     def submit[T, **P](self, fn: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> Future[T]:
         return self.workers.submit(fn, *args, **kwargs)

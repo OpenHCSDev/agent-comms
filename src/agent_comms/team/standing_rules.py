@@ -5,7 +5,7 @@ import math
 import time
 from abc import ABC, abstractmethod
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, fields
 from functools import cached_property
 from itertools import combinations
@@ -51,6 +51,7 @@ from agent_comms.planning.goal_management import Goals
 from agent_comms.planning.held_orders import HeldOrders
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.planning.orders import (
+    ListedPullRequest,
     ClosedHeadReading,
     EditWorkplaces,
     HeadReviewRecord,
@@ -1523,12 +1524,20 @@ class IdlePullRequest(HeadLine, DatedStandingRule):
         )
 
     @classmethod
+    def _scan_unarmed(cls, pulls: ProgressRead, repos: Iterable[RepositoryName],
+                      build: Callable[[RepositoryName, ListedPullRequest], Self | None]) -> tuple[Self, ...]:
+        now = time.time()
+        return tuple(
+            rule for repo in repos for row in pulls.open(repo)
+            if not row.armed_times and (rule := build(repo, row)) is not None and rule.began() <= now
+        )
+
+    @classmethod
     def scan_pulls(cls, goals: Goals, pulls: ProgressRead,
                    held: Sequence[Todo], ordered: Sequence[Todo], *,
                    snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         """Holders are the live holds whose orders link the request, as the HUD cards read;
         the teammate's orders' links own which requests are its fleet's."""
-        now = time.time()
         snapshot = snapshot if snapshot is not None else goals.registry.snapshot()
         repos = snapshot.team_project.repository_names()
         linked = {repo: pulls.linked_among(ordered, repo) for repo in repos}
@@ -1537,14 +1546,12 @@ class IdlePullRequest(HeadLine, DatedStandingRule):
             for request in pulls.open_for(todo):
                 key = (todo.repo, request.number)
                 holders[key] = (*holders.get(key, ()), todo.held().owner_identity)
-        found = (
+        return cls._scan_unarmed(pulls, repos, lambda repo, row: (
             cls(request=PullRequestHead(repo, row.number, row.head),
                 holders=holders.get((repo, row.number), ()),
                 blocks=row.merge_blocks, moved=row.reviewable_at)
-            for repo in repos
-            for row in pulls.open(repo) if row.number in linked[repo] and not row.armed_times
-        )
-        return tuple(rule for rule in found if rule.began() <= now)
+            if row.number in linked[repo] else None
+        ))
 
     def began(self) -> float:
         return min((*(block.since for block in self.blocks), self.moved + self.seconds))
@@ -1599,18 +1606,16 @@ class OrderlessPullRequest(IdlePullRequest):
                        snapshot: RegistrySnapshot | None = None) -> tuple[Self, ...]:
         if not AgentSettings.at(goals.root).team_board_for().flag_unordered_prs:
             return ()
-        now = time.time()
         orders = goals.todos.board() if open_orders is None else open_orders
         snapshot = snapshot if snapshot is not None else goals.registry.snapshot()
-        found = (
+        repos = snapshot.team_project.repository_names()
+        linked = {repo: pulls.linked_among(orders, repo) for repo in repos}
+        return cls._scan_unarmed(pulls, repos, lambda repo, row: (
             cls(request=PullRequestHead(repo, row.number, row.head),
                 holders=pulls.working_on(goals, repo, row),
                 blocks=row.merge_blocks, moved=row.reviewable_at)
-            for repo in snapshot.team_project.repository_names()
-            for linked in (pulls.linked_among(orders, repo),)
-            for row in pulls.open(repo) if row.number not in linked and not row.armed_times
-        )
-        return tuple(rule for rule in found if rule.began() <= now)
+            if row.number not in linked[repo] else None
+        ))
 
 
 @dataclass(frozen=True)
@@ -1629,15 +1634,14 @@ class ChurningPullRequest(IdlePullRequest):
     @classmethod
     def scan_observed(cls, comms: BusContext,
                       observed: Sequence[ObservedTeammate], frame: HeartbeatFrame) -> tuple[Self, ...]:
-        goals, pulls, now = comms.goals, frame.pulls, time.time()
-        found = (
-            cls(request=PullRequestHead(repo, row.number, row.head),
-                holders=pulls.working_on(goals, repo, row),
-                blocks=row.merge_blocks, moved=row.reviewable_at, opened=row.opened_at)
-            for repo in frame.snapshot.team_project.repository_names()
-            for row in pulls.open(repo) if not row.armed_times
+        return cls._scan_unarmed(
+            frame.pulls, frame.snapshot.team_project.repository_names(),
+            lambda repo, row: cls(
+                request=PullRequestHead(repo, row.number, row.head),
+                holders=frame.pulls.working_on(comms.goals, repo, row),
+                blocks=row.merge_blocks, moved=row.reviewable_at, opened=row.opened_at,
+            ),
         )
-        return tuple(rule for rule in found if rule.began() <= now)
 
     def began(self) -> float:
         return self.opened + self.seconds if any(block.red_description() for block in self.blocks) else math.inf

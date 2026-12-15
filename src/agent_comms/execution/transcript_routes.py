@@ -32,6 +32,7 @@ from agent_comms.storage.typed_table import (
     WithoutRowid,
 )
 from agent_comms.transcript.transcript_events import ContextTranscript, TranscriptEvent
+from agent_comms.closable import ClosableResource
 
 
 class TranscriptEventsEntry(ABC):
@@ -217,7 +218,7 @@ class InputDisplay(TranscriptRoutesRows, WithoutRowid, InputPresentation):
         return events
 
 
-class _SessionRoutes:
+class _SessionRoutes(ClosableResource):
     """One indexed read snapshot; decode only entries used by the page."""
 
     def __init__(self, store: TranscriptRoutes, session_file: str):
@@ -248,12 +249,6 @@ class _SessionRoutes:
 
     def close(self) -> None:
         self._lifetime.close()
-
-    def __enter__(self) -> _SessionRoutes:
-        return self
-
-    def __exit__(self, *_error: object) -> None:
-        self.close()
 
 
 @dataclass(frozen=True, slots=True)

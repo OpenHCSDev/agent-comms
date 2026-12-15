@@ -432,6 +432,29 @@ class BusDeliveredInput(NonClearableQueuedInput):
             origins=(self.message,),
         )
 
+    @classmethod
+    async def _deliver_reserved(
+        cls,
+        inputs: InputDrain,
+        session_id: AcpSessionId,
+        inbox: TurnInbox,
+        reserve_batch,
+    ) -> int:
+        reserved: list[tuple[BusDeliveredInput, InputContent]] = []
+        placed_count = 0
+        async with AsyncExitStack() as rollback:
+            rollback.push_async_callback(cls._restore_unplaced, inputs, session_id, reserved)
+            async with inputs.queue_lock:
+                sources = tuple(inputs.state(session_id).following.values())
+                await Coordination.run_worker(partial(reserve_batch, sources, reserved))
+                for item, content in reserved:
+                    try:
+                        item.place(inputs, session_id, inbox, content)
+                        placed_count += 1
+                    except InputHandoffRefused:
+                        break
+        return placed_count
+
     @staticmethod
     async def _restore_unplaced(
         inputs: InputDrain, session_id: AcpSessionId,
@@ -500,23 +523,10 @@ class DirectDeliveredInput(BusDeliveredInput):
             return 0
         turn = (await inputs.effects.turns.active_backend_turn(session_id)).turn
         for started in turn.started_turns():
-            inbox = started.inbox
-            reserved: list[tuple[BusDeliveredInput, InputContent]] = []
-            placed_count = 0
-            async with AsyncExitStack() as rollback:
-                rollback.push_async_callback(cls._restore_unplaced, inputs, session_id, reserved)
-                async with inputs.queue_lock:
-                    sources = tuple(inputs.state(session_id).following.values())
-                    await Coordination.run_worker(partial(
-                        cls.reserve_direct, inputs, owner.name, messages, sources, reserved,
-                    ))
-                    for item, content in reserved:
-                        try:
-                            item.place(inputs, session_id, inbox, content)
-                            placed_count += 1
-                        except InputHandoffRefused:
-                            break
-            return placed_count
+            return await cls._deliver_reserved(
+                inputs, session_id, started.inbox,
+                partial(cls.reserve_direct, inputs, owner.name, messages),
+            )
         return 0
 
     async def started(self, inputs: InputDrain) -> None:
@@ -684,19 +694,10 @@ class DeliveredInput(BusDeliveredInput):
         pending = await Coordination.run_read_async(store_path, read)
         if not pending:
             return
-        reserved: list[tuple[BusDeliveredInput, InputContent]] = []
-        async with AsyncExitStack() as rollback:
-            rollback.push_async_callback(cls._restore_unplaced, inputs, session_id, reserved)
-            async with inputs.queue_lock:
-                sources = tuple(inputs.state(session_id).following.values())
-                await Coordination.run_worker(partial(
-                    cls.reserve_pending, inputs, owner.name, root_id, pending, sources, reserved,
-                ))
-                for item, content in reserved:
-                    try:
-                        item.place(inputs, session_id, inbox, content)
-                    except InputHandoffRefused:
-                        break
+        await cls._deliver_reserved(
+            inputs, session_id, inbox,
+            partial(cls.reserve_pending, inputs, owner.name, root_id, pending),
+        )
 
     async def settle(self, inputs: InputDrain, state) -> None:
         await Coordination.run_async(

@@ -34,6 +34,7 @@ from agent_comms.execution.publication_measurements import (
     WorkCpu,
 )
 from agent_comms.storage.store_files import DEFAULT_STORE_CONTENTION, StoreContention
+from agent_comms.closable import ClosableResource
 
 if TYPE_CHECKING:
     from agent_comms.comms import Comms
@@ -101,7 +102,7 @@ class StandaloneRoute(CoordinationRoute):
 STANDALONE_ROUTE: Final = StandaloneRoute()
 
 
-class Coordination(
+class Coordination(ClosableResource, 
     CoordinationWork, ExecutionStore, AttemptStore, CoordinationSessionOwner, ParticipantStoreOwner
 ):
     session_type = NativeCoordinationSession
@@ -205,12 +206,6 @@ class Coordination(
 
     def close(self) -> None:
         self.session.close()
-
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        self.close()
 
 
 class StandaloneCoordination(Coordination):

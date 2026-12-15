@@ -159,6 +159,15 @@ class BusRow(BusTables):
             (cls.declared_name,),
         ).fetchone()[0])
 
+    @classmethod
+    def read_record(cls, db: sqlite3.Connection, raw_seq: object) -> BusRecord:
+        header = cls.require(db, seq=FieldCodec.decode(int, raw_seq))
+        return header.kind.read_from(db, header.seq)
+
+    @classmethod
+    def read_records(cls, db: sqlite3.Connection, rows: Iterable[tuple[object, ...]]) -> tuple[BusRecord, ...]:
+        return tuple(cls.read_record(db, row[0]) for row in rows)
+
 
 @dataclass(frozen=True)
 class TeamUpdatePosition(BusDerivedTables, declared_name="team_update_position"):
@@ -177,8 +186,7 @@ class TeamUpdatePosition(BusDerivedTables, declared_name="team_update_position")
             cls._sql(f'SELECT {{seq}} FROM "{cls.declared_name}" WHERE {{teammate_lookup}}=? '
                      'ORDER BY {seq} DESC LIMIT 1'),
             (FieldCodec.encode(recipient),))
-        headers = (BusRow.require(db, seq=FieldCodec.decode(int, seq)) for seq, in positions)
-        return tuple(header.kind.read_from(db, header.seq) for header in headers)
+        return BusRow.read_records(db, positions)
 
     @classmethod
     def latest_among(
@@ -199,13 +207,10 @@ class TeamUpdatePosition(BusDerivedTables, declared_name="team_update_position")
             ),
             encoded,
         )
-        result: dict[ThreadLookup, tuple[BusRecord, ...]] = {}
-        for raw_lookup, raw_seq in positions:
-            lookup = FieldCodec.decode(ThreadLookup, raw_lookup)
-            seq = FieldCodec.decode(int, raw_seq)
-            header = BusRow.require(db, seq=seq)
-            result[lookup] = (header.kind.read_from(db, header.seq),)
-        return result
+        return {
+            FieldCodec.decode(ThreadLookup, raw_lookup): (BusRow.read_record(db, raw_seq),)
+            for raw_lookup, raw_seq in positions
+        }
 
 
 @dataclass(frozen=True)
@@ -227,8 +232,7 @@ class EscalationPosition(BusDerivedTables):
             cls._sql(f'SELECT {{seq}} FROM "{cls.declared_name}" WHERE {{teammate_lookup}}=? '
                      'AND {at} >= ? AND {at} <= ? ORDER BY {seq} DESC'),
             (FieldCodec.encode(recipient), since, before))
-        headers = (BusRow.require(db, seq=FieldCodec.decode(int, seq)) for seq, in positions)
-        return tuple(header.kind.read_from(db, header.seq) for header in headers)
+        return BusRow.read_records(db, positions)
 
 
 @dataclass(frozen=True)

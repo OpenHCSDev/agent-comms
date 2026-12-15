@@ -375,8 +375,7 @@ class AnsweredSource(BusDerivedTables):
             + f'AND author.sender IN ({replying}) ORDER BY answered.seq DESC LIMIT 1',
             (*sequences, *responders),
         )
-        headers = (BusRow.require(db, seq=FieldCodec.decode(int, row[0])) for row in rows)
-        return tuple(header.kind.read_from(db, header.seq) for header in headers)
+        return BusRow.read_records(db, rows)
 
     @classmethod
     def unanswered(
@@ -412,8 +411,7 @@ class AnsweredSource(BusDerivedTables):
             *requesters, since, before, upper, *(kind.declared_name for kind in kinds),
             *eligibility, *responders, limit,
         ))
-        headers = (BusRow.require(db, seq=FieldCodec.decode(int, row[0])) for row in sequences)
-        return tuple(header.kind.read_from(db, header.seq) for header in headers)
+        return BusRow.read_records(db, sequences)
 
     @classmethod
     def unanswered_for_debtors(
@@ -485,9 +483,8 @@ class AnsweredSource(BusDerivedTables):
             if FieldCodec.decode(int, position) <= limit
         )
         records = {
-            sequence: header.kind.read_from(db, header.seq)
+            sequence: BusRow.read_record(db, sequence)
             for sequence in dict.fromkeys(sequence for _, sequence in positions)
-            for header in (BusRow.require(db, seq=sequence),)
         }
         return tuple((debtor, records[sequence]) for debtor, sequence in positions), more
 

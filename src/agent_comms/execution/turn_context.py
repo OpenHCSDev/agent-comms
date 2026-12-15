@@ -1066,9 +1066,8 @@ class CoordinationSegment(ReceivedInstructions, InstructionSegment):
         by_incarnation = {peer.incarnation: peer for peer in peer_owners}
         peers = tuple(PeerState.from_owner(by_incarnation[r.peer], r, goals)
                       for r in relations if r.peer in by_incarnation and r.relevance.grants(AlwaysListed))
-        revision = hashlib.sha256(json.dumps(FieldCodec.encode(peers)).encode()).hexdigest()
         return super().capture(
-            (OwnerProvenance(owner.incarnation, revision), response_instruction.source),
+            (OwnerProvenance.for_encoded(owner.incarnation, FieldCodec.encode(peers)), response_instruction.source),
             response_instruction=response_instruction,
             owner=owner.incarnation,
             parent=owner.parent.otherwise(None),
@@ -1097,9 +1096,8 @@ class GoalSegment(InstructionSegment):
         todos = goal.order.todos(goals, owner.incarnation, goal.id)
         orders_text = goal.order.instructions(todos)
         progress = goal.order.progress(goal, todos)
-        revision = hashlib.sha256(json.dumps(FieldCodec.encode((goal, orders_text, progress))).encode()).hexdigest()
-        return super().capture((OwnerProvenance(owner.incarnation, revision),), goal=goal,
-                               orders_text=orders_text, progress=progress)
+        return super().capture((OwnerProvenance.for_encoded(owner.incarnation, FieldCodec.encode((goal, orders_text, progress))),),
+                               goal=goal, orders_text=orders_text, progress=progress)
 
     def values(self) -> dict[str, object]:
         return dict(goal_id=self.goal.id, goal_text=self.goal.render_instructions(self.orders_text), progress=self.progress)
@@ -1182,10 +1180,7 @@ class RecordedContextTurn(ContextTurn):
 
 class NextContextTurn(ContextTurn):
     def provenance(self, owner: ContextOwner) -> Provenance:
-        return OwnerProvenance(
-            owner.incarnation,
-            hashlib.sha256(json.dumps(owner.to_wire(), sort_keys=True).encode()).hexdigest(),
-        )
+        return OwnerProvenance.for_encoded(owner.incarnation, owner.to_wire(), sort_keys=True)
 
 
 class DispatchRequest(SubclassUnion, affix="DispatchRequest"):

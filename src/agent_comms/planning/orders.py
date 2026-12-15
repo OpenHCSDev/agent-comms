@@ -1001,12 +1001,17 @@ class PullRequests(RepositoryReads):
         """The open requests linked to this order, newest first."""
         return self.listed(todo.repo, UnmergedListedPullRequest, todo)
 
-    def updated_since(self, repo: RepositoryName, since: float) -> tuple[ListedPullRequest, ...]:
-        """Observe close, reopen and merge through the existing metadata decoder."""
+    def _updated_pages[T: PullRequestUpdatePage | PullRequestClosurePage](
+        self,
+        repo: RepositoryName,
+        since: float,
+        node_fields: str,
+        row_filter: str,
+        page_type: type[T],
+    ) -> Iterator[T]:
         stamp = datetime.fromtimestamp(since, UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
         pending: tuple[tuple[str, ...], ...] = ((),)
         owner, name = repo.key
-        rows: list[ListedPullRequest] = []
         while pending:
             cursor, *remaining = pending
             after = f', after: {json.dumps(cursor[0])}' if cursor else ''
@@ -1014,49 +1019,47 @@ class PullRequests(RepositoryReads):
                      f'name: {json.dumps(name)}) {{ pullRequests('
                      'orderBy: {field: UPDATED_AT, direction: DESC}, first: 100'
                      f'{after}) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ '
-                     'number updated: updatedAt } } } }')
-            found = repo.graphql(query, '--jq',
+                     f'{node_fields} }} }} }} }}')
+            found = repo.graphql(
+                query, '--jq',
                 '.data.repository.pullRequests as $page | '
-                f'{{rows: [$page.nodes[] | select(.updated >= {json.dumps(stamp)})], '
+                f'{{rows: [$page.nodes[] | select(.updated >= {json.dumps(stamp)}){row_filter}], '
                 'page_info: ($page.pageInfo '
-                f'| .hasNextPage = (.hasNextPage and ($page.nodes[-1].updated >= {json.dumps(stamp)})))}}')
+                '| .hasNextPage = (.hasNextPage and (($page.nodes | length) > 0) '
+                f'and ($page.nodes[-1].updated >= {json.dumps(stamp)})))}}',
+            )
             if found.returncode:
                 raise WorkBranchError(found.stderr.strip() or f'Pull request updates in {repo.to_wire()} could not be read.')
-            page = FieldCodec.decode(PullRequestUpdatePage, FieldCodec.parse(found.stdout))
-            rows.extend(self.rows(repo, tuple(row.number for row in page.rows)))
+            page: T = FieldCodec.decode(page_type, FieldCodec.parse(found.stdout))
+            yield page
             pending = (*remaining, *page.page_info.following)
-        return tuple(rows)
+
+    def updated_since(self, repo: RepositoryName, since: float) -> tuple[ListedPullRequest, ...]:
+        """Observe close, reopen and merge through the existing metadata decoder."""
+        return tuple(
+            row
+            for page in self._updated_pages(
+                repo, since, 'number updated: updatedAt', '', PullRequestUpdatePage,
+            )
+            for row in self.rows(repo, tuple(entry.number for entry in page.rows))
+        )
 
     def closed_updates_since(self, repo: RepositoryName, since: float) -> tuple[PullRequestClosureRow, ...]:
         """Read scalar close/reopen/merge updates in one GraphQL query per page, without check rollups."""
-        stamp = datetime.fromtimestamp(since, UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
-        pending: tuple[tuple[str, ...], ...] = ((),)
-        owner, name = repo.key
-        rows: list[PullRequestClosureRow] = []
-        while pending:
-            cursor, *remaining = pending
-            after = f', after: {json.dumps(cursor[0])}' if cursor else ''
-            query = (f'query {{ repository(owner: {json.dumps(owner)}, '
-                     f'name: {json.dumps(name)}) {{ pullRequests('
-                     'orderBy: {field: UPDATED_AT, direction: DESC}, first: 100'
-                     f'{after}) {{ pageInfo {{ hasNextPage endCursor }} nodes {{ '
-                     'number state headRefOid closedAt updated: updatedAt } } } }')
-            found = repo.graphql(query, '--jq',
-                '.data.repository.pullRequests as $page | '
-                f'{{rows: [$page.nodes[] | select(.updated >= {json.dumps(stamp)}) | '
-                'if .state == "CLOSED" and .headRefOid != null and .closedAt != null then '
+        return tuple(
+            row
+            for page in self._updated_pages(
+                repo,
+                since,
+                'number state headRefOid closedAt updated: updatedAt',
+                ' | if .state == "CLOSED" and .headRefOid != null and .closedAt != null then '
                 '{kind: "closed_unmerged", number: .number, updated: .updated, '
                 'head: .headRefOid, closed_at: .closedAt} '
-                'else {kind: "open_or_merged", number: .number, updated: .updated} end], '
-                'page_info: ($page.pageInfo '
-                '| .hasNextPage = (.hasNextPage and (($page.nodes | length) > 0) '
-                f'and ($page.nodes[-1].updated >= {json.dumps(stamp)})))}}')
-            if found.returncode:
-                raise WorkBranchError(found.stderr.strip() or f'Pull request updates in {repo.to_wire()} could not be read.')
-            page = FieldCodec.decode(PullRequestClosurePage, FieldCodec.parse(found.stdout))
-            rows.extend(page.rows)
-            pending = (*remaining, *page.page_info.following)
-        return tuple(rows)
+                'else {kind: "open_or_merged", number: .number, updated: .updated} end',
+                PullRequestClosurePage,
+            )
+            for row in page.rows
+        )
 
     def claimed_heads(self, todo: Todo) -> Iterator[tuple[OrderClaim, PullRequest]]:
         """Join the current claim to its open PR in this same GitHub read."""
