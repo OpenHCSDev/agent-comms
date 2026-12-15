@@ -212,26 +212,35 @@ class TurnProgress(AgentEventConsumer[Comms]):
             )
         return targets
 
-    def _channel_reply_origin_sets(self) -> tuple[frozenset[str], frozenset[str]]:
-        """Partition this turn's channel targets into (open, all) based on not_answering receipts."""
-        channel_origins = self._turn_channel_origins()
-        if not channel_origins:
-            return frozenset(), frozenset()
+    def _suppressed_settled_channels(self, targets: tuple[str, ...]) -> frozenset[str]:
+        """Return channel targets whose turn origins were all explicitly settled not_answering."""
+        by_target: dict[str, set[MessageReference]] = {}
+        for target in targets:
+            for channel in CommandTarget.named(target).settle_unanswered(target):
+                refs = {
+                    origin.reference
+                    for origin in (*self.origins, *self.delivered_origins.values())
+                    if origin.sender != self.thread_name and origin.exact_reply_target == channel
+                }
+                refs.update(self._resumed_answers_for(channel))
+                if refs:
+                    by_target[channel] = refs
+        if not by_target:
+            return frozenset()
         lookup = self.thread.incarnation.require_recorded().lookup
-        keys = tuple((lookup, origin.reference) for origin in channel_origins)
+        keys = tuple(
+            (lookup, ref)
+            for ref in dict.fromkeys(ref for refs in by_target.values() for ref in refs)
+        )
         path = str(CoordinationStore.path_in(self.comms.root))
-        with NativeCoordinationSession(path) as session, session.observing() as db:
+        with NativeCoordinationSession(path) as session, session.read() as db:
             rows = HarnessDelivery.for_recipients(db, keys)
         ignored_refs = frozenset(
             ref for row in rows for ref in row.monitor.ignored_references(row.reference)
         )
-        settled_targets = frozenset(origin.exact_reply_target for origin in channel_origins)
-        open_targets = frozenset(
-            origin.exact_reply_target
-            for origin in channel_origins
-            if origin.reference not in ignored_refs
+        return frozenset(
+            channel for channel, refs in by_target.items() if refs <= ignored_refs
         )
-        return open_targets, settled_targets
 
     def _publishable_reply_targets(self, text: str) -> tuple[str, ...]:
         if not text.strip():
@@ -239,14 +248,8 @@ class TurnProgress(AgentEventConsumer[Comms]):
         targets = self._filter_publishable_targets(self.active_reply_targets, text)
         if not targets:
             return ()
-        open_targets, settled_targets = self._channel_reply_origin_sets()
-        return tuple(
-            kept
-            for target in targets
-            for kept in CommandTarget.named(target).keep_without_open_origins(
-                target, open_targets, settled_targets,
-            )
-        )
+        suppressed = self._suppressed_settled_channels(targets)
+        return tuple(target for target in targets if target not in suppressed)
 
     def _publishable_progress_targets(self, text: str) -> tuple[str, ...]:
         if not text.strip():
@@ -459,8 +462,8 @@ class TurnProgress(AgentEventConsumer[Comms]):
             requests, CommandTarget.named(target), self.comms.registry.snapshot()
         )
 
-    def _turn_channel_origins(self) -> tuple[Message, ...]:
-        """Collect all channel-targeted origins delivered to this turn from other senders."""
+    def _settle_unanswered_channel_origins(self) -> None:
+        """Settle channel messages delivered to this turn that received no reply as Not answering."""
         resumed = (
             tuple(
                 record.message
@@ -471,20 +474,13 @@ class TurnProgress(AgentEventConsumer[Comms]):
             if self.turn.resumed_routing.requests
             else ()
         )
-        origins = {
-            origin.seq: origin
-            for origin in (*resumed, *self.origins, *self.delivered_origins.values())
-        }
-        return tuple(
+        origins = {origin.seq: origin for origin in (*resumed, *self.delivered_origins.values())}
+        channel_origins = tuple(
             settled
             for origin in origins.values()
             if origin.sender != self.thread_name
             for settled in CommandTarget.named(origin.target).settle_unanswered(origin)
         )
-
-    def _settle_unanswered_channel_origins(self) -> None:
-        """Settle channel messages delivered to this turn that received no reply as Not answering."""
-        channel_origins = self._turn_channel_origins()
         if not channel_origins:
             return
         lookup = self.thread.incarnation.require_recorded().lookup

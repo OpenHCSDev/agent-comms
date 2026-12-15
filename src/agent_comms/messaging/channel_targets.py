@@ -305,16 +305,6 @@ class NamedTarget(CommandTarget):
         """Direct targets keep their reply target even if text matches the triage ignore token."""
         return (target,)
 
-    def keep_without_open_origins(
-        self,
-        target: str,
-        open_channel_targets: frozenset[str],
-        settled_channel_targets: frozenset[str],
-    ) -> tuple[str, ...]:
-        """Direct targets keep their reply target even when channel origins were settled not_answering."""
-        del open_channel_targets, settled_channel_targets
-        return (target,)
-
     def settle_unanswered[Origin](self, origin: Origin) -> tuple[Origin, ...]:
         """Direct targets never settle unanswered origins as Not answering."""
         return ()
@@ -633,17 +623,6 @@ class ChannelTarget(NamedTarget):
         """Channel targets suppress bare IGNORE replies instead of posting them to the channel."""
         del target
         return ()
-
-    def keep_without_open_origins(
-        self,
-        target: str,
-        open_channel_targets: frozenset[str],
-        settled_channel_targets: frozenset[str],
-    ) -> tuple[str, ...]:
-        """Suppress auto-delivery to a channel when every origin on that channel was settled not_answering."""
-        if target in settled_channel_targets and target not in open_channel_targets:
-            return ()
-        return (target,)
 
     def settle_unanswered[Origin](self, origin: Origin) -> tuple[Origin, ...]:
         """Channel targets settle unanswered wake origins as Not answering when a turn completes."""
