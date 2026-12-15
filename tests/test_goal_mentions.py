@@ -63,7 +63,7 @@ def test_exact_goal_mentions_are_mutual_read_only_awareness_with_provenance(
     assert goal is not None
     assert goal.mention_source is not None
     source = goal.mention_source
-    assert (source.revision_key.id, source.revision_key.revision, source.incarnation.name, source.incarnation.created_at) == (
+    assert (source.goal_id, source.text_revision, source.owner_name, source.owner_created_at) == (
         goal.id,
         1,
         "owner",
@@ -168,7 +168,7 @@ def test_bound_renames_follow_only_the_same_incarnation_and_name_reuse_is_stale(
         EditGoalAction(expect=GoalPrecondition(goal_id=OneGoal(goal.id)), text="@peer please inspect"),
     )
     assert edited is not None and edited.mention_source is not None
-    assert edited.mention_source.revision_key.revision == edited.revision
+    assert edited.mention_source.text_revision == edited.revision
     assert _rows(comms, "peer")[0]["owner"].goal_contacts[0].peer_created_at == 18002.0
 
 
@@ -182,7 +182,7 @@ def test_owner_rename_keeps_only_the_bound_owner_incarnation(tmp_path: Path) -> 
     assert owner_rows["peer"].target == "peer"
     assert peer_rows["renamed-owner"].target == "renamed-owner"
     assert owner_rows["peer"].goal_contacts[0].owner == "renamed-owner"
-    assert goal.mention_source is not None and goal.mention_source.incarnation.name == "owner"
+    assert goal.mention_source is not None and goal.mention_source.owner_name == "owner"
 
 
 def test_goal_status_edits_and_explicit_contacts_are_independent(tmp_path: Path) -> None:
