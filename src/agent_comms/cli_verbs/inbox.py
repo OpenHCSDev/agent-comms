@@ -6,7 +6,6 @@ from typing import Annotated
 
 from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.cli_verbs.cli_verb import BusOpener, CliBus, CliCommand
-from agent_comms.cli_verbs.cli_commands import ThreadArgument
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.messaging.bus_reader import BusReader
@@ -28,7 +27,8 @@ class InboxResult(HistoryPageResult):
 
 
 @dataclass(frozen=True, kw_only=True)
-class InboxCliCommand(ThreadArgument, CliCommand):
+class InboxCliCommand(CliCommand):
+    thread: Annotated[str, Argument(flags=("--thread",))]
     help = "Undelivered messages for a thread, newest first"
     before: Annotated[
         PageCursor,
