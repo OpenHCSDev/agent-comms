@@ -37,9 +37,11 @@ def sync_pi_session_name(path: Path, name: str) -> None:
     """Append a Pi v3 ``session_info`` entry when ``path`` is a Pi session file."""
     if not name or not path.is_file():
         return
+    if path.suffix != ".jsonl":
+        return
     try:
         raw_lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return
     if not raw_lines:
         return

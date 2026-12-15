@@ -64,3 +64,19 @@ def test_inbound_pi_and_antigravity_session_rename_events() -> None:
     )
     assert acp_events == (SessionRenamed(name="Beta Rename"),)
     assert AntigravityAcpUpdate.decode({"sessionUpdate": "session_info_update"}, state) == ()
+
+
+def test_sync_pi_session_name_skips_binary_session_files(tmp_path) -> None:
+    """Binary Antigravity .pb or invalid-UTF-8 files must be ignored without raising."""
+    from agent_comms.execution.pi_session_name import sync_pi_session_name
+
+    pb = tmp_path / "session.pb"
+    pb_bytes = b"\x0a\x0e\x80\xffbinary-protobuf"
+    pb.write_bytes(pb_bytes)
+    sync_pi_session_name(pb, "agy-nra1")
+    assert pb.read_bytes() == pb_bytes
+
+    bad_jsonl = tmp_path / "corrupt.jsonl"
+    bad_jsonl.write_bytes(pb_bytes)
+    sync_pi_session_name(bad_jsonl, "agy-nra1")
+    assert bad_jsonl.read_bytes() == pb_bytes
