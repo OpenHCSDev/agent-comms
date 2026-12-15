@@ -196,8 +196,11 @@ class ToolState(TaggedWire, affix=""):
     def is_finished(self) -> bool:
         return False
 
+    def present(self, part: ToolPart, message: AssistantMessage) -> tuple[RuntimeUpdate, ...]:
+        return (self.present_call(part, message, self.call(part)),)
+
     @abstractmethod
-    def present(self, part: ToolPart, message: AssistantMessage) -> tuple[RuntimeUpdate, ...]: ...
+    def present_call(self, part: ToolPart, message: AssistantMessage, call: ToolCall) -> RuntimeUpdate: ...
 
     def call(self, part: ToolPart) -> ToolCall:
         sent = self.input.model_dump(by_alias=True, exclude_unset=True)
@@ -216,12 +219,11 @@ class PendingTool(ToolState, declared_name='pending'):
     def started(self, part: ToolPart, call: ToolCall, at: RecordedEventTime) -> tuple[ToolStartTranscript, ...]:
         return ()
 
-    def present(self, part: ToolPart, message: AssistantMessage) -> tuple[RuntimeUpdate, ...]:
-        call = self.call(part)
+    def present_call(self, part: ToolPart, message: AssistantMessage, call: ToolCall) -> RuntimeUpdate:
         started_at = self.started_at(message)
-        return (StartedItem(message.turn, part.id,
-                            ToolRunningPhase(tools=((part.call_id, call.title),)),
-                            ToolDraft(started_at, self.started(part, call, started_at))),)
+        return StartedItem(message.turn, part.id,
+                           ToolRunningPhase(tools=((part.call_id, call.title),)),
+                           ToolDraft(started_at, self.started(part, call, started_at)))
 
 
 class RunningTool(PendingTool, declared_name='running'):
@@ -252,12 +254,11 @@ class EndedTool(ToolState):
     @abstractmethod
     def result(self) -> str: ...
 
-    def present(self, part: ToolPart, message: AssistantMessage) -> tuple[RuntimeUpdate, ...]:
-        call = self.call(part)
-        return (CompletedItem(message.turn, part.id, (
+    def present_call(self, part: ToolPart, message: AssistantMessage, call: ToolCall) -> RuntimeUpdate:
+        return CompletedItem(message.turn, part.id, (
             call.started(part.id, self.time.start / 1000),
             call.ended(self.result, self.ok, part.id, self.time.end / 1000),
-        )),)
+        ))
 
 
 class CompletedTool(EndedTool, declared_name='completed'):

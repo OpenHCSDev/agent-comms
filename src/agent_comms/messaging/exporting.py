@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import BinaryIO, ClassVar, Literal
+from typing import Any, BinaryIO, ClassVar, Literal
 
 from metaclass_registry.declared_family import DeclaredFamily
 
@@ -38,9 +38,15 @@ class WireExportFormat(DeclaredFamily, affix="Format"):
     def __str__(self) -> str:
         return FieldCodec.encode(type(self))
 
-    @abstractmethod
-    def header(self, header: WireExportHeader) -> bytes:
+    def header(self, header: Any) -> bytes:
         """Render the durable metadata record."""
+        return self.format_header(self.json_record(self.header_payload(header)), header).encode()
+
+    def header_payload(self, header: Any) -> Mapping[str, object]:
+        return FieldCodec.encode(header)
+
+    @abstractmethod
+    def format_header(self, encoded_metadata: str, header: Any) -> str: ...
 
     @abstractmethod
     def row(self, message: Message) -> bytes:
@@ -70,8 +76,9 @@ class JsonlFormat(SelectableWireExportFormat):
     row_prefix: ClassVar[bytes] = b'{"record":"message","message":'
     row_suffix: ClassVar[bytes] = b'}\n'
 
-    def header(self, header: WireExportHeader) -> bytes:
-        return (self.json_record(FieldCodec.encode(header)) + "\n").encode()
+    def format_header(self, encoded_metadata: str, header: Any) -> str:
+        del header
+        return encoded_metadata + "\n"
 
     def row(self, message: Message) -> bytes:
         return self.row_prefix + self.json_record(Message.from_message(message).to_wire()).encode() + self.row_suffix
@@ -85,11 +92,11 @@ class JsonlFormat(SelectableWireExportFormat):
 
 @dataclass(frozen=True)
 class TextFormat(SelectableWireExportFormat):
-    def header(self, header: WireExportHeader) -> bytes:
+    def format_header(self, encoded_metadata: str, header: Any) -> str:
         return (
             f"# agent-comms wire export v{header.version} (non-importable text view)\n"
-            f"# metadata: {self.json_record(FieldCodec.encode(header))}\n"
-        ).encode()
+            f"# metadata: {encoded_metadata}\n"
+        )
 
     def row(self, message: Message) -> bytes:
         timestamp = (
