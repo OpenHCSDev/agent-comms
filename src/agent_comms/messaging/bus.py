@@ -609,26 +609,34 @@ class BusReader(
                     positions.update(selected)
             return source.deliveries_at(islice(sorted(positions, reverse=descending), limit))
 
+    def _deliveries_from(
+        self, source_query: tuple[str, tuple[object, ...]], *,
+        after: int = 0, before: int | None = None, limit: int = 100,
+        descending: bool = True, sequences: tuple[int, ...] = (),
+    ) -> tuple[Delivered, ...]:
+        with self.reading() as source, closing(source._source_sequences(
+            *source_query, after=after, before=before, descending=descending,
+            sequences=sequences, limit=limit,
+        )) as positions:
+            return source.deliveries_at(positions)
+
     def sent(
         self, lookup: ThreadLookup, *, after: int = 0, before: int | None = None,
         limit: int = 100, descending: bool = True,
     ) -> tuple[Delivered, ...]:
-        with self.reading() as source, closing(source._source_sequences(
-            *SentSource.query(lookup),
-            after=after, before=before, descending=descending, limit=limit,
-        )) as positions:
-            return source.deliveries_at(positions)
+        return self._deliveries_from(
+            SentSource.query(lookup), after=after, before=before, descending=descending, limit=limit,
+        )
 
     def received(
         self, lookup: ThreadLookup, *, after: int = 0, before: int | None = None, limit: int = 100,
         sender_lookups: tuple[ThreadLookup, ...] = (), descending: bool = True,
         sequences: tuple[int, ...] = (),
     ) -> tuple[Delivered, ...]:
-        with self.reading() as source, closing(source._source_sequences(
-            *ReceivedSource.query(lookup, sender_lookups), after=after, before=before,
+        return self._deliveries_from(
+            ReceivedSource.query(lookup, sender_lookups), after=after, before=before,
             descending=descending, sequences=sequences, limit=limit,
-        )) as positions:
-            return source.deliveries_at(positions)
+        )
 
     def direct_replies(
         self, lookup: ThreadLookup, *, after: int = 0, limit: int = 100,
@@ -636,11 +644,10 @@ class BusReader(
         sequences: tuple[int, ...] = (),
     ) -> tuple[Delivered, ...]:
         """Read the bounded append-time policy index before loading deliveries."""
-        with self.reading() as source, closing(source._source_sequences(
-            *DirectReplySource.query(lookup, sender_lookups), after=after,
+        return self._deliveries_from(
+            DirectReplySource.query(lookup, sender_lookups), after=after,
             descending=descending, sequences=sequences, limit=limit,
-        )) as positions:
-            return source.deliveries_at(positions)
+        )
 
     def unreceived(self, lookups: tuple[ThreadLookup, ...],
                    references: Iterable[MessageReference]) -> tuple[MessageReference, ...]:

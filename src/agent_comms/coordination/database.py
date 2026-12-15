@@ -27,6 +27,7 @@ from agent_comms.storage.typed_table import (
     StoreWriter,
     TableSchema,
 )
+from agent_comms.closable import ClosableResource
 
 
 class StoreFile(DeclaredFamily):
@@ -63,7 +64,7 @@ class ReadableStore(FileStore, StoreFile, SQLiteReader):
             yield consumer.capture(connection, *arguments)
 
 
-class CoordinationStore(FileStore, CarriedWriter, ReconciledFile, InputCaptureFile):
+class CoordinationStore(ClosableResource, FileStore, CarriedWriter, ReconciledFile, InputCaptureFile):
     """The private coordinator database and its declared schema."""
 
     filename = "coordination.sqlite3"
@@ -212,9 +213,3 @@ class CoordinationStore(FileStore, CarriedWriter, ReconciledFile, InputCaptureFi
     def close(self) -> None:
         self._connection.close()
         self._enforce_private_modes()
-
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        self.close()

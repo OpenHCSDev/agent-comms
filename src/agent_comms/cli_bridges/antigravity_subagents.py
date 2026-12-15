@@ -21,6 +21,7 @@ import json
 import re
 import time
 from contextlib import aclosing, suppress
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -315,31 +316,22 @@ class FollowedAntigravitySubagent(AntigravityJsonLines):
                     records.append(self.decode_line(raw, offset))
             return stream.tell(), records
 
+    def _reverse_records(self) -> Iterator[AntigravityRecord]:
+        path = self.transcript_path()
+        if not path.is_file():
+            return
+        with path.open("rb") as stream:
+            for offset, raw in self.reverse_lines(stream, stream.seek(0, 2)):
+                with suppress(ValueError, KeyError):
+                    yield self.decode_line(raw, offset)
+
     def is_finished_on_disk(self) -> bool:
         """True if the subagent's transcript already ends on a completed reply with no open tools."""
-        path = self.transcript_path()
-        if not path.is_file():
-            return False
-        with path.open("rb") as stream:
-            for offset, raw in self.reverse_lines(stream, stream.seek(0, 2)):
-                with suppress(ValueError, KeyError):
-                    record = self.decode_line(raw, offset)
-                    if (done := record.subagent_disk_finished()) is not None:
-                        return done
-        return False
+        return next((done for r in self._reverse_records() if (done := r.subagent_disk_finished()) is not None), False)
 
     def _final_answer(self) -> TimedWords | None:
-        path = self.transcript_path()
-        if not path.is_file():
-            return None
-        with path.open("rb") as stream:
-            for offset, raw in self.reverse_lines(stream, stream.seek(0, 2)):
-                with suppress(ValueError, KeyError):
-                    record = self.decode_line(raw, offset)
-                    stops, answer = record.subagent_final_answer(time.time())
-                    if stops:
-                        return answer
-        return None
+        now = time.time()
+        return next((ans for r in self._reverse_records() for stops, ans in (r.subagent_final_answer(now),) if stops), None)
 
     async def _renew_if_due(self, size: int) -> None:
         now = time.time()

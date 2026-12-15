@@ -1,7 +1,5 @@
 """A thread's relations to its peers, shown in its context beside its instructions."""
 
-import hashlib
-import json
 from dataclasses import dataclass
 
 from agent_comms.execution.context_provenance import OwnerProvenance
@@ -20,8 +18,7 @@ class RelationshipsSegment(InstructionSegment):
         records = tuple(record for relation in relations for record in relation.records)
         if not records:
             return None
-        revision = hashlib.sha256(json.dumps(FieldCodec.encode(records)).encode()).hexdigest()
-        return super().capture((OwnerProvenance(owner.incarnation, revision),), records=records)
+        return super().capture((OwnerProvenance.for_encoded(owner.incarnation, FieldCodec.encode(records)),), records=records)
 
     def values(self):
         return {"records": FieldCodec.compact(FieldCodec.encode(self.records))}

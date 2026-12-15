@@ -35,6 +35,7 @@ from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.repo import Repo
 from agent_comms.storage.maintenance_barrier import MaintenanceHolder
+from agent_comms.closable import ClosableResource
 
 
 @dataclass(frozen=True)
@@ -111,7 +112,7 @@ class InterpreterWorker:
 
 
 @dataclass
-class InstallCommands:
+class InstallCommands(ClosableResource):
     """The commands one install runs. Its stacks and steps run every command through it,
     and the install's log and result both read what it ran."""
 
@@ -123,9 +124,6 @@ class InstallCommands:
             max_workers=1, thread_name_prefix="install-launch"),
         init=False,
     )
-
-    def __enter__(self) -> InstallCommands:
-        return self
 
     def close_workers(self, keys: tuple[InterpreterWorkerKey, ...]) -> None:
         """Finish every worker, retire its children in one batch, then close all streams."""
@@ -159,9 +157,6 @@ class InstallCommands:
                 self.close_workers(tuple(self.workers))
             finally:
                 self.launcher.shutdown(wait=True)
-
-    def __exit__(self, *_: object) -> None:
-        self.close()
 
     @contextmanager
     def timing(self, phase: InstallPhase) -> Iterator[PhaseTiming]:

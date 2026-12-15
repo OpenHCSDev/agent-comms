@@ -109,6 +109,7 @@ from agent_comms.nominal.field_codec import (
     Id128,
 )
 from agent_comms.nominal.sealed import Sealed
+from agent_comms.closable import ClosableResource
 
 
 
@@ -463,7 +464,7 @@ class OutlivesLauncherLifetime(ChildLifetime):
         return 0
 
 
-class ChildLaunch:
+class ChildLaunch(ClosableResource):
     def __init__(self, platform: Platform, command: tuple[str, ...],
                  pass_fds: tuple[int, ...], runtime: LaunchRuntime,
                  lifetime: type[ChildLifetime]):
@@ -556,12 +557,6 @@ class ChildLaunch:
         self.identity_writer.close()
         for fd in (self.read_fd, self.write_fd, self.error_r, self.identity_r):
             os.close(fd)
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        self.close()
 
 
 class _StopStage(ABC):
@@ -1283,7 +1278,7 @@ class ObservedProcess(SynchronousProcess):
         return DetachedExitOutcome()
 
 
-class SpawnedProcess(SynchronousProcess):
+class SpawnedProcess(ClosableResource, SynchronousProcess):
     """A launched process handle; surviving the launcher does not preserve its parent."""
 
     def __init__(self, process: subprocess.Popen[bytes], identity: ProcessIdentity):
@@ -1378,12 +1373,6 @@ class SpawnedProcess(SynchronousProcess):
             self.stop_sync()
         finally:
             self.close_streams()
-
-    def __enter__(self) -> SpawnedProcess:
-        return self
-
-    def __exit__(self, *_):
-        self.close()
 
 
 class HandedOffProcess(ObservedProcess, SpawnedProcess):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
@@ -112,6 +113,10 @@ class HistoricalInstructionProvenance(Provenance, declared_name=None):
 class OwnerProvenance(Provenance):
     owner: ThreadIncarnation
     revision: str
+
+    @classmethod
+    def for_encoded(cls, owner: ThreadIncarnation, encoded: object, *, sort_keys: bool = False) -> OwnerProvenance:
+        return cls(owner, hashlib.sha256(json.dumps(encoded, sort_keys=sort_keys).encode()).hexdigest())
 
     def public_description(self) -> str:
         return f"Owner {self.owner.name} · born {self.owner.created_at} · revision {self.revision}"

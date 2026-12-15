@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from agent_comms.coordination.assignment_states import (
@@ -326,6 +328,16 @@ class TriageNativeSend(NativeSendStage):
     ) -> tuple[WakeAssignment, ...]:
         return self.fail_decision(store, owner, input_id, token_digest, context)
 
+    @contextmanager
+    def _committing_context(
+        self, store: Coordination, owner, input_id, token_digest, context
+    ):
+        with store.session.writing() as db:
+            row = self.pending_input(store, input_id, owner, token_digest)
+            self.require_claim(store)
+            row.commit_context(db, context)
+            yield db, row
+
     def fail_decision(
         self, store, owner, input_id, token_digest, context
     ) -> tuple[WakeAssignment, ...]:
@@ -334,10 +346,7 @@ class TriageNativeSend(NativeSendStage):
         The context and the failed claims commit in one transaction; no
         replacement triage input is reserved.
         """
-        with store.session.writing() as db:
-            row = self.pending_input(store, input_id, owner, token_digest)
-            self.require_claim(store)
-            row.commit_context(db, context)
+        with self._committing_context(store, owner, input_id, token_digest, context) as (db, _row):
             return self.fail_claims(store, db)
 
     def refreshed(self, store: Coordination) -> TriageNativeSend:
@@ -355,10 +364,7 @@ class TriageNativeSend(NativeSendStage):
         the provider failed: the claim returns to triage-pending so a replacement input
         may be reserved for it.
         """
-        with store.session.writing() as db:
-            row = self.pending_input(store, input_id, owner, token_digest)
-            self.require_claim(store)
-            row.commit_context(db, context)
+        with self._committing_context(store, owner, input_id, token_digest, context) as (db, _row):
             for captured in self.assignments:
                 current = store.assignments.get(captured.assignment_id)
                 WakeAssignment.update(
@@ -429,10 +435,7 @@ class TriageNativeSend(NativeSendStage):
         context: NativeContextProof,
         decision: SelectedTriage,
     ) -> tuple[WakeAssignment, ...]:
-        with store.session.writing() as db:
-            row = self.pending_input(store, input_id, owner, token_digest)
-            self.require_claim(store)
-            row.commit_context(db, context)
+        with self._committing_context(store, owner, input_id, token_digest, context) as (db, row):
             row.settle_verdict(db, DecidedTriageRecord(type(decision)))
             for captured in self.assignments:
                 decision.settle(store.session, db, store.assignments.get(captured.assignment_id))

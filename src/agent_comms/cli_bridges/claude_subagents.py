@@ -218,14 +218,19 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, ClaudeMonitorRout
         with self.written() as stream:
             return stream.seek(0, 2)
 
+    def _latest_progress(self):
+        with self.written() as stream:
+            for offset, raw in self.reverse_lines(stream, stream.seek(0, 2)):
+                record = self.decode_line(raw, offset)
+                if progress := record.subagent_progress():
+                    return record, progress
+        return None
+
     def owes(self) -> bool:
         """Whether its own transcript still owes its next record. One Claude Code has not yet
         written a deciding record to is starting, and owes its first."""
-        with self.written() as stream:
-            for offset, raw in self.reverse_lines(stream, stream.seek(0, 2)):
-                for progress in self.decode_line(raw, offset).subagent_progress():
-                    return bool(progress.owing())
-        return True
+        latest = self._latest_progress()
+        return True if latest is None else any(step.owing() for step in latest[1])
 
     def last_written(self) -> float:
         """When its own transcript was last written, by its newest timed record. Claude Code
@@ -329,12 +334,8 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, ClaudeMonitorRout
     def final_answer(self) -> tuple[TimedWords, ...]:
         """The answer of its newest deciding record, if that record answers: one interrupted, or
         stopped while still owing a call, answered nothing."""
-        with self.written() as stream:
-            for offset, raw in self.reverse_lines(stream, stream.seek(0, 2)):
-                record = self.decode_line(raw, offset)
-                if progress := record.subagent_progress():
-                    return () if any(step.owing() for step in progress) else record.answer()
-        return ()
+        latest = self._latest_progress()
+        return () if latest is None or any(step.owing() for step in latest[1]) else latest[0].answer()
 
     async def deliver_lane(self) -> None:
         """The fork's own messages, from its first one or after its newest attempt; each waits
