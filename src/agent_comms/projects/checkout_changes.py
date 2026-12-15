@@ -56,7 +56,7 @@ def list_checkout_snapshots(top: Path, *, limit: int = 20) -> tuple[TurnSnapshot
             continue
         ref, commit, timestamp, subject = parts
         entries.append(
-            TurnSnapshot(ref=ref, label=subject or ref, commit=commit, timestamp=timestamp)
+            TurnSnapshot.from_ref(ref, subject, commit, timestamp)
         )
     return tuple(entries)
 
@@ -112,7 +112,7 @@ def capture_checkout_snapshot(top: Path, label: str = "") -> TurnSnapshot:
     ).stdout.strip()
     Repo.git(top, "update-ref", ref, commit_sha)
     short_sha = Repo.git(top, "rev-parse", "--short", commit_sha).strip()
-    return TurnSnapshot(ref=ref, label=clean_label, commit=short_sha, timestamp=stamp)
+    return TurnSnapshot.from_ref(ref, clean_label, short_sha, stamp)
 
 
 def _parse_numstat(output: str) -> dict[str, tuple[int, int]]:
@@ -189,8 +189,7 @@ class _CheckoutDiffReader:
             status = "?" if code == "??" else (code[1] if code[1] != " " else code[0])
             if status == "?":
                 untracked.add(rel)
-            added, removed = stats.get(rel, (0, 0))
-            files.append(CheckoutFileChange(path=rel, status=status, added=added, removed=removed))
+            files.append(CheckoutFileChange.from_numstat(rel, status, stats))
 
         if file_path and file_path in untracked:
             diff_text = _read_untracked_diff(self.top, file_path)
@@ -225,8 +224,7 @@ class _CheckoutDiffReader:
                 continue
             status = parts[0][:1]
             rel = parts[-1]
-            added, removed = stats.get(rel, (0, 0))
-            files.append(CheckoutFileChange(path=rel, status=status, added=added, removed=removed))
+            files.append(CheckoutFileChange.from_numstat(rel, status, stats))
         diff_args = ["diff", f"{merge_base}...HEAD"]
         if file_path:
             diff_args.extend(("--", file_path))
@@ -258,7 +256,7 @@ def read_checkout_changes(
     try:
         top = Path(Repo.git(resolved, "rev-parse", "--show-toplevel").strip()).resolve()
     except GitCommandError:
-        return CheckoutChanges(checkout=str(resolved), is_git_repo=False, scope=scope)
+        return CheckoutChanges.not_a_repo(str(resolved), scope)
     branch = Repo.git(top, "rev-parse", "--abbrev-ref", "HEAD").strip()
     try:
         head_sha = Repo.git(top, "rev-parse", "--short", "HEAD").strip()

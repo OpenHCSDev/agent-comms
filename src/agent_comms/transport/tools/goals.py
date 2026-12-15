@@ -233,10 +233,7 @@ class CommsResumeGoalTool(GoalsArea, GoalChangeTool):
         goal = self.update(
             comms, caller,
             ActiveGoalAction(
-                expect=GoalPrecondition(
-                    expected_checkpoint=current.captured,
-                    goal_id=OneGoal(goal_id),
-                ),
+                expect=GoalPrecondition.for_captured(goal_id, current),
                 progress=progress,
             ),
         )
@@ -263,7 +260,7 @@ class CommsEditGoalTool(GoalsArea, GoalChangeTool):
         goal = self.update(
             comms, caller,
             EditGoalAction(
-                expect=GoalPrecondition(expected_checkpoint=current.captured, goal_id=OneGoal(goal_id)), text=self.text
+                expect=GoalPrecondition.for_captured(goal_id, current), text=self.text
             ),
         )
         return self.thread.published(GoalUpdated(goal), goal)
@@ -283,8 +280,7 @@ class CommsClearGoalTool(GoalsArea, GoalChangeTool):
         current = self.current(comms, caller, self.goal_id)
         goal = self.update(
             comms, caller,
-            ClearGoalAction(expect=GoalPrecondition(
-                expected_checkpoint=current.captured, goal_id=OneGoal(self.goal_id))),
+            ClearGoalAction(expect=GoalPrecondition.for_captured(self.goal_id, current)),
         )
         return self.thread.published(GoalUpdated(goal), goal)
 
@@ -304,7 +300,7 @@ class CommsPauseGoalTool(GoalsArea, GoalChangeTool):
         goal = self.update(
             comms, caller,
             PausedGoalAction(
-                expect=GoalPrecondition(expected_checkpoint=current.captured, goal_id=OneGoal(self.goal_id)),
+                expect=GoalPrecondition.for_captured(self.goal_id, current),
                 progress=self.progress,
             ),
         )

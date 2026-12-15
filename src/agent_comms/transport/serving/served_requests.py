@@ -404,7 +404,7 @@ class ServedGoalRevisionRuntimeRequest(
     def held_precondition(self, thread: Thread) -> GoalPrecondition:
         """The goal revision the UI saw, as the native owner fences it."""
         goal = thread.goal.require_checkpoint(GoalRevision(self.goal_id, self.expected_revision))
-        return GoalPrecondition(goal_id=OneGoal(self.goal_id), expected_checkpoint=goal.captured)
+        return GoalPrecondition.for_captured(self.goal_id, goal)
 
 
 class ServedGoalTextRuntimeRequest(

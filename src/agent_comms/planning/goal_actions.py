@@ -134,6 +134,13 @@ class GoalPrecondition:
     ] = UnobservedGoalCheckpoint()
 
     @classmethod
+    def for_captured(cls, goal_id: GoalId, goal: Goal) -> GoalPrecondition:
+        return cls(
+            goal_id=OneGoal(goal_id),
+            expected_checkpoint=goal.captured,
+        )
+
+    @classmethod
     def for_current_owner(cls, goal_id: GoalId, goal: Goal) -> GoalPrecondition:
         return cls(
             goal_id=OneGoal(goal_id),

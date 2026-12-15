@@ -6,6 +6,8 @@ these types directly without pulling server modules.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from abc import abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar, Protocol
@@ -113,6 +115,16 @@ class CheckoutFileChange(FrozenRecordMember):
     added: int = 0
     removed: int = 0
 
+    @classmethod
+    def from_numstat(
+        cls,
+        path: str,
+        status: str,
+        stats: Mapping[str, tuple[int, int]],
+    ) -> CheckoutFileChange:
+        added, removed = stats.get(path, (0, 0))
+        return cls(path=path, status=status, added=added, removed=removed)
+
 
 @dataclass(frozen=True)
 class TurnSnapshot(FrozenRecordMember):
@@ -122,6 +134,10 @@ class TurnSnapshot(FrozenRecordMember):
     label: str
     commit: str
     timestamp: str = ""
+
+    @classmethod
+    def from_ref(cls, ref: str, label: str, commit: str, timestamp: str = "") -> TurnSnapshot:
+        return cls(ref=ref, label=label or ref, commit=commit, timestamp=timestamp)
 
 
 @dataclass(frozen=True)
@@ -143,6 +159,10 @@ class CheckoutChanges(ToolResult):
     diff: str = ""
     selected_path: str = ""
     scope: type[DiffScope] = WorkingTreeDiffScope
+
+    @classmethod
+    def not_a_repo(cls, checkout: str, scope: type[DiffScope]) -> CheckoutChanges:
+        return cls(checkout=checkout, is_git_repo=False, scope=scope)
 
 
 class CheckoutActionExecutor(Protocol):
