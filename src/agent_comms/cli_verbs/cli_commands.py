@@ -119,6 +119,13 @@ class ThreadPinnedResult(RecordMember, TargetEditResult):
 
 
 @dataclass(frozen=True)
+class ThreadRenamedResult(RecordMember, TargetEditResult):
+    previous: str
+    current: str
+    changed: bool
+
+
+@dataclass(frozen=True)
 class UserMessageSentResult(CliResult):
     sent: MessageReference
 
