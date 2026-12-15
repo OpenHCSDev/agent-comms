@@ -487,6 +487,18 @@ class ThreadManagement(ThreadArchiver):
         return ProjectChangeResult(
             previous=previous, current=current, changed=current != previous, thread=updated.name)
 
+    def rename_thread(self, name: str, display_name: str) -> RenameThreadResult:
+        """Rename a thread from a CLI or UI target action."""
+        cleaned = display_name.strip()
+        if not cleaned:
+            raise ValueError("Thread name cannot be empty.")
+        with self.registry.store.editing() as edit:
+            thread = edit.document.require(name)
+            new_name = edit.document.claim_name(cleaned, owner=thread.name)
+            return self._rename_thread_in(
+                edit, thread.name, new_name, title=GivenThreadText(cleaned)
+            )
+
     def rename_managed_thread(
         self, original: ThreadIncarnation, display_name: str, *, owner: ProcessIdentity
     ) -> RenameThreadResult:
@@ -559,9 +571,11 @@ class ThreadManagement(ThreadArchiver):
         previous, current = edit.document.rename(name, new_name)
         self._write_title(edit, current, title)
         edit.commit()
+        thread = edit.document.require(current)
         changed = previous != current
         if changed:
             edit.released.append(partial(self._rename_stores, previous, current))
+        edit.released.append(partial(thread.session_file.sync_session_name, title.otherwise("")))
         return RenameThreadResult(previous, current, changed)
 
     def _write_title(self, edit: RegistryEdit, name: str, title: ThreadText) -> None:

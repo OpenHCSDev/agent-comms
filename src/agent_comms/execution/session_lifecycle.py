@@ -431,21 +431,26 @@ class SessionLifecycle(SessionConfigurationSource[RuntimeProxy | IncompatibleOwn
                 await self.effects.turns.close_idle_backend(session_id)
             current = PublishedSession.of(thread)
             if self.published[session_id] != current:
-                await self.publish_metadata(session_id, title=thread.title)
+                await self.publish_metadata(session_id, title=thread.title, thread_name=current.name)
                 self.published[session_id] = current
             return name
 
     @boundary_decoder
     async def publish_metadata(
-        self, session_id: AcpSessionId, *, title: ThreadText = NoThreadText(),
+        self,
+        session_id: AcpSessionId,
+        *,
+        title: ThreadText = NoThreadText(),
+        thread_name: str | None = None,
     ) -> None:
         """Encode the thread's title once for the ACP metadata boundary."""
+        resolved_name = self.require(session_id) if thread_name is None else thread_name
         await self.runtime.publish_update(
             session_id=session_id,
             update=SessionInfoUpdate(
                 session_update="session_info_update",
                 title=cast(str | None, FieldCodec.encode(title)),
-                field_meta=await self.metadata(self.require(session_id), session_id=session_id),
+                field_meta=await self.metadata(resolved_name, session_id=session_id),
             ),
         )
 
