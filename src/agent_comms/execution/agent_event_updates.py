@@ -246,7 +246,7 @@ class RoutedTurnEventConsumer(Routed, TurnEventConsumer):
         sessions = self.agent.sessions
         name = sessions.require(self.session_id)
         renamed = await CoordinationWork.run_worker(
-            partial(sessions.comms.threads.sync_harness_rename, name, event.name)
+            partial(sessions.comms.threads.sync_harness_rename, name, event.name, initial_only=event.initial_only)
         )
         if renamed is not None:
             await sessions.sync_identity(self.session_id)

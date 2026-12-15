@@ -499,13 +499,17 @@ class ThreadManagement(ThreadArchiver):
                 edit, thread.name, new_name, title=GivenThreadText(cleaned)
             )
 
-    def sync_harness_rename(self, name: str, display_name: str) -> RenameThreadResult | None:
+    def sync_harness_rename(
+        self, name: str, display_name: str, *, initial_only: bool = False
+    ) -> RenameThreadResult | None:
         """Adopt a session rename reported by the underlying harness without echoing it back."""
         cleaned = display_name.strip()
         if not cleaned:
             return None
         with self.registry.store.editing() as edit:
             thread = edit.document.require(name)
+            if initial_only and not thread.auto_title_pending:
+                return None
             if thread.title.otherwise(thread.name) == cleaned:
                 return None
             new_name = edit.document.claim_name(cleaned, owner=thread.name)
