@@ -8,7 +8,9 @@ provider's standard un-isolated home so existing threads and logins stay intact.
 
 from __future__ import annotations
 
+import json
 import os
+import shutil
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
@@ -53,6 +55,11 @@ class LoginAction(DeclaredFamily, affix="Action"):
     def antigravity_arguments(cls) -> tuple[str, ...]:
         """Arguments passed to `agy` for this authentication action."""
 
+    @classmethod
+    @abstractmethod
+    def preserves_existing_credentials(cls) -> bool:
+        """Whether pre-existing account credentials should survive if this action aborts."""
+
 
 class SignInAction(LoginAction, declared_name="login"):
     """Authenticate or re-authenticate an account interactively."""
@@ -61,6 +68,10 @@ class SignInAction(LoginAction, declared_name="login"):
     def antigravity_arguments(cls) -> tuple[str, ...]:
         return ("acp", "--login")
 
+    @classmethod
+    def preserves_existing_credentials(cls) -> bool:
+        return True
+
 
 class SignOutAction(LoginAction, declared_name="logout"):
     """Clear stored credentials for an account."""
@@ -68,6 +79,10 @@ class SignOutAction(LoginAction, declared_name="logout"):
     @classmethod
     def antigravity_arguments(cls) -> tuple[str, ...]:
         return ("logout",)
+
+    @classmethod
+    def preserves_existing_credentials(cls) -> bool:
+        return False
 
 
 @dataclass(frozen=True)
@@ -82,6 +97,14 @@ class AccountCredentialScope:
         merged = dict(base_env)
         merged.update(self.environment)
         return merged
+
+
+@dataclass(frozen=True)
+class AccountLabel:
+    """Display name (e.g. OAuth email) discovered for an authenticated provider account."""
+
+    account: ProviderAccount
+    label: str
 
 
 def _ensure_shared_symlinks(
@@ -106,6 +129,7 @@ class ProviderAccountStorage(ABC):
     accounts_subdir: ClassVar[Path]
     default_dir: ClassVar[Path]
     shared_entries: ClassVar[tuple[str, ...]] = ()
+    credential_files: ClassVar[tuple[str, ...]] = ()
 
     @classmethod
     def resolved_home(cls, home: Path | None = None) -> Path:
@@ -116,14 +140,90 @@ class ProviderAccountStorage(ABC):
         return cls.resolved_home(home) / cls.accounts_subdir
 
     @classmethod
+    def account_dir(
+        cls,
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        *,
+        home: Path | None = None,
+    ) -> Path:
+        resolved = cls.resolved_home(home)
+        if account.is_default:
+            return resolved / cls.default_dir
+        return cls.accounts_root(resolved) / str(account)
+
+    @classmethod
+    def has_credentials(
+        cls,
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        *,
+        home: Path | None = None,
+    ) -> bool:
+        directory = cls.account_dir(account, home=home)
+        if not directory.is_dir():
+            return False
+        if not cls.credential_files:
+            return True
+        for name in cls.credential_files:
+            candidate = directory / name
+            try:
+                if candidate.is_file() and candidate.stat().st_size > 0:
+                    return True
+            except OSError:
+                continue
+        return False
+
+    @classmethod
+    def account_label(
+        cls,
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        *,
+        home: Path | None = None,
+    ) -> str:
+        del account, home
+        return ""
+
+    @classmethod
+    def account_labels(
+        cls,
+        accounts: tuple[ProviderAccount, ...],
+        *,
+        home: Path | None = None,
+    ) -> tuple[AccountLabel, ...]:
+        labels: list[AccountLabel] = []
+        for account in accounts:
+            label = cls.account_label(account, home=home)
+            if label:
+                labels.append(AccountLabel(account=account, label=label))
+        return tuple(labels)
+
+    @classmethod
+    def cleanup_unauthenticated(
+        cls,
+        account: ProviderAccount,
+        *,
+        had_credentials: bool,
+        home: Path | None = None,
+    ) -> None:
+        """Remove an isolated account directory if sign-in did not complete or sign-out cleared it."""
+        if account.is_default or had_credentials:
+            return
+        if cls.has_credentials(account, home=home):
+            return
+        shutil.rmtree(cls.account_dir(account, home=home), ignore_errors=True)
+
+    @classmethod
     def list_accounts(cls, home: Path | None = None) -> tuple[ProviderAccount, ...]:
         root = cls.accounts_root(home)
-        discovered: list[ProviderAccount] = [DEFAULT_PROVIDER_ACCOUNT]
+        discovered: list[ProviderAccount] = []
+        if cls.has_credentials(DEFAULT_PROVIDER_ACCOUNT, home=home):
+            discovered.append(DEFAULT_PROVIDER_ACCOUNT)
         if root.is_dir():
             for child in sorted(root.iterdir(), key=lambda p: p.name):
                 if child.is_dir() and child.name != str(DEFAULT_PROVIDER_ACCOUNT):
                     if ProviderAccountText.spelling.fullmatch(child.name):
-                        discovered.append(ProviderAccount(child.name))
+                        account = ProviderAccount(child.name)
+                        if cls.has_credentials(account, home=home):
+                            discovered.append(account)
         return tuple(discovered)
 
     @classmethod
@@ -166,6 +266,22 @@ class AntigravityAccountStorage(ProviderAccountStorage):
         "mcp",
         "mcp_config.json",
     )
+    credential_files: ClassVar[tuple[str, ...]] = ("antigravity-oauth-token",)
+
+    @classmethod
+    def account_label(
+        cls,
+        account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT,
+        *,
+        home: Path | None = None,
+    ) -> str:
+        token_path = cls.account_dir(account, home=home) / "antigravity-oauth-token"
+        try:
+            payload = json.loads(token_path.read_text(encoding="utf-8"))
+            email = payload.get("id_token_email", "")
+            return email.strip()
+        except (OSError, ValueError, AttributeError):
+            return ""
 
     @classmethod
     def _scope_for(
@@ -218,6 +334,7 @@ class PiAccountStorage(EnvDirectoryAccountStorage):
         "extensions",
         "skills",
     )
+    credential_files: ClassVar[tuple[str, ...]] = ("auth.json",)
 
 
 class ClaudeCodeAccountStorage(EnvDirectoryAccountStorage):
@@ -226,6 +343,7 @@ class ClaudeCodeAccountStorage(EnvDirectoryAccountStorage):
     env_var: ClassVar[str] = "CLAUDE_CONFIG_DIR"
     accounts_subdir: ClassVar[Path] = Path(".claude-accounts")
     default_dir: ClassVar[Path] = Path(".claude")
+    credential_files: ClassVar[tuple[str, ...]] = (".credentials.json",)
 
 
 class CodexAccountStorage(EnvDirectoryAccountStorage):
@@ -234,6 +352,7 @@ class CodexAccountStorage(EnvDirectoryAccountStorage):
     env_var: ClassVar[str] = "CODEX_HOME"
     accounts_subdir: ClassVar[Path] = Path(".codex-accounts")
     default_dir: ClassVar[Path] = Path(".codex")
+    credential_files: ClassVar[tuple[str, ...]] = ("auth.json",)
 
 
 class OpenCodeAccountStorage(EnvDirectoryAccountStorage):
@@ -242,3 +361,4 @@ class OpenCodeAccountStorage(EnvDirectoryAccountStorage):
     env_var: ClassVar[str] = "OPENCODE_CONFIG_DIR"
     accounts_subdir: ClassVar[Path] = Path(".config/opencode-accounts")
     default_dir: ClassVar[Path] = Path(".config/opencode")
+    credential_files: ClassVar[tuple[str, ...]] = ("auth.json",)

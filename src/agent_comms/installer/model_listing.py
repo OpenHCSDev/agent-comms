@@ -30,7 +30,7 @@ from pydantic import ConfigDict, Field, JsonValue, ValidationError
 
 from agent_comms.cli_bridges.wire_models import WireModel
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingLevel
-from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
+from agent_comms.execution.provider_account import AccountLabel, DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from agent_comms.nominal.field_codec import (
     Catalog,
     FieldCodec,
@@ -246,6 +246,13 @@ class CliModels:
     login: tuple[str, ...]
     provider: str = ""
     accounts: tuple[ProviderAccount, ...] = (DEFAULT_PROVIDER_ACCOUNT,)
+    account_labels: tuple[AccountLabel, ...] = ()
+
+    def account_label(self, account: ProviderAccount) -> str:
+        for entry in self.account_labels:
+            if entry.account == account and entry.label:
+                return entry.label
+        return str(account)
 
 
 class NativeModels(ABC):

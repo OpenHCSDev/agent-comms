@@ -187,12 +187,14 @@ class Harness(DeclaredFamily, ModelListingMechanism, affix="Harness"):
     def catalogued(cls, listing: ModelListing, settings: Mapping[type, object]) -> CliModels:
         """This harness in the catalogue, as ``settings`` (each settings group by its class)
         configure its picks."""
+        accounts = cls.list_accounts()
         return CliModels(
             cls.title,
             listing,
             cls.login_command(),
             provider=cls.login_provider(),
-            accounts=cls.list_accounts(),
+            accounts=accounts,
+            account_labels=cls.account_storage.account_labels(accounts),
         )
 
     @classmethod
