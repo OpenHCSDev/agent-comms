@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Iterable
 from functools import cache
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from metaclass_registry.class_fact import ClassFact
 from metaclass_registry.declared_family import DeclaredFamily
@@ -20,10 +20,22 @@ class CoordinatorVocabulary(DeclaredFamily, declared_name=None):
     coordinator schema reads them all from here, never from a list of families.
     """
 
+    sql_names_key: ClassVar[str]
+
     @classmethod
-    @abstractmethod
+    def sql_subset_markers(cls) -> dict[str, type[Any]]:
+        return {}
+
+    @classmethod
     def sql_vocabulary(cls) -> dict[str, str]:
         """The named SQL fragments this family's current members imply."""
+        return {
+            cls.sql_names_key: cls.sql_values(cls.names()),
+            **{
+                key: cls.sql_members(cls.members_with(marker))
+                for key, marker in cls.sql_subset_markers().items()
+            },
+        }
 
     @ClassFact
     @staticmethod

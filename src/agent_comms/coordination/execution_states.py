@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar, cast
+from typing import Any, TYPE_CHECKING, ClassVar, cast
 
 from agent_comms.coordination.assignment_states import (
     AssignmentState,
@@ -80,17 +80,16 @@ class AdvancedOrdinal(OrdinalRule):
 
 @dataclass(frozen=True)
 class ExecutionState(BlocksFinalResponse, CoordinatorVocabulary, LifecycleState, affix="Execution"):
+    sql_names_key = "execution_names"
+    sql_subset_key: ClassVar[str | None] = None
+
     @classmethod
-    def sql_vocabulary(cls) -> dict[str, str]:
-        return dict(
-            execution_names=cls.sql_values(cls.names()),
-            engaged_execution_names=cls.sql_members(cls.members_with(EngagedExecution)),
-            unstarted_execution_names=cls.sql_members(cls.members_with(UnstartedExecution)),
-            required_attempt_execution_names=cls.sql_members(cls.members_with(AttemptExecution)),
-            optional_attempt_execution_names=cls.sql_members(
-                cls.members_with(InterruptedExecution)
-            ),
-        )
+    def sql_subset_markers(cls) -> dict[str, type[Any]]:
+        markers: dict[str, type[Any]] = {"engaged_execution_names": EngagedExecution}
+        for sub in cls.__subclasses__():
+            if sub.sql_subset_key is not None:
+                markers[sub.sql_subset_key] = sub
+        return markers
 
     def resume_assignments(self, store, snapshot) -> None:
         pass
@@ -168,6 +167,7 @@ class EngagedExecution:
 
 
 class UnstartedExecution(EngagedExecution, ExecutionState):
+    sql_subset_key = "unstarted_execution_names"
     def require_unstarted(self) -> None:
         pass
 
@@ -221,6 +221,7 @@ class AttemptReference:
 
 @dataclass(frozen=True)
 class AttemptExecution(AttemptReference, ExecutionState):
+    sql_subset_key = "required_attempt_execution_names"
     ordinal: int
 
     def __post_init__(self):
@@ -264,6 +265,7 @@ class CompletedExecution(Complete, Terminal, AttemptExecution):
 
 @dataclass(frozen=True)
 class InterruptedExecution(AttemptReference, ExecutionState):
+    sql_subset_key = "optional_attempt_execution_names"
     ordinal: int | None = None
 
     def accepts_attempt(self, phase):

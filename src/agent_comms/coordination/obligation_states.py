@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 from agent_comms.coordination.errors import IdentityConflict, CoordinationError
 from agent_comms.coordination.reason_codes import NoReasonCode
@@ -49,15 +49,16 @@ class Publishing(RequiresIntent):
 @dataclass(frozen=True)
 class ResponseState(CoordinatorVocabulary, LifecycleState, affix="Response"):
 
+    sql_names_key = "response_names"
+
     @classmethod
-    def sql_vocabulary(cls) -> dict[str, str]:
-        return dict(
-            response_names=cls.sql_values(cls.names()),
-            successful_response_names=cls.sql_members(cls.members_with(Successful)),
-            retryable_response_names=cls.sql_members(cls.members_with(Retryable)),
-            intent_response_names=cls.sql_members(cls.members_with(AllowsIntent)),
-            required_intent_response_names=cls.sql_members(cls.members_with(RequiresIntent)),
-        )
+    def sql_subset_markers(cls) -> dict[str, type[Any]]:
+        return {
+            "successful_response_names": Successful,
+            "retryable_response_names": Retryable,
+            "intent_response_names": AllowsIntent,
+            "required_intent_response_names": RequiresIntent,
+        }
 
     @property
     def published_message_id(self) -> MessageId | Unpublished:

@@ -1131,10 +1131,15 @@ class DirectiveVerb(TeamCommandVerb):
     def addressed(self) -> tuple[str, ...]:
         """The threads this action's message is for; only their asks can it answer."""
 
-    @abstractmethod
     def respond(
         self, ctx: Team, references: tuple[MessageReference, ...]
-    ) -> OrderActionResult: ...
+    ) -> OrderActionResult:
+        return self.applied(*self.apply_directive(ctx, references))
+
+    @abstractmethod
+    def apply_directive(
+        self, ctx: Team, references: tuple[MessageReference, ...]
+    ) -> tuple[OrderActionIdentity, ...]: ...
 
 
 class OrderVerb(TeamCommandVerb):
@@ -1215,12 +1220,14 @@ class SendVerb(UnitDirectiveVerb, RequestedOrderVerb):
         return (self.unit == unit
                 and problem in OrderFile.read(Path(self.body_file).read_text()).problems)
 
-    def respond(self, ctx: Team, references: tuple[MessageReference, ...]) -> OrderActionResult:
+    def apply_directive(
+        self, ctx: Team, references: tuple[MessageReference, ...]
+    ) -> tuple[OrderActionIdentity, ...]:
         document = ctx.order_file(self.body_file)
         sent = ctx.send(self.unit, document, clean=self.clean,
              reassign=self.reassign, traced=self.traced,
              disk=self.disk, answers=references, request=self.request)
-        return self.applied(OrderIdentity(document.order.id), MessageIdentity(sent))
+        return (OrderIdentity(document.order.id), MessageIdentity(sent))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1241,11 +1248,13 @@ class StrikeVerb(Reasoned, OrderVerb, UnitDirectiveVerb):
         ),
     ] = "review"
 
-    def respond(self, ctx: Team, references: tuple[MessageReference, ...]) -> OrderActionResult:
+    def apply_directive(
+        self, ctx: Team, references: tuple[MessageReference, ...]
+    ) -> tuple[OrderActionIdentity, ...]:
         ctx.strike(self.unit, self.pid, self.why, self.caught,
                    evidence=(FileLine.from_wire(self.where),),
                    answers=references)
-        return self.applied(ProblemActionIdentity(ProblemNumber.parse(self.pid)))
+        return (ProblemActionIdentity(ProblemNumber.parse(self.pid)),)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1527,9 +1536,11 @@ class SayVerb(OrderVerb, DirectiveVerb):
             print('answers: ' + ' '.join(message.message_id for message in asked))
         return asked
 
-    def respond(self, ctx: Team, references: tuple[MessageReference, ...]) -> OrderActionResult:
+    def apply_directive(
+        self, ctx: Team, references: tuple[MessageReference, ...]
+    ) -> tuple[OrderActionIdentity, ...]:
         sent = ctx.say(self.units, self.body_file, references)
-        return self.applied(MessageIdentity(sent))
+        return (MessageIdentity(sent),)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1616,7 +1627,9 @@ class ProblemVerb(RequestedOrderVerb):
     def addressed(self) -> tuple[str, ...]:
         return (self.to,)
 
-    def respond(self, ctx: Team, references: tuple[MessageReference, ...]) -> OrderActionResult:
+    def apply_directive(
+        self, ctx: Team, references: tuple[MessageReference, ...]
+    ) -> tuple[OrderActionIdentity, ...]:
         document = ctx.order_file(self.order)
         location = FileLine.from_wire(self.where)
         checkout = document.order.check.directory
@@ -1629,7 +1642,7 @@ class ProblemVerb(RequestedOrderVerb):
                         finding=LocatedProblemFinding(location), answers=references,
                         request=self.request)
         print(pid)
-        return self.applied(
+        return (
             ProblemActionIdentity(ProblemNumber.parse(pid)),
             OrderIdentity(document.order.id),
             MessageIdentity(sent),
