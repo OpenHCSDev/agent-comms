@@ -237,9 +237,15 @@ class EntryAppended(Opaque, NativePiEvent, DurablePiEvent):
     """Pi wrote a session entry. History is read from the session file."""
 
 
-@dataclass(frozen=True)
-class SessionInfoChanged(Opaque, NativePiEvent):
-    """The session name changed. Core reads it from get_state."""
+@dataclass(frozen=True, kw_only=True)
+class SessionInfoChanged(NativePiEvent):
+    """Pi reported a session display-name change via ``/name``, RPC, or ``setSessionName``."""
+
+    name: ReportedText | PiOmitted = PiOmitted()
+
+    def convert(self):
+        cleaned = self.name.value_or("").strip()
+        return (events.SessionRenamed(name=cleaned),) if cleaned else ()
 
 
 @dataclass(frozen=True)
