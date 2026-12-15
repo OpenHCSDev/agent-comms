@@ -247,6 +247,8 @@ class CliModels:
     provider: str = ""
     accounts: tuple[ProviderAccount, ...] = (DEFAULT_PROVIDER_ACCOUNT,)
     account_labels: tuple[AccountLabel, ...] = ()
+    active_account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT
+    account_setting_path: str = ""
 
     def account_label(self, account: ProviderAccount) -> str:
         for entry in self.account_labels:
