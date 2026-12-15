@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from agent_comms.execution.agent_backend import TurnInputAcknowledger
-from agent_comms.execution.config_option import ConfigurationCatalogs
 from agent_comms.execution.context_store import ContextStore
 from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.cli_verbs.cli_verb import CliBus
@@ -46,12 +45,13 @@ from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
 from agent_comms.team.team_comms import TeamComms
 from agent_comms.transcript.transcripts import Transcripts
 from agent_comms.transport.bus_context import BusContext
+from agent_comms.execution.config_option import ConfigCatalogSource
+from agent_comms.execution.config_option import ConfigOption
 
 
 class Comms(
     BusContext,
     CliBus,
-    ConfigurationCatalogs,
     TeamComms,
     ContextAssembly,
     InputIngressContext[Thread],
@@ -158,6 +158,13 @@ class Comms(
         with Comms.client(self.route) as comms:
             thread = comms.registry.require(name)
             return thread.runtime.history_source(comms.root, thread.incarnation)
+
+
+    route: CommsRoute
+
+    @cached_property
+    def configuration_catalogs(self) -> ConfigCatalogSource:
+        return ConfigOption.catalogs_for(self.route)
 
 
 def wire(root: Path | str | None = None) -> Comms:

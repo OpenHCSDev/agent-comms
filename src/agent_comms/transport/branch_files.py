@@ -23,14 +23,6 @@ class BackgroundRunFile(PatternFile, RuntimeFile):
         return (cls.watch_directory(root),)
 
 
-class ToldBackgroundRunFile(PatternFile, RuntimeFile):
-    """Settled (told) detached run records retained for background_status."""
-
-    __slots__ = ()
-
-    filename: ClassVar[str] = "background_runs/told/{run_id}.json"
-
-
 class BackgroundRunLogFile(PatternFile, RuntimeFile):
     """Output from a detached run, rewritten while maintenance is open."""
 

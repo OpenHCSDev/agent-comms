@@ -153,13 +153,3 @@ class CatalogConfigOption(ConfigOption):
 
     async def validate(self, thread: CatalogSelection, value: str) -> None:
         self.require_value(value, await self.choices(thread))
-
-
-class ConfigurationCatalogs:
-    """A serving root retains the catalogs and their existing authentication invalidation."""
-
-    route: CommsRoute
-
-    @cached_property
-    def configuration_catalogs(self) -> ConfigCatalogSource:
-        return ConfigOption.catalogs_for(self.route)

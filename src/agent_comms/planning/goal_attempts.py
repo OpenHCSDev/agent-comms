@@ -84,9 +84,9 @@ from agent_comms.planning.goal_scope import GoalScope
 from agent_comms.planning.goals import Goal
 from agent_comms.registry.thread_identity import TurnFence
 from agent_comms.storage.locked_store import FileStore, GoalWakeFile, SQLiteReader
-from agent_comms.storage.maintenance_barrier import DrainSettledFile
 from agent_comms.storage.store_files import AtomicFile
 from agent_comms.storage.typed_table import ReconciledFile, SQLiteJournalMode, StoreWriter
+from agent_comms.storage.maintenance_barrier import CarriedFile
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -320,8 +320,15 @@ class GoalAttemptFile(FileStore, SQLiteReader):
 
 
 class GoalAttemptStore(
-    GoalAttemptFile, DrainSettledFile, StoreWriter, ReconciledFile, GoalWakeFile,
-    GoalPermitSource, GoalLedgerWriter, GoalGenerationChanges, GoalGenerationGrants[Reservation],
+    GoalAttemptFile,
+    CarriedFile,
+    StoreWriter,
+    ReconciledFile,
+    GoalWakeFile,
+    GoalPermitSource,
+    GoalLedgerWriter,
+    GoalGenerationChanges,
+    GoalGenerationGrants[Reservation],
 ):
     """Owner-private SQLite authority; no synthetic model or context claims.
 
@@ -796,3 +803,10 @@ class GoalAttemptStore(
         for identity in attempt_id.present():
             self._owned.discard(identity)
         return result
+
+
+    __slots__ = ()
+
+    @classmethod
+    def _require_maintenance_open_at_step(cls, path: Path, maintenance_at) -> None:
+        maintenance_at.assert_drained_writes_open_unlocked()

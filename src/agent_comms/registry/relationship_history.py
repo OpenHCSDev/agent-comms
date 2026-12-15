@@ -47,16 +47,3 @@ class RelationshipHistoryWindow:
     def deliveries(self) -> tuple[Delivered, ...]:
         """Only frozen audiences count; public-only records supply no recipients."""
         return tuple(delivery for record in self.records() for delivery in record.deliveries())
-
-
-class RecentRelationshipHistory:
-    """Read recent committed relationship history."""
-
-    RECENT_MESSAGES = 512
-    views: RelationshipSource
-
-    def _recent_messages(self) -> tuple[tuple[Message, ...], bool]:
-        """Keep the thread projection's sender/target fast path."""
-        with self.views.bus.bus.reading() as source:
-            history = RelationshipHistoryWindow.capture(source, self.RECENT_MESSAGES)
-            return history.thread_messages(), history.limited

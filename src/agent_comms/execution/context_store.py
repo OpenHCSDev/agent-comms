@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
 from agent_comms.errors import RelationViolationError, StoredHistoryUnreadable
-from agent_comms.execution.context_entry_reader import ReadsContextEntries
 from agent_comms.execution.context_prior import (
     ContextPrior,
     ContextStoreIdentity,
@@ -504,7 +503,7 @@ class ContextManifestPage:
 
 
 @dataclass(frozen=True)
-class ContextStore(ReadsContextEntries, ReadsContextPrior, DurableStore, InputCaptureFile):
+class ContextStore(ReadsContextPrior, DurableStore, InputCaptureFile):
     root: Path
     filename: ClassVar[str] = "turn_context.sqlite3"
     tables = ContextStoreRows

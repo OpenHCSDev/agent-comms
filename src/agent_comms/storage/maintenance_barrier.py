@@ -796,15 +796,6 @@ class HolderWrittenFile(CarriedFile):
         maintenance_at.assert_open_unlocked()
 
 
-class DrainSettledFile(CarriedFile):
-    """Stopping owners settle their turns in this file: past the drain only the install's
-    holder commits."""
-
-    __slots__ = ()
-
-    @classmethod
-    def _require_maintenance_open_at_step(cls, path: Path, maintenance_at) -> None:
-        maintenance_at.assert_drained_writes_open_unlocked()
 
 
 class CarriedDocument[T](LockedStore[T], HolderWrittenFile, declared_name=None):

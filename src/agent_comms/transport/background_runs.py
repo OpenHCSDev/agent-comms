@@ -56,10 +56,11 @@ from agent_comms.task_attachments.owner_notices import BackgroundRunNotice
 from agent_comms.transport.branch_files import (
     BackgroundRunFile,
     BackgroundRunLogFile,
-    ToldBackgroundRunFile,
 )
 from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.tool_result import ToolResult
+from agent_comms.storage.locked_store import PatternFile
+from agent_comms.storage.locked_store import RuntimeFile
 
 DEFAULT_SECONDS = 3600
 TAIL_BYTES = 2000
@@ -584,8 +585,12 @@ class BackgroundRunRecord(WakesThreadActivity, BackgroundRunFile, StoredRunRecor
 
 
 @dataclass(frozen=True, slots=True)
-class ToldBackgroundRunRecord(ToldBackgroundRunFile, StoredRunRecord):
+class ToldBackgroundRunRecord(PatternFile, RuntimeFile, StoredRunRecord):
     """One settled (told) detached run's record, retained for background_status."""
+
+
+
+    filename: ClassVar[str] = "background_runs/told/{run_id}.json"
 
 
 @dataclass(frozen=True, slots=True)
