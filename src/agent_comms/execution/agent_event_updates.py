@@ -239,3 +239,14 @@ class Routed(AcpEventConsumer):
 @dataclass(eq=False, repr=False)
 class RoutedTurnEventConsumer(Routed, TurnEventConsumer):
     """A turn-scoped publication whose text also answers a bus route."""
+
+
+    @handles(events.SessionRenamed)
+    async def on_session_renamed(self, event: events.SessionRenamed) -> None:
+        sessions = self.agent.sessions
+        name = sessions.require(self.session_id)
+        renamed = await CoordinationWork.run_worker(
+            partial(sessions.comms.threads.sync_harness_rename, name, event.name)
+        )
+        if renamed is not None:
+            await sessions.sync_identity(self.session_id)

@@ -435,7 +435,12 @@ class AvailableCommandsUpdateAcpUpdate(
 
 
 class SessionInfoUpdateAcpUpdate(AntigravityAcpUpdate, declared_name="session_info_update"):
-    pass
+    title: str | None = None
+
+    def convert(self, state: AcpTurnStreamState) -> Iterator[AgentEvent]:
+        cleaned = (self.title or "").strip()
+        if cleaned:
+            yield events.SessionRenamed(name=cleaned)
 
 
 class PlanAcpUpdate(AntigravityAcpUpdate, declared_name="plan"):

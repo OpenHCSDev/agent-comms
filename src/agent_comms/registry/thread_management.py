@@ -499,6 +499,24 @@ class ThreadManagement(ThreadArchiver):
                 edit, thread.name, new_name, title=GivenThreadText(cleaned)
             )
 
+    def sync_harness_rename(self, name: str, display_name: str) -> RenameThreadResult | None:
+        """Adopt a session rename reported by the underlying harness without echoing it back."""
+        cleaned = display_name.strip()
+        if not cleaned:
+            return None
+        with self.registry.store.editing() as edit:
+            thread = edit.document.require(name)
+            if thread.title.otherwise(thread.name) == cleaned:
+                return None
+            new_name = edit.document.claim_name(cleaned, owner=thread.name)
+            return self._rename_thread_in(
+                edit,
+                thread.name,
+                new_name,
+                title=GivenThreadText(cleaned),
+                sync_session=False,
+            )
+
     def rename_managed_thread(
         self, original: ThreadIncarnation, display_name: str, *, owner: ProcessIdentity
     ) -> RenameThreadResult:
@@ -566,7 +584,13 @@ class ThreadManagement(ThreadArchiver):
             raise ValueError("Choose a concise topic title: at most 6 words and 48 characters.")
 
     def _rename_thread_in(
-        self, edit: RegistryEdit, name: str, new_name: str, *, title: ThreadText
+        self,
+        edit: RegistryEdit,
+        name: str,
+        new_name: str,
+        *,
+        title: ThreadText,
+        sync_session: bool = True,
     ) -> RenameThreadResult:
         previous, current = edit.document.rename(name, new_name)
         self._write_title(edit, current, title)
@@ -575,7 +599,8 @@ class ThreadManagement(ThreadArchiver):
         changed = previous != current
         if changed:
             edit.released.append(partial(self._rename_stores, previous, current))
-        edit.released.append(partial(thread.session_file.sync_session_name, title.otherwise("")))
+        if sync_session:
+            edit.released.append(partial(thread.session_file.sync_session_name, title.otherwise("")))
         return RenameThreadResult(previous, current, changed)
 
     def _write_title(self, edit: RegistryEdit, name: str, title: ThreadText) -> None:
