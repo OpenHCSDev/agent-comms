@@ -527,36 +527,31 @@ class GroupMember(ProcessIdentity, declared_name=None):
 
 class PidfdHandles:
     @staticmethod
-    def open_pidfd(pid: int) -> int:
+    def _call_libc(name: str, argtypes: tuple[type, ...], *args: object) -> int:
+        function = getattr(ctypes.CDLL(None, use_errno=True), name, None)
+        if function is None:
+            raise NotImplementedError(f"Linux libc {name} unavailable")
+        function.argtypes = argtypes
+        function.restype = ctypes.c_int
+        result = int(function(*args))
+        if result < 0:
+            code = ctypes.get_errno()
+            raise OSError(code, os.strerror(code))
+        return result
+
+    @classmethod
+    def open_pidfd(cls, pid: int) -> int:
         """Use libc when a portable Python build omitted Linux wrappers."""
         if hasattr(os, "pidfd_open"):
             return os.pidfd_open(pid)
-        libc = ctypes.CDLL(None, use_errno=True)
-        function = getattr(libc, "pidfd_open", None)
-        if function is None:
-            raise NotImplementedError("Linux libc pidfd_open unavailable")
-        function.argtypes = (ctypes.c_int, ctypes.c_uint)
-        function.restype = ctypes.c_int
-        descriptor = function(pid, 0)
-        if descriptor < 0:
-            code = ctypes.get_errno()
-            raise OSError(code, os.strerror(code))
-        return int(descriptor)
+        return cls._call_libc("pidfd_open", (ctypes.c_int, ctypes.c_uint), pid, 0)
 
-    @staticmethod
-    def signal_pidfd(pidfd: int, sig: int) -> None:
+    @classmethod
+    def signal_pidfd(cls, pidfd: int, sig: int) -> None:
         if hasattr(signal, "pidfd_send_signal"):
             signal.pidfd_send_signal(pidfd, sig)
             return
-        libc = ctypes.CDLL(None, use_errno=True)
-        function = getattr(libc, "pidfd_send_signal", None)
-        if function is None:
-            raise NotImplementedError("Linux libc pidfd_send_signal unavailable")
-        function.argtypes = (ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint)
-        function.restype = ctypes.c_int
-        if function(pidfd, sig, None, 0) < 0:
-            code = ctypes.get_errno()
-            raise OSError(code, os.strerror(code))
+        cls._call_libc("pidfd_send_signal", (ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint), pidfd, sig, None, 0)
 
 
 class ProcessOperations(HostFilesystem, ABC):

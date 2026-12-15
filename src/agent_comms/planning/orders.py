@@ -6648,16 +6648,16 @@ class OwnerRequestStore(DurableStore):
         with self.writing() as db:
             current = OwnerRequest.require(db, id=request)
             state = current.require_open(actor)
-            completed = replace(current, state=state.complete(
-                request, TransactionTodoHistory(db).attach(
-                    Todo.capture_rows(db, *self._serving(request))), reason,
-            ))
+            completed = replace(current, state=state.complete(request, self._serving_in(db, request), reason))
             completed.upsert(db)
         return completed
 
     @staticmethod
     def _serving(request: OwnerRequestId) -> tuple[str, tuple]:
         return f'request=? AND ({Todo.serving_request})', (FieldCodec.encode(request),)
+
+    def _serving_in(self, db: sqlite3.Connection, request: OwnerRequestId) -> tuple[Todo, ...]:
+        return TransactionTodoHistory(db).attach(Todo.capture_rows(db, *self._serving(request)))
 
     def serving_orders(self, request: OwnerRequestId) -> tuple[Todo, ...]:
         """Pending work and unaccepted claims, through the request's partial index."""
@@ -7027,7 +7027,7 @@ class TodoStore(OwnerRequestStore, TodoHistory, GoalAssignments, DirectiveWriter
             current = OwnerRequest.require(db, id=request)
             following = current.without_contributor(actor)
             identity = actor.require_recorded()
-            orders = TransactionTodoHistory(db).attach(Todo.capture_rows(db, *self._serving(request)))
+            orders = self._serving_in(db, request)
             for todo in orders:
                 for assignment in todo.current_holder.current_assignments():
                     if assignment.owner_identity == identity:

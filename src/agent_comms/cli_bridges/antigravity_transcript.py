@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from contextlib import suppress
 from pathlib import Path
 from typing import BinaryIO, ClassVar, Self
 
@@ -28,6 +29,22 @@ from agent_comms.registry.thread_text import NamedSession
 
 class AntigravityJsonLines(PositionedJsonLines[AntigravityRecord]):
     """How an Antigravity `transcript.jsonl` file decodes, offline or live."""
+
+    def read_complete_records(
+        self, path: Path, start: int, *, recent_if_negative: bool = False,
+    ) -> tuple[int, list[AntigravityRecord]]:
+        if not path.is_file():
+            return start, []
+        records: list[AntigravityRecord] = []
+        with path.open("rb") as stream:
+            end = stream.seek(0, 2)
+            offset_start = self.history_start(stream, end) if (recent_if_negative and start < 0) else start
+            if end <= offset_start:
+                return offset_start, records
+            for offset, raw in self.complete_lines(stream, offset_start, end):
+                with suppress(ValueError, KeyError):
+                    records.append(self.decode_line(raw, offset))
+            return stream.tell(), records
 
     records = ANTIGRAVITY_RECORD
     state = AntigravitySession

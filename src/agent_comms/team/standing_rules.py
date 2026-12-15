@@ -1547,11 +1547,15 @@ class IdlePullRequest(HeadLine, DatedStandingRule):
                 key = (todo.repo, request.number)
                 holders[key] = (*holders.get(key, ()), todo.held().owner_identity)
         return cls._scan_unarmed(pulls, repos, lambda repo, row: (
-            cls(request=PullRequestHead(repo, row.number, row.head),
-                holders=holders.get((repo, row.number), ()),
-                blocks=row.merge_blocks, moved=row.reviewable_at)
+            cls._from_pull(repo, row, holders.get((repo, row.number), ()))
             if row.number in linked[repo] else None
         ))
+
+    @classmethod
+    def _from_pull(cls, repo: RepositoryName, row: ListedPullRequest,
+                   holders: tuple[ThreadIncarnation, ...], **extra) -> Self:
+        return cls(request=PullRequestHead(repo, row.number, row.head),
+                   holders=holders, blocks=row.merge_blocks, moved=row.reviewable_at, **extra)
 
     def began(self) -> float:
         return min((*(block.since for block in self.blocks), self.moved + self.seconds))
@@ -1564,15 +1568,17 @@ class IdlePullRequest(HeadLine, DatedStandingRule):
         """With nobody holding the branch, its remedies say what to do; with none, the default."""
         return remedies or (self.unowned,)
 
-    def line(self) -> str:
+    def _head_prefix(self) -> str:
         held = ", ".join(holder.name for holder in self.holders) or self.unheld
+        return f"{self.tag} {self.request.repo.to_wire()}#{self.request.pr} {self.request.head[:9]} ({held}):"
+
+    def line(self) -> str:
         why = "; ".join(block.what() for block in self.blocks) or "head unmoved"
         remedies = tuple(block.remedy() for block in self.blocks)
         actions = ((*remedies, *(f"order {holder.name}" for holder in self.holders))
                    if self.holders else self.unheld_actions(remedies))
-        return (f"{self.tag} {self.request.repo.to_wire()}#{self.request.pr} {self.request.head[:9]} ({held}):"
-                f" {why}, unchanged since {RecordedEventTime(self.moved).stamp()}. who owns it, or are we"
-                f" pretending it doesn't exist? -> {'; '.join(actions)}")
+        return (f"{self._head_prefix()} {why}, unchanged since {RecordedEventTime(self.moved).stamp()}."
+                f" who owns it, or are we pretending it doesn't exist? -> {'; '.join(actions)}")
 
 
 @dataclass(frozen=True)
@@ -1611,9 +1617,7 @@ class OrderlessPullRequest(IdlePullRequest):
         repos = snapshot.team_project.repository_names()
         linked = {repo: pulls.linked_among(orders, repo) for repo in repos}
         return cls._scan_unarmed(pulls, repos, lambda repo, row: (
-            cls(request=PullRequestHead(repo, row.number, row.head),
-                holders=pulls.working_on(goals, repo, row),
-                blocks=row.merge_blocks, moved=row.reviewable_at)
+            cls._from_pull(repo, row, pulls.working_on(goals, repo, row))
             if row.number not in linked[repo] else None
         ))
 
@@ -1636,10 +1640,8 @@ class ChurningPullRequest(IdlePullRequest):
                       observed: Sequence[ObservedTeammate], frame: HeartbeatFrame) -> tuple[Self, ...]:
         return cls._scan_unarmed(
             frame.pulls, frame.snapshot.team_project.repository_names(),
-            lambda repo, row: cls(
-                request=PullRequestHead(repo, row.number, row.head),
-                holders=frame.pulls.working_on(comms.goals, repo, row),
-                blocks=row.merge_blocks, moved=row.reviewable_at, opened=row.opened_at,
+            lambda repo, row: cls._from_pull(
+                repo, row, frame.pulls.working_on(comms.goals, repo, row), opened=row.opened_at,
             ),
         )
 
@@ -1647,10 +1649,8 @@ class ChurningPullRequest(IdlePullRequest):
         return self.opened + self.seconds if any(block.red_description() for block in self.blocks) else math.inf
 
     def line(self) -> str:
-        held = ", ".join(holder.name for holder in self.holders) or self.unheld
         red = "; ".join(desc for block in self.blocks for desc in block.red_description())
-        return (f"{self.tag} {self.request.repo.to_wire()}#{self.request.pr} {self.request.head[:9]}"
-                f" ({held}): opened {RecordedEventTime(self.opened).stamp()} and still red: {red}."
+        return (f"{self._head_prefix()} opened {RecordedEventTime(self.opened).stamp()} and still red: {red}."
                 f" busy isn't landing. -> {self.unowned}")
 
 
