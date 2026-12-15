@@ -44,6 +44,7 @@ from agent_comms.execution.owner_protocol import (
     OwnerUpdate,
 )
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
+from agent_comms.execution.session_reads import SessionConfigurationSource
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 from agent_comms.nominal.served_declaration import ServesDeclaration
 from agent_comms.planning.command import Command
@@ -201,7 +202,10 @@ class SessionClients(dict[AcpSessionId, set[SocketClient]]):
 
 
 class RuntimeServer(AcpUpdateSink, ControllerRuntime):
-    def __init__(self, agent: ControllerSeat):
+    sessions: SessionConfigurationSource[Any]
+
+    def __init__(self, comms: Comms, agent: ControllerSeat):
+        self.comms = comms
         self.agent = agent
         self.server: asyncio.Server | None = None
         self.listener = socket.socket(socket.AF_UNIX)
@@ -211,8 +215,11 @@ class RuntimeServer(AcpUpdateSink, ControllerRuntime):
         self.controller: ContextVar[Controller] = ContextVar(
             "runtime_permission_controller", default=UNBOUND_CONTROLLER
         )
-        self.path = socket_path(agent._comms.root, os.getpid())
+        self.path = socket_path(comms.root, os.getpid())
         self._resources = ExitStack()
+
+    def bind(self, sessions: SessionConfigurationSource[Any]) -> None:
+        self.sessions = sessions
 
     def background[T](self, work: Coroutine[Any, Any, T]) -> asyncio.Task[T]:
         """Launch owner work without inheriting an attached human controller.
@@ -276,7 +283,7 @@ class RuntimeServer(AcpUpdateSink, ControllerRuntime):
         def bound() -> bool:
             return _expected_client is _UNBOUND_PUBLICATION_CLIENT or (
                 self.agent.current_client is _expected_client
-                and self.agent.binds(session_id, _expected_thread)
+                and self.sessions.binds(session_id, _expected_thread)
             )
 
         def sockets_bound() -> bool:
@@ -428,10 +435,10 @@ class ServedAttachedRuntimeRequest(
         self, server: RuntimeServer, reader: asyncio.StreamReader, client: SocketClient,
     ) -> AttachedRuntimeRequestContext:
         entry = (await CoordinationWork.run_worker(partial(
-            server.agent._comms.registry.entry, self.thread,
+            server.comms.registry.entry, self.thread,
         ))).entry
         owner = self.require_owner(entry)
-        session_id = server.agent.sessions.require_owned_session(entry)
+        session_id = server.sessions.require_owned_session(entry)
         return AttachedRuntimeRequestContext(server, reader, client, owner.name, session_id)
 
 

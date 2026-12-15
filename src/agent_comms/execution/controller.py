@@ -50,10 +50,6 @@ class ControllerSeat(ABC):
     @abstractmethod
     def current_client(self) -> SessionController: ...
 
-    @abstractmethod
-    def binds(self, session_id: AcpSessionId, name: object) -> bool:
-        """Whether the session is still bound to the named thread."""
-
     @property
     @abstractmethod
     def controller_runtime(self) -> ControllerRuntime: ...

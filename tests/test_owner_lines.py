@@ -1,6 +1,7 @@
 """Both directions of the owner socket are declared families, decoded once."""
 
 
+from asked_person_fixture import empty_owner_ready, run_permission_question
 import pytest
 
 from agent_comms.coordination.errors import Refused
@@ -35,13 +36,12 @@ from agent_comms.transport.runtime_server import ClientAnswer
 def test_every_declared_line_round_trips_through_its_family():
     owner_lines = (
         OwnerAnnouncement(),
-        OwnerReady(ready={"agentComms": {"updates": []}}, controller_token="a" * 64),
+        empty_owner_ready(),
         OwnerUpdate(update={"sessionUpdate": "agent_message_chunk"}, meta={"agentComms": {}}),
-        OwnerQuestion(id="p", question=PermissionQuestion(
-            title="Run?", body="Run it.", call_id="call",
-            options=(QuestionOption(
-                id=PermissionOptionId("allow"), label="Allow", kind=AllowOnceOption()),),
-        )),
+        OwnerQuestion(id="p", question=run_permission_question((
+            QuestionOption(
+                id=PermissionOptionId("allow"), label="Allow", kind=AllowOnceOption()),
+        ))),
         OwnerQuestion(id="f", question=FormQuestion(
             message="Name?", fields=(TextField(name="value", title="Name", default="x"),))),
         OwnerResult(result=["any", {"json": 1}]),

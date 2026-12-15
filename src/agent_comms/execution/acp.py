@@ -69,8 +69,8 @@ from agent_comms.execution.process_identity import ProcessName
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
 from agent_comms.execution.acp_questions import AcpQuestionAsker
 from agent_comms.execution.controller import (
-    Controller,
     ControllerSeat,
+    Controller,
     NoController,
     SessionController,
     SessionUpdateSink,
@@ -102,7 +102,7 @@ from agent_comms.execution.runtime import RuntimeProxy
 from agent_comms.execution.selected.actions import BoundSelectedWriteAuthority
 from agent_comms.execution.selected.write_plan import SelectedWritePlans
 from agent_comms.execution.session_effects import SessionEffects
-from agent_comms.execution.session_lifecycle import AttachedSessionLifecycle, SessionLifecycle
+from agent_comms.execution.session_lifecycle import AttachedSessionLifecycle, SessionControllerSeat, SessionLifecycle
 from agent_comms.execution.session_reads import SessionClient
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.turn_effects import TurnEffects
@@ -332,7 +332,7 @@ class SdkSessionConnection(AgentSideConnection, SessionClient):
         return CancelledAnswer()
 
 
-class CommsAgent(SessionEffects, InputEffects, TurnEffects, ControllerSeat):
+class CommsAgent(SessionEffects, InputEffects, TurnEffects, SessionControllerSeat):
     """ACP agent bound to one Comms wire.
 
     Session -> thread. Coding prompts run the configured backend; targeted
@@ -342,15 +342,8 @@ class CommsAgent(SessionEffects, InputEffects, TurnEffects, ControllerSeat):
     session_lifecycle_class = SessionLifecycle
 
     @property
-    def current_client(self) -> SessionController:
-        return self.sessions.client
-
-    @property
     def controller_runtime(self) -> RuntimeServer:
         return self._runtime
-
-    def binds(self, session_id: AcpSessionId, name: object) -> bool:
-        return self.sessions.binds(session_id, name)
 
     def __init__(
         self,
@@ -363,7 +356,7 @@ class CommsAgent(SessionEffects, InputEffects, TurnEffects, ControllerSeat):
     ):
         self._comms = comms
         self.use_unstable_protocol = use_unstable_protocol
-        self._runtime = RuntimeServer(self)
+        self._runtime = RuntimeServer(comms, self)
 
         self.annotations = AnnotationWorker(comms, self._runtime, AnnotationPolicy.configured())
         self.cursors = CursorPublication(comms, self._runtime)
@@ -377,6 +370,7 @@ class CommsAgent(SessionEffects, InputEffects, TurnEffects, ControllerSeat):
             comms, self.sessions, self._runtime, self, auto_wake,
             ConfigOptions(RetainedOwnerLaunch.configured(agent_bin, agent_args), comms.route),
         )
+        self._runtime.bind(self.sessions)
         self.turns.bind(self.sessions, self.inputs)
         # A preplanned write is valid only while its original ACP controller
         # remains attached. Never restore this binding after a process crash.
@@ -690,6 +684,10 @@ class CommsClient(CommsAgent):
 
     session_lifecycle_class = AttachedSessionLifecycle
 
+    @classmethod
+    def with_unstable_protocol(cls, comms: Comms, *, auto_wake: bool) -> CommsClient:
+        return cls(comms, auto_wake=auto_wake, use_unstable_protocol=True)
+
 
 ACP_PROCESS = ProcessName("ac-acp")
 
@@ -733,7 +731,7 @@ def main() -> int:
                             debug_log.write(f"  {task.get_name()}: {' <- '.join(innermost)}\n")
 
             asyncio.create_task(watchdog())
-        agent = CommsClient(comms, auto_wake=True, use_unstable_protocol=True)
+        agent = CommsClient.with_unstable_protocol(comms, auto_wake=True)
 
         def observe(event: StreamEvent) -> None:
             agent._debug_log(

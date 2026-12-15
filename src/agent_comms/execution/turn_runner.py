@@ -22,7 +22,7 @@ from agent_comms.execution.coordinated_runtime import SelectedExecution
 from agent_comms.execution.following_inputs import OwnerFollowingInputs
 from agent_comms.execution.pi_payloads import NativeContextData, StateData
 from agent_comms.execution.process_identity import NoProcess, ProcessState
-from agent_comms.execution.controller import Controller, ControllerSeat, SessionController
+from agent_comms.execution.controller import Controller
 from agent_comms.execution.goal_scheduler import GoalScheduler
 from agent_comms.execution.image_input import ImageInput
 from agent_comms.execution.input_drain import (
@@ -46,7 +46,7 @@ from agent_comms.execution.pi_events import CancelledUiChoice, DialogUiRequest, 
 from agent_comms.execution.queued_input import InitialInput
 from agent_comms.execution.reservation_rules import ReservationRule, ReservationViolationError
 from agent_comms.execution.runtime_observations import AgentEventConsumer, AgentInfo
-from agent_comms.execution.session_lifecycle import SessionLifecycle
+from agent_comms.execution.session_lifecycle import SessionControllerSeat, SessionLifecycle
 from agent_comms.execution.session_owner_reads import SessionTaskOwner
 from agent_comms.execution.turn_context import SegmentManifest
 from agent_comms.execution.turn_effects import TurnEffects
@@ -163,19 +163,12 @@ class CompactionObservation(MroDispatch):
         await self.publish(self.phase.compaction_ended())
 
 
-class TurnRunner(OwnedTurnRunner, ControllerSeat):
+class TurnRunner(OwnedTurnRunner, SessionControllerSeat):
     """Own session turn locks/tasks and each session's agent backend."""
-
-    @property
-    def current_client(self) -> SessionController:
-        return self.sessions.client
 
     @property
     def controller_runtime(self) -> RuntimeServer:
         return self.runtime
-
-    def binds(self, session_id: AcpSessionId, name: object) -> bool:
-        return self.sessions.binds(session_id, name)
 
     def __init__(
         self,
