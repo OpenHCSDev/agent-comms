@@ -23,7 +23,7 @@ from importlib import import_module
 from importlib.metadata import EntryPoints, entry_points
 from importlib.resources import files
 from pathlib import Path
-from typing import ClassVar, Self
+from typing import cast, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 
@@ -328,10 +328,14 @@ class InstalledHarness(Harness):
     def catalogued(cls, listing: ModelListing, settings: Mapping[type, object]) -> CliModels:
         """Each option starts on the value this harness's settings group prefers, and the
         group's preferred model is listed first."""
-        group = settings[cls.settings]
+        group = cast(CliModelSettings, settings[cls.settings])
         first = tuple(cls.catalog_model(model, model, "", ()).value
                       for model in group.preferred_models)
-        return super().catalogued(listing.preferred_by(group, first), settings)
+        return replace(
+            super().catalogued(listing.preferred_by(group, first), settings),
+            active_account=group.account,
+            account_setting_path=f"{cls.declared_name}.account",
+        )
 
     @staticmethod
     def bin(name: str) -> Path:
