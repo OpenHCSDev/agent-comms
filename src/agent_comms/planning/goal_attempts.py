@@ -11,7 +11,7 @@ from contextlib import closing, contextmanager, suppress
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, ClassVar, Self, TypeVar
+from typing import TypeVar
 
 from agent_comms import errors
 from agent_comms.execution.host_platform import HostPlatform
@@ -31,9 +31,7 @@ from agent_comms.nominal.field_codec import (
     NoAttemptId,
     TurnId,
 )
-from agent_comms.nominal.lifecycle_capability import Failed
 from agent_comms.planning.attempt_resolution import (
-    AttemptResolution,
     DecidedResolution,
     GoalCleared,
     NoResolution,
@@ -561,24 +559,31 @@ class GoalAttemptStore(
             raise refusal
         return grant
 
-    def recover_unreserved_ready(self, goal_id: GoalId, expected_generation: int) -> Generation:
-        """Rotate an unused grant after the caller rechecks executing-owner authority.
-
-        READY with no attempt proves this generation has never been reserved:
-        reserve durably changes both fields before any launch. Rotation keeps
-        the generation and invalidates older grants without replaying an attempt.
-        The new secret remains in this owner instance, outside model context.
-        """
+    def _recover_ready(
+        self, goal_id: GoalId, expected_generation: int, *,
+        conflict_error: Exception, decision: WorkDecision | None = None,
+    ) -> Generation:
+        next_gen = expected_generation + (1 if decision is not None else 0)
 
         def write(conn: sqlite3.Connection, digest: str) -> Generation:
             current = Generation.one(conn, goal_id=goal_id)
             if current != Generation(goal_id, expected_generation, ReadyGeneration(), NoAttemptId()):
-                raise ReservationConflictError(
-                    "Only an unreserved READY generation can be recovered."
-                )
-            return current.advance(conn, current, digest=digest)
+                raise conflict_error
+            if decision is not None:
+                GoalWorkDecision(goal_id, decision, expected_generation).claim(conn)
+                target = Generation(goal_id, next_gen, ReadyGeneration(), NoAttemptId())
+            else:
+                target = current
+            return current.advance(conn, target, digest=digest)
 
-        return self._ready_change(goal_id, expected_generation, write)
+        return self._ready_change(goal_id, next_gen, write)
+
+    def recover_unreserved_ready(self, goal_id: GoalId, expected_generation: int) -> Generation:
+        """Rotate an unused grant after the caller rechecks executing-owner authority."""
+        return self._recover_ready(
+            goal_id, expected_generation,
+            conflict_error=ReservationConflictError("Only an unreserved READY generation can be recovered."),
+        )
 
     def create_goal(self, goal_id: GoalId) -> Generation:
         """Register one externally created immutable goal ID, initially generation 1."""
@@ -678,32 +683,14 @@ class GoalAttemptStore(
     def authorize_ready_recovery(
         self, goal_id: GoalId, *, expected_generation: int, decision: WorkDecision
     ) -> Generation:
-        """An explicit retry or fresh order rotates lost READY authority.
-
-        Integration must present the durable goal, verify the real retry decision
-        or checked fresh order, and verify registry goal identity.
-        If a reservation raced this decision, neither its grant nor its attempt
-        is overwritten. Reusing a decision ID cannot mint another grant.
-        """
-        def write(conn: sqlite3.Connection, digest: str) -> Generation:
-            current = Generation.one(conn, goal_id=goal_id)
-            if current != Generation(goal_id, expected_generation, ReadyGeneration(), NoAttemptId()):
-                raise errors.UnresolvedAttemptError(
-                    "Goal is not ready; an attempt may already be unresolved."
-                )
-            GoalWorkDecision(goal_id, decision, expected_generation).claim(conn)
-            return current.advance(
-                conn,
-                Generation(
-                    goal_id,
-                    expected_generation + 1,
-                    ReadyGeneration(),
-                    NoAttemptId(),
-                ),
-                digest=digest,
-            )
-
-        return self._ready_change(goal_id, expected_generation + 1, write)
+        """An explicit retry or fresh order rotates lost READY authority."""
+        return self._recover_ready(
+            goal_id, expected_generation,
+            conflict_error=errors.UnresolvedAttemptError(
+                "Goal is not ready; an attempt may already be unresolved."
+            ),
+            decision=decision,
+        )
 
     def authorize_retry(
         self,

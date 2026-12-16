@@ -157,30 +157,19 @@ class ScopeBindings(ast.NodeVisitor):
     def visit_Lambda(self, node: ast.Lambda) -> None:
         """A lambda's locals do not bind names in its enclosing scope."""
 
-    def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
-        for capture_name in capture_names(node):
-            self.names.add(capture_name)
+    def _visit_capture(self, node: ast.AST) -> None:
+        self.names.update(capture_names(node))
         self.generic_visit(node)
 
-    def visit_MatchAs(self, node: ast.MatchAs) -> None:
-        for capture_name in capture_names(node):
-            self.names.add(capture_name)
-        self.generic_visit(node)
+    visit_ExceptHandler = visit_MatchAs = visit_MatchMapping = _visit_capture
 
     def visit_MatchStar(self, node: ast.MatchStar) -> None:
-        for capture_name in capture_names(node):
-            self.names.add(capture_name)
+        self.names.update(capture_names(node))
 
-    def visit_MatchMapping(self, node: ast.MatchMapping) -> None:
-        for capture_name in capture_names(node):
-            self.names.add(capture_name)
-        self.generic_visit(node)
-
-    def visit_Global(self, node: ast.Global) -> None:
+    def _visit_names(self, node: ast.Global | ast.Nonlocal) -> None:
         self.names.update(node.names)
 
-    def visit_Nonlocal(self, node: ast.Nonlocal) -> None:
-        self.names.update(node.names)
+    visit_Global = visit_Nonlocal = _visit_names
 
     @classmethod
     def of(cls, nodes: Iterable[ast.AST]) -> set[str]:

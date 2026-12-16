@@ -153,13 +153,11 @@ class TurnPhase(DeclaredFamily, affix="Phase"):
         agents.publish_phase()
 
 
-class Excursion(TurnPhase, declared_name=None):
+class StallExemptExcursion(StallExempt, TurnPhase, declared_name=None):
+    """Excursion phase exempt from stall detection."""
+
     def input_start_wait(self, owner, active):
         return active
-
-
-class StallExemptExcursion(StallExempt, Excursion, declared_name=None):
-    """Excursion phase exempt from stall detection."""
 
 
 class NoModelWait(StallExemptExcursion, declared_name=None):

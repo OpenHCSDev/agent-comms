@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator, Iterable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
+from contextlib import aclosing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, ClassVar, Self
@@ -30,6 +31,8 @@ from agent_comms.cli_bridges.runtime_updates import (
     RuntimeUpdate,
     SessionFacts,
 )
+from agent_comms.messaging.watched import ChangeSignal, ChangeSource, Watched
+from agent_comms.storage.file_observation import FileRevision
 from agent_comms.execution.import_history_source import ImportHistorySource
 from agent_comms.execution.turn_item import NativeTurnId
 from agent_comms.execution.imported_conversation import ImportedConversation
@@ -296,6 +299,44 @@ class PositionedJsonLines[Record: HistoryRecord](JsonLines[Record]):
 
     def decode_line(self, raw: bytes, position: int) -> Record:
         return self.records.validate_python({**json.loads(raw), "position": position})
+
+    async def follow_transcript(
+        self,
+        source: Path,
+        *,
+        label: str,
+        change_sources: tuple[ChangeSource, ...],
+        follows: Callable[[], bool] = lambda: True,
+        next_change: Callable[[AsyncIterator[ChangeSignal], ChangeSignal], Awaitable[None]] | None = None,
+    ) -> AsyncIterator[RuntimeUpdate]:
+        session = self.start_state()
+        async with aclosing(Watched.watch_sources(*change_sources)) as changes:
+            signal = await anext(changes)
+            while not source.exists():
+                await anext(changes)
+            with source.open("rb") as stream:
+                original = FileRevision.from_file(stream)
+                for update in self.decoded(
+                    stream, self.history_start(stream, original.size), original.size, session
+                ):
+                    yield update
+                for update in session.phase.window_ended(session):
+                    yield update
+                while follows():
+                    if next_change is None:
+                        await anext(changes)
+                    else:
+                        await next_change(changes, signal)
+                    opened = FileRevision.from_file(stream)
+                    replaced = ValueError(f"{label} transcript was replaced or truncated")
+                    current = FileRevision.capture(source).require(replaced)
+                    if (
+                        current.identity != original.identity
+                        or min(opened.size, current.size) < stream.tell()
+                    ):
+                        raise replaced
+                    for update in self.decoded(stream, stream.tell(), opened.size, session):
+                        yield update
 
 
 class JsonLinesFile[Record: HistoryRecord](JsonLines[Record], ReadAtOnce):

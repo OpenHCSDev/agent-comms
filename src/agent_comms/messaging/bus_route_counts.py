@@ -133,17 +133,11 @@ class RouteInputs:
 
 
 @dataclass(frozen=True)
-class HeldRouteRead:
-    """A route answer through one sequence interval, under its actual query inputs."""
+class HeldUnseenCounts:
+    """Unseen counts per actor and conversation through one bus revision."""
 
     inputs: RouteInputs = RouteInputs()
     through: int = 0
-
-
-@dataclass(frozen=True)
-class HeldUnseenCounts(HeldRouteRead):
-    """Unseen counts per actor and conversation through one bus revision."""
-
     counts: Mapping[str, Mapping[str, int]] = field(default_factory=dict)
 
 

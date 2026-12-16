@@ -19,7 +19,6 @@ from agent_comms.execution.turn_failure_reads import (
     GoalFailurePermit,
     ModelFailureDiagnostic,
     ReplayPreparation,
-    TerminalInputsRead,
     TerminalOutputRead,
     TerminalSessionRead,
 )
@@ -267,24 +266,14 @@ class FinalStopMissing(TerminalFailure):
         return output.failure_text or output.error_message or cls.default_text
 
 
-class QueuedInputFailure(TerminalFailure, declared_name=None):
+class QueuedInputMissing(TerminalFailure):
     """A clean native terminal still needs evidence for each queued user input."""
 
-    @classmethod
-    def detected(cls, session: TerminalSessionRead, transport_ok: bool) -> bool:
-        return transport_ok and session.output.clean and cls.pending(session.inputs)
-
-    @classmethod
-    @abstractmethod
-    def pending(cls, inputs: TerminalInputsRead) -> bool: ...
-
-
-class QueuedInputMissing(QueuedInputFailure):
     default_text = "Pi RPC run ended with a written input that never started; delivery is uncertain."
 
     @classmethod
-    def pending(cls, inputs: TerminalInputsRead) -> bool:
-        return bool(inputs.pending)
+    def detected(cls, session: TerminalSessionRead, transport_ok: bool) -> bool:
+        return transport_ok and session.output.clean and bool(session.inputs.pending)
 
 
 class QueuedInputNotSent(TurnFailure):

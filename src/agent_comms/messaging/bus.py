@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import sqlite3
 import threading
-from abc import ABC
 from collections import OrderedDict
 from collections.abc import Callable, Generator, Iterable, Iterator, Mapping
 from contextlib import ExitStack, closing, contextmanager
@@ -523,19 +522,27 @@ class BusReader(
             )
             return self._at_sequences(db, tuple(row[0] for row in rows))
 
+    def _addressed_where(
+        self, predicate: str, parameters: tuple[object, ...], through: int,
+        *, select_expr: str, group_clause: str = "",
+    ) -> list[AddressedRow]:
+        with self.observing() as db:
+            rendered = MessageInput.render(predicate)
+            return AddressedRow.matching(
+                db, (f'{{seq}} IN (SELECT {select_expr} FROM '
+                     f'"{Addressed.table.declared_name}" '
+                     f'JOIN "{MessageInput.table.declared_name}" USING(seq) '
+                     f'WHERE ({rendered}) AND seq <= ?{group_clause})'),
+                (*parameters, through),
+            )
+
     def latest_conversations(
         self, predicate: str, parameters: tuple[object, ...], through: int,
     ) -> list[AddressedRow]:
         """One prefix per addressed conversation, without materializing its history."""
-        with self.observing() as db:
-            rendered = MessageInput.render(predicate)
-            return AddressedRow.matching(
-                db, (f'{{seq}} IN (SELECT MAX(seq) FROM '
-                     f'"{Addressed.table.declared_name}" '
-                     f'JOIN "{MessageInput.table.declared_name}" USING(seq) '
-                     f'WHERE ({rendered}) AND seq <= ? GROUP BY sender, target)'),
-                (*parameters, through),
-            )
+        return self._addressed_where(
+            predicate, parameters, through, select_expr="MAX(seq)", group_clause=" GROUP BY sender, target"
+        )
 
     def latest_addressed(
         self, senders: frozenset[str], targets: frozenset[str],
@@ -741,14 +748,7 @@ class BusReader(
         self, predicate: str, parameters: tuple[object, ...], through: int,
     ) -> list[AddressedRow]:
         """An explicit bulk read mark projects positions, not message bodies."""
-        with self.observing() as db:
-            rendered = MessageInput.render(predicate)
-            return AddressedRow.matching(
-                db, (f'{{seq}} IN (SELECT seq FROM "{Addressed.table.declared_name}" '
-                     f'JOIN "{MessageInput.table.declared_name}" USING(seq) '
-                     f'WHERE ({rendered}) AND seq <= ?)'),
-                (*parameters, through),
-            )
+        return self._addressed_where(predicate, parameters, through, select_expr="seq")
 
 
 class StoredBusReader(BusReader, SQLiteReader):

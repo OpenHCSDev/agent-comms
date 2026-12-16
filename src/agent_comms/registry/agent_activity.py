@@ -218,67 +218,48 @@ class AgentActivity(
             diagnostic=ObservedActivity.acquire(current, owner).readiness.source_diagnostic(),
         ))
 
+    def _update_owner_diagnostic(
+        self, thread: str, owner: OwnerIdentity,
+        transition: Callable[[DrainDiagnostic], DrainDiagnostic | None],
+    ) -> bool:
+        snapshot = self.registry.snapshot()
+        if snapshot.owner_identity(thread) != owner:
+            return False
+        participant = snapshot.threads[owner.incarnation.name]
+
+        def apply(event: Activity) -> Activity | None:
+            current = self._observed(participant, owner, event, TurnRecord.read_all((participant.turn_record,)))
+            next_diag = transition(current.readiness.source_diagnostic())
+            return None if next_diag is None else replace(current.source_event(), diagnostic=next_diag, timestamp=time.time())
+
+        return self.activity.update(participant.name, apply)
+
     def set_drain_diagnostic(
         self, thread: str, owner: OwnerIdentity, diagnostic: DrainDiagnostic,
         *, source_error: BaseException | None = None,
     ) -> bool:
         """Persist one transition, fenced to the observer's exact owner incarnation."""
-        snapshot = self.registry.snapshot()
-        if snapshot.owner_identity(thread) != owner:
+        if self.registry.snapshot().owner_identity(thread) != owner:
             return False
         if diagnostic.owner != owner:
             raise RelationViolationError("Drain diagnostic belongs to another owner.")
         if source_error is not None:
-
-
             path = record_drain_failure(
-                self.registry.store.path.parent,
-                thread=thread, diagnostic=diagnostic, source_error=source_error,
+                self.registry.store.path.parent, thread=thread, diagnostic=diagnostic, source_error=source_error,
             )
             diagnostic = replace(diagnostic, reason=f"{source_error} · Diagnostic: {path}")
-        participant = snapshot.threads[owner.incarnation.name]
+        return self._update_owner_diagnostic(thread, owner, lambda c: None if c == diagnostic else diagnostic)
 
-        def record(event: Activity) -> Activity | None:
-            current = self._observed(participant, owner, event,
-                                     TurnRecord.read_all((participant.turn_record,)))
-            if current.readiness.source_diagnostic() == diagnostic:
-                return None
-            return replace(current.source_event(), diagnostic=diagnostic, timestamp=time.time())
-
-        return self.activity.update(participant.name, record)
-
-    async def recover_drain(
-        self, thread: str, owner: OwnerIdentity, expected: DrainObservation,
-    ) -> bool:
-        """Clear only the original failure observed before a successful drain.
-
-        Another observer can record a different error while this drain awaits
-        work. A later occurrence of the same error also has its own original
-        observation time; neither may be cleared by this earlier operation.
-        """
+    async def recover_drain(self, thread: str, owner: OwnerIdentity, expected: DrainObservation) -> bool:
+        """Clear only the original failure observed before a successful drain."""
         if not expected.recorded_by(owner):
             return False
         return await CoordinationWork.run_worker(partial(self._recover_drain, thread, owner, expected))
 
-    def _recover_drain(
-        self, thread: str, owner: OwnerIdentity, expected: DrainObservation,
-    ) -> bool:
-        snapshot = self.registry.snapshot()
-        if snapshot.owner_identity(thread) != owner:
-            return False
-        participant = snapshot.threads[owner.incarnation.name]
-
-        def recover(event: Activity) -> Activity | None:
-            current = self._observed(participant, owner, event,
-                                     TurnRecord.read_all((participant.turn_record,)))
-            diagnostic = current.readiness.source_diagnostic()
-            if not diagnostic.same_occurrence(expected):
-                return None
-            return replace(
-                current.source_event(), diagnostic=NoDrainDiagnostic(), timestamp=time.time()
-            )
-
-        return self.activity.update(participant.name, recover)
+    def _recover_drain(self, thread: str, owner: OwnerIdentity, expected: DrainObservation) -> bool:
+        return self._update_owner_diagnostic(
+            thread, owner, lambda c: NoDrainDiagnostic() if c.same_occurrence(expected) else None
+        )
 
     def recover_completed_turn(self, lease: TurnLeaseFence, backend: type[AgentBackend]) -> bool:
         """A successful later backend turn disproves only an older drain failure."""

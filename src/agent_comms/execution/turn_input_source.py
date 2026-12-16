@@ -409,12 +409,10 @@ class OwnerOriginalInput(DirectOriginalTurnInput):
         return self.original_display.prompt_or(self.prompt)
 
 
-class RoutedInput(TurnInputSource):
+class RoutedOriginalInput(OriginalTurnInput):
     def allows_goal_input(self, goal: GoalDeclaration) -> bool:
         return not self.keys or self.goal_permission.allows_routed(goal)
 
-
-class RoutedOriginalInput(OriginalTurnInput, RoutedInput):
     def consume_wait(self, comms: Comms, canonical: str, wait: GoalWait) -> bool:
         wait.recover_for_routed_input(comms.goals, canonical)
         return True

@@ -568,56 +568,26 @@ class AntigravityAcpProcess:
         await self.ensure_started()
         await self._send_json({"jsonrpc": "2.0", "method": method, "params": params})
 
-    async def new_session(
-        self,
-        cwd: Path | str,
-        *,
-        additional_dirs: Sequence[Path | str] = (),
-        system_prompt_append: str = "",
+    async def _open_session(
+        self, method: str, cwd: Path | str, additional_dirs: Sequence[Path | str], **extra: object
     ) -> AcpSessionDescriptor:
-        extras: dict[str, object] = {}
+        params: dict[str, object] = {**extra, "cwd": str(Path(cwd).resolve()), "mcpServers": []}
         if additional_dirs:
-            extras = {
-                **extras,
-                "additionalDirectories": [str(Path(d).resolve()) for d in additional_dirs],
-            }
-        if system_prompt_append:
-            extras = {
-                **extras,
-                "_meta": {"antigravity": {"systemPrompt": {"append": system_prompt_append}}},
-            }
-        params: dict[str, object] = {
-            "cwd": str(Path(cwd).resolve()),
-            "mcpServers": [],
-            **extras,
-        }
-        result = await self.call("session/new", params)
-        descriptor = AcpSessionDescriptor.from_rpc(result)
+            params["additionalDirectories"] = [str(Path(d).resolve()) for d in additional_dirs]
+        descriptor = AcpSessionDescriptor.from_rpc(await self.call(method, params))
         self._active_sessions.add(descriptor.session_id)
         return descriptor
 
-    async def resume_session(
-        self,
-        session_id: AcpSessionId,
-        cwd: Path | str,
-        *,
-        additional_dirs: Sequence[Path | str] = (),
+    async def new_session(
+        self, cwd: Path | str, *, additional_dirs: Sequence[Path | str] = (), system_prompt_append: str = "",
     ) -> AcpSessionDescriptor:
-        extras: dict[str, object] = (
-            {"additionalDirectories": [str(Path(d).resolve()) for d in additional_dirs]}
-            if additional_dirs
-            else {}
-        )
-        params: dict[str, object] = {
-            "sessionId": str(session_id),
-            "cwd": str(Path(cwd).resolve()),
-            "mcpServers": [],
-            **extras,
-        }
-        result = await self.call("session/resume", params)
-        descriptor = AcpSessionDescriptor.from_rpc(result)
-        self._active_sessions.add(descriptor.session_id)
-        return descriptor
+        meta = {"_meta": {"antigravity": {"systemPrompt": {"append": system_prompt_append}}}} if system_prompt_append else {}
+        return await self._open_session("session/new", cwd, additional_dirs, **meta)
+
+    async def resume_session(
+        self, session_id: AcpSessionId, cwd: Path | str, *, additional_dirs: Sequence[Path | str] = (),
+    ) -> AcpSessionDescriptor:
+        return await self._open_session("session/resume", cwd, additional_dirs, sessionId=str(session_id))
 
     async def set_config_option(
         self,

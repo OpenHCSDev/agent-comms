@@ -3211,8 +3211,9 @@ class InstalledMergedDeliveredProblemOrder(
 
 
 @dataclass(frozen=True, kw_only=True)
-class ReviewedEvidence(CompletedRunEvidence, declared_name=None):
+class ReviewedProblemOrder(CompletedRunEvidence, DeliveredProblemOrder):
     """Source-backed review evidence makes no installation claim."""
+
     line: ClassVar[str] = "Reviewed, not installed"
 
     def reviewed(self, works: str, artifact: str) -> Self:
@@ -3220,9 +3221,6 @@ class ReviewedEvidence(CompletedRunEvidence, declared_name=None):
             raise TodoError("The order already records different review evidence.")
         return self
 
-
-@dataclass(frozen=True, kw_only=True)
-class ReviewedProblemOrder(ReviewedEvidence, DeliveredProblemOrder):
     def merged(self, sha: str) -> MergedProblemOrder:
         return self.copy_as(ReviewedMergedDeliveredProblemOrder, sha=sha)
 
@@ -4304,21 +4302,18 @@ class OrderQuote:
 
 
 @dataclass(frozen=True)
-class QuotedVerdict(OrderQuote, OrderVerdict, declared_name=None):
+class AcceptedVerdict(OrderQuote, ToolCallVerdict):
+    """The tool call carries out the order clause it quotes."""
+    line = "Accepted"
+    branch_rule: ClassVar[str] = (
+        "Added branches need --no-owner explaining the missing owner with an absolute file:line.")
+
     def story_text(self) -> str:
         return f'{super().story_text()}; quoted: "{self.quote}"'
 
     def judged(self, current: Todo) -> Todo:
         self.require_quote(current.order.instructions(current))
         return current
-
-
-@dataclass(frozen=True)
-class AcceptedVerdict(QuotedVerdict, ToolCallVerdict):
-    """The tool call carries out the order clause it quotes."""
-    line = "Accepted"
-    branch_rule: ClassVar[str] = (
-        "Added branches need --no-owner explaining the missing owner with an absolute file:line.")
 
     @classmethod
     def require_branches(cls, added: int, no_owner: str | None) -> None:
@@ -5590,6 +5585,10 @@ class ClaimOrder(TodoCommand):
     generation: GoalId
     claim: OrderClaim
 
+    def _bound_claim(self, problem: str, sender: str, target_name: str) -> Self:
+        message = replace(self.claim.message, sender=sender, target=target_name)
+        return replace(self, claim=replace(self.claim, message=message))
+
     def record(self, goals: ProblemGoals, problem: str) -> Todo:
         """Retain the publication's actual address before saving its content identity."""
         with NativeCapture(goals.bus) as boundary:
@@ -5597,12 +5596,11 @@ class ClaimOrder(TodoCommand):
             target = self.claim.reviewer.target(current)
             target.require_publication(
                 self.claim.message, boundary.registry, goals.bus.require_channel)
-            message = replace(
-                self.claim.message,
-                sender=boundary.registry.canonical_name(self.claim.message.sender),
-                target=target.selected_name(boundary.registry),
+            prepared = self._bound_claim(
+                problem,
+                boundary.registry.canonical_name(self.claim.message.sender),
+                target.selected_name(boundary.registry),
             )
-            prepared = replace(self, claim=replace(self.claim, message=message))
             with boundary.registry_cut.current():
                 return super(ClaimOrder, prepared).record(goals, problem)
 
@@ -5634,22 +5632,14 @@ class ResumeClaimOrder(ClaimOrder):
     publication. A sender or teammate whose address changed since the claim was retained
     refuses too: following a renamed or reused thread name would change who it is from or to."""
 
-    def record(self, goals: ProblemGoals, problem: str) -> Todo:
-        with NativeCapture(goals.bus) as boundary:
-            current = goals.todos.get(problem)
-            target = self.claim.reviewer.target(current)
-            target.require_publication(
-                self.claim.message, boundary.registry, goals.bus.require_channel)
-            retained = (self.claim.message.sender, self.claim.message.target)
-            current_addresses = (boundary.registry.canonical_name(self.claim.message.sender),
-                                 target.selected_name(boundary.registry))
-            if current_addresses != retained:
-                raise TodoError(
-                    f"{problem}'s retained claim was addressed {retained[0]} -> {retained[1]}, "
-                    f"now {current_addresses[0]} -> {current_addresses[1]}; it is not resent "
-                    "under another identity.")
-            with boundary.registry_cut.current():
-                return super(ClaimOrder, self).record(goals, problem)
+    def _bound_claim(self, problem: str, sender: str, target_name: str) -> Self:
+        retained = (self.claim.message.sender, self.claim.message.target)
+        if (sender, target_name) != retained:
+            raise TodoError(
+                f"{problem}'s retained claim was addressed {retained[0]} -> {retained[1]}, "
+                f"now {sender} -> {target_name}; it is not resent "
+                "under another identity.")
+        return self
 
     def changed(self, current: Todo) -> Todo:
         current.state.require_open(current)

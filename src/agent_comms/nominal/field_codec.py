@@ -1648,18 +1648,6 @@ class _TextEditorDecoder[T](ValueDecoder[T]):
         return value
 
 
-class _StructuralComparison:
-    """Delegate comparison to the underlying structural decoder rather than wire text."""
-
-    __slots__ = ()
-
-    def compared(self, value: object) -> object:
-        return self.structural.represented_comparison(self, value)
-
-    def compile_comparison(self, compiled: set[object]) -> None:
-        self.structural.compile_represented_comparison(compiled)
-
-
 @dataclass(frozen=True, slots=True)
 class _BaseRepresentedDecoder[T](ValueDecoder[T]):
     """A declared representation capability; null without one decodes structurally."""
@@ -1716,10 +1704,16 @@ class _BaseRepresentedDecoder[T](ValueDecoder[T]):
         return self.representation.decode_field(data, self.structural)
 
 
-class _RepresentedDecoder[T](_StructuralComparison, _BaseRepresentedDecoder[T]):
+class _RepresentedDecoder[T](_BaseRepresentedDecoder[T]):
     """A declared representation whose structure owns comparison semantics."""
 
     __slots__ = ()
+
+    def compared(self, value: object) -> object:
+        return self.structural.represented_comparison(self, value)
+
+    def compile_comparison(self, compiled: set[object]) -> None:
+        self.structural.compile_represented_comparison(compiled)
 
 
 class _TextRepresentedDecoder[T](_RepresentedDecoder[T], _TextEditorDecoder[T]):

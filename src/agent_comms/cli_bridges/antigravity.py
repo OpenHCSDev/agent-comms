@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
-from contextlib import aclosing
 from pathlib import Path
 
 from agent_comms.cli_bridges.antigravity_subagents import AntigravityActivityObserver
@@ -18,9 +17,7 @@ from agent_comms.cli_bridges.history import AntigravityHistory
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate
 from agent_comms.cli_bridges.shared import LineMonitorBridge, Options, run_bridge
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
-from agent_comms.storage.file_observation import FileRevision
 
 
 class AntigravityBridge(
@@ -59,31 +56,11 @@ class AntigravityBridge(
             await observer.close()
 
     async def transcript(self) -> AsyncIterator[RuntimeUpdate]:
-        session = self.start_state()
         source = RunningAntigravity(self.address.thread).source
-        async with aclosing(Bus.watch_sources(FileSource(source))) as changes:
-            await anext(changes)
-            while not source.exists():
-                await anext(changes)
-            with source.open("rb") as stream:
-                original = FileRevision.from_file(stream)
-                for update in self.decoded(
-                    stream, self.history_start(stream, original.size), original.size, session
-                ):
-                    yield update
-                for update in session.phase.window_ended(session):
-                    yield update
-                async for _ in changes:
-                    opened = FileRevision.from_file(stream)
-                    replaced = ValueError("Antigravity transcript was replaced or truncated")
-                    current = FileRevision.capture(source).require(replaced)
-                    if (
-                        current.identity != original.identity
-                        or min(opened.size, current.size) < stream.tell()
-                    ):
-                        raise replaced
-                    for update in self.decoded(stream, stream.tell(), opened.size, session):
-                        yield update
+        async for update in self.follow_transcript(
+            source, label="Antigravity", change_sources=(FileSource(source),)
+        ):
+            yield update
 
 
 def main() -> None:

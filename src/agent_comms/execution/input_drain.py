@@ -1374,22 +1374,24 @@ class InputDrain(
             ),
         ))
 
+    def _capture_direct_waking(
+        self, thread: Thread
+    ) -> tuple[Thread, tuple[Message, ...], RegistrySnapshot] | None:
+        if self.comms.owners.maintenance.read().turn_pending:
+            return None
+        snapshot = self.comms.registry.snapshot()
+        owner = snapshot.require(thread.name)
+        for _ in snapshot.status(owner.name).stopped_items(owner):
+            return None
+        waking = self._collect_direct_waking(owner, snapshot)
+        return (owner, waking, snapshot) if waking else None
+
     async def _steer_direct_inbox(self, session_id: AcpSessionId, thread: Thread) -> None:
         turn = (await self.effects.turns.active_backend_turn(session_id)).turn
         for _ in turn.started_turns():
-            def capture_pending() -> tuple[tuple[Thread, tuple[Message, ...]], ...]:
-                if self.comms.owners.maintenance.read().turn_pending:
-                    return ()
-                snapshot = self.comms.registry.snapshot()
-                owner = snapshot.require(thread.name)
-                for _ in snapshot.status(owner.name).stopped_items(owner):
-                    return ()
-                waking = self._collect_direct_waking(owner, snapshot)
-                if not waking:
-                    return ()
-                return ((owner, waking),)
-
-            for owner, waking in await Coordination.run_worker(capture_pending):
+            captured = await Coordination.run_worker(partial(self._capture_direct_waking, thread))
+            if captured is not None:
+                owner, waking, _ = captured
                 placed = await DirectDeliveredInput.deliver_direct(self, session_id, owner, waking)
                 if placed < len(waking):
                     state = self.state(session_id)
@@ -1410,22 +1412,11 @@ class InputDrain(
             WakeScheduleCheck.schedule_for(session_id, self)
             return
 
-        def capture() -> tuple[ScheduledTurn, ...]:
-            if self.comms.owners.maintenance.read().turn_pending:
-                return ()
-            snapshot = self.comms.registry.snapshot()
-            owner = snapshot.require(thread.name)
-            for _ in snapshot.status(owner.name).stopped_items(owner):
-                return ()
-            waking = self._collect_direct_waking(owner, snapshot)
-            return tuple(
-                ScheduledTurn.incoming(message, aliases=snapshot.aliases)
-                for message in waking
-            )
-
-        turns = await Coordination.run_worker(capture)
-        if not turns:
+        captured = await Coordination.run_worker(partial(self._capture_direct_waking, thread))
+        if captured is None:
             return
+        _, waking, snapshot = captured
+        turns = tuple(ScheduledTurn.incoming(message, aliases=snapshot.aliases) for message in waking)
         state.pending_turns.extend(turns)
         WakeScheduleCheck.schedule_for(session_id, self)
 
