@@ -3851,6 +3851,12 @@ class WithoutRowid(TypedTable, declared_name=None):
         )) + ")"
 
 
+class ImmutableGuardedWithoutRowid(
+    GuardedInserts, ImmutableRows, WithoutRowid, declared_name=None,
+):
+    """An immutable WITHOUT ROWID table with guarded inserts."""
+
+
 @dataclass(frozen=True)
 class SingletonRow(TypedTable, declared_name=None):
     """The table has one fixed primary key, preceding its owned value fields."""

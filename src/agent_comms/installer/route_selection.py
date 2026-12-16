@@ -19,7 +19,14 @@ from agent_comms.storage.locked_store import BusStoreFile
 
 
 @dataclass(frozen=True)
-class RouteSelection:
+class SourceRequirement:
+    """Contract for a context or route selection that validates its source."""
+
+    def require_source(self, source):
+        raise NotImplementedError
+
+
+class RouteSelection(SourceRequirement):
     route: CommsRoute
     root: Path
     bus_identity: RecordedBusIdentity

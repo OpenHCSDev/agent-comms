@@ -24,6 +24,7 @@ from typing import Annotated, ClassVar, Self, cast, get_args, get_origin
 
 from metaclass_registry.declared_family import DeclaredFamily
 
+from agent_comms.planning.delivery_evidence import CheckBaseOwner
 from agent_comms.coordination.session import NativeCapture
 from agent_comms.errors import MissingSourceLine, TodoError
 from agent_comms.execution.child_outcome import OrderCheckFailedError
@@ -87,7 +88,7 @@ from agent_comms.planning.delivery_evidence import (
     WorkingEvidence,
 )
 from agent_comms.planning.goal_work import GoalAssignment, GoalAssignments
-from agent_comms.planning.order_checks import CheckedCommit, OrderCheck
+from agent_comms.planning.order_checks import CheckedCommit, OrderCheck, ProjectBoundOrder
 from agent_comms.planning.order_phase import OrderPhase, UnplannedPhase
 from agent_comms.planning.order_runs import ApplicationOrderRun, NonInstalledRunCompletion, OrderRun
 from agent_comms.planning.order_story import ProblemStory, StoryEvent, StoryLine, StorySource
@@ -354,7 +355,7 @@ class CommittedCheckSource(RevalidatedCheckSource):
 
 
 @dataclass(frozen=True, kw_only=True)
-class OrderDelivery(CheckCorrectionSource, OrderCompletion, StoryEvent, declared_name=None):
+class OrderDelivery(CheckBaseOwner, CheckCorrectionSource, OrderCompletion, StoryEvent, declared_name=None):
     at: EventTime = field(default_factory=UnrecordedEventTime)
 
     def preparation_problems(self, todo: Todo) -> dict[str, str]:
@@ -1904,6 +1905,7 @@ class UnclosedByMerge:
 
 @dataclass(frozen=True, kw_only=True)
 class ProblemOrder(
+    CheckBaseOwner,
     LifecycleCapability,
     DeclaredFamily,
     StorySource,
@@ -2355,7 +2357,7 @@ class RequirementChangeScope(FixScope):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CheckedProblemOrder(CheckCorrectionSource, ProblemOrder, declared_name=None):
+class CheckedProblemOrder(ProjectBoundOrder, CheckCorrectionSource, ProblemOrder, declared_name=None):
     """A checked order keeps its actual body, check and source location."""
 
     def require_linkable(self) -> None:

@@ -16,6 +16,7 @@ from typing import Annotated, ClassVar, Literal
 
 from pydantic import JsonValue
 
+from agent_comms.storage.typed_table import ImmutableGuardedWithoutRowid
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.backend_query import ContextCommitProof
@@ -37,13 +38,10 @@ from agent_comms.storage.private_path import PrivateFileRole
 from agent_comms.storage.typed_table import (
     Column,
     DurableTables,
-    GuardedInserts,
-    ImmutableRows,
     Index,
     IntegerStorage,
     SelfSchemaReconciledFile,
     TypedTable,
-    WithoutRowid,
 )
 
 
@@ -121,9 +119,7 @@ class NativeContextRecord(NativeInputCommit, PositiveNativeIntegerBounds):
 
 
 @dataclass(frozen=True, slots=True)
-class NativeContextJournal(
-    GuardedInserts, ImmutableRows, NativeContextRecord, WithoutRowid, DurableTables
-):
+class NativeContextJournal(NativeContextRecord, ImmutableGuardedWithoutRowid, DurableTables):
     """One proof declaration owns wire facts and the indexed durable journal."""
 
     insert_condition = """NEW.request_generation < COALESCE((SELECT MAX(request_generation)

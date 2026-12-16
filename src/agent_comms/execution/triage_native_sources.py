@@ -8,28 +8,19 @@ ordered like ``ExecutionAssignmentLink``. It contains no handling state.
 from dataclasses import dataclass
 from typing import Annotated
 
+from agent_comms.storage.typed_table import ImmutableGuardedWithoutRowid
 from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
 from agent_comms.nominal.field_codec import AssignmentId, InputId
 from agent_comms.storage.typed_table import (
     Column,
-    GuardedInserts,
-    ImmutableRows,
     TableReference,
-    WithoutRowid,
 )
 
 
 @dataclass(frozen=True)
-class TriageNativeSource(
-    BumpsNotificationEvidenceRevision,
-    GuardedInserts,
-    ImmutableRows,
-    NativeRuntimeTable,
-    WithoutRowid,
-    declared_name="native_runtime_triage_members",
-):
+class TriageNativeSource(BumpsNotificationEvidenceRevision, NativeRuntimeTable, ImmutableGuardedWithoutRowid, declared_name="native_runtime_triage_members"):
     insert_condition = """(NOT EXISTS (SELECT 1 FROM native_runtime_input n
         WHERE n.input_id=NEW.input_id AND n.stage='triage'))
         OR NEW.ordinal != (SELECT count(*) FROM native_runtime_triage_members

@@ -26,7 +26,7 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.message_send_reads import PresenceMessageSender
 from agent_comms.nominal.field_codec import FieldCodec, TextRepresentation
 from agent_comms.nominal.lifecycle_capability import LifecycleCapability
-from agent_comms.planning.goals import OrphansHolds
+from agent_comms.planning.goals import OrphansHolds, HoldConsentOwner
 from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.presence_reads import PresenceEntry, PresenceSnapshot, PresenceThread
 from agent_comms.registry.recipient_activity import (
@@ -84,6 +84,7 @@ class Visible(PublishingPresence):
 
 @dataclass(frozen=True)
 class ThreadStatus(
+    HoldConsentOwner,
     LifecycleCapability,
     DeclaredFamily,
     ProcessFence['ThreadStatus'],

@@ -17,7 +17,7 @@ from agent_comms.coordination.contracts import (
     validate_execution_id,
 )
 from agent_comms.coordination.errors import IdentityConflict
-from agent_comms.coordination.schema import CoordinatorRow
+from agent_comms.coordination.schema import LifecycleCoordinatorRow, ImmutableCoordinatorRow
 from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
 from agent_comms.coordination.tables.executions import ExecutionRecord
 from agent_comms.coordination.tables.participants import Participants
@@ -40,14 +40,8 @@ from agent_comms.storage.typed_table import (
     ForeignKey,
     FrozenColumn,
     Generated,
-    GuardedInserts,
-    ImmutableRows,
-    IncrementingColumn,
     Index,
     LifecycleChanges,
-    LifecycleTransitions,
-    MonotoneColumns,
-    NoDelete,
     NonDecreasing,
     RequiredColumn,
     TableSource,
@@ -60,19 +54,7 @@ from agent_comms.waking.wake_policy import (
 
 
 @dataclass(frozen=True, slots=True)
-class WakeAssignment(
-    BumpsNotificationEvidenceRevision,
-    WriteOnceColumns,
-    FirstValueState,
-    RequiredColumn,
-    LifecycleTransitions,
-    LifecycleChanges,
-    IncrementingColumn,
-    MonotoneColumns,
-    NoDelete,
-    CoordinatorRow,
-    declared_name="wake_claims",
-):
+class WakeAssignment(BumpsNotificationEvidenceRevision, WriteOnceColumns, FirstValueState, RequiredColumn, LifecycleChanges, LifecycleCoordinatorRow, declared_name="wake_claims"):
     write_once_columns = ('triage_verdict', 'execution_id', 'exact_target')
     initial_value_column = 'execution_id'
     initial_value_state = EngagedAssignment
@@ -291,10 +273,7 @@ class WakeAssignment(
         )
 
 @dataclass(frozen=True, slots=True)
-class ExecutionAssignmentLink(
-    BumpsNotificationEvidenceRevision,
-    GuardedInserts, ImmutableRows, CoordinatorRow, declared_name="execution_claims"
-):
+class ExecutionAssignmentLink(BumpsNotificationEvidenceRevision, ImmutableCoordinatorRow, declared_name="execution_claims"):
 
     insert_condition = """(NOT EXISTS (SELECT 1 FROM executions e
         WHERE e.execution_id = NEW.execution_id AND e.status IN ({unstarted_execution_names}))

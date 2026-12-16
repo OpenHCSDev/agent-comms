@@ -13,6 +13,7 @@ from typing import Annotated, ClassVar, Self
 from metaclass_registry.declared_family import DeclaredFamily, DeclaredFirstMembers
 from pydantic import JsonValue
 
+from agent_comms.installer.route_selection import SourceRequirement
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.execution.annotation_disclosure import (
     DisclosurePolicy,
@@ -638,6 +639,7 @@ class PreviouslyRecordedSegment(SegmentRecording):
 
 @dataclass(frozen=True, kw_only=True)
 class ContextSegment(
+    SourceRequirement,
     WithheldAnnotations, DeclaredFirstMembers, DeclaredFamily, affix="Segment",
     discovery_package="agent_comms.context_segments",
 ):
@@ -1212,7 +1214,7 @@ class ContextRequestIdentity:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ContextManifest(ContextRequestIdentity):
+class ContextManifest(SourceRequirement, ContextRequestIdentity):
     segments: tuple[SegmentManifest, ...]
 
     @property
@@ -1342,7 +1344,7 @@ class RecordedContextManifest(RecordedContextIdentity):
 
 
 @dataclass(frozen=True)
-class TurnContext(DeclaredReply, GoalContextSource[ContextOwner, GoalWorkSource, "TurnContext"]):
+class TurnContext(SourceRequirement, DeclaredReply, GoalContextSource[ContextOwner, GoalWorkSource, "TurnContext"]):
     thread: ThreadIncarnation
     turn: ContextTurn
     segments: tuple[ContextSegment, ...]

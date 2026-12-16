@@ -376,6 +376,26 @@ class CoreRead[Result: ToolResult = ToolResult](
     """A read any caller may ask of Core, answering its declared result and changing nothing."""
 
 
+class NativeReadTool(ReadTool, NativeToolRequest, declared_name=None):
+    """A native tool request serving a read-only query."""
+
+
+class WorkReadTool(WorkArea, NativeReadTool, declared_name=None):
+    """A native read tool in the work area."""
+
+
+class HostReadTool(HostArea, NativeReadTool, declared_name=None):
+    """A native read tool in the host area."""
+
+
+class MessagesReadTool(MessagesArea, NativeReadTool, declared_name=None):
+    """A native read tool in the messages area."""
+
+
+class ShortListedReadTool(ShortListed, NativeReadTool, declared_name=None):
+    """A short-listed native read tool."""
+
+
 class ThreadReadTool[
     Result: ToolResult = ToolResult,
     Context: TeamBusContext = BusContext,

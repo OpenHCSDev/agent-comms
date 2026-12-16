@@ -9,8 +9,17 @@ from agent_comms.coordination import tables
 from agent_comms.coordination.errors import SchemaVersionError
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import MessageId
-from agent_comms.storage.typed_table import DurableTables, SharedFileTables, TypedTable
+from agent_comms.storage.typed_table import (
+    DurableTables,
+    GuardedInserts,
+    ImmutableRows,
+    IncrementingColumn,
+    LifecycleTransitions,
+    MonotoneColumns,
+    NoDelete,
+    SharedFileTables,
+    TypedTable,
+)
 
 COORDINATION_SNAPSHOT_VERSION: Final = 3
 
@@ -48,6 +57,28 @@ class CoordinatorRow(CoordinatorTable, TypedTable, declared_name=None):
     def _sql(cls, expression: str) -> str:
         """Render state vocabulary wherever the row renders a SQL expression."""
         return super()._sql(expression).format(**CoordinatorVocabulary.schema_context())
+
+
+class NoDeleteCoordinatorRow(NoDelete, CoordinatorRow, declared_name=None):
+    """A coordinator table whose rows are never deleted."""
+
+
+class MonotoneCoordinatorRow(
+    IncrementingColumn, MonotoneColumns, NoDeleteCoordinatorRow, declared_name=None,
+):
+    """A no-delete coordinator table with incrementing and monotone columns."""
+
+
+class LifecycleCoordinatorRow(
+    LifecycleTransitions, MonotoneCoordinatorRow, declared_name=None,
+):
+    """A monotone coordinator table governed by declared lifecycle transitions."""
+
+
+class ImmutableCoordinatorRow(
+    GuardedInserts, ImmutableRows, CoordinatorRow, declared_name=None,
+):
+    """A coordinator table with guarded inserts and immutable rows."""
 
 
 class SequencedMessageReference:

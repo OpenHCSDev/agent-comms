@@ -76,7 +76,14 @@ class NamedSourceTurn(RecordMember, SourceTurn):
             return source.answering(transcript.opening_for(self.id), route, boundary.registry)
 
 
-class FreshNativeId(NominalText):
+class EntryRoutingSource:
+    """Contract for a native entry or ID that resolves its routing in a route map."""
+
+    def routing_in(self, routes):
+        raise NotImplementedError
+
+
+class FreshNativeId(EntryRoutingSource, NominalText):
     """An opaque harness key Core may mint, with the harness's free text spelling."""
 
     @classmethod

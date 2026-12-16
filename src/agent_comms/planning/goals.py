@@ -52,7 +52,14 @@ from agent_comms.transport.tool_result import DeclaredReply
 from agent_comms.ui_model.goal import GoalDisplay, GoalExecutionDisplay
 
 
-class OrphansHolds:
+class HoldConsentOwner:
+    """Contract for a goal or thread status that enforces hold-release consent."""
+
+    def require_hold_consent(self, require_consent: bool) -> None:
+        raise NotImplementedError
+
+
+class OrphansHolds(HoldConsentOwner):
     """A holder that can never answer: the work it held is orphaned, and any teammate may
     release or withdraw it, as the REHOME line tells them to."""
 
@@ -419,6 +426,7 @@ class GoalPeerChange:
 
 
 class GoalDeclaration(
+    HoldConsentOwner,
     _GoalDisplay, SubclassUnion,
     RegistrationInheritance["GoalDeclaration"], GoalObservation,
 ):

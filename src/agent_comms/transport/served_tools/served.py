@@ -8,6 +8,7 @@ from pathlib import Path
 
 from pydantic import JsonValue
 
+from agent_comms.transport.tool_request import HostReadTool, ShortListedReadTool, MessagesReadTool, WorkReadTool
 from agent_comms.cli_bridges.history import OfflineHistory
 from agent_comms.cli_verbs.archive import ArchiveCliCommand
 from agent_comms.cli_verbs.cli_command import PreparedTargetAction, TargetActionCommand
@@ -95,19 +96,14 @@ from agent_comms.transport.tool_request import (
     NativeToolRequest,
     ObservedToolRequest,
     PublishingToolRequest,
-    ReadTool,
     ScreensArea,
-    ShortListed,
     ThreadContextAction,
     ThreadReadTool,
     ThreadsArea,
     ThreadToolRequest,
-    WorkArea,
 )
 from agent_comms.transport.tool_result import ToolResult
-from agent_comms.transport.tools import background  # registers the background run family
 from agent_comms.transport.tools import channels
-from agent_comms.transport.tools import inbox  # registers comms_inbox and comms_ack
 from agent_comms.transport.tools.commands import (
     AuthoredTaskRequest,
     AvailableTool,
@@ -237,7 +233,7 @@ def _tag_names(value: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(tag for part in value.split(",") if (tag := part.strip())))
 
 
-class ServedCommsDiscoverTool(HostArea, ReadTool, NativeToolRequest, CommsDiscoverTool):
+class ServedCommsDiscoverTool(HostReadTool, CommsDiscoverTool):
     """Serving CommsDiscoverTool."""
 
     @classmethod
@@ -651,7 +647,7 @@ class ServedCommsSetProjectTool(ThreadsArea, ThreadToolRequest, CommsSetProjectT
         )
 
 
-class ServedCommsThreadsTool(ThreadsArea, ShortListed, ReadTool, NativeToolRequest, CommsThreadsTool):
+class ServedCommsThreadsTool(ThreadsArea, ShortListedReadTool, CommsThreadsTool):
     """Serving CommsThreadsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ThreadListing:
@@ -659,9 +655,7 @@ class ServedCommsThreadsTool(ThreadsArea, ShortListed, ReadTool, NativeToolReque
         return caller.listing(comms, threads.threads)
 
 
-class ServedCommsMessageOutcomesTool(
-    MessagesArea, ReadTool, NativeToolRequest, CommsMessageOutcomesTool
-):
+class ServedCommsMessageOutcomesTool(MessagesReadTool, CommsMessageOutcomesTool):
     """Serving CommsMessageOutcomesTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> MessageOutcomes:
@@ -687,7 +681,7 @@ class ServedCommsResourcesTool(HostArea, ThreadReadTool, CommsResourcesTool):
         return HostResources.read(comms.root, comms.registry.require(caller.subject(self.thread)))
 
 
-class ServedCommsHostLogTool(HostArea, ReadTool, NativeToolRequest, CommsHostLogTool):
+class ServedCommsHostLogTool(HostReadTool, CommsHostLogTool):
     """Serving CommsHostLogTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> HostLogRead:
@@ -696,7 +690,7 @@ class ServedCommsHostLogTool(HostArea, ReadTool, NativeToolRequest, CommsHostLog
         return HostLogRead(self.source.read(comms.root, self.lines))
 
 
-class ServedCommsWorkBranchesTool(WorkArea, ReadTool, NativeToolRequest, CommsWorkBranchesTool):
+class ServedCommsWorkBranchesTool(WorkReadTool, CommsWorkBranchesTool):
     """Serving CommsWorkBranchesTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> WorkBranchList:
@@ -788,7 +782,7 @@ class ServedCommsSetOwnThreadTitleTool(ThreadsArea, ThreadToolRequest, CommsSetO
         return comms.threads.set_own_title(self.title, caller=caller)
 
 
-class ServedCommsSendRefusalsTool(MessagesArea, ReadTool, NativeToolRequest, CommsSendRefusalsTool):
+class ServedCommsSendRefusalsTool(MessagesReadTool, CommsSendRefusalsTool):
     """Serving CommsSendRefusalsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> SendRefusalsRead:
@@ -890,9 +884,7 @@ class ServedCommsSubtaskTool(GoalsArea, CommsAuthoredTaskTool, CommsSubtaskTool)
         return self.text
 
 
-class ServedCommsHistoryTool(
-    MessagesArea, ShortListed, ReadTool, NativeToolRequest, CommsHistoryTool
-):
+class ServedCommsHistoryTool(MessagesArea, ShortListedReadTool, CommsHistoryTool):
     """Serving CommsHistoryTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> HistoryPageResult:
@@ -906,7 +898,7 @@ class ServedCommsHistoryTool(
         ).apply(comms)
 
 
-class ServedCommsRestartQueueTool(HostArea, ReadTool, NativeToolRequest, CommsRestartQueueTool):
+class ServedCommsRestartQueueTool(HostReadTool, CommsRestartQueueTool):
     """Serving CommsRestartQueueTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> RestartAttempts:

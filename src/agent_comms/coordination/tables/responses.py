@@ -13,7 +13,7 @@ from agent_comms.coordination.contracts import (
 )
 from agent_comms.coordination.obligation_states import ResponseState
 from agent_comms.coordination.reason_codes import ReasonCode
-from agent_comms.coordination.schema import CoordinatorRow
+from agent_comms.coordination.schema import LifecycleCoordinatorRow
 from agent_comms.coordination.tables.executions import (
     RetryPartition,
     WireOrigin,
@@ -27,30 +27,14 @@ from agent_comms.storage.typed_table import (
     GuardedColumns,
     GuardedInserts,
     GuardedUpdateMembership,
-    IncrementingColumn,
     LifecycleChanges,
-    LifecycleTransitions,
-    MonotoneColumns,
-    NoDelete,
     NonDecreasing,
     TextStorage,
 )
 
 
 @dataclass(frozen=True, slots=True)
-class ResponseObligation(
-    LifecycleTransitions,
-    LifecycleChanges,
-    IncrementingColumn,
-    MonotoneColumns,
-    RetryPartition,
-    GuardedUpdateMembership,
-    GuardedColumns,
-    GuardedInserts,
-    NoDelete,
-    CoordinatorRow,
-    declared_name="obligations",
-):
+class ResponseObligation(LifecycleChanges, RetryPartition, GuardedUpdateMembership, GuardedColumns, GuardedInserts, LifecycleCoordinatorRow, declared_name="obligations"):
     """One original reply-route obligation within an execution."""
 
     column_orders = (NonDecreasing(("updated_at_ms",)),)

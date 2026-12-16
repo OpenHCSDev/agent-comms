@@ -78,14 +78,21 @@ class WorkingEvidence(EvidenceRequirements):
         return problems
 
 
-class FreshMainCheck:
+class CheckBaseOwner:
+    """Contract for an order or delivery check that resolves its git check base."""
+
+    def check_base(self, repo):
+        raise NotImplementedError
+
+
+class FreshMainCheck(CheckBaseOwner):
     """Undelivered work is checked against fetched main, independent of the local branch."""
 
     def check_base(self, repo: Path) -> str:
         return f"{Repo.remote}/{WorkBranches.main}"
 
 
-class BranchPointCheck:
+class BranchPointCheck(CheckBaseOwner):
     """Delivered work is checked against the main commit it was built on, never main since:
     once the fix merges, current main passes, which proves nothing about the check."""
 

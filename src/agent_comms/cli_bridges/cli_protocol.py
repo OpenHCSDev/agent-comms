@@ -314,3 +314,7 @@ class FailedCoreError(CoreError, declared_name="failed"):
 
 
 type Declared[Family: TaggedWire] = Annotated[Family, DeclaredMembers()]
+
+
+class StructuredTurnWire(CompactionAwareWire, TurnEndingWire, SessionUpdateWire):
+    """A wire record carrying compaction, turn-ending, and session-update signals."""

@@ -30,6 +30,7 @@ from typing import Annotated, ClassVar, Self
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import BaseModel, ConfigDict, Field, InstanceOf, PrivateAttr
 
+from agent_comms.planning.order_checks import ProjectBoundOrder
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.coordination.errors import DeferredRead
@@ -330,7 +331,7 @@ class CheckRequest(CheckCommand):
 
 
 @dataclass(frozen=True)
-class OrderFile:
+class OrderFile(ProjectBoundOrder):
     """CLI context and prose around the same order the native tools accept."""
 
     order: PendingProblemOrder

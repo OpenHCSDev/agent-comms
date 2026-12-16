@@ -11,6 +11,7 @@ from abc import abstractmethod
 from dataclasses import dataclass, replace
 from typing import Annotated, Self
 
+from agent_comms.planning.order_checks import ProjectBoundOrder
 from agent_comms.errors import RelationViolationError
 from agent_comms.nominal import field_codec
 from agent_comms.nominal.field_codec import GoalId, TaggedRecordMember, TaggedUnion, WireTransient
@@ -114,6 +115,7 @@ class FreshChildOrderRecipient(OrderRecipientReadiness):
 
 @dataclass(frozen=True, kw_only=True)
 class ProblemOrderGoalAction(
+    ProjectBoundOrder,
     ProblemOrder,
     GoalAction[Goal],
     RuntimeInvocable,
