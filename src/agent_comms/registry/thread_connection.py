@@ -11,7 +11,7 @@ from abc import abstractmethod
 from dataclasses import dataclass, field
 
 from agent_comms.execution.agent_backend import AgentBackend
-from agent_comms.execution.process_identity import ProcessState
+from agent_comms.execution.process_platform import ProcessState
 from agent_comms.nominal.field_codec import RecordMember, SubclassUnion
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.cli_identity import CliIdentity

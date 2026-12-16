@@ -35,6 +35,7 @@ from aiohttp import web
 from metaclass_registry.declared_family import UnknownFamilyMember
 from yarl import URL
 
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.transport.connector_verbs import (
     LOOPBACK,
     PORT,
@@ -49,7 +50,6 @@ from agent_comms.execution.child_process import (
     Platform,
     SpawnedProcess,
 )
-from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.task_attachments.task_sources import OwnerRequestAttachment
 from agent_comms.transport.bus_context import BusContext

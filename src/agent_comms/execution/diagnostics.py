@@ -15,8 +15,8 @@ from typing import TYPE_CHECKING
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms.execution.process_identity import ProcessPlatform
 from agent_comms.execution.native_failures import NativeRequestFailure
+from agent_comms.execution.process_platform import ProcessPlatform
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.nominal.field_codec import (
     ArtifactExclude,

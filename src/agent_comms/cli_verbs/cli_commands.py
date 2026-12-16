@@ -10,8 +10,8 @@ from typing import Annotated
 
 from agent_comms.cli_verbs.cli_result import CliResult, TargetEditRecord
 from agent_comms.cli_verbs.cli_verb import CliCommand
-from agent_comms.execution.process_identity import ProcessState
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingLevelField
+from agent_comms.execution.process_platform import ProcessState
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import (
     Argument,

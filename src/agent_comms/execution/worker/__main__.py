@@ -15,9 +15,10 @@ from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.context_state import LlamaSlotHost
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.git_child import GitChildren, OwnedGitOpening
-from agent_comms.execution.process_identity import STOP_SIGNALS, ProcessName
+from agent_comms.execution.process_identity import STOP_SIGNALS
 from agent_comms.execution.launch_root import LaunchRoot, started
 from agent_comms.execution.native_arguments import TurnHost
+from agent_comms.execution.process_platform import ProcessName
 from agent_comms.execution.root_runtime import RootRuntimeStore
 from agent_comms.execution.worker import (
     hand_the_gil_back_quickly,

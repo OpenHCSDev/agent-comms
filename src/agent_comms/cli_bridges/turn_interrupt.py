@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 
 from agent_comms.cli_bridges.runtime_updates import ThreadOutput, TurnStarted
 from agent_comms.execution.cli_turn import InterruptibleCliTurn
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.runtime_info import AgentRuntimeInfo
 from agent_comms.execution.runtime_info_projection import RuntimeInfoProjection
 from agent_comms.execution.turn_item import NativeTurnId

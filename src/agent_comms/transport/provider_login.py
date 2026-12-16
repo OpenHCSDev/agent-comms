@@ -10,8 +10,8 @@ from dataclasses import dataclass
 
 from aiohttp import WSMsgType, web
 
+from agent_comms.execution.antigravity_acp_process import AntigravityAcpPool
 from agent_comms.execution.config_options import ConfigOptions
-from agent_comms.execution.antigravity_acp import AntigravityAcpPool
 from agent_comms.execution.login import LoginInvocation
 from agent_comms.execution.native_arguments import ModelProvider
 from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, LoginAction, SignInAction

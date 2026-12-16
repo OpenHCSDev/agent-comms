@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, ClassVar, Self
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution.agent_event import AgentEvent
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.provider_records import ProviderDiagnosticError
 from agent_comms.messaging.routing import (
     InstallResume,

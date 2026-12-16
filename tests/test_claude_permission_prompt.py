@@ -13,7 +13,7 @@ import pytest
 from agent_comms.cli_bridges.hook_questions import AskedUserQuestions, PromptedCall
 from agent_comms.cli_bridges.hook_requests import PermissionPromptRequest, ResidentHookOutput
 from agent_comms.comms import Comms
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.questions import (
     CancelledAnswer,
     FilledAnswer,

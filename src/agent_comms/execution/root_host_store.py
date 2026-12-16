@@ -12,8 +12,8 @@ from agent_comms.execution.child_process import (
     OutlivesLauncherLifetime,
     SpawnedProcess,
 )
-from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.root_runtime import (
     HostRetirement,
     NoRootHost,

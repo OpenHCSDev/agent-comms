@@ -13,8 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, TextIO
 
-from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.storage.store_files import SourceTier
 from agent_comms_hooks.process_claim import ClaimHeldError, ProcessSingleton
 

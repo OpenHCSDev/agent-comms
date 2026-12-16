@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from agent_comms.transport.attachment_scope import LiveCursorScope
 from agent_comms.execution.acp_extension import LiveQueueScope
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.nominal.field_codec import AcpSessionId, RootId
 from agent_comms.registry.thread_identity import ClaimedIdentity
 from agent_comms.execution.owner_protocol import OwnerReady

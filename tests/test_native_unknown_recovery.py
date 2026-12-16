@@ -26,7 +26,7 @@ from agent_comms.coordination.tables.attempts import ReplayFact
 from agent_comms.coordination.tables.executions import CurrentExecutions, WireOrigin
 from agent_comms.execution.child_process import SpawnedProcess
 from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.cursor_publication import CursorDelivery
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.thread_launch import ThreadLaunch

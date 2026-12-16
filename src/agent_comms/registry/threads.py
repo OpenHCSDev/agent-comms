@@ -15,8 +15,9 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend, RuntimeLocation
-from agent_comms.execution.process_identity import NoProcess, ProcessIdentity, ProcessState
+from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend
+from agent_comms.execution.process_platform import ProcessIdentity, ProcessState
 from agent_comms.execution.thread_launch import ThreadLaunch, ThreadLaunchSource
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.pi_vocabulary import (

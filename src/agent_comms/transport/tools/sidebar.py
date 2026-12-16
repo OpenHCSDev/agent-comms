@@ -25,7 +25,7 @@ from agent_comms.execution.context_store import (
     ContextManifestPage,
     ContextManifestReference,
 )
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.questions import Answer
 from agent_comms.execution.input_origin import HumanInputOrigin
 from agent_comms.execution.session_revision import SessionObservation

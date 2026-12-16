@@ -10,16 +10,16 @@ from pathlib import Path
 from typing import Self
 
 from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend, RuntimeLocation
+from agent_comms.execution.process_platform import (
+    ProcessIdentity,
+    ProcessState,
+)
 from agent_comms.registry.thread_archiver import ThreadArchiver
 from agent_comms.cli_bridges.history import History
 from agent_comms.cli_verbs.cli_commands import ThreadDeleted
 from agent_comms.coordination.errors import CoordinationError
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_identity import (
-    NO_PROCESS,
-    ProcessIdentity,
-    ProcessState,
-)
+from agent_comms.execution.process_identity import NO_PROCESS
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend
 from agent_comms.execution.imported_messages import ImportLimits
 from agent_comms.execution.launch_runtime import LaunchRuntime

@@ -8,7 +8,7 @@ import pytest
 
 from agent_comms.comms import wire
 from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import BusInputKey
 from agent_comms.execution.turn_failure import BackendFailed, FailedTurnResolution
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, InputId, TurnId

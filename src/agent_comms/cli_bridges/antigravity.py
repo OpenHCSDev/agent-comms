@@ -17,7 +17,7 @@ from agent_comms.cli_bridges.goal_semantics import AntigravityGoalHarness
 from agent_comms.cli_bridges.history import AntigravityHistory
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate
 from agent_comms.cli_bridges.shared import LineMonitorBridge, Options, run_bridge
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
 from agent_comms.storage.file_observation import FileRevision

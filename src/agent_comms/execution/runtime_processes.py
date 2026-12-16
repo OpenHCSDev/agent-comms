@@ -9,8 +9,12 @@ from pathlib import Path
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.execution.process_identity import IdentityMismatchError, ProcessPlatform, ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.process_platform import (
+    IdentityMismatchError,
+    ProcessIdentity,
+    ProcessPlatform,
+)
 
 
 class RuntimeReference(DeclaredFamily, affix="Reference"):

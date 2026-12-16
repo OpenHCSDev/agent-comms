@@ -8,7 +8,7 @@ import sqlite3
 import pytest
 
 from agent_comms.comms import wire
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.nominal.field_codec import RoomTicket
 from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout

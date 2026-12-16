@@ -33,7 +33,7 @@ from agent_comms.comms import Comms, client_wire
 from agent_comms.context_segments.watcher import WatcherRole
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.pi_counts import PiCount, ReportedCount, UnreportedCount
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.repo import Repo
 from agent_comms.registry.agent_settings import AgentSettings

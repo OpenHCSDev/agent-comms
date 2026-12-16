@@ -23,7 +23,8 @@ from agent_comms.execution.input_attempt import (
     UnresolvedInputReference,
 )
 from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey, BusInputKey
 from agent_comms.execution.reported_turn import ReportedTurn
 from agent_comms.messaging.owner_scoped_read import (

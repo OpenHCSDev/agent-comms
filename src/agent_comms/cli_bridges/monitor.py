@@ -39,8 +39,8 @@ from agent_comms.cli_bridges.session_watch import (
     WatchRecord,
 )
 from agent_comms.coordination.errors import CoordinationError
-from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.runtime_wire import CrossesRuntimes
 from agent_comms.nominal.field_codec import FieldCodec, PathText
 from agent_comms_hooks.board import SessionWire

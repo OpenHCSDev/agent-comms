@@ -11,9 +11,9 @@ from typing import ClassVar, Self
 
 from aiohttp import ClientError, ClientResponseError
 
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.coordination.errors import CommandFailure
-from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.questions import (
     ChoiceRequest,
     PermissionOptionId,

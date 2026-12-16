@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 
-from agent_comms.execution.process_identity import ProcessState
 from agent_comms.execution.native_child import (
     BorrowedNative,
     EmptyNative,
@@ -11,6 +10,7 @@ from agent_comms.execution.native_child import (
     RetainedNative,
 )
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
+from agent_comms.execution.process_platform import ProcessState
 from agent_comms.execution.session_retention import NativeSessionRetention
 from agent_comms.execution.session_revision import SessionRevision, SessionRevisionUnavailable
 

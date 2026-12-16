@@ -10,8 +10,9 @@ from typing import TYPE_CHECKING
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution import launch_runtime
+from agent_comms.execution.process_platform import ProcessIdentity, ProcessPlatform, ProcessState
 from agent_comms.execution.thread_launch import ThreadLaunch
-from agent_comms.execution.process_identity import NoProcess, ProcessPlatform, ProcessIdentity, ProcessState
+from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.native_arguments import (
     ConfiguredBinary,
     InheritedArguments,

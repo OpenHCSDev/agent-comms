@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Protocol
 
-from agent_comms.execution.process_identity import ProcessIdentity, ProcessState
+from agent_comms.execution.process_platform import ProcessIdentity, ProcessState
 from agent_comms.registry.thread_identity import OwnerIdentity, ThreadIncarnation, ThreadRole
 
 

@@ -34,9 +34,9 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.execution.acp_extension import CoordinationChangedUpdate, GoalChangedUpdate
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.config_options import ConfigOptions
-from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.controller import NO_CONTROLLER, ControllerSeat, SessionController
 from agent_comms.execution.input_key import InputKey, InputKeyText
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.owner_protocol import IncompatibleOwner, IncompatibleOwnerError
 from agent_comms.execution.runtime import RuntimeProxy

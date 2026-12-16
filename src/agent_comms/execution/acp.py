@@ -65,7 +65,7 @@ from agent_comms.execution.acp_request_consumer import AcpRequestConsumer
 from agent_comms.execution.agent_backend import CompactionOutcome
 from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.execution.coordinated_runtime import SelectedExecution
-from agent_comms.execution.process_identity import ProcessName
+from agent_comms.execution.process_platform import ProcessName
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
 from agent_comms.execution.acp_questions import AcpQuestionAsker
 from agent_comms.execution.controller import (

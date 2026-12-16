@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from agent_comms.cli_bridges.runtime_updates import ThreadOutput
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.pi_events import ToolExecutionStart
 from agent_comms.execution.provider_records import (
     CodelessProviderDiagnosticError,

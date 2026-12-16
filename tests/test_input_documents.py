@@ -20,7 +20,7 @@ from agent_comms.execution.input_attempt import (
     UnresolvedInput,
 )
 from agent_comms.execution.input_disposition import InputDispositions, InputDocument
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import (
     AcpInputKey,
     BusInputKey,

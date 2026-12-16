@@ -35,6 +35,7 @@ from typing import (
 from pydantic import Field, InstanceOf, PlainSerializer, PlainValidator, model_validator
 
 from agent_comms.cli_bridges.transcript_identity import TranscriptIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.cli_bridges.cli_arguments import CliArguments
 from agent_comms.cli_bridges.cli_protocol import CoreError, DeliveryAwareWire, TaggedWire
@@ -94,7 +95,6 @@ from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery, HarnessObservedPart
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
 from agent_comms.execution.child_process import OutlivesLauncherLifetime, Platform, SpawnedProcess
-from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime, RunningSource
 from agent_comms.execution.turn_item import NoSourceTurn, SourceTurn
 from agent_comms.execution.harness_session import HarnessSession

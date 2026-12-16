@@ -13,15 +13,17 @@ from typing import ClassVar
 from agent_comms.planning.orders import Todo
 from agent_comms.planning.phase_evidence import (
     EvidenceFound,
-    EvidenceRead,
     EvidenceUnread,
-    MainTree,
-    PhaseEvidence,
-    PlanReadingContract,
 )
 from agent_comms.planning.phase_evidence_ast import (
     Census,
     UnreadableEvidenceError,
+)
+from agent_comms.planning.phase_evidence_declarations import (
+    EvidenceRead,
+    MainTree,
+    PhaseEvidence,
+    PlanReadingContract,
 )
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.commit_graph import CheckoutHistory

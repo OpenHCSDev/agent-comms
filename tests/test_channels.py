@@ -9,7 +9,8 @@ from agent_comms.cli_verbs.cli_command import TargetCommand
 from agent_comms.comms import wire
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.config_options import ConfigOptions
-from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.pi_vocabulary import HighThinkingLevel
 from agent_comms.execution.session_file import RegistrySessionLocation

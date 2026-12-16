@@ -21,7 +21,7 @@ from agent_comms.execution.pi_payloads import (
     ReportedFlag,
     ReportedParts,
 )
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.pi_events import ToolExecutionEnd, ToolExecutionStart
 from agent_comms.execution.provider_records import (
     ReportedText,

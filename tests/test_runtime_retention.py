@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from agent_comms.execution.child_process import SpawnedProcess
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.runtime_processes import (
     ImportingRuntimeProcess,

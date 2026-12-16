@@ -10,9 +10,10 @@ from pathlib import Path
 from typing import Concatenate
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
+from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.input_ingress import InputRegistration
 from agent_comms.execution.native_input_owner import RegistryOwner
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.selected.owner_source import RegistryOwnerSource
 from agent_comms.execution.turn_lease import TurnCompletion, TurnLeaseFence
 from agent_comms.messaging.channel_targets import DeclaredTag

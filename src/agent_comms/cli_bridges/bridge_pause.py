@@ -21,7 +21,7 @@ from agent_comms.cli_bridges.session_watch import (
 )
 from agent_comms.execution.child_process import Platform
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.refusals import UpgradeRefused
 from agent_comms.nominal.compact_text import ReportLines
 from agent_comms.nominal.field_codec import FieldCodec

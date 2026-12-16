@@ -46,7 +46,7 @@ from agent_comms.execution.native_arguments import (
     NativeArguments,
 )
 from agent_comms.execution.private_nk_entrypoint import PrivateNkLaunch, RootLaunch
-from agent_comms.execution.process_identity import ProcessFence, ProcessIdentity, ProcessPlatform
+from agent_comms.execution.process_platform import ProcessFence, ProcessIdentity, ProcessPlatform
 from agent_comms.execution.restart_refusals import (
     OwnerBusyRefusal,
     OwnerGenerationChangedRefusal,

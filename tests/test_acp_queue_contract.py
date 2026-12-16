@@ -30,7 +30,7 @@ from agent_comms.execution.acp_extension import (
 )
 from agent_comms.execution.channel_input_batch import SingleInputBatch
 from agent_comms.execution.input_attempt import ReservedInput, StartedInput
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey, BusInputKey
 from agent_comms.execution.queued_input import AcceptedTurn, QueuedInput, QueuedInputContext
 from agent_comms.execution.runtime import present_session

@@ -25,7 +25,7 @@ from agent_comms.execution.acp_extension import (
     decode_updates,
 )
 from agent_comms.execution.input_disposition import InputDispositions, InputDocument
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import BusInputKey
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_arguments import GivenBinary

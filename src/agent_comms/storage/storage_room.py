@@ -19,7 +19,7 @@ from typing import Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.execution.process_identity import ProcessIdentity, ResidentMemory
+from agent_comms.execution.process_platform import ProcessIdentity, ResidentMemory
 from agent_comms.messaging.watched import ChangeSignal, FileSource
 from agent_comms.nominal.field_codec import RoomTicket
 from agent_comms.registry.activity import ActivityState

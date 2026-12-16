@@ -32,7 +32,7 @@ from agent_comms.execution.native_arguments import (
     ConfiguredProvider,
     OpenAICodexProvider,
 )
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.runtime_info import AgentRuntimeInfo
 from agent_comms.installer.harness_install import (
     AntigravityHarness,

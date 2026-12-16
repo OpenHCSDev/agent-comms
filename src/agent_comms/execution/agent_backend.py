@@ -31,6 +31,7 @@ from metaclass_registry.discovery import import_module_preserving_root_logging
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.pi_counts import PiCount
+from agent_comms.execution.process_platform import ProcessState
 from agent_comms_hooks import ToolRefusedError
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.backend_query import (
@@ -39,7 +40,7 @@ from agent_comms.execution.backend_query import (
     ContextCommitProof,
     TurnInputContent,
 )
-from agent_comms.execution.process_identity import NoProcess, ProcessState
+from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.history_view import OwnHistory
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import CompactionCap, ModelProvider

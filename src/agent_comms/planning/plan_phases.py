@@ -9,6 +9,10 @@ from agent_comms.nominal.field_codec import Id128, MessageId, NominalSpelling, N
 from agent_comms.planning.orders import HeadReviewRecord, Todo
 from agent_comms.planning.phase_artifacts import RecordedArtifact
 from agent_comms.planning.phase_evidence_ast import QualifiedName
+from agent_comms.planning.phase_evidence_declarations import (
+    BusStorageAbsent,
+    PhaseEvidence,
+)
 from agent_comms.planning.plan_phase_base import (  # noqa: F401 — re-exported
     Id128NominalPlan,
     ModuleOwnershipPlan,
@@ -25,7 +29,6 @@ from agent_comms.planning.plan_phase_base import (  # noqa: F401 — re-exported
 from agent_comms.planning.phase_evidence import (
     AllEvidence,
     AuditPatternPresent,
-    BusStorageAbsent,
     ClassDeclared,
     ClassFlagsAbsent,
     ClassRostersAbsent,
@@ -41,7 +44,6 @@ from agent_comms.planning.phase_evidence import (
     PathsAbsent,
     PatternAbsent,
     PatternPresent,
-    PhaseEvidence,
     RestatedMembersAbsent,
 )
 from agent_comms.registry.registry_privacy import RegistryPrivacy
