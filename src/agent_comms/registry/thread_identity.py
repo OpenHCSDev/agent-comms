@@ -34,8 +34,9 @@ from agent_comms.nominal.field_codec import (
     WireName,
     WireValue,
 )
-from agent_comms.registry.cli_options import JsonFlagRecord
+from agent_comms.nominal.registration_inheritance import RegistrationInheritance
 from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.registry.cli_options import JsonFlagRecord
 
 if TYPE_CHECKING:
     from agent_comms.messaging.messages import Message
@@ -615,6 +616,7 @@ class ThreadRole(
     ActivityDisplayOutputs,
     ProjectionSource,
     SenderReplyRole[ResponsePolicy],
+    RegistrationInheritance["type[ThreadRole]"],
     affix='ThreadRole',
 ):
     """Whether a thread executes turns is the member's type; its wire name is its spelling."""
@@ -622,9 +624,9 @@ class ThreadRole(
     origin_label: ClassVar[str]
 
     @classmethod
-    def choose(cls, current: type[ThreadRole], previous: type[ThreadRole]) -> type[ThreadRole]:
+    def apply(cls, incoming: type[ThreadRole], previous: type[ThreadRole]) -> type[ThreadRole]:
         """The declared role owns operational re-registration, like other field policies."""
-        return current.registered_over(previous)
+        return incoming.registered_over(previous)
 
     @classmethod
     def registered_over(cls, previous: type[ThreadRole]) -> type[ThreadRole]:
