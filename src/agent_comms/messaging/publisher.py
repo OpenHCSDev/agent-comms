@@ -12,7 +12,12 @@ from functools import partial
 from itertools import groupby
 from pathlib import Path
 
-from agent_comms.execution.input_publication_source import InputPublicationSource
+import agent_comms.execution.input_attempt as input_attempt
+import agent_comms.execution.input_disposition as input_disposition
+import agent_comms.registry.registry_store as registry_store
+from agent_comms.execution.context_provenance import Provenance
+from agent_comms.execution.input_publication_read import InputPublicationRead
+from agent_comms.execution.input_root_authority import InputRootAuthority
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.response_acknowledgement import canonical_publication_key
 from agent_comms.coordination.tables.publications import PublicationIntents
@@ -49,8 +54,20 @@ from agent_comms.storage.file_observation import FileRevision
 from agent_comms.waking.mute_ledger import MuteLedger
 
 
-class PublicationSnapshot(InputPublicationSource, BusSnapshot):
+class PublicationSnapshot(
+    InputPublicationRead[Provenance, input_attempt.StoredInput], BusSnapshot,
+):
     """The original held bus cut with input-publication acquisition."""
+
+    def input_publication(
+        self, subject: Provenance,
+    ) -> tuple[InputRootAuthority, input_attempt.StoredInput]:
+        privacy = registry_store.RegistryStore.at(self.path.parent).privacy()
+        provenance = subject.require_human_input()
+        row = input_disposition.InputDispositions(self.path.parent).lookup(
+            provenance.key,
+        ).require_original_provenance(provenance)
+        return privacy, row
 
 
 @dataclass(eq=False, repr=False)
@@ -180,8 +197,8 @@ class ClaimWrites(Publisher):
         return self._claim_result(lambda: self.bus.append(build).require_claim_transition())
 
 
-class InitialWrites(Publisher):
-    """Publish an initial message and its frozen delivery decisions together."""
+class OwnerPublisher(ClaimWrites):
+    """An owner's bus: initial sends and resource claims."""
 
     def publish_ordinary(self, message: Message, *, origin: InitialOrigin,
                          destination: NamedTarget,
@@ -275,10 +292,6 @@ class ResponseWrites(Publisher):
             return conversation.record(seq, stored, intent)
 
         return self.bus.append(build)
-
-
-class OwnerPublisher(InitialWrites, ClaimWrites):
-    """An owner's bus: initial sends and resource claims."""
 
 
 class ParticipantPublisher(ResponseWrites, ClaimWrites):

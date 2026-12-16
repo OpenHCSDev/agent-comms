@@ -407,8 +407,23 @@ class TimedRecord(TimestampedWire):
     uuid: TranscriptRecordId
 
 
+class LedgerTallied:
+    """Claude wire items that may record activity in a session ledger; default is a no-op."""
+
+    __slots__ = ()
+
+    def tally(self, ledger: SessionLedger) -> None:
+        """What this item adds to the session's ledger; most items add nothing."""
+
+
 class AssistantBlock(
-    TaggedWire, RecordUpdateWire, SpokenTextWire, SubagentProgressWire, affix="", declared_name=None,
+    TaggedWire,
+    RecordUpdateWire,
+    SpokenTextWire,
+    SubagentProgressWire,
+    LedgerTallied,
+    affix="",
+    declared_name=None,
 ):
 
     @classmethod

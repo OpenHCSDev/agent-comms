@@ -103,7 +103,7 @@ from agent_comms.execution.selected.actions import BoundSelectedWriteAuthority
 from agent_comms.execution.selected.write_plan import SelectedWritePlans
 from agent_comms.execution.session_effects import SessionEffects
 from agent_comms.execution.session_lifecycle import AttachedSessionLifecycle, SessionControllerSeat, SessionLifecycle
-from agent_comms.execution.session_reads import SessionClient
+from agent_comms.transport.acp_update_sink import AcpUpdateSink
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.turn_effects import TurnEffects
 from agent_comms.execution.turn_runner import RELAY_PREFIX, TurnRunner
@@ -311,7 +311,7 @@ class DrainPass(AcceptsDeliveries):
         return PendingDrain(snapshot.owner_identity(self.thread_name))
 
 
-class SdkSessionConnection(AgentSideConnection, SessionClient):
+class SdkSessionConnection(AgentSideConnection, SessionController, AcpUpdateSink):
     """The SDK connection and controller publish one Core acceptance answer."""
 
     async def publish_update(self, *, session_id: AcpSessionId, update: BaseModel) -> bool:

@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+from agent_comms.context_segments.awareness import AwarenessSegment
+from agent_comms.context_segments.partner_activity import PartnerActivitySegment
+from agent_comms.context_segments.relationships import RelationshipsSegment
+from agent_comms.context_segments.watcher import WatcherRole
 from agent_comms.execution.agent_backend import TurnInputAcknowledger
+from agent_comms.execution.context_owner import ContextOwner
 from agent_comms.execution.context_store import ContextStore
 from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.execution.context_assembly import ContextAssembly
 from agent_comms.execution.input_attempt import InputAttempt
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.input_ingress import InputIngressContext
 from agent_comms.execution.input_lookup import InputLookup
-from agent_comms.execution.input_text_context import InputTextContext
+from agent_comms.execution.turn_context import NextContextTurn, TurnContext
 from agent_comms.messaging.history_views import HistoryViews
 from agent_comms.messaging.message_notification import CapturedNotificationEvidence
 
@@ -36,7 +40,9 @@ from agent_comms.messaging.sending import Messaging
 from agent_comms.messaging.watched import FileSource
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.collaboration_ledger import CollaborationLedger
+from agent_comms.registry.peer_relation import PeerRelation
 from agent_comms.registry.relationships import ThreadRelationships
+from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
 from agent_comms.registry.thread_configuration import ThreadConfiguration
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_management import ThreadManagement
@@ -53,12 +59,37 @@ class Comms(
     BusContext,
     CliBus,
     TeamComms,
-    ContextAssembly,
     InputIngressContext[Thread],
-    InputTextContext[InputAttempt],
     TurnInputAcknowledger,
 ):
     input_dispositions: ClassVar[Callable[[Path], InputLookup[InputAttempt]]] = InputDispositions
+
+    def context_for(self, owner: ContextOwner) -> TurnContext:
+        """Preview the next Core context, without recording or authorizing a native request."""
+        registry = self.registry.snapshot()
+        current = registry.require(owner.name)
+        relations = self.relationships.context_relations_at(registry, current)
+        context = TurnContext.for_owner(
+            current, NextContextTurn(), "",
+            tuple(registry.visible_threads(DEFAULT_ROSTER)), relations, self.goals,
+        ).with_goal(current, self.goals)
+        return self.context_with_awareness(context, current, relations)
+
+    def context_with_awareness(
+        self, context: TurnContext, owner: ContextOwner, relations: tuple[PeerRelation, ...],
+    ) -> TurnContext:
+        """Append relationships, addressed messages and partner goal changes."""
+        segments = list(AwarenessSegment.for_owner(self.bus.bus, owner, relations))
+        segments.extend(WatcherRole.for_owner(
+            owner, self.relationships.shadows(watcher=owner.name),
+        ).segments())
+        if (rel := RelationshipsSegment.capture(owner, relations)) is not None:
+            segments.append(rel)
+        if (act := PartnerActivitySegment.capture(owner, relations, self.goals)) is not None:
+            segments.append(act)
+        for segment in segments:
+            context = context.append(segment)
+        return context
 
     def acknowledge_direct_turn_inputs(
         self,

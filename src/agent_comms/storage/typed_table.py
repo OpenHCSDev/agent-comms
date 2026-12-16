@@ -2130,10 +2130,6 @@ class GuardedImmutableRows(GuardedInserts, ImmutableRows):
     """Append-only rows whose inserts pass a declared guard and can never change or delete."""
 
 
-class AppendOnlyTables(ImmutableRows, TableSchema):
-    """Declared history tables reject UPDATE and DELETE, even from raw SQL."""
-
-
 class SharedFileTables(TableSchema):
     """Tables that share a file with others: only their own tables and indexes compare."""
 

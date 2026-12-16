@@ -87,6 +87,7 @@ from agent_comms.transcript.external_transcript_rows import (
     NoItems,
     ReplyWindow,
     TranscriptItemRow,
+    TranscriptPageBounds,
 )
 from agent_comms.transcript.transcript_drafts import NoDraft, TranscriptDraft
 from agent_comms.transcript.transcript_events import (
@@ -417,7 +418,9 @@ class TranscriptSource(
     source adds the separately acquired wire/publication capability below.
     """
 
-    start = 0
+    @property
+    def start(self) -> int:
+        return 0
 
     def committed_output_cut(self, location) -> RecordsCut:
         """Only a native record source can corroborate SDK commit coordinates."""
@@ -966,7 +969,7 @@ class DraftFold(TranscriptDraft):
 
 
 @dataclass(frozen=True, slots=True)
-class StoreRead(TranscriptSource):
+class StoreRead(TranscriptPageBounds, TranscriptSource):
     """One SQL snapshot supplies both empty and populated external reads."""
     transcript: ExternalTranscript
     connection: Connection

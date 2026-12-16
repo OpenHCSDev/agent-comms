@@ -14,6 +14,7 @@ from agent_comms.execution.pi_wire import (
     PiOmitted,
     PiPayload,
     PiReported,
+    RenderedPiValue,
     UnknownPayload,
 )
 from agent_comms.nominal.field_codec import PresentMember, ToolCallId, WireName
@@ -57,7 +58,7 @@ class CodedProviderDiagnosticError(ProviderDiagnosticError):
 
 
 @dataclass(frozen=True)
-class ReportedText(PiReported[str], NativeResponseErrorRead):
+class ReportedText(PiReported[str], RenderedPiValue, NativeResponseErrorRead):
     value: str
 
     @property

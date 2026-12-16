@@ -27,6 +27,7 @@ from agent_comms.cli_bridges.claude_session_state import (
     SubagentNotice,
     SubagentProgress,
     ClaudeTextContent,
+    LedgerTallied,
     TimedRecord,
     TimedWords,
 )
@@ -119,6 +120,7 @@ class ClaudeRecord(
     SpokenTextWire,
     StructuredTurnWire,
     HistoryRecord,
+    LedgerTallied,
     affix="",
 ):
     cwd: str = ''
@@ -148,9 +150,6 @@ class ClaudeRecord(
     def answer(self) -> tuple[TimedWords, ...]:
         """What the model answered in this record, without its reasoning or tool calls."""
         return ()
-
-    def tally(self, ledger: SessionLedger) -> None:
-        """What this record adds to the session's ledger; most records add nothing."""
 
     def version_updates(self, state: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
         """Version update emitted by this record when it carries a Claude version."""
@@ -368,10 +367,7 @@ class Originated(WireModel):
         return self.origin.parent_words(text) if (text := self.prompt_text()) else ()
 
 
-class UserBlock(TaggedWire, TurnEndingWire, SubagentProgressWire, affix=""):
-
-    def tally(self, ledger: SessionLedger) -> None:
-        """A prompt's words are not the session's."""
+class UserBlock(TaggedWire, TurnEndingWire, SubagentProgressWire, LedgerTallied, affix=""):
 
     def updates(self, record: TimedRecord, session: ClaudeSession) -> tuple[RuntimeUpdate, ...]:
         return (TurnStarted(),)

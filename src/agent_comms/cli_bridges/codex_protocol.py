@@ -1024,8 +1024,17 @@ class ItemsList(RequestParams):
     cursor: str | None = None
 
 
-class ItemEntry(WireModel):
+class TurnScopedItem(WireModel):
+    """A Codex item record carrying a decoded native turn identifier."""
+
     turnId: str
+
+    @property
+    def turn(self) -> NativeTurnId:
+        return FieldCodec.decode(NativeTurnId, self.turnId)
+
+
+class ItemEntry(TurnScopedItem):
     item: Declared[Item]
     completedAtMs: int | None = None
 
@@ -1039,10 +1048,6 @@ class ItemEntry(WireModel):
     started_at: Annotated[EventTime, ValidateAs(int | None, _decode_start)] = Field(
         alias='startedAtMs', default_factory=UnrecordedEventTime,
     )
-
-    @property
-    def turn(self) -> NativeTurnId:
-        return FieldCodec.decode(NativeTurnId, self.turnId)
 
     @property
     def completed(self) -> bool:
@@ -1140,12 +1145,8 @@ class TurnFinished(TranscriptNotification, declared_name='turn/completed'):
         return self.turn.finished()
 
 
-class ItemNotification(TranscriptNotification):
-    turnId: str
-
-    @property
-    def turn(self) -> NativeTurnId:
-        return FieldCodec.decode(NativeTurnId, self.turnId)
+class ItemNotification(TurnScopedItem, TranscriptNotification):
+    pass
 
 
 class Started(ItemNotification, declared_name='item/started'):

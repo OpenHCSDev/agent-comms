@@ -386,29 +386,20 @@ class PlanStalled(PlanRule):
 
 
 @dataclass(frozen=True)
-class TeammateOwedAnswer(OwedAnswer, declared_name=None):
-    """A message one unit is owed; it belongs on that unit's observation."""
-
-    unit: ThreadIncarnation
-
-    def questions_for(self, unit: ThreadIncarnation) -> tuple[Message, ...]:
-        return (self.message,) if unit == self.unit else ()
-
-    def named_threads(self) -> tuple[ThreadIncarnation, ...]:
-        return tuple(dict.fromkeys((self.unit, *super().named_threads())))
-
-
-@dataclass(frozen=True)
-class UnitAskUnanswered(TeammateOwedAnswer, UndatedStandingRule):
+class UnitAskUnanswered(OwedAnswer, UndatedStandingRule):
     """Message debt shares its source read with unit observations. An ask is owed by the
     teammate it was addressed to, so that teammate is part of the row: one ask to two
     teammates is two debts, each on its own debtor's tool calls. (A delivery's verdict is
     owed by the whole team, so DeliveryAwaitingJudgement names no debtor.)"""
 
+    unit: ThreadIncarnation
     debtor: ThreadIncarnation = field(kw_only=True)
 
+    def questions_for(self, unit: ThreadIncarnation) -> tuple[Message, ...]:
+        return (self.message,) if unit == self.unit else ()
+
     def named_threads(self) -> tuple[ThreadIncarnation, ...]:
-        return tuple(dict.fromkeys((*super().named_threads(), self.debtor)))
+        return tuple(dict.fromkeys((self.unit, *super().named_threads(), self.debtor)))
 
     @classmethod
     def read_open(cls, source: BusReader, snapshot: RegistrySnapshot,

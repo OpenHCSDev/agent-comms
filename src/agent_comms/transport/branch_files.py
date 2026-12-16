@@ -5,22 +5,17 @@ the transport modules."""
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import ClassVar
 
-from agent_comms.storage.locked_store import RuntimePatternFile
+from agent_comms.storage.locked_store import RuntimePatternFile, WatchedDirectoryFile
 
 
-class BackgroundRunFile(RuntimePatternFile):
+class BackgroundRunFile(WatchedDirectoryFile):
     """Active (non-terminal) detached run records under one bus root."""
 
     __slots__ = ()
 
     filename: ClassVar[str] = "background_runs/{run_id}.json"
-
-    @classmethod
-    def source_paths(cls, root: Path) -> tuple[Path, ...]:
-        return (cls.watch_directory(root),)
 
 
 class BackgroundRunLogFile(RuntimePatternFile):
@@ -39,13 +34,9 @@ class BackgroundRunExitFile(RuntimePatternFile):
     filename: ClassVar[str] = "logs/{run_id}.exit"
 
 
-class AskedQuestionFile(RuntimePatternFile):
+class AskedQuestionFile(WatchedDirectoryFile):
     """Open and settled question records under one bus root."""
 
     __slots__ = ()
 
     filename: ClassVar[str] = "questions/{question_id}.json"
-
-    @classmethod
-    def source_paths(cls, root: Path) -> tuple[Path, ...]:
-        return (cls.watch_directory(root),)

@@ -27,7 +27,7 @@ from agent_comms.nominal.field_codec import (
     projected,
 )
 from agent_comms.registry.thread_identity import OwnerIdentity
-from agent_comms.registry.thread_owned_state import ThreadOwnedState
+from agent_comms.registry.thread_owned_state import RenamesThreadState
 from agent_comms.registry.thread_presentation import (
     IdleThreadPresentationStatus,
     ThreadPresentation,
@@ -385,7 +385,7 @@ class ActivityRow(ActivityStoreRows, TypedTable, Activity):
         return cls(**{item.name: getattr(activity, item.name) for item in fields(Activity)})
 
 
-class ActivityStore(ThreadOwnedState, DerivedStore):
+class ActivityStore(RenamesThreadState, DerivedStore):
     """One current row per thread; no event history or parallel projection."""
 
     tables = ActivityStoreRows

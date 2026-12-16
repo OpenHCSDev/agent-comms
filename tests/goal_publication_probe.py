@@ -19,7 +19,6 @@ from agent_comms.execution.input_drain import DrainedSession, InputDrain, OwnerS
 from agent_comms.execution.session_lifecycle import SessionLifecycle
 from agent_comms.execution.acp import SdkSessionConnection
 from agent_comms.execution.session_owner_reads import OwnedSessionLifetime, SessionTaskOwner
-from agent_comms.execution.session_reads import SessionClient
 from agent_comms.execution.turn_runner import TurnRunner
 from agent_comms.execution.following_input_contracts import (
     FollowingInputRetirement,
@@ -50,7 +49,6 @@ assert get_type_hints(CommsGoalTool.apply)["comms"]
 assert issubclass(InputDrain, QueuePublication)
 assert issubclass(DrainedSession, SessionTaskOwner)
 assert issubclass(OwnerSession, OwnedSessionLifetime)
-assert issubclass(SdkSessionConnection, SessionClient)
 assert get_type_hints(SessionLifecycle.retire_owner)["state"] is OwnedSessionLifetime
 assert get_type_hints(TurnRunner.close_sessions)["owners"] == tuple[SessionTaskOwner, ...]
 assert issubclass(OwnerFollowingInputs, FollowingInputRetirement)

@@ -120,6 +120,7 @@ from agent_comms.planning.problem_findings import (
     NoSuccessor,
     OrderDeletion,
     ProblemFinding,
+    SourceReferenced,
     Successor,
     UnlocatedProblemFinding,
 )
@@ -137,6 +138,7 @@ from agent_comms.planning.pull_requests import (
     ClosedPullRequestTime,
     ConflictMergeBlock,
     DeliveryMerge,
+    PullRequestUpdated,
     FailedCheckMergeBlock,
     MainDeliveryMerge,
     MergeBlock,
@@ -778,7 +780,9 @@ class MergedPullRequest(PullRequest):
 
 
 @dataclass(frozen=True)
-class ListedPullRequest(PullRequestIdentity, DeclaredFamily, affix="ListedPullRequest"):
+class ListedPullRequest(
+    PullRequestUpdated, PullRequestIdentity, DeclaredFamily, affix="ListedPullRequest"
+):
     """The external query row; conversion lives here, never in its consumers."""
     updated: str
     base: str
@@ -813,10 +817,6 @@ class ListedPullRequest(PullRequestIdentity, DeclaredFamily, affix="ListedPullRe
     @classmethod
     @abstractmethod
     def picked(cls, row: ListedPullRequest) -> tuple[Self, ...]: ...
-
-    @cached_property
-    def updated_at(self) -> float:
-        return _github_time(self.updated)
 
     @cached_property
     def reviewable_at(self) -> float:
@@ -2110,7 +2110,7 @@ class SourceCompletion(OrderCompletion, declared_name=None):
 
 
 @dataclass(frozen=True)
-class OrderScope[Delivery: OrderDelivery](DeclaredFamily, affix="Scope"):
+class OrderScope[Delivery: OrderDelivery](SourceReferenced, DeclaredFamily, affix="Scope"):
     """What the teammate authorizes, including the delivery type at its boundary."""
 
     delivery_class: ClassVar[type[OrderDelivery]]
@@ -2130,19 +2130,12 @@ class OrderScope[Delivery: OrderDelivery](DeclaredFamily, affix="Scope"):
     ) -> frozenset[Path]:
         return frozenset()
 
-    def source_locations(self) -> tuple[FileLine, ...]:
-        """Non-authoring scopes add no implementation locations."""
-        return ()
-
     def prepare_authority(self) -> None:
         """Local source and ordinary operation scopes carry no transport to validate."""
 
     def remote_authorities(self) -> tuple[RemoteTransportAuthority, ...]:
         """Local source and ordinary operation scopes grant no remote receiver writes."""
         return ()
-
-    def require_references(self, roots: SourceRoots, revision: SourceRevision) -> None:
-        """Triage has no implementation declarations to validate."""
 
     def recurrence_declarations(
         self, order: CheckedProblemOrder, where: FileLine, root: Path,

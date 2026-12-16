@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.registry.agent_settings_wire import AgentSettingsDocument
-from agent_comms.registry.thread_owned_state import DocumentThreadOwnedState
+from agent_comms.registry.thread_owned_state import DocumentThreadOwnedState, RenamesThreadState
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import (
     DependentCarriedSingleFileStore,
@@ -20,6 +20,7 @@ from agent_comms.storage.maintenance_barrier import (
 @dataclass(frozen=True, slots=True)
 class AgentSettingsStore(
     DependentCarriedSingleFileStore[AgentSettingsDocument],
+    RenamesThreadState,
     DocumentThreadOwnedState,
 ):
     """Persisted authored-only agent settings overrides, keyed by ``ScopeKey`` string."""
