@@ -65,10 +65,6 @@ class NoRelease(OwnerRelease):
         raise RelationViolationError("native owner release acknowledgement is missing")
 
 
-class OwnerReleaseStoreRows(StoreRows):
-    """The tables of OwnerReleaseStore; each row declares itself one."""
-
-
 class OwnerCompletion(DeclaredFamily, affix="OwnerCompletion"):
     @abstractmethod
     def require_loss(self, snapshot: RegistrySnapshot, release: OwnerReleaseEvidence) -> None: ...
@@ -132,7 +128,7 @@ class SessionRetiredOwnerCompletion(OwnerCompletion):
 
 
 @dataclass(frozen=True)
-class OwnerReleaseEvidence(OwnerReleaseStoreRows, ThreadIncarnationRecord, OwnerRelease, TypedTable):
+class OwnerReleaseEvidence(StoreRows, ThreadIncarnationRecord, OwnerRelease, TypedTable):
     process_identity: Annotated[ProcessState, Column(storage=JsonStorage, nullable=True)]
     name: Annotated[str, Column(primary_key=True)]
     before: int
@@ -186,7 +182,7 @@ class OwnerReleaseEvidence(OwnerReleaseStoreRows, ThreadIncarnationRecord, Owner
 class OwnerReleaseStore(ThreadOwnedState, DurableStore):
     root: Path
     filename = "owner_releases.sqlite3"
-    tables = OwnerReleaseStoreRows
+    tables = OwnerReleaseEvidence
 
     @contextmanager
     def reading(self) -> Iterator[Callable[[str], OwnerRelease]]:

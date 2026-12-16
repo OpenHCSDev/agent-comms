@@ -43,7 +43,7 @@ class AttemptState(BlocksFinalResponse, CoordinatorVocabulary, LifecycleState, a
         return {
             "terminal_attempt_names": Terminal,
             "failed_attempt_phases": Failed,
-            "retry_attempt_phases": RetryPredecessor,
+            "retry_attempt_phases": AttemptFailedAttempt,
         }
 
     def permits_retry(self) -> bool:
@@ -334,8 +334,8 @@ class UnsuccessfulTerminal(Failed, TerminalAttempt):
         return FailedExecution(attempt.attempt_ordinal), FailedResponse()
 
 
-class RetryPredecessor:
-    """A known terminal outcome may precede an independently authorized retry."""
+class AttemptFailedAttempt(ClearsCheck, UnsuccessfulTerminal):
+    """A known failed terminal outcome may precede an independently authorized retry."""
 
     def permits_retry(self) -> bool:
         return True
@@ -345,8 +345,6 @@ class RetryPredecessor:
             return DeferredExecution(attempt.attempt_ordinal), DeferredResponse()
         return super().disposition(snapshot, attempt)
 
-
-class AttemptFailedAttempt(ClearsCheck, RetryPredecessor, UnsuccessfulTerminal):
     @property
     def release_wording(self) -> str:
         return "Released files after a failed turn"

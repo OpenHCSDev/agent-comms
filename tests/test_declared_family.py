@@ -351,7 +351,7 @@ def test_pre_lock_acquisition_uses_the_familys_original_declaration_reader():
 def test_registry_opening_acquires_only_its_rows_in_a_fresh_process():
     probe = '''
 import sys
-from agent_comms.registry.registry_tables import RegistryNamedRow, RegistryRows
+from agent_comms.registry.registry_tables import RegistryNamedRow, RegistryRow
 from agent_comms.storage.typed_table import TypedTable
 before = {row.declared_name: row for row in RegistryNamedRow.families()}
 RegistryNamedRow.acquire_declarations()

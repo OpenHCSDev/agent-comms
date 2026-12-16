@@ -145,7 +145,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.storage.locked_store import (
-    BusFile,
+    BusStoreFile,
     DeclaredFile,
     FilesRequest,
     InstallationFiles,
@@ -308,7 +308,7 @@ class Install[Rehearsed: Rehearsal](ABC):
         """What exists at ``root`` decides how much of an install it needs."""
         if retire:
             return RetiringInstall
-        if BusFile.fresh(root):
+        if BusStoreFile.fresh(root):
             return FreshInstall
         return ExistingBusInstall
 

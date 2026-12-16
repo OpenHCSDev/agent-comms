@@ -63,7 +63,7 @@ from agent_comms.planning.goal_ledger import (
     FailedTurnObservation,
     Generation,
     GoalGenerationObservation,
-    GoalLedgerTable,
+    GoalLedgerRow,
     GoalLedgerWriter,
     GoalProviderUsage,
     GoalWorkDecision,
@@ -338,8 +338,8 @@ class GoalAttemptStore(
     root_directory = "goal-private"
 
     @classmethod
-    def table_schema(cls) -> type[GoalLedgerTable]:
-        return GoalLedgerTable
+    def table_schema(cls) -> type[GoalLedgerRow]:
+        return GoalLedgerRow
 
     def __init__(self, path: Path) -> None:
         super().__init__(path)
@@ -380,7 +380,7 @@ class GoalAttemptStore(
                 with cls.write_transaction(conn):
                     # Creation publishes the file by link, before any store transaction.
                     cls.require_maintenance_open_at(path)
-                    GoalLedgerTable.create_schema(conn)
+                    GoalLedgerRow.create_schema(conn)
             AtomicFile(staging).sync()
             # Publish only the complete schema; a concurrent initializer may win.
             # The staging descriptor is closed before its inode becomes shared.

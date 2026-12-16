@@ -369,12 +369,8 @@ class ActivityCapture[A]:
                                min(self.expires_at, other.expires_at))
 
 
-class ActivityStoreRows(StoreRows):
-    """The tables of ActivityStore; each row declares itself one."""
-
-
 @dataclass(frozen=True)
-class ActivityRow(ActivityStoreRows, TypedTable, Activity):
+class ActivityRow(StoreRows, TypedTable, Activity):
     """Current activity, with storage derived from the Activity declaration."""
 
     thread: Annotated[str, Column(primary_key=True)]
@@ -387,7 +383,7 @@ class ActivityRow(ActivityStoreRows, TypedTable, Activity):
 class ActivityStore(RenamesThreadState, DerivedStore):
     """One current row per thread; no event history or parallel projection."""
 
-    tables = ActivityStoreRows
+    tables = ActivityRow
 
     def __init__(self, root: Path, stale_after: float = 120.0):
         self.root = root

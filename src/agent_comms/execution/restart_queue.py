@@ -183,12 +183,8 @@ class RestartTarget:
             raise ValueError("Target agent entrypoint is unavailable")
 
 
-class RestartRows(StoreRows):
-    """The restart store discovers its rows through this membership declaration."""
-
-
 @dataclass(frozen=True)
-class QueuedRestart(UntaggedRecords, RecordMember, RestartRows, TypedTable):
+class QueuedRestart(UntaggedRecords, RecordMember, StoreRows, TypedTable):
     id: Annotated[RestartId, FrozenColumn(primary_key=True)]
     selection: Annotated[OwnerRestartSelection, FrozenColumn()]
     target: Annotated[RestartTarget, FrozenColumn()]
@@ -245,7 +241,7 @@ class RestartQueue(DurableStore):
 
     root: Path
     filename: ClassVar[str] = f"{DIRECTORY}/queue.sqlite3"
-    tables = RestartRows
+    tables = QueuedRestart
 
     def __post_init__(self) -> None:
         PrivateDirectoryRole.make_parents(self.directory)
