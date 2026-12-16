@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from agent_comms.coordination.errors import IdentityConflict
-from agent_comms.coordination.schema import CoordinatorRow
+from agent_comms.coordination.schema import CoordinatorRow, NoDeleteCoordinatorRow
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.messaging.envelope_claim_transitions import WakeClaim
 from agent_comms.nominal.field_codec import ThreadLookup
@@ -38,7 +38,7 @@ class OwnerRecord:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Participants(MonotoneColumns, GuardedColumns, NoDelete, CoordinatorRow):
+class Participants(MonotoneColumns, GuardedColumns, NoDeleteCoordinatorRow):
 
     column_orders = (NonDecreasing(('committed',)),)
 

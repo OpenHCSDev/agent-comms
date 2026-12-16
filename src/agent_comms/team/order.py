@@ -30,6 +30,7 @@ from typing import Annotated, ClassVar, Self
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import BaseModel, ConfigDict, Field, InstanceOf, PrivateAttr
 
+from agent_comms.planning.order_checks import ProjectBoundOrder
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.coordination.errors import DeferredRead
@@ -37,7 +38,6 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.execution.launch_root import LaunchRoot, started
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.active_route import ActiveRoute, resolve_comms_route
-from agent_comms.installer.reporting import ReportPublication
 from agent_comms.messaging.message_notification import MessageNotification
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
@@ -56,8 +56,7 @@ from agent_comms.nominal.field_codec import (
     SubclassUnion,
     boundary_decoder,
 )
-from agent_comms.nominal.text_digest import TextDigest
-from agent_comms.planning.delivery_evidence import DeliveryEvidence, TodoProblems, WorkingEvidence
+from agent_comms.planning.delivery_evidence import DeliveryEvidence, WorkingEvidence
 from agent_comms.planning.order_goal_actions import CreateProblemGoalAction, OrderGoalAction
 from agent_comms.planning.order_checks import (
     CheckCommand,
@@ -123,21 +122,17 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.maintenance_barrier import MaintenanceHeldError
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime
 from agent_comms.storage.typed_table import RowNotFoundError
-from agent_comms.team.board_actions import BoardActionApplied, BoardActionOffer
 from agent_comms.team.forwarder_check import forwarders_added
 from agent_comms.team.standing import DeliveryAwaitingJudgement, InstallDue, UnownedWheelSpin
 from agent_comms.team.standing_rules import HuntDue, OwedAnswer
 from agent_comms.team.team_comms import TeamComms, team_wire
 from agent_comms.team.team_hud import TeamBoardPublicationStore
 from agent_comms.team.team_verb import (
-    AppliedOrderAction,
     OrderActionIdentity,
     OrderActionResult,
-    ReadOrderAction,
     Reasoned,
     TeamExecutionContext,
     TeamVerb,
-    TeamVerbActionOffer,
 )
 from agent_comms.transport.tool_caller import ForkCaller, NoThreadCaller, PeerCaller
 from agent_comms.transport.tool_request import ServedRequest
@@ -330,7 +325,7 @@ class CheckRequest(CheckCommand):
 
 
 @dataclass(frozen=True)
-class OrderFile:
+class OrderFile(ProjectBoundOrder):
     """CLI context and prose around the same order the native tools accept."""
 
     order: PendingProblemOrder
@@ -371,9 +366,6 @@ class OrderFile:
 
     def resolved(self, finding: ProblemFinding) -> OrderFile:
         return replace(self, order=replace(self.order, finding=finding))
-
-    def bound_in(self, project: CitationProject) -> OrderFile:
-        return replace(self, order=self.order.bound_in(project))
 
     def source_refusals(self, context: TeamContext,
                         traced: FileLine | NoSourceReference) -> list[str]:

@@ -87,7 +87,7 @@ from agent_comms.planning.delivery_evidence import (
     WorkingEvidence,
 )
 from agent_comms.planning.goal_work import GoalAssignment, GoalAssignments
-from agent_comms.planning.order_checks import CheckedCommit, OrderCheck
+from agent_comms.planning.order_checks import CheckedCommit, OrderCheck, ProjectBoundOrder
 from agent_comms.planning.order_phase import OrderPhase, UnplannedPhase
 from agent_comms.planning.order_runs import ApplicationOrderRun, NonInstalledRunCompletion, OrderRun
 from agent_comms.planning.order_story import ProblemStory, StoryEvent, StoryLine, StorySource
@@ -2355,7 +2355,7 @@ class RequirementChangeScope(FixScope):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CheckedProblemOrder(CheckCorrectionSource, ProblemOrder, declared_name=None):
+class CheckedProblemOrder(ProjectBoundOrder, CheckCorrectionSource, ProblemOrder, declared_name=None):
     """A checked order keeps its actual body, check and source location."""
 
     def require_linkable(self) -> None:

@@ -8,19 +8,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from agent_comms.transport.tool_request import ShortListedReadTool
 from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.tool_caller import ToolCaller
 from agent_comms.transport.tool_request import (
     ChannelsArea,
-    NativeToolRequest,
-    ReadTool,
-    ShortListed,
 )
 from agent_comms.transport.tools.commands import ChannelListing
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsChannelsTool(ChannelsArea, ShortListed, ReadTool, NativeToolRequest):
+class CommsChannelsTool(ChannelsArea, ShortListedReadTool):
     label = "List channels"
     description = "List named tag views and their current member threads; #any includes everyone."
 

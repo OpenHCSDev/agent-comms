@@ -18,7 +18,7 @@ from agent_comms.coordination.errors import (
 )
 from agent_comms.coordination.execution_states import ExecutionState, OrdinalTransitions
 from agent_comms.coordination.reason_codes import ReasonCode
-from agent_comms.coordination.schema import CoordinatorRow
+from agent_comms.coordination.schema import NoDeleteCoordinatorRow, LifecycleCoordinatorRow, MonotoneCoordinatorRow
 from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
 from agent_comms.coordination.tables.attempts import (
     APPROVED_REPLAY_FACT_MASK,
@@ -50,9 +50,6 @@ from agent_comms.storage.typed_table import (
     IncrementingColumn,
     Index,
     IntegerStorage,
-    LifecycleTransitions,
-    MonotoneColumns,
-    NoDelete,
     NonDecreasing,
     NonIncreasing,
     RetainsChildren,
@@ -225,10 +222,7 @@ class NoPointedAttempt(DefaultWhenAbsent, IdlePointer, NullMember, PointerAttemp
 
 
 @dataclass(frozen=True, slots=True)
-class CurrentExecutions(
-    BumpsNotificationEvidenceRevision,
-    IncrementingColumn, GuardedInserts, NoDelete, CoordinatorRow
-):
+class CurrentExecutions(BumpsNotificationEvidenceRevision, IncrementingColumn, GuardedInserts, NoDeleteCoordinatorRow):
     revision_column = "pointer_revision"
     insert_condition = """NOT EXISTS (SELECT 1 FROM owner_generations
         WHERE owner_lookup = NEW.owner_lookup)"""
@@ -292,17 +286,7 @@ FROM executions e"""
 
 
 @dataclass(frozen=True, slots=True)
-class ExecutionRecord(
-    RetainsChildren,
-    LifecycleTransitions,
-    OrdinalTransitions,
-    IncrementingColumn,
-    MonotoneColumns,
-    GuardedColumns,
-    NoDelete,
-    CoordinatorRow,
-    declared_name="executions",
-):
+class ExecutionRecord(RetainsChildren, OrdinalTransitions, GuardedColumns, LifecycleCoordinatorRow, declared_name="executions"):
     column_orders = (NonDecreasing(("updated_at_ms",)),)
     column_guards = (
         ColumnGuard(("lifecycle",), f"""(json_extract(NEW.lifecycle, '$.kind')
@@ -622,16 +606,7 @@ class NoReplayAssessment(NullMember, ReplayState):
 
 
 @dataclass(frozen=True, slots=True)
-class ReplayAssessments(
-    ReplayState,
-    IncrementingColumn,
-    MonotoneColumns,
-    AccumulatingBits,
-    RetryPartition,
-    NoDelete,
-    CoordinatorRow,
-    ReplayPreparation,
-):
+class ReplayAssessments(ReplayState, AccumulatingBits, RetryPartition, MonotoneCoordinatorRow, ReplayPreparation):
     column_orders = (
         NonDecreasing(("side_effects_possible",)),
         NonIncreasing(("replay_safe",)),

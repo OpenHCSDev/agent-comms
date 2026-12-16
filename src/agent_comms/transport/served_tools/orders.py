@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from agent_comms.transport.tool_request import WorkReadTool
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_bound import LastTurns
 from agent_comms.execution.turn_digests import OrderEditsRead, UnavailableOrderEdits
@@ -31,8 +32,6 @@ from agent_comms.transport.native_tools import CommunicationCall
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tool_request import (
     HumanToolRequest,
-    NativeToolRequest,
-    ReadTool,
     ScreensArea,
     ThreadToolRequest,
     WorkArea,
@@ -68,7 +67,7 @@ class ServedCommsBoardActionTool(
         return self.offer.execute(comms.root, recipient.name)
 
 
-class ServedTeammateRead(WorkArea, UiRead, ReadTool, NativeToolRequest, TeammateRead):
+class ServedTeammateRead(UiRead, WorkReadTool, TeammateRead):
     """Serving one teammate card, refused when the frame or the card moved on."""
 
     def apply(self, comms: Comms, reader: ReadAuthority) -> TeammateDetail:

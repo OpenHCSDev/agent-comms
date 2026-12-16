@@ -14,7 +14,7 @@ from agent_comms.coordination.contracts import (
 )
 from agent_comms.coordination.errors import CoordinationError
 from agent_comms.coordination.response_acknowledgement import canonical_publication_key
-from agent_comms.coordination.schema import CoordinatorRow, SequencedMessageReference
+from agent_comms.coordination.schema import SequencedMessageReference, ImmutableCoordinatorRow
 from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
 from agent_comms.coordination.tables.executions import ExecutionRecord
 from agent_comms.coordination.tables.responses import ResponseObligation
@@ -27,16 +27,12 @@ from agent_comms.storage.typed_table import (
     ExactStorage,
     ForeignKey,
     Generated,
-    GuardedInserts,
-    ImmutableRows,
     RetainsChildren,
     ValidatedInserts,
 )
 
 @dataclass(frozen=True, slots=True)
-class PublicationIntents(
-    RetainsChildren, ValidatedInserts, GuardedInserts, ImmutableRows, CoordinatorRow
-):
+class PublicationIntents(RetainsChildren, ValidatedInserts, ImmutableCoordinatorRow):
     """One obligation route's frozen response: the exact Message it publishes."""
 
     insert_condition = """NOT EXISTS (SELECT 1 FROM obligations
@@ -153,14 +149,7 @@ class PublicationIntents(
 
 
 @dataclass(frozen=True, kw_only=True)
-class PublicationEvidence(
-    BumpsNotificationEvidenceRevision,
-    GuardedInserts,
-    ImmutableRows,
-    SequencedMessageReference,
-    CoordinatorRow,
-    declared_name="publication_receipts",
-):
+class PublicationEvidence(BumpsNotificationEvidenceRevision, SequencedMessageReference, ImmutableCoordinatorRow, declared_name="publication_receipts"):
     insert_condition = """(EXISTS (SELECT 1 FROM executions
         WHERE execution_id = NEW.execution_id AND status = 'failed'))
         OR (NEW.message_id != (SELECT expected_message_id FROM publication_intents

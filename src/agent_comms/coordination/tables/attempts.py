@@ -16,7 +16,7 @@ from agent_comms.coordination.contracts import (
 from agent_comms.coordination.errors import RecoveryBlocked, StaleFence
 from agent_comms.coordination.owner_fence import AttemptAuthority
 from agent_comms.coordination.reason_codes import ReasonCode
-from agent_comms.coordination.schema import CoordinatorRow
+from agent_comms.coordination.schema import LifecycleCoordinatorRow
 from agent_comms.coordination.tables.participants import (
     OwnerGenerations,
     OwnerRecord,
@@ -32,10 +32,6 @@ from agent_comms.storage.typed_table import (
     FrozenColumn,
     Generated,
     GuardedInserts,
-    IncrementingColumn,
-    LifecycleTransitions,
-    MonotoneColumns,
-    NoDelete,
     NonDecreasing,
     NonDecreasingWhenPresent,
     TextStorage,
@@ -73,19 +69,7 @@ class NoPreviousAttempt(PreviousAttempt):
 
 
 @dataclass(frozen=True, slots=True)
-class AttemptRecord(
-    LifecycleTransitions,
-    FinalizedLifecycle,
-    CounterDependent,
-    IncrementingColumn,
-    MonotoneColumns,
-    OwnerRecord,
-    GuardedInserts,
-    NoDelete,
-    CoordinatorRow,
-    PreviousAttempt,
-    declared_name="attempts",
-):
+class AttemptRecord(FinalizedLifecycle, CounterDependent, OwnerRecord, GuardedInserts, LifecycleCoordinatorRow, PreviousAttempt, declared_name="attempts"):
     counter_reference = ForeignKey.mapping(
         OwnerGenerations, ("owner_lookup", "owner_lookup"), ("owner_generation", "generation")
     )

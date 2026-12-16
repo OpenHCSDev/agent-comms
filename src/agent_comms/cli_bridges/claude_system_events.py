@@ -6,13 +6,11 @@ import logging
 
 from pydantic import Field
 
+from agent_comms.cli_bridges.cli_protocol import StructuredTurnWire
 from agent_comms.cli_bridges.claude_session_state import ClaudeSession, TimedRecord
 from agent_comms.cli_bridges.cli_protocol import (
     BeginsHistory,
-    CompactionAwareWire,
-    SessionUpdateWire,
     TaggedWire,
-    TurnEndingWire,
     WireHeader,
 )
 from agent_comms.cli_bridges.runtime_updates import AllTurnsEnded, RuntimeUpdate
@@ -24,7 +22,7 @@ class SubtypeHeader(WireHeader):
 
 
 class SystemEvent(
-    TaggedWire, CompactionAwareWire, TurnEndingWire, SessionUpdateWire, affix="",
+    TaggedWire, StructuredTurnWire, affix="",
 ):
     header = SubtypeHeader
 

@@ -53,14 +53,12 @@ from agent_comms.execution.pi_wire import (
 )
 from agent_comms.execution.provider_records import ReportedText
 from agent_comms.execution.transcript_routes import (
-    InputPresentation,
-    NoInputDisplay,
     TrackedInputEntry,
     TranscriptEventsEntry,
     TranscriptProjection,
     _SessionRoutes,
 )
-from agent_comms.execution.turn_item import FreshNativeId, NativeItemId
+from agent_comms.execution.turn_item import FreshNativeId, NativeItemId, EntryRoutingSource
 from agent_comms.messaging.routing import NoTurnRouting, Routing
 from agent_comms.nominal.field_codec import (
     FieldCodec,
@@ -96,19 +94,23 @@ class RootEntry(PiOmitted):
     """Pi writes a null parentId on a session's first entry."""
 
 
-@dataclass(frozen=True, slots=True)
-class NoEntryId(NullMember):
-    """A record without a native entry identity has no routing annotation."""
+class UnroutedEntry(EntryRoutingSource):
+    """A native entry or absent entry ID that resolves to no turn routing."""
 
     def routing_in(self, routes: _SessionRoutes) -> Routing:
         return NoTurnRouting()
+
+
+@dataclass(frozen=True, slots=True)
+class NoEntryId(UnroutedEntry, NullMember):
+    """A record without a native entry identity has no routing annotation."""
 
     def require_present(self) -> Never:
         raise MalformedRecord("Native publication requires an original entry ID")
 
 
 @dataclass(frozen=True, kw_only=True)
-class RecordedEntry(TranscriptEventsEntry, FinalReplyPiPayload, PiPayload):
+class RecordedEntry(UnroutedEntry, TranscriptEventsEntry, FinalReplyPiPayload, PiPayload):
     """Shared source identity and projection; each journal declares its own clock."""
 
     id: str | NoEntryId = NoEntryId()

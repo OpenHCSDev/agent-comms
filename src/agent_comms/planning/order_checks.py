@@ -102,8 +102,15 @@ class CheckCommand:
         return next(iter(selected.arguments), "")
 
 
+class ProjectBoundOrder:
+    """Contract for an order, action, or check that binds to a checkout/project."""
+
+    def bound_in(self, project: CitationProject):
+        return replace(self, order=self.order.bound_in(project))
+
+
 @dataclass(frozen=True)
-class OrderCheck(CheckCommand):
+class OrderCheck(ProjectBoundOrder, CheckCommand):
     directory: Annotated[Path, PathText]
     command: str
     result: CheckResult = field(default_factory=SilentCheckResult)

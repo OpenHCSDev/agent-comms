@@ -11,6 +11,7 @@ from abc import abstractmethod
 from dataclasses import dataclass, replace
 from typing import Annotated, Self
 
+from agent_comms.planning.order_checks import ProjectBoundOrder
 from agent_comms.errors import RelationViolationError
 from agent_comms.nominal import field_codec
 from agent_comms.nominal.field_codec import GoalId, TaggedRecordMember, TaggedUnion, WireTransient
@@ -33,7 +34,7 @@ from agent_comms.planning.orders import (
 )
 from agent_comms.planning.owner_requests import OwnerRequestId
 from agent_comms.planning.problem_findings import ExpectedProblem
-from agent_comms.projects.change_report import CitationProject, FileLine, NoSourceReference
+from agent_comms.projects.change_report import FileLine, NoSourceReference
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.registry.registry_document import RegistrySnapshot, TeamProject
 from agent_comms.registry.thread_identity import CoreWatcherIncarnation, ThreadIncarnation
@@ -114,6 +115,7 @@ class FreshChildOrderRecipient(OrderRecipientReadiness):
 
 @dataclass(frozen=True, kw_only=True)
 class ProblemOrderGoalAction(
+    ProjectBoundOrder,
     ProblemOrder,
     GoalAction[Goal],
     RuntimeInvocable,
@@ -127,9 +129,6 @@ class ProblemOrderGoalAction(
 
     def bound_to(self, actor: ThreadIncarnation) -> ProblemOrderGoalAction:
         return replace(self, assigner=actor)
-
-    def bound_in(self, project: CitationProject) -> ProblemOrderGoalAction:
-        return replace(self, order=self.order.bound_in(project))
 
     def sender_teammate(self, ctx: GoalActionContext) -> Thread:
         """The teammate whose authority sends the order, read from the registry: the sender

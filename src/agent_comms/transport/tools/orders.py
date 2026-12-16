@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, replace
 from typing import Annotated
 
 
+from agent_comms.transport.tool_request import WorkReadTool
 from agent_comms.coordination.service_passes import (
     BoardUnavailable,
     ServicePassStore,
@@ -58,9 +59,7 @@ from agent_comms.transport.request import ToolRequest, tool_field
 from agent_comms.transport.tool_caller import ThreadCaller, ToolCaller
 from agent_comms.transport.tool_declaration import EditCall
 from agent_comms.transport.tool_request import (
-    NativeToolRequest,
     PublishingToolRequest,
-    ReadTool,
     ShortListed,
     ThreadReadTool,
     ThreadsArea,
@@ -397,7 +396,7 @@ class CommsTurnsTool(ThreadsArea, ThreadReadTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsOrderStoryTool(WorkArea, ReadTool, NativeToolRequest):
+class CommsOrderStoryTool(WorkReadTool):
     label = "Order story"
     description = (
         "Read a saved order's dated facts from its Todo, oldest first. "
@@ -411,7 +410,7 @@ class CommsOrderStoryTool(WorkArea, ReadTool, NativeToolRequest):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsTeamStoryTool(WorkArea, ReadTool, NativeToolRequest, declared_name="comms_fleet_story"):
+class CommsTeamStoryTool(WorkReadTool, declared_name="comms_fleet_story"):
     label = "Team story"
     description = ("Read what each held order on the shared board is doing now, one line per "
                    "order; orders held by unregistered participants collapse into one line.")
@@ -421,7 +420,7 @@ class CommsTeamStoryTool(WorkArea, ReadTool, NativeToolRequest, declared_name="c
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsOrderWorkTool(WorkArea, ReadTool, NativeToolRequest):
+class CommsOrderWorkTool(WorkReadTool):
     label = "Order work"
     description = (
         "Read every tool call the problem's assignee made since its order, newest "

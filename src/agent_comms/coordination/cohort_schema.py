@@ -7,6 +7,7 @@ import sqlite3
 from dataclasses import dataclass, replace
 from typing import Annotated, ClassVar
 
+from agent_comms.storage.typed_table import ImmutableGuardedWithoutRowid
 from agent_comms.coordination.contracts import POLICY_VERSION, RESOLVER_VERSION
 from agent_comms.coordination.errors import IdentityConflict, SchemaVersionError
 from agent_comms.coordination.private_runtime_schema import PrivateCoordinatorTable
@@ -173,7 +174,7 @@ class ClaimBatchAcknowledgements(
 
 
 @dataclass(frozen=True, kw_only=True)
-class ClaimBatchMembers(GuardedInserts, ImmutableRows, CohortTable, WithoutRowid):
+class ClaimBatchMembers(CohortTable, ImmutableGuardedWithoutRowid):
 
     insert_condition = """((SELECT sealed FROM claim_batch_receipts r
         WHERE r.wire_root_id = NEW.wire_root_id AND r.wire_seq = NEW.wire_seq) != 0)
@@ -222,14 +223,7 @@ class NoDeliveryClaim(AbsentText, DeliveryClaim):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CohortDeliveries(
-    GuardedRelatedInserts,
-    GuardedInserts,
-    ImmutableRows,
-    CohortTable,
-    WithoutRowid,
-    declared_name="cohort_delivery_receipts",
-):
+class CohortDeliveries(GuardedRelatedInserts, CohortTable, ImmutableGuardedWithoutRowid, declared_name="cohort_delivery_receipts"):
     """Sealed deliveries, including observers that receive no execution claim."""
 
     related_insert_target = WakeAssignment

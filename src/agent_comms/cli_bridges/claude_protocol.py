@@ -16,6 +16,7 @@ from pydantic import (
     model_validator,
 )
 
+from agent_comms.cli_bridges.cli_protocol import StructuredTurnWire
 from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
 from agent_comms.cli_bridges.claude_session_state import (
     STARTED_TASK_RESULT,
@@ -32,13 +33,11 @@ from agent_comms.cli_bridges.claude_session_state import (
 )
 from agent_comms.cli_bridges.claude_system_events import SystemEvent
 from agent_comms.cli_bridges.cli_protocol import (
-    CompactionAwareWire,
     Declared,
     DeliveryAwareWire,
     HistoryRecord,
     OpenWire,
     RecordUpdateWire,
-    SessionUpdateWire,
     SubagentProgressWire,
     TaggedWire,
     TurnEndingWire,
@@ -116,11 +115,9 @@ class PromptedSubagent(OwedProgress):
 
 class ClaudeRecord(
     TaggedWire,
-    CompactionAwareWire,
     DeliveryAwareWire,
-    TurnEndingWire,
     SpokenTextWire,
-    SessionUpdateWire,
+    StructuredTurnWire,
     HistoryRecord,
     affix="",
 ):
