@@ -422,7 +422,7 @@ class NativeInputConstraintPin(HumanConstraintPin):
         return dict(wording=FieldCodec.encode(original.context_provenance()),
                     author=origin.author.sender, author_role=FieldCodec.encode(UserThreadRole))
 
-    def require_wording_publication(self, registry: TaskRegistry[TaskOwner], original_source: PublicationSnapshot[Provenance, input_attempt.StoredInput]) -> None:
+    def require_wording_publication(self, registry: TaskRegistry[TaskOwner], original_source: PublicationSnapshot) -> None:
         privacy, row = original_source.input_publication(self.subject)
         origin = row.origin.require_human()
         if origin.root_id != privacy.namespace:

@@ -24,6 +24,7 @@ from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_environment import RepositoryEnvironment
 from agent_comms.projects.repository_name import RepositoryName
+from agent_comms.projects.repository_storage import RepositoryStorage
 from agent_comms.projects.storage_floor import StorageFloor
 from agent_comms.projects.work_branches import WorkBranches
 from agent_comms.registry.agent_settings import AgentSettings
@@ -329,6 +330,7 @@ class StorageRule(
     DurableFile,
     CheckoutSelectionRule,
     ThreadCheckoutSource[Thread],
+    RepositoryStorage[Thread],
 ):
     # Shared Python control host, measured through real three/29-owner journeys.
     host_memory_bytes: ClassVar[int] = 512 * 2**20
@@ -751,7 +753,6 @@ class StorageRule(
             f'Below {self.floor_gib:g} GB free on {self.volume}, no worktree, venv, build, install '
             'or recording.'
         )
-
 
 
 @dataclass(frozen=True)

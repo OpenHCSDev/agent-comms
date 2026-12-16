@@ -36,7 +36,6 @@ from agent_comms.messaging.notification_evidence import (
     RecipientLimit,
 )
 from agent_comms.messaging.notification_progress import (
-    AssignmentProgress,
     AssignmentResponse,
     DeliveryProgress,
     DeliverySummaryCounts,
@@ -358,7 +357,7 @@ class MessageNotification(AssignmentNotice[DeliveryProgress]):
         cls,
         read_cut: HumanReadCut,
         snapshot: NamespaceRead[Member, Selection],
-        observations: Mapping[ThreadLookup, RecipientActivity[AssignmentNotice[DeliveryProgress], AssignmentProgress, DeliveryProgress]],
+        observations: Mapping[ThreadLookup, RecipientActivity],
         *,
         assignment_read: NotificationAssignmentRead,
     ) -> NotificationWindow:

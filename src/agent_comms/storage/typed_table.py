@@ -3552,7 +3552,7 @@ class ExternalStore(ExternalFile, DeclaredFamily, affix="Store"):
 class GuardedExternalStore(ExternalStore, StoreGuard, ABC, declared_name=None):
     """External declarations lend the installer their existing file writer lock.
 
-    Keep StoreGuard before the shared ABC ancestor, as SqliteStore does.
+    Keep StoreGuard before the shared ABC ancestor, as SQLiteStorage does.
     """
 
     @classmethod
