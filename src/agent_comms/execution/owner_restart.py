@@ -11,6 +11,7 @@ import os
 from contextlib import ExitStack
 from dataclasses import dataclass, field, replace
 
+from agent_comms.coordination.attempt_recovery import RecoveryMonitorCapability
 from agent_comms.coordination.errors import CoordinationError
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.launch_runtime import LaunchRuntime, RestartEnvironment, RestoredRuntime
@@ -247,8 +248,6 @@ class FencedOwnerBatch(HeldRestartPhase, OwnerBatchLaunch):
                     owner = RetiredOwnerLaunch.capture_retired(snapshot, thread, launch, completion)
                     progress = replace(progress, retired=progress.retired + (owner,))
             # Each original's acquired witness excludes its input before any replacement.
-            from agent_comms.coordination.attempt_recovery import RecoveryMonitorCapability
-
             RecoveryMonitorCapability.settle_stopped_owners(
                 self.lifecycle, tuple(thread for thread, _ in self.captured))
             self.ownership.enter_context(cutover.stopped_resources(self.lifecycle))
