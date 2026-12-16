@@ -4801,12 +4801,6 @@ class StoredMainPatch(TodoStoreTable):
             )
         return frozenset(present)
 
-    @classmethod
-    def contains_all(cls, db: sqlite3.Connection, repo: RepositoryName,
-                     patches: Iterable[str]) -> bool:
-        wanted = frozenset(patches)
-        return not wanted or len(cls.present_patches(db, repo, wanted)) == len(wanted)
-
 
 @dataclass(frozen=True)
 class StoredHeadDiff(TodoStoreTable):
@@ -6539,8 +6533,28 @@ class TransactionTodoHistory(TodoHistory):
         yield self.db
 
 
-class OwnerRequestStore(DurableStore):
-    """Request lifetime and serving-work queries share the store's transaction."""
+@dataclass(frozen=True)
+class RecordMergedTodo(RecordsAssignmentHistory, TodoCommand, declared_name=None):
+    """Persist an observed merge through the same history write as authored changes."""
+
+    following: Todo
+    actor: ThreadIncarnation = field(default_factory=CoreWatcherIncarnation.watcher)
+
+    def changed(self, current: Todo) -> Todo:
+        return self.following
+
+
+@dataclass(frozen=True, slots=True)
+class TodoStore(DurableStore, TodoHistory, GoalAssignments, DirectiveWriter, TodoStoreFile):
+    """One row owns a concrete order's state and delivery binding; its request owns participation.
+
+    Assignment identity and revision deduplicate known operations. An uncertain
+    input is not permission to replay it; inspect its original retained result.
+    This store never launches a child.
+    """
+
+    root: Path
+    tables = TodoStoreRows
 
     def add_request(self, requester: ThreadIncarnation, text: str) -> OwnerRequest:
         request = OwnerRequest.new(requester, text)
@@ -6675,33 +6689,9 @@ class OwnerRequestStore(DurableStore):
         return self._board(rows, StoredOrderStory.captured_facts_for(
             db, tuple(todo.id for todo in rows)))
 
-
-@dataclass(frozen=True)
-class RecordMergedTodo(RecordsAssignmentHistory, TodoCommand, declared_name=None):
-    """Persist an observed merge through the same history write as authored changes."""
-
-    following: Todo
-    actor: ThreadIncarnation = field(default_factory=CoreWatcherIncarnation.watcher)
-
-    def changed(self, current: Todo) -> Todo:
-        return self.following
-
-
-@dataclass(frozen=True, slots=True)
-class TodoStore(OwnerRequestStore, TodoHistory, GoalAssignments, DirectiveWriter, TodoStoreFile):
-    """One row owns a concrete order's state and delivery binding; its request owns participation.
-
-    Assignment identity and revision deduplicate known operations. An uncertain
-    input is not permission to replay it; inspect its original retained result.
-    This store never launches a child.
-    """
-
     def registry_cut(self) -> RegistrySnapshot:
         """The registry this store's writes commit under: holders, goals and their status."""
         return RegistryStore.at(self.root).snapshot()
-
-    root: Path
-    tables = TodoStoreRows
 
     @contextmanager
     def writing(self) -> Iterator[sqlite3.Connection]:
@@ -7109,22 +7099,10 @@ class TodoStore(OwnerRequestStore, TodoHistory, GoalAssignments, DirectiveWriter
 
 
 @dataclass(frozen=True)
-class BoundaryRead(ABC):
-    """How one held order's edit boundaries are read, and what an unreadable checkout means.
-
-    `reads` is the operation's one cut of every checkout it reads: the heartbeat's frame
-    passes its own, so each order's boundaries never re-list a worktree the pass listed."""
+class AssignedBoundaryRead:
+    """How one held order's edit boundaries are read; assigning work refuses unreadable checkouts."""
 
     reads: RepositoryReads
-
-    @abstractmethod
-    def boundaries(self, rule: StorageRule, owner: Thread, todo: Todo,
-                   generation: GoalId) -> frozenset[Path]: ...
-
-
-class AssignedBoundaryRead(BoundaryRead):
-    """Assigning work selects a checkout, so unreadable historical work refuses: it is never
-    discarded or allocated around."""
 
     def boundaries(self, rule: StorageRule, owner: Thread, todo: Todo,
                    generation: GoalId) -> frozenset[Path]:
@@ -7165,7 +7143,7 @@ class EditWorkplaces:
 
     @classmethod
     def for_assignment(cls, root: Path, snapshot: RegistrySnapshot, held: tuple[Todo, ...],
-                       proposed: tuple[Todo, ...], reading: BoundaryRead) -> Self:
+                       proposed: tuple[Todo, ...], reading: AssignedBoundaryRead) -> Self:
         """Capture declared physical boundaries without forge reads or a Todo write lock."""
         rule = StorageRule.load(root)
         orders = {todo.id: todo for todo in (*held, *proposed)}

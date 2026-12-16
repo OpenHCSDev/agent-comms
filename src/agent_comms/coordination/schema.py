@@ -63,14 +63,8 @@ class NoDeleteCoordinatorRow(NoDelete, CoordinatorRow, declared_name=None):
     """A coordinator table whose rows are never deleted."""
 
 
-class MonotoneCoordinatorRow(
-    IncrementingColumn, MonotoneColumns, NoDeleteCoordinatorRow, declared_name=None,
-):
-    """A no-delete coordinator table with incrementing and monotone columns."""
-
-
 class LifecycleCoordinatorRow(
-    LifecycleTransitions, MonotoneCoordinatorRow, declared_name=None,
+    LifecycleTransitions, IncrementingColumn, MonotoneColumns, NoDeleteCoordinatorRow, declared_name=None,
 ):
     """A monotone coordinator table governed by declared lifecycle transitions."""
 

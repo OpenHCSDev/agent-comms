@@ -21,7 +21,6 @@ from agent_comms.comms import Comms
 from agent_comms.execution.acp_extension import LiveQueueScope, PromptRequest, QueueScope
 from agent_comms.execution.acp_tool_action import AcpToolAction
 from agent_comms.execution.agent_event_updates import AcpEventConsumer
-from agent_comms.execution.agent_runtime import PublishesTranscript, ReadsHistory
 from agent_comms.execution.channel_input_batch import InputBatch
 from agent_comms.execution.config_options import ConfigOption, ConfigOptions, SessionConfigOption
 from agent_comms.execution.context_owner import ContextOwner
@@ -455,14 +454,12 @@ def test_key_callbacks_read_the_original_identity_role() -> None:
 def test_original_import_factory_callbacks_use_actual_source_capabilities() -> None:
     source = get_type_hints(ImportSnapshot.read)["history"]
     assert issubclass(History, source)
-    assert issubclass(source, ReadsHistory)
     assert issubclass(source, HarnessSession)
     assert get_type_hints(source.history)["return"] == AsyncIterator[RuntimeUpdate]
     original_value = get_type_hints(ImportedSessionWriter.preparing)["snapshot"]
     assert issubclass(ImportSnapshot, original_value)
     assert get_type_hints(ImportBuffer.describe)["title"] is ThreadText
     assert get_args(get_type_hints(ImportBuffer.add)["events"]) == (TranscriptEvent,)
-    assert get_type_hints(PublishesTranscript.transcript)["return"] == AsyncIterator[RuntimeUpdate]
     delivery = get_type_hints(DeliversInput.deliver)
     assert delivery["message"] is DeliversInput.__type_params__[0]
     assert delivery["return"] == type[Outcome]

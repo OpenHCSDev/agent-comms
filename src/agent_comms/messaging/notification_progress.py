@@ -366,16 +366,8 @@ class FailedProgress(ContextualProgress):
     label = "Failed"
 
 
-class OfflineVisibleContextualProgress(
-    OfflineVisibleDelivery,
-    ContextualProgress,
-    declared_name=None,
-):
-    """A contextual delivery progress state that remains visible when offline."""
-
-
 @dataclass(frozen=True)
-class AnsweredProgress(ReadDelivery, OfflineVisibleContextualProgress):
+class AnsweredProgress(ReadDelivery, OfflineVisibleDelivery, ContextualProgress):
     response: AnsweredResponse
     label = "Answered"
 
@@ -395,7 +387,7 @@ class AnsweredProgress(ReadDelivery, OfflineVisibleContextualProgress):
         return DeliverySummaryCounts(read=1, answered=1)
 
 
-class CompletedProgress(ReadDelivery, OfflineVisibleContextualProgress):
+class CompletedProgress(ReadDelivery, OfflineVisibleDelivery, ContextualProgress):
     """Workflow completion is not evidence of an independent reply."""
 
     label = "Completed"

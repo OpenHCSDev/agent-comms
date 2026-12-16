@@ -349,27 +349,6 @@ class NoInputStartListener(InputStartListener):
 NO_INPUT_START_LISTENER = NoInputStartListener()
 
 
-class RunsTurns(ABC):
-    """Runs one input to settlement and reports what happened as AgentEvents.
-
-    The final event of a turn is ``agent_events.Done``.
-    """
-
-    @abstractmethod
-    def run_turn(
-        self, thread: Thread, content: TurnInputContent, delivery: TurnDelivery
-    ) -> AsyncIterator[AgentEvent]:
-        """Run ``content`` as ``thread``'s next input and yield its events."""
-
-    @abstractmethod
-    async def abort[Result](self, owner: asyncio.Task[Result]) -> None:
-        """Stop the runtime work owned by this turn task."""
-
-    @abstractmethod
-    async def close_idle(self) -> None:
-        """Retire the runtime process this backend holds once no turn is using it."""
-
-
 class Compacts(CompactionCap, ABC):
     """The backend owns when and how to compact. Core only asks for a manual one."""
 
@@ -644,12 +623,22 @@ def _event_family_problems(backend: type, family: type[DeclaredFamily]) -> list[
     return problems
 
 
-class ThreadServingBackend(RunsTurns, Compacts, AgentBackend, declared_name=None):
-    """A thread backend implements turn lifecycle and compaction together.
+class ThreadServingBackend(Compacts, AgentBackend, declared_name=None):
+    """A thread backend implements turn lifecycle and compaction together."""
 
-    The capability bases precede AgentBackend so its non-thread turn refusal
-    cannot satisfy the abstract turn contract.
-    """
+    @abstractmethod
+    def run_turn(
+        self, thread: Thread, content: TurnInputContent, delivery: TurnDelivery
+    ) -> AsyncIterator[AgentEvent]:
+        """Run ``content`` as ``thread``'s next input and yield its events."""
+
+    @abstractmethod
+    async def abort[Result](self, owner: asyncio.Task[Result]) -> None:
+        """Stop the runtime work owned by this turn task."""
+
+    @abstractmethod
+    async def close_idle(self) -> None:
+        """Retire the runtime process this backend holds once no turn is using it."""
 
 
 class NewThreadBackend(ThreadServingBackend, declared_name=None):

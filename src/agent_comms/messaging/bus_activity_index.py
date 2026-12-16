@@ -10,7 +10,7 @@ from typing import Annotated
 from agent_comms.messaging import activity_clocks
 from agent_comms.messaging.activity_maximum import ActivityMaximum
 from agent_comms.messaging.bus_display_index import BusDisplayIndex
-from agent_comms.storage.locked_store import BusSQLiteReader
+from agent_comms.storage.locked_store import BusStoreFile, FileStore, SQLiteReader
 from agent_comms.storage.typed_table import Column
 
 
@@ -48,7 +48,7 @@ class BusActivityIndex(activity_clocks.ChannelActivity, ActivityMaximum):
                 for row in rows}
 
 
-class BusActivityStore(BusSQLiteReader):
+class BusActivityStore(FileStore, SQLiteReader, BusStoreFile):
     """Read-only bus activity-clock access without importing Bus or Message."""
 
     def activity_clocks(self) -> activity_clocks.ActivityClocks:

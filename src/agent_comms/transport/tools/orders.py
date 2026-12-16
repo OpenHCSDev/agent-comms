@@ -59,7 +59,8 @@ from agent_comms.transport.tool_declaration import EditCall
 from agent_comms.transport.tool_request import (
     PublishingToolRequest,
     ShortListed,
-    ThreadsReadTool,
+    ThreadReadTool,
+    ThreadsArea,
     ThreadToolRequest,
     WorkArea,
     WorkAreaThreadReadTool,
@@ -366,7 +367,7 @@ class CommsOrderDeliverTool(WorkArea, PublishingToolRequest[ThreadCaller, TodoCh
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsTurnsTool(ThreadsReadTool):
+class CommsTurnsTool(ThreadsArea, ThreadReadTool):
     label = "Read turns"
     description = (
         "Read a thread's turns newest-first, including any live in-flight turn, with "

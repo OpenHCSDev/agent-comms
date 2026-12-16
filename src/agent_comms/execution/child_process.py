@@ -74,10 +74,10 @@ from agent_comms.execution.async_retirement import (
     ChildRetirementFailed,
     join_retirement,
 )
+from agent_comms.execution.host_platform import AndroidHostFilesystem
 from agent_comms.execution.process_identity import (
     IS_POSIX,
     STOP_GRACE_SECONDS,
-    AndroidProcessOperations,
 )
 from agent_comms.execution.helper_workers import (
     ForkedTemplate,
@@ -131,7 +131,7 @@ class LinuxPlatform(LinuxProcessOperations, Platform):
     """Linux child launching and process inspection platform."""
 
 
-class AndroidPlatform(AndroidProcessOperations, LinuxPlatform):
+class AndroidPlatform(AndroidHostFilesystem, LinuxPlatform):
     """Termux's Python names Android; its process and file operations use the Linux kernel."""
 
     def worker_start(self) -> WorkerStart:

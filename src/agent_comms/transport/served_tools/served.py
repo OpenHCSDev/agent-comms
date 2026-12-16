@@ -88,12 +88,11 @@ from agent_comms.transport.tool_request import (
     ChannelsNativeTool,
     GoalsArea,
     HostArea,
-    HostNativeTool,
     HostReadTool,
     HumanToolRequest,
     LiveOwnerTool,
     MessagesArea,
-    MessagesReadTool,
+    NativeReadTool,
     NativeToolRequest,
     ObservedToolRequest,
     PublishingToolRequest,
@@ -104,8 +103,6 @@ from agent_comms.transport.tool_request import (
     ThreadContextAction,
     ThreadReadTool,
     ThreadsArea,
-    ThreadsNativeTool,
-    ThreadsReadTool,
     ThreadsThreadTool,
     ThreadToolRequest,
     WorkReadTool,
@@ -601,7 +598,7 @@ class ServedCommsTagsTool(ChannelsNativeTool, CommsTagsTool):
         return TagList(tuple(sorted(tags)))
 
 
-class ServedCommsThreadTagsTool(ThreadsNativeTool, CommsThreadTagsTool):
+class ServedCommsThreadTagsTool(ThreadsArea, NativeToolRequest, CommsThreadTagsTool):
     """Serving CommsThreadTagsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ThreadTags:
@@ -678,7 +675,7 @@ class ServedCommsThreadsTool(ThreadsArea, ShortListedReadTool, CommsThreadsTool)
         return caller.listing(comms, threads.threads)
 
 
-class ServedCommsMessageOutcomesTool(MessagesReadTool, CommsMessageOutcomesTool):
+class ServedCommsMessageOutcomesTool(MessagesArea, NativeReadTool, CommsMessageOutcomesTool):
     """Serving CommsMessageOutcomesTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> MessageOutcomes:
@@ -732,7 +729,7 @@ class ServedCommsCollaborationTool(ThreadsThreadTool, CommsCollaborationTool):
         )
 
 
-class ServedCommsCollaborationsTool(ThreadsReadTool, CommsCollaborationsTool):
+class ServedCommsCollaborationsTool(ThreadsArea, ThreadReadTool, CommsCollaborationsTool):
     """Serving CommsCollaborationsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> CollaborationList:
@@ -754,7 +751,7 @@ class ServedCommsCollaborationsTool(ThreadsReadTool, CommsCollaborationsTool):
         return CollaborationList(contacts.explicit, visible, contacts.diagnostics)
 
 
-class ServedCommsShadowTool(ThreadsNativeTool, CommsShadowTool):
+class ServedCommsShadowTool(ThreadsArea, NativeToolRequest, CommsShadowTool):
     """Serving CommsShadowTool for both agent threads and human UI callers."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ShadowToggled:
@@ -805,7 +802,7 @@ class ServedCommsSetOwnThreadTitleTool(ThreadsThreadTool, CommsSetOwnThreadTitle
         return comms.threads.set_own_title(self.title, caller=caller)
 
 
-class ServedCommsSendRefusalsTool(MessagesReadTool, CommsSendRefusalsTool):
+class ServedCommsSendRefusalsTool(MessagesArea, NativeReadTool, CommsSendRefusalsTool):
     """Serving CommsSendRefusalsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> SendRefusalsRead:
@@ -935,7 +932,7 @@ class ServedCommsRestartQueueTool(HostReadTool, CommsRestartQueueTool):
         )
 
 
-class ServedCommsCancelRestartTool(HostNativeTool, CommsCancelRestartTool):
+class ServedCommsCancelRestartTool(HostArea, NativeToolRequest, CommsCancelRestartTool):
     """Serving CommsCancelRestartTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> RestartsCancelled:
@@ -968,7 +965,7 @@ class ServedCommsForkTool(
         ).apply(comms)
 
 
-class ServedCommsInstallTool(HostNativeTool, CommsInstallTool):
+class ServedCommsInstallTool(HostArea, NativeToolRequest, CommsInstallTool):
     """Serving CommsInstallTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> InstallLaunches:

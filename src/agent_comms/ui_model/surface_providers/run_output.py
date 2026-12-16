@@ -6,12 +6,13 @@ from pathlib import Path
 from live_surfaces.terminal.ansi import TerminalState
 from rich.style import Style
 
-from agent_comms.messaging.surface_provider import CommsSurfaceMember
+from agent_comms.messaging.surface_provider import CommsSurfaceProvider
+from agent_comms.nominal.field_codec import TaggedRecordMember
 from agent_comms.transport.background_runs import BackgroundRun
 
 
 @dataclass(frozen=True)
-class RunOutputProvider(CommsSurfaceMember):
+class RunOutputProvider(TaggedRecordMember, CommsSurfaceProvider):
     run: BackgroundRun
 
     def open(self, context: Path, *, width: int, padding_style: Style) -> TerminalState:

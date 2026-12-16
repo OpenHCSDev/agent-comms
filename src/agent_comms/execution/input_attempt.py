@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Callable
 from dataclasses import dataclass, field, fields, replace
 from typing import Annotated, ClassVar, Self
 
@@ -47,10 +46,6 @@ class InputAlreadyCleared(RelationViolationError):
 
 class KnownInputState:
     """A reported definite disposition, not permission to write or replay input."""
-
-    @classmethod
-    def failure_result[T](cls, known: Callable[[], T], unknown: Callable[[], T]) -> T:
-        return known()
 
 
 class ClearedInputState(KnownInputState):
@@ -150,10 +145,6 @@ class InputAttempt(
     def reported(cls, state: type[InputAttempt] | None) -> type[InputAttempt]:
         """Interpret an optional wire report without inventing a stored input."""
         return UnreportedInput if state is None else state
-
-    @classmethod
-    def failure_result[T](cls, known: Callable[[], T], unknown: Callable[[], T]) -> T:
-        return unknown()
 
     def source_text_or(self, fallback: str) -> str:
         return fallback

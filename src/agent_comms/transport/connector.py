@@ -40,7 +40,7 @@ from agent_comms.transport.connector_verbs import (
     LOOPBACK,
     PORT,
     ConnectorOptions,
-    ConnectorRootOptions,
+    ConnectorRootFields,
     ConnectorVerb,
 )
 from agent_comms.comms import Comms
@@ -519,7 +519,7 @@ class RegisterClientVerb(ConnectorVerb, declared_name="register-client"):
 
 
 @dataclass(frozen=True, kw_only=True)
-class GrantUiVerb(ConnectorRootOptions, declared_name="grant-ui"):
+class GrantUiVerb(ConnectorRootFields, ConnectorVerb, declared_name="grant-ui"):
     help = "Provision a private, expiring UI profile with the selected server authority"
 
     endpoint: Annotated[

@@ -18,7 +18,7 @@ from agent_comms.coordination.errors import (
 )
 from agent_comms.coordination.execution_states import ExecutionState, OrdinalTransitions
 from agent_comms.coordination.reason_codes import ReasonCode
-from agent_comms.coordination.schema import NoDeleteCoordinatorRow, LifecycleCoordinatorRow, MonotoneCoordinatorRow
+from agent_comms.coordination.schema import NoDeleteCoordinatorRow, LifecycleCoordinatorRow
 from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
 from agent_comms.coordination.tables.attempts import (
     APPROVED_REPLAY_FACT_MASK,
@@ -50,6 +50,7 @@ from agent_comms.storage.typed_table import (
     IncrementingColumn,
     Index,
     IntegerStorage,
+    MonotoneColumns,
     NonDecreasing,
     NonIncreasing,
     RetainsChildren,
@@ -606,7 +607,7 @@ class NoReplayAssessment(NullMember, ReplayState):
 
 
 @dataclass(frozen=True, slots=True)
-class ReplayAssessments(ReplayState, AccumulatingBits, RetryPartition, MonotoneCoordinatorRow, ReplayPreparation):
+class ReplayAssessments(ReplayState, AccumulatingBits, RetryPartition, IncrementingColumn, MonotoneColumns, NoDeleteCoordinatorRow, ReplayPreparation):
     column_orders = (
         NonDecreasing(("side_effects_possible",)),
         NonIncreasing(("replay_safe",)),

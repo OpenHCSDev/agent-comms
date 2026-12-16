@@ -1601,10 +1601,6 @@ class ValueDecoder[T](DecoderPlan, JsonSchemaOwner):
     def encode_array(self, items: Iterable[object], encoding: ValueEncoding) -> list[object]:
         return [encoding.encode(self, item) for item in items]
 
-    @property
-    def uses_representation(self) -> bool:
-        return False
-
     def decode_selected(self, data, selections):
         return self.decode_bound(data, {})
 
@@ -1702,10 +1698,6 @@ class _BaseRepresentedDecoder[T](ValueDecoder[T]):
 
     def external_decoders(self, data: object) -> Iterable[ExternalDecoder]:
         return FieldCodec.external_decoders(self.representation)
-
-    @property
-    def uses_representation(self) -> bool:
-        return True
 
     def argument_options(self, argument: Argument) -> dict[str, object]:
         return self.representation.argument_options(argument)
@@ -2216,10 +2208,6 @@ class SubclassUnion(UntaggedRecords, DeclaredFamily, AcceptsNull, MemberUnion):
 
 class TaggedUnion(SubclassUnion):
     """A family whose members cross the wire as tagged records, each carrying its kind."""
-
-    @classmethod
-    def decodes_tagged_records(cls) -> bool:
-        return True
 
     @classmethod
     def _from_tagged_wire(cls, data: Mapping[str, object]) -> Self:

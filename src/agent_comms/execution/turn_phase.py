@@ -183,11 +183,7 @@ class PreparingPhase(TurnPhase):
     label = "Preparing input"
 
 
-class NonFollowupTurnPhase(NoFollowupTurnPhase, TurnPhase, declared_name=None):
-    """A turn phase that does not accept follow-up prompts."""
-
-
-class IdleTurnPhase(ActivityWord, NonFollowupTurnPhase, declared_name=None):
+class IdleTurnPhase(ActivityWord, NoFollowupTurnPhase, TurnPhase, declared_name=None):
     """An idle non-followup phase that cannot be cancelled."""
 
     busy = False
@@ -295,7 +291,7 @@ class BackgroundTaskWaitPhase(NoModelWait):
         return self.label
 
 
-class SettlingStatsPhase(NonFollowupTurnPhase):
+class SettlingStatsPhase(NoFollowupTurnPhase, TurnPhase):
     label = "Finishing native statistics"
 
 

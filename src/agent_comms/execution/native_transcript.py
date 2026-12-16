@@ -20,7 +20,6 @@ from sqlite3 import Connection
 from agent_comms.coordination.errors import TranscriptChanged
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.agent_backend import ServedRuntimeLocation
 from agent_comms.execution.native_entries import (
     _EndSourceImport,
     MessageEntry,
@@ -36,13 +35,13 @@ from agent_comms.execution.native_input_proof import (
 )
 from agent_comms.execution.native_output import NativeRecordLocation
 from agent_comms.execution.native_record_file import (
-    ReadsNativeInputs,
     record_end,
     reverse_records,
 )
 from agent_comms.execution.session_cut import (
     MissingSessionCut,
     PresentSessionCut,
+    ReadsPublicationRevision,
     SessionCut,
 )
 from agent_comms.execution.native_records import NativeRecord, NoNativeInput
@@ -68,7 +67,7 @@ from agent_comms.storage.typed_table import StoreWriter
 from agent_comms.transcript.transcript_events import AssistantTranscript, TranscriptEvent
 
 
-class NativeTranscript(ReadsNativeInputs, TranscriptSource):
+class NativeTranscript(ReadsPublicationRevision, TranscriptSource):
     def __init__(self, path: Path):
         self.path = path
 
@@ -346,12 +345,6 @@ class NativeTranscriptLocation:
         return NativeTranscript(Path(key)).cut()
 
 
-class ServedNativeTranscriptLocation(
-    NativeTranscriptLocation, ServedRuntimeLocation, declared_name=None
-):
-    """A served runtime location backed by a native Pi transcript store."""
-
-
 class DraftPublication:
     """Unassigned native turns have no assigned draft to append."""
 
@@ -435,7 +428,7 @@ class LiveAssignedTranscriptSource(AssignedTranscriptSource):
         self,
         fragments: Iterator[tuple[NativeRecord, ...]],
         routes: _SessionRoutes,
-        reader: ReadsNativeInputs,
+        reader: NativeTranscript,
     ) -> Iterator[tuple[NativeRecord, tuple[TranscriptEvent, ...]]]:
         """Native ancestry precedes one atomic SQL read per bounded fragment."""
         from agent_comms.transcript.transcripts import TranscriptRead

@@ -24,12 +24,8 @@ class CommsSurfaceProvider(
     """A message carries a provider, never a flattened terminal or dashboard buffer."""
 
 
-class CommsSurfaceMember(TaggedRecordMember, CommsSurfaceProvider, declared_name=None):
-    """Every provider member encodes its declared record before union dispatch."""
-
-
 class CommsRecordProvider[Record](
-    RecordProvider[Path, Record], CommsSurfaceMember, declared_name=None,
+    RecordProvider[Path, Record], TaggedRecordMember, CommsSurfaceProvider, declared_name=None,
 ):
     """Immutable record-backed providers share their native projection capability."""
 

@@ -121,15 +121,11 @@ class NoProcess(NullMember, ProcessState):
 NO_PROCESS = NoProcess()
 
 
-class AndroidProcessOperations(AndroidHostFilesystem, LinuxProcessOperations):
-    """Termux's Python names Android; its process and file operations use the Linux kernel."""
-
-
 class LinuxProcessPlatform(LinuxProcessOperations, ProcessPlatform):
     """Linux process inspection and filesystem platform."""
 
 
-class AndroidProcessPlatform(AndroidProcessOperations, LinuxProcessPlatform):
+class AndroidProcessPlatform(AndroidHostFilesystem, LinuxProcessPlatform):
     """Android process inspection and filesystem platform."""
 
 

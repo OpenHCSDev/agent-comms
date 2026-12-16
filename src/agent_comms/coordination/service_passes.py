@@ -25,25 +25,18 @@ from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import ToolRefusedError
 
 
-class CompletedWatch:
-    """A service watch whose completion the board judges; each member declares how long its
-    longest pass takes."""
+class TeamPass:
+    """The teammate's board pass: its service runs it, and its readers judge freshness by it."""
 
-    pass_duration: ClassVar[float]
+    pass_duration: ClassVar[float] = 270
+    """The longest pass on the live bus: first passes after the 2026-10-30 installs took
+    190-264 s (c6d81834 restarted 04:32:49, completed 04:36:00)."""
 
     @classmethod
     def completion_ceiling(cls) -> float:
         """How long a new runtime may take to record its first completion: one cadence (a pass,
         then the service loop's sleep) plus one pass of slack."""
         return 2 * cls.pass_duration + CoordinationWork.watch_period
-
-
-class TeamPass(CompletedWatch):
-    """The teammate's board pass: its service runs it, and its readers judge freshness by it."""
-
-    pass_duration: ClassVar[float] = 270
-    """The longest pass on the live bus: first passes after the 2026-10-30 installs took
-    190-264 s (c6d81834 restarted 04:32:49, completed 04:36:00)."""
 
 
 @dataclass(frozen=True)

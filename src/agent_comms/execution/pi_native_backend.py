@@ -54,9 +54,10 @@ from agent_comms.execution.persistent_pi_session import (
 )
 from agent_comms.execution.pi_payloads import PiResponseData, StateData
 from agent_comms.execution.runtime_observations import AgentInfo
+from agent_comms.execution.agent_backend import ServedRuntimeLocation
 from agent_comms.execution.native_transcript import (
     NativeTranscript,
-    ServedNativeTranscriptLocation,
+    NativeTranscriptLocation,
 )
 from agent_comms.execution.pi_commands import BoundCompact, NativeQuery
 from agent_comms.execution.pi_events import NativePiEvent
@@ -101,7 +102,7 @@ PI_0_85_1_EVENT_KINDS: frozenset[str] = frozenset({
 })
 
 
-class PiSessionFile(ServedNativeTranscriptLocation, PiSessionFileDeclaration):
+class PiSessionFile(NativeTranscriptLocation, ServedRuntimeLocation, PiSessionFileDeclaration):
     """The native backend's stored Pi transcript."""
 
     def select_session(self, directory, execution, source_reads, *, participant):

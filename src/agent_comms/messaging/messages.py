@@ -6,7 +6,7 @@ import builtins
 import re
 import sqlite3
 import time
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import Field, dataclass, field, fields, make_dataclass, replace
@@ -308,8 +308,8 @@ class HeldResources(ClaimProducer, BusDerivedTables):
 
 
 @dataclass
-class ProjectionPass(ABC, ProjectionSource):
-    """A projection pass writes only its selected tables."""
+class ClaimHolders(ProjectionSource):
+    """The current holders a claim transition projects from, before it is applied."""
 
     tables: frozenset[type[TypedTable]] = field(
         default_factory=lambda: frozenset(BusProjectionTables.schema_rows()))
@@ -327,10 +327,6 @@ class ProjectionPass(ABC, ProjectionSource):
 
     def flush(self, db: sqlite3.Connection) -> None:
         """Rows written at once leave nothing to flush."""
-
-
-class ClaimHolders(ProjectionPass):
-    """The current holders a claim transition projects from, before it is applied."""
 
     def replay(self, db: sqlite3.Connection, *, after: int = 0) -> None:
         projections = tuple(row for row in BusProjectionTables.projection_rows()

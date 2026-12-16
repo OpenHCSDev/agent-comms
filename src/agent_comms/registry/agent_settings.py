@@ -292,21 +292,6 @@ def _is_lattice_inherited(group: SettingGroupSchema, field_name: str) -> bool:
     )
 
 
-def builtin_default_values() -> dict[str, object]:
-    """Built-in defaults per dotted path, with lattice-inherited fields left ``None``."""
-    defaults = GlobalAgentSettings()
-    values: dict[str, object] = {}
-    for group in setting_groups():
-        group_value = getattr(defaults, group.name)
-        for field_name in group.plans:
-            values[f"{group.name}.{field_name}"] = (
-                None
-                if _is_lattice_inherited(group, field_name)
-                else getattr(group_value, field_name)
-            )
-    return values
-
-
 def _builtin_defaults_objects() -> tuple[object, ...]:
     defaults = GlobalAgentSettings()
     return tuple(

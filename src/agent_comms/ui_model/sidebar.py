@@ -202,12 +202,7 @@ class ReferenceUnread(ABC):
 
 
 @dataclass(frozen=True)
-class ThreadUnread(ReferenceUnread, ThreadReferenceReader[UnreadPresentation]):
-    """A tab keyed by a thread's birth, following renames and retiring quietly."""
-
-
-@dataclass(frozen=True)
-class PeerUnread(ThreadUnread):
+class PeerUnread(ReferenceUnread, ThreadReferenceReader[UnreadPresentation]):
     """A DM tab: the bus conversation with the peer."""
 
     def under(self, name: str) -> UnreadPresentation:
@@ -215,7 +210,7 @@ class PeerUnread(ThreadUnread):
 
 
 @dataclass(frozen=True)
-class PersonalChannelUnread(ThreadUnread):
+class PersonalChannelUnread(ReferenceUnread, ThreadReferenceReader[UnreadPresentation]):
     """A thread's own channel tab: ##name, which a rename moves with the thread."""
 
     def under(self, name: str) -> UnreadPresentation:
