@@ -45,7 +45,6 @@ from agent_comms.storage.typed_table import (
     GuardedRelatedInserts,
     ImmutableRows,
     Index,
-    InitialOneWayColumn,
     NoDelete,
     RetainsChildren,
     SQLiteJournalMode,
@@ -54,6 +53,9 @@ from agent_comms.storage.typed_table import (
     WithoutRowid,
 )
 from agent_comms.waking.errors import ProjectionUnavailableError
+from agent_comms.storage.typed_table import OneWayColumn
+from agent_comms.storage.typed_table import RowMutation
+from agent_comms.storage.typed_table import SQLiteSchemaObject
 
 _CLAIM_MEMBER_COLUMNS: tuple[str, ...] = ("wire_root_id", "wire_seq", "claim_id")
 
@@ -72,17 +74,14 @@ class AwarenessTable(CoordinationFileTable):
     __slots__ = ()
 
 
-class CohortWithoutRowidTable(CohortTable, WithoutRowid, declared_name=None):
-    """WITHOUT ROWID cohort table."""
-
-
 @dataclass(frozen=True, kw_only=True)
 class ClaimBatchAcknowledgements(
     RetainsChildren,
-    InitialOneWayColumn,
     GuardedColumns,
     NoDelete,
-    CohortWithoutRowidTable,
+    CohortTable,
+    WithoutRowid,
+    OneWayColumn,
     declared_name="claim_batch_receipts",
 ):
     transition_column = "sealed"
@@ -175,13 +174,16 @@ class ClaimBatchAcknowledgements(
         if not self.sealed or self.message_id != assignment.message_id:
             raise ProjectionUnavailableError("selected source acknowledgement is unsealed or changed")
 
-
-class ImmutableCohortTable(CohortTable, ImmutableGuardedWithoutRowid, declared_name=None):
-    """Immutable guarded WITHOUT ROWID cohort table."""
+    @classmethod
+    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
+        column = row._column_list((row.transition_column,))
+        return (RowMutation.INSERT.abort_trigger(
+            row, when=f"NEW.{column} IS NOT {row.transition_from}", suffix="_initial_value",
+            message="Initial value must precede its transition"),)
 
 
 @dataclass(frozen=True, kw_only=True)
-class ClaimBatchMembers(ImmutableCohortTable):
+class ClaimBatchMembers(CohortTable, ImmutableGuardedWithoutRowid):
 
     insert_condition = """((SELECT sealed FROM claim_batch_receipts r
         WHERE r.wire_root_id = NEW.wire_root_id AND r.wire_seq = NEW.wire_seq) != 0)
@@ -232,7 +234,8 @@ class NoDeliveryClaim(AbsentText, DeliveryClaim):
 @dataclass(frozen=True, kw_only=True)
 class CohortDeliveries(
     GuardedRelatedInserts,
-    ImmutableCohortTable,
+    CohortTable,
+    ImmutableGuardedWithoutRowid,
     declared_name="cohort_delivery_receipts",
 ):
     """Sealed deliveries, including observers that receive no execution claim."""
@@ -295,7 +298,7 @@ class CohortDeliveries(
 
 
 @dataclass(frozen=True, kw_only=True)
-class AcceptanceFrontier(RecipientParticipantTable, CohortWithoutRowidTable):
+class AcceptanceFrontier(RecipientParticipantTable, CohortTable, WithoutRowid):
     """Addressed originals visited for acceptance, independent of native consumption."""
 
     page: ClassVar[int] = 101

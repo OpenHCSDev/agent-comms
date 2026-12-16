@@ -981,8 +981,8 @@ class SummarizationRetryScheduled(RetryPhaseStartEvent):
     pass
 
 
-class PiToolCallEvent(AcceptsPrompt):
-    """Pi's tool events name their call; an omitted or empty name reads as "tool"."""
+class DurablePiToolCallEvent(AcceptsPrompt, DurableNativePiEvent, declared_name=None):
+    """Durable native Pi tool call event."""
 
     tool_call_id: ReportedText | PiOmitted
     tool_name: ReportedText | PiOmitted
@@ -994,10 +994,6 @@ class PiToolCallEvent(AcceptsPrompt):
     @property
     def tool_id(self) -> ToolCallId:
         return FieldCodec.decode(ToolCallId, self.tool_call_id.text_or(self.tool_label))
-
-
-class DurablePiToolCallEvent(PiToolCallEvent, DurableNativePiEvent, declared_name=None):
-    """Durable native Pi tool call event."""
 
 
 @dataclass(frozen=True, kw_only=True)

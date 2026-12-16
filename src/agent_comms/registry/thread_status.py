@@ -532,15 +532,13 @@ class PausedPresence(ThreadStatus, declared_name=None):
         return recorded
 
 
-class StoppedSelfRenamingStatus(SelfRenaming, PausedPresence, StoppedPresence, declared_name=None):
-    """Stopped, paused, self-renaming bridge thread status."""
-
-
 class PausedBridgeThreadStatus(
     LiveAnsweringThreadStatus,
     DeclaredReaderPresence,
     AlwaysListed,
-    StoppedSelfRenamingStatus,
+    SelfRenaming,
+    PausedPresence,
+    StoppedPresence,
 ):
     """A live session bridge waiting for a Monitor to confirm its probe."""
 
@@ -548,7 +546,7 @@ class PausedBridgeThreadStatus(
         return self if thread.process_identity.alive() else NoBridgeThreadStatus()
 
 
-class NoBridgeThreadStatus(CliInboxPresence, StoppedSelfRenamingStatus):
+class NoBridgeThreadStatus(CliInboxPresence, SelfRenaming, PausedPresence, StoppedPresence):
     """A CLI inbox with no bridge attached; its messages wait unread.
 
     Disconnected is its own visibility flag, separate from stopped: a stopped thread

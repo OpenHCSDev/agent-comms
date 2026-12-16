@@ -5,9 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from itertools import chain
 from subprocess import TimeoutExpired
-from threading import Lock
 from typing import ClassVar
 
 from agent_comms.planning.orders import Todo
@@ -114,45 +112,3 @@ class PlanReadings:
         """An ordinary command releases its reading when its caller does."""
 
 
-class RetainedPlanReadings(PlanReadings):
-    """Keep completed private snapshots; every reading prepared in one pass shares one answer
-    per repository commit, so served teammates never re-parse or re-evaluate it."""
-
-    def __init__(self, **kwargs: object) -> None:
-        super().__init__(**kwargs)
-        self.plans: tuple[PlanReading, ...] = ()
-        self.prepared: tuple[PlanReading, ...] = ()
-        self.lock = Lock()
-
-    def begin_pass(self) -> None:
-        """A new pass asks every source again; an unread answer is never carried into it."""
-        with self.lock:
-            self.prepared = ()
-
-    def observed(
-        self, repo: Repo, todos: tuple[Todo, ...], history: CheckoutHistory,
-    ) -> PlanReading:
-        current = super().observed(repo, todos, history)
-        with self.lock:
-            prepared, plans = self.prepared, self.plans
-        reading = next(chain(
-            (plan.current(todos, current.main) for plan in prepared if plan.main.repo == repo),
-            (plan.following(todos, current.main) for plan in plans if plan.main.repo == repo),
-        ), current)
-        with self.lock:
-            self.prepared = (*(plan for plan in self.prepared if plan.main.repo != repo), reading)
-        return reading
-
-    def finish_pass(self) -> None:
-        """Retain each repository's one shared reading of this pass, once, however many
-        teammates observed it; the next pass prepares from what was retained."""
-        with self.lock:
-            prepared, self.prepared = self.prepared, ()
-        retained = tuple(
-            reading.following(reading.todos, reading.main)
-            for reading in prepared
-        )
-        repos = {reading.main.repo for reading in retained}
-        with self.lock:
-            self.plans = (*(plan for plan in self.plans if plan.main.repo not in repos),
-                          *retained)

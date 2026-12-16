@@ -11,7 +11,8 @@ from typing import Annotated
 
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import CoordinationBeginUnavailable
-from agent_comms.coordination.schema import WithoutRowidCoordinatorRow
+from agent_comms.coordination.schema import CoordinatorRow
+from agent_comms.storage.typed_table import WithoutRowid
 from agent_comms.coordination.session import CoordinationSession
 from agent_comms.nominal.compact_text import ReportLines
 from agent_comms.nominal.field_codec import MalformedRecord
@@ -89,7 +90,7 @@ class ReaderBoardRead:
 
 
 @dataclass(frozen=True)
-class ReaderBoardDelivery(WithoutRowidCoordinatorRow):
+class ReaderBoardDelivery(CoordinatorRow, WithoutRowid):
     """One board row delivered to one reader birth. Every adapter that prints a reader's rows
     (the bridge's tool-call hook, a verb's reply) delivers through here, so a row reaches its
     reader once however many adapters that reader uses."""

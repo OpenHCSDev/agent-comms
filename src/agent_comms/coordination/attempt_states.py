@@ -9,7 +9,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import Any
 
 from agent_comms.coordination.errors import (
     BlocksFinalResponse,
@@ -167,11 +167,7 @@ class ToolClaimAttempt:
         return True
 
 
-class LiveToolClaimAttempt(ToolClaimAttempt, LiveAttempt, declared_name=None):
-    """Live attempt holding a tool claim."""
-
-
-class PromptStartingAttempt(LiveToolClaimAttempt):
+class PromptStartingAttempt(ToolClaimAttempt, LiveAttempt):
 
     @classmethod
     def advance_on_accepted(cls, advance: Callable[[type[AttemptState]], None]) -> None:
@@ -204,7 +200,7 @@ class BeforeModelRun:
         )
 
 
-class PromptAcceptedAttempt(BeforeModelRun, LiveToolClaimAttempt):
+class PromptAcceptedAttempt(BeforeModelRun, ToolClaimAttempt, LiveAttempt):
     """The prompt is accepted and tools may be claimed before model context arrives."""
 
 
@@ -217,11 +213,7 @@ class ContextualAttempt(LiveAttempt):
         return True
 
 
-class ContextualToolClaimAttempt(ToolClaimAttempt, ContextualAttempt, declared_name=None):
-    """Contextual attempt holding a tool claim."""
-
-
-class ModelRunningAttempt(ContextualToolClaimAttempt):
+class ModelRunningAttempt(ToolClaimAttempt, ContextualAttempt):
 
     @classmethod
     def successors(cls):
@@ -236,7 +228,7 @@ class ModelRunningAttempt(ContextualToolClaimAttempt):
         )
 
 
-class ToolRunningAttempt(ContextualToolClaimAttempt):
+class ToolRunningAttempt(ToolClaimAttempt, ContextualAttempt):
 
     @classmethod
     def successors(cls):

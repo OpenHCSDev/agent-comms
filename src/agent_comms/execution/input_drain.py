@@ -897,9 +897,6 @@ class DrainedSession(SessionTaskOwner, InputEventState):
         sessions.effects.inputs.end_session(self.identifier)
         return OwnerRetiredReply(request.owner)
 
-    def configuration_for(self, ingress: ConfigOptions) -> ConfigOptions:
-        return ingress
-
     def executors(self) -> tuple[OwnerSession, ...]:
         return ()
 
@@ -1011,9 +1008,6 @@ class OwnerSession(DrainedSession, OwnedSessionLifetime):
         self, sessions: SessionLifecycle, request: StopOwnerRuntimeRequest,
     ) -> OwnerRetiredReply:
         return await request.retire(sessions, self)
-
-    def configuration_for(self, ingress: ConfigOptions) -> ConfigOptions:
-        return self.configuration
 
     def executors(self) -> tuple[OwnerSession, ...]:
         return (self,)

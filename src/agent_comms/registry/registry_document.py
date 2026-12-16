@@ -47,7 +47,7 @@ from agent_comms.execution.turn_lease import (
     TurnRecord,
 )
 from agent_comms.execution.turn_phase import CancellingPhase, TurnPhase
-from agent_comms.messaging.channel_targets import ResolvedTarget, SurroundingChannel, TeammatesTag
+from agent_comms.messaging.channel_targets import ResolvedTarget, SurroundingChannel
 from agent_comms.messaging.channels import Channel, ChannelMemberIndex
 from agent_comms.messaging.delivery_recipients import DeliveryRecipients
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
@@ -1191,10 +1191,6 @@ class RegistrySnapshot(
     def retired_names(self) -> tuple[str, ...]:
         """Deleted declarations keep their generation without exposing its store."""
         return tuple(name for name in self._claimed_generations if name not in self.threads)
-
-    def teammates_channel(self) -> tuple[Thread, ...]:
-        """Every member of #teammates, forks included: each may answer for any teammate."""
-        return tuple(self.channel_members[TeammatesTag.declared_name])
 
     def threads_for(self, incarnation: RecordedThreadIncarnation) -> tuple[Thread, ...]:
         return (

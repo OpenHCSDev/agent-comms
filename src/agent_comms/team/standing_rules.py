@@ -254,10 +254,6 @@ class ClearingVerb(DeclaredVerb, declared_name=None):
             ))
         return tuple(plans)
 
-    def resolves_claim(self, unit: str, problem: str) -> bool:
-        """Ordinary messages and actions do not judge a delivery claim."""
-        return False
-
     @classmethod
     def command_arguments(cls, values: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
         """The exact arguments its declared parsers bind from one observed rule.

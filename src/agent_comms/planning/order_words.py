@@ -163,18 +163,14 @@ class OrderText(OrderWords):
             print(f"Flag: soft wording {', '.join(found)}; state the edit directly.", file=sys.stderr)
 
 
-class BluntWords:
-    """Words naming witnessed defects; kept as a non-blocking voice hint."""
+class BluntText(OrderWords):
+    """Non-empty defect or delivery note; never blocks a real report on magic keywords."""
 
     WORDS: ClassVar[tuple[str, ...]] = (
         "stupid", "slop", "bullshit", "useless", "wrong", "lazy", "garbage", "nonsense", "incompetent", "incompetently",
         "incompetence", "sloppy", "theater", "dumb", "worthless", "broke", "broken", "pointless", "waste")
     REFUSED: ClassVar[re.Pattern] = re.compile(rf"\b({'|'.join(WORDS)})\b", re.I)
     refusal: ClassVar[str] = "State what changed or what was wrong in {}+ words."
-
-
-class BluntText(BluntWords, OrderWords):
-    """Non-empty defect or delivery note; never blocks a real report on magic keywords."""
 
 
 class DeliveryReport(BluntText):

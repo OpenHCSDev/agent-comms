@@ -143,9 +143,6 @@ class GoalWait(WaitAvailability, ABC):
         """Report an independent peer, otherwise enqueue its own wait."""
         ...
 
-    def matches_id(self, wait_id: GoalWaitId) -> bool:
-        return False
-
     def owner_matches(self, owner: RecordedThreadIncarnation) -> bool:
         return False
 
@@ -260,9 +257,6 @@ class RecordedGoalWait(GoalWait):
 
     def recover_for_routed_input(self, goals, canonical: str) -> None:
         goals.recover_replied_goal_wait(canonical)
-
-    def matches_id(self, wait_id: GoalWaitId) -> bool:
-        return self.wait_id == wait_id
 
     def owner_matches(self, owner: RecordedThreadIncarnation) -> bool:
         return self.owner == owner

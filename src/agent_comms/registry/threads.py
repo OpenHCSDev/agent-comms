@@ -106,7 +106,6 @@ from agent_comms.registry.thread_model import (
     ModelSelection,
     NativeModelText,
     ThreadModel,
-    UndeclaredModel,
     UnselectedModel,
 )
 from agent_comms.registry.thread_presentation import (
@@ -608,10 +607,6 @@ class Thread(
         """Only independent executors maintain shared work; children bind at tool entry."""
         return next((peer.incarnation.require_recorded().as_colleague()
                      for peer in self.role.independent_threads(self)), self.incarnation)
-
-    def answering_thread(self, reader: Thread) -> Thread:
-        """A live declaration answers what it owes in its own transcript, whoever reads the debt."""
-        return self
 
     parent: ThreadParent = field(default_factory=NoParent)
     work_state: Annotated[

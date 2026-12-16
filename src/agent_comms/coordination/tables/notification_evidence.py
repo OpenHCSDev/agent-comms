@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.coordination.schema import WithoutRowidCoordinatorRow
+from agent_comms.coordination.schema import CoordinatorRow
+from agent_comms.storage.typed_table import WithoutRowid
 from agent_comms.storage.typed_table import (
     Column,
     MutationCapability,
@@ -16,7 +17,7 @@ from agent_comms.storage.typed_table import (
 
 
 @dataclass(frozen=True)
-class NotificationEvidenceRevision(WithoutRowidCoordinatorRow, SingletonRow):
+class NotificationEvidenceRevision(CoordinatorRow, SingletonRow, WithoutRowid):
     """Monotone revision of only the rows used by notification projections."""
 
     revision: Annotated[int, Column(check="revision > 0")] = 1

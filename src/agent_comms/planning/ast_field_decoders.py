@@ -32,18 +32,3 @@ def variadic_parameters(arguments: ast.arguments) -> tuple[ast.arg, ...]:
         ):
             return (only,)
     return ()
-
-
-def optional_values(
-    node: ast.Return | ast.AnnAssign | ast.Yield,
-) -> tuple[ast.expr, ...]:
-    """The expression a return, annotated assignment, or yield carries: none when bare."""
-
-    match node:
-        case (
-            ast.Return(value=ast.expr() as value)
-            | ast.AnnAssign(value=ast.expr() as value)
-            | ast.Yield(value=ast.expr() as value)
-        ):
-            return (value,)
-    return ()

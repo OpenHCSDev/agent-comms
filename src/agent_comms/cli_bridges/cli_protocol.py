@@ -67,13 +67,6 @@ class SubagentProgressWire:
         return ()
 
 
-class SessionUpdateWire:
-    """Wire records that may emit session-level runtime updates; most emit none."""
-
-    def updates(self, session: object) -> tuple[Never, ...]:
-        return ()
-
-
 class RecordUpdateWire:
     """Wire blocks or payloads that may emit record-scoped runtime updates; most emit none."""
 
@@ -316,5 +309,8 @@ class FailedCoreError(CoreError, declared_name="failed"):
 type Declared[Family: TaggedWire] = Annotated[Family, DeclaredMembers()]
 
 
-class StructuredTurnWire(CompactionAwareWire, TurnEndingWire, SessionUpdateWire):
+class StructuredTurnWire(CompactionAwareWire, TurnEndingWire):
     """A wire record carrying compaction, turn-ending, and session-update signals."""
+
+    def updates(self, session: object) -> tuple[Never, ...]:
+        return ()

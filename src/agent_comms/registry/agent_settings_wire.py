@@ -7,7 +7,7 @@ stay light while sharing the exact ``ScopeKey`` hierarchy and wire payload with 
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import ClassVar, Self
@@ -92,11 +92,6 @@ class AgentSettingsScope(WireValue):
     def renamed_thread(self, old_name: str, new_name: str) -> AgentSettingsScope:
         return self
 
-    def matches_thread(self, project: str, thread: str) -> bool:
-        """Whether this scope sits in the ancestry of ``(project, thread)``."""
-        del project, thread
-        return False
-
     @classmethod
     @boundary_decoder
     def parse(cls, scope_id: str) -> AgentSettingsScope:
@@ -149,10 +144,6 @@ class GlobalSettingsScope(AgentSettingsScope):
     def with_fallback(self, fallback: AgentSettingsScope) -> tuple[AgentSettingsScope, ...]:
         return (fallback,)
 
-    def matches_thread(self, project: str, thread: str) -> bool:
-        del project, thread
-        return True
-
 
 @dataclass(frozen=True, slots=True)
 class ProjectSettingsScope(AgentSettingsScope):
@@ -170,10 +161,6 @@ class ProjectSettingsScope(AgentSettingsScope):
     @property
     def label(self) -> str:
         return f"Project {self.project}"
-
-    def matches_thread(self, project: str, thread: str) -> bool:
-        del thread
-        return project == self.project
 
 
 class ChannelViewSettingsScope(AgentSettingsScope):
@@ -280,9 +267,6 @@ class ThreadSettingsScope(ThreadOwnedScope):
 
     def renamed_thread(self, old_name: str, new_name: str) -> AgentSettingsScope:
         return ThreadSettingsScope(self.project, new_name) if self.thread == old_name else self
-
-    def matches_thread(self, project: str, thread: str) -> bool:
-        return project == self.project and thread == self.thread
 
 
 @dataclass(frozen=True, slots=True)

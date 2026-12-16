@@ -66,12 +66,8 @@ class Sha256Digest:
     sha256: str
 
 
-class HashedProvenance(Sha256Digest, Provenance, declared_name=None):
-    """Provenance backed by a SHA-256 digest."""
-
-
 @dataclass(frozen=True, kw_only=True)
-class FileProvenance(HashedProvenance):
+class FileProvenance(Sha256Digest, Provenance):
     """Authenticated file bytes whose public text view is deliberately bounded."""
 
     max_public_text_bytes: ClassVar[int] = 8 * 1024 * 1024
@@ -187,12 +183,8 @@ class NativeContextSource:
         return (self.identity,)
 
 
-class NativeContextProvenance(NativeContextSource, Provenance, declared_name=None):
-    """Provenance from a native context source."""
-
-
 @dataclass(frozen=True, kw_only=True)
-class NativeProvenance(NativeContextProvenance):
+class NativeProvenance(NativeContextSource, Provenance):
     request_generation: int
 
     def public_description(self) -> str:
@@ -201,7 +193,7 @@ class NativeProvenance(NativeContextProvenance):
 
 
 @dataclass(frozen=True, kw_only=True)
-class PreviewProvenance(NativeContextProvenance):
+class PreviewProvenance(NativeContextSource, Provenance):
     def public_description(self) -> str:
         return f"Current native preview {self.identity.session_id} · context {self.context_digest}"
 
@@ -210,7 +202,7 @@ class PreviewProvenance(NativeContextProvenance):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ResourceProvenance(HashedProvenance):
+class ResourceProvenance(Sha256Digest, Provenance):
     path: str
     representation: str
 

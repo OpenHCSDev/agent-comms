@@ -86,20 +86,6 @@ class OwnerCutover(ABC):
         failure.abandon()
         raise failure
 
-    def restore_unchanged(self, failure: StoppedOwnerFailure) -> NoReturn:
-        """Try the operation's recovery method before its caller exits.
-
-        Let recover() decide whether recovery succeeded; do not infer success
-        from exception text. Do not repeat installation or input. If recovery
-        fails, keep the operation for review and report both failures.
-        """
-        try:
-            failure.recover()
-        except BaseException as recovery_error:
-            failure.add_note(f'Original-runtime recovery refused or failed: {recovery_error!r}')
-            self.leave_stopped(failure)
-        raise failure
-
 
 class MaintainedOwnerCutover(OwnerCutover):
     """Stop an exact fleet while its durable Draining state holds new turns.
