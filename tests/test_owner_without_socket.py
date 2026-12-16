@@ -8,7 +8,7 @@ import os
 import pytest
 
 from agent_comms.execution.process_identity import ProcessIdentity
-from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.transport.owner_connection import OwnerConnection
 
 

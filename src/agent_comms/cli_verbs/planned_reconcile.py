@@ -8,7 +8,7 @@ from typing import Annotated
 from agent_comms.cli_support.store_reconcile import StoreReconcileCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.nominal.field_codec import Argument
-from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.storage.locked_store import LiveFilesRequest
 from agent_comms.storage.typed_table import ExternalStore, ReconciledFile, StoreRewrite
 

@@ -25,8 +25,18 @@ from agent_comms.planning.orders import (
     PendingProblemOrder,
 )
 from agent_comms.planning.pull_requests import PullRequestLink
+from agent_comms.projects.checkout_allocations import (
+    CheckoutAllocation,
+    GoalCheckoutAllocation,
+    MemoryHolder,
+    ScopedDirectory,
+    StorageRule,
+    UnitStorage,
+    WorkCheckoutAllocation,
+)
 from agent_comms.projects.checkouts import Checkout, DetachedStart
-from agent_comms.projects.git_history import CheckoutHistory, RepositoryReads
+from agent_comms.projects.commit_graph import CheckoutHistory
+from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
@@ -37,15 +47,6 @@ from agent_comms.projects.shell_effects import (
     shell_storage_effects, ForbiddenStorageEffect, BuildStorageEffect, AllocateStorageEffect, ForbiddenRepositoryStorageEffect, WriteStorageEffect,
 )
 from agent_comms.projects.storage_projection import StorageProjection, StorageProjectionReadings
-from agent_comms.projects.storage_rules import (
-    CheckoutAllocation,
-    GoalCheckoutAllocation,
-    MemoryHolder,
-    ScopedDirectory,
-    StorageRule,
-    UnitStorage,
-    WorkCheckoutAllocation,
-)
 from agent_comms.registry.registry_document import RegisteredTeamProject
 from agent_comms.registry.thread_creation import RecordedCreationTime
 from agent_comms.registry.thread_storage import (

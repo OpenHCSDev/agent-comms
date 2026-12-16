@@ -60,12 +60,12 @@ from agent_comms.presentation import (
     ReadState,
     WireRevision,
 )
+from agent_comms.registry.reply_preparation import ReplyIndexResult
 from agent_comms.registry.thread_views import ThreadView
 from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.registry_document import RegistrySnapshot, UnreadRegistry
 from agent_comms.registry.registry_names import DeletedThread
 from agent_comms.registry.thread_presentation import ThreadPresentation
-from agent_comms.registry.view_unread import ReplyIndexResult
 from agent_comms.storage.locked_store import LockedStore
 from agent_comms.storage.native_changes import ChangeSource, FileSource
 from agent_comms.storage.typed_table import TypedTable

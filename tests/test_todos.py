@@ -75,9 +75,9 @@ from agent_comms.planning.owner_requests import NewestOpenRequest
 from agent_comms.planning.plan_phases import PlanPhase, RetainedStorePhase
 from agent_comms.planning.problem_findings import ExpectedProblem
 from agent_comms.planning.pull_requests import PullRequestCommit, PullRequestLink
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.projects.work_branches import WorkBranchError, WorkBranches
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import CoreWatcherIncarnation

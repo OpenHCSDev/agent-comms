@@ -19,13 +19,13 @@ from agent_comms.planning.orders import (
     ProgressRead,
 )
 from agent_comms.projects.change_report import FileLine
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.projects.git_history import RepositoryReads
-from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.projects.storage_rules import (
+from agent_comms.projects.checkout_allocations import (
     StorageRule,
     UnitStorage,
 )
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.projects.git_history import RepositoryReads
+from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.team.standing_rules import (

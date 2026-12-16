@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Annotated
 
 from agent_comms.nominal.field_codec import BoundedText
-from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoiceUnion
 
 

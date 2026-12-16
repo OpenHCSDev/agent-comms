@@ -55,9 +55,9 @@ from agent_comms.installer.runtime_resolution import (
     RuntimeStackContract,
 )
 from agent_comms.installer.target_tree import STEPS
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
-from agent_comms.projects.storage_rules import StorageRule
 
 HOME = Path.home()
 

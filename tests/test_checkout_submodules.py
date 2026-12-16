@@ -23,6 +23,7 @@ from agent_comms.planning.orders import (
     WithdrawTodo,
 )
 from agent_comms.projects.change_report import FileLine
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import (
     Checkout,
     CheckoutHoldsWorkError,
@@ -35,7 +36,6 @@ from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.registry_document import RegisteredTeamProject
 from agent_comms.registry.thread_creation import RecordedCreationTime
 from agent_comms.registry.thread_status import ArchivedThreadStatus, StoppedThreadStatus

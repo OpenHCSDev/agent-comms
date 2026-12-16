@@ -25,7 +25,7 @@ from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.installer.backup import pinned_bus_files, saved_bus_files
 from agent_comms.installer.refusals import UpgradeRefused
 from agent_comms.nominal.field_codec import ThreadLookup
-from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.registry.registry_document import RegistryEntry
 from agent_comms.registry.registry_store import RegistryCut, RegistryStore
 from agent_comms.storage.locked_store import (

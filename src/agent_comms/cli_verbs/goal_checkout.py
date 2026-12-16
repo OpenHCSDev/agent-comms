@@ -11,8 +11,8 @@ from agent_comms.cli_support.checkout_grant import (
     PreparedCheckoutCliCommand,
 )
 from agent_comms.nominal.field_codec import Argument
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.repository_sources import RepositorySource
-from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.threads import Thread
 
 

@@ -7,13 +7,15 @@ import pytest
 
 import fixture_git
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.projects.git_history import (
+from agent_comms.projects.commit_graph import (
     CheckoutHistory,
     CommitMessages,
-    CommitsNaming,
     GitCommit,
     GitHistoryCache,
     GitHistorySnapshot,
+)
+from agent_comms.projects.git_history import (
+    CommitsNaming,
     RepositoryReads,
 )
 from agent_comms.projects.repo import Repo

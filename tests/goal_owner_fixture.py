@@ -15,7 +15,7 @@ from agent_comms.execution.native_arguments import GivenBinary
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.execution.turn_input_source import NoTurnAcceptance
-from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.projects.checkout_allocations import StorageRule
 
 
 def canonical_goal_wire(root):

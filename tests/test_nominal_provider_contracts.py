@@ -42,6 +42,7 @@ from agent_comms.planning.goal_work import (
     GoalObservation,
     GoalOwner,
 )
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.execution.backend import NativeSession
 from agent_comms.messaging.channel_management import ChannelManagement
@@ -63,7 +64,6 @@ from agent_comms.planning.goal_failure_observation import GenerationFailureSourc
 from agent_comms.planning.goals import GoalDeclaration
 from agent_comms.planning.orders import ProblemOrder, Todo, TodoStore
 from agent_comms.presentation import ChannelView
-from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.execution.prompt_state import PromptState
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.relationship_source import RelationshipSource

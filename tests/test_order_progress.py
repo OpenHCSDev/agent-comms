@@ -27,9 +27,9 @@ from agent_comms.planning.orders import (
 )
 from agent_comms.projects.checkout_status import CheckoutStatus
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.projects.commit_graph import EveryCommit
 from agent_comms.projects.git_history import (
     CommitsNaming,
-    EveryCommit,
     RepositoryReads,
 )
 from agent_comms.projects.git_errors import GitCommandError

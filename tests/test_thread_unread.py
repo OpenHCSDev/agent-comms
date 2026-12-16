@@ -10,9 +10,7 @@ from agent_comms.comms import wire
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
-from agent_comms.registry.threads import NativeThread
-from agent_comms.registry.view_unread import (
+from agent_comms.registry.reply_preparation import (
     CappedCount,
     Counted,
     Indexing,
@@ -24,6 +22,8 @@ from agent_comms.registry.view_unread import (
     RevisionMoved,
     TranscriptReply,
 )
+from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
+from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.file_observation import FileRevision
 from agent_comms.transport.tools.sidebar import CommsMarkThreadViewReadTool
 from agent_comms.ui_model.unread import (

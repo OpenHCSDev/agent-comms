@@ -27,7 +27,7 @@ from agent_comms.installer.logs import InstallLogs, InstallUnit
 from agent_comms.installer.request import InstallRequest
 from agent_comms.installer.target_tree import TargetTree
 from agent_comms.nominal.field_codec import FieldCodec, PathText
-from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.projects.checkout_allocations import StorageRule
 
 
 @dataclass(frozen=True)

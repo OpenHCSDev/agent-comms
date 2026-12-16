@@ -55,7 +55,7 @@ from agent_comms.installer.reporting import RootWriter
 from agent_comms.installer.runtime_stack import Extendable, RuntimeStack, TargetRuntime
 from agent_comms.installer.runtime_wire import CrossesRuntimes
 from agent_comms.nominal.field_codec import PathText
-from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.storage.locked_store import FilesRequest, LiveFilesRequest
 from agent_comms.storage.maintenance_barrier import (

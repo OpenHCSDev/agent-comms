@@ -10,7 +10,7 @@ import pytest
 
 import pytest_session as sessions
 from agent_comms.execution.test_lease import HostTestLease, InheritedTestRun, NewTestRun
-from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.projects.checkout_allocations import StorageRule
 
 pytest_plugins = ("pytester",)
 

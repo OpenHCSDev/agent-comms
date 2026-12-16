@@ -41,8 +41,8 @@ from agent_comms.installer.upgrade_records import (
 from agent_comms.messaging.history_result import ChannelHistoryPageResult
 from agent_comms.messaging.messages import Message, TeamUpdatePosition, ThreadLookup
 from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout, ScratchCheckout
-from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.locked_store import LiveFilesRequest

@@ -97,6 +97,7 @@ from agent_comms.installer.backup import (
     saved_bus_files,
 )
 from agent_comms.installer.carry import CarryChain
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.registry.scoped_rule_deal import rule_gate_disabled_reasons
 from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.interpreter_operation import (
@@ -162,7 +163,6 @@ from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.nominal.field_codec import PathText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
-from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.storage.locked_store import (
     BusFile,

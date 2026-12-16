@@ -66,7 +66,7 @@ from agent_comms.projects.change_report import (
     OrderRoots,
 )
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.projects.git_history import CheckoutHistory
+from agent_comms.projects.commit_graph import CheckoutHistory
 from agent_comms.projects.git_errors import (
     GitCommandError,
     UnavailableCommitError,

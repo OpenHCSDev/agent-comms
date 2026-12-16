@@ -17,6 +17,7 @@ from agent_comms.nominal.field_codec import Argument, FieldCodec, Normalize, Pat
 from agent_comms.nominal.lifecycle_capability import Complete
 from agent_comms.planning.goals import Goal
 from agent_comms.planning.orders import Todo
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout, CheckoutStart
 from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.repo import Repo
@@ -31,7 +32,6 @@ from agent_comms.projects.shell_effects import (
 )
 from agent_comms.projects.storage_admission import CheckoutDestination
 from agent_comms.projects.storage_projection import StorageProjection
-from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.threads import Thread
 from agent_comms.transport.tool_caller import ThreadCaller
 
