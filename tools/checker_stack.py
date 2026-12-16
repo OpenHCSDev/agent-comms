@@ -114,9 +114,15 @@ class CheckerStack(Stack, StackSources):
         """Derived disjoint lock evidence, never another editable selection ledger."""
         excluded = self.local_names | self.shared_names
         retained = self.bootstrap_lock.external(excluded)
-        for lock in self.runtime_locks.values():
-            for name, package in lock.external(excluded).items():
+        for side in (HeadSide, BaseSide):
+            for name, package in self.runtime_locks[side].external(excluded).items():
                 if name in retained:
+                    # Branch-tracking siblings (branch=main) float forward with HeadSide.
+                    if (
+                        retained[name].source.tracked(retained[name].name)
+                        and package.source.tracked(package.name)
+                    ):
+                        continue
                     retained[name].require_retained(package)
                 retained[name] = package
         return retained
