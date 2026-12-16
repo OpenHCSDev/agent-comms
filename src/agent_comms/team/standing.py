@@ -567,31 +567,16 @@ class UnownedWheelSpin(IdleExecutors, UndatedIndependentStandingRule, FamilyScan
                    snapshot: RegistrySnapshot | None = None) -> tuple[UnownedWheelSpin, ...]:
         snapshot = snapshot if snapshot is not None else comms.registry.snapshot()
         open_orders = comms.goals.todos.board()
-        return cls.scan_orders(
-            comms,
-            HeldOrders.from_open_orders(open_orders, snapshot),
-            PullRequests(),
-            open_orders=open_orders,
-            snapshot=snapshot,
+        return cls.paired(
+            comms, open_orders, HeldOrders.from_open_orders(open_orders, snapshot),
+            PullRequests(), snapshot=snapshot,
         )
 
     @classmethod
     def scan_observed(cls, comms: TeamComms,
                       observed: Sequence[TeammateState], frame: HeartbeatFrame) -> tuple[UnownedWheelSpin, ...]:
-        return cls.scan_orders(
-            comms, frame, frame.pulls,
-            open_orders=frame.open_orders, snapshot=frame.snapshot,
-        )
-
-    @classmethod
-    def scan_orders(cls, comms: TeamComms,
-                    scan: HeldOrders, pulls: PullRequests, *,
-                    open_orders: Iterable[Todo] | None = None,
-                    snapshot: RegistrySnapshot | None = None) -> tuple[UnownedWheelSpin, ...]:
         return cls.paired(
-            comms,
-            comms.goals.todos.board() if open_orders is None else open_orders,
-            scan, pulls, snapshot=snapshot,
+            comms, frame.open_orders, frame, frame.pulls, snapshot=frame.snapshot,
         )
 
     @classmethod

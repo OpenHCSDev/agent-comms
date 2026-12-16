@@ -10,16 +10,17 @@ from pathlib import Path
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_reader import BusReader
-from agent_comms.messaging.published_bus import PublishedBus
 from agent_comms.messaging.publisher import Publisher
 from agent_comms.messaging.watched import FileSource
 from agent_comms.registry.registration import Registration
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier, MaintenanceHeldError
+from agent_comms.transport.bus_contracts import BusMessages
 
 
-class LivePublishedBus[Writes: Publisher](PublishedBus[Writes], BusReader):
+class LivePublishedBus[Writes: Publisher](BusMessages, BusReader):
     """Live publication and read resources without historical presentation machinery."""
 
+    publisher: Writes
     def __init__(
         self, root: Path, registry: Registration, publisher: type[Writes],
     ) -> None:

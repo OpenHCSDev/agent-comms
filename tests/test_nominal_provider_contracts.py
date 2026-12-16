@@ -50,8 +50,8 @@ from agent_comms.execution.owned_turn import OwnedTurn, TurnGoalAccount
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_inputs import InputForwarding
 from agent_comms.execution.turn_output import TurnOutput
+from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.messaging.channels import Channel
-from agent_comms.messaging.published_bus import BusResources
 from agent_comms.execution.pi_events import NativeOperationError
 from agent_comms.execution.pi_events import Response
 from agent_comms.execution.pi_wire import PiDiagnostic
@@ -64,13 +64,12 @@ from agent_comms.planning.orders import ProblemOrder, Todo, TodoStore
 from agent_comms.presentation import ChannelView
 from agent_comms.execution.prompt_state import PromptState
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.thread_reads import ThreadCheckoutSource, ThreadOwnerSource, ThreadOwnerStatus
-from agent_comms.registry.thread_status import ThreadStatus
+from agent_comms.registry.thread_reads import ThreadCheckoutSource, ThreadOwnerSource
 from agent_comms.registry.threads import Thread
 
 
 @pytest.mark.parametrize("provider, contract", (
-    (ActivityClocks, SentClocks), (BusResources, ActivitySource),
+    (ActivityClocks, SentClocks), (BusReader, ActivitySource),
     (HistoryViews, SentHistorySource), (Channel, StoredThreadOrder),
     (ChannelManagement, ChannelOrderSource), (Channel, SortedChannel),
     (ChannelView, ChannelSortView),
@@ -84,7 +83,7 @@ from agent_comms.registry.threads import Thread
     (LaunchPermit, GoalFailurePermit), (ReportedText, NativeResponseErrorRead),
     (PiOmitted, NativeResponseErrorRead), (Response, NativeResponseFailureRead),
     (NativeOperationError, NativeOperationFailureRead), (AgentActivity, RuntimeInfoWrites),
-    (StorageRule, ThreadCheckoutSource), (ThreadStatus, ThreadOwnerStatus),
+    (StorageRule, ThreadCheckoutSource),
     (RegistrySnapshot, ThreadOwnerSource),
 ))
 def test_original_providers_declare_the_required_read_capabilities(provider, contract):

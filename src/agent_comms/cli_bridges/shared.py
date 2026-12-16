@@ -371,7 +371,7 @@ class SuppliedSession(BindingSession):
         return self.session
 
     def supplied(self) -> dict[str, str]:
-        return {FieldCodec.record_key(BindingIdentity, 'thread'): self.session}
+        return {FieldCodec.record_key(Binding, 'thread'): self.session}
 
 
 @dataclass(frozen=True)
@@ -527,8 +527,9 @@ class RegisteredReader(BindingAddress, StoredRowDerivation):
 
 
 @dataclass(frozen=True, kw_only=True)
-class BindingIdentity(SessionBinding):
+class Binding(SessionBinding, BridgeStateTable, TypedTable):
     owner: Annotated[ThreadIncarnation, DerivedColumn(source=RegisteredReader)]
+    dropped_fields = ('bus',)
 
     @property
     def bus(self) -> str:
@@ -537,10 +538,6 @@ class BindingIdentity(SessionBinding):
     def recipient(self, comms: Comms) -> ThreadIncarnation:
         current = comms.registry.require_lookup(self.owner.require_recorded().lookup)
         return current.incarnation
-
-@dataclass(frozen=True)
-class Binding(BindingIdentity, BridgeStateTable, TypedTable):
-    dropped_fields = ('bus',)
 
     @staticmethod
     def bus_head(root: str) -> BridgePosition:

@@ -161,38 +161,32 @@ class ShadowingRelationshipGroup(SortableRelationshipGroup):
     default_order = LastActivityThreadSort
 
     @classmethod
-    def supply(cls, context: RelationshipContext) -> tuple[RelationshipEntry, ...]:
-        entries: list[RelationshipEntry] = []
-        for shadow in context.shadows:
-            if shadow.watcher_incarnation != context.thread.incarnation:
-                continue
-            entries.append(context.thread_entry(
-                shadow.target_incarnation,
-                timestamp=shadow.created_at,
-                detail=shadow.detail(),
-                sources=("shadow",),
-            ))
-        return tuple(entries)
-
-
-class ShadowedByRelationshipGroup(SortableRelationshipGroup):
-    title = "Shadowed by"
-    empty_text = "No backseat watchers"
-    default_order = LastActivityThreadSort
+    def _shadow_endpoints(cls, shadow: ShadowRelation) -> tuple[ThreadIncarnation, ThreadIncarnation]:
+        return shadow.watcher_incarnation, shadow.target_incarnation
 
     @classmethod
     def supply(cls, context: RelationshipContext) -> tuple[RelationshipEntry, ...]:
         entries: list[RelationshipEntry] = []
         for shadow in context.shadows:
-            if shadow.target_incarnation != context.thread.incarnation:
+            owner, counterpart = cls._shadow_endpoints(shadow)
+            if owner != context.thread.incarnation:
                 continue
             entries.append(context.thread_entry(
-                shadow.watcher_incarnation,
+                counterpart,
                 timestamp=shadow.created_at,
                 detail=shadow.detail(),
                 sources=("shadow",),
             ))
         return tuple(entries)
+
+
+class ShadowedByRelationshipGroup(ShadowingRelationshipGroup):
+    title = "Shadowed by"
+    empty_text = "No backseat watchers"
+
+    @classmethod
+    def _shadow_endpoints(cls, shadow: ShadowRelation) -> tuple[ThreadIncarnation, ThreadIncarnation]:
+        return shadow.target_incarnation, shadow.watcher_incarnation
 
 
 @dataclass(frozen=True, slots=True)

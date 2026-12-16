@@ -2,7 +2,7 @@
 
 from agent_comms.execution.input_ingress import InputIngressContext
 from agent_comms.registry.threads import Thread
-from agent_comms.messaging.published_bus import BusResources
+from agent_comms.messaging.bus_reader import BusReader
 from collections.abc import Iterable
 from pathlib import Path
 from agent_comms.registry.registration import Registration
@@ -23,7 +23,7 @@ class HistoryReadSource(
 
     root: Path
     registry: Registration
-    bus: BusResources
+    bus: BusReader
     channels: RelationshipCatalogSource
 
     @abstractmethod

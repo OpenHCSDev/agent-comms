@@ -164,12 +164,6 @@ class CheckoutEdits:
         return cls.observe(checkout, paths, tuple(Path(name)
                            for name in sorted(names.split("\0")) if name))
 
-    def reobserve(self, checkout: PublishingCheckout,
-                  excluded: tuple[Path, ...] = ()) -> CheckoutEdits:
-        """Recheck the reviewed paths, independently of a new commit's ignore rules."""
-        return self.observe(checkout, self.pathspec(excluded),
-                            tuple(item.relative for item in self.untracked))
-
     @classmethod
     def observe(cls, checkout: PublishingCheckout, paths: tuple[str, ...],
                 untracked: tuple[Path, ...]) -> CheckoutEdits:
@@ -360,7 +354,11 @@ class CheckoutSyncReceipt:
     def observe_completed(cls, checkout: PublishingCheckout, update: CheckoutSync,
                           before: CheckoutSyncState, retained: CheckoutEdits,
                           target: str, branch: str) -> CheckoutSyncReceipt:
-        if retained.reobserve(checkout, update.relocated_paths()) != retained:
+        reobserved = CheckoutEdits.observe(
+            checkout, CheckoutEdits.pathspec(update.relocated_paths()),
+            tuple(item.relative for item in retained.untracked),
+        )
+        if reobserved != retained:
             raise ValueError("Checkout update changed unrelated local work; retain this state for inspection")
         after = CheckoutSyncState.capture(checkout)
         if after.head != target or after.branch != branch or after.default_head != target:

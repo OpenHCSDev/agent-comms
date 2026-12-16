@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from agent_comms.cli_bridges.antigravity_rule_gate import AntigravityRuleGate
-from agent_comms.cli_bridges.hook_reread import SliceReminder
+from agent_comms.cli_bridges.hook_reread import ReminderCall
 from agent_comms.cli_bridges.shared import Binding, BridgeBeginning
 from agent_comms.comms import Comms
 from agent_comms.messaging.channel_targets import ChannelTarget, ThreadTarget
@@ -87,7 +87,7 @@ def test_deck_start_take_and_prime_inject_owner_bus_messages_while_slice_reminde
     primed = start.primed(LightPrime)
     assert any("Direct DM directive for worker" in part for part in primed)
 
-    reminder = SliceReminder(
+    reminder = ReminderCall(
         session_id="sess-1",
         transcript_path=str(transcript),
         hook_event_name="PostToolUse",

@@ -11,7 +11,6 @@ from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.bus import BusSnapshot
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_reads import (
-    ConversationRead,
     MessageIdentityRead,
     MessageReferencesRead,
 )
@@ -28,14 +27,11 @@ from agent_comms.registry.task_registry import TaskRegistry
 
 
 def test_retained_read_uses_the_actual_message_and_input_providers():
-    assert issubclass(BusReader, ConversationRead)
     assert issubclass(BusReader, MessageReferencesRead)
     assert issubclass(BusReader, MessageIdentityRead)
     assert not isabstract(Bus)
     assert not isabstract(BusSnapshot)
-    conversation = get_type_hints(RetainedTaskFacts.capture)["source"]
-    assert get_origin(conversation) is ConversationRead
-    assert get_args(conversation) == (BusRecord,)
+    assert get_type_hints(RetainedTaskFacts.capture)["source"] is BusReader
     alias = get_type_hints(RetainedTaskFacts.original_input_facts)["inputs"]
     assert get_origin(alias) is InputLookup
     assert get_args(alias) == (InputAttempt,)

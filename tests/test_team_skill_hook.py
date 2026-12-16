@@ -22,7 +22,7 @@ from agent_comms.cli_bridges.hook_requests import (
     ResidentHookOutput,
     SkillRequest,
 )
-from agent_comms.cli_bridges.hook_reread import BoardReminder, DeafReminder, SliceReminder
+from agent_comms.cli_bridges.hook_reread import ReminderCall
 from agent_comms.cli_bridges.session_watch import DeafWatch, WatchClaim
 from agent_comms.cli_bridges.shared import Binding
 from agent_comms.comms import Comms
@@ -243,7 +243,7 @@ def hook_record(transcript, event="PostToolUse"):
 
 
 def unbound_reminders(transcript, monkeypatch, capsys):
-    for _ in range(SliceReminder.every * 2):
+    for _ in range(ReminderCall.every * 2):
         monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(hook_record(transcript))))
         ReminderProgram.main()
         assert capsys.readouterr().out == ""
@@ -261,13 +261,13 @@ def test_a_slice_every_few_calls_rotating_and_dealt_again_at_compaction(tmp_path
     transcript.write_text("")
     start = DeckStart.decode(hook_record(transcript, "SessionStart"), comms=team_bus, binding=team_binding)
     assert start.take()
-    hook = SliceReminder.decode(hook_record(transcript), comms=team_bus, binding=team_binding)
+    hook = ReminderCall.decode(hook_record(transcript), comms=team_bus, binding=team_binding)
     slices = DeckReader.slices()
-    taken = [hook.take(hook.count_call()) for _ in range(SliceReminder.every * 3)]
-    assert taken[SliceReminder.every - 1::SliceReminder.every] == [(text,) for text in slices[:3]]
+    taken = [hook.take(hook.count_call()) for _ in range(ReminderCall.every * 3)]
+    assert taken[ReminderCall.every - 1::ReminderCall.every] == [(text,) for text in slices[:3]]
     assert sum(map(len, taken)) == 3
     assert start.take()  # compaction deals the deck again from its start
-    assert [hook.take(hook.count_call()) for _ in range(SliceReminder.every)][-1] == (slices[0],)
+    assert [hook.take(hook.count_call()) for _ in range(ReminderCall.every)][-1] == (slices[0],)
 
 
 @pytest.mark.parametrize("actor", ("claude-code", "unit-x"))
@@ -275,7 +275,7 @@ def test_rearm_rides_every_tool_call_while_a_running_bridge_has_no_monitor(
         tmp_path: Path, team_session, team_bus: Comms, actor: str):
     """A tagged teammate and an untagged peer share the re-arm behaviour."""
     binding = admitted_binding(team_bus, actor)
-    hook = DeafReminder.decode(hook_record(tmp_path / "session.jsonl"), comms=team_bus, binding=binding)
+    hook = ReminderCall.decode(hook_record(tmp_path / "session.jsonl"), comms=team_bus, binding=binding)
     claim = WatchClaim(hook.session_id)
     deaf = DeafWatch("now (no Monitor holds its reader claim)").line()
     assert deaf not in hook.take(hook.count_call())
@@ -347,7 +347,7 @@ def test_a_recorded_verdict_drops_its_board_line_on_the_next_tool_call(
     # A relative HOME keeps the real AF_UNIX endpoint below its path-length limit.
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HOME", "home")
-    hook = BoardReminder.decode(hook_record(tmp_path / "session.jsonl"), comms=comms, binding=admitted_binding(comms, "colleague"))
+    hook = ReminderCall.decode(hook_record(tmp_path / "session.jsonl"), comms=comms, binding=admitted_binding(comms, "colleague"))
     claim = WatchClaim(hook.session_id)
     claim.path.parent.mkdir(parents=True)
     record = WatchRecord("colleague", str(comms.root), ("watch",), tmp_path / "inbox")
@@ -381,7 +381,7 @@ def test_board_start_line_disappears_when_its_phase_order_is_sent(notification_b
     comms = notification_bus
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HOME", "home")
-    hook = BoardReminder.decode(hook_record(tmp_path / "session.jsonl"), comms=comms, binding=admitted_binding(comms, "colleague"))
+    hook = ReminderCall.decode(hook_record(tmp_path / "session.jsonl"), comms=comms, binding=admitted_binding(comms, "colleague"))
     claim = WatchClaim(hook.session_id)
     claim.path.parent.mkdir(parents=True)
     record = WatchRecord("colleague", str(comms.root), ("watch",), tmp_path / "inbox")
@@ -459,7 +459,7 @@ def test_a_tool_call_prints_only_new_rows_naming_its_session(
     assert comms.registry.require("colleague").heartbeat_delivery is OffHeartbeatDelivery
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HOME", "home")
-    hook = BoardReminder.decode(hook_record(tmp_path / "session.jsonl"), comms=comms, binding=admitted_binding(comms, "colleague"))
+    hook = ReminderCall.decode(hook_record(tmp_path / "session.jsonl"), comms=comms, binding=admitted_binding(comms, "colleague"))
     claim = WatchClaim(hook.session_id)
     claim.path.parent.mkdir(parents=True)
     record = WatchRecord("colleague", str(comms.root), ("watch",), tmp_path / "inbox")
@@ -590,8 +590,8 @@ def test_the_resident_commands_order_the_reads_once_then_put_slices_inline(
     transcript.write_text("")
     run = run_resident(monkeypatch, capsys, transcript, comms=team_bus, binding=team_binding)
     assert run(SkillRequest)
-    outputs = [run(ReminderRequest) for _ in range(SliceReminder.every)]
-    assert outputs[:-1] == [""] * (SliceReminder.every - 1)
+    outputs = [run(ReminderRequest) for _ in range(ReminderCall.every)]
+    assert outputs[:-1] == [""] * (ReminderCall.every - 1)
     context = json.loads(outputs[-1])["hookSpecificOutput"]["additionalContext"]
     assert context == DeckReader.slices()[0]
     assert "Read each of these" not in context
@@ -622,8 +622,8 @@ def test_each_bound_peer_gets_the_shared_sources_and_reminders(
     assert "Read each of these" in context and "What the registered boards hold:" in context
     assert "FUCK YOUR COMPACTION" not in context
     assert "WHAT TRISTAN ACTUALLY SAID LAST" in context
-    outputs = [run(ReminderRequest) for _ in range(SliceReminder.every)]
-    assert outputs[:-1] == [""] * (SliceReminder.every - 1)
+    outputs = [run(ReminderRequest) for _ in range(ReminderCall.every)]
+    assert outputs[:-1] == [""] * (ReminderCall.every - 1)
     context = json.loads(outputs[-1])["hookSpecificOutput"]["additionalContext"]
     assert context == DeckReader.slices()[0]
     assert transcript.with_suffix(".deck.json").exists()
@@ -707,8 +707,8 @@ def test_changing_the_team_project_preserves_the_peer_deal_and_real_child_delega
     team_session.registry.set_team_project(RegisteredTeamProject((Repo(
         checkout=tmp_path, github=RepositoryName.from_wire("owner/repo")),)))
     dealt = transcript.with_suffix(".deal.json").read_bytes()
-    reminder = BoardReminder.decode(hook_record(transcript), comms=team_bus, binding=team_binding)
-    assert [reminder.take(reminder.count_call()) for _ in range(SliceReminder.every - 1)] == [()] * (SliceReminder.every - 1)
+    reminder = ReminderCall.decode(hook_record(transcript), comms=team_bus, binding=team_binding)
+    assert [reminder.take(reminder.count_call()) for _ in range(ReminderCall.every - 1)] == [()] * (ReminderCall.every - 1)
     assert transcript.with_suffix(".deck.json").exists()
     assert transcript.with_suffix(".deal.json").read_bytes() == dealt
     StopHook.decode({"hook_event_name": "Stop", "session_id": "s",

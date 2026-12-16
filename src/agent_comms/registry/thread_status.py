@@ -43,7 +43,6 @@ from agent_comms.registry.thread_presentation import (
     ThreadPresentation,
     UnavailableThreadOwnerBinding,
 )
-from agent_comms.registry.thread_reads import ThreadOwnerStatus
 
 
 class AlwaysListed:
@@ -87,7 +86,6 @@ class ThreadStatus(
     LifecycleCapability,
     DeclaredFamily,
     ProcessFence['ThreadStatus'],
-    ThreadOwnerStatus[PresenceSnapshot, PresenceThread],
     affix='ThreadStatus',
 ):
     def may_be_active(self) -> bool:

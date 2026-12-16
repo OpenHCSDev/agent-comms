@@ -55,7 +55,7 @@ from agent_comms.messaging.channel_targets import (
 from agent_comms.messaging.message_directions import DirectiveWriter
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.messaging.published_bus import PublishedBus
+from agent_comms.messaging.live_bus import LivePublishedBus
 from agent_comms.nominal.field_codec import (
     DefaultNonNull,
     Description,
@@ -253,7 +253,7 @@ class ProblemGoals(ABC):
 
     root: Path
     registry: Registration
-    bus: PublishedBus
+    bus: LivePublishedBus
 
     @property
     @abstractmethod
@@ -1283,10 +1283,6 @@ class ProgressCheckout(DeclaredFamily, affix="Checkout"):
         """Every published remote reference this history holds; a retired checkout has none."""
         return ()
 
-    def unpublished_commits(self, todo: Todo, refs: tuple[str, ...]) -> tuple[ProgressPoint, ...]:
-        """Problem commits no remote reference reaches."""
-        return self.read_commits(todo, refs, *self.remote_refs())
-
     def read_commits(self, todo: Todo, refs: tuple[str, ...],
                      *excluded: str) -> tuple[ProgressPoint, ...]:
         """Consume this capture's selected refs inside its checkout failure boundary."""
@@ -1679,7 +1675,7 @@ class MeasuredProgressSource(ProgressSource):
                   worktrees: tuple[PresentCheckout, ...], refs: tuple[str, ...]) -> Self:
         source = super().from_refs(todo, pulls, checkout, worktrees, refs)
         return replace(source,
-                       unpublished_commits=checkout.unpublished_commits(todo, refs),
+                       unpublished_commits=checkout.read_commits(todo, refs, *checkout.remote_refs()),
                        recorded_readings=checkout.readings(source, refs))
 
 
@@ -5191,7 +5187,6 @@ class ReleaseTodo(ReleasesHold, TodoOperation, StoryEvent, TodoHolder):
 
     def story_text(self) -> str:
         return f"{self.actor.name} released {self.previous.owner}: {self.reason.text}"
-    actor: ThreadIncarnation
     previous: Assignment
     reason: StrikeReason
     at: EventTime = field(default_factory=lambda: EventTime.capture(time.time()))

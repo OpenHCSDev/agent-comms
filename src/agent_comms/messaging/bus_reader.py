@@ -25,7 +25,6 @@ from agent_comms.messaging.message_page import (
 )
 from agent_comms.messaging.message_reference import FirstUnreadStart, InboxStart, NewestUnreadStart
 from agent_comms.messaging.messages import Message
-from agent_comms.messaging.published_bus import BusCatalog
 from agent_comms.messaging.read_basis import (
     AnonymousViewer,
     Conversation,
@@ -49,6 +48,9 @@ from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_store import RegistryCut
+from agent_comms.messaging.display_sources import ActivitySource
+from agent_comms.registry.catalog_document import CatalogAccess
+from agent_comms.messaging.channel_targets import ChannelTarget
 
 
 class PendingProjection(ABC):
@@ -141,9 +143,12 @@ class UnreadCut:
         return counts
 
 
-class BusReader(CaptureBus, BusCatalog):
+class BusReader(CaptureBus, ActivitySource):
     """Live read-only bus access independent of publication, history archive, and coordination."""
 
+    bus: Bus
+    reads: ReadLedger
+    _channels: ChannelCatalog
     def __init__(self, root: Path, registry: Registration):
         self.bus = Bus(Bus.path_in(root))
         self.reads = ReadLedger.at(root)
@@ -326,3 +331,20 @@ class BusReader(CaptureBus, BusCatalog):
 
     def channels(self) -> Sequence[str]:
         return list(self.channel_declarations())
+
+    def require_channel(self, target: str) -> Channel:
+        return self.channel_in(self._channels.read_shared(), target)
+
+    def channel_in(self, catalog: CatalogAccess, target: str) -> Channel:
+        """A lookup needs its own channel's clocks only. Every inbox read makes several, and the
+        whole index is a thousand rows."""
+        name = ChannelTarget.normalize_name(target)
+        return catalog.require_channel(name, self.bus.channel_clocks(name))
+
+    def channel_declarations(self):
+        with self.opened_activity() as activity:
+            return self._channels.read_shared().views(activity)
+
+    @contextmanager
+    def opened_activity(self) -> Iterator[ActivityClocks]:
+        yield self.bus.activity_clocks()

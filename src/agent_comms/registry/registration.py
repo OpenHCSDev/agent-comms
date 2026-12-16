@@ -50,13 +50,11 @@ from agent_comms.registry.thread_status import (
 )
 from agent_comms.registry.thread_text import ForkedParent, SubagentRole
 from agent_comms.registry.threads import ExternalThread, NativeThread, SubagentThread, Thread
-from agent_comms.transport.bus_contracts import BusRegistry
 
 _DEFAULT_PRESENCE = ProcessThreadStatus()
 
 
 class Registration(
-    BusRegistry,
     Container[str],
     InputRegistration[Thread],
     ActivityRegistration[Thread, NativeThread, RegistrySnapshot, CheckoutSelectionRule, Routing, TurnLeaseFence, TurnCompletion],

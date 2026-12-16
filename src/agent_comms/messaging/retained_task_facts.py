@@ -14,7 +14,7 @@ import agent_comms.execution.input_attempt as input_attempt
 import agent_comms.messaging.messages as messages
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.input_lookup import InputLookup
-from agent_comms.messaging.message_reads import ConversationRead
+from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import UserSourceTaskFact
 from agent_comms.messaging.task_fact_base import ExactTaskFact, SingleSourceTaskFact
@@ -167,7 +167,7 @@ class RetainedTaskFacts:
     facts: tuple[ExactTaskFact, ...]
 
     @classmethod
-    def capture(cls, source: ConversationRead[messages.BusRecord], owner: ThreadIncarnation) -> RetainedTaskFacts:
+    def capture(cls, source: BusReader[messages.BusRecord], owner: ThreadIncarnation) -> RetainedTaskFacts:
         """Capture declared facts from one participant's immutable native read."""
         lookup = owner.require_recorded().lookup
         after = 0

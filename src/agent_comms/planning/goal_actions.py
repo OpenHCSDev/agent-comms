@@ -404,13 +404,10 @@ class PreparedStandbyGoalAction(StandbyGoalAction, declared_name=None):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CompletionGoalAction(GoalReportAction):
+class CompletedGoalAction(GoalReportAction, AnyInvocable):
     def next_state(self, goal: Goal, ctx: GoalActionContext) -> GoalState:
         return CompletedGoal()
 
-
-@dataclass(frozen=True, kw_only=True)
-class CompletedGoalAction(CompletionGoalAction, AnyInvocable):
     def before_transition(self, goal: Goal, ctx: GoalActionContext) -> None:
         goal.order.require_completion(goal, ctx.goals, ctx.thread.incarnation)
 
