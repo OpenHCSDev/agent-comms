@@ -27,7 +27,7 @@ from agent_comms.execution.turn_failure import (
 from agent_comms.execution.turn_goal_permission import InactiveGoalPermission, TurnGoalPermission
 from agent_comms.execution.turn_inbox import SteerInputPolicy
 from agent_comms.execution.turn_input_source import AcceptedFollowingInput, DeliveredFollowingInput
-from agent_comms.execution.turn_output import TurnOutput
+from agent_comms.execution.backend import TurnOutput
 from agent_comms.execution.turn_watchdog import DEFAULT_MODEL_WAIT, ProgressWatchdog
 from agent_comms.nominal.field_codec import InputId, TurnId
 

@@ -30,7 +30,7 @@ from agent_comms.team.team_verb import TeamVerbActionOffer
 from agent_comms.team.standing_rules import ServicePassFailing
 from agent_comms.team.team_hud import CodexUsage, TeamHud, UnreadableUsage
 from agent_comms.team.team_hud_records import HudRecord, Teammate, TeamOrder
-from agent_comms.team.vibe_check import OverloadDegradation
+from agent_comms.team.team_hud import OverloadDegradation
 from agent_comms.ui_model.hud_groups import (
     IdleGroup,
     InProgressGroup,

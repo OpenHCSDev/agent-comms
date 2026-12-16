@@ -39,11 +39,10 @@ from agent_comms.team.team_hud import (
     TeamBoardPublication,
     TeamBoardPublicationStore,
     TeamHud,
-    TeamHud,
     TeamPlan,
     UnreadableUsage,
 )
-from agent_comms.team.vibe_check import OverloadDegradation
+from agent_comms.team.team_hud import OverloadDegradation
 
 
 def huds():

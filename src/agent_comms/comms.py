@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from agent_comms.context_segments.awareness import AwarenessSegment
-from agent_comms.context_segments.partner_activity import PartnerActivitySegment
-from agent_comms.context_segments.relationships import RelationshipsSegment
 from agent_comms.context_segments.watcher import WatcherRole
 from agent_comms.execution.agent_backend import TurnInputAcknowledger
 from agent_comms.execution.context_owner import ContextOwner
@@ -42,7 +39,6 @@ from agent_comms.registry.collaboration_ledger import CollaborationLedger
 from agent_comms.registry.peer_relation import PeerRelation
 from agent_comms.registry.relationships import ThreadRelationships
 from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
-from agent_comms.registry.thread_configuration import ThreadConfiguration
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_management import ThreadManagement
 from agent_comms.registry.threads import Thread
@@ -52,6 +48,155 @@ from agent_comms.transcript.transcripts import Transcripts
 from agent_comms.transport.bus_context import BusContext
 from agent_comms.execution.config_option import ConfigCatalogSource
 from agent_comms.execution.config_option import ConfigOption
+from dataclasses import dataclass
+from agent_comms.execution.context_provenance import OwnerProvenance
+from agent_comms.execution.turn_context import InstructionSegment
+from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.registry.peer_relation import RelationRecord
+import os
+from agent_comms.execution.acp_extension import CoordinationChangedUpdate
+from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.registry.agent_activity import AgentActivity
+from agent_comms.registry.registration import Registration
+from agent_comms.planning.goal_history import GoalHistoryEntry
+from agent_comms.planning.goals import GoalPeerChange
+from agent_comms.registry.peer_relevance import Informed
+from collections.abc import Sequence
+from agent_comms.execution.context_provenance import WireProvenance
+from agent_comms.messaging.bus import Bus
+from agent_comms.messaging.message_reference import MessageReference
+from agent_comms.registry.peer_relevance import Prioritized
+
+@dataclass(frozen=True, kw_only=True)
+class AwarenessSegment(InstructionSegment):
+    """The sources a reader may consult. Each is rendered as its canonical
+    `MessageReference.name`, the compact spelling a reader parses into
+    `MessageReference(seq, message_id)`; `sources` keeps the references themselves."""
+
+    bus: str
+    sources: tuple[MessageReference, ...]
+
+    @classmethod
+    def capture(cls, path, records):
+        sources = tuple(record.reference for record in records)
+        return super().capture(tuple(WireProvenance(reference) for reference in sources),
+                               bus=str(path), sources=sources)
+
+    @classmethod
+    def for_owner(
+        cls, bus: Bus, owner: Thread, relations: Sequence[PeerRelation],
+    ) -> tuple[AwarenessSegment, ...]:
+        """Bounded frozen-recipient pointers, independent of UI read state.
+
+        The window is the newest received rows, shown in sequence order. Peer relevance
+        orders the selected rows, never changes their window.
+        """
+        first = {
+            relation.peer.require_recorded().lookup
+            for relation in relations
+            if relation.relevance.grants(Prioritized)
+        }
+        rows = tuple(
+            delivery
+            for record in bus.received(
+                owner.incarnation.require_recorded().lookup, limit=100,
+            )
+            for delivery in record.deliveries()
+        )
+        rows = tuple(sorted(
+            rows, key=lambda row: (row.sender_lookup not in first, row.seq),
+        ))
+        return (cls.capture(bus.path, rows),) if rows else ()
+
+    def values(self):
+        return {"pointers": FieldCodec.compact({
+            "bus": self.bus, "sources": [source.name for source in self.sources],
+        }, ensure_ascii=True)}
+
+
+@dataclass(frozen=True)
+class PartnerGoalChange(GoalPeerChange):
+    """The latest recorded change to one peer's goal."""
+
+    peer: str
+    observed_at: float
+    @classmethod
+    def latest(cls, peer: str, history: tuple[GoalHistoryEntry, ...]):
+        if not history:
+            return None
+        entry = history[-1]
+        goal = entry.after
+        values = goal.peer_change_values()
+        return cls(peer=peer, observed_at=entry.observed_at,
+                   goal=values.goal, state=values.state, progress=values.progress)
+@dataclass(frozen=True, kw_only=True)
+class PartnerActivitySegment(InstructionSegment):
+    changes: tuple[PartnerGoalChange, ...]
+    LATEST: ClassVar[int] = 4
+
+    @classmethod
+    def capture(cls, owner, relations, goals):
+        """The most recent goal change of each peer whose relevance keeps ``owner`` informed."""
+        changes = tuple(
+            change
+            for relation in relations
+            if relation.relevance.grants(Informed)
+            for change in (
+                PartnerGoalChange.latest(relation.peer.name, goals.goal_history(relation.peer.name)),
+            )
+            if change is not None
+        )
+        if not changes:
+            return None
+        changes = tuple(sorted(changes, key=lambda change: change.observed_at)[-cls.LATEST:])
+        return super().capture((OwnerProvenance.for_encoded(owner.incarnation, FieldCodec.encode(changes)),), changes=changes)
+
+    def values(self):
+        return {"changes": FieldCodec.compact(FieldCodec.encode(self.changes))}
+
+
+class ThreadConfiguration:
+    """Joins a declared thread, its resolved model and its observed context usage."""
+
+    def __init__(self, root: Path, registry: Registration, threads: ThreadManagement,
+                 agents: AgentActivity) -> None:
+        self.root, self.registry, self.threads, self.agents = root, registry, threads, agents
+
+    def answer(self, name: str) -> CoordinationChangedUpdate:
+        """The pick a picker marks current is the model the thread runs: a CLI inbox thread's
+        is the model its CLI reported (that CLI's provider), not plain CLI inbox."""
+        thread = self.registry.require(name)
+        info = self.agents.agent_info_of(thread.name)
+        connection = self.threads.connection(thread.name)
+        return CoordinationChangedUpdate(
+            thread.incarnation.require_recorded(),
+            str(self.root.resolve()),
+            ProcessIdentity.capture(os.getpid()),
+            thread.worktree,
+            str(connection.running_model),
+            thread.thinking_level.wire_value(),
+            thread.display_title,
+            info.context_reading(),
+            thread.model,
+            connection,
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
+class RelationshipsSegment(InstructionSegment):
+    records: tuple[RelationRecord, ...]
+
+    @classmethod
+    def capture(cls, owner, relations):
+        """Every relation ``owner`` has, in the order its peers are listed."""
+        records = tuple(record for relation in relations for record in relation.records)
+        if not records:
+            return None
+        return super().capture((OwnerProvenance.for_encoded(owner.incarnation, FieldCodec.encode(records)),), records=records)
+
+    def values(self):
+        return {"records": FieldCodec.compact(FieldCodec.encode(self.records))}
+
 
 
 class Comms(

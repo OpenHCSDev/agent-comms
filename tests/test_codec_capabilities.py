@@ -12,7 +12,6 @@ from agent_comms.cli_bridges.claude_session_state import AssistantBlock
 from agent_comms.cli_bridges.cli_protocol import TextWire
 from agent_comms.cli_bridges.codex_protocol import UserInput
 from agent_comms.cli_bridges.opencode_parts import Part
-from agent_comms.execution import pi_durable_backend
 from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.native_startup import NativeStartupPolicy
 from agent_comms.execution.pi_commands import PiCommand
@@ -46,7 +45,7 @@ from agent_comms.execution.provider_records import (
     TextContent,
     UnknownContent,
 )
-from agent_comms.execution.turn_output import TurnOutput
+from agent_comms.execution.backend import TurnOutput
 from agent_comms.execution.turn_phase import (
     ModelWaitPhase,
     PromptAcceptancePhase,

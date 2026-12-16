@@ -27,7 +27,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.thread_identity import UnrecordedThreadIncarnation
-from agent_comms.registry.thread_rows import ThreadRows
+from agent_comms.registry.registry_document import ThreadRows
 from agent_comms.registry.threads import NativeThread
 from goal_owner_fixture import canonical_goal_wire
 

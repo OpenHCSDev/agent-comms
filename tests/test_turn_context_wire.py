@@ -4,7 +4,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
-from agent_comms.context_segments.awareness import AwarenessSegment
+from agent_comms.comms import AwarenessSegment
 from agent_comms.context_segments.native_messages import TranscriptSegment
 from agent_comms.execution.context_store import ContextRequest, ContextSegmentVersion
 from agent_comms.execution.image_input import ImageInput
