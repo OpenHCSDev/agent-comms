@@ -7,7 +7,6 @@ from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.bus import BusSnapshot
 from agent_comms.messaging.channels import Channels
-from agent_comms.messaging.display_unread_selection import DisplayUnreadSelection
 from agent_comms.messaging.read_basis import (
     ChannelDisplayScope,
     DisplayViewer,
@@ -18,6 +17,37 @@ from agent_comms.registry.catalog_document import CatalogDocument
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
+import json
+from agent_comms.messaging.read_basis import UnreadQuery
+from agent_comms.messaging.unread_query_source import UnreadQuerySource
+from agent_comms.registry.registry_provenance import RegistryProvenance
+
+@dataclass(frozen=True, slots=True)
+class DisplayUnreadSelection(UnreadQuerySource):
+    """The complete captured inputs that determine an unread count."""
+
+    seen: ReadCursor
+    scopes: tuple[ChannelDisplayScope, ...]
+    viewer_names: tuple[str, ...]
+    registry: RegistryProvenance
+
+    def queries(self) -> tuple[UnreadQuery, ...]:
+        """Each scope's count resolved against this registry and cursor."""
+        names = json.dumps(self.viewer_names)
+        cursor_index = self.seen.index("viewer", self.registry)
+        return tuple(
+            UnreadQuery(
+                scope.channel,
+                scope.cursor_rows(cursor_index),
+                self.seen.lower_bound(scope, self.registry),
+                *scope.condition,
+                names,
+                scope,
+                scope.unread_scan,
+            )
+            for scope in self.scopes
+        )
+
 
 
 @dataclass(frozen=True, slots=True)

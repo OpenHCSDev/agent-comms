@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from agent_comms.messaging.bus import Bus, DisplayUnread
-from agent_comms.messaging.display_unread_selection import DisplayUnreadSelection
+from agent_comms.messaging.read_selection import DisplayUnreadSelection
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.message_notification import MessageNotification
 from agent_comms.messaging.messages import InfoKind, Message, PublicRecord

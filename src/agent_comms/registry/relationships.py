@@ -39,7 +39,6 @@ from agent_comms.registry.peer_relevance import (
     StrangerRelevance,
 )
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.relationship_history import RelationshipHistoryWindow
 from agent_comms.registry.history_read_source import HistoryReadSource
 from agent_comms.registry.relationship_store import (
     Collaboration,
@@ -68,6 +67,50 @@ from agent_comms.registry.relationship_store import (
     FrozenUnavailableEntry,
 )
 from agent_comms.registry.thread_views import ThreadView
+from agent_comms.messaging.bus import BusSnapshot
+from agent_comms.messaging.bus_publication import Delivered
+from agent_comms.messaging.messages import BusRecord, MessageInput, MessageRole
+
+@dataclass(frozen=True, slots=True)
+class RelationshipHistoryWindow:
+    """Two projections of the same bounded, committed bus snapshot.
+
+    The caller holds the source's reading context for this window's lifetime.
+    Thread groups need only the newest sender/target pair; channel recipients
+    can differ between messages of that pair and require the original records.
+    """
+
+    source: BusSnapshot
+    after: int
+    through: int
+
+    @classmethod
+    def capture(cls, source: BusSnapshot, size: int) -> RelationshipHistoryWindow:
+        through = source.revision()
+        return cls(source, through - size, through)
+
+    @property
+    def limited(self) -> bool:
+        return self.after > 0
+
+    def thread_messages(self) -> tuple[Message, ...]:
+        return self.source.newest_per_conversation(
+            MessageInput.render(MessageRole.stored_conversations()), (),
+            after=self.after, through=self.through,
+        )
+
+    def records(self) -> tuple[BusRecord, ...]:
+        selected = self.source.scoped_page(
+            MessageRole.stored_conversations(), (),
+            lower=self.after, upper=self.through + 1,
+            limit=self.through - self.after,
+        )
+        return self.source.records(message.seq for message in selected)
+
+    def deliveries(self) -> tuple[Delivered, ...]:
+        """Only frozen audiences count; public-only records supply no recipients."""
+        return tuple(delivery for record in self.records() for delivery in record.deliveries())
+
 
 @dataclass(frozen=True, slots=True)
 class ChannelRelationshipRows:

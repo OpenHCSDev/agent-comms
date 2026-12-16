@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from agent_comms.cli_bridges.antigravity_rule_gate import AntigravityRuleGate
-from agent_comms.cli_bridges.hook_reread import ReminderCall
+from agent_comms.cli_bridges.hook_requests import ReminderCall
 from agent_comms.cli_bridges.shared import Binding, BridgeBeginning
 from agent_comms.comms import Comms
 from agent_comms.messaging.channel_targets import ChannelTarget, ThreadTarget
