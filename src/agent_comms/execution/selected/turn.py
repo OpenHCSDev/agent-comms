@@ -40,8 +40,6 @@ from agent_comms.execution.selected.actions import (
     SelectedAction,
 )
 from agent_comms.execution.selected.participant import SelectedParticipant
-from agent_comms.execution.selected.reply import SelectedReplyFor
-from agent_comms.execution.selected.request import SelectedRequest
 from agent_comms.execution.selected.result import CoordinatedTurn
 from agent_comms.execution.selected.session import SelectedSession
 from agent_comms.execution.selected.triage import (
@@ -62,6 +60,145 @@ from agent_comms.execution.turn_phase import (
 from agent_comms.messaging.envelope_claim_transitions import WakeClaim
 from agent_comms.messaging.message_files import MessageFile
 from agent_comms.waking.wake_candidate_index import WakeCandidateIndex
+from abc import ABC, abstractmethod
+from metaclass_registry.mro_dispatch import MroDispatch, handles
+from agent_comms.context_segments.selected import BroadcastReplySegment
+from agent_comms.execution.turn_context import InstructionSegment
+from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget, NamedTarget
+from agent_comms.messaging.channels import Channel
+from agent_comms.messaging.explicit_reply_channel import ExplicitReplyChannel
+from agent_comms.messaging.message_bus import MessageBus
+from asyncio import CancelledError
+from contextlib import asynccontextmanager
+from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.drain_failures import UNAVAILABLE_DRAIN_ERRORS
+from agent_comms.execution.native_failures import NativeRequestFailure
+from agent_comms.execution.private_send_claim import PrivateSendClaim
+from agent_comms.execution.selected.result import publish_native_failure
+from agent_comms.execution.turn_failure import NativePiTerminalFailure
+
+@dataclass(frozen=True)
+class SelectedRequest:
+    participant: SelectedParticipant
+    claim_scope: PrivateSendClaim
+
+    @classmethod
+    async def reserve(cls, participant, session, stage, token, prompt: RenderedInput,
+                      *, attempt: int = 0):
+        return cls(
+            participant,
+            await PrivateSendClaim.reserve(
+                selected=participant,
+                stage=stage,
+                token=token,
+                prompt=prompt,
+                session=session,
+                attempt=attempt,
+            ),
+        )
+
+    @asynccontextmanager
+    async def native_failures(self):
+        try:
+            yield
+        except NativePiTerminalFailure as error:
+            # The current input operation has already confirmed the live failure
+            # and settled this stage after raw writer, child and tool cleanup.
+            sent = await CoordinationWork.run_worker(partial(publish_native_failure,
+                self.participant, error.context.input_id, error.public_message, source_error=error
+            ))
+            for notice in sent.notices:
+                error.add_note(notice)
+            raise
+        except NativeRequestFailure as error:
+            await self._native_failure(error)
+            raise
+        except (CancelledError, *UNAVAILABLE_DRAIN_ERRORS):
+            # After native cleanup, cancellation or an unavailable read leaves
+            # this abandoned request UNKNOWN; settlement errors propagate.
+            await self._settle_unknown()
+            raise
+
+    async def _settle_unknown(self) -> bool:
+        try:
+            await self.claim_scope.stage.fail_unknown(
+                self.participant.bus,
+                self.participant.owner,
+                self.participant.response_owner,
+            )
+            await CoordinationWork.run_worker(partial(
+                self.participant.owner.require_registry, self.participant.comms.registry
+            ))
+        except StaleFence:
+            # A revoked owner cannot settle/publish for its successor. Recovery
+            # retains the original UNKNOWN; this path never reconstructs input.
+            return False
+        return True
+
+    async def _native_failure(self, error: NativeRequestFailure) -> None:
+        if not await self._settle_unknown():
+            return
+        sent = await CoordinationWork.run_worker(partial(error.publish,
+            partial(publish_native_failure, self.participant, self.claim_scope.input_id),
+        ))
+        for notice in sent.notices:
+            error.add_note(notice)
+
+
+class SelectedReply(ABC):
+    @abstractmethod
+    def segment(self, participant: SelectedParticipant) -> InstructionSegment: ...
+
+    @abstractmethod
+    async def complete(
+        self, participant: SelectedParticipant, stage: FullNativeSend, result: NativeTurnResult,
+    ) -> RecoverySnapshot: ...
+class PublishedSelectedReply(SelectedReply):
+    def segment(self, participant: SelectedParticipant) -> InstructionSegment:
+        return participant.batch.response_segment()
+
+    async def complete(
+        self, participant: SelectedParticipant, stage: FullNativeSend, result: NativeTurnResult,
+    ) -> RecoverySnapshot:
+        result.require_publishable()
+        reply = participant.batch.response_message(result.text, participant.owner.thread.name)
+        return await participant.response_owner.publish_responses(
+            participant.store.session.path, participant.bus, stage.fence, (reply,),
+        )
+class ExplicitSelectedReply(SelectedReply):
+    def segment(self, participant: SelectedParticipant) -> InstructionSegment:
+        return BroadcastReplySegment.capture(participant.batch.provenance)
+
+    async def complete(
+        self, participant: SelectedParticipant, stage: FullNativeSend, result: NativeTurnResult,
+    ) -> RecoverySnapshot:
+        completed = await participant.response_owner.finish_without_response(
+            participant.store.session.path, participant.bus, stage.fence,
+        )
+        participant.consume_reply_wait()
+        return completed
+@dataclass(frozen=True)
+class SelectedReplyFor(MroDispatch):
+    bus: MessageBus
+
+    def capture(self, target: str) -> SelectedReply:
+        return self.for_value(CommandTarget.named(target))
+
+    def for_value(self, target: NamedTarget | Channel) -> SelectedReply:
+        return self.handler_for(type(target))(self, target)
+
+    @handles(NamedTarget, Channel)
+    def published(self, target: NamedTarget | Channel) -> SelectedReply:
+        return PublishedSelectedReply()
+
+    @handles(ChannelTarget)
+    def channel(self, target: ChannelTarget) -> SelectedReply:
+        return self.for_value(self.bus.require_channel(target.name))
+
+    @handles(ExplicitReplyChannel)
+    def explicit(self, channel: ExplicitReplyChannel) -> SelectedReply:
+        return ExplicitSelectedReply()
+
 
 
 @dataclass(frozen=True)

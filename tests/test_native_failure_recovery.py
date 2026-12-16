@@ -24,7 +24,7 @@ from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.private_send_stage import TriageNativeSend
 from agent_comms.execution.selected.actions import CodingSelectedAction, NoSelectedWritePlans
 from agent_comms.execution.selected.participant import SelectedParticipant
-from agent_comms.execution.selected.request import SelectedRequest
+from agent_comms.execution.selected.turn import SelectedRequest
 from agent_comms.execution.selected.session import SelectedSession
 from agent_comms.execution.selected.turn import (
     SelectedAttempt,

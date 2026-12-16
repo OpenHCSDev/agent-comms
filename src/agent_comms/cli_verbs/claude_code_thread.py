@@ -12,10 +12,32 @@ from agent_comms.cli_support.conversation_limits import ConversationLimitsCliCom
 from agent_comms.cli_support.named_thread import NamedThreadCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.execution.bus_transcript_import import BusTranscriptImport
 from agent_comms.execution.claude_session_file import ClaudeSessionFile
 from agent_comms.installer.harness_install import Harness
 from agent_comms.nominal.field_codec import Argument
+from agent_comms.execution.importing import ImportBuffer, ImportSnapshot
+from agent_comms.execution.imported_messages import ImportLimits
+from agent_comms.execution.transcript_sources import LatestPage, PagePosition
+from agent_comms.transcript.transcripts import Transcripts
+
+@dataclass(frozen=True, slots=True)
+class BusTranscriptImport:
+    """The newest bus transcript pages that fit the limits, read backwards from the latest."""
+
+    transcripts: Transcripts
+    thread: str
+
+    def snapshot(self, harness: type[Harness], project: Path, limits: ImportLimits) -> ImportSnapshot:
+        buffer = ImportBuffer(limits)
+        position: PagePosition = LatestPage()
+        while True:
+            page = self.transcripts.capture_page_read(self.thread, position=position).read()
+            if not buffer.add_older(page.events) or not page.has_older:
+                break
+            position = page.before.earlier_page()
+        buffer.source_id, buffer.project = self.thread, str(project)
+        return buffer.snapshot(harness)
+
 
 
 @dataclass(frozen=True, kw_only=True)

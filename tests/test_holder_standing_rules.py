@@ -117,7 +117,7 @@ from agent_comms.team.order import (
     Team,
 )
 from agent_comms.team.team_verb import AppliedOrderAction
-from agent_comms.team.questions import unanswered_teammate_asks
+from agent_comms.team.standing import unanswered_teammate_asks
 from agent_comms.team.standing import (
     DeliveryAwaitingJudgement,
     HeartbeatNotStarted,

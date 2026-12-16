@@ -22,7 +22,7 @@ from agent_comms.cli_bridges.hook_requests import (
     ResidentHookOutput,
     SkillRequest,
 )
-from agent_comms.cli_bridges.hook_reread import ReminderCall
+from agent_comms.cli_bridges.hook_requests import ReminderCall
 from agent_comms.cli_bridges.session_watch import DeafWatch, WatchClaim
 from agent_comms.cli_bridges.shared import Binding
 from agent_comms.comms import Comms
