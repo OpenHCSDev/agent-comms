@@ -19,7 +19,6 @@ import time
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -104,7 +103,7 @@ from agent_comms.transport.connector_profile import (
     UiGrantSummary,
     UnrecordedIssue,
 )
-from agent_comms.transport.connector_routes import (
+from agent_comms.transport.connector_server import (
     BoundedRoute,
     LongLivedRoute,
     RunningRequest,

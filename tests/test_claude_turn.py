@@ -15,7 +15,7 @@ from agent_comms.cli_bridges.claude_session_state import (
     TimedRecord,
     ToolUse,
 )
-from agent_comms.cli_bridges.claude_system_events import (
+from agent_comms.cli_bridges.claude_protocol import (
     ApiError,
     UnmodelledSystemEvent,
 )

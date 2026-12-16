@@ -27,7 +27,7 @@ from agent_comms.cli_bridges.codex_protocol import (
     ItemsList,
     RequestParams,
 )
-from agent_comms.cli_bridges.codex_records import (
+from agent_comms.cli_bridges.codex_rollout import (
     ROLLOUT_RECORD,
     ForeignItem,
     ForeignRecord,

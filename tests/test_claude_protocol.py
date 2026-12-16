@@ -13,7 +13,7 @@ from agent_comms.cli_bridges.claude_protocol import (
     WorktreeState,
 )
 from agent_comms.cli_bridges.claude_session_state import ClaudeSession
-from agent_comms.cli_bridges.claude_system_events import BridgeStatus
+from agent_comms.cli_bridges.claude_protocol import BridgeStatus
 
 
 def test_bridge_status_system_record():

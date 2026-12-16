@@ -19,7 +19,7 @@ from agent_comms.installer.commands import InstallCommands
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_environment import RepositoryEnvironment
-from agent_comms.projects.test_environment import DeclaredTestEnvironment
+from agent_comms.cli_verbs.sync_test_environment import DeclaredTestEnvironment
 
 
 def committed_checkout(path: Path) -> Checkout:
