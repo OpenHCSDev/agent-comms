@@ -616,7 +616,7 @@ class ThreadRole(
     ActivityDisplayOutputs,
     ProjectionSource,
     SenderReplyRole[ResponsePolicy],
-    RegistrationInheritance["type[ThreadRole]"],
+    RegistrationInheritance,
     affix='ThreadRole',
 ):
     """Whether a thread executes turns is the member's type; its wire name is its spelling."""
