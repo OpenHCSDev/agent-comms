@@ -164,8 +164,12 @@ class UnsuccessfulChildOutcome(ChildOutcome, declared_name=None):
         return False
 
 
+class InterruptedUnsuccessfulOutcome(UnsuccessfulChildOutcome, InterruptedForkOutcome, declared_name=None):
+    """Unsuccessful child outcome from interruption."""
+
+
 @dataclass(frozen=True)
-class SignaledOutcome(UnsuccessfulChildOutcome, InterruptedForkOutcome):
+class SignaledOutcome(InterruptedUnsuccessfulOutcome):
     signal_number: int
 
     def report_stopped(self, report: Callable[[], None], stop_exits: frozenset[int]) -> None:
@@ -177,7 +181,7 @@ class SignaledOutcome(UnsuccessfulChildOutcome, InterruptedForkOutcome):
 
 
 @dataclass(frozen=True)
-class TimedOutOutcome(UnsuccessfulChildOutcome, InterruptedForkOutcome):
+class TimedOutOutcome(InterruptedUnsuccessfulOutcome):
     termination: ChildOutcome
 
     def report_shutdown(self, output, failure) -> None:

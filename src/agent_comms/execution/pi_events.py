@@ -376,7 +376,11 @@ class RetryAttemptEvent(NativePiEvent, declared_name=None):
         session.watchdog.progress()
 
 
-class AutoRetryStart(PhaseStartEvent, RetryAttemptEvent, DurablePiEvent):
+class RetryPhaseStartEvent(PhaseStartEvent, RetryAttemptEvent, declared_name=None):
+    """Retry attempt event that starts a phase."""
+
+
+class AutoRetryStart(RetryPhaseStartEvent, DurablePiEvent):
     starts = ProviderRetryPhase
 
     def prepare_retry(self, session: TurnSession) -> None:
@@ -956,7 +960,7 @@ class SteeringInterruptStarted(NativePiEvent):
         session.explicit_interrupt = True
 
 
-class SummarizationRetryAttemptStart(PhaseStartEvent, RetryAttemptEvent):
+class SummarizationRetryAttemptStart(RetryPhaseStartEvent):
     starts = SummarizationRetryPhase
 
     pass
@@ -971,7 +975,7 @@ class SummarizationRetryFinished(NativePiEvent, ends=SummarizationRetryPhase):
         session.watchdog.progress()
 
 
-class SummarizationRetryScheduled(PhaseStartEvent, RetryAttemptEvent):
+class SummarizationRetryScheduled(RetryPhaseStartEvent):
     starts = SummarizationRetryPhase
 
     pass
@@ -992,8 +996,12 @@ class PiToolCallEvent(AcceptsPrompt):
         return FieldCodec.decode(ToolCallId, self.tool_call_id.text_or(self.tool_label))
 
 
+class DurablePiToolCallEvent(PiToolCallEvent, DurableNativePiEvent, declared_name=None):
+    """Durable native Pi tool call event."""
+
+
 @dataclass(frozen=True, kw_only=True)
-class ToolExecutionEnd(PiToolCallEvent, DurableNativePiEvent, ends=ToolRunningPhase):
+class ToolExecutionEnd(DurablePiToolCallEvent, ends=ToolRunningPhase):
     def leave(self, current: TurnPhase) -> TurnPhase:
         return current.tool_ended(self.tool_id)
 
@@ -1018,7 +1026,7 @@ class ToolExecutionEnd(PiToolCallEvent, DurableNativePiEvent, ends=ToolRunningPh
 
 
 @dataclass(frozen=True, kw_only=True)
-class ToolExecutionStart(PiToolCallEvent, DurableNativePiEvent, PhaseStartEvent):
+class ToolExecutionStart(DurablePiToolCallEvent, PhaseStartEvent):
     starts = ToolRunningPhase
 
     def enter(self, current: TurnPhase) -> TurnPhase:
@@ -1033,7 +1041,7 @@ class ToolExecutionStart(PiToolCallEvent, DurableNativePiEvent, PhaseStartEvent)
 
 
 @dataclass(frozen=True, kw_only=True)
-class ToolExecutionUpdate(PiToolCallEvent, DurableNativePiEvent):
+class ToolExecutionUpdate(DurablePiToolCallEvent):
 
     partial_result: Annotated[PiToolResult, WireName("partialResult")] = field(
         default_factory=MissingToolResult

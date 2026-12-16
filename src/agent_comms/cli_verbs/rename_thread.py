@@ -3,10 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Protocol, Self, cast
 
-from agent_comms.cli_verbs.cli_command import (
-    ConfigurationCommand,
-    NamedTargetActionCommand,
-)
+from agent_comms.cli_verbs.cli_command import NamedConfigurationCliCommand
 from agent_comms.cli_verbs.cli_commands import ThreadRenamedResult
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.messaging.channel_targets import SurroundingChannel
@@ -23,8 +20,7 @@ class _ThreadsBus(Protocol):
 
 @dataclass(frozen=True, kw_only=True)
 class RenameThreadCliCommand(
-    ConfigurationCommand,
-    NamedTargetActionCommand[ThreadRenamedResult],
+    NamedConfigurationCliCommand,
     declared_name='rename-thread',
 ):
     help = "Rename thread"

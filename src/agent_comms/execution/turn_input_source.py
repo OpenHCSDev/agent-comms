@@ -388,7 +388,11 @@ class DirectInput(TurnInputSource):
         return True
 
 
-class OwnerOriginalInput(OriginalTurnInput, DirectInput):
+class DirectOriginalTurnInput(OriginalTurnInput, DirectInput):
+    """Direct original turn input."""
+
+
+class OwnerOriginalInput(DirectOriginalTurnInput):
     def started_update_of(
         self, row: input_attempt.StartedInput, update: InputStartedUpdate,
     ) -> InputStartedUpdate:
@@ -432,7 +436,7 @@ class SelectedOriginalInput(RoutedOriginalInput):
         )
 
 
-class ResumedOriginalInput(OriginalTurnInput, DirectInput):
+class ResumedOriginalInput(DirectOriginalTurnInput):
     """An already-authorized outgoing turn resumed across a host restart.
 
     ``OwnedTurn.authorize`` and ``_prepare_goal_permit`` already exempt
@@ -441,7 +445,7 @@ class ResumedOriginalInput(OriginalTurnInput, DirectInput):
     """
 
 
-class ScheduledOriginalInput(OriginalTurnInput, DirectInput):
+class ScheduledOriginalInput(DirectOriginalTurnInput):
     """Captured goal permission and a launch permit authorize an internal input.
 
     Having a durable input key cannot turn it into an unsolicited routed message.

@@ -15,19 +15,23 @@ class IncidentRecovery(Unresolved):
     pass
 
 
-class ModelStalledRecovery(IncidentRecovery, RecoveryCondition):
+class IncidentRecoveryCondition(IncidentRecovery, RecoveryCondition, declared_name=None):
+    """Recovery condition triggered by an incident."""
+
+
+class ModelStalledRecovery(IncidentRecoveryCondition):
     pass
 
 
-class AbortingRecovery(IncidentRecovery, RecoveryCondition):
+class AbortingRecovery(IncidentRecoveryCondition):
     pass
 
 
-class RetryingRecovery(IncidentRecovery, RecoveryCondition):
+class RetryingRecovery(IncidentRecoveryCondition):
     pass
 
 
-class ProviderUnavailableRecovery(IncidentRecovery, RecoveryCondition):
+class ProviderUnavailableRecovery(IncidentRecoveryCondition):
     pass
 
 

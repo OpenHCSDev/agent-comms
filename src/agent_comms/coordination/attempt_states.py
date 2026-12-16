@@ -167,7 +167,11 @@ class ToolClaimAttempt:
         return True
 
 
-class PromptStartingAttempt(ToolClaimAttempt, LiveAttempt):
+class LiveToolClaimAttempt(ToolClaimAttempt, LiveAttempt, declared_name=None):
+    """Live attempt holding a tool claim."""
+
+
+class PromptStartingAttempt(LiveToolClaimAttempt):
 
     @classmethod
     def advance_on_accepted(cls, advance: Callable[[type[AttemptState]], None]) -> None:
@@ -200,7 +204,7 @@ class BeforeModelRun:
         )
 
 
-class PromptAcceptedAttempt(ToolClaimAttempt, BeforeModelRun, LiveAttempt):
+class PromptAcceptedAttempt(BeforeModelRun, LiveToolClaimAttempt):
     """The prompt is accepted and tools may be claimed before model context arrives."""
 
 
@@ -213,7 +217,11 @@ class ContextualAttempt(LiveAttempt):
         return True
 
 
-class ModelRunningAttempt(ToolClaimAttempt, ContextualAttempt):
+class ContextualToolClaimAttempt(ToolClaimAttempt, ContextualAttempt, declared_name=None):
+    """Contextual attempt holding a tool claim."""
+
+
+class ModelRunningAttempt(ContextualToolClaimAttempt):
 
     @classmethod
     def successors(cls):
@@ -228,7 +236,7 @@ class ModelRunningAttempt(ToolClaimAttempt, ContextualAttempt):
         )
 
 
-class ToolRunningAttempt(ToolClaimAttempt, ContextualAttempt):
+class ToolRunningAttempt(ContextualToolClaimAttempt):
 
     @classmethod
     def successors(cls):
