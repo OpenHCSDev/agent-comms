@@ -1047,43 +1047,6 @@ class HandedOffAttachedChild(AttachedChild):
         return DetachedExitOutcome()
 
 
-class ParentLifeline:
-    """Inherited pipe for a Python child which must die with its launcher.
-
-    Lifted from the recovery reader's parent watchdog. The child enters guard()
-    before calling the blocking operation; EOF releases OS-owned locks even
-    when the operation is stuck on another Python thread.
-    """
-
-    variable = "AGENT_COMMS_PARENT_LIFELINE_FD"
-
-    def __enter__(self):
-        self.read_fd, self.write_fd = os.pipe()
-        return self
-
-    def __exit__(self, *_):
-        os.close(self.read_fd)
-        os.close(self.write_fd)
-
-    @property
-    def environment(self) -> dict[str, str]:
-        return {**os.environ, self.variable: str(self.read_fd)}
-
-    @staticmethod
-    def watch(descriptor: int, lost: Callable[[], None]) -> None:
-        os.fstat(descriptor)
-
-        def parent_watchdog() -> None:
-            try:
-                os.read(descriptor, 1)
-            finally:
-                lost()
-
-        threading.Thread(target=parent_watchdog, daemon=True).start()
-
-    @classmethod
-    def guard(cls) -> None:
-        cls.watch(int(os.environ.pop(cls.variable)), partial(os._exit, 1))
 
 
 class BoundedRun:
@@ -1388,16 +1351,17 @@ class PoolWorkerStopped(BaseException):
     """A pool's parent stopped; unwind owned work before the worker exits."""
 
 
-class ForkedProcessPool(ExitStack, ProcessPoolExecutor, ParentLifeline):
+class ForkedProcessPool(ExitStack, ProcessPoolExecutor):
     """Parallel work whose workers and nested child owners cannot outlive its parent."""
 
+    variable = "AGENT_COMMS_PARENT_LIFELINE_FD"
     def __init__(self, workers: int, process_name: ProcessName) -> None:
         """The caller declares width and role; the generic pool cannot invent either one."""
         if workers < 1:
             raise ValueError("A pool needs at least one worker")
         ExitStack.__init__(self)
-        ParentLifeline.__enter__(self)
-        self.callback(ParentLifeline.__exit__, self)
+        ForkedProcessPool.__enter__(self)
+        self.callback(ForkedProcessPool.__exit__, self)
         try:
             ProcessPoolExecutor.__init__(
                 self, max_workers=workers, mp_context=multiprocessing.get_context("fork"),
@@ -1435,6 +1399,34 @@ class ForkedProcessPool(ExitStack, ProcessPoolExecutor, ParentLifeline):
         self, fn: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs,
     ) -> Future[T]:
         return super().submit(self._work, partial(fn, *args, **kwargs))
+
+    def __enter__(self):
+        self.read_fd, self.write_fd = os.pipe()
+        return self
+
+    def __exit__(self, *_):
+        os.close(self.read_fd)
+        os.close(self.write_fd)
+
+    @property
+    def environment(self) -> dict[str, str]:
+        return {**os.environ, self.variable: str(self.read_fd)}
+
+    @staticmethod
+    def watch(descriptor: int, lost: Callable[[], None]) -> None:
+        os.fstat(descriptor)
+
+        def parent_watchdog() -> None:
+            try:
+                os.read(descriptor, 1)
+            finally:
+                lost()
+
+        threading.Thread(target=parent_watchdog, daemon=True).start()
+
+    @classmethod
+    def guard(cls) -> None:
+        cls.watch(int(os.environ.pop(cls.variable)), partial(os._exit, 1))
 
 
 

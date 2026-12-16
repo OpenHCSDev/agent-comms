@@ -1967,20 +1967,6 @@ class FirstValueState(MutationCapability):
             message="Initial value requires its declared lifecycle"),)
 
 
-class LifecycleTransitions(MutationCapability):
-    @classmethod
-    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        (field,) = row._fields_named(("lifecycle",))
-        previous, following = field.discriminator("OLD"), field.discriminator("NEW")
-        edges = " OR ".join(
-            f"({previous} = {sql_literal(name)} AND {following} IN "
-            f"({','.join(sql_literal(target) for target in sorted(targets))}))"
-            for name, targets in field.lifecycle_family.transition_table().items()
-            if targets
-        ) or "0"
-        return (RowMutation.UPDATE.abort_trigger(
-            row, columns=("lifecycle",), when=f"{previous} != {following} AND NOT ({edges})",
-            suffix="_edges", message="Lifecycle transition is not declared"),)
 
 
 class LifecycleChanges(MutationCapability):
@@ -2075,15 +2061,6 @@ class ValidatedInserts(MutationCapability):
             message="Insert fails declared validation"),)
 
 
-class GuardedAfterWrites(MutationCapability):
-    after_write_condition: ClassVar[str]
-
-    @classmethod
-    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        return tuple(mutation.abort_trigger(
-            row, when=row.after_write_condition, after=True,
-            message="Write violates related row invariants")
-            for mutation in (RowMutation.INSERT, RowMutation.UPDATE))
 
 
 class ImmutableRows(NoUpdate, NoDelete):

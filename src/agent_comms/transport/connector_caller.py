@@ -94,31 +94,6 @@ class ConnectorCaller(ToolCaller):
         return AnsweredCall(reply, board, text)
 
 
-@dataclass(frozen=True)
-class ThreadConnectorCaller(ConnectorCaller, ThreadCaller):
-    """A registered thread calling through MCP with its own grant."""
-
-    def ensure_registered(self, comms: BusContext) -> None:
-        """Auto-declare this caller's thread if missing from the registry.
-
-        A bus rebuild or store reset can leave the registry without this thread;
-        the connector's grant is the authority, not a pre-existing registry entry.
-        """
-        if self.name not in comms.registry:
-
-            comms.registry.declare(
-                ExternalThread(self.name, frozenset(), Checkout(comms.root))
-            )
-
-    def prepare_call(self, comms: BusContext, acting: ToolCaller) -> None:
-        self.ensure_registered(comms)
-        self.identity(comms)
-        acting.join(comms, self.own_thread())
-
-    def exposed(self) -> dict[str, type[ServedRequest] | type[ConnectorTool]]:
-        return super().exposed() | {
-            tool.declared_name: tool for tool in ConnectorTool.members_with(ThreadConnectorTool)
-        }
 
 
 @dataclass(frozen=True)
@@ -183,7 +158,8 @@ class UiCaller(ScopedUiCaller, HumanCaller):
         """The scoped writable UI may operate Core's native provider-login terminal."""
 
 
-class ForkingCaller(ThreadConnectorCaller):
+@dataclass(frozen=True)
+class ForkingCaller(ConnectorCaller, ThreadCaller):
     """A thread grant; its holder may act as one of its own registered teammate forks, or bind
     onto an existing independent CLI-inbox thread with its identity intact."""
 
@@ -219,6 +195,23 @@ class ForkingCaller(ThreadConnectorCaller):
             )
             return
         acting.join(comms, self.own_thread())
+
+    def ensure_registered(self, comms: BusContext) -> None:
+        """Auto-declare this caller's thread if missing from the registry.
+
+        A bus rebuild or store reset can leave the registry without this thread;
+        the connector's grant is the authority, not a pre-existing registry entry.
+        """
+        if self.name not in comms.registry:
+
+            comms.registry.declare(
+                ExternalThread(self.name, frozenset(), Checkout(comms.root))
+            )
+
+    def exposed(self) -> dict[str, type[ServedRequest] | type[ConnectorTool]]:
+        return super().exposed() | {
+            tool.declared_name: tool for tool in ConnectorTool.members_with(ThreadConnectorTool)
+        }
 
 
 @dataclass(frozen=True)

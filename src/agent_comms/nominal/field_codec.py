@@ -1419,11 +1419,11 @@ class SharedValueDecoding:
     reuse; each caller receives a detached occurrence, including the first.
     """
 
-    captured: dict[tuple[type, int], tuple[object, SharedRecordMember]] = field(default_factory=dict)
+    captured: dict[tuple[type, int], tuple[object, FrozenRecordMember]] = field(default_factory=dict)
     closed: bool = field(default=False, init=False)
     current: ClassVar[ContextVar[SharedValueDecoding | None]] = ContextVar('shared_record_read', default=None)
 
-    def decode(self, declaration: type[SharedRecordMember], data: object) -> object:
+    def decode(self, declaration: type[FrozenRecordMember], data: object) -> object:
         if self.closed:
             return declaration.from_wire(data)
         key = (declaration, id(data))
@@ -2300,12 +2300,18 @@ class RecordMember(ExternalJsonShape, RecordWireValue):
         return FieldCodec.record_schema(cls)
 
 
-class SharedRecordMember(RecordMember):
-    """A deterministic record whose detached copies preserve its complete wire value.
 
-    Opting in promises from_wire has no per-occurrence effects or contextual answers,
-    and deepcopy retains every occurrence field. Plain record/custom forms do not opt in.
+
+class FrozenRecordMember(RecordMember):
+    """A record declaring immutable wire fields can share those values between copies.
+
+    Its copy protocol must retain all occurrence fields and detach derived mutable state.
+    Mutable records retain SharedRecordMember's deep-copy contract.
     """
+
+    def __deepcopy__(self, memo: dict[int, object]) -> Self:
+        """Mutable and frozen reads share the native copy protocol; only this leaf differs."""
+        return copy(self)
 
     def detached(self) -> Self:
         return deepcopy(self)
@@ -2317,18 +2323,6 @@ class SharedRecordMember(RecordMember):
         if reading is None:
             return super().decode_value(data, structural)
         return cast(T, reading.decode(cls, data))
-
-
-class FrozenRecordMember(SharedRecordMember):
-    """A record declaring immutable wire fields can share those values between copies.
-
-    Its copy protocol must retain all occurrence fields and detach derived mutable state.
-    Mutable records retain SharedRecordMember's deep-copy contract.
-    """
-
-    def __deepcopy__(self, memo: dict[int, object]) -> Self:
-        """Mutable and frozen reads share the native copy protocol; only this leaf differs."""
-        return copy(self)
 
 
 class TaggedRecordMember(RecordMember):
@@ -2370,26 +2364,6 @@ class RepresentedProjection(MroDispatch):
         return FieldCodec.encode(value, annotation)
 
 
-class InlineRecord(WireValue, ExternalJsonShape):
-    """A typed field represented by its declared object's sibling wire fields."""
-
-    field_plan = InlineFieldPlan
-
-    @classmethod
-    def wire_record(cls):
-        return cls
-
-    @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
-        return _member_decoders[cls.wire_record()]
-
-    @classmethod
-    def schema(cls):
-        return FieldCodec.record_schema(cls.wire_record())
-
-    @classmethod
-    def inlined_wire_type(cls) -> bool:
-        return True
 
 
 class JsonShapeMember:

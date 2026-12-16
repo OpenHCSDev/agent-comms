@@ -38,36 +38,25 @@ class SliceReminder(DeckStart):
         return (slices[(number // self.every - 1) % len(slices)],)
 
 
-@dataclass(frozen=True)
-class DeafReminder(SliceReminder):
-    """Beside the deck's slice, the RE-ARM line while the teammate session's bridge has no
-    Monitor reading it. The line rides the next tool call, never the bridge it reports dead."""
 
-    def taken(self, reader: DeckReader, number: int, comms: Comms,
-              snapshot: RegistrySnapshot) -> tuple[str, ...]:
-        return super().taken(reader, number, comms, snapshot) + reader.deaf(self.session_id)
+
 
 
 @dataclass(frozen=True)
-class BoardReminder(DeafReminder):
-    """Each new or changed line addressing this session, once; an unchanged line says nothing.
-
-    The resident already holds Core open and the bound reader's birth, so it reads the board
-    directly; the rows it prints are the rows it stamps delivered, in one call.
-    """
-
-    def take(self, number: int = 0) -> tuple[str, ...]:
-        return (*super().take(number),
-                *ReaderBoardDelivery.lines(self.comms, self.binding.owner, time.time()))
-
-
-@dataclass(frozen=True)
-class ReminderCall(BoardReminder, GatedCall):
+class ReminderCall(SliceReminder, GatedCall):
     """One completed event supplies both its read result and its inline reminder."""
 
     @classmethod
     def of(cls, record: Mapping[str, object], **context: object) -> ReminderCall:
         return (SubagentReminderCall if cls.raised_by_subagent(record) else cls).decode(record, **context)
+
+    def take(self, number: int = 0) -> tuple[str, ...]:
+        return (*super().take(number),
+                *ReaderBoardDelivery.lines(self.comms, self.binding.owner, time.time()))
+
+    def taken(self, reader: DeckReader, number: int, comms: Comms,
+              snapshot: RegistrySnapshot) -> tuple[str, ...]:
+        return super().taken(reader, number, comms, snapshot) + reader.deaf(self.session_id)
 
 
 @dataclass(frozen=True)

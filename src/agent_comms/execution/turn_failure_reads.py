@@ -2,7 +2,6 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Collection
-from sqlite3 import Connection
 
 from agent_comms.planning.attempt_resolution import RecordedResolution
 
@@ -54,16 +53,6 @@ class TerminalSessionRead(ABC):
     output: TerminalOutputRead
 
 
-class ReplayPreparation(ABC):
-    __slots__ = ()
-
-    @classmethod
-    @abstractmethod
-    def revoke(cls, db: Connection, execution_id: str) -> None: ...
-
-    @classmethod
-    @abstractmethod
-    def authorize_if_unobserved(cls, db: Connection, execution_id: str) -> None: ...
 
 
 class GoalFailureReservation[Store, Observation](ABC):

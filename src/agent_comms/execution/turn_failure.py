@@ -15,13 +15,8 @@ from metaclass_registry.declared_family import DeclaredFamily
 from agent_comms.errors import StaleAttemptError
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.execution.turn_failure_reads import (
-    GoalFailurePermit,
-    ModelFailureDiagnostic,
-    ReplayPreparation,
-    TerminalOutputRead,
-    TerminalSessionRead,
-)
+from agent_comms.execution.turn_failure_reads import GoalFailurePermit, ModelFailureDiagnostic, TerminalOutputRead, TerminalSessionRead
+from agent_comms.coordination.tables.executions import ReplayAssessments
 from agent_comms.planning.attempt_resolution import RecordedResolution
 
 
@@ -55,7 +50,7 @@ class TurnFailure(DeclaredFamily):
         return self
 
     def prepare_execution_retry(
-        self, db: Connection, execution_id: str, replay: type[ReplayPreparation],
+        self, db: Connection, execution_id: str, replay: type[ReplayAssessments],
     ) -> None:
         """Consume any earlier provider proof for this nonretryable failure."""
         replay.revoke(db, execution_id)
@@ -209,7 +204,7 @@ class RetryableProviderFailure:
     max_retries: ClassVar[int] = len(retry_delays)
 
     def prepare_execution_retry(
-        self, db: Connection, execution_id: str, replay: type[ReplayPreparation],
+        self, db: Connection, execution_id: str, replay: type[ReplayAssessments],
     ) -> None:
         """A provider refusal may retry only while durable output facts are absent."""
         replay.authorize_if_unobserved(db, execution_id)

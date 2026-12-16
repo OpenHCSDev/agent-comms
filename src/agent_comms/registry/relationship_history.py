@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from agent_comms.messaging.bus import BusSnapshot
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.messages import BusRecord, Message, MessageInput, MessageRole
-from agent_comms.registry.relationship_source import RelationshipSource
 
 
 @dataclass(frozen=True, slots=True)
