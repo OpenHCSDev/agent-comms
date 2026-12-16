@@ -396,6 +396,18 @@ class ShortListedReadTool(ShortListed, NativeReadTool, declared_name=None):
     """A short-listed native read tool."""
 
 
+class ChannelsNativeTool(ChannelsArea, NativeToolRequest, declared_name=None):
+    """A native tool request in the channels area."""
+
+
+class ThreadsNativeTool(ThreadsArea, NativeToolRequest, declared_name=None):
+    """A native tool request in the threads area."""
+
+
+class HostNativeTool(HostArea, NativeToolRequest, declared_name=None):
+    """A native tool request in the host area."""
+
+
 class ThreadReadTool[
     Result: ToolResult = ToolResult,
     Context: TeamBusContext = BusContext,

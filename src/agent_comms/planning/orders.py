@@ -24,7 +24,6 @@ from typing import Annotated, ClassVar, Self, cast, get_args, get_origin
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.planning.delivery_evidence import CheckBaseOwner
 from agent_comms.coordination.session import NativeCapture
 from agent_comms.errors import MissingSourceLine, TodoError
 from agent_comms.execution.child_outcome import OrderCheckFailedError
@@ -355,7 +354,7 @@ class CommittedCheckSource(RevalidatedCheckSource):
 
 
 @dataclass(frozen=True, kw_only=True)
-class OrderDelivery(CheckBaseOwner, CheckCorrectionSource, OrderCompletion, StoryEvent, declared_name=None):
+class OrderDelivery(CheckCorrectionSource, OrderCompletion, StoryEvent, declared_name=None):
     at: EventTime = field(default_factory=UnrecordedEventTime)
 
     def preparation_problems(self, todo: Todo) -> dict[str, str]:
@@ -1905,7 +1904,6 @@ class UnclosedByMerge:
 
 @dataclass(frozen=True, kw_only=True)
 class ProblemOrder(
-    CheckBaseOwner,
     LifecycleCapability,
     DeclaredFamily,
     StorySource,

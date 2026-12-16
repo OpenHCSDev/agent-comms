@@ -33,6 +33,7 @@ from agent_comms.cli_verbs.start import StartCliCommand
 from agent_comms.cli_verbs.stop import StopCliCommand
 from agent_comms.cli_verbs.threads import ThreadsCliCommand
 from agent_comms.comms import Comms
+from agent_comms.transport.tool_request import ChannelsNativeTool, HostNativeTool, ThreadsNativeTool
 from agent_comms.coordination.tables.refusals import SendRefusal
 from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
 from agent_comms.errors import SourceOutsideImport
@@ -526,14 +527,14 @@ class ServedCommsCheckoutActionTool(
         return execute_checkout_action(comms, Path(self.checkout), self.action)
 
 
-class ServedCommsPinChannelTool(ChannelsArea, NativeToolRequest, CommsPinChannelTool):
+class ServedCommsPinChannelTool(ChannelsNativeTool, CommsPinChannelTool):
     """Serving CommsPinChannelTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> Channel:
         return PinChannelCliCommand(name=self.name, pinned=self.pinned).apply(comms)
 
 
-class ServedCommsPinThreadTool(ChannelsArea, NativeToolRequest, CommsPinThreadTool):
+class ServedCommsPinThreadTool(ChannelsNativeTool, CommsPinThreadTool):
     """Serving CommsPinThreadTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ChannelView:
@@ -563,14 +564,14 @@ class ServedCommsModelTool(
         )
 
 
-class ServedCommsSortChannelsTool(ChannelsArea, NativeToolRequest, CommsSortChannelsTool):
+class ServedCommsSortChannelsTool(ChannelsNativeTool, CommsSortChannelsTool):
     """Serving CommsSortChannelsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ChannelOrderSet:
         return ChannelOrderSet(comms.channels.set_channel_order(self.order))
 
 
-class ServedCommsTagsTool(ChannelsArea, NativeToolRequest, CommsTagsTool):
+class ServedCommsTagsTool(ChannelsNativeTool, CommsTagsTool):
     """Serving CommsTagsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> TagList:
@@ -578,7 +579,7 @@ class ServedCommsTagsTool(ChannelsArea, NativeToolRequest, CommsTagsTool):
         return TagList(tuple(sorted(tags)))
 
 
-class ServedCommsThreadTagsTool(ThreadsArea, NativeToolRequest, CommsThreadTagsTool):
+class ServedCommsThreadTagsTool(ThreadsNativeTool, CommsThreadTagsTool):
     """Serving CommsThreadTagsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ThreadTags:
@@ -602,7 +603,7 @@ class ServedCommsSetChannelMetadataTool(
         )
 
 
-class ServedCommsSetViewTool(ChannelsArea, NativeToolRequest, CommsSetViewTool):
+class ServedCommsSetViewTool(ChannelsNativeTool, CommsSetViewTool):
     """Serving CommsSetViewTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> SavedView:
@@ -611,7 +612,7 @@ class ServedCommsSetViewTool(ChannelsArea, NativeToolRequest, CommsSetViewTool):
         )
 
 
-class ServedCommsDeleteViewTool(ChannelsArea, NativeToolRequest, CommsDeleteViewTool):
+class ServedCommsDeleteViewTool(ChannelsNativeTool, CommsDeleteViewTool):
     """Serving CommsDeleteViewTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ChannelListing:
@@ -619,7 +620,7 @@ class ServedCommsDeleteViewTool(ChannelsArea, NativeToolRequest, CommsDeleteView
         return channels.CommsChannelsTool().apply(comms, caller)
 
 
-class ServedCommsSortChannelTool(ChannelsArea, NativeToolRequest, CommsSortChannelTool):
+class ServedCommsSortChannelTool(ChannelsNativeTool, CommsSortChannelTool):
     """Serving CommsSortChannelTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> Channel:
@@ -731,7 +732,7 @@ class ServedCommsCollaborationsTool(ThreadsArea, ThreadReadTool, CommsCollaborat
         return CollaborationList(contacts.explicit, visible, contacts.diagnostics)
 
 
-class ServedCommsShadowTool(ThreadsArea, NativeToolRequest, CommsShadowTool):
+class ServedCommsShadowTool(ThreadsNativeTool, CommsShadowTool):
     """Serving CommsShadowTool for both agent threads and human UI callers."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ShadowToggled:
@@ -911,7 +912,7 @@ class ServedCommsRestartQueueTool(HostReadTool, CommsRestartQueueTool):
         )
 
 
-class ServedCommsCancelRestartTool(HostArea, NativeToolRequest, CommsCancelRestartTool):
+class ServedCommsCancelRestartTool(HostNativeTool, CommsCancelRestartTool):
     """Serving CommsCancelRestartTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> RestartsCancelled:
@@ -944,7 +945,7 @@ class ServedCommsForkTool(
         ).apply(comms)
 
 
-class ServedCommsInstallTool(HostArea, NativeToolRequest, CommsInstallTool):
+class ServedCommsInstallTool(HostNativeTool, CommsInstallTool):
     """Serving CommsInstallTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> InstallLaunches:

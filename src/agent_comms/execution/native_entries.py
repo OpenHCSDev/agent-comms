@@ -94,19 +94,23 @@ class RootEntry(PiOmitted):
     """Pi writes a null parentId on a session's first entry."""
 
 
-@dataclass(frozen=True, slots=True)
-class NoEntryId(EntryRoutingSource, NullMember):
-    """A record without a native entry identity has no routing annotation."""
+class UnroutedEntry(EntryRoutingSource):
+    """A native entry or absent entry ID that resolves to no turn routing."""
 
     def routing_in(self, routes: _SessionRoutes) -> Routing:
         return NoTurnRouting()
+
+
+@dataclass(frozen=True, slots=True)
+class NoEntryId(UnroutedEntry, NullMember):
+    """A record without a native entry identity has no routing annotation."""
 
     def require_present(self) -> Never:
         raise MalformedRecord("Native publication requires an original entry ID")
 
 
 @dataclass(frozen=True, kw_only=True)
-class RecordedEntry(EntryRoutingSource, TranscriptEventsEntry, FinalReplyPiPayload, PiPayload):
+class RecordedEntry(UnroutedEntry, TranscriptEventsEntry, FinalReplyPiPayload, PiPayload):
     """Shared source identity and projection; each journal declares its own clock."""
 
     id: str | NoEntryId = NoEntryId()
