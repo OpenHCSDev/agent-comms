@@ -782,8 +782,7 @@ class RegistryDocument(RegistryPresence[MutableMapping[str, ThreadStatus]]):
             return canonical, canonical
         current = self.threads[canonical]
         self.status(canonical).require_self_rename()
-        if self.taken(new_name, owner=canonical):
-            raise RelationViolationError(f"Thread name {new_name!r} is already in use.")
+        self.require_name_available(new_name, owner=canonical)
         replacement = replace(current, name=new_name)
         if new_name in self.aliases:  # free for this thread: one of its own aliases
             del self.aliases[new_name]
