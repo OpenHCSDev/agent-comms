@@ -2204,6 +2204,10 @@ class TaggedUnion(SubclassUnion):
     """A family whose members cross the wire as tagged records, each carrying its kind."""
 
     @classmethod
+    def decodes_tagged_records(cls) -> bool:
+        return True
+
+    @classmethod
     def _from_tagged_wire(cls, data: Mapping[str, object]) -> Self:
         return cast(Self, super().from_wire(data))
 
