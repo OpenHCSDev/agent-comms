@@ -14,6 +14,10 @@ from agent_comms.messaging.exporting import (
     WireTranscriptExporter,
 )
 from agent_comms.messaging.retained_task_facts import RetainedTaskFacts
+from collections.abc import Mapping
+from agent_comms.messaging.exporting import WireExportFormat
+from agent_comms.messaging.messages import Message
+from agent_comms.nominal.field_codec import FieldCodec
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -50,7 +54,6 @@ class RetainedSegment(ContextSegment):
 
     def export(self, destination: Path | str, *, overwrite: bool = False) -> WireExportProvenance:
         """Publish this immutable read's selection through the original writer."""
-        from agent_comms.context_segments.retained_context import RetainedFormat
 
         selected = sorted((source for fact in self.retained.facts
                            for source in fact.wire_sources()
@@ -58,3 +61,27 @@ class RetainedSegment(ContextSegment):
         return WireTranscriptExporter(format=RetainedFormat(self), scope=self.scope,
                                       limit=FullLimit(), boundary=self.boundary).export(
             selected, Path(destination).expanduser(), overwrite=overwrite)
+
+@dataclass(frozen=True)
+class RetainedFormat(WireExportFormat):
+    """Write instruction text using the checked record that supplied its wording."""
+
+    segment: RetainedSegment
+
+    def header_payload(self, header: Mapping[str, object]) -> Mapping[str, object]:
+        return header
+
+    def format_header(self, encoded_metadata: str, header: Mapping[str, object]) -> str:
+        del header
+        return (
+            "# Authored retained context\n"
+            f"# metadata: {encoded_metadata}\n\n"
+        )
+
+    def row(self, message: Message) -> bytes:
+        original = self.segment.retained.original_text_source(message.reference)
+        provenance = dict(declaration=FieldCodec.encode(message.reference),
+                          **message.task.original_wording_provenance(original),
+                          task=FieldCodec.encode(message.task))
+        return (f"# source: {self.json_record(provenance)}\n"
+                + message.task.original_wording(original) + "\n\n").encode()
