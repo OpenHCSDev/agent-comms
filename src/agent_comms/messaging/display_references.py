@@ -461,8 +461,56 @@ class ThreadNames(ABC):
         """The listed channel as this source resolves it, or this source's refusal to say."""
 
 
+@dataclass(frozen=True, eq=False)
+class CurrentTargets(Mapping[str, DisplayReference]):
+    """Each target is built when its name is asked for; a channel wins a name it shares with a member.
+
+    Separate from `CurrentDisplayReferences` so `FieldCodec` encodes/decodes
+    `CurrentDisplayReferences` as its dataclass fields rather than a wire `Mapping`.
+    """
+
+    root: str
+    members: Mapping[str, ThreadIncarnation] = field(repr=False)
+    channel_names: frozenset[str]
+
+    def __getitem__(self, name: str) -> DisplayReference:
+        if name in self.channel_names:
+            return ChannelDisplayReference(self.root, name)
+        return ThreadDisplayReference(self.root, self.members[name])
+
+    def __contains__(self, name: object) -> bool:
+        return name in self.members or name in self.channel_names
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(dict.fromkeys((*self.members, *self.channel_names)))
+
+    @overload
+    def get(self, key: str, /) -> DisplayReference | None: ...
+
+    @overload
+    def get[Default](self, key: str, default: Default, /) -> DisplayReference | Default: ...
+
+    def get(self, key: str, default: object = None, /) -> object:
+        if key in self.channel_names:
+            return ChannelDisplayReference(self.root, key)
+        incarnation = self.members.get(key)
+        if incarnation is not None:
+            return ThreadDisplayReference(self.root, incarnation)
+        return default
+
+    def __bool__(self) -> bool:
+        return bool(self.members or self.channel_names)
+
+    @cached_property
+    def _length(self) -> int:
+        return len(self.members) + len(self.channel_names - self.members.keys())
+
+    def __len__(self) -> int:
+        return self._length
+
+
 @dataclass(frozen=True)
-class CurrentDisplayReferences(SnapshotRestored, DisplayReferences, ThreadNames, Mapping[str, DisplayReference]):
+class CurrentDisplayReferences(SnapshotRestored, DisplayReferences, ThreadNames):
     """Current targets keep each member's current incarnation by name, read once from the
     registry cut, never the cut itself: every rendered line, link and draft holds its
     reference set, and a held cut pins every thread's whole registry record.
@@ -482,7 +530,7 @@ class CurrentDisplayReferences(SnapshotRestored, DisplayReferences, ThreadNames,
     def __post_init__(self) -> None:
         """Restoring a packet copies the member map; lookups derive from it when asked."""
         object.__setattr__(self, "members", MappingRowsSlice.freeze(self.members))
-        object.__setattr__(self, "targets", self)
+        object.__setattr__(self, "targets", CurrentTargets(self.root, self.members, self.channel_names))
 
     @cached_property
     def current(self) -> Mapping[float, ThreadIncarnation]:
@@ -494,41 +542,6 @@ class CurrentDisplayReferences(SnapshotRestored, DisplayReferences, ThreadNames,
     def channel_names(self) -> frozenset[str]:
         """Each listed channel declared in this cut."""
         return frozenset(self.channels)
-
-    def __getitem__(self, name: str) -> DisplayReference:
-        if name in self.channel_names:
-            return ChannelDisplayReference(self.root, name)
-        return ThreadDisplayReference(self.root, self.members[name])
-
-    def __contains__(self, name: object) -> bool:
-        return name in self.members or name in self.channel_names
-
-    def __iter__(self) -> Iterator[str]:
-        return iter(dict.fromkeys((*self.members, *self.channels)))
-
-    @overload
-    def get(self, key: str, /) -> DisplayReference | None: ...
-
-    @overload
-    def get[Default](self, key: str, default: Default, /) -> DisplayReference | Default: ...
-
-    def get(self, key: str, default: object = None, /) -> object:
-        if key in self.channel_names:
-            return ChannelDisplayReference(self.root, key)
-        incarnation = self.members.get(key)
-        if incarnation is not None:
-            return ThreadDisplayReference(self.root, incarnation)
-        return default
-
-    def __bool__(self) -> bool:
-        return bool(self.members or self.channels)
-
-    @cached_property
-    def _length(self) -> int:
-        return len(self.members) + len(self.channel_names - self.members.keys())
-
-    def __len__(self) -> int:
-        return self._length
 
     def thread(self, incarnation: ThreadIncarnation) -> ThreadReference:
         """Resolve an exact birth to its current name; a birth this cut no longer holds is retired."""
