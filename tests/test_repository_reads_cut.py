@@ -19,7 +19,7 @@ from agent_comms.projects.git_history import (
     RepositoryReads,
 )
 from agent_comms.projects.git_errors import FailedGitCommand
-from agent_comms.projects.git_revisions import (
+from agent_comms.projects.commit_graph import (
     GitGraphRevision,
     GitHistoryRevision,
 )

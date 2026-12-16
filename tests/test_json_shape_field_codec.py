@@ -8,7 +8,7 @@ import pytest
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution.launch_runtime import ImportPath, NoImportPath, SpecifiedImportPath
-from agent_comms.execution.native_claim_epoch import (
+from agent_comms.execution.native_runtime_input import (
     NativeClaimEpoch,
     RecordedNativeClaim,
     UnrecordedNativeClaim,

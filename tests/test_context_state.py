@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from agent_comms.execution import context_state
-from agent_comms.execution.context_history import ContextHistory, ContextView, ViewTurn
+from agent_comms.execution.context_state import ContextHistory, ContextView, ViewTurn
 from agent_comms.execution.context_state import (
     ColdSlot,
     ContextStateStore,

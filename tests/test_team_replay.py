@@ -56,7 +56,7 @@ from agent_comms.registry.thread_text import ForkedParent
 from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.team.publication_rules import EmptyPullRequest, UnpushedBranch
-from agent_comms.team.spinning import SpinningTeammate, StaleUncommittedEdits
+from agent_comms.planning.plan_phases import SpinningTeammate, StaleUncommittedEdits
 from agent_comms.team.standing_rules import (
     BranchBehindMain,
     BranchGrowth,

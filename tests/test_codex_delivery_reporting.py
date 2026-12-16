@@ -10,7 +10,7 @@ from agent_comms.cli_bridges.delivery_outcome import (
     DeliveredOutcome,
     UnconfirmedOutcome,
 )
-from agent_comms.cli_bridges.delivery_route import IncomingFrame
+from agent_comms.cli_bridges.shared import IncomingFrame
 from agent_comms.cli_bridges.harness_delivery_states import MismatchedMonitor, ObservedBridgeInput
 from agent_comms.cli_bridges.runtime_updates import FailedTurn, FinishedTurn, ThreadOutput
 from agent_comms.cli_bridges.shared import Binding, StoredBinding, Watch

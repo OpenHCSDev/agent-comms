@@ -11,7 +11,7 @@ from typing import get_args, get_origin, get_type_hints
 import pytest
 
 from agent_comms.execution import agent_events
-from agent_comms.cli_bridges.delivery_route import DeliveryRoute
+from agent_comms.cli_bridges.shared import DeliveryRoute
 from agent_comms.cli_bridges.shared import CliBridge, LineMonitorBridge
 from agent_comms.execution.acp import AcpSelectedWriteAuthority
 from agent_comms.execution.acp import CommsAgent

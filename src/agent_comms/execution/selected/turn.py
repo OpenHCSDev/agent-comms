@@ -7,10 +7,6 @@ from dataclasses import (
 )
 from functools import partial
 
-from agent_comms.context_segments.selected import (
-    SelectedTriageSegment,
-    SelectedWorkSegment,
-)
 from agent_comms.context_segments.wake import SelectedWakeSegment
 from agent_comms.coordination.assignment_states import CompletedAssignment
 from agent_comms.coordination.attempt_start import AttemptStart
@@ -62,7 +58,6 @@ from agent_comms.messaging.message_files import MessageFile
 from agent_comms.waking.wake_candidate_index import WakeCandidateIndex
 from abc import ABC, abstractmethod
 from metaclass_registry.mro_dispatch import MroDispatch, handles
-from agent_comms.context_segments.selected import BroadcastReplySegment
 from agent_comms.execution.turn_context import InstructionSegment
 from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget, NamedTarget
 from agent_comms.messaging.channels import Channel
@@ -76,6 +71,44 @@ from agent_comms.execution.native_failures import NativeRequestFailure
 from agent_comms.execution.private_send_claim import PrivateSendClaim
 from agent_comms.execution.selected.result import publish_native_failure
 from agent_comms.execution.turn_failure import NativePiTerminalFailure
+from agent_comms.execution.selected.triage import SelectedTriage
+from agent_comms.execution.turn_context import InstructionFile
+
+@dataclass(frozen=True, kw_only=True)
+class SelectedTriageSegment(InstructionSegment):
+    participant: SelectedParticipant
+    output: InstructionFile
+
+    @classmethod
+    def capture(cls, participant, provenance):
+        output = InstructionFile.read("selected-triage-output.md")
+        return super().capture((*provenance, output.source), participant=participant, output=output)
+
+    def values(self):
+        return dict(
+            name=self.participant.owner.thread.name,
+            output=self.output.render(SelectedTriage.output_values()),
+        )
+@dataclass(frozen=True, kw_only=True)
+class BroadcastReplySegment(InstructionSegment):
+    pass
+@dataclass(frozen=True, kw_only=True)
+class SelectedWorkSegment(InstructionSegment):
+    participant: SelectedParticipant
+    action_instructions: tuple[InstructionFile, ...]
+
+    @classmethod
+    def capture(cls, participant, action, provenance):
+        originals = action.instruction_files
+        return super().capture((*provenance, *(item.source for item in originals)),
+                               participant=participant, action_instructions=originals)
+
+    def values(self):
+        return dict(
+            name=self.participant.owner.thread.name,
+            action=" ".join(item.content for item in self.action_instructions),
+        )
+
 
 @dataclass(frozen=True)
 class SelectedRequest:

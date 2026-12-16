@@ -91,7 +91,7 @@ from agent_comms.team.rule_deal import (
     UnstampedCompactionDeal,
 )
 from agent_comms.team.rule_file import RuleFile
-from agent_comms.team.spinning import SpinningTeammate
+from agent_comms.planning.plan_phases import SpinningTeammate
 from agent_comms.team.standing import PlanIdle
 from agent_comms.team.publication_rules import ClosedUnmergedPullRequest
 from agent_comms.team.standing_rules import (

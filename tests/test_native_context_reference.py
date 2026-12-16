@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.comms import wire
 from agent_comms.coordination.assignment_states import TriagePendingAssignment
 from agent_comms.coordination.errors import IdentityConflict, StaleFence
 from agent_comms.execution.acp_extension import EmptyCursorObservation, VerifiedCursorObservation
@@ -24,7 +23,7 @@ from agent_comms.execution.historical_native_inputs import (
     FullHistoricalNativeInput,
     TriageHistoricalNativeInput,
 )
-from agent_comms.execution.native_claim_epoch import RecordedNativeClaim
+from agent_comms.execution.native_runtime_input import RecordedNativeClaim
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.native_input_record import (
     FullNativeExecution,
