@@ -13,7 +13,7 @@ from agent_comms.planning.goal_states import (
     BlockedGoal,
     UnrecordedBlockGoal,
 )
-from agent_comms.planning.order_words import DirectiveText
+from agent_comms.planning.order_words import refused_directive_text
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.recorded_time import RecordedEventTime
@@ -45,7 +45,7 @@ def test_alarm_capabilities_keep_their_independent_meanings(rule, urgent, owner_
 
 
 def test_plain_messages_need_no_order_labels():
-    assert DirectiveText.refused("Yes, go ahead.") == ()
+    assert refused_directive_text("Yes, go ahead.") == ()
 
 
 def test_rule_lookup_validates_a_declaration_cut_once(monkeypatch):

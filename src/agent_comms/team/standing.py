@@ -71,7 +71,7 @@ from agent_comms.registry.thread_identity import RecordedThreadIncarnation, Thre
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.task_attachments.owner_notices import OrderNotice, TeamNotice
-from agent_comms.team.questions import UnansweredTeammateAsks
+from agent_comms.team.questions import unanswered_teammate_asks
 from agent_comms.team.idle_units import IdleExecutors
 from agent_comms.team.standing_rules import (
     ClearingVerb,
@@ -404,7 +404,7 @@ class UnitAskUnanswered(OwedAnswer, UndatedStandingRule):
     def read_open(cls, source: BusReader, snapshot: RegistrySnapshot,
                   held: Mapping[ThreadIncarnation, Sequence[Todo]], debtors: tuple[Thread, ...],
                   requests: Mapping[ThreadIncarnation, Sequence[OwnerRequest]]) -> tuple[Self, ...]:
-        by_debtor = UnansweredTeammateAsks.for_debtors(
+        by_debtor = unanswered_teammate_asks(
             source,
             snapshot,
             tuple(debtor.incarnation for debtor in debtors),

@@ -198,19 +198,15 @@ class HierarchyText(DirectiveWords, RefusingWords):
                "providers as parents, and delete every route.")
 
 
-class DirectiveText:
-    """What the teammate and the owner's voice send units: order send, order say and the
-    connector's send refuse a text failing any of these."""
+def directive_word_checks() -> tuple[type[DirectiveWords], ...]:
+    """What the teammate and the owner's voice send units."""
+    return tuple(DirectiveWords.__subclasses__())
 
-    @staticmethod
-    def checks() -> tuple[type[DirectiveWords], ...]:
-        return tuple(DirectiveWords.__subclasses__())
 
-    @classmethod
-    def refused(cls, text: str) -> tuple[str, ...]:
-        return tuple(refused for family in cls.checks() if (refused := family.refused(text)))
+def refused_directive_text(text: str) -> tuple[str, ...]:
+    return tuple(refused for family in directive_word_checks() if (refused := family.refused(text)))
 
-    @classmethod
-    def require(cls, text: str) -> None:
-        if refused := cls.refused(text):
-            raise ToolRefusedError("Directive refused, nothing sent: " + " ".join(refused))
+
+def require_directive_text(text: str) -> None:
+    if refused := refused_directive_text(text):
+        raise ToolRefusedError("Directive refused, nothing sent: " + " ".join(refused))

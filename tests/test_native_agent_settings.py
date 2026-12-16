@@ -3,7 +3,10 @@ from __future__ import annotations
 import json
 
 from agent_comms.execution.native_arguments import SelectedModel
-from agent_comms.execution.native_session_files import NativeAgentSettings, NativeModelConfiguration
+from agent_comms.execution.native_session_files import (
+    NativeAgentSettings,
+    set_native_model_context_window,
+)
 
 
 def test_gpt_56_sol_compaction_policy_merges_and_preserves_settings(tmp_path):
@@ -61,7 +64,7 @@ def test_model_context_override_preserves_other_route_configuration(tmp_path):
     }))
 
     selected = SelectedModel("openai-codex", "gpt-5.6-sol")
-    assert NativeModelConfiguration.set_context_window(tmp_path, selected, 1_050_000)
+    assert set_native_model_context_window(tmp_path, selected, 1_050_000)
     assert json.loads(models.read_text()) == {
         "providers": {
             "openai-codex": {
@@ -75,7 +78,7 @@ def test_model_context_override_preserves_other_route_configuration(tmp_path):
             },
         },
     }
-    assert not NativeModelConfiguration.set_context_window(tmp_path, selected, 1_050_000)
+    assert not set_native_model_context_window(tmp_path, selected, 1_050_000)
 
 
 def test_every_clm_local_model_leaves_compaction_to_its_harness(tmp_path):
