@@ -66,7 +66,7 @@ from agent_comms.planning.order_checks import (
 )
 from agent_comms.planning.order_phase import OrderPhase
 from agent_comms.planning.order_words import (
-    DirectiveText,
+    directive_word_checks,
     OrderText,
     OrderWords,
     StrikeReason,
@@ -353,7 +353,7 @@ class OrderFile(ProjectBoundOrder):
         return f'{self.defect}\n{self.why_stupid}{reason}'
 
     def problems_found(self, clean: bool) -> list[str]:
-        wording: tuple[type[OrderWords], ...] = (*DirectiveText.checks(), OrderText)
+        wording: tuple[type[OrderWords], ...] = (*directive_word_checks(), OrderText)
         problems = [f'{name}: {error}; fix: state the defect plainly without wording rules on code'
                     for name, text in (('defect', self.defect), ('why_stupid', self.why_stupid))
                     for family in wording
@@ -890,7 +890,7 @@ class Team(TeamContext):
     def say(self, units: str, body_file: str,
             answers: tuple[MessageReference, ...] = ()) -> MessageId:
         body = open(body_file).read()
-        refuse(body, *DirectiveText.checks())
+        refuse(body, *directive_word_checks())
         try:
             audience = VerdictAudience(tuple(units.split(',')))
             message = self.published(audience, body.rstrip(), answers)
@@ -976,7 +976,7 @@ class Team(TeamContext):
             sys.exit(at.refusal(task, live))
         voided = selected[0]
         # posted to #comms, so refused before Core records the void
-        refuse(why, *DirectiveText.checks())
+        refuse(why, *directive_word_checks())
         self.call(CommsChangeProblemTool(problem=task, operation=VoidStrikeTodo(
             todo.revision, self.incarnation, voided, why)))
         unit = voided.previous.owner
@@ -995,7 +995,7 @@ class Team(TeamContext):
         todo = self.comms.goals.todos.get(pid)
         todo.order.require_withdrawal()
         # posted to #comms and the holder, so refused before Core records it
-        refuse(why, *DirectiveText.checks())
+        refuse(why, *directive_word_checks())
         previous = todo.holder_state.previous_assignment()
         self.call(CommsChangeProblemTool(problem=pid, operation=WithdrawTodo(
             todo.revision, self.incarnation, why, superseded_by)))

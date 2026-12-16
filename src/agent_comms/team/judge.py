@@ -48,7 +48,7 @@ from agent_comms.nominal.field_codec import (
     RecordProblems,
 )
 from agent_comms.planning.order_words import (
-    DirectiveText,
+    refused_directive_text,
     GrowthReason,
     StrikeReason,
     VerdictReason,
@@ -732,7 +732,7 @@ class BackVerb(ReasonedVerb, HeadVerdictVerb):
 
     def argument_problems(self) -> dict[str, str]:
         refusals = {
-            '--why --roast --fix': DirectiveText.refused(' '.join((self.why, self.roast, self.fix))),
+            '--why --roast --fix': refused_directive_text(' '.join((self.why, self.roast, self.fix))),
         }
         return super().argument_problems() | self.reason_problems() | {
             name: ' '.join(refused) for name, refused in refusals.items() if refused}

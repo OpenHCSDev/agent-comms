@@ -29,7 +29,7 @@ from agent_comms.execution.config_option import (
 from agent_comms.execution.controller import SessionUpdateSink
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.execution.native_session_files import NativeModelConfiguration
+from agent_comms.execution.native_session_files import native_model_context_window
 from agent_comms.execution.owner_protocol import IncompatibleOwner
 from agent_comms.execution.pi_commands import SetThinkingLevel
 from agent_comms.execution.pi_counts import UnreportedCount
@@ -191,7 +191,7 @@ class SessionConfigOptions(
         configuration = self.effects.inputs.state(session_id).owned().configuration
         model = ThreadModel.selected_by(thread.model.native(configuration.agent_args))
         window = next((
-            NativeModelConfiguration.context_window(
+            native_model_context_window(
                 configuration.launch.configuration.models_file, SelectedModel.decode(text),
             ) for text in model.texts()
         ), UnreportedCount())

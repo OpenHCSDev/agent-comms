@@ -62,122 +62,122 @@ from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.typed_table import SqlValue, TypedRow
 
-class ResponseDispatches:
-    """Coordinator-side dispatch proof and retained keyed-response completion."""
+def unattempted_response_dispatches(
+    store: Coordination, bus: MessageBus, snapshot: RecoverySnapshot,
+) -> bool:
+    """Prove every frozen reply stayed before the first append barrier.
 
-    @staticmethod
-    def unattempted(store: Coordination, bus: MessageBus, snapshot: RecoverySnapshot) -> bool:
-        """Prove every frozen reply stayed before the first append barrier.
-
-        The acquired owner-loss capability calls this inside its settlement
-        transaction. A dispatch, even without a bus row, remains uncertain.
-        """
-        _require_bound_stores(bus, store)
-        if not store.session._connection.in_transaction:
-            raise CoordinationError("unattempted response proof requires the settlement transaction")
-        return all(
-            PublicationAppendDispatches.one(
-                store.session._connection, execution_id=intent.execution_id,
-                exact_target=intent.exact_target,
-            ) is None
-            and intent.published_message(bus.bus) is None
-            for intent in snapshot.publication_intents
-        )
-
-    @classmethod
-    def resolve_retained(
-        cls, store: Coordination, bus: MessageBus, boundary, *,
-        owner_lookup: ThreadLookup, execution_id: str | None = None,
-    ) -> tuple[RecoverySnapshot, ...]:
-        """Finish only frozen responses whose exact keyed bus rows already exist.
-
-        A live owner and a verified released owner share this one response-row
-        resolver; neither path appends a second message or clears a pointer.
-        """
-        _require_bound_stores(bus, store)
-        completed: list[RecoverySnapshot] = []
-        wire_root_id = boundary.privacy.namespace
-        with store.session.read():
-            execution_ids = tuple(SqlValue.for_annotation(str).read(
-                store.session._connection.execute(
-                    "SELECT DISTINCT i.execution_id FROM publication_intents i "
-                    "JOIN executions e ON e.execution_id=i.execution_id "
-                    "JOIN obligations o ON o.execution_id=i.execution_id "
-                    "AND o.exact_target=i.exact_target "
-                    "WHERE e.owner_lookup=? AND o.state=? AND NOT EXISTS "
-                    "(SELECT 1 FROM publication_receipts r "
-                    "WHERE r.execution_id=i.execution_id "
-                    "AND r.exact_target=i.exact_target) ORDER BY i.execution_id",
-                    (owner_lookup, PublishingResponse.declared_name),
-                )
-            ))
-        for current_id in execution_ids:
-            if execution_id is not None and current_id != execution_id:
-                continue
-            snapshot = store.get(current_id)
-            if snapshot.execution.owner_lookup != owner_lookup:
-                raise StaleFence("retained response belongs to another owner")
-            for frozen in snapshot.publication_intents:
-                if ResponseObligation.response_record(
-                    snapshot.publication_evidence, frozen.exact_target
-                ) is not None:
-                    continue
-                with boundary.registry_cut.current(), store.session.writing() as db:
-                    snapshot = store.get(current_id)
-                    _require_cohort_assignments(store, bus, snapshot, boundary.privacy)
-                    intent, obligation = snapshot.require_publishing_intent(
-                        frozen.exact_target, boundary.registry
-                    )
-                    attempt = snapshot.require_current_attempt()
-                    dispatch = PublicationAppendDispatches.one(
-                        db, execution_id=current_id, exact_target=frozen.exact_target
-                    )
-                    if dispatch is None:
-                        raise ResponseNotDispatched("frozen response has no durable append dispatch")
-                    if not dispatch.matches_attempt(
-                        wire_root_id, current_id, attempt.owner_generation,
-                        attempt.attempt_ordinal, frozen.exact_target,
-                    ):
-                        raise CoordinationError("no matching durable append dispatch")
-                    matched = intent.published_message(bus.bus)
-                    if matched is None:
-                        raise CoordinationError("no keyed bus acknowledgement; no resend authorized")
-                    completed.append(
-                        cls.complete(dispatch, store, boundary, snapshot, intent, obligation, matched)
-                    )
-        return tuple(completed)
-
-    @staticmethod
-    def complete(
-        dispatch: PublicationAppendDispatches,
-        store: Coordination, boundary, snapshot: RecoverySnapshot,
-        intent: PublicationIntents, obligation: ResponseObligation, matched: Message,
-    ) -> RecoverySnapshot:
-        """Record one exact durable keyed row and finish its original attempt."""
-        attempt = snapshot.require_current_attempt()
-        if not dispatch.matches_attempt(
-            dispatch.wire_root_id, snapshot.execution.execution_id,
-            attempt.owner_generation, attempt.attempt_ordinal, intent.exact_target,
-        ):
-            raise IdentityConflict("response dispatch belongs to another root or owner")
-        now = store.session.now(max(snapshot.execution.updated_at_ms, attempt.updated_at_ms))
-        PublicationEvidence(
-            execution_id=intent.execution_id,
+    The acquired owner-loss capability calls this inside its settlement
+    transaction. A dispatch, even without a bus row, remains uncertain.
+    """
+    _require_bound_stores(bus, store)
+    if not store.session._connection.in_transaction:
+        raise CoordinationError("unattempted response proof requires the settlement transaction")
+    return all(
+        PublicationAppendDispatches.one(
+            store.session._connection, execution_id=intent.execution_id,
             exact_target=intent.exact_target,
-            seq=matched.seq,
-            message_id=matched.message_id,
-            received_at_ms=now,
-        ).insert(store.session._connection)
-        ResponseObligation.update(
-            store.session._connection,
-            where="execution_id=? AND exact_target=? AND revision=?",
-            parameters=(intent.execution_id, intent.exact_target, obligation.revision),
-            lifecycle=PublishedResponse(matched.message_id, matched.seq),
-            revision=obligation.revision + 1,
-            updated_at_ms=store.session.now(obligation.updated_at_ms),
-        )
-        store.get(intent.execution_id).finish_publications(store.session, boundary)
-        return store.get(intent.execution_id)
+        ) is None
+        and intent.published_message(bus.bus) is None
+        for intent in snapshot.publication_intents
+    )
+
+
+def resolve_retained_response_dispatches(
+    store: Coordination, bus: MessageBus, boundary, *,
+    owner_lookup: ThreadLookup, execution_id: str | None = None,
+) -> tuple[RecoverySnapshot, ...]:
+    """Finish only frozen responses whose exact keyed bus rows already exist.
+
+    A live owner and a verified released owner share this one response-row
+    resolver; neither path appends a second message or clears a pointer.
+    """
+    _require_bound_stores(bus, store)
+    completed: list[RecoverySnapshot] = []
+    wire_root_id = boundary.privacy.namespace
+    with store.session.read():
+        execution_ids = tuple(SqlValue.for_annotation(str).read(
+            store.session._connection.execute(
+                "SELECT DISTINCT i.execution_id FROM publication_intents i "
+                "JOIN executions e ON e.execution_id=i.execution_id "
+                "JOIN obligations o ON o.execution_id=i.execution_id "
+                "AND o.exact_target=i.exact_target "
+                "WHERE e.owner_lookup=? AND o.state=? AND NOT EXISTS "
+                "(SELECT 1 FROM publication_receipts r "
+                "WHERE r.execution_id=i.execution_id "
+                "AND r.exact_target=i.exact_target) ORDER BY i.execution_id",
+                (owner_lookup, PublishingResponse.declared_name),
+            )
+        ))
+    for current_id in execution_ids:
+        if execution_id is not None and current_id != execution_id:
+            continue
+        snapshot = store.get(current_id)
+        if snapshot.execution.owner_lookup != owner_lookup:
+            raise StaleFence("retained response belongs to another owner")
+        for frozen in snapshot.publication_intents:
+            if ResponseObligation.response_record(
+                snapshot.publication_evidence, frozen.exact_target
+            ) is not None:
+                continue
+            with boundary.registry_cut.current(), store.session.writing() as db:
+                snapshot = store.get(current_id)
+                _require_cohort_assignments(store, bus, snapshot, boundary.privacy)
+                intent, obligation = snapshot.require_publishing_intent(
+                    frozen.exact_target, boundary.registry
+                )
+                attempt = snapshot.require_current_attempt()
+                dispatch = PublicationAppendDispatches.one(
+                    db, execution_id=current_id, exact_target=frozen.exact_target
+                )
+                if dispatch is None:
+                    raise ResponseNotDispatched("frozen response has no durable append dispatch")
+                if not dispatch.matches_attempt(
+                    wire_root_id, current_id, attempt.owner_generation,
+                    attempt.attempt_ordinal, frozen.exact_target,
+                ):
+                    raise CoordinationError("no matching durable append dispatch")
+                matched = intent.published_message(bus.bus)
+                if matched is None:
+                    raise CoordinationError("no keyed bus acknowledgement; no resend authorized")
+                completed.append(
+                    complete_response_dispatch(
+                        dispatch, store, boundary, snapshot, intent, obligation, matched
+                    )
+                )
+    return tuple(completed)
+
+
+def complete_response_dispatch(
+    dispatch: PublicationAppendDispatches,
+    store: Coordination, boundary, snapshot: RecoverySnapshot,
+    intent: PublicationIntents, obligation: ResponseObligation, matched: Message,
+) -> RecoverySnapshot:
+    """Record one exact durable keyed row and finish its original attempt."""
+    attempt = snapshot.require_current_attempt()
+    if not dispatch.matches_attempt(
+        dispatch.wire_root_id, snapshot.execution.execution_id,
+        attempt.owner_generation, attempt.attempt_ordinal, intent.exact_target,
+    ):
+        raise IdentityConflict("response dispatch belongs to another root or owner")
+    now = store.session.now(max(snapshot.execution.updated_at_ms, attempt.updated_at_ms))
+    PublicationEvidence(
+        execution_id=intent.execution_id,
+        exact_target=intent.exact_target,
+        seq=matched.seq,
+        message_id=matched.message_id,
+        received_at_ms=now,
+    ).insert(store.session._connection)
+    ResponseObligation.update(
+        store.session._connection,
+        where="execution_id=? AND exact_target=? AND revision=?",
+        parameters=(intent.execution_id, intent.exact_target, obligation.revision),
+        lifecycle=PublishedResponse(matched.message_id, matched.seq),
+        revision=obligation.revision + 1,
+        updated_at_ms=store.session.now(obligation.updated_at_ms),
+    )
+    store.get(intent.execution_id).finish_publications(store.session, boundary)
+    return store.get(intent.execution_id)
 
 
 @dataclass(frozen=True)
@@ -274,7 +274,7 @@ class LiveResponseOwner(RegistryOwner):
             self.require_snapshot(
                 boundary.registry, "response owner changed before retained resolution"
             )
-            return ResponseDispatches.resolve_retained(
+            return resolve_retained_response_dispatches(
                 store, bus, boundary, owner_lookup=self.recipient_lookup,
             )
 
@@ -574,7 +574,7 @@ def _settle_fenced_response(
                     intent, conversation=conversation, registry_snapshot=registry_snapshot, activity=boundary.activity
                 )
             return Applied(
-                ResponseDispatches.complete(dispatch, store, boundary, snapshot, intent, obligation, matched)
+                complete_response_dispatch(dispatch, store, boundary, snapshot, intent, obligation, matched)
             )
 
 

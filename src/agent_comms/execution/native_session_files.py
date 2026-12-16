@@ -317,56 +317,50 @@ class PiCompactionSettings:
         return {**result, "enabled": enabled, "modelOverrides": overrides}
 
 
-class NativeModelConfiguration:
-    """The selected Pi route's user-owned model overrides."""
+_CONTEXT_WINDOW_FIELD = "contextWindow"
 
-    context_window_field = "contextWindow"
 
-    @classmethod
-    def read(cls, path: Path) -> dict[str, JsonValue]:
-        try:
-            current = json.loads(path.read_text()) if path.exists() else {}
-        except (OSError, json.JSONDecodeError) as error:
-            raise NativePiUnavailable("Native Pi model configuration is invalid") from error
-        return FieldCodec.decode(dict[str, JsonValue], current)
+def _read_native_model_configuration(path: Path) -> dict[str, JsonValue]:
+    try:
+        current = json.loads(path.read_text()) if path.exists() else {}
+    except (OSError, json.JSONDecodeError) as error:
+        raise NativePiUnavailable("Native Pi model configuration is invalid") from error
+    return FieldCodec.decode(dict[str, JsonValue], current)
 
-    @staticmethod
-    def object_at(parent: dict[str, JsonValue], key: str) -> dict[str, JsonValue]:
-        """Decode an optional Pi object and keep its decoded value in the document."""
-        value = FieldCodec.decode(dict[str, JsonValue], parent.get(key, {}))
-        parent[key] = value
-        return value
 
-    @classmethod
-    def override(
-        cls, document: dict[str, JsonValue], model: SelectedModel,
-    ) -> dict[str, JsonValue]:
-        providers = cls.object_at(document, "providers")
-        provider = cls.object_at(providers, model.provider)
-        overrides = cls.object_at(provider, "modelOverrides")
-        return cls.object_at(overrides, model.model)
+def _native_model_override(
+    document: dict[str, JsonValue], model: SelectedModel,
+) -> dict[str, JsonValue]:
+    node = document
+    for key in ("providers", model.provider, "modelOverrides", model.model):
+        value = FieldCodec.decode(dict[str, JsonValue], node.get(key, {}))
+        node[key] = value
+        node = value
+    return node
 
-    @classmethod
-    def context_window(cls, path: Path, model: SelectedModel) -> PiCount:
-        selected = cls.override(cls.read(path), model)
-        return PiCount.from_wire(selected.get(cls.context_window_field))
 
-    @classmethod
-    def set_context_window(
-        cls, path: Path, model: SelectedModel, context_window: int,
-    ) -> bool:
-        if context_window <= 0:
-            raise ValueError("Maximum context must be a positive token count")
-        current = cls.read(path)
-        selected = cls.override(current, model)
-        if selected.get(cls.context_window_field) == context_window:
-            return False
-        selected[cls.context_window_field] = context_window
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        AtomicFile(path, PrivateFileRole.permissions).write_text(
-            json.dumps(current, indent=2, sort_keys=True) + "\n"
-        )
-        return True
+def native_model_context_window(path: Path, model: SelectedModel) -> PiCount:
+    """Read the selected Pi route's user-owned context window override."""
+    selected = _native_model_override(_read_native_model_configuration(path), model)
+    return PiCount.from_wire(selected.get(_CONTEXT_WINDOW_FIELD))
+
+
+def set_native_model_context_window(
+    path: Path, model: SelectedModel, context_window: int,
+) -> bool:
+    """Persist a positive context window override for the selected Pi route."""
+    if context_window <= 0:
+        raise ValueError("Maximum context must be a positive token count")
+    current = _read_native_model_configuration(path)
+    selected = _native_model_override(current, model)
+    if selected.get(_CONTEXT_WINDOW_FIELD) == context_window:
+        return False
+    selected[_CONTEXT_WINDOW_FIELD] = context_window
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    AtomicFile(path, PrivateFileRole.permissions).write_text(
+        json.dumps(current, indent=2, sort_keys=True) + "\n"
+    )
+    return True
 
 
 class NativeAgentSettingsFileRole(PrivateFileRole):

@@ -118,12 +118,9 @@ class NamedFunctions(ast.NodeVisitor):
         return functions.found
 
 
-class Classes:
+def classes_of(trees: Iterable[ast.AST]) -> Iterator[ast.ClassDef]:
     """Every class statement in the given trees, nested ones included."""
-
-    @staticmethod
-    def of(trees: Iterable[ast.AST]) -> Iterator[ast.ClassDef]:
-        return (node for tree in trees for node in ast.walk(tree) if isinstance(node, ast.ClassDef))
+    return (node for tree in trees for node in ast.walk(tree) if isinstance(node, ast.ClassDef))
 
 
 class NamedClasses(ast.NodeVisitor):

@@ -15,20 +15,6 @@ from pathlib import Path
 from agent_comms.execution.imported_messages import ImportedMessage
 
 
-class ClaudeProjects:
-    """Where Claude Code keeps its sessions, one folder per project directory."""
-
-    @staticmethod
-    def root() -> Path:
-        return Path.home() / ".claude/projects"
-
-    @classmethod
-    def folder(cls, project: Path) -> Path:
-        """Claude Code names a project's folder by its path, every character that is not a
-        letter or digit replaced by `-` (`/home/ts/.cache` -> `-home-ts--cache`)."""
-        return cls.root() / re.sub(r"[^A-Za-z0-9]", "-", str(project))
-
-
 @dataclass(frozen=True, slots=True)
 class ClaudeSessionFile:
     """One Claude Code session of a project, named by its session id."""
@@ -36,13 +22,23 @@ class ClaudeSessionFile:
     project: Path
     session_id: str
 
+    @staticmethod
+    def projects_root() -> Path:
+        return Path.home() / ".claude/projects"
+
+    @classmethod
+    def project_folder(cls, project: Path) -> Path:
+        """Claude Code names a project's folder by its path, every character that is not a
+        letter or digit replaced by `-` (`/home/ts/.cache` -> `-home-ts--cache`)."""
+        return cls.projects_root() / re.sub(r"[^A-Za-z0-9]", "-", str(project))
+
     @classmethod
     def fresh(cls, project: Path) -> ClaudeSessionFile:
         return cls(project, str(uuid.uuid4()))
 
     @property
     def path(self) -> Path:
-        return ClaudeProjects.folder(self.project) / f"{self.session_id}.jsonl"
+        return self.project_folder(self.project) / f"{self.session_id}.jsonl"
 
     def entries(self, messages: Iterable[ImportedMessage], at: datetime) -> Iterator[dict[str, object]]:
         timestamp = at.isoformat(timespec="milliseconds").replace("+00:00", "Z")

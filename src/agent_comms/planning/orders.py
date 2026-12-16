@@ -98,7 +98,7 @@ from agent_comms.planning.order_runs import ApplicationOrderRun, NonInstalledRun
 from agent_comms.planning.order_story import ProblemStory, StoryEvent, StoryLine, StorySource
 from agent_comms.planning.todo_store_file import TodoStoreFile
 from agent_comms.planning.order_words import (
-    DirectiveText,
+    require_directive_text,
     GrowthReason,
     OrderCorrectionReason,
     PlainText,
@@ -2469,7 +2469,7 @@ class CheckedProblemOrder(ProjectBoundOrder, CheckCorrectionSource, ProblemOrder
     def require_wording(self) -> None:
         """Check fresh order prose, never reinterpret stored history or shell commands."""
         for text in (*self.edits, *self.banned, self.report, *self.run.instructions()):
-            DirectiveText.require(text)
+            require_directive_text(text)
 
     def story(self) -> tuple[StoryLine, ...]:
         return (StoryLine(self.at, f"Ordered {self.id}: {self.owner.to_wire()}"),)
@@ -4036,7 +4036,7 @@ class StrikeTodo(CitedStrike, StoryEvent):
 
     def prepare(self, goals: ProblemGoals, current: Todo) -> Self:
         current.state.require_open(current)
-        DirectiveText.require(self.reason)
+        require_directive_text(self.reason)
         return super().prepare(goals, current)
 
     def changed(self, current: Todo) -> Todo:
@@ -6933,7 +6933,7 @@ class TodoStore(DurableStore, TodoHistory, GoalAssignments, DirectiveWriter, Tod
         identity, assignee = _participant(creator), _thread(owner)
         assignment = Assignment.of(assignee, assigner, generation)
         assignment.require_receiving_work(assigner, self.registry_cut())
-        DirectiveText.require(text)
+        require_directive_text(text)
         order.require_wording()
         order.require_writable()
         proposed = Todo.ordered(

@@ -22,7 +22,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.phase_evidence_ast import (
-    Classes,
+    classes_of,
     Declaration,
     ErasedBody,
     NamedFunctions,
@@ -276,7 +276,7 @@ class ClassFlagsAbsent(MainEvidence):
             statements = (
                 (path, statement.lineno)
                 for path in {path for path, _ in matched}
-                for declared in Classes.of((main.module(path).module,))
+                for declared in classes_of((main.module(path).module,))
                 for statement in declared.body
             )
         return not any(statement in matched for statement in statements)

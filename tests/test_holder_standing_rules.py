@@ -117,7 +117,7 @@ from agent_comms.team.order import (
     Team,
 )
 from agent_comms.team.team_verb import AppliedOrderAction
-from agent_comms.team.questions import UnansweredTeammateAsks
+from agent_comms.team.questions import unanswered_teammate_asks
 from agent_comms.team.standing import (
     DeliveryAwaitingJudgement,
     HeartbeatNotStarted,
@@ -1138,7 +1138,7 @@ def test_channel_messages_without_a_team_addressee_are_not_a_question(held_bus, 
     held_bus.messaging.send('worker', '#comms', body, type=QuestionKind)
     colleague = held_bus.registry.require('colleague').incarnation
     with held_bus.bus.bus.reading() as source:
-        questions = UnansweredTeammateAsks.for_debtors(
+        questions = unanswered_teammate_asks(
             source, held_bus.registry.snapshot(), (colleague,),
             held_bus.goals.held_orders().holders, time.time(),
         )

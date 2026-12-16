@@ -12,7 +12,7 @@ from pydantic import JsonValue
 from agent_comms.messaging.bus_publication import DirectorOrigin
 from agent_comms.messaging.read_basis import OperatorOutcomes
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, UiGrantId
-from agent_comms.planning.order_words import DirectiveText
+from agent_comms.planning.order_words import require_directive_text
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.threads import ExternalThread
@@ -222,8 +222,8 @@ class DirectorCaller(OperatorOutcomes, ForkingCaller):
     of its historical parent."""
 
     def require_directive(self, comms: BusContext, body: str) -> None:
-        """A directive passes DirectiveText."""
-        DirectiveText.require(body)
+        """A directive passes directive word checks."""
+        require_directive_text(body)
 
     def origin(self) -> DirectorOrigin:
         return DirectorOrigin()

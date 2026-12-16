@@ -18,7 +18,7 @@ from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 from agent_comms.execution.pi_payloads import PiContextUsage, ReportedContextUsage
 from agent_comms.execution.transcript_routes import TranscriptProjection
 from agent_comms.execution.launch_runtime import RestartEnvironment
-from agent_comms.execution.native_session_files import NativeModelConfiguration
+from agent_comms.execution.native_session_files import set_native_model_context_window
 from agent_comms.execution.pi_commands import GetSessionStats, SetModel
 from agent_comms.execution.pi_durable_backend import (
     CompactDurable,
@@ -156,7 +156,7 @@ def test_real_host_reloads_selected_model_context(tmp_path, thread_registration,
                                                   durable_host_packages):
     configuration = RestartEnvironment.inherit(os.environ).native_config
     selected = SelectedModel("openai-codex", "gpt-5.6-sol")
-    NativeModelConfiguration.set_context_window(configuration, selected, 1_050_000)
+    set_native_model_context_window(configuration, selected, 1_050_000)
 
     async def journey():
         backend = PiDurableBackend()
@@ -171,7 +171,7 @@ def test_real_host_reloads_selected_model_context(tmp_path, thread_registration,
             before = (await host.request(GetSessionStats())).context_usage
             assert before.value.context_window.matches(1_050_000)
 
-            NativeModelConfiguration.set_context_window(configuration, selected, 900_000)
+            set_native_model_context_window(configuration, selected, 900_000)
             await host.request(SetModel(provider=selected.provider, model_id=selected.model))
             after = (await host.request(GetSessionStats())).context_usage
             assert after.value.context_window.matches(900_000)
