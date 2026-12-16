@@ -47,11 +47,10 @@ from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.file_append import AppendedBytes, FileAppendCursor
 from agent_comms.storage.locked_store import (
+    DependentLockedStore,
     DocumentChange,
     DocumentRetirement,
-    LockedStore,
 )
-from agent_comms.storage.store_files import DependentSingleFileStore
 from agent_comms.task_attachments.owner_notices import BackgroundRunNotice
 from agent_comms.transport.branch_files import (
     BackgroundRunFile,
@@ -542,8 +541,7 @@ class BackgroundRunStarted(ToolResult):
 
 @dataclass(frozen=True, slots=True)
 class StoredRunRecord(
-    DependentSingleFileStore,
-    LockedStore[StoredBackgroundRun],
+    DependentLockedStore[StoredBackgroundRun],
     declared_name=None,
 ):
     """Shared per-run file operations for active and told background run records."""

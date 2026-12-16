@@ -560,15 +560,19 @@ class OneShotArgument(FlagArgument):
         raise ValueError("Managed Pi cannot run a one-shot CLI command")
 
 
-class ContinueArgument(SessionSelectionArgument, NamedOption, OneShotArgument):
+class OneShotSessionOption(SessionSelectionArgument, NamedOption, OneShotArgument, declared_name=None):
+    """Composes NamedOption, OneShotArgument, SessionSelectionArgument."""
+
+
+class ContinueArgument(OneShotSessionOption):
     shorts = ("-c",)
 
 
-class ResumeArgument(SessionSelectionArgument, NamedOption, OneShotArgument):
+class ResumeArgument(OneShotSessionOption):
     shorts = ("-r",)
 
 
-class NoSessionArgument(SessionSelectionArgument, NamedOption, OneShotArgument):
+class NoSessionArgument(OneShotSessionOption):
     pass
 
 

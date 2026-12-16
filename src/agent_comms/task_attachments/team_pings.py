@@ -46,13 +46,11 @@ from agent_comms.registry.heartbeat_delivery import HeartbeatDelivery, OnHeartbe
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.locked_store import (
-    DurableFile,
+    DependentDurableLockedStore,
     EmptyTupleDocument,
-    LockedStore,
     PatternFile,
 )
 from agent_comms.storage.recorded_time import EventTime, UnrecordedEventTime
-from agent_comms.storage.store_files import DependentSingleFileStore
 from agent_comms.storage.typed_table import TypedTable
 from agent_comms.task_attachments.disclosure_text import (
     AccentTone,
@@ -592,10 +590,8 @@ class TeamUpdateNotice(TeamUpdate, declared_name="team_notice"):
 @dataclass(frozen=True, slots=True)
 class TeamUpdateStore(
     PatternFile,
-    DependentSingleFileStore,
-    DurableFile,
     EmptyTupleDocument,
-    LockedStore[tuple[TeamUpdate, ...]],
+    DependentDurableLockedStore[tuple[TeamUpdate, ...]],
     declared_name="team_update_store",
 ):
     """Legacy per-recipient files retained only for their existing migration controls.

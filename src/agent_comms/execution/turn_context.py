@@ -991,8 +991,8 @@ class InstructionSegment(PublicInstructionAnnotations, ContextSegment):
         instruction = InstructionFile.read(cls.instruction_name())
         return cls(provenance=(*provenance, instruction.source), instruction=instruction, **values)
 
-    @abstractmethod
-    def values(self) -> dict[str, object]: ...
+    def values(self) -> dict[str, object]:
+        return {}
 
     def text(self) -> str:
         return self.instruction.render(self.values())
@@ -1105,8 +1105,7 @@ class GoalSegment(InstructionSegment):
 
 @dataclass(frozen=True, kw_only=True)
 class AutomaticTitleSegment(InstructionSegment):
-    def values(self) -> dict[str, object]:
-        return {}
+    pass
 
 
 @dataclass(frozen=True, kw_only=True)

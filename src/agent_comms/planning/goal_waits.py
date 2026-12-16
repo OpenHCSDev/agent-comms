@@ -39,7 +39,7 @@ class WaitAvailability:
     """The dependency wait state owns its input admission and lost producers."""
 
     def allows_routed_input(self) -> bool:
-        return False
+        return True
 
     def allows_goal_continuation(self, generation: int) -> bool:
         return False
@@ -73,6 +73,9 @@ class WaitReadiness(WaitAvailability, DeclaredFamily, affix="WaitReadiness"):
 class AwaitingProducerWaitReadiness(WaitReadiness):
     """Every declared result still has its original producer."""
 
+    def allows_routed_input(self) -> bool:
+        return False
+
 
 @dataclass(frozen=True)
 class AwakeWaitReadiness(WaitReadiness, declared_name=None):
@@ -81,9 +84,6 @@ class AwakeWaitReadiness(WaitReadiness, declared_name=None):
     wake_generation: int = field(kw_only=True)
     through_seq: int = 0
     unavailable: tuple[GoalWaitTarget, ...] = ()
-
-    def allows_routed_input(self) -> bool:
-        return True
 
     def allows_goal_continuation(self, generation: int) -> bool:
         return generation == self.wake_generation
@@ -208,9 +208,6 @@ class NoGoalWait(GoalWait):
 
     def recover_for_routed_input(self, goals, canonical: str) -> None:
         pass
-
-    def allows_routed_input(self) -> bool:
-        return True
 
     def allows_goal_continuation(self, generation: int) -> bool:
         return True

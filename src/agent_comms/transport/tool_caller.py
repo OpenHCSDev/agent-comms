@@ -236,19 +236,6 @@ class SubagentCaller(ThreadCaller):
         """What a child reports as it ends; a role slot's history is already on its thread."""
 
 
-class ActsForTeam(ThreadCaller):
-    """Recorded under its own incarnation, holding its teammate's authority: the teammate
-    verbs accept its orders and verdicts as the teammate's, and the record names who acted."""
-
-    @abstractmethod
-    def authority(self, comms: TeamBusContext) -> Thread: ...
-
-    def identity(self, comms: TeamBusContext) -> ThreadIncarnation:
-        own = comms.registry.require(self.name).incarnation
-        authority = self.authority(comms)
-        if authority.incarnation == own:
-            return authority.acting_identity
-        return own.require_recorded().acting_for(authority.acting_identity)
 
 
 @dataclass(frozen=True)
@@ -263,7 +250,7 @@ class ForkRecordOwed(ToolRefusedError):
 
 
 @dataclass(frozen=True)
-class ForkCaller(ActsForTeam, SubagentCaller):
+class ForkCaller(SubagentCaller, ThreadCaller):
     """Team verbs use a registered child without copying registry procedures."""
 
     def rejoin(self, comms: TeamBusContext) -> None:
@@ -347,3 +334,10 @@ class ForkCaller(ActsForTeam, SubagentCaller):
             comms.messaging.send(self.name, teammate, (
                 f"{self.name} stopped without recording what it found: its work is missing."
                 " Read its transcript or give the work to another fork."))
+
+    def identity(self, comms: TeamBusContext) -> ThreadIncarnation:
+        own = comms.registry.require(self.name).incarnation
+        authority = self.authority(comms)
+        if authority.incarnation == own:
+            return authority.acting_identity
+        return own.require_recorded().acting_for(authority.acting_identity)

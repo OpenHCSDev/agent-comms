@@ -51,6 +51,7 @@ from agent_comms.storage.store_files import (
     DEFAULT_ISOLATION,
     DEFAULT_STORE_CONTENTION,
     AtomicFile,
+    DependentSingleFileStore,
     DrainedWriters,
     FileTransactions,
     RankedStoreLock,
@@ -1713,3 +1714,15 @@ class LockedStore(FileStore, LockedFile, DocumentTransactions[T], declared_name=
         with self._capturing_sources(self, other) as (first, second):
             observed = observe()
         return self.read_copied(first), other.read_copied(second), observed
+
+
+@dataclass(frozen=True, slots=True)
+class DependentLockedStore(DependentSingleFileStore, LockedStore[T], declared_name=None):
+    """Single-file dependent-tier locked JSON document store."""
+
+
+@dataclass(frozen=True, slots=True)
+class DependentDurableLockedStore(
+    DependentSingleFileStore, DurableFile, LockedStore[T], declared_name=None,
+):
+    """Durable single-file dependent-tier locked JSON document store."""

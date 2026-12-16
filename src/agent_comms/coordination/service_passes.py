@@ -13,7 +13,12 @@ from agent_comms.nominal.field_codec import WireExclude, WireTransient, projecte
 from agent_comms.registry.agent_settings_wire import AgentSettingsAccess, GlobalSettingsScope
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.registry.workspace_settings import WorkspaceSettings
-from agent_comms.storage.locked_store import DocumentChange, DurableFile, LockedStore, RuntimeFile
+from agent_comms.storage.locked_store import (
+    DependentDurableLockedStore,
+    DocumentChange,
+    LockedStore,
+    RuntimeFile,
+)
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime, UnrecordedEventTime
 from agent_comms.storage.store_files import DependentSingleFileStore
 from agent_comms.transport.tool_result import ToolResult
@@ -158,9 +163,7 @@ class ServiceFailureStore(
 
 @dataclass(frozen=True, slots=True)
 class ServicePassStore(
-    DependentSingleFileStore,
-    DurableFile,
-    LockedStore[ServicePasses],
+    DependentDurableLockedStore[ServicePasses],
     Watched,
 ):
     """The connector's log reaches nobody; the teammate's standing rules read this file."""
