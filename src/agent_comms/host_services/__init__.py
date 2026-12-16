@@ -100,10 +100,6 @@ class HostService(DeclaredFamily, affix="Service", discovery_package=__name__):
     def start_enabled_unit(cls) -> tuple[Self, ...]:
         return ()
 
-    def start_onto(self, installed: Path) -> RestartedService:
-        self.start()
-        return self.running_on(installed)
-
     def running_on(self, installed: Path) -> RestartedService:
         failure = f"{self.described()} did not run again within {self.patience}s"
         for _ in range(self.patience):

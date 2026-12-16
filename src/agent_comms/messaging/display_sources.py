@@ -28,21 +28,6 @@ class SentHistorySource[Registry](ABC):
     ) -> dict[str, float]: ...
 
 
-class StoredThreadOrder[Order](ABC):
-    __slots__ = ()
-    order: Order
-
-
-class ChannelOrderSource[ThreadOrder, ChannelOrder](ABC):
-    __slots__ = ()
-
-    @abstractmethod
-    def set_channel_sort(self, name: str, order: ThreadOrder) -> StoredThreadOrder[ThreadOrder]: ...
-
-    @abstractmethod
-    def set_channel_order(self, order: ChannelOrder) -> ChannelOrder: ...
-
-
 class SortedChannel[View, Order](ABC):
     __slots__ = ()
     name: str

@@ -6,8 +6,6 @@ import pickle
 from collections.abc import Mapping
 from dataclasses import fields, replace
 
-import pickle
-
 import pytest
 
 from agent_comms.errors import RelationViolationError
@@ -217,7 +215,6 @@ def test_current_targets_answer_as_the_eager_map_did(comms, declare_reference):
     plain = DisplayReferences("/root", eager)
     text = "@thread-0 and #team, @thread-1, @thread-22 and @missing"
     assert references.find(text) == plain.find(text)
-    assert references.name_end(text, 1) == plain.name_end(text, 1)
     assert all(references.contains(reference) for reference in eager.values())
     assert references.thread(references.members["thread-3"]).incarnation == references.members["thread-3"]
     # Another birth under a current name is that birth, retired, never the current thread.

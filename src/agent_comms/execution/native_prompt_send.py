@@ -56,9 +56,6 @@ class UnguardedPrompt(PromptBoundary):
         await turn.send(turn.command)
 
 
-UNGUARDED_PROMPT = UnguardedPrompt()
-
-
 class PromptSendFailure(RuntimeError):  # noqa: N818 - original writer failure
     """Failure from the one owning raw writer, never permission to replay."""
 

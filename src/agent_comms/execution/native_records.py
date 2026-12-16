@@ -31,10 +31,6 @@ class NativeRecord(TranscriptRecord):
             return CompleteNativeRecord(start, end, NativeEntry.read(raw))
         return cls(start, end)
 
-    def project(self, projection):
-        """A decoded record owns whether it can produce presentation events."""
-        return ()
-
     @property
     def size(self) -> int:
         return self.end - self.start

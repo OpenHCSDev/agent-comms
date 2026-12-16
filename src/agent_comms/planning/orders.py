@@ -108,7 +108,6 @@ from agent_comms.planning.order_words import (
 from agent_comms.planning.owner_requests import (
     OpenRequestState,
     OwnerRequestId,
-    RequestAtRevision,
     RequestDirective,
     RequestLink,
     RequestState,
@@ -5804,11 +5803,6 @@ class OwnerRequest(TodoStoreTable, SharedFileTables, DurableTables, DisclosedRec
     def require_open(self, actor: ThreadIncarnation) -> OpenRequestState:
         self.require_maintainer(actor)
         return self.state.require_open(self.id)
-
-    def at_revision(self, directives: tuple[RequestDirective, ...]) -> RequestAtRevision:
-        if self.directives[:len(directives)] != directives:
-            raise TodoError(f"Request {self.id.value} history is not a recorded directive prefix.")
-        return RequestAtRevision(self.id, len(directives))
 
     def directive_messages(
         self, source: BusReader, recipient: ThreadLookup,

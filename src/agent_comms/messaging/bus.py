@@ -65,7 +65,7 @@ from agent_comms.messaging.read_basis import (
     execute_unread_queries,
 )
 from agent_comms.messaging.watched import Watched
-from agent_comms.nominal.field_codec import ClaimId, FieldCodec, MessageId, ThreadLookup
+from agent_comms.nominal.field_codec import FieldCodec, MessageId, ThreadLookup
 from agent_comms.storage.file_observation import FileRevision
 from agent_comms.storage.locked_store import (
     BusStoreFile,
@@ -329,10 +329,6 @@ class BusReader(MessageReferencesRead[Message], MessageIdentityRead):
     def resource_owner(self, resource: str) -> ResourceClaim:
         with self.observing() as db:
             return HeldResources.owner_for(db, resource)
-
-    def claim_operation_used(self, operation_id: ClaimId) -> bool:
-        with self.observing() as db:
-            return ClaimOperations.exists(db, where='{operation_id} = ?', parameters=(operation_id,))
 
     def claim(self, seq: int) -> ClaimTransition:
         """Read attestation from the row's capability, never a retained-history floor."""

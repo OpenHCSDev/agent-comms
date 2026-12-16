@@ -397,11 +397,6 @@ class DisplayReferences(RootedReferences):
                             return end
         return start
 
-    def name_end(self, text: str, start: int) -> int:
-        """Where the longest declared name beginning at start ends; start itself when none does."""
-        _min_len, long_buckets, short_buckets, _ = self._name_index
-        return self._match_in_buckets(text, start, long_buckets, short_buckets)
-
     def match_whole(self, text: str) -> DisplayReference | None:
         """Exact whole-string reference lookup (with optional leading `@`), O(1) without regex."""
         if not text or not self.targets:

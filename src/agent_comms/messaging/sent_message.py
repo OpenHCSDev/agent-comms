@@ -40,9 +40,6 @@ class NoAssignedSource(PublicationSource):
         return True
 
 
-NO_ASSIGNED_SOURCE = NoAssignedSource()
-
-
 @dataclass(frozen=True)
 class AssignedSourceIdentity(PublicationSource):
     root: str

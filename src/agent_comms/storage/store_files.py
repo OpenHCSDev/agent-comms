@@ -7,7 +7,6 @@ import errno
 import math
 import os
 import sqlite3
-import stat
 import tempfile
 import threading
 import time
@@ -185,12 +184,6 @@ class StoreLock:
             yield
 
     @classmethod
-    def current_release(cls) -> StoreLockRelease:
-        scope = cls._releases.get()
-        scope.require_active()
-        return scope
-
-    @classmethod
     def worker_context(cls) -> Context:
         """Carry only the active lock lifetime into joined work."""
         context = Context()
@@ -213,31 +206,6 @@ class StoreLock:
             yield scope
         finally:
             scope.close()
-
-
-class StoreReadBudget:
-    """The unbounded source-read state."""
-
-    def check(self, path: Path) -> None:
-        pass
-
-
-@dataclass(frozen=True)
-class BoundedStoreReadBudget(StoreReadBudget):
-    maximum: int
-
-    def __post_init__(self) -> None:
-        if self.maximum < 0:
-            raise ValueError("bus read cap must be a nonnegative integer")
-
-    def check(self, path: Path) -> None:
-        if path.exists():
-            info = path.lstat()
-            if not stat.S_ISREG(info.st_mode) or info.st_size > self.maximum:
-                raise RelationViolationError("Bus exceeds bounded read budget.")
-
-
-UNBOUNDED_STORE_READ = StoreReadBudget()
 
 
 class StoreOwner(DeclaredFamily):
@@ -295,38 +263,28 @@ class StoreGuard:
 
     @classmethod
     @contextmanager
-    def read_guard(
-        cls, path: Path, *, read_budget: StoreReadBudget = UNBOUNDED_STORE_READ,
-    ) -> Iterator[None]:
-        with _store_lock(path, SharedLock(), cls.contention,
-                         read_budget=read_budget, lock_type=cls.lock_type):
+    def read_guard(cls, path: Path) -> Iterator[None]:
+        with _store_lock(path, SharedLock(), cls.contention, lock_type=cls.lock_type):
             yield
 
     @classmethod
     @contextmanager
-    def write_guard(
-        cls, path: Path, *, read_budget: StoreReadBudget = UNBOUNDED_STORE_READ,
-    ) -> Iterator[StoreLock]:
-        with _store_lock(path, ExclusiveLock(), cls.contention,
-                         read_budget=read_budget, lock_type=cls.lock_type) as lock:
+    def write_guard(cls, path: Path) -> Iterator[StoreLock]:
+        with _store_lock(path, ExclusiveLock(), cls.contention, lock_type=cls.lock_type) as lock:
             yield lock
 
     @classmethod
     @asynccontextmanager
-    async def read_guard_async(
-        cls, path: Path, *, read_budget: StoreReadBudget = UNBOUNDED_STORE_READ,
-    ) -> AsyncIterator[None]:
-        async with _async_store_lock(path, SharedLock(), cls.contention,
-                                     read_budget=read_budget, lock_type=cls.lock_type):
+    async def read_guard_async(cls, path: Path) -> AsyncIterator[None]:
+        async with _async_store_lock(path, SharedLock(), cls.contention, lock_type=cls.lock_type):
             yield
 
     @classmethod
     @asynccontextmanager
-    async def write_guard_async(
-        cls, path: Path, *, read_budget: StoreReadBudget = UNBOUNDED_STORE_READ,
-    ) -> AsyncIterator[StoreLock]:
-        async with _async_store_lock(path, ExclusiveLock(), cls.contention,
-                                     read_budget=read_budget, lock_type=cls.lock_type) as lock:
+    async def write_guard_async(cls, path: Path) -> AsyncIterator[StoreLock]:
+        async with _async_store_lock(
+            path, ExclusiveLock(), cls.contention, lock_type=cls.lock_type
+        ) as lock:
             yield lock
 
 
@@ -347,15 +305,11 @@ class StoreLockOwner(StoreGuard, StoreLockFile, declared_name=None):
     __slots__ = ()
     path: Path
 
-    def guarded_read(
-        self, *, read_budget: StoreReadBudget = UNBOUNDED_STORE_READ,
-    ) -> AbstractContextManager[None]:
-        return type(self).read_guard(self.path, read_budget=read_budget)
+    def guarded_read(self) -> AbstractContextManager[None]:
+        return type(self).read_guard(self.path)
 
-    def guarded_write(
-        self, *, read_budget: StoreReadBudget = UNBOUNDED_STORE_READ,
-    ) -> AbstractContextManager[StoreLock]:
-        return type(self).write_guard(self.path, read_budget=read_budget)
+    def guarded_write(self) -> AbstractContextManager[StoreLock]:
+        return type(self).write_guard(self.path)
 
     def guarded_write_async(self) -> AbstractAsyncContextManager[StoreLock]:
         return type(self).write_guard_async(self.path)
@@ -403,18 +357,12 @@ class SingleFileStore(StoreLockOwner, declared_name=None):
 
     @classmethod
     @contextmanager
-    def read_guard(
-        cls, path: Path, *, read_budget: StoreReadBudget = UNBOUNDED_STORE_READ,
-    ) -> Iterator[None]:
-        read_budget.check(path)
+    def read_guard(cls, path: Path) -> Iterator[None]:
         yield
 
     @classmethod
     @asynccontextmanager
-    async def read_guard_async(
-        cls, path: Path, *, read_budget: StoreReadBudget = UNBOUNDED_STORE_READ,
-    ) -> AsyncIterator[None]:
-        read_budget.check(path)
+    async def read_guard_async(cls, path: Path) -> AsyncIterator[None]:
         yield
 
 
@@ -626,27 +574,27 @@ class StoreLockExecution:
 class UnacquiredStoreLock:
     @contextmanager
     def locked(
-        self, store_path: Path, read_budget: StoreReadBudget, mode: LockMode,
+        self, store_path: Path, mode: LockMode,
         contention: StoreLockContention, lock_type: type[StoreLock],
     ) -> Iterator[StoreLock]:
         platform = HostPlatform.current()
         with _store_lock_file(store_path) as lock_file:
             contention.acquire(lock_file.fileno(), platform, mode=mode)
             with StoreLockAcquisition.holding(
-                store_path, lock_file, platform, read_budget, mode=mode, lock_type=lock_type,
+                store_path, lock_file, platform, mode=mode, lock_type=lock_type,
             ) as lock:
                 yield lock
 
     @asynccontextmanager
     async def locked_async(
-        self, store_path: Path, read_budget: StoreReadBudget, mode: LockMode,
+        self, store_path: Path, mode: LockMode,
         contention: StoreLockContention, lock_type: type[StoreLock],
     ) -> AsyncIterator[StoreLock]:
         platform = HostPlatform.current()
         with _store_lock_file(store_path) as lock_file:
             await contention.acquire_async(lock_file.fileno(), platform, mode=mode)
             with StoreLockAcquisition.holding(
-                store_path, lock_file, platform, read_budget, mode=mode, lock_type=lock_type,
+                store_path, lock_file, platform, mode=mode, lock_type=lock_type,
             ) as lock:
                 yield lock
 
@@ -689,39 +637,38 @@ class StoreLockAcquisition:
         return UnacquiredStoreLock()
 
     def locked(
-        self, store_path: Path, read_budget: StoreReadBudget, mode: LockMode,
+        self, store_path: Path, mode: LockMode,
         contention: StoreLockContention, lock_type: type[StoreLock],
     ) -> AbstractContextManager[StoreLock]:
-        return self.source(store_path, read_budget, lock_type)
+        return self.source(store_path, lock_type)
 
     @asynccontextmanager
     async def locked_async(
-        self, store_path: Path, read_budget: StoreReadBudget, mode: LockMode,
+        self, store_path: Path, mode: LockMode,
         contention: StoreLockContention, lock_type: type[StoreLock],
     ) -> AsyncIterator[StoreLock]:
-        with self.source(store_path, read_budget, lock_type) as lock:
+        with self.source(store_path, lock_type) as lock:
             yield lock
 
     @classmethod
     @contextmanager
     def holding(
-        cls, store_path: Path, file: BinaryIO, platform: HostFilesystem, read_budget: StoreReadBudget,
+        cls, store_path: Path, file: BinaryIO, platform: HostFilesystem,
         *, mode: LockMode, lock_type: type[StoreLock],
     ) -> Iterator[StoreLock]:
         with ExitStack() as resources:
             acquisition = cls(file, mode, FileIdentity.from_stat(os.fstat(file.fileno())))
-            yield resources.enter_context(acquisition.source(store_path, read_budget, lock_type))
+            yield resources.enter_context(acquisition.source(store_path, lock_type))
 
     @contextmanager
     def source(
-        self, store_path: Path, read_budget: StoreReadBudget, lock_type: type[StoreLock],
+        self, store_path: Path, lock_type: type[StoreLock],
     ) -> Iterator[StoreLock]:
         """Verify and lend the source, including to an explicitly joined worker."""
         if self.file.closed:
             raise RelationViolationError("Store lock acquisition has ended.")
         token = self._held.set((*self._held.get(), (self.execution(), self)))
         try:
-            read_budget.check(store_path)
             with lock_type.hold(store_path, self.file.fileno(), self.mode) as lock:
                 yield lock
         finally:
@@ -741,7 +688,7 @@ class BorrowedStoreLock(StoreLock):
             if FileIdentity.from_stat(os.fstat(file.fileno())) != expected:
                 raise RelationViolationError(f"Borrowed lock does not belong to {self.path}")
             with StoreLockAcquisition.holding(
-                self.path, file, HostPlatform.current(), UNBOUNDED_STORE_READ,
+                self.path, file, HostPlatform.current(),
                 mode=ExclusiveLock(), lock_type=StoreLock,
             ) as held:
                 yield held
@@ -750,22 +697,20 @@ class BorrowedStoreLock(StoreLock):
 def _store_lock(
     store_path: Path, mode: LockMode, contention: StoreLockContention,
     *,
-    read_budget: StoreReadBudget = UNBOUNDED_STORE_READ,
     lock_type: type[StoreLock] = StoreLock,
 ) -> AbstractContextManager[StoreLock]:
     return StoreLockAcquisition.current(store_path, mode).locked(
-        store_path, read_budget, mode, contention, lock_type,
+        store_path, mode, contention, lock_type,
     )
 
 
 def _async_store_lock(
     store_path: Path, mode: LockMode, contention: StoreLockContention,
     *,
-    read_budget: StoreReadBudget = UNBOUNDED_STORE_READ,
     lock_type: type[StoreLock] = StoreLock,
 ) -> AbstractAsyncContextManager[StoreLock]:
     return StoreLockAcquisition.current(store_path, mode).locked_async(
-        store_path, read_budget, mode, contention, lock_type,
+        store_path, mode, contention, lock_type,
     )
 
 

@@ -8,7 +8,7 @@ import time
 
 import pytest
 from formbridge.services.zmq_server_scan_service import ZMQServerScanService
-from zmqruntime import EndpointStartupStatus, TransportMode
+from zmqruntime import EndpointStartupStatus, TransportMode, resolve_transport_mode
 
 from agent_comms.registry.agent_settings_wire import ScopedSettingsProjection
 from agent_comms.registry.thread_settings import CliTransportMode
@@ -26,7 +26,6 @@ from agent_comms.transport.zmq_comms_server import (
     CommsZMQConfig,
     CommsZMQServer,
     ToolExecutedEvent,
-    transport_mode_for_cli,
 )
 
 
@@ -72,7 +71,7 @@ def test_zmq_comms_server_unified_cli_core_access_and_live_events(
     cli_mode: CliTransportMode,
     expected_transport: TransportMode,
 ) -> None:
-    transport = transport_mode_for_cli(cli_mode)
+    transport = resolve_transport_mode(TransportMode(cli_mode.zmq_transport_name()))
     assert transport is expected_transport
     port = _free_port()
     config = CommsZMQConfig.for_root(comms.root, port=port)

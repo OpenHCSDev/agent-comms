@@ -22,7 +22,7 @@ from agent_comms.messaging.channel_sources import (
 )
 from agent_comms.messaging.channel_targets import ChannelTarget, PersonalChannelTarget, Tag
 from agent_comms.messaging.display_order import ChannelSort, CreatedThreadSort, ThreadSort
-from agent_comms.messaging.display_sources import ChannelSortView, SortedChannel, StoredThreadOrder
+from agent_comms.messaging.display_sources import ChannelSortView, SortedChannel
 from agent_comms.messaging.explicit_reply_channel import ExplicitReplyChannel
 from agent_comms.messaging.membership_transition import MembershipTransition
 from agent_comms.messaging.projection_source import ProjectionSource
@@ -63,7 +63,6 @@ class Channel(
     DeclaredFamily,
     ToolCliResult,
     ProjectionSource,
-    StoredThreadOrder[type[ThreadSort]],
     SortedChannel[ChannelSortView[type[ChannelSort]], type[ChannelSort]],
     affix='Channel',
 ):

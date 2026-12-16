@@ -27,6 +27,7 @@ from agent_comms.execution.acp_extension import (
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
+from agent_comms.messaging.bus_tables import ClaimOperations
 from agent_comms.messaging.envelope_claim_transitions import UnclaimedResource
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import DeclaredModel
@@ -138,7 +139,10 @@ async def test_second_pid_public_acp_owner_ipc_preplan(tmp_path, native_runtime_
             assert result["pid"] == process.pid and result["woke"] is True
             assert native.provider.posts == 1 and resource.read_bytes() == b"after second pid\n"
             with wire(root).bus.bus.reading() as source:
-                assert source.claim_operation_used(acknowledgement.operation_id)
+                with source.observing() as db:
+                    assert ClaimOperations.exists(
+                        db, where="{operation_id} = ?", parameters=(acknowledgement.operation_id,)
+                    )
                 assert source.resource_owner(str(resource)) == UnclaimedResource()
             rows = list((root / "selected-write-plans").glob("*.json"))
             assert len(rows) == 1 and json.loads(rows[0].read_text())["status"] == "applied"

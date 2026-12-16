@@ -107,6 +107,15 @@ class SessionConfigOption(CatalogConfigOption, declared_name=None):
             raise Refused.invalid_params({"reason": str(error)}) from error
         await self.apply(owner, thread, value)
 
+    @staticmethod
+    async def _store_decoded(
+        owner: ConfigurationChanges[ConfigOptions], thread: Thread,
+        field_name: str, wrapper: type, enum_type: type, value: str,
+    ) -> None:
+        await owner.store_configuration(
+            thread, NextTurnConfiguration(**{field_name: wrapper(FieldCodec.decode(enum_type, value))}),
+        )
+
 
 class ModelListings:
     """Every model listing this process has asked for, shared by every read it serves.
@@ -293,12 +302,7 @@ class ThinkingLevelConfigOption(ThinkingSetting, SessionConfigOption):
 
 
 class ServiceTierConfigOption(ServiceTierSetting, SessionConfigOption):
-
-
     # ACP carries only its declared categories and salvages any other to None.
-
-
-
 
     async def discover(self, thread: CatalogSelection) -> list[CatalogChoice]:
         return [CatalogChoice.titled(tier.value) for tier in ServiceTier]
@@ -306,11 +310,7 @@ class ServiceTierConfigOption(ServiceTierSetting, SessionConfigOption):
     async def apply(
         self, owner: ConfigurationChanges[ConfigOptions], thread: Thread, value: str
     ) -> None:
-        await owner.store_configuration(
-            thread, NextTurnConfiguration(
-                service_tier=ChosenServiceTier(FieldCodec.decode(ServiceTier, value)),
-            ),
-        )
+        await self._store_decoded(owner, thread, "service_tier", ChosenServiceTier, ServiceTier, value)
 
 
 class ContextEditConfigOption(ContextEditSetting, SessionConfigOption):
@@ -323,12 +323,8 @@ class ContextEditConfigOption(ContextEditSetting, SessionConfigOption):
     async def apply(
         self, owner: ConfigurationChanges[ConfigOptions], thread: Thread, value: str
     ) -> None:
-        await owner.store_configuration(
-            thread, NextTurnConfiguration(
-                context_edit_policy=ChosenContextEdit(
-                    FieldCodec.decode(ContextEditPolicy, value)
-                ),
-            ),
+        await self._store_decoded(
+            owner, thread, "context_edit_policy", ChosenContextEdit, ContextEditPolicy, value,
         )
 
 

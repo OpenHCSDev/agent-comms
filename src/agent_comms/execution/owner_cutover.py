@@ -12,7 +12,6 @@ from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.restart_refusals import OwnerMaintenancePendingRefusal
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.threads import Thread
-from agent_comms.storage.maintenance_barrier import MaintenanceState
 
 if TYPE_CHECKING:
     from agent_comms.execution.owner_lifecycle import (
@@ -85,23 +84,6 @@ class OwnerCutover(ABC):
         """A one-shot operation explicitly releases its failed-launch resources."""
         failure.abandon()
         raise failure
-
-
-class MaintainedOwnerCutover(OwnerCutover):
-    """Stop an exact fleet while its durable Draining state holds new turns.
-
-    The publisher obtains maintenance_hold before polling idle owners. It
-    clears that exact hold under the registry lock after known-safe publication
-    (or on a known-safe abort), before any replacement launch. UNKNOWN outcomes
-    remain closed for explicit review rather than reopening on exception text.
-    """
-
-    maintenance_hold: MaintenanceState
-
-    def require_restart_phase(self, lifecycle: OwnerLifecycle) -> None:
-        lifecycle.maintenance.require_draining_unlocked(self.maintenance_hold)
-
-
 
 
 class PreserveOwnerRuntime(OwnerCutover):

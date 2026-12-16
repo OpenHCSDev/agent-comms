@@ -183,7 +183,6 @@ def test_goal_mention_projection_constructor_contracts_resolve(binding: type[Goa
 
 @pytest.mark.parametrize("order", (*ThreadSort.members_with(ThreadSort), *ChannelSort.members_with(ChannelSort)))
 def test_display_choice_runtime_contracts_resolve(order: type[ThreadSort] | type[ChannelSort]) -> None:
-    assert get_type_hints(order.store_channel_order)
     assert get_type_hints(order.key)
 
 

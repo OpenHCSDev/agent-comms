@@ -11,7 +11,7 @@ from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.coordination.participant_store import ParticipantStore
 from agent_comms.coordination.session import CoordinationSession
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.owner_cutover import MaintainedOwnerCutover, PreserveOwnerRuntime
+from agent_comms.execution.owner_cutover import PreserveOwnerRuntime
 from agent_comms.execution.restart_refusals import OwnerMaintenancePendingRefusal
 from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.messaging.bus import Bus
@@ -53,7 +53,6 @@ from agent_comms.storage.maintenance_barrier import (
     MaintenanceHeldError,
     MaintenanceHolder,
     MaintenanceOperator,
-    MaintenancePhase,
     NoMaintenanceHolder,
     PausedPhase,
     ReadyPhase,
@@ -120,19 +119,9 @@ def test_phase_owner_is_default_off_and_clear_is_exact(tmp_path: Path) -> None:
 
 
 def test_only_hold_bound_cutover_may_retire_during_draining(tmp_path: Path) -> None:
-
-    class ScratchCutover(MaintainedOwnerCutover):
-        def require_selection(self, snapshot, owners):
-            pass
-
-        def complete(self, stopped):
-            raise AssertionError('No process should be stopped by a phase check')
-
     comms = wire(tmp_path / 'wire')
     hold = comms.owners.maintenance.begin(MaintenanceOperator.current())
-    cutover = ScratchCutover()
-    cutover.maintenance_hold = hold
-    cutover.require_restart_phase(comms.owners)
+    comms.owners.maintenance.require_draining_unlocked(hold)
 
     with pytest.raises(OwnerMaintenancePendingRefusal) as refused:
         PreserveOwnerRuntime().require_restart_phase(comms.owners)
@@ -140,7 +129,7 @@ def test_only_hold_bound_cutover_may_retire_during_draining(tmp_path: Path) -> N
     assert refused.value.queue_state().items_with(Pending, refused.value)
     comms.owners.maintenance.clear(hold)
     with pytest.raises(RelationViolationError):
-        cutover.require_restart_phase(comms.owners)
+        comms.owners.maintenance.require_draining_unlocked(hold)
 
 
 def _claim_other_process(registry_path: str, ready: mp.Event, result: mp.Queue) -> None:

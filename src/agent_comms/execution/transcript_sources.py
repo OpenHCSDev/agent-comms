@@ -404,6 +404,7 @@ class CapturedTranscriptAppend:
 
 
 class TranscriptSource(
+    TranscriptPageBounds,
     TranscriptHistorySource,
     ReadsPublishedMessages,
     UnassignedSentReportResolver,
@@ -413,10 +414,6 @@ class TranscriptSource(
     Native and external stores supply their original records. An assigned
     source adds the separately acquired wire/publication capability below.
     """
-
-    @property
-    def start(self) -> int:
-        return 0
 
     def committed_output_cut(self, location) -> RecordsCut:
         """Only a native record source can corroborate SDK commit coordinates."""
@@ -428,9 +425,6 @@ class TranscriptSource(
 
     def has_records(self, through: int) -> bool:
         return through > 0
-
-    def valid_offset(self, offset: int, through: int) -> bool:
-        return 0 <= offset <= through
 
     def has_older(self, offset: int) -> bool:
         return offset > self.start
@@ -960,7 +954,7 @@ class DraftFold(TranscriptDraft):
 
 
 @dataclass(frozen=True, slots=True)
-class StoreRead(TranscriptPageBounds, TranscriptSource):
+class StoreRead(TranscriptSource):
     """One SQL snapshot supplies both empty and populated external reads."""
     transcript: ExternalTranscript
     connection: Connection
