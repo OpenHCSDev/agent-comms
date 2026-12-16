@@ -27,7 +27,7 @@ from agent_comms.coordination.errors import (
 )
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_origin import WireInputOrigin
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.channel_targets import CommandTarget

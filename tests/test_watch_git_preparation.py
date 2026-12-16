@@ -51,12 +51,14 @@ from agent_comms.planning.orders import (
     UnmergedPullRequest,
 )
 from agent_comms.planning.phase_evidence import (
-    BusStorageAbsent,
     CommitMerged,
     EvidenceFound,
     EvidenceUnread,
-    MainTree,
     PathsAbsent,
+)
+from agent_comms.planning.phase_evidence_declarations import (
+    BusStorageAbsent,
+    MainTree,
     PhaseEvidence,
 )
 from agent_comms.projects.change_report import (

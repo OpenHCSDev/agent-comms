@@ -27,8 +27,8 @@ from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms.comms import Comms
 from agent_comms.execution.child_process import HelperStart, SpawnedHelper
-from agent_comms.execution.process_identity import ProcessName
 from agent_comms.execution.launch_root import started
+from agent_comms.execution.process_platform import ProcessName
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.messaging.history_views import SidebarCut
 from agent_comms.messaging.message_notification import NotificationPass, NotificationWindow

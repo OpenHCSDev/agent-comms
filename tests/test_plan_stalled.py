@@ -8,7 +8,7 @@ from agent_comms.planning.nominal_census import NominalCensus
 from agent_comms.planning.order_phase import UnplannedPhase
 from agent_comms.planning.order_words import StrikeReason
 from agent_comms.planning.orders import ReleaseTodo, StoredOrderStory
-from agent_comms.planning.phase_evidence import MainTree
+from agent_comms.planning.phase_evidence_declarations import MainTree
 from agent_comms.planning.plan_phases import BusWriterPhase, PlanPhase
 from agent_comms.planning.plan_reading import PlanReading
 from agent_comms.storage.recorded_time import RecordedEventTime

@@ -29,7 +29,7 @@ from agent_comms.cli_bridges.monitor import (
 from agent_comms.cli_bridges.shared import Binding, MonitorService
 from agent_comms.cli_verbs.merge_review import ReviewedMerge
 from agent_comms.comms import Comms
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.transport.asked_questions import AskedQuestions, AskingCall
 from agent_comms_hooks import (
     Bash,

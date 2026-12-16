@@ -78,11 +78,6 @@ from agent_comms.execution.process_identity import (
     IS_POSIX,
     STOP_GRACE_SECONDS,
     AndroidProcessOperations,
-    DarwinProcessOperations,
-    LinuxProcessOperations,
-    ProcessIdentity,
-    ProcessName,
-    ProcessOperations,
 )
 from agent_comms.execution.helper_workers import (
     ForkedTemplate,
@@ -94,6 +89,13 @@ from agent_comms.execution.launch_runtime import (
     INHERITED_ENVIRONMENT,
     LaunchRuntime,
     RestoredRuntime,
+)
+from agent_comms.execution.process_platform import (
+    DarwinProcessOperations,
+    LinuxProcessOperations,
+    ProcessIdentity,
+    ProcessName,
+    ProcessOperations,
 )
 from agent_comms.execution.systemd_unit import AgentsSlice, SystemdUnit
 from agent_comms.installer.native_build_inputs import (

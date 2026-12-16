@@ -35,7 +35,7 @@ from agent_comms.execution.child_process import (
     SpawnedProcess,
 )
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, PresentMember

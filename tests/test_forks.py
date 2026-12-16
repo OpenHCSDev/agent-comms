@@ -32,7 +32,7 @@ from agent_comms.cli_bridges.claude import ClaudeBridge
 from agent_comms.cli_bridges.claude_subagents import FollowedSubagent, SubagentDirectory
 from agent_comms.cli_bridges.monitor import AttachForkMonitor, MonitorPeer
 from agent_comms.cli_bridges.shared import MONITOR_FRAME, MonitorService, Send, Serve, SubagentMember
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
 from agent_comms.registry.thread_presentation import ThreadPresentation

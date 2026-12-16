@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from agent_comms.execution.child_process import ObservedProcess, Platform
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 
 
 class TestWorkerHosts:

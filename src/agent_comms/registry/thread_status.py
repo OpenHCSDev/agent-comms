@@ -9,7 +9,7 @@ from typing import ClassVar, Self
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.errors import RelationViolationError, ThreadNotStoppedError, ThreadNotVisibleError
-from agent_comms.execution.process_identity import (
+from agent_comms.execution.process_platform import (
     ProcessFence,
     ProcessIdentity,
     ProcessSighting,

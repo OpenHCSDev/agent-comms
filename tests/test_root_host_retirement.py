@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from agent_comms.execution.build_observation import FileIdentity
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.root_host_store import RootHostStore
 from agent_comms.execution.root_runtime import (
     NoRootHost,

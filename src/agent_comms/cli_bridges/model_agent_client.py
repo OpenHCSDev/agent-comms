@@ -31,8 +31,8 @@ from metaclass_registry.declared_family import DeclaredFamily
 from agent_comms.cli_bridges.conversational_slop import ResponseContext, SlopVerdict, verify_all
 from agent_comms.comms import Comms
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_identity import ProcessIdentity, ProcessName
 from agent_comms.execution.launch_root import LaunchRoot
+from agent_comms.execution.process_platform import ProcessIdentity, ProcessName
 from agent_comms.execution.provider_records import ParsedThinking
 from agent_comms.installer.active_route import resolve_comms_route
 from agent_comms.messaging.agent_inbox import TakenInputStart

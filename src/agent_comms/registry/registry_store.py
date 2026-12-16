@@ -19,9 +19,10 @@ from agent_comms.coordination.database import CoordinationStore, ReadableStore
 from agent_comms.coordination.errors import StaleFence
 from agent_comms.coordination.private_runtime_schema import PrivateCoordinatorTable
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_identity import NoProcess, ProcessPlatform
+from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.input_ingress import InputAuthorityCut, InputRegistryStore
 from agent_comms.execution.native_input_owner import RegistryOwner
+from agent_comms.execution.process_platform import ProcessPlatform
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.turn_lease import (
     ActiveTurn,

@@ -6,7 +6,8 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.planning.order_phase import OrderPhase
 from agent_comms.planning.orders import Todo
-from agent_comms.planning.phase_evidence import PatternEvidence, PhaseEvidence
+from agent_comms.planning.phase_evidence import PatternEvidence
+from agent_comms.planning.phase_evidence_declarations import PhaseEvidence
 from agent_comms.planning.phase_tasks import PhaseTask, UnspecifiedPhaseTask
 from agent_comms.planning.plan_reading import PlanReading
 

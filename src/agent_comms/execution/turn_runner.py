@@ -21,7 +21,7 @@ from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.coordinated_runtime import SelectedExecution
 from agent_comms.execution.following_inputs import OwnerFollowingInputs
 from agent_comms.execution.pi_payloads import NativeContextData, StateData
-from agent_comms.execution.process_identity import NoProcess, ProcessState
+from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.controller import Controller
 from agent_comms.execution.goal_scheduler import GoalScheduler
 from agent_comms.execution.image_input import ImageInput
@@ -43,6 +43,7 @@ from agent_comms.execution.pi_commands import (
     NativeQuery,
 )
 from agent_comms.execution.pi_events import CancelledUiChoice, DialogUiRequest, ExtensionUiChoice
+from agent_comms.execution.process_platform import ProcessState
 from agent_comms.execution.queued_input import InitialInput
 from agent_comms.execution.reservation_rules import ReservationRule, ReservationViolationError
 from agent_comms.execution.runtime_observations import AgentEventConsumer, AgentInfo

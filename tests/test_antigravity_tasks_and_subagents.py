@@ -18,7 +18,7 @@ from agent_comms.cli_bridges.antigravity_subagents import (
     parse_subagent_start,
 )
 from agent_comms.comms import Comms
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import ForkThread, NativeThread
 from agent_comms.transport.background_runs import (

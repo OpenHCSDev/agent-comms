@@ -10,7 +10,7 @@ import pytest
 
 from agent_comms.coordination.errors import StaleFence
 from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import BusInputKey
 from agent_comms.execution.reported_turn import NoReportedTurn
 from agent_comms.messaging.bus import Bus

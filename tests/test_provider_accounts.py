@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.execution.antigravity_acp import AntigravityAcpPool
+from agent_comms.execution.antigravity_acp_process import AntigravityAcpPool
 from agent_comms.execution.native_arguments import AntigravityProvider, ModelProvider
 from agent_comms.execution.provider_account import (
     AntigravityAccountStorage,

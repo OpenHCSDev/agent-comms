@@ -9,7 +9,7 @@ import pytest
 from agent_comms.comms import wire
 from agent_comms.coordination.errors import DMPaintedBoundChanged, DMScopeChanged, ReadAgain
 from agent_comms.execution.build_observation import FileIdentity
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
 from agent_comms.messaging.message_page import (
     MessagePageRequest,

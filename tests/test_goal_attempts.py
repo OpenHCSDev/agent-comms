@@ -20,7 +20,7 @@ from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import RecoveryBlocked
 from agent_comms.errors import GoalRefused, StaleAttemptError, UnresolvedAttemptError
 from agent_comms.execution.pi_counts import PiCount, UnreportedCount
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.pi_wire import PiUsage
 from agent_comms.execution.turn_failure import BackendFailed, FailedTurnResolution

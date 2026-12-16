@@ -24,7 +24,7 @@ from agent_comms.execution.acp_extension import (
     decode_updates,
     encode_request,
 )
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.messaging.envelope_claim_transitions import UnclaimedResource

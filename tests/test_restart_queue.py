@@ -120,7 +120,7 @@ def test_restart_watcher_module_settles_refusal_without_duplicate_registration(
 ):
     """Launching the watcher via ``python -m`` must never double-import ``restart_queue``
     when a refusal calls ``refusal.queue_state()``."""
-    from agent_comms.execution.process_identity import ProcessIdentity
+    from agent_comms.execution.process_platform import ProcessIdentity
 
     comms = private_comms
     store = queue.RestartQueue(comms.root)

@@ -48,7 +48,7 @@ from agent_comms.execution.acp_failure import (
 )
 from agent_comms.execution.agent_events import CompactionStart
 from agent_comms.execution.pi_native_backend import PiNativeBackend
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.context_reading import UnmeasuredContext
 from agent_comms.execution.native_output import AssistantOutput, NativeRecordLocation
 from agent_comms.execution.session_cut import PresentSessionCut

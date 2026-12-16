@@ -20,7 +20,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
 
 from agent_comms.execution.child_process import Platform
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
 from agent_comms.nominal.field_codec import NullMember, PresentMember, QuestionId
 from agent_comms.nominal.lifecycle import LifecycleState

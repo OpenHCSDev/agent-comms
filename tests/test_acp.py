@@ -28,7 +28,7 @@ from agent_comms.execution.acp_extension import (
 )
 from agent_comms.execution.config_options import ContextEditConfigOption, ServiceTierConfigOption
 from agent_comms.execution.pi_counts import PiCount
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.context_reading import ContextUsage, UnmeasuredContext
 from agent_comms.execution.native_arguments import GivenArguments
 from agent_comms.execution.pi_vocabulary import ServiceTier

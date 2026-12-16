@@ -8,7 +8,11 @@ import pytest
 
 from agent_comms.cli_verbs.cli_commands import ThreadCreatedResult
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_identity import NoProcess, ProcessIdentity, ProcessState
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import (
+    ProcessIdentity,
+    ProcessState,
+)
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.owner_release import OwnerReleaseEvidence
 

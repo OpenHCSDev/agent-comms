@@ -16,7 +16,8 @@ from agent_comms.comms import wire
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_process import SpawnedProcess
 from agent_comms.execution.config_options import ConfigOptions
-from agent_comms.execution.process_identity import NoProcess, ProcessIdentity
+from agent_comms.execution.process_identity import NoProcess
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.installer.native_build_inputs import DetachedChildStdio

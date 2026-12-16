@@ -20,7 +20,7 @@ from agent_comms.execution.pi_native_backend import (
     PiNativeBackend,
     PiSessionFile,
 )
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend, CliInboxRuntime
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary, NativeArguments
 from agent_comms.execution.persistent_pi_session import PersistentPiSession

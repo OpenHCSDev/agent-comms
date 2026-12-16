@@ -51,7 +51,7 @@ from agent_comms.cli_bridges.shared import (
 )
 from agent_comms.comms import wire
 from agent_comms.execution.host_platform import HostPlatform
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.send_result import SendResult

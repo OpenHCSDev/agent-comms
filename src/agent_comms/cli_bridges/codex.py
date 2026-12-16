@@ -41,6 +41,7 @@ from agent_comms.cli_bridges.harness_delivery_states import SentInputMonitor
 from agent_comms.cli_bridges.context_input import ContextInputMonitor
 from agent_comms.context_segments.watcher import WatcherRole
 from agent_comms.execution.context_receipts import RetainedInstructions
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.turn_context import ContextSegment
 from agent_comms.cli_bridges.harness_questions import QuestionsOnBus
 from agent_comms.transport.asked_questions import AskedQuestions
@@ -66,7 +67,6 @@ from agent_comms.cli_bridges.shared import (
     Watch,
     run_bridge,
 )
-from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.turn_item import NativeTurnId
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.host_services.codex_inbox import CodexInboxService

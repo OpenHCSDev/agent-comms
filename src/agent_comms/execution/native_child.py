@@ -14,11 +14,12 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution.context_receipts import RetainedInstructions
 from agent_comms.execution.pi_payloads import AttestedChild, PiResponseData, StateData
+from agent_comms.execution.process_platform import ProcessState
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.child_outcome import ChildOutcome
 from agent_comms.execution.child_process import AttachedChild
-from agent_comms.execution.process_identity import NoProcess, ProcessState
+from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.launch_runtime import INHERITED_ENVIRONMENT
 from agent_comms.execution.native_attestation import NativeAttestation, PendingAttestation
 from agent_comms.execution.native_failures import NativePiUnavailable, NativeRequestFailure

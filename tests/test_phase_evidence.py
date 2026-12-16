@@ -24,8 +24,6 @@ from agent_comms.planning.phase_evidence import (
     CommitMerged,
     DocumentPatternPresent,
     FunctionDeclared,
-    MainTree,
-    ModuleBindings,
     NoAbsenceProbes,
     NoExactCopies,
     NoGodFunction,
@@ -34,8 +32,12 @@ from agent_comms.planning.phase_evidence import (
     PathsAbsent,
     PatternAbsent,
     PatternPresent,
-    PhaseEvidence,
     RestatedMembersAbsent,
+)
+from agent_comms.planning.phase_evidence_declarations import (
+    MainTree,
+    ModuleBindings,
+    PhaseEvidence,
     SourceFacts,
 )
 from agent_comms.planning.plan_phases import (

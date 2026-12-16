@@ -10,7 +10,7 @@ import time
 import pytest
 
 from agent_comms.comms import Comms
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.questions import (
     AllowOnceOption,
     CancelledAnswer,

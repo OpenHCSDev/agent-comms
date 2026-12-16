@@ -36,8 +36,8 @@ from agent_comms.execution.child_process import (
     SpawnedProcess,
     SynchronousProcess,
 )
-from agent_comms.execution.process_identity import (
-    STOP_GRACE_SECONDS,
+from agent_comms.execution.process_identity import STOP_GRACE_SECONDS
+from agent_comms.execution.process_platform import (
     GroupMember,
     IdentityMismatchError,
     ProcessIdentity,

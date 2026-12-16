@@ -13,7 +13,7 @@ from agent_comms.comms import Comms, wire
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
 from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.pi_native_backend import PiSessionFile
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.launch_runtime import CallingThreadUnavailable
 from agent_comms.execution.thread_launch import ThreadLaunch

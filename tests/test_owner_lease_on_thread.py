@@ -10,7 +10,7 @@ import pytest
 
 from agent_comms.comms import Comms
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.queued_input import QueuedInput
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread

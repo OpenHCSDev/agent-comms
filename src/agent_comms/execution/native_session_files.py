@@ -15,9 +15,9 @@ from functools import partial
 from pathlib import Path
 from typing import Annotated, Self
 
+from agent_comms.execution.process_platform import ProcessIdentity, ProcessPlatform
 from agent_comms.nominal.async_types import UnitFuture
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_identity import ProcessPlatform, ProcessIdentity
 from agent_comms.execution.native_arguments import ModelProvider, SelectedModel
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_proof import NativeInputProof

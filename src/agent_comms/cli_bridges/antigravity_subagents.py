@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import ClassVar
 from urllib.parse import unquote, urlparse
 
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.cli_bridges.antigravity_protocol import (
     AntigravityRecord,
@@ -42,7 +43,6 @@ from agent_comms.cli_bridges.antigravity_transcript import (
 from agent_comms.cli_bridges.claude_session_state import TimedWords
 from agent_comms.cli_bridges.claude_subagents import SubagentOutput
 from agent_comms.comms import Comms
-from agent_comms.execution.process_identity import ProcessIdentity
 from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.messaging.watched import ChangeSignal, Watched

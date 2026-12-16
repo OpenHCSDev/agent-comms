@@ -14,7 +14,7 @@ from typing import ClassVar
 
 from pydantic import JsonValue
 
-from agent_comms.execution.process_identity import ProcessIdentity
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.questions import (
     ChoiceField,
     ChoiceRequest,

@@ -8,7 +8,10 @@ from pathlib import Path
 
 from agent_comms.execution.child_process import SpawnedProcess
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.process_identity import ProcessIdentity, ProcessPlatform
+from agent_comms.execution.process_platform import (
+    ProcessIdentity,
+    ProcessPlatform,
+)
 from agent_comms.execution.runtime_processes import (
     RuntimeProcesses,
     RuntimeProcessOutcome,
