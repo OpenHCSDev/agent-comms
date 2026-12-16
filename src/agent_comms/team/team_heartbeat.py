@@ -18,7 +18,6 @@ from agent_comms.execution.watch_passes import PreparedWatchPass
 from agent_comms.execution.worker import trim_allocator_heap
 from agent_comms.messaging.revision_views import OwedAnswerView
 from agent_comms.planning.held_orders import HeldOrders
-from agent_comms.planning.nominal_census import NominalPlanReadings
 from agent_comms.planning.orders import ProgressRead, Todo
 from agent_comms.planning.plan_reading import PlanReadings
 from agent_comms.presentation import WireRevision
@@ -56,6 +55,8 @@ from agent_comms.projects.commit_graph import CheckoutHistory
 from agent_comms.planning.plan_reading import PlanReading
 from agent_comms.projects.repo import Repo
 from itertools import chain
+from typing import ClassVar
+from agent_comms.planning.nominal_census import NominalCensus
 
 
 @dataclass(frozen=True)
@@ -162,7 +163,6 @@ class TeamHeartbeat(
     TeamPass,
     PreparedWatchPass[tuple[TeamInputs, ...], tuple[TeamObservation, ...], tuple[TeamPlan, tuple[TeamHud, ...]]],
     ReadWork,
-    NominalPlanReadings,
     TeamService,
     WatchPhase,
     PlanReadings,
@@ -170,6 +170,7 @@ class TeamHeartbeat(
 ):
     """The scheduled owner of board acquisition, effects and publication."""
 
+    census: ClassVar[NominalCensus] = NominalCensus()
     _retained_board: RetainedTeamBoard | None = None
 
     def prepare(self, comms: Comms) -> tuple[TeamInputs, ...]:

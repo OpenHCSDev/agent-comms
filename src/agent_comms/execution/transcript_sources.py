@@ -50,7 +50,7 @@ from agent_comms.registry.thread_identity import (
     RecordedThreadIncarnation,
     ThreadIncarnation,
 )
-from agent_comms.registry.thread_incarnation_read import ReadsThreadIncarnation
+from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 from agent_comms.storage.file_observation import MissingFile
 from agent_comms.storage.recorded_time import (
     EventTime,
@@ -1241,7 +1241,7 @@ class AssignedTranscriptSource(TranscriptSource):
     bus: Bus
 
     @classmethod
-    def for_thread(cls, root: Path, thread: ReadsThreadIncarnation[ThreadIncarnation], bus: Bus) -> Self:
+    def for_thread(cls, root: Path, thread: ThreadIdentitySource, bus: Bus) -> Self:
         return cls(root, thread.incarnation.require_recorded(), bus)
 
     @classmethod
@@ -1287,7 +1287,7 @@ class AssignedTranscriptSource(TranscriptSource):
         cursor.wire.require_source(AssignedSourceIdentity(str(self.root), self.recipient))
 
     @classmethod
-    def for_recorded(cls, root: Path, thread: ReadsThreadIncarnation[ThreadIncarnation], bus: Bus, records: TranscriptSource):
+    def for_recorded(cls, root: Path, thread: ThreadIdentitySource, bus: Bus, records: TranscriptSource):
         """Only the original recorded birth can select frozen assignments."""
         return thread.incarnation.recorded_or(
             lambda recorded: cls(root, recorded, bus), lambda: records

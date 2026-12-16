@@ -41,7 +41,7 @@ from agent_comms.registry.peer_relevance import (
 )
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.relationship_history import RelationshipHistoryWindow
-from agent_comms.registry.relationship_source import RelationshipSource
+from agent_comms.registry.history_read_source import HistoryReadSource
 from agent_comms.registry.relationship_store import (
     Collaboration,
     GoalDerivedContact,
@@ -432,7 +432,7 @@ class RemoveRelationshipEdit(RelationshipEdit[None]):
 class ThreadRelationships(MroDispatch):
     """Relationships read configuration from their one supplied view owner."""
 
-    def __init__(self, views: RelationshipSource):
+    def __init__(self, views: HistoryReadSource):
         self.views = views
         self.store = RelationshipStore.at(views.root)
 
@@ -775,7 +775,7 @@ class ThreadRelationships(MroDispatch):
 
     RECENT_MESSAGES = 512
 
-    views: RelationshipSource
+    views: HistoryReadSource
 
     def _recent_messages(self) -> tuple[tuple[Message, ...], bool]:
         """Keep the thread projection's sender/target fast path."""

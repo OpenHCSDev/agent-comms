@@ -26,7 +26,6 @@ from agent_comms.coordination.tables.attempts import (
 )
 from agent_comms.coordination.tables.participants import Participants
 from agent_comms.coordination.tables.replay_fact import ReplayFact
-from agent_comms.execution.turn_failure_reads import ReplayPreparation
 from agent_comms.nominal.field_codec import (
     MalformedRecord,
     NullMember,
@@ -37,26 +36,12 @@ from agent_comms.nominal.field_codec import (
     projected,
 )
 from agent_comms.registry.thread_text import AbsentText, DefaultWhenAbsent, GivenText, TextChoice
-from agent_comms.storage.typed_table import (
-    AccumulatingBits,
-    Column,
-    ColumnGuard,
-    ForeignKey,
-    FrozenColumn,
-    Generated,
-    GuardedAfterWrites,
-    GuardedColumns,
-    GuardedInserts,
-    IncrementingColumn,
-    Index,
-    IntegerStorage,
-    MonotoneColumns,
-    NonDecreasing,
-    NonIncreasing,
-    RetainsChildren,
-    TextStorage,
-)
+from agent_comms.storage.typed_table import AccumulatingBits, Column, ColumnGuard, ForeignKey, FrozenColumn, Generated, GuardedColumns, GuardedInserts, IncrementingColumn, Index, IntegerStorage, MonotoneColumns, NonDecreasing, NonIncreasing, RetainsChildren, TextStorage
 from agent_comms.waking.errors import ProjectionUnavailableError
+from agent_comms.storage.typed_table import MutationCapability
+from agent_comms.storage.typed_table import RowMutation
+from agent_comms.storage.typed_table import SQLiteSchemaObject
+from agent_comms.storage.typed_table import TypedTable
 
 _ACTIVE_ATTEMPT_COLUMNS: tuple[str, ...] = ("execution_id", "attempt_ordinal", "owner_lookup", "required_active")
 
@@ -522,12 +507,19 @@ class ExecutionReference:
         )
 
 
-class RetryPartition(ExecutionReference, GuardedAfterWrites):
+class RetryPartition(ExecutionReference, MutationCapability):
     """A failed execution cannot retain authorization to retry."""
 
     after_write_condition = """EXISTS (SELECT 1 FROM retry_disposition_basis b JOIN executions e
         ON e.execution_id = b.execution_id WHERE b.execution_id = NEW.execution_id
         AND b.authorized = 1 AND e.status = 'failed' AND e.current_attempt_ordinal IS NOT NULL)"""
+
+    @classmethod
+    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
+        return tuple(mutation.abort_trigger(
+            row, when=row.after_write_condition, after=True,
+            message="Write violates related row invariants")
+            for mutation in (RowMutation.INSERT, RowMutation.UPDATE))
 
 
 class ReplayState(ABC):
@@ -607,7 +599,14 @@ class NoReplayAssessment(NullMember, ReplayState):
 
 
 @dataclass(frozen=True, slots=True)
-class ReplayAssessments(ReplayState, AccumulatingBits, RetryPartition, IncrementingColumn, MonotoneColumns, NoDeleteCoordinatorRow, ReplayPreparation):
+class ReplayAssessments(
+    ReplayState,
+    AccumulatingBits,
+    RetryPartition,
+    IncrementingColumn,
+    MonotoneColumns,
+    NoDeleteCoordinatorRow,
+):
     column_orders = (
         NonDecreasing(("side_effects_possible",)),
         NonIncreasing(("replay_safe",)),

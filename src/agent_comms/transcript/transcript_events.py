@@ -49,7 +49,6 @@ class SpokenTextWire:
 from agent_comms.nominal.field_codec import (
     ActivityExclude,
     FieldCodec,
-    InputId,
     MalformedRecord,
     ToolCallId,
     WireBind,
@@ -57,7 +56,7 @@ from agent_comms.nominal.field_codec import (
     projected,
 )
 from agent_comms.storage.recorded_time import EventTime, UnrecordedEventTime
-from agent_comms.transcript.transcript_merge import EventMerge, StreamingMerge
+from agent_comms.transcript.transcript_merge import EventMerge
 from agent_comms.transport import tool_declaration
 from agent_comms.ui_model.message_category import (
     AgentCategory,
@@ -245,7 +244,7 @@ class MarkdownTranscript(NativeTextTranscript):
     """Text whose body uses the shared Markdown preparation owner."""
 
 
-class LiveTextTranscript(StreamingMerge, MarkdownTranscript):
+class LiveTextTranscript(MarkdownTranscript):
     """Text that can continue streaming inside an already mounted presentation: a reply's and a
     thought's alike grow in place across draft updates."""
 
@@ -265,6 +264,13 @@ class LiveTextTranscript(StreamingMerge, MarkdownTranscript):
         if self.merge(current) is None or not current.text.startswith(self.text):
             raise MalformedRecord("A draft update replaced live text")
         return replace(current, text=current.text[len(self.text):])
+
+    def merge(self, other):
+        # Dataclass equality proves all non-text facts, including routing,
+        # still identify the same event. Distinct declarations never merge.
+        if type(other) is not type(self):
+            return None
+        return other if replace(self, text=other.text) == other else None
 
 
 class SilentTranscript(RecordedTranscript, declared_name=None):

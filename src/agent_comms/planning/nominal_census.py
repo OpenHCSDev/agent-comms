@@ -9,7 +9,6 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar
 
 from nominal_refactor_advisor import audit
 from nominal_refactor_advisor.ast_tools import ParsedModule
@@ -17,7 +16,6 @@ from nominal_refactor_advisor.audit.findings import GodFunction
 from nominal_refactor_advisor.audit.source_measures import ForeignAbsenceProbe
 
 from agent_comms.planning.phase_evidence_ast import Census, MainModule
-from agent_comms.planning.plan_reading import PlanReadings
 
 
 @dataclass(frozen=True)
@@ -35,5 +33,3 @@ class NominalCensus(Census):
         return Path(audit.__path__[0])
 
 
-class NominalPlanReadings(PlanReadings):
-    census: ClassVar[NominalCensus] = NominalCensus()

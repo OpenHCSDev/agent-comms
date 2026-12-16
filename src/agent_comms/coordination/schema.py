@@ -9,17 +9,10 @@ from agent_comms.coordination import tables
 from agent_comms.coordination.errors import SchemaVersionError
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.storage.typed_table import (
-    DurableTables,
-    GuardedInserts,
-    ImmutableRows,
-    IncrementingColumn,
-    LifecycleTransitions,
-    MonotoneColumns,
-    NoDelete,
-    SharedFileTables,
-    TypedTable,
-)
+from agent_comms.storage.typed_table import RowMutation
+from agent_comms.storage.typed_table import SQLiteSchemaObject
+from agent_comms.storage.typed_table import sql_literal
+from agent_comms.storage.typed_table import DurableTables, GuardedInserts, ImmutableRows, IncrementingColumn, MonotoneColumns, NoDelete, SharedFileTables, TypedTable
 
 COORDINATION_SNAPSHOT_VERSION: Final = 3
 
@@ -64,9 +57,26 @@ class NoDeleteCoordinatorRow(NoDelete, CoordinatorRow, declared_name=None):
 
 
 class LifecycleCoordinatorRow(
-    LifecycleTransitions, IncrementingColumn, MonotoneColumns, NoDeleteCoordinatorRow, declared_name=None,
+    IncrementingColumn,
+    MonotoneColumns,
+    NoDeleteCoordinatorRow,
+    declared_name=None,
 ):
     """A monotone coordinator table governed by declared lifecycle transitions."""
+
+    @classmethod
+    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
+        (field,) = row._fields_named(("lifecycle",))
+        previous, following = field.discriminator("OLD"), field.discriminator("NEW")
+        edges = " OR ".join(
+            f"({previous} = {sql_literal(name)} AND {following} IN "
+            f"({','.join(sql_literal(target) for target in sorted(targets))}))"
+            for name, targets in field.lifecycle_family.transition_table().items()
+            if targets
+        ) or "0"
+        return (RowMutation.UPDATE.abort_trigger(
+            row, columns=("lifecycle",), when=f"{previous} != {following} AND NOT ({edges})",
+            suffix="_edges", message="Lifecycle transition is not declared"),)
 
 
 class ImmutableCoordinatorRow(

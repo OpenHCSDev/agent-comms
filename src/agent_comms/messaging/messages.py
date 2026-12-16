@@ -64,20 +64,7 @@ from agent_comms.messaging.surface_provider import SurfaceReferences
 from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment
 from agent_comms.messaging.task_fact_base import ExactTaskFact, SingleSourceTaskFact
 from agent_comms.nominal.compact_text import CompactText
-from agent_comms.nominal.field_codec import (
-    ClaimId,
-    FieldCodec,
-    InlineRecord,
-    MessageId,
-    PublicationExclude,
-    ThreadLookup,
-    WireExclude,
-    WireName,
-    WireOmitDefault,
-    WireOrder,
-    compile_decoder,
-    projected,
-)
+from agent_comms.nominal.field_codec import ClaimId, FieldCodec, MessageId, PublicationExclude, ThreadLookup, WireExclude, WireName, WireOmitDefault, WireOrder, compile_decoder, projected
 from agent_comms.projects.change_report import NoChangeReport, ReportEvidence, SourceRoots
 from agent_comms.registry.thread_creation import ThreadCreationSource
 from agent_comms.registry.thread_identity import AgentThreadRole, ThreadRole
@@ -99,6 +86,11 @@ from agent_comms.storage.typed_table import (
 from agent_comms.transport.progress import InterruptibleRead
 from agent_comms.ui_model.message_category import InboundCategory, MessageCategory, OtherCategory
 from agent_comms.waking.wake_policy import BoundedTriageWake, PassiveWake
+from agent_comms.nominal.field_codec import DecoderPlan
+from agent_comms.nominal.field_codec import ExternalJsonShape
+from agent_comms.nominal.field_codec import InlineFieldPlan
+from agent_comms.nominal.field_codec import WireValue
+from agent_comms.nominal.field_codec import _member_decoders
 
 
 class BusTables(TypedTable, ImmutableRows, SharedFileTables, DurableTables, declared_name=None):
@@ -599,6 +591,8 @@ class Addressed(BusCapability):
     indexes: ClassVar[tuple[Index, ...]] = (Index(("sender", "target", "seq")),)
 
 
+
+
 class MessageRoutes(ProjectionOutputs):
     """The rows a message kind routes; send-time validation produces none."""
 
@@ -658,8 +652,6 @@ class MessageKind(DeclaredFamily, MessageRoutes, ProjectionSource, affix='Kind')
     def allows_automatic_reply(cls, message: Message) -> bool:
         """Human inputs need a reply even when their committed kind is informational."""
         return message.sender_role.allows_automatic_reply()
-
-    __slots__ = ()
 
     @ClassFact
     def writes(cls) -> tuple[type[ProducedRow], ...]:
@@ -805,8 +797,9 @@ class InformationalResponse:
         return InformationalPolicy.instance()
 
 
-class MessageRole(InlineRecord, RoleActivitySource):
+class MessageRole(WireValue, ExternalJsonShape, RoleActivitySource):
 
+    field_plan = InlineFieldPlan
     category: ClassVar[type[MessageCategory]]
 
     @classmethod
@@ -852,6 +845,18 @@ class MessageRole(InlineRecord, RoleActivitySource):
             raise ValueError("a direct message must have exactly one frozen eligible recipient.")
         if tuple(member.canonical_thread for member in audience.recipients) != target.direct_names:
             raise ValueError("direct frozen recipient must match the exact stored target.")
+
+    @classmethod
+    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
+        return _member_decoders[cls.wire_record()]
+
+    @classmethod
+    def schema(cls):
+        return FieldCodec.record_schema(cls.wire_record())
+
+    @classmethod
+    def inlined_wire_type(cls) -> bool:
+        return True
 
 
 class SendableRole(MessageRole, DeclaredFamily, affix="Role"):

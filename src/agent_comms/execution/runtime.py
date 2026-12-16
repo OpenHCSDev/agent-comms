@@ -59,17 +59,6 @@ def present_session(metadata: dict[str, object], session_id: AcpSessionId) -> di
     }
 
 
-class RuntimeConnection(OwnerConnection):
-    """Owner requests select declared behavior independently of ACP attachment identity."""
-
-    @property
-    def controller_token(self) -> str | NoControllerToken:
-        return NoControllerToken()
-
-    def request_payload(self, action: str, parameters: dict[str, object]) -> dict[str, object]:
-        return RuntimeRequest.member_named(action).proxy_payload(
-            self._identity, self.controller_token, parameters,
-        )
 
 
 @dataclass(frozen=True)
@@ -81,7 +70,7 @@ class OwnerAttachment:
     presented: dict[str, object]
 
 
-class RuntimeProxy(RuntimeConnection):
+class RuntimeProxy(OwnerConnection):
     def __init__(
         self, agent: CommsAgent, identity: ThreadIncarnation,
         session_id: AcpSessionId, path: Path,
@@ -230,3 +219,8 @@ class RuntimeProxy(RuntimeConnection):
         await super().close()
         if self.writer is not None:
             await self.writer.wait_closed()
+
+    def request_payload(self, action: str, parameters: dict[str, object]) -> dict[str, object]:
+        return RuntimeRequest.member_named(action).proxy_payload(
+            self._identity, self.controller_token, parameters,
+        )

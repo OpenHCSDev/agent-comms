@@ -53,7 +53,6 @@ from pydantic import BaseModel, JsonValue, ValidationError
 from agent_comms.execution import acp_extension
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.cohort import next_sealed_assignment
-from agent_comms.coordination.cohort_foreground import AcceptsDeliveries
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import IdentityConflict, Refused
@@ -125,6 +124,14 @@ from agent_comms.registry.threads import Thread
 from agent_comms.transport.owner_connection import socket_path
 from agent_comms.transport.owner_requests import RetainedOwnerLaunch
 from agent_comms.transport.runtime_server import RuntimeServer
+from agent_comms.coordination.cohort_schema import AcceptanceFrontier
+from agent_comms.coordination.cohort import AcceptedCohort
+from agent_comms.coordination.cohort_schema import CohortDeliveries
+from agent_comms.coordination.cohort_schema import CohortTable
+from agent_comms.coordination.cohort_foreground import DrainRecipient
+from agent_comms.coordination.session import NativeCommit
+from pathlib import Path
+from agent_comms.errors import RelationViolationError
 
 
 @dataclass
@@ -262,7 +269,7 @@ class PendingDrain(DrainFound):
 
 
 @dataclass(frozen=True, kw_only=True)
-class DrainPass(AcceptsDeliveries):
+class DrainPass(DrainRecipient):
     """One drain of a private session's inbox, as one coordinator operation: its registry
     entry, the acceptance of new originals, its cursor and its next sealed assignment.
 
@@ -309,6 +316,67 @@ class DrainPass(AcceptsDeliveries):
         if self.comms.owners.maintenance.read().turn_pending:
             return MaintenanceHeldDrain()
         return PendingDrain(snapshot.owner_identity(self.thread_name))
+
+    async def accepted(self, store_path: Path) -> None:
+        await Coordination.run_async(store_path, self.accept)
+
+    def accept(self, resource: Coordination) -> None:
+        with resource.session.capture(self.bus) as boundary, self.bus.bus.reading() as source:
+            boundary.privacy.require_root(self.root_id, IdentityConflict("native namespace changed"))
+            lookup = self.recorded_lookup(boundary.registry)
+            with resource.session.read():
+                db = resource.session._connection
+                CohortTable.require_installed(db)
+                after_seq = AcceptanceFrontier.scan_after(
+                    db,
+                    wire_root_id=self.root_id,
+                    recipient_lookup=lookup,
+                )
+                sealed = CohortDeliveries.sealed_sequences_after(
+                    db,
+                    wire_root_id=self.root_id,
+                    recipient_lookup=lookup,
+                    after_seq=after_seq,
+                    limit=AcceptanceFrontier.page,
+                )
+            originals = source.received(
+                lookup, after=after_seq, limit=AcceptanceFrontier.page, descending=False,
+            )
+            addressed = tuple(original.seq for original in originals)
+            # Progress comes from every addressed original in the fixed source
+            # cut, including already sealed/historical recipient rows.
+            unaccepted = []
+            for initial in originals:
+                if initial.seq in sealed:
+                    continue
+                recipients = [r for r in initial.recipients if r.recipient_lookup == lookup]
+                if not recipients:
+                    raise RelationViolationError("checked initial lookup differs from bus row.")
+                if any(r.canonical_thread == self.thread_name for r in recipients):
+                    unaccepted.append(initial)
+        visited_after = addressed[-1] if addressed else after_seq
+        if not unaccepted and visited_after == after_seq:
+            # Nothing to record and the frontier stays where this cut read it: the write
+            # below would take the coordinator's exclusive lock to change no row.
+            return
+        if unaccepted:
+            self.validate_package()
+        # The frontier cannot outlive a rolled-back acceptance, nor does it
+        # assert that any native input was consumed.
+        with (
+            NativeCommit(self.bus) as boundary,
+            self.bus.bus.reading() as source,
+            resource.session.writing() as db,
+        ):
+            boundary.privacy.require_root(self.root_id, IdentityConflict("native namespace changed"))
+            for initial in unaccepted:
+                # Frozen recipients keep their original names after a rename.
+                AcceptedCohort.record(source.delivery(initial.seq), boundary.privacy, resource, db)
+            AcceptanceFrontier(
+                wire_root_id=self.root_id,
+                recipient_lookup=lookup,
+                through_seq=visited_after,
+            ).advance(db)
 
 
 class SdkSessionConnection(AgentSideConnection, SessionController, AcpUpdateSink):
