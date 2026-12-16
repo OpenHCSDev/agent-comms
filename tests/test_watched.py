@@ -14,7 +14,8 @@ from agent_comms.comms import wire
 from agent_comms.errors import UnresolvedAttemptError
 from agent_comms.messaging.bus import Bus, PublicRecord
 from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.messaging.watched import ChangeSignal, FileLifetimeSource, FileSource
+from agent_comms.messaging.watched import ChangeSignal, FileSource
+from agent_comms.storage.native_changes import FileLifetimeSource
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, GoalWaitId, WatchPaths
 from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_ledger import Generation, StorageUncertainError

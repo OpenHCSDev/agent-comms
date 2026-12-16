@@ -15,12 +15,11 @@ from agent_comms.registry.threads import ThreadProvenance
 from agent_comms.transcript.transcript_events import (
     AgentTextTranscript,
     IncomingTranscript,
+    LiveTextTranscript,
     MarkdownTranscript,
     SentTranscript,
     UserTranscript,
-    WireTextTranscript,
 )
-from agent_comms.transcript.transcript_merge import StreamingMerge
 from agent_comms.transcript.transcript_wire import TranscriptPage
 
 pytestmark = pytest.mark.refactor_guard
@@ -30,10 +29,10 @@ def test_original_wire_reply_has_no_native_streaming_membership():
     """Real215-05 and composition215-01 rendered one row through both handlers."""
 
     assert not issubclass(SentTranscript, AgentTextTranscript)
-    assert not issubclass(SentTranscript, StreamingMerge)
+    assert not issubclass(SentTranscript, LiveTextTranscript)
     assert not issubclass(IncomingTranscript, UserTranscript)
-    assert not issubclass(IncomingTranscript, StreamingMerge)
-    assert issubclass(WireTextTranscript, MarkdownTranscript)
+    assert not issubclass(IncomingTranscript, LiveTextTranscript)
+    assert issubclass(SentTranscript, MarkdownTranscript)
 
 
 def test_archived_identity_cannot_reacquire_a_live_registry_or_thread():

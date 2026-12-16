@@ -13,7 +13,6 @@ from agent_comms.messaging.messages import Message
 from agent_comms.nominal.field_codec import GoalId, GoalWaitId
 from agent_comms.nominal.lifecycle_capability import Settled
 from agent_comms.planning.attempt_resolution import ComplianceDecision, RetryDecision
-from agent_comms.planning.goal_action_store import GoalActionStore, PreparedStandbyReview
 from agent_comms.planning.goal_wait_recovery import (
     _INELIGIBLE_EXCLUSION_REASON,
     ExcludedInput,
@@ -30,10 +29,11 @@ from agent_comms.registry.registration_change import RegistrationChange
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_store import RegistryEdit
 from agent_comms.registry.threads import Thread
+from agent_comms.planning.goal_work import GoalWorkSource
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class RecordedGoalInputReview(GoalWaitReview, PreparedStandbyReview):
+class RecordedGoalInputReview(GoalWaitReview):
     """A prepared dependency-reply review bound to the store that will publish its wait."""
 
     through_seq: int
@@ -175,7 +175,7 @@ class RecordedGoalInputReview(GoalWaitReview, PreparedStandbyReview):
         )
 
 
-class GoalRecords(GoalWaitRecovery, GoalActionStore):
+class GoalRecords(GoalWaitRecovery, GoalWorkSource):
     def __init__(self, root: Path, registry: Registration, bus: PublishedBus, agents: AgentActivity):
         super().__init__(root, agents)
         self.registry = registry

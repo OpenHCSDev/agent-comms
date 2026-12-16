@@ -192,7 +192,7 @@ class WatchTickets:
 
     @staticmethod
     def url(token: BearerSecret, issuer: URL) -> str:
-        scheme = HttpUrlScheme.for_url_scheme(issuer.scheme).websocket_scheme
+        scheme = HttpUrlScheme.member_named(issuer.scheme).websocket_scheme
         return str(issuer.with_scheme(scheme) / "watch" / token)
 
     def taken(self, token: BearerSecret) -> WatchTicket:

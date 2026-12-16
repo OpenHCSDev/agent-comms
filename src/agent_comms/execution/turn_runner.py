@@ -8,7 +8,6 @@ from functools import partial
 
 from acp.exceptions import RequestError
 from acp.schema import PromptResponse
-from metaclass_registry.mro_dispatch import MroDispatch, handles
 from pydantic import JsonValue
 
 from agent_comms.execution import agent_events as events
@@ -144,26 +143,6 @@ class PendingTurnOwnerTurnRule(ReservationRule):
         return bool(check.inputs.state(check.session_id).pending_turns)
 
 
-class CompactionObservation(MroDispatch):
-    """All selected/native compaction callers update the existing turn owner."""
-    def __init__(
-        self, runner: TurnRunner, session_id: AcpSessionId,
-        lease: TurnLeaseFence, phase: TurnPhase,
-    ) -> None:
-        self.runner, self.session_id, self.lease, self.phase = runner, session_id, lease, phase
-
-    async def publish(self, phase: TurnPhase) -> None:
-        await self.runner.transition_turn(self.session_id, self.lease, phase)
-
-    @handles(events.CompactionStart)
-    async def start(self, event: events.CompactionStart) -> None:
-        await self.publish(self.phase.compacting())
-
-    @handles(events.CompactionFinish)
-    async def end(self, event: events.CompactionFinish) -> None:
-        await self.publish(self.phase.compaction_ended())
-
-
 class TurnRunner(OwnedTurnRunner, SessionControllerSeat):
     """Own session turn locks/tasks and each session's agent backend."""
 
@@ -241,9 +220,9 @@ class TurnRunner(OwnedTurnRunner, SessionControllerSeat):
     ) -> None:
         await CoordinationWork.run_worker(partial(self.deal_rules, thread, event))
         for lease in thread.turn_lease.held():
-            await CompactionObservation(
-                self, session_id, lease, thread.turn_record.read().phase,
-            ).dispatch(event)
+            await self.transition_turn(
+                session_id, lease, event.next_turn_phase(thread.turn_record.read().phase),
+            )
 
     async def observe_context(
         self, session_id: AcpSessionId, usage: ContextUsage,

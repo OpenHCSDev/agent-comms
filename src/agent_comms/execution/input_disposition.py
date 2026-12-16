@@ -202,7 +202,7 @@ class InputDocument(OriginalInputs, InputLookup[InputAttempt]):
                 historical_count += int(not row.notice_dismissed)
                 if include_history:
                     historical.append(
-                        HistoricalInput.notice(row, row.notice_dismissed))
+                        HistoricalInput.of(row, notice_dismissed=row.notice_dismissed))
             else:
                 current.append(UnresolvedInput.of(row, scope=scope))
         return DeliveryOverview(

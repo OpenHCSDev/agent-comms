@@ -4220,16 +4220,17 @@ class VerdictAudience:
 
 
 @dataclass(frozen=True)
-class OrderVerdict(TodoCommand, StoryEvent, declared_name=None):
+class ToolCallVerdict(TodoOperation, StoryEvent, declared_name=None):
     """The teammate's verdict on one tool call the holder made for its order, kept on the order."""
 
     audience: ClassVar[type[VerdictAudience]] = VerdictAudience
     actor: ThreadIncarnation
     previous: Assignment
+    tool_call_id: ToolCallId
     at: EventTime = field(default_factory=lambda: EventTime.capture(time.time()), kw_only=True)
 
     def story_text(self) -> str:
-        return f"{self.actor.name} judged {self.previous.owner}: {self.line}"
+        return f"{self.actor.name} judged {self.previous.owner}: {self.line}; tool call {self.tool_call_id}"
 
     def staged(self, batch: TodoBatch, call: JudgedCall) -> None:
         """A Todo-only verdict joins the batch's one write transaction."""
@@ -4237,7 +4238,7 @@ class OrderVerdict(TodoCommand, StoryEvent, declared_name=None):
 
     def judged_calls(self) -> tuple[ToolCallId, ...]:
         """The holder's tool calls this verdict judges by identity."""
-        return ()
+        return (self.tool_call_id,)
 
     @classmethod
     def latest(cls, todo: Todo) -> tuple[Self, ...]:
@@ -4251,6 +4252,9 @@ class OrderVerdict(TodoCommand, StoryEvent, declared_name=None):
     def line(self) -> str: ...
 
     def require_current(self, current: Todo) -> None:
+        current.require_maintainer(self.actor)
+        if self.tool_call_id in current.judged_calls:
+            raise TodoError(f"Tool call {self.tool_call_id} already has a verdict on {current.id}.")
         # A verdict's time bounds which edits it judges, so the write refuses one it cannot date.
         self.at.require_recorded("A verdict")
         super().require_current(current)
@@ -4259,23 +4263,6 @@ class OrderVerdict(TodoCommand, StoryEvent, declared_name=None):
         current.require_assignment(self.previous)
         judged = self.judged(current)
         return replace(judged, revision=current.revision + 1)
-
-
-@dataclass(frozen=True)
-class ToolCallVerdict(OrderVerdict, TodoOperation, declared_name=None):
-    tool_call_id: ToolCallId
-
-    def judged_calls(self) -> tuple[ToolCallId, ...]:
-        return (self.tool_call_id,)
-
-    def story_text(self) -> str:
-        return f"{super().story_text()}; tool call {self.tool_call_id}"
-
-    def require_current(self, current: Todo) -> None:
-        current.require_maintainer(self.actor)
-        if self.tool_call_id in current.judged_calls:
-            raise TodoError(f"Tool call {self.tool_call_id} already has a verdict on {current.id}.")
-        super().require_current(current)
 
 
 @dataclass(frozen=True)
@@ -5901,7 +5888,7 @@ class Todo(TodoStoreTable, GoalAssignment):
 
     def progress_line(self) -> str:
         return " · ".join((f"{self.id}: {self.state.display_label()}", f"Order: {self.order.line}",
-                           *(verdict.line for verdict in OrderVerdict.latest(self))))
+                           *(verdict.line for verdict in ToolCallVerdict.latest(self))))
 
     @property
     def order_history(self) -> tuple[CheckedProblemOrder, ...]:
@@ -6358,7 +6345,6 @@ class MaintainsWork(TodoCommand, declared_name=None):
 class DropTodo(ReleasesHold):
     """A newer live order to the same holder replaces an older one, without a strike."""
 
-    actor: ThreadIncarnation
     newer: ExpectedProblem
     replacing_message: MessageId
 
@@ -6380,7 +6366,6 @@ class DropTodo(ReleasesHold):
 class FoldSourceTodo(MaintainsWork, ReleasesHold):
     """A problem folded into another closes with the reason they are one problem."""
 
-    actor: ThreadIncarnation
     into: ExpectedProblem
     why: str
 
@@ -6399,7 +6384,6 @@ class FoldSourceTodo(MaintainsWork, ReleasesHold):
 class FoldTargetTodo(MaintainsWork, ReleasesHold):
     """The problem a fold lands in keeps the folded problem's text."""
 
-    actor: ThreadIncarnation
     source: str
     source_text: str
 
@@ -6412,7 +6396,6 @@ class FoldTargetTodo(MaintainsWork, ReleasesHold):
 class LinkTodo(MaintainsWork, ReleasesHold):
     """A problem takes over the order its holder already has, with that order's history."""
 
-    actor: ThreadIncarnation
     sent: Todo
     unit: str
 

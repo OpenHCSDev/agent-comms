@@ -19,7 +19,7 @@ from agent_comms.execution.pi_wire import RequestId
 from agent_comms.execution.turn_failure import IdentityUncertain, InputIdUnavailable, TurnFailure
 from agent_comms.execution.turn_item import PiRequestKey
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.execution.pi_payloads import NativeSessionSnapshot, SnapshotAttestation, StateData
+from agent_comms.execution.pi_payloads import SessionStatsData, SnapshotAttestation, StateData
 
 if TYPE_CHECKING:
     from agent_comms.execution.backend import TurnSession
@@ -71,7 +71,7 @@ class NativeAttestation(SnapshotAttestation):
     def allows_extension_input(self, inputs) -> bool:
         return self.identity.allows_extension_input(inputs)
 
-    def conflicts(self, data: NativeSessionSnapshot) -> bool:
+    def conflicts(self, data: SessionStatsData) -> bool:
         return False
 
 
@@ -137,7 +137,7 @@ class KnownSessionAttestation(ObservedNativeAttestation):
                 }
 
 
-    def conflicts(self, data: NativeSessionSnapshot) -> bool:
+    def conflicts(self, data: SessionStatsData) -> bool:
         """Reject every reported component that differs from the known identity."""
         return any(
             observed != expected
@@ -168,7 +168,7 @@ class ObservedAttestation(ObservedNativeAttestation):
         return self.state.identity
 
 
-    def conflicts(self, data: NativeSessionSnapshot) -> bool:
+    def conflicts(self, data: SessionStatsData) -> bool:
         return self.state.conflicts(data)
 
 

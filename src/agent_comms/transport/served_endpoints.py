@@ -31,10 +31,6 @@ class HttpUrlScheme(DeclaredFamily, affix="Scheme"):
     default_port: ClassVar[int]
     websocket_scheme: ClassVar[str]
 
-    @classmethod
-    def for_url_scheme(cls, scheme: str) -> type[HttpUrlScheme]:
-        return cls.member_named(scheme)
-
 
 class HttpScheme(HttpUrlScheme):
     default_port = 80
@@ -67,6 +63,7 @@ class ServedTarget:
         return self.proxy.rstrip("/").endswith(f":{port}")
 
 
+@dataclass(frozen=True, slots=True)
 class ServedEndpoint(ABC):
     """One URL this machine serves, and what reaching it proves about its caller."""
 
@@ -84,8 +81,6 @@ class ServedEndpoint(ABC):
 class TailnetServed(ServedEndpoint):
     """Served to this tailnet only: tailscale admitted the caller's machine first."""
 
-    target: ServedTarget
-
     def profile_offer(self) -> tuple[ProfileOffer, ...]:
         return (OfferedByTailnet(self),)
 
@@ -97,8 +92,6 @@ class TailnetServed(ServedEndpoint):
 class FunnelServed(ServedEndpoint):
     """Published to the internet by tailscale Funnel: anyone can reach it, so its bearer
     token is the only lock and a profile for it is minted by hand."""
-
-    target: ServedTarget
 
     def label(self) -> str:
         return f"{self.target.url} · public (Funnel)"
@@ -157,7 +150,7 @@ class NothingTailnetOnly(ProfileOffer):
             if parsed.port is not None:
                 taken.add(parsed.port)
             else:
-                taken.add(HttpUrlScheme.for_url_scheme(parsed.scheme).default_port)
+                taken.add(HttpUrlScheme.member_named(parsed.scheme).default_port)
         port = self.DEFAULT_SERVE_PORT
         while port in taken:
             port += 1000

@@ -200,7 +200,7 @@ class MalformedRecord(ValueError):  # noqa: N818 - names the refused data
     def known_located(self, name: str, fix: str) -> dict[str, str]:
         return self.located(name, fix)
 
-    def nested_unknown(self, owner: DecoderPlan, prefix: tuple[str, ...]) -> tuple[UnknownField, ...]:
+    def nested_unknown(self, owner: ValueDecoder[object], prefix: tuple[str, ...]) -> tuple[UnknownField, ...]:
         return ()
 
     def innermost_refusal(self) -> MalformedRecord:
@@ -286,10 +286,10 @@ class Collecting(RefusalBoundary[Literal[True]]):
 class UnknownField:
     """An undeclared input's path; its enclosing decoder supplies the declared destinations."""
 
-    owner: DecoderPlan
+    owner: ValueDecoder[object]
     path: tuple[str, ...]
 
-    def enclosed(self, owner: DecoderPlan, prefix: tuple[str, ...]) -> UnknownField:
+    def enclosed(self, owner: ValueDecoder[object], prefix: tuple[str, ...]) -> UnknownField:
         return type(self)(owner, (*prefix, *self.path))
 
     def describe(self) -> str:
@@ -326,7 +326,7 @@ class RecordProblems(MalformedRecord):
     def known_located(self, name: str, fix: str) -> dict[str, str]:
         return {f"{name}.{path}": problem for path, problem in self.known.items()}
 
-    def nested_unknown(self, owner: DecoderPlan, prefix: tuple[str, ...]) -> tuple[UnknownField, ...]:
+    def nested_unknown(self, owner: ValueDecoder[object], prefix: tuple[str, ...]) -> tuple[UnknownField, ...]:
         return tuple(item.enclosed(owner, prefix) for item in self.unknown)
 
     @staticmethod
@@ -838,7 +838,7 @@ class FieldPlan(ViewColumn):
         direct = ((self.key,),) if self.key == key else ()
         return direct + tuple((self.key, *path) for path in self.value.field_paths(key, seen))
 
-    def unknown_under(self, refused: MalformedRecord, owner: DecoderPlan) -> tuple[UnknownField, ...]:
+    def unknown_under(self, refused: MalformedRecord, owner: ValueDecoder[object]) -> tuple[UnknownField, ...]:
         return refused.nested_unknown(owner, (self.key,))
 
     @cached_property
@@ -1161,7 +1161,7 @@ class InlineFieldPlan(DeclaredFieldPlan):
     def field_paths(self, key: str, seen: set[type]) -> tuple[tuple[str, ...], ...]:
         return _RecordDecoder(self.inlined).field_paths(key, seen)
 
-    def unknown_under(self, refused: MalformedRecord, owner: DecoderPlan) -> tuple[UnknownField, ...]:
+    def unknown_under(self, refused: MalformedRecord, owner: ValueDecoder[object]) -> tuple[UnknownField, ...]:
         return refused.nested_unknown(owner, ())
 
     @cached_property
@@ -1315,43 +1315,6 @@ class ExternalName(ExternalField, DefaultedName, DeclaredFamily):
         return cls.from_external(value)
 
 
-@dataclass(frozen=True, slots=True)
-class DecoderPlan(ABC):
-    """Wire shape and record traversal, independent of the decoded value type."""
-
-    target: object
-
-    def sql_checks(self, column: str, quote: Callable[[object], str]) -> tuple[str, ...]:
-        """Stored-value predicates; the SQL owner quotes its column and constants."""
-        return ()
-
-    def field_paths(self, key: str, seen: set[type]) -> tuple[tuple[str, ...], ...]:
-        """Scalars declare no fields; containers and records own their traversal."""
-        return ()
-
-    @property
-    def accepts_null(self) -> bool:
-        return False
-
-    def fits_wire(self, data: object) -> bool:
-        """Check outer wire shape without decoding nested values.
-
-        This may pass a value decoding rejects, but must never reject one decoding accepts.
-        """
-        return True
-
-    def shape_refusal(self, data: object) -> MalformedRecord:
-        """Why fits_wire refused data; it states a refusal and never decides one."""
-        return MalformedRecord(f"Expected {self.target}, received {type(data).__name__}")
-
-    def fits_external(self, data: object) -> bool:
-        """A sibling-aware external reader may accept more than the stored wire shape."""
-        return any(self.external_decoders(data)) or self.fits_wire(data)
-
-    def external_decoders(self, data: object) -> Iterable[ExternalDecoder]:
-        return ()
-
-
 class CapturedJson:
     """An already encoded leaf: its representation owns the complete JSON value."""
 
@@ -1438,11 +1401,42 @@ class SharedValueDecoding:
 
 
 @dataclass(frozen=True, slots=True)
-class ValueDecoder[T](DecoderPlan, JsonSchemaOwner):
+class ValueDecoder[T](JsonSchemaOwner):
     """One annotation owns its wire conversion, draft projection and choice domain."""
 
+    target: object
     _by_origin: ClassVar[dict[object, type[ValueDecoder[object]]]] = {}
     _by_annotation: ClassVar[dict[object, type[ValueDecoder[object]]]] = {}
+
+    def sql_checks(self, column: str, quote: Callable[[object], str]) -> tuple[str, ...]:
+        """Stored-value predicates; the SQL owner quotes its column and constants."""
+        return ()
+
+    def field_paths(self, key: str, seen: set[type]) -> tuple[tuple[str, ...], ...]:
+        """Scalars declare no fields; containers and records own their traversal."""
+        return ()
+
+    @property
+    def accepts_null(self) -> bool:
+        return False
+
+    def fits_wire(self, data: object) -> bool:
+        """Check outer wire shape without decoding nested values.
+
+        This may pass a value decoding rejects, but must never reject one decoding accepts.
+        """
+        return True
+
+    def shape_refusal(self, data: object) -> MalformedRecord:
+        """Why fits_wire refused data; it states a refusal and never decides one."""
+        return MalformedRecord(f"Expected {self.target}, received {type(data).__name__}")
+
+    def fits_external(self, data: object) -> bool:
+        """A sibling-aware external reader may accept more than the stored wire shape."""
+        return any(self.external_decoders(data)) or self.fits_wire(data)
+
+    def external_decoders(self, data: object) -> Iterable[ExternalDecoder]:
+        return ()
 
     def __init_subclass__(cls):
         super(ValueDecoder, cls).__init_subclass__()
@@ -1659,7 +1653,7 @@ class _BaseRepresentedDecoder[T](ValueDecoder[T]):
         )
 
     @property
-    def wire_structure(self) -> DecoderPlan:
+    def wire_structure(self) -> ValueDecoder[object]:
         return self.representation.wire_structure(self.structural)
 
     @property
@@ -1793,14 +1787,14 @@ class FieldRepresentation[T](MroDispatch, ABC, JsonSchemaOwner):
         return schema
 
     @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
+    def wire_structure(cls, structural: ValueDecoder[object]) -> ValueDecoder[object]:
         """A custom scalar form stays opaque; declared structural forms supply their plan."""
         return structural
 
     @classmethod
     @boundary_decoder
     def fits_wire_value(
-        cls, data: object, structural: DecoderPlan, wire_structure: DecoderPlan,
+        cls, data: object, structural: ValueDecoder[object], wire_structure: ValueDecoder[object],
     ) -> bool:
         return structural.fits_wire(data) if data is None else wire_structure.fits_wire(data)
 
@@ -1924,7 +1918,7 @@ class AcceptsNull[T](FieldRepresentation[T]):
     @classmethod
     @boundary_decoder
     def fits_wire_value(
-        cls, data: object, structural: DecoderPlan, wire_structure: DecoderPlan,
+        cls, data: object, structural: ValueDecoder[object], wire_structure: ValueDecoder[object],
     ) -> bool:
         return data is None or wire_structure.fits_wire(data)
 
@@ -1982,7 +1976,7 @@ class StrWireStructure[V](FieldRepresentation[V]):
     __slots__ = ()
 
     @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
+    def wire_structure(cls, structural: ValueDecoder[object]) -> ValueDecoder[object]:
         return compile_decoder(str)
 
 
@@ -2069,7 +2063,7 @@ class SingleFieldValue(ExternalJsonShape, SingleValueEncoding):
     decoder = _SingleFieldDecoder
 
     @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
+    def wire_structure(cls, structural: ValueDecoder[object]) -> ValueDecoder[object]:
         return cls.wire_field().value
 
     @classmethod
@@ -2094,7 +2088,7 @@ class DeclaredWireType(ExternalJsonShape, WireValue):
     wire_type: ClassVar[object]
 
     @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
+    def wire_structure(cls, structural: ValueDecoder[object]) -> ValueDecoder[object]:
         return compile_decoder(cls.wire_type)
 
     @classmethod
@@ -2122,7 +2116,7 @@ class MemberUnion(ExternalJsonShape, WireValue):
         return ValueDecoder.for_members(cls.union_members())
 
     @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
+    def wire_structure(cls, structural: ValueDecoder[object]) -> ValueDecoder[object]:
         return cls.union_decoder()
 
     @classmethod
@@ -2166,7 +2160,7 @@ class SubclassUnion(UntaggedRecords, DeclaredFamily, AcceptsNull, MemberUnion):
 
     @classmethod
     def fits_wire_value(
-        cls, data: object, structural: DecoderPlan, wire_structure: DecoderPlan,
+        cls, data: object, structural: ValueDecoder[object], wire_structure: ValueDecoder[object],
     ) -> bool:
         return wire_structure.fits_wire(data)
 
@@ -2227,7 +2221,7 @@ class NullMember(AcceptsNull, ExternalWireValue, NullWireValue):
         pass
 
     @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
+    def wire_structure(cls, structural: ValueDecoder[object]) -> ValueDecoder[object]:
         return compile_decoder(type(None))
 
     @classmethod
@@ -2288,7 +2282,7 @@ class RecordMember(ExternalJsonShape, RecordWireValue):
         return FieldCodec._project_record(value, view)
 
     @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
+    def wire_structure(cls, structural: ValueDecoder[object]) -> ValueDecoder[object]:
         return _member_decoders[cls]
 
     @classmethod
@@ -2334,7 +2328,7 @@ class TaggedRecordMember(RecordMember):
         return StructuralRepresentation.schema_for(cls)
 
     @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
+    def wire_structure(cls, structural: ValueDecoder[object]) -> ValueDecoder[object]:
         return structural
 
     @classmethod
@@ -2441,7 +2435,7 @@ class JsonShapeFamily(AcceptsNull, ExternalJsonShape, SingleValueEncoding):
         return result
 
     @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
+    def wire_structure(cls, structural: ValueDecoder[object]) -> ValueDecoder[object]:
         """The wire value is one owned member's value; a member owns only its own."""
         return compile_decoder(Union[tuple(annotation for _, annotation in cls._json_owners.values())])
 

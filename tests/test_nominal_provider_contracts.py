@@ -16,7 +16,6 @@ from agent_comms.execution.turn_failure_reads import (
     GoalFailurePermit,
     GoalFailureReservation,
     ModelFailureDiagnostic,
-    ReplayPreparation,
     TerminalInputsRead,
     TerminalOutputRead,
     TerminalPromptRead,
@@ -40,7 +39,6 @@ from agent_comms.planning.goal_work import (
     GoalAssignment,
     GoalAssignments,
     GoalObservation,
-    GoalOwner,
 )
 from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.registry.agent_activity import AgentActivity
@@ -66,7 +64,6 @@ from agent_comms.planning.orders import ProblemOrder, Todo, TodoStore
 from agent_comms.presentation import ChannelView
 from agent_comms.execution.prompt_state import PromptState
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.relationship_source import RelationshipSource
 from agent_comms.registry.thread_reads import ThreadCheckoutSource, ThreadOwnerSource, ThreadOwnerStatus
 from agent_comms.registry.thread_status import ThreadStatus
 from agent_comms.registry.threads import Thread
@@ -76,14 +73,14 @@ from agent_comms.registry.threads import Thread
     (ActivityClocks, SentClocks), (BusResources, ActivitySource),
     (HistoryViews, SentHistorySource), (Channel, StoredThreadOrder),
     (ChannelManagement, ChannelOrderSource), (Channel, SortedChannel),
-    (ChannelView, ChannelSortView), (HistoryViews, RelationshipSource),
-    (GoalDeclaration, GoalObservation), (Thread, GoalOwner), (Thread, GoalFailureOwner),
+    (ChannelView, ChannelSortView),
+    (GoalDeclaration, GoalObservation), (Thread, GoalFailureOwner),
     (Todo, GoalAssignment), (TodoStore, GoalAssignments),
     (AttemptRecord, GoalAttemptTransition), (Generation, GenerationFailureSource),
     (OwnedTurn, ProgressTurn), (TurnGoalAccount, ProgressGoalAccount),
     (PiDiagnostic, ModelFailureDiagnostic), (PromptState, TerminalPromptRead),
     (InputForwarding, TerminalInputsRead), (TurnOutput, TerminalOutputRead),
-    (NativeSession, TerminalSessionRead), (ReplayAssessments, ReplayPreparation), (Reservation, GoalFailureReservation),
+    (NativeSession, TerminalSessionRead), (Reservation, GoalFailureReservation),
     (LaunchPermit, GoalFailurePermit), (ReportedText, NativeResponseErrorRead),
     (PiOmitted, NativeResponseErrorRead), (Response, NativeResponseFailureRead),
     (NativeOperationError, NativeOperationFailureRead), (AgentActivity, RuntimeInfoWrites),
@@ -119,7 +116,7 @@ def test_original_native_wire_and_order_fields_remain_concrete():
 def test_replay_stays_a_class_and_native_text_retains_omission():
     assert ReplayAssessments.revoke.__self__ is ReplayAssessments
     assert ReplayAssessments.authorize_if_unobserved.__self__ is ReplayAssessments
-    assert get_type_hints(TurnFailure.prepare_execution_retry)["replay"] == type[ReplayPreparation]
+    assert get_type_hints(TurnFailure.prepare_execution_retry)["replay"] == type[ReplayAssessments]
     assert PiOmitted().text_or("fallback") == "fallback"
     assert ReportedText("").text_or("fallback") == "fallback"
     assert ReportedText("").is_reported()

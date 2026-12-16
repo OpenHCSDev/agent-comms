@@ -20,7 +20,7 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.planning.attempt_resolution import ComplianceDecision, RetryDecision
 from agent_comms.planning.command import Command
-from agent_comms.planning.goal_action_store import GoalActionStore, PreparedStandbyReview
+from agent_comms.planning.goal_records import GoalRecords, RecordedGoalInputReview
 from agent_comms.planning.goal_control import GoalControlSource
 from agent_comms.planning.goal_mentions import bind_goal_mentions
 from agent_comms.planning.goal_mutation import GoalMutation
@@ -164,7 +164,7 @@ class GoalPrecondition:
 
 @dataclass(frozen=True)
 class GoalActionContext:
-    goals: GoalActionStore
+    goals: GoalRecords
     thread: Thread
     actor: type = RuntimeInvocable
 
@@ -228,7 +228,7 @@ class GoalAction[Result: GoalDeclaration](
         if not isinstance(self, actor):
             raise ValueError(f"This actor cannot take goal action {self.declared_name!r}.")
 
-    def prepare(self, goals: GoalActionStore, name: str, actor: type) -> GoalAction[Result]:
+    def prepare(self, goals: GoalRecords, name: str, actor: type) -> GoalAction[Result]:
         return self
 
     def apply(self, ctx: GoalPublicationContext) -> Result:
@@ -375,7 +375,7 @@ class StandbyGoalAction(
     reviewed_inputs: tuple[Annotated[InputKey, InputKeyText], ...] = ()
 
 
-    def prepare(self, goals: GoalActionStore, name: str, actor: type) -> GoalAction[Goal]:
+    def prepare(self, goals: GoalRecords, name: str, actor: type) -> GoalAction[Goal]:
         ctx = GoalActionContext(goals, goals.require_thread(name), actor)
         self.expect.check(ctx)
         review = goals.prepare_standby_review(
@@ -395,7 +395,7 @@ class StandbyGoalAction(
 class PreparedStandbyGoalAction(StandbyGoalAction, declared_name=None):
     """Only the action prepared from real replies can publish this exact wait."""
 
-    review: PreparedStandbyReview
+    review: RecordedGoalInputReview
 
     def before_goal_publish(self, goal: Goal, ctx: GoalActionContext) -> None:
         self.review.commit_standby(

@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 
 from agent_comms.errors import TodoError
@@ -12,15 +11,13 @@ from agent_comms.projects.checkout_allocations import (
     EditableCheckoutAllocation,
     StorageRule,
 )
+from agent_comms.planning.orders import TodoStore
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.registry.thread_reads import StorageRuleLoader
 from agent_comms.registry.threads import Thread
-
-if TYPE_CHECKING:
-    from agent_comms.planning.orders import TodoStore
 
 
 @dataclass(frozen=True)

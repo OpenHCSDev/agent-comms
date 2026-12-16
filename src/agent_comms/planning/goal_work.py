@@ -17,17 +17,6 @@ class GoalObservation(ABC):
     def accepts_observation(self, goal_id: GoalId, minimum_revision: int) -> bool: ...
 
 
-class GoalOwner(ABC):
-    __slots__ = ()
-    name: str
-    goal: GoalObservation
-
-    @property
-    @abstractmethod
-    def incarnation(self) -> ThreadIncarnation: ...
-
-    @abstractmethod
-    def require_goal_assignment(self, actor: ThreadIncarnation) -> None: ...
 
 
 class GoalAssignment(ABC):

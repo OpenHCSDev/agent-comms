@@ -53,6 +53,7 @@ class UnreadPresentation(TaggedUnion, affix="Unread"):
         return ""
 
 
+@dataclass(frozen=True)
 class CountedUnread(TaggedRecordMember, UnreadPresentation, declared_name=None):
     """An unread presentation carrying an explicit count."""
 
@@ -74,8 +75,6 @@ class ExactUnread(CountedUnread):
 
 @dataclass(frozen=True)
 class ReplyUnread(CountedUnread):
-    count: int
-
     @property
     def detail(self) -> str:
         return f"{self.count} unread replies"

@@ -1620,7 +1620,7 @@ class TableSchema(ABC):
         Other table differences are refused with the rows untouched."""
         for row in cls.schema_rows():
             row.take_previous_name(db)
-            StoredColumnCarry.carry_columns(row, db)
+            TypedTable.carry_columns(row, db)
             if SQLiteColumnShape.only_constraints_differ(db, row):
                 try:
                     row.rebuild(db)
@@ -2356,10 +2356,24 @@ class DeclaredSchemaFacts(TypedRow, FamilyMember):
 
 
 
-class StoredColumnCarry:
-    """The steps that carry a stored table's columns onto its row declaration, keeping
-    every row: dropped fields leave, fields the rows can fill arrive, required fields relax."""
+class TypedTable(
+    MutationCapability,
+    DeclaredFamily,
+    DeclaredSchemaFacts,
+    affix='Row',
+    discovery_package='agent_comms',
+):
+    """The row declaration owns its table; no separate table/schema registry.
 
+    Fields declare SQL capabilities with ``Annotated[T, Column(...)]``. Composite keys derive
+    from primary-key fields in declaration order. Table-wide constraints and
+    indexes live on the same row declaration. SQL predicates contain trusted
+    source expressions; values always use bound parameters.
+    """
+
+    family_discriminator: ClassVar[str] = "row"
+    unique: ClassVar[tuple[tuple[str, ...], ...]] = ()
+    checks: ClassVar[tuple[str, ...]] = ()
     dropped_fields: ClassVar[tuple[str, ...]] = ()
     """Columns an earlier declaration stored that this row no longer has; the writer drops
     the ones it finds and keeps every row. A stored column nothing declares is still refused,
@@ -2377,9 +2391,9 @@ class StoredColumnCarry:
             }
             if changed:
                 row.rebuild(db, changed)
-        StoredColumnCarry.drop_declared_fields(row, db)
-        StoredColumnCarry.derive_missing_fields(row, db)
-        StoredColumnCarry.derive_relaxed_fields(row, db)
+        TypedTable.drop_declared_fields(row, db)
+        TypedTable.derive_missing_fields(row, db)
+        TypedTable.derive_relaxed_fields(row, db)
 
     @classmethod
     def derive_missing_fields(cls, row: type[TypedTable], db: sqlite3.Connection) -> None:
@@ -2436,27 +2450,6 @@ class StoredColumnCarry:
         for name in row.dropped_fields:
             if name in stored:
                 db.execute(f"ALTER TABLE {_identifier(row.declared_name)} DROP COLUMN {_identifier(name)}")
-
-
-class TypedTable(
-    MutationCapability,
-    StoredColumnCarry,
-    DeclaredFamily,
-    DeclaredSchemaFacts,
-    affix='Row',
-    discovery_package='agent_comms',
-):
-    """The row declaration owns its table; no separate table/schema registry.
-
-    Fields declare SQL capabilities with ``Annotated[T, Column(...)]``. Composite keys derive
-    from primary-key fields in declaration order. Table-wide constraints and
-    indexes live on the same row declaration. SQL predicates contain trusted
-    source expressions; values always use bound parameters.
-    """
-
-    family_discriminator: ClassVar[str] = "row"
-    unique: ClassVar[tuple[tuple[str, ...], ...]] = ()
-    checks: ClassVar[tuple[str, ...]] = ()
     @classmethod
     def _storage_suffix(cls) -> str:
         return ""

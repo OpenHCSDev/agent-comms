@@ -19,7 +19,8 @@ from agent_comms.execution.diagnostics import record_terminal_failure
 from agent_comms.execution.native_turn_context import ContextObserved
 from agent_comms.execution.publication_measurements import PublicationMeasurements
 from agent_comms.execution.request_diagnostics import record_request_progress
-from agent_comms.execution.runtime_observations import AgentEventConsumer, NativeMetadataObservation
+from agent_comms.execution.runtime_observations import AgentEventConsumer
+from agent_comms.execution.runtime_observations import AgentInfo
 from agent_comms.execution.selected.triage import SelectedTriage
 from agent_comms.execution.reported_turn import ReportedTurn
 from agent_comms.execution.turn_failure import ModelRequestFailed, NoTurnFailure, TurnFailure
@@ -357,10 +358,10 @@ class TurnProgress(AgentEventConsumer[Comms]):
             self.thread.backend.acknowledge_turn_inputs, self.comms, self.thread, captured.origins,
         ))
 
-    async def before_native_metadata(self, event: NativeMetadataObservation) -> None:
+    async def before_native_metadata(self, event: AgentInfo) -> None:
         await event.session_file.attach(self.turn.attach_native_session)
 
-    async def after_native_metadata(self, event: NativeMetadataObservation) -> None:
+    async def after_native_metadata(self, event: AgentInfo) -> None:
         await self.sessions.observe_native_configuration(self.session_id, self.thread_name, event)
 
     @handles(events.ToolStart)

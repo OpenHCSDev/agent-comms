@@ -830,11 +830,7 @@ class OpenPullRequestHead(ReadPullRequestHead, DeclaredFamily):
         GitCommitText.decode(head)
         if len(head) != 40:
             raise ToolRefusedError("The forge head must be a full Git commit")
-        return cls.drafted(draft)(repo, pr, head, base=base)
-
-    @classmethod
-    def drafted(cls, draft: str) -> type[OpenPullRequestHead]:
-        return cls.member_named(draft)
+        return cls.member_named(draft)(repo, pr, head, base=base)
 
     @abstractmethod
     def arm(self) -> MergeArm:

@@ -141,6 +141,14 @@ class GoalChangeTool(GoalsArea, ThreadToolRequest):
     def current(self, comms: BusContext, caller: ThreadCaller, goal_id: GoalId):
         return comms.registry.require(self.thread.thread_name(caller)).goal.require().require_id(goal_id)
 
+    def _existing_action(self, expect: GoalPrecondition) -> GoalAction:
+        raise NotImplementedError
+
+    def _apply_existing(self, comms: BusContext, caller: ThreadCaller, goal_id: GoalId) -> ToolResult:
+        current = self.current(comms, caller, goal_id)
+        goal = self.update(comms, caller, self._existing_action(GoalPrecondition.for_captured(goal_id, current)))
+        return self.thread.published(GoalUpdated(goal), goal)
+
 
 @dataclass(frozen=True, kw_only=True)
 class CommsSetGoalTool(GoalChangeTool):
@@ -253,16 +261,11 @@ class CommsEditGoalTool(GoalChangeTool):
     goal_id: Annotated[GoalId, *tool_field("Identity of the existing goal to edit")]
     text: Annotated[str, *tool_field("Revised objective text, including any @mentions")]
 
+    def _existing_action(self, expect: GoalPrecondition) -> GoalAction:
+        return EditGoalAction(expect=expect, text=self.text)
+
     def apply(self, comms: BusContext, caller: ThreadCaller) -> ToolResult:
-        goal_id = self.goal_id
-        current = self.current(comms, caller, goal_id)
-        goal = self.update(
-            comms, caller,
-            EditGoalAction(
-                expect=GoalPrecondition.for_captured(goal_id, current), text=self.text
-            ),
-        )
-        return self.thread.published(GoalUpdated(goal), goal)
+        return self._apply_existing(comms, caller, self.goal_id)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -275,13 +278,11 @@ class CommsClearGoalTool(GoalChangeTool):
     )
     goal_id: Annotated[GoalId, *tool_field("Identity of the goal to clear")]
 
+    def _existing_action(self, expect: GoalPrecondition) -> GoalAction:
+        return ClearGoalAction(expect=expect)
+
     def apply(self, comms: BusContext, caller: ThreadCaller) -> ToolResult:
-        current = self.current(comms, caller, self.goal_id)
-        goal = self.update(
-            comms, caller,
-            ClearGoalAction(expect=GoalPrecondition.for_captured(self.goal_id, current)),
-        )
-        return self.thread.published(GoalUpdated(goal), goal)
+        return self._apply_existing(comms, caller, self.goal_id)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -294,16 +295,11 @@ class CommsPauseGoalTool(GoalChangeTool):
     goal_id: Annotated[GoalId, *tool_field("Identity of the goal to pause")]
     progress: Annotated[str, *tool_field("Why the goal is paused")]
 
+    def _existing_action(self, expect: GoalPrecondition) -> GoalAction:
+        return PausedGoalAction(expect=expect, progress=self.progress)
+
     def apply(self, comms: BusContext, caller: ThreadCaller) -> ToolResult:
-        current = self.current(comms, caller, self.goal_id)
-        goal = self.update(
-            comms, caller,
-            PausedGoalAction(
-                expect=GoalPrecondition.for_captured(self.goal_id, current),
-                progress=self.progress,
-            ),
-        )
-        return self.thread.published(GoalUpdated(goal), goal)
+        return self._apply_existing(comms, caller, self.goal_id)
 
 
 @dataclass(frozen=True, kw_only=True)

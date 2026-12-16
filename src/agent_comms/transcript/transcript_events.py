@@ -56,7 +56,6 @@ from agent_comms.nominal.field_codec import (
     projected,
 )
 from agent_comms.storage.recorded_time import EventTime, UnrecordedEventTime
-from agent_comms.transcript.transcript_merge import EventMerge
 from agent_comms.transport import tool_declaration
 from agent_comms.ui_model.message_category import (
     AgentCategory,
@@ -71,7 +70,7 @@ from agent_comms.ui_model.message_category import (
 
 
 @dataclass(frozen=True, kw_only=True)
-class TranscriptEvent(CompactText, EventMerge, Dated, DeclaredFamily, affix="Transcript"):
+class TranscriptEvent(CompactText, Dated, DeclaredFamily, affix="Transcript"):
     category: ClassVar[type[MessageCategory]]
     position: int | NativeItemId
     timestamp: float
@@ -172,6 +171,10 @@ class TranscriptEvent(CompactText, EventMerge, Dated, DeclaredFamily, affix="Tra
     def activity_items(self) -> tuple[TranscriptEvent, ...]:
         """Only conversation text opts into the bounded activity excerpt."""
         return ()
+
+    def merge(self, other):
+        """Return a replacement event only when this declaration supports streaming."""
+        return None
 
 
 @dataclass(frozen=True)
@@ -296,19 +299,6 @@ class AgentTextTranscript(OutgoingRoute, LiveTextTranscript):
 
     def import_to(self, accept: Callable[[ImportedMessage], None]) -> None:
         ImportedReply(self.text).import_to(accept)
-
-
-@dataclass(frozen=True, kw_only=True)
-class WireTextTranscript(MarkdownTranscript):
-    """Immutable presentation of one original committed wire record."""
-
-    source: MessageReference = field()
-    position: ClassVar[int]
-    routed = True
-
-    @property
-    def position(self) -> int:
-        return self.source.seq
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -461,10 +451,18 @@ class ForkTaskTranscript(UserTranscript):
     position: ClassVar[int] = -1
 
 
-class SentTranscript(OutgoingRoute, WireTextTranscript):
+@dataclass(frozen=True, kw_only=True)
+class SentTranscript(OutgoingRoute, MarkdownTranscript):
     """One immutable original wire row, separate from native assistant output."""
 
+    source: MessageReference = field()
+    position: ClassVar[int]
+    routed = True
     category = OutboundCategory
+
+    @property
+    def position(self) -> int:
+        return self.source.seq
 
     def sent_reports(self) -> tuple[SentTranscript, ...]:
         return (self,)

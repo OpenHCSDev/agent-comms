@@ -15,8 +15,8 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution.acp_failure import (
     BackendDeliveryFailure,
-    InputFailedUpdate,
-    RequestFailedUpdate,
+    InputFailedUpdate as InputFailedUpdate,
+    RequestFailedUpdate as RequestFailedUpdate,
 )
 from agent_comms.execution.agent_events import CompactionEvent
 from agent_comms.execution.input_attempt import InputAttempt

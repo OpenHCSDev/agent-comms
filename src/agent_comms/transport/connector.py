@@ -397,7 +397,7 @@ class ConnectorServeModelTool(ThreadsArea, ConnectorTool, declared_name="comms_s
 
     def apply(self, comms: Comms, caller: ThreadCaller) -> ToolResult:
         try:
-            HttpUrlScheme.for_url_scheme(URL(self.endpoint).scheme)
+            HttpUrlScheme.member_named(URL(self.endpoint).scheme)
         except UnknownFamilyMember as error:
             raise ToolRefusedError(
                 f"endpoint must be an http(s) URL, not {self.endpoint!r}"

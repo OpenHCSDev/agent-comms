@@ -40,7 +40,7 @@ from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.owner_protocol import IncompatibleOwner, IncompatibleOwnerError
 from agent_comms.execution.runtime import RuntimeProxy
-from agent_comms.execution.runtime_observations import NativeMetadataObservation
+from agent_comms.execution.runtime_observations import AgentInfo
 from agent_comms.execution.session_config_options import SessionConfigOptions
 from agent_comms.execution.session_effects import SessionEffects
 from agent_comms.execution.session_owner_reads import OwnedSessionLifetime
@@ -455,7 +455,7 @@ class SessionLifecycle(SessionConfigurationSource[RuntimeProxy | IncompatibleOwn
         )
 
     async def observe_native_configuration(
-        self, session_id: AcpSessionId, thread_name: str, event: NativeMetadataObservation
+        self, session_id: AcpSessionId, thread_name: str, event: AgentInfo
     ) -> None:
         """Initialize only unset configuration from its actual native producer."""
         await CoordinationWork.run_worker(partial(

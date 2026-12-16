@@ -13,8 +13,6 @@ from agent_comms.storage.locked_store import WireWakeFile
 from agent_comms.storage.native_changes import (
     ChangedSources,
     ChangeSource,
-    DirectorySource,
-    FileLifetimeSource,
     FileSource,
     SourceChanges,
 )

@@ -101,7 +101,8 @@ from agent_comms.messaging.message_reference import InboxStart
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.read_basis import DisplayBasis
 from agent_comms.messaging.routing import ScheduledTurn
-from agent_comms.messaging.watched import ChangeSignal, FileLifetimeSource, FileSource
+from agent_comms.messaging.watched import ChangeSignal, FileSource
+from agent_comms.storage.native_changes import FileLifetimeSource
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, RootId, ThreadLookup
 from agent_comms.nominal.lifecycle_capability import Executing
 from agent_comms.planning.goals import GoalDeclaration

@@ -88,7 +88,7 @@ class OAuthRedirectAuthority(DeclaredFamily, affix="RedirectAuthority"):
         if url.query or url.fragment:
             raise MalformedRecord(cls.refusal)
         try:
-            scheme = HttpUrlScheme.for_url_scheme(url.scheme)
+            scheme = HttpUrlScheme.member_named(url.scheme)
         except UnknownFamilyMember as error:
             raise MalformedRecord(cls.refusal) from error
         return _OAuthSchemeAuthority.handler_for(scheme)(_OAUTH_SCHEME_AUTHORITY, scheme(), url)

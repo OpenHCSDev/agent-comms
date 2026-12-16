@@ -102,7 +102,6 @@ from agent_comms.ui_model.observation import (
     RetryableRead,
     RevisionObserved,
     ServiceResult,
-    SidebarObserved,
     SidebarResult,
     StopObserving,
     StopSidebar,
@@ -615,7 +614,7 @@ class NotificationReading(ReadingObservation[ObserveNotifications]):
         yield answer
 
 
-class SidebarReading(ReadingObservation[ObserveSidebar], MroDispatch):
+class SidebarReading(ReadingObservation[ObserveSidebar]):
     view = SidebarView()
 
     def __init__(self, request: ObserveSidebar):
@@ -637,16 +636,8 @@ class SidebarReading(ReadingObservation[ObserveSidebar], MroDispatch):
     def read(self, comms: Comms, revision: WireRevision) -> Generator[ObservationStep]:
         yield from self.publish(self.stage.read(self.request, comms, revision))
 
-    @handles(SidebarObserved)
-    def advance_observed(self, result: SidebarObserved) -> None:
-        self.stage.advance(self, result.snapshot)
-
-    @handles(SidebarResult)
-    def advance_other(self, result: SidebarResult) -> None:
-        """Non-observed sidebar results keep the current stage until the source revision moves."""
-
     def publish(self, result: SidebarResult) -> Iterator[SidebarResult]:
-        self.dispatch_sync(result)
+        result.advance_stage(self)
         if result.accepted_by(self.published):
             self.published = result
             yield result

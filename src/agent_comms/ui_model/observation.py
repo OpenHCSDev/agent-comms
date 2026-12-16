@@ -272,12 +272,23 @@ class StoredRead[T](ABC):
     def raised(self) -> T:
         """The value, or the failure raised again for a caller that answers it itself."""
 
+    @abstractmethod
+    def sidebar_result(
+        self, revision: WireRevision, request: ObserveSidebar,
+    ) -> SidebarResult:
+        """Project this stored sidebar read into its published sidebar result."""
+
 
 @dataclass(frozen=True)
 class ReadValue[T](StoredRead[T]):
     value: T
 
     def raised(self) -> T:
+        return self.value
+
+    def sidebar_result(
+        self: ReadValue[SidebarObserved], revision: WireRevision, request: ObserveSidebar,
+    ) -> SidebarResult:
         return self.value
 
 
@@ -288,6 +299,11 @@ class RetryableRead[T](StoredRead[T]):
 
     def raised(self) -> T:
         raise self.error
+
+    def sidebar_result(
+        self, revision: WireRevision, request: ObserveSidebar,
+    ) -> SidebarResult:
+        return SidebarPreparing(revision, request, self.error)
 
 
 @dataclass(frozen=True)
@@ -312,6 +328,11 @@ class ReadUnreadable[T](StoredRead[T]):
 
     def raised(self) -> T:
         raise self.cause from self.error
+
+    def sidebar_result(
+        self, revision: WireRevision, request: ObserveSidebar,
+    ) -> SidebarResult:
+        return SidebarUnreadable(revision, request, self.cause)
 
 
 @dataclass(frozen=True)
@@ -605,32 +626,6 @@ class ReadOwnerOperation(OwnerRead):
         return await ObservationServing.active().read_owner(self.operation, comms, self.owner)
 
 
-class _SidebarReadOutcome(MroDispatch):
-    @handles(ReadValue)
-    def observed(
-        self, outcome: ReadValue[SidebarObserved], revision: WireRevision, request: ObserveSidebar,
-    ) -> SidebarResult:
-        return outcome.value
-
-    @handles(RetryableRead)
-    def preparing(
-        self, outcome: RetryableRead[SidebarObserved], revision: WireRevision, request: ObserveSidebar,
-    ) -> SidebarResult:
-        # This read takes no caller bounds, so no stale witness can reach it; only a
-        # source moving under both reads can (TranscriptChanged, DMScopeChanged), and
-        # that move is the write the next revision answers.
-        return SidebarPreparing(revision, request, outcome.error)
-
-    @handles(ReadUnreadable)
-    def unreadable(
-        self, outcome: ReadUnreadable[SidebarObserved], revision: WireRevision, request: ObserveSidebar,
-    ) -> SidebarResult:
-        return SidebarUnreadable(revision, request, outcome.cause)
-
-
-_SIDEBAR_READ_OUTCOME = _SidebarReadOutcome()
-
-
 @dataclass(frozen=True)
 class ObserveSidebar(InterestRequest):
     worktree: Checkout
@@ -647,9 +642,7 @@ class ObserveSidebar(InterestRequest):
         outcome = UnreadableHistory.outcome(lambda: SidebarObserved(
             revision, self, snapshot := read(), SidebarModel.derive(snapshot),
         ))
-        return _SidebarReadOutcome.handler_for(type(outcome))(
-            _SIDEBAR_READ_OUTCOME, outcome, revision, self,
-        )
+        return outcome.sidebar_result(revision, self)
 
 
 @dataclass(frozen=True)
@@ -958,6 +951,9 @@ class SidebarResult(PublishState, Observed, declared_name=None):
     def accepted_by(self, previous: PublishState) -> bool:
         return not previous.same_observation(self)
 
+    def advance_stage(self, reading: object) -> None:
+        """Non-observed sidebar results keep the current stage until the source revision moves."""
+
     def sent_after(self, previous: SidebarObserved) -> SidebarResult:
         """Only a whole sidebar can be sent as the rows it changed."""
         return self
@@ -998,6 +994,9 @@ class SidebarObserved(ReplaceableSidebar):
 
     def replaces(self, pending: ServiceResult) -> bool:
         return pending.superseded_by_sidebar(self.request)
+
+    def advance_stage(self, reading: object) -> None:
+        reading.stage.advance(reading, self.snapshot)
 
     def sent_as(self, result: SidebarResult) -> SidebarResult:
         return result.sent_after(self)

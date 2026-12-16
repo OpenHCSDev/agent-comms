@@ -8,7 +8,7 @@ from agent_comms.cli_verbs.configure import ConfigureCliCommand
 from agent_comms.cli_verbs.target_fields import ChoiceTargetField
 from agent_comms.execution.config_options import ModelConfigOption, ThinkingLevelConfigOption
 from agent_comms.installer.model_listing import CatalogChoice
-from agent_comms.execution.runtime_observations import NativeMetadataObservation
+from agent_comms.execution.runtime_observations import AgentInfo
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
@@ -37,7 +37,7 @@ async def test_configure_form_keeps_its_thread_context_and_observer(comms, tmp_p
     thread = NativeThread("settings-subject", frozenset(), project, model=UndeclaredModel() if reported else model)
     comms.registry.declare(thread)
     if reported:
-        comms.agents.observe_runtime_info(thread.name, NativeMetadataObservation(model=model))
+        comms.agents.observe_runtime_info(thread.name, AgentInfo(model=model))
     original = comms.registry.require(thread.name)
 
     async def models(option, selection):
@@ -97,7 +97,7 @@ def test_configure_merges_cli_inbox_into_model_picker_and_removes_standalone_men
     native = comms.registry.declare(NativeThread(
         "native-subject", frozenset(), project, model=DeclaredModel("test/old")))
     cli = comms.registry.declare(ExternalThread("cli-subject", frozenset(), project))
-    comms.agents.observe_runtime_info(cli.name, NativeMetadataObservation(model=DeclaredModel("claude-opus-5-5")))
+    comms.agents.observe_runtime_info(cli.name, AgentInfo(model=DeclaredModel("claude-opus-5-5")))
     comms.registry.register_child("cli-child", cli.name, ForkThread, comms.goals)
     child = comms.registry.require("cli-child")
 
