@@ -523,12 +523,6 @@ class ThreadRelationships(MroDispatch):
             key=cmp_to_key(PeerRelation.order),
         ))
 
-    def context_relations(self, owner: str) -> tuple[PeerRelation, ...]:
-        """Open contacts, the parent and current-incarnation recent direct work."""
-        registry = self.views.registry.snapshot()
-        thread = registry.require(owner)
-        return self.context_relations_at(registry, thread)
-
     def context_relations_at(
         self, registry: RegistrySnapshot, thread: Thread,
     ) -> tuple[PeerRelation, ...]:

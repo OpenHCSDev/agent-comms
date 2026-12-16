@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from abc import ABC
-from collections.abc import Callable, Mapping, MutableMapping
+from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -87,20 +87,6 @@ class ThreadLaunch(EnvironmentRecord):
         if not values.get(cls.variable("worktree")):
             raise CallingThreadUnavailable(f"Calling thread requires {cls.variable('worktree')}.")
         return FieldCodec.decode(cls, values)
-
-    @classmethod
-    def called_by(
-        cls,
-        name: str,
-        canonicalize: Callable[[str], str],
-        *,
-        environment: Mapping[str, str] = os.environ,
-    ) -> bool:
-        try:
-            caller = cls.current(environment).name
-        except CallingThreadUnavailable:
-            return False
-        return canonicalize(caller) == name
 
     def take_startup_input(self, environment: MutableMapping[str, str]) -> str | None:
         """Consume this already-decoded launch token before any child inherits it."""

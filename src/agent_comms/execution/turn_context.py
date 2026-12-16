@@ -285,13 +285,6 @@ class SegmentManifest(SegmentMeasurement, ProvenancedSegment, Sha256Digest, Tool
         parts = self.recorded_parts()
         return bool(parts) and all(part.public_text_recorded for part in parts)
 
-    def saved_source_text(self) -> ContextSourceText:
-        """What a saved record of this segment can show: its retained text, or that none was kept.
-        A saved record has no live owner to read the rest from."""
-        if self.public_text_recorded:
-            return ContextSourceText(self.public_description(), self.recorded_public_text({}))
-        return UnretainedSourceText(self.public_description())
-
 
 @dataclass(frozen=True)
 class ContextEntryReference:

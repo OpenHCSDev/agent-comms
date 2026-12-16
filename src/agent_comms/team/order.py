@@ -556,13 +556,6 @@ class TeamContext(TeamExecutionContext, BaseModel):
     def read_root(cls, root: Path | str) -> Self:
         return cls(root=Path(root).resolve())
 
-    @classmethod
-    def on_root(cls, actor: str, repos: tuple[Repo, ...], root: Path) -> Self:
-        context = cls.read_root(root)
-        context.comms.registry.require(actor)
-        context.comms.registry.set_team_project(RegisteredTeamProject(repos))
-        return context.model_copy(update={'actor': PeerCaller(actor)})
-
     @property
     def project(self) -> RegisteredTeamProject:
         return self.comms.registry.snapshot().team_project.require()

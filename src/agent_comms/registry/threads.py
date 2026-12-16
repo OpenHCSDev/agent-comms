@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Container, Mapping
@@ -1531,18 +1530,6 @@ class ForkThread(SubagentThread, declared_name="fork_execution"):
     ) -> Callable[[Thread], GoalDeclaration]:
         return lambda prepared: goals.fork_goal(parent, prepared)
 
-
-
-def current_thread(registry) -> Thread:
-    """Declare the current thread from its owner launch environment."""
-    launch = ThreadLaunch.current()
-    return NativeThread(
-        name=launch.name,
-        tags=launch.tags,
-        worktree=launch.worktree,
-        parent=launch.parent,
-        task=launch.task,
-        process_identity=ProcessIdentity.capture(os.getpid()))
 
 
 # Register lightweight runtime declarations before AgentBackend.seal(); heavy

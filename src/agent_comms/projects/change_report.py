@@ -412,25 +412,6 @@ class FileLine(WireValue, SourceReference):
             )
         return lines
 
-    @classmethod
-    def class_declaration(
-        cls, declaration: type, repository: Repo, revision: SourceRevision
-    ) -> FileLine:
-        """Resolve a nominal module class in the same Git source its order will cite."""
-        file = repository.module_file(declaration.__module__).as_posix()
-        body = ast.parse('\n'.join(revision.prepare(repository.checkout, file)), filename=file).body
-        for name in declaration.__qualname__.split('.'):
-            for node in body:
-                if isinstance(node, ast.ClassDef) and node.name == name:
-                    body = node.body
-                    break
-            else:
-                raise MissingSourceLine(
-                    f'Class {declaration.__qualname__} does not exist in {file} '
-                    'at the cited revision.'
-                )
-        return cls(file, node.lineno)
-
     def require_class(self, roots: SourceRoots, revision: SourceText) -> None:
         repository, revision = self.repository.source(roots, revision)
         revision.require_any(lambda candidate: self.require_class_at(repository, candidate))
