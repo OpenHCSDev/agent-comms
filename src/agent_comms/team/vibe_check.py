@@ -39,7 +39,7 @@ from agent_comms.team.standing_rules import (
     HeartbeatFrame,
     OwedAnswer,
     Sign,
-    UndatedFamilyScan,
+    FamilyScan,
     UndatedIndependentStandingRule,
     UndatedStandingRule,
 )
@@ -250,7 +250,7 @@ class ChokeholdUnanswered(Escalation, UndatedStandingRule):
 
 
 @dataclass(frozen=True)
-class ChokeholdAnswer(UndatedFamilyScan, declared_name=None):
+class ChokeholdAnswer(UndatedStandingRule, FamilyScan, declared_name=None):
     """A paused teammate's newest answer to its chokehold, once every chokehold message to it is
     answered. The family judges each answer against one read of the signs still blocking release."""
 

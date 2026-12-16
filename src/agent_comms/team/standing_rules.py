@@ -574,12 +574,8 @@ class UndatedIndependentStandingRule(IndependentStandingRule, UndatedStandingRul
     """Composes IndependentStandingRule, UndatedStandingRule."""
 
 
-class UndatedFamilyScan(UndatedStandingRule, FamilyScan, declared_name=None):
-    """An undated standing rule whose family shares one scan across its members."""
-
-
 @dataclass(frozen=True)
-class StorageViolation(UndatedFamilyScan, declared_name=None):
+class StorageViolation(UndatedStandingRule, FamilyScan, declared_name=None):
     """One family scan shares each held unit's storage snapshot between its violations."""
 
     storage: UnitStorage
@@ -727,7 +723,7 @@ class HeadLine(SubjectsStandingRule, HeadRule, declared_name=None):
     """A rule about one pull request head: a verdict recorded on that head disposes its line."""
 
 
-class HeldBranchRule(HolderProblemLine, UndatedFamilyScan, declared_name=None):
+class HeldBranchRule(HolderProblemLine, UndatedStandingRule, FamilyScan, declared_name=None):
     """Branch rules share the heartbeat's existing progress frame and one scan."""
 
     @classmethod

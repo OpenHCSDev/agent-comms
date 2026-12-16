@@ -46,7 +46,8 @@ from agent_comms.team.standing_rules import (
     ObservedTeammate,
     StandingRule,
     TeammateEvidence,
-    UndatedFamilyScan,
+    FamilyScan,
+    UndatedStandingRule,
 )
 from agent_comms.transcript.transcript_events import OrderCall, TurnDigest
 from agent_comms.transport.bus_context import BusContext
@@ -226,7 +227,7 @@ class NeedsTeamAttention(UrgentPresentation):
 
 
 @dataclass(frozen=True)
-class TeammateState(NonScanningRule, UndatedFamilyScan, ObservedTeammate, declared_name=None):
+class TeammateState(NonScanningRule, UndatedStandingRule, FamilyScan, ObservedTeammate, declared_name=None):
     unit: ThreadIncarnation
     orders: tuple[str, ...]
     presence: ThreadStatus
