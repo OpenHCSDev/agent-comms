@@ -5,24 +5,19 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import ClassVar
 
-from metaclass_registry.declared_family import DeclaredFamily
-
 from agent_comms.messaging.display_sources import (
     ChannelOrderSource,
     ChannelSortView,
     SentHistorySource,
 )
+from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
 
 type ChannelOrders = ChannelOrderSource[type[ThreadSort], type[ChannelSort]]
 type ChannelDisplay = ChannelSortView[type[ChannelSort]]
 
 
-class DisplayOrder(DeclaredFamily):
+class DisplayOrder(TitledChoice, DeclaredChoice):
     title: ClassVar[str]
-
-    @classmethod
-    def choice_label(cls) -> str:
-        return cls.title
 
     @classmethod
     def label(cls) -> str:
