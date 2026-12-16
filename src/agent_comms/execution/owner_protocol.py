@@ -17,13 +17,13 @@ from pydantic import BaseModel
 from agent_comms import package_stamp
 from agent_comms.coordination.errors import Refused
 from agent_comms.execution.questions import Question
+from agent_comms.nominal.field_codec import Hex256Text
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
     NullMember,
     RecordMember,
     SubclassUnion,
-    Token256Text,
     WireName,
 )
 
@@ -77,7 +77,7 @@ class OwnerAnnouncement(OwnerLine):
             )
 
 
-class ControllerTokenText(Token256Text):
+class ControllerTokenText(Hex256Text):
     """The owner issues each attachment a 32-byte hex controller token."""
 
 

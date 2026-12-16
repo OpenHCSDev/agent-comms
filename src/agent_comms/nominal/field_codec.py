@@ -2975,8 +2975,6 @@ class AssignmentIdText(NominalSpelling[AssignmentId]):
         return BoundedText.schema()
 
 
-class Token256Text(Hex256Text):
-    """A random 256-bit secret token."""
 
 
 class GitCommitText(HexDigits):

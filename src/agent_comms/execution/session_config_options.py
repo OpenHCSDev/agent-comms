@@ -36,7 +36,7 @@ from agent_comms.execution.pi_counts import UnreportedCount
 from agent_comms.execution.pi_vocabulary import ThinkingLevel
 from agent_comms.execution.runtime import RuntimeProxy
 from agent_comms.execution.session_effects import SessionEffects
-from agent_comms.execution.session_reads import OwnedObservation, SessionConfigurationSource
+from agent_comms.execution.session_reads import SessionConfigurationSource
 from agent_comms.execution.turn_inbox import UseSettings
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
@@ -45,6 +45,7 @@ from agent_comms.registry.thread_model import CatalogSelection, ThreadModel
 from agent_comms.registry.threads import ChosenModel, ModelChoice, NextTurnConfiguration, Thread
 from agent_comms.transport.runtime_server import RuntimeServer
 from agent_comms.transport.tool_caller import HumanCaller
+from agent_comms.execution.session_owner_reads import OwnedSessionLifetime
 
 
 class SessionConfigOptions(
@@ -63,7 +64,7 @@ class SessionConfigOptions(
         self.comms, self.runtime, self.sessions, self.effects = comms, runtime, sessions, effects
         self.catalog_publish_lock = asyncio.Lock()
         self.publications: dict[AcpSessionId, ConfigOptionUpdate] = {}
-        self._observed_owners: dict[AcpSessionId, OwnedObservation] = {}
+        self._observed_owners: dict[AcpSessionId, OwnedSessionLifetime] = {}
         self._tasks: set[UnitTask] = set()
         self.observer = self.runtime.background(self._observe_configuration())
         # The model, thinking level and window each running turn currently uses.

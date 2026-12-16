@@ -25,12 +25,6 @@ class AlwaysListed(RelevanceCapability):
     """The peer is in the peer list whatever its name and however many threads exist."""
 
 
-class GoalProjection:
-    """Hidden goals are the default; GoalShown supplies the one differing behavior."""
-
-    @classmethod
-    def projected_goal_instructions(cls, owner, goals) -> tuple[str, ...]:
-        return ()
 
 
 
@@ -43,7 +37,7 @@ class Informed(RelevanceCapability):
     """The thread is told when the peer's goal changes."""
 
 
-class PeerRelevance(DeclaredFamily, GoalProjection, affix="Relevance"):
+class PeerRelevance(DeclaredFamily, affix="Relevance"):
     """How much one thread matters to another.
 
     A member guarantees everything the members it derives from guarantee, so
@@ -64,6 +58,10 @@ class PeerRelevance(DeclaredFamily, GoalProjection, affix="Relevance"):
             if all(issubclass(member, other) for other in granted):
                 return member
         raise TypeError(f"Granted relevance has no single most derived member: {granted!r}")
+
+    @classmethod
+    def projected_goal_instructions(cls, owner, goals) -> tuple[str, ...]:
+        return ()
 
 
 class StrangerRelevance(PeerRelevance):

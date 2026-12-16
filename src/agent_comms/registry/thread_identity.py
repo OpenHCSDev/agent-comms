@@ -17,7 +17,6 @@ from metaclass_registry.declared_family import (
 
 from agent_comms.errors import RelationViolationError, RetiredThreadError
 from agent_comms.execution.participant_identity import ParticipantIdentity
-from agent_comms.messaging.message_clock_source import SenderClockSource
 from agent_comms.messaging.projection_source import ActivityDisplayOutputs, ProjectionSource
 from agent_comms.messaging.response_message_source import SenderReplyRole
 from agent_comms.messaging.response_policy import (
@@ -615,7 +614,6 @@ class ThreadRole(
     DeclaredFamily,
     ActivityDisplayOutputs,
     ProjectionSource,
-    SenderClockSource,
     SenderReplyRole[ResponsePolicy],
     affix='ThreadRole',
 ):
@@ -708,6 +706,10 @@ class ThreadRole(
     def format_reply_route(cls, owner) -> str:
         """Format the reply route line only when this sender role hears each reply."""
         return ''
+
+    @classmethod
+    @abstractmethod
+    def last_user_input(cls, previous: float, timestamp: float) -> float: ...
 
 
 class NonExecutingThreadRole(ThreadRole, declared_name=None):

@@ -11,7 +11,7 @@ import struct
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from contextlib import AsyncExitStack, ExitStack
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 from typing import Generic, TypeVar
@@ -24,7 +24,7 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.pi_events import ToolExecutionEnd, ToolExecutionStart
 from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
-from agent_comms.nominal.field_codec import FieldCodec, InputId, MalformedRecord, Token256Text
+from agent_comms.nominal.field_codec import FieldCodec, InputId, MalformedRecord
 from agent_comms.nominal.lifecycle_capability import Complete
 from agent_comms.storage.private_path import PrivateDirectoryRole, PrivateSocketRole
 from agent_comms.team.pi_rule_gate import PiRuleGate
@@ -38,6 +38,7 @@ from agent_comms.transport.native_tool_mode import OwnerToolConnection, ToolTran
 from agent_comms.transport.native_owner_request import OwnerContextRequest
 from agent_comms.transport.tool_denial import SelectedToolDenied
 from agent_comms_hooks import ToolRefusedError
+from agent_comms.execution.owner_protocol import ControllerTokenText
 
 _LOG = logging.getLogger(__name__)
 
@@ -203,7 +204,7 @@ class ToolListener:
 
     def __init__(self, directory: Path, token: str) -> None:
         try:
-            Token256Text.decode(token)
+            ControllerTokenText.decode(token)
         except MalformedRecord as error:
             raise ValueError("Selected tool transport requires a random 256-bit token") from error
         self.session_directory = Path(directory).absolute()

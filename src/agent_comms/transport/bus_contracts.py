@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from pathlib import Path
+from agent_comms.registry.agent_activity import AgentActivity
 
 
 class BusRoot(ABC):
@@ -38,10 +39,6 @@ class RegistryBus(BusRoot):
     def registry(self) -> BusRegistry: ...
 
 
-class BusAgents(ABC):
-    """Thread activity owner contract, implemented by AgentActivity."""
-
-    __slots__ = ()
 
 
 class BusMessages(ABC):
@@ -62,10 +59,6 @@ class BusMessaging(ABC):
     __slots__ = ()
 
 
-class BusTranscripts(ABC):
-    """Transcript store owner contract, implemented by Transcripts."""
-
-    __slots__ = ()
 
 
 class BusThreads(ABC):
@@ -84,7 +77,7 @@ class TeamBusContext(RegistryBus):
 
     @property
     @abstractmethod
-    def agents(self) -> BusAgents: ...
+    def agents(self) -> AgentActivity: ...
 
     @property
     @abstractmethod

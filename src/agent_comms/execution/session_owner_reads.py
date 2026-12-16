@@ -6,9 +6,11 @@ from contextlib import AbstractAsyncContextManager
 
 from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.nominal.async_types import UnitFuture
-from agent_comms.execution.session_reads import OwnedObservation, SessionIdentity
+from agent_comms.execution.session_reads import SessionIdentity
 from agent_comms.execution.session_tasks import TurnTask
 from agent_comms.registry.thread_identity import OwnerIdentity
+from collections.abc import Awaitable
+from collections.abc import Callable
 
 
 class SessionTaskOwner(SessionIdentity):
@@ -27,7 +29,7 @@ class SessionTaskOwner(SessionIdentity):
     def retire_turn_task(self) -> TurnTask: ...
 
 
-class OwnedSessionLifetime(OwnedObservation, SessionTaskOwner):
+class OwnedSessionLifetime(SessionTaskOwner):
     """An original execution owner admits work and joins it before release."""
 
     configuration: ConfigOptions
@@ -44,3 +46,6 @@ class OwnedSessionLifetime(OwnedObservation, SessionTaskOwner):
 
     @abstractmethod
     async def join_observations(self) -> None: ...
+
+    @abstractmethod
+    async def observe_live(self, observe: Callable[[], Awaitable[object]]) -> None: ...

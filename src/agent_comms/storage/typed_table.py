@@ -2377,38 +2377,6 @@ class DeclaredSchemaFacts(TypedRow, FamilyMember):
         return frozenset(cls.schema_objects())
 
 
-class StoredRowDecoding(TypedRow):
-    """Stream a table's stored records through its decoder with diagnostic identities."""
-
-    declared_name: ClassVar[str]
-    row_reference_label: ClassVar[str] = "rowid"
-
-    @classmethod
-    def row_reference(cls) -> str:
-        """The stored row's diagnostic identity, independent of its decoded value."""
-        return cls.row_reference_label
-
-    @classmethod
-    @abstractmethod
-    def _select_list(cls, table: type[StoredRowDecoding]) -> str:
-        """Each stored-row declaration supplies its SQL projection."""
-
-    @classmethod
-    def require_decodable_rows(cls, db: sqlite3.Connection) -> None:
-        """Decode every row without keeping history-sized results in memory."""
-        with closing(db.execute(
-            f'SELECT {cls.row_reference()} AS "__stored_reference", '
-            f'{cls._select_list(cls)} FROM {_identifier(cls.declared_name)}'
-        )) as cursor:
-            positions = cls._positions(cls.result_columns(cursor), {"stored_reference": "__stored_reference"})
-            for stored in cursor:
-                try:
-                    cls._decode_row(stored, positions)
-                except (ValueError, TypeError) as error:
-                    raise RelationViolationError(
-                        f"{cls.declared_name} {cls.row_reference_label} {stored[0]} "
-                        f"cannot decode: {error}"
-                    ) from error
 
 
 class StoredColumnCarry:
@@ -2493,7 +2461,14 @@ class StoredColumnCarry:
                 db.execute(f"ALTER TABLE {_identifier(row.declared_name)} DROP COLUMN {_identifier(name)}")
 
 
-class TypedTable(MutationCapability, StoredColumnCarry, StoredRowDecoding, DeclaredFamily, DeclaredSchemaFacts, affix='Row', discovery_package='agent_comms'):
+class TypedTable(
+    MutationCapability,
+    StoredColumnCarry,
+    DeclaredFamily,
+    DeclaredSchemaFacts,
+    affix='Row',
+    discovery_package='agent_comms',
+):
     """The row declaration owns its table; no separate table/schema registry.
 
     Fields declare SQL capabilities with ``Annotated[T, Column(...)]``. Composite keys derive
@@ -2551,7 +2526,7 @@ class TypedTable(MutationCapability, StoredColumnCarry, StoredRowDecoding, Decla
 
 
     @classmethod
-    def _select_list(cls, table: type[StoredRowDecoding]) -> str:
+    def _select_list(cls, table: type[TypedTable]) -> str:
         return cls._column_list(tuple(cls.column_projection()))
 
 
@@ -3123,6 +3098,32 @@ class TypedTable(MutationCapability, StoredColumnCarry, StoredRowDecoding, Decla
             f'NEW."{column.wire_name}" IS NOT OLD."{column.wire_name}"' for column in columns)
         return (RowMutation.UPDATE.abort_trigger(
             row, when=condition, suffix="_frozen", message="Column values are immutable"),)
+
+    declared_name: ClassVar[str]
+
+    row_reference_label: ClassVar[str] = "rowid"
+
+    @classmethod
+    def row_reference(cls) -> str:
+        """The stored row's diagnostic identity, independent of its decoded value."""
+        return cls.row_reference_label
+
+    @classmethod
+    def require_decodable_rows(cls, db: sqlite3.Connection) -> None:
+        """Decode every row without keeping history-sized results in memory."""
+        with closing(db.execute(
+            f'SELECT {cls.row_reference()} AS "__stored_reference", '
+            f'{cls._select_list(cls)} FROM {_identifier(cls.declared_name)}'
+        )) as cursor:
+            positions = cls._positions(cls.result_columns(cursor), {"stored_reference": "__stored_reference"})
+            for stored in cursor:
+                try:
+                    cls._decode_row(stored, positions)
+                except (ValueError, TypeError) as error:
+                    raise RelationViolationError(
+                        f"{cls.declared_name} {cls.row_reference_label} {stored[0]} "
+                        f"cannot decode: {error}"
+                    ) from error
 
 
 @dataclass(frozen=True)

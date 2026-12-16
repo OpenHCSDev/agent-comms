@@ -1,19 +1,13 @@
 """Original recorded message clocks, below destination and persistence initialization."""
 
-from abc import ABC, abstractmethod
 
 from agent_comms.storage.recorded_time import Timestamped
+from agent_comms.registry.thread_identity import ThreadRole
 
 
-class SenderClockSource(ABC):
-    __slots__ = ()
-
-    @classmethod
-    @abstractmethod
-    def last_user_input(cls, previous: float, timestamp: float) -> float: ...
 
 
 class MessageClockSource(Timestamped):
     __slots__ = ()
 
-    sender_role: type[SenderClockSource]
+    sender_role: type[ThreadRole]
