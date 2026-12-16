@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from agent_comms.storage.locked_store import PatternFile, RuntimeFile
+from agent_comms.storage.locked_store import RuntimePatternFile
 
 
-class TeamBoardFile(RuntimeFile, PatternFile):
+class TeamBoardFile(RuntimePatternFile):
     """The heartbeat's one atomic board publication file."""
 
     __slots__ = ()

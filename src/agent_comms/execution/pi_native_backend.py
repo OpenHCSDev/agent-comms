@@ -29,7 +29,6 @@ from agent_comms.execution.agent_backend import (
     PlacedCompaction,
     RuntimeLocation,
     ServedAgentBackend,
-    ServedRuntimeLocation,
 )
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.backend_declarations import (
@@ -61,6 +60,7 @@ from agent_comms.execution.native_transcript import (
 )
 from agent_comms.execution.pi_commands import BoundCompact, NativeQuery
 from agent_comms.execution.pi_events import NativePiEvent
+from agent_comms.execution.pi_session_name import sync_pi_session_name
 from agent_comms.execution.pi_wire import PiOmitted
 from agent_comms.execution.private_nk_entrypoint import RootLaunch
 from agent_comms.execution.selected.session import SavedSelectedSession
@@ -125,6 +125,9 @@ class PiSessionFile(ServedNativeTranscriptLocation, PiSessionFileDeclaration):
         return SessionRevision.observe(NativeSessionFiles.for_identity(
             NativeEvidenceScope.locate_session(self.path),
             root=root, owner=thread.incarnation.require_recorded()))
+
+    def sync_session_name(self, name: str) -> None:
+        sync_pi_session_name(Path(self.path), name)
 
     @property
     def saved_model(self) -> ThreadModel:

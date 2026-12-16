@@ -34,8 +34,9 @@ from agent_comms.registry.relationship_store import ShadowRelation
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import DocumentChange
-from agent_comms.storage.maintenance_barrier import CarriedDocument
-from agent_comms.storage.store_files import DependentSingleFileStore
+from agent_comms.storage.maintenance_barrier import (
+    DependentCarriedSingleFileStore,
+)
 from agent_comms.task_attachments.owner_notices import ShadowWakeNotice
 
 _HIGH_LEVERAGE_TOOLS = frozenset({
@@ -151,10 +152,7 @@ class ShadowCursorDocument:
                                      if publication.message.message_id not in identities))
 
 
-class ShadowCursorStore(
-    DependentSingleFileStore,
-    CarriedDocument[ShadowCursorDocument],
-):
+class ShadowCursorStore(DependentCarriedSingleFileStore[ShadowCursorDocument]):
     """Confirmed positions and original pending notices survive a runtime replacement."""
 
     filename = "shadow_cursors.json"

@@ -19,7 +19,6 @@ from agent_comms.storage.typed_table import (
     RowId,
     TableSchema,
     TableSource,
-    TypedTable,
     UnallocatedRowId,
     sql_literal,
 )
@@ -28,7 +27,7 @@ from agent_comms.working_memory.working_memory_questions import SpanQuestion
 from agent_comms.working_memory.working_memory_requests import AnnotationOutcome, DisclosureRequest
 
 
-class ContextSpanRows(TypedTable, declared_name=None):
+class ContextSpanRows(CoordinatorRow, declared_name=None):
     """Stored answers and request dispositions share original-span eligibility."""
 
     __slots__ = ()
@@ -67,7 +66,7 @@ class ContextSpanRows(TypedTable, declared_name=None):
 
 
 @dataclass(frozen=True, kw_only=True)
-class SpanAnnotationsRow(ContextSpanRows, CoordinatorRow):
+class SpanAnnotationsRow(ContextSpanRows):
     label: ModelLabel
     created_at_ms: int
     id: Annotated[RowId, Column(primary_key=True, auto_increment=True)] = field(
@@ -135,7 +134,7 @@ class SpanAnnotationsRow(ContextSpanRows, CoordinatorRow):
 
 
 @dataclass(frozen=True, kw_only=True)
-class AnnotationRequestsRow(ContextSpanRows, CoordinatorRow):
+class AnnotationRequestsRow(ContextSpanRows):
     request: DisclosureRequest
     outcome: AnnotationOutcome
     created_at_ms: int

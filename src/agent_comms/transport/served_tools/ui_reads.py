@@ -62,11 +62,12 @@ from agent_comms.transport.tool_request import (
     GoalsArea,
     MessagesArea,
     NativeToolRequest,
-    ScreensArea,
+    ScreenCoreRead,
     ShortListed,
     ThreadReadTool,
     ThreadsArea,
 )
+from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.model_tools import CommsModelCatalogTool, ModelCatalog
 from agent_comms.transport.tools.reads import InputDeliveryRead, OwnerGoalRead, TranscriptPageRead
 from agent_comms.transport.tools.settings_tools import CommsAgentSettingsTool
@@ -176,8 +177,32 @@ class ServedCommsHistoricalThreadsTool(
         return HistoricalThreadsRead(comms.bus.history.threads(self.senders))
 
 
+class ThreadScreenRead[Result: ToolResult = ToolResult](
+    ScreenCoreRead[Result], declared_name=None,
+):
+    """Screen Core read for thread presentation, branch, and lifecycle state."""
+
+
+class ConversationScreenRead[Result: ToolResult = ToolResult](
+    ScreenCoreRead[Result], declared_name=None,
+):
+    """Screen Core read for conversation pages, revisions, and wire sequence."""
+
+
+class SettingsScreenRead[Result: ToolResult = ToolResult](
+    ScreenCoreRead[Result], declared_name=None,
+):
+    """Screen Core read for model catalogs and thread/agent settings."""
+
+
+class RegistryScreenRead[Result: ToolResult = ToolResult](
+    ScreenCoreRead[Result], declared_name=None,
+):
+    """Screen Core read for served root, registry slices, and reference names."""
+
+
 class ServedCommsThreadPresentationTool(
-    ScreensArea, CoreRead[NotifiedThreadPresentation], CommsThreadPresentationTool
+    ThreadScreenRead[NotifiedThreadPresentation], CommsThreadPresentationTool
 ):
     """Serving CommsThreadPresentationTool."""
 
@@ -185,14 +210,14 @@ class ServedCommsThreadPresentationTool(
         return comms.views.thread_presentations((self.thread,)).read(self.thread).published()
 
 
-class ServedCommsWireRevisionTool(ScreensArea, CoreRead[WireRevision], CommsWireRevisionTool):
+class ServedCommsWireRevisionTool(ConversationScreenRead[WireRevision], CommsWireRevisionTool):
     """Serving CommsWireRevisionTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> WireRevision:
         return comms.views.revision()
 
 
-class ServedCommsThreadBranchTool(ScreensArea, CoreRead[ThreadBranch], CommsThreadBranchTool):
+class ServedCommsThreadBranchTool(ThreadScreenRead[ThreadBranch], CommsThreadBranchTool):
     """Serving CommsThreadBranchTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ThreadBranch:
@@ -205,7 +230,7 @@ class ServedCommsThreadBranchTool(ScreensArea, CoreRead[ThreadBranch], CommsThre
 
 
 class ServedCommsThreadRelationshipsTool(
-    ScreensArea, CoreRead[CommsRelationshipSnapshot], CommsThreadRelationshipsTool
+    ThreadScreenRead[CommsRelationshipSnapshot], CommsThreadRelationshipsTool
 ):
     """Serving CommsThreadRelationshipsTool."""
 
@@ -213,14 +238,14 @@ class ServedCommsThreadRelationshipsTool(
         return comms.relationships.subject_snapshot(self.owner)
 
 
-class ServedCommsRetiredViewsTool(ScreensArea, CoreRead[RetiredViews], CommsRetiredViewsTool):
+class ServedCommsRetiredViewsTool(ThreadScreenRead[RetiredViews], CommsRetiredViewsTool):
     """Serving CommsRetiredViewsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> RetiredViews:
         return comms.views.retired_views(self.threads, self.channels)
 
 
-class ServedCommsModelCatalogTool(ScreensArea, CoreRead[ModelCatalog], CommsModelCatalogTool):
+class ServedCommsModelCatalogTool(SettingsScreenRead[ModelCatalog], CommsModelCatalogTool):
     """Serving CommsModelCatalogTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ModelCatalog:
@@ -236,7 +261,7 @@ class ServedCommsModelCatalogTool(ScreensArea, CoreRead[ModelCatalog], CommsMode
 
 
 class ServedCommsThreadConfigurationTool(
-    ScreensArea, CoreRead[CoordinationChangedUpdate], CommsThreadConfigurationTool
+    SettingsScreenRead[CoordinationChangedUpdate], CommsThreadConfigurationTool
 ):
     """Serving CommsThreadConfigurationTool."""
 
@@ -245,7 +270,7 @@ class ServedCommsThreadConfigurationTool(
 
 
 class ServedCommsAgentSettingsTool(
-    ScreensArea, CoreRead[ScopedSettingsProjection], CommsAgentSettingsTool
+    SettingsScreenRead[ScopedSettingsProjection], CommsAgentSettingsTool
 ):
     """Serving CommsAgentSettingsTool."""
 
@@ -309,7 +334,7 @@ class ServedCommsSearchMessagesTool(
 
 
 class ServedCommsSessionThreadTool(
-    ScreensArea, CoreRead[ProjectThreadSelection], CommsSessionThreadTool
+    ThreadScreenRead[ProjectThreadSelection], CommsSessionThreadTool
 ):
     """Serving CommsSessionThreadTool."""
 
@@ -325,7 +350,7 @@ def _read_conversation_page(comms: Comms, history, bounds: PageBounds) -> Messag
 
 
 class ServedCommsConversationPageTool(
-    ScreensArea, CoreRead[MessagePage], CommsConversationPageTool
+    ConversationScreenRead[MessagePage], CommsConversationPageTool
 ):
     """Serving CommsConversationPageTool."""
 
@@ -335,7 +360,7 @@ class ServedCommsConversationPageTool(
 
 
 class ServedCommsConversationSnapshotTool(
-    ScreensArea, CoreRead[ConversationSnapshot], CommsConversationSnapshotTool
+    ConversationScreenRead[ConversationSnapshot], CommsConversationSnapshotTool
 ):
     """Serving CommsConversationSnapshotTool: initial revision and newest page in one read."""
 
@@ -350,7 +375,7 @@ class ServedCommsConversationSnapshotTool(
 
 
 class ServedCommsConversationRevisionTool(
-    ScreensArea, CoreRead[ConversationRevision], CommsConversationRevisionTool
+    ConversationScreenRead[ConversationRevision], CommsConversationRevisionTool
 ):
     """Serving CommsConversationRevisionTool."""
 
@@ -360,7 +385,7 @@ class ServedCommsConversationRevisionTool(
 
 
 class ServedCommsLatestSequenceTool(
-    ScreensArea, CoreRead[LatestSequence], CommsLatestSequenceTool
+    ConversationScreenRead[LatestSequence], CommsLatestSequenceTool
 ):
     """Serving CommsLatestSequenceTool."""
 
@@ -368,7 +393,7 @@ class ServedCommsLatestSequenceTool(
         return LatestSequence(LiveCursor(comms.views.latest_sequence()))
 
 
-class ServedCommsServedRootTool(ScreensArea, CoreRead[ServedRoot], CommsServedRootTool):
+class ServedCommsServedRootTool(RegistryScreenRead[ServedRoot], CommsServedRootTool):
     """Serving CommsServedRootTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ServedRoot:
@@ -383,7 +408,7 @@ class ServedCommsRegistryTool(ThreadsArea, CoreRead[RegistrySnapshot], CommsRegi
         return comms.registry.snapshot()
 
 
-class ServedCommsRegistrySliceTool(ScreensArea, CoreRead[RegistrySlice], CommsRegistrySliceTool):
+class ServedCommsRegistrySliceTool(RegistryScreenRead[RegistrySlice], CommsRegistrySliceTool):
     """Serving CommsRegistrySliceTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> RegistrySlice:
@@ -391,7 +416,7 @@ class ServedCommsRegistrySliceTool(ScreensArea, CoreRead[RegistrySlice], CommsRe
 
 
 class ServedCommsReferenceNamesTool(
-    ScreensArea, CoreRead[ReferenceNames], CommsReferenceNamesTool
+    RegistryScreenRead[ReferenceNames], CommsReferenceNamesTool
 ):
     """Serving CommsReferenceNamesTool."""
 
@@ -401,8 +426,8 @@ class ServedCommsReferenceNamesTool(
         )
 
 
-class ServedMessageFileRead(
-    MessagesArea, MessageFileRead, NativeToolRequest, declared_name=None,
+class ServedMessageFileRead[Result: ToolResult = ToolResult](
+    MessagesArea, MessageFileRead, CoreRead[Result], NativeToolRequest, declared_name=None,
 ):
     """Files are read through their messages, by the rule that reads the messages: the
     conversation's display scope, captured for this caller, must include every one."""
@@ -437,8 +462,7 @@ class ServedMessageFileRead(
 
 
 class ServedCommsMessageFilesTool(
-    ServedMessageFileRead,
-    CoreRead[MessageFilesRead],
+    ServedMessageFileRead[MessageFilesRead],
     CommsMessageFilesTool,
 ):
     """Serving CommsMessageFilesTool."""
@@ -450,8 +474,7 @@ class ServedCommsMessageFilesTool(
 
 
 class ServedCommsMessageFileTool(
-    ServedMessageFileRead,
-    CoreRead[MessageFileContent],
+    ServedMessageFileRead[MessageFileContent],
     CommsMessageFileTool,
 ):
     """Serving CommsMessageFileTool."""

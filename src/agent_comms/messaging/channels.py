@@ -12,7 +12,7 @@ from typing import Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_result import ToolCliResult
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.activity_clocks import ChannelActivity
 from agent_comms.messaging.channel_sources import (
@@ -59,7 +59,14 @@ class ChannelMemberIndex[Member: ChannelMemberSource](dict[str, tuple[Member, ..
 
 
 @dataclass(frozen=True, slots=True)
-class Channel(DeclaredFamily, CliResult, ToolResult, ProjectionSource, StoredThreadOrder[type[ThreadSort]], SortedChannel[ChannelSortView[type[ChannelSort]], type[ChannelSort]], affix="Channel"):
+class Channel(
+    DeclaredFamily,
+    ToolCliResult,
+    ProjectionSource,
+    StoredThreadOrder[type[ThreadSort]],
+    SortedChannel[ChannelSortView[type[ChannelSort]], type[ChannelSort]],
+    affix='Channel',
+):
     """A captured channel presentation with behavior supplied by its declaration."""
 
     def listed_entry[V](self, name: str, value: V) -> tuple[tuple[str, V], ...]:

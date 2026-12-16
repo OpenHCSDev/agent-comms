@@ -39,6 +39,10 @@ class TextChoice(ABC):
     def texts(self) -> tuple[str, ...]: ...
 
 
+class TextChoiceUnion(SubclassUnion, TextChoice):
+    """A SubclassUnion of given-or-absent text choices."""
+
+
 class RequiredTextChoice:
     """A non-empty text selection that returns itself for fallback and requirement checks."""
 
@@ -83,7 +87,7 @@ class AbsentText(DefaultWhenAbsent, NullMember, TextChoice):
         return ()
 
 
-class ThreadText(SubclassUnion, TextChoice, affix="ThreadText"):
+class ThreadText(TextChoiceUnion, affix='ThreadText'):
     """A thread's title or original assignment."""
 
     @staticmethod
@@ -113,7 +117,7 @@ class NoThreadText(AbsentText, ThreadText):
         return previous
 
 
-class ThreadParent(SubclassUnion, TextChoice, affix="Parent"):
+class ThreadParent(TextChoiceUnion, affix='Parent'):
     """The thread this one was forked from, or none."""
 
     own_history: ClassVar[HistoryView]
@@ -198,7 +202,7 @@ class SubagentRole(SingleFieldValue):
             yield f"{base}-{ordinal}"
 
 
-class ExpectedSession(SubclassUnion, TextChoice, affix="Session"):
+class ExpectedSession(TextChoiceUnion, affix='Session'):
     """The session a stored history must hold, when the import names one."""
 
     @abstractmethod

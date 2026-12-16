@@ -117,7 +117,6 @@ from agent_comms.nominal.field_codec import (
     MalformedRecord,
     MessageId,
     PathText,
-    SubclassUnion,
     ThreadLookup,
 )
 from agent_comms.projects.checkouts import Checkout
@@ -128,7 +127,7 @@ from agent_comms.registry.thread_status import (
     PausedBridgeThreadStatus,
     ThreadStatus,
 )
-from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice
+from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoiceUnion
 from agent_comms.registry.cli_identity import ReportedCliIdentity
 from agent_comms.registry.threads import ExternalThread
 from agent_comms.storage.locked_store import FilesRequest, RegistryFile, SQLiteFile
@@ -683,7 +682,7 @@ class Operation[OperationBridge: CliBridge](DeclaredOptions, ABC):
 
 
 
-class SessionMember(SubclassUnion, TextChoice, affix="SessionMember"):
+class SessionMember(TextChoiceUnion, affix='SessionMember'):
     """Who in the bound session a command acts as: the session's own thread, or a subagent
     working in its turns, which watches and sends as itself through the session's bridge."""
 
@@ -768,7 +767,7 @@ class Inbox[InboxBridge: DirectDeliveryBridge](Delivery[InboxBridge]):
         await bridge.registered_watch(self)
 
 
-class BindingChannels(SubclassUnion, TextChoice, affix="BindingChannels"):
+class BindingChannels(TextChoiceUnion, affix='BindingChannels'):
     """Optional initial channel source for a new independent external endpoint."""
 
     @abstractmethod
@@ -926,23 +925,6 @@ class ResumedServe(Serve):
     def claimed(self, claim: WatchClaim,
                 record: WatchRecord) -> AbstractContextManager[HeldClaim]:
         return claim.adopted(self.claim, record)
-
-
-class Enrol[EnrolBridge: LineMonitorBridge](Operation[EnrolBridge]):
-    help = "Record this session's binding without starting its bridge; the next SessionStart starts it"
-    reported: ClassVar[str] = (
-        'Session binding enrolled; the next SessionStart starts the bridge. Monitor runs watch.')
-
-    async def prepare(self, bridge: CliBridge) -> None:
-        """Enrolment leaves registration and the durable binding to SessionStart."""
-
-    async def execute(self, bridge: LineMonitorBridge) -> None:
-        WatchClaim(bridge.address.thread).enrol(bridge.watch_record(bridge.address))
-        self.begin(bridge)
-        print(self.reported, flush=True)
-
-    def begin(self, bridge: LineMonitorBridge) -> None:
-        """Enrolment alone starts nothing."""
 
 
 class BridgeLog(io.TextIOBase):

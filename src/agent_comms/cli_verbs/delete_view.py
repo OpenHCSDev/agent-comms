@@ -4,8 +4,7 @@ from dataclasses import dataclass
 from typing import Self
 
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_support.named import NamedCliCommand
-from agent_comms.cli_verbs.cli_command import TargetActionCommand
+from agent_comms.cli_verbs.cli_command import NamedTargetActionCommand
 from agent_comms.cli_verbs.cli_commands import ViewDeletedResult
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_document import CatalogAccess
@@ -13,8 +12,10 @@ from agent_comms.registry.registry_document import RegistrySnapshot, ResolvedCha
 
 
 @dataclass(frozen=True, kw_only=True)
-class DeleteViewCliCommand(NamedCliCommand, TargetActionCommand[ViewDeletedResult],
-                           declared_name="delete-view"):
+class DeleteViewCliCommand(
+    NamedTargetActionCommand[ViewDeletedResult],
+    declared_name='delete-view',
+):
     help = "Delete saved view"
     menu_label = "Delete view"
 

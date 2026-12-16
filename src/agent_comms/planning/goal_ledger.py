@@ -6,7 +6,7 @@ import hashlib
 import math
 import sqlite3
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import closing
 from dataclasses import dataclass, field
 from typing import Annotated, ClassVar, Self
@@ -85,6 +85,10 @@ class GoalLedgerTable(DurableTables):
     """The rows of the goal-attempt database."""
 
 
+class GoalLedgerRow(GoalLedgerTable, TypedTable, declared_name=None):
+    """A durable table row in the goal-attempt ledger."""
+
+
 class GoalLedgerWriter(ABC):
     @abstractmethod
     def _change[Result](
@@ -159,7 +163,7 @@ class FailedTurnObservation:
 
 
 @dataclass(frozen=True)
-class Generation(GoalLedgerTable, TypedTable, GoalGenerationRead, GenerationFailureSource["FailedTurnEvidence"]):
+class Generation(GoalLedgerRow, GoalGenerationRead, GenerationFailureSource["FailedTurnEvidence"]):
     goal_id: Annotated[GoalId, Column(primary_key=True)]
     number: Annotated[int, Column(check="number>0")]
     lifecycle: GenerationState
@@ -334,7 +338,7 @@ class Reservation(
 
 
 @dataclass(frozen=True)
-class AttemptRecord(GoalLedgerTable, TypedTable, GoalAttemptTransition):
+class AttemptRecord(GoalLedgerRow, GoalAttemptTransition):
     reservation: Annotated[Reservation, Column(primary_key=True)]
     phase: GoalAttemptPhase
     progress_witness: str | None
@@ -399,7 +403,7 @@ class AttemptRecord(GoalLedgerTable, TypedTable, GoalAttemptTransition):
 
 
 @dataclass(frozen=True)
-class FailedTurnEvidence(GoalLedgerTable, TypedTable, GoalFailureEvidence["FailedTurnEvidence"]):
+class FailedTurnEvidence(GoalLedgerRow, GoalFailureEvidence["FailedTurnEvidence"]):
     attempt_id: Annotated[AttemptId, Column(primary_key=True)]
     goal_id: GoalId
     generation: Annotated[int, Column(check="generation>0")]
@@ -610,7 +614,7 @@ class NoAttempt(MissingAttempt):
 
 
 @dataclass(frozen=True)
-class GoalWorkDecision(GoalLedgerTable, TypedTable):
+class GoalWorkDecision(GoalLedgerRow):
     """Explicit new-work authority, named by this declaration."""
     goal_id: Annotated[
         GoalId, Column(primary_key=True, references=TableReference(Generation, ("goal_id",)))
@@ -626,7 +630,7 @@ class GoalWorkDecision(GoalLedgerTable, TypedTable):
 
 
 @dataclass(frozen=True)
-class GoalProviderUsage(GoalLedgerTable, TypedTable):
+class GoalProviderUsage(GoalLedgerRow):
     attempt_id: Annotated[
         AttemptId,
         Column(primary_key=True, references=TableReference(AttemptRecord, ("attempt_id",)))

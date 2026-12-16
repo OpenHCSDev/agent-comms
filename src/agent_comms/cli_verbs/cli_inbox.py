@@ -4,14 +4,14 @@ from dataclasses import dataclass
 
 from agent_comms.cli_support.named_thread import NamedThreadCliCommand
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
-from agent_comms.cli_verbs.cli_result import TargetEditResult
+from agent_comms.cli_verbs.cli_result import TargetEditRecord
 from agent_comms.execution.agent_backend import NewThreadBackend
-from agent_comms.nominal.field_codec import FieldCodec, RecordMember
+from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.threads import NativeOwnerCommand, OwnerLifecycleControl
 
 
 @dataclass(frozen=True)
-class ThreadExecutionResult(RecordMember, TargetEditResult):
+class ThreadExecutionResult(TargetEditRecord):
     thread: str
     execution: str
     session_preserved: bool

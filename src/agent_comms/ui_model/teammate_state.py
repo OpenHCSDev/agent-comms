@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 from abc import abstractmethod
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import cached_property
 from subprocess import TimeoutExpired
@@ -40,23 +40,20 @@ from agent_comms.registry.threads import Thread
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.team.heartbeat_subjects import HeartbeatSubject, TeammateSubject
 from agent_comms.team.standing_rules import (
-    FamilyScan,
     HeartbeatFrame,
-    NonScanningRule,
     NoVerbDisposes,
+    NonScanningRule,
     ObservedTeammate,
     StandingRule,
     TeammateEvidence,
-    UndatedStandingRule,
+    UndatedFamilyScan,
 )
 from agent_comms.transcript.transcript_events import OrderCall, TurnDigest
 from agent_comms.transport.bus_context import BusContext
 from agent_comms.ui_model.hud_groups import (
-    ExpandedHudGroup,
     HudGroup,
     IdleGroup,
     InProgressGroup,
-    ParkedGroup,
     ReadyToTestGroup,
     UrgentGroup,
 )
@@ -229,7 +226,7 @@ class NeedsTeamAttention(UrgentPresentation):
 
 
 @dataclass(frozen=True)
-class TeammateState(NonScanningRule, UndatedStandingRule, FamilyScan, ObservedTeammate, declared_name=None):
+class TeammateState(NonScanningRule, UndatedFamilyScan, ObservedTeammate, declared_name=None):
     unit: ThreadIncarnation
     orders: tuple[str, ...]
     presence: ThreadStatus

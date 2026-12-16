@@ -11,7 +11,7 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 
-from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_result import ToolCliResult
 from agent_comms.execution.imported_conversation import ImportedConversation
 from agent_comms.execution.context_provenance import HistoricalInstructionProvenance
 from agent_comms.installer.harness_install import Harness
@@ -23,13 +23,20 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.transport.tool_result import ToolResult
 
 
-@dataclass(frozen=True, slots=True)
-class ChangeResult(ToolResult):
-    """A value that moved from previous to current; changed says whether it differs."""
+@dataclass(frozen=True)
+class NamedChangeResult:
+    """Own the changed, current, previous declarations."""
+
+    __slots__ = ()
 
     previous: str
     current: str
     changed: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ChangeResult(NamedChangeResult, ToolResult):
+    """A value that moved from previous to current; changed says whether it differs."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,7 +89,7 @@ class SourceDirectory(NullMember, ImportDirectory):
 
 
 @dataclass(frozen=True, slots=True)
-class ThreadImported(CliResult, ToolResult):
+class ThreadImported(ToolCliResult):
     thread: str
     session_file: str
     harness: type[Harness]

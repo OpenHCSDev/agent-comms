@@ -7,7 +7,7 @@ import ipaddress
 import re
 import secrets
 import time
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -32,8 +32,10 @@ from agent_comms.nominal.field_codec import (
     boundary_decoder,
 )
 from agent_comms.storage.locked_store import DocumentChange, ExternalFile, FilesRequest
-from agent_comms.storage.maintenance_barrier import CarriedDocument
-from agent_comms.storage.store_files import DependentSingleFileStore, DrainedWriters
+from agent_comms.storage.maintenance_barrier import (
+    DependentCarriedSingleFileStore,
+)
+from agent_comms.storage.store_files import DrainedWriters
 from agent_comms.storage.typed_table import GuardedExternalStore
 from agent_comms.transport.connector_caller import (
     CALLER,
@@ -46,7 +48,6 @@ from agent_comms.transport.connector_caller import (
     UiReadCaller,
 )
 from agent_comms.transport.connector_profile import (
-    MCP_PATH,
     UI_GRANT_SECONDS,
     BearerSecret,
     GrantIssue,
@@ -660,11 +661,7 @@ class ConnectorCredentialsFile(DrainedWriters, GuardedExternalStore, ConnectorFi
 
 
 @dataclass(frozen=True, slots=True)
-class ConnectorStore(
-    DependentSingleFileStore,
-    CarriedDocument[ConnectorGrants],
-    ConnectorFile,
-):
+class ConnectorStore(DependentCarriedSingleFileStore[ConnectorGrants], ConnectorFile):
     @classmethod
     def owned(cls) -> ConnectorStore:
         path = ConnectorCredentialsFile.path()

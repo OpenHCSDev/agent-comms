@@ -19,7 +19,14 @@ def test_sync_pi_session_name_appends_session_info_idempotently(tmp_path: Path) 
     session_file = tmp_path / "session.jsonl"
     session_file.write_text(
         json.dumps({"type": "session", "version": 3, "id": "sess-1", "timestamp": "2026-12-15T00:00:00.000Z"}) + "\n"
-        + json.dumps({"type": "model_change", "id": "entry-1", "parentId": None, "timestamp": "2026-12-15T00:00:01.000Z"}) + "\n",
+        + json.dumps({
+            "type": "model_change",
+            "id": "entry-1",
+            "parentId": None,
+            "timestamp": "2026-12-15T00:00:01.000Z",
+            "provider": "openai-codex",
+            "modelId": "gpt-5.4",
+        }) + "\n",
         encoding="utf-8",
     )
 

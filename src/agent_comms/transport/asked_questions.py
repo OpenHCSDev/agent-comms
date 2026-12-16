@@ -15,7 +15,6 @@ from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
@@ -35,7 +34,7 @@ from agent_comms.storage.locked_store import (
 )
 from agent_comms.storage.native_changes import ChangedSources, FileSource
 from agent_comms.transport.branch_files import AskedQuestionFile
-from agent_comms.transport.bus_context import BusContext
+from agent_comms.transport.bus_context import BusBackedStore
 from agent_comms_hooks import ClaudeToolHook, ToolRefusedError
 
 
@@ -171,14 +170,8 @@ class AskedQuestionRecord(
 
 
 @dataclass(frozen=True, slots=True)
-class AskedQuestions:
+class AskedQuestions(BusBackedStore):
     """The questions on one bus, each in its own record."""
-
-    comms: BusContext
-
-    @property
-    def root(self) -> Path:
-        return Path(self.comms.root)
 
     def record(self, question_id: QuestionId) -> AskedQuestionRecord:
         return AskedQuestionRecord.for_question(self.root, question_id)

@@ -193,6 +193,12 @@ class TaggedWire(DeclaredWireFamily, WireModel, ABC, affix="", declared_name=Non
         return Annotated[Union[*variants], Discriminator(cls.tag_of)]
 
 
+class ClaudeWireRecord(
+    TaggedWire, CompactionAwareWire, TurnEndingWire, SessionUpdateWire, declared_name=None
+):
+    """Tagged Claude wire record carrying compaction, turn-ending, and session-update hooks."""
+
+
 class DeclaredMembers:
     """Decodes the annotated family as the union of its declared members."""
 

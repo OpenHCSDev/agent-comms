@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from abc import abstractmethod
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass, field, fields, replace
 from functools import partial
@@ -22,7 +21,6 @@ from agent_comms.execution.process_identity import (
     ProcessState,
 )
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend
-from agent_comms.execution.imported_conversation import ImportedConversation
 from agent_comms.execution.imported_messages import ImportLimits
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import ConfiguredBinary, NativeArguments
@@ -43,7 +41,6 @@ from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.messaging.channel_targets import DeclaredTag
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.read_basis import ReadAuthority
-from agent_comms.nominal.field_codec import FieldCodec, SingleFieldValue
 from agent_comms.planning.goal_waits import GoalWaits
 from agent_comms.projects.checkouts import Checkout, LaunchCheckout
 from agent_comms.registry.agent_activity import AgentActivity
@@ -57,7 +54,7 @@ from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.registry_store import RegistryEdit
 from agent_comms.registry.relationship_store import RelationshipStore
-from agent_comms.registry.tag_choice import GivenTags, InheritedTags, TagChoice
+from agent_comms.registry.tag_choice import InheritedTags, TagChoice
 from agent_comms.registry.thread_catalog import ThreadCatalog
 from agent_comms.registry.thread_identity import (
     AgentThreadRole,
@@ -94,9 +91,8 @@ from agent_comms.registry.threads import (
     Thread,
 )
 from agent_comms.registry.view_unread import transcript_read_state
-from agent_comms.storage.locked_store import PatternFile, RuntimeFile
+from agent_comms.storage.locked_store import RuntimePatternFile
 from agent_comms.transport.tool_declaration import NativeRequestTools
-from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks.process_claim import ClaimHeldError, ProcessSingleton
 
 
@@ -224,7 +220,7 @@ class ForkSpec(NewThreadSpec):
         )
 
 
-class ThreadDeletionClaim(ProcessSingleton, RuntimeFile, PatternFile):
+class ThreadDeletionClaim(ProcessSingleton, RuntimePatternFile):
     """One cleanup controller per recorded participant; unrelated deletions remain independent."""
 
     filename = ".thread-delete-{lookup}.lock"
@@ -262,13 +258,13 @@ class ThreadManagement(ThreadArchiver):
         """Carry a request's own committed transition into its next operation."""
 
     def leave_model_for(self, original: Thread, following: ThreadModel) -> None:
-        with self.registry.store.guarded_write():
-            self.require_model_owner(self.registry.snapshot(), original.name)
+        with self.registry.store.editing() as edit:
+            self.require_model_owner(edit.original.snapshot, original.name)
             original.model.leaves_for(following, original.name)
 
     def start_model_harness(self, model: HarnessModelChoice, thread: Thread) -> None:
-        with self.registry.store.guarded_write():
-            self.require_model_owner(self.registry.snapshot(), thread.name)
+        with self.registry.store.editing() as edit:
+            self.require_model_owner(edit.original.snapshot, thread.name)
             model.harness.start(thread.name, model.model_id, thread.worktree.path)
 
     def import_thread(
@@ -649,6 +645,15 @@ class ThreadManagement(ThreadArchiver):
         return self.registry.update_thread(
             name, lambda thread: replace(thread, heartbeat_delivery=delivery))
 
+    def _configure_member[Kind: Thread](
+        self, original: Thread, kind: type[Kind], configure: Callable[[Kind], Thread],
+    ) -> Thread:
+        with self.registry.store.editing() as edit:
+            self.require_model_owner(edit.original.snapshot, original.name)
+            updated = self.registry.commit_member(edit, original.name, kind, configure)
+            ThreadCatalog.publish(updated, self.root)
+            return updated
+
     def set_thread_configuration(
         self, original: Thread, configuration: NextTurnConfiguration,
     ) -> Thread:
@@ -658,7 +663,6 @@ class ThreadManagement(ThreadArchiver):
         or project invalidates the native settings result acquired by the caller.
         """
         def configure(thread: NativeThread) -> Thread:
-            self.require_model_owner(self.registry.snapshot(), original.name)
             thread.require_original_model_configuration(original)
             updated = configuration.configured(thread)
             if updated.backend is not thread.backend:
@@ -669,24 +673,18 @@ class ThreadManagement(ThreadArchiver):
                 )
             return updated
 
-        with self.registry.store.guarded_write():
-            updated = self.registry.update_member(original.name, NativeThread, configure)
-            ThreadCatalog.publish(updated, self.root)
-            return updated
+        return self._configure_member(original, NativeThread, configure)
 
     def set_cli_inbox_configuration(
         self, original: Thread, model: ThreadModel, configuration: NextTurnConfiguration,
     ) -> ExternalThread:
         """Record the model a CLI-inbox thread's harness runs and the settings a CLI inbox
         keeps; the inbox and identity stay."""
-        def configure(thread: ExternalThread) -> ExternalThread:
-            self.require_model_owner(self.registry.snapshot(), original.name)
-            return configuration.cli_inbox_configured(thread, model)
-
-        with self.registry.store.guarded_write():
-            updated = self.registry.update_member(original.name, ExternalThread, configure)
-            ThreadCatalog.publish(updated, self.root)
-            return updated
+        return self._configure_member(
+            original,
+            ExternalThread,
+            lambda thread: configuration.cli_inbox_configured(thread, model),
+        )
 
     def fork_for_model_switch(
         self, original: Thread, configuration: NextTurnConfiguration,

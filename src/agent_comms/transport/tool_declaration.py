@@ -6,7 +6,7 @@ import json
 import re
 from abc import abstractmethod
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
@@ -159,8 +159,20 @@ class AntigravityCommandContextRows(PlainContextRows):
         return super().rows(output) if output else ()
 
 
+class ToolEditSummary:
+    """Own the edit_calls, reads declarations."""
+
+    def reads(self) -> str:
+        return ""
+
+    def edit_calls(
+        self, call_id: ToolCallId, at: EventTime, thread: str, problem: str
+    ) -> tuple[EditCall, ...]:
+        return ()
+
+
 @dataclass(frozen=True)
-class ToolDeclaration(DeclaredFamily, affix="Tool"):
+class ToolDeclaration(ToolEditSummary, DeclaredFamily, affix="Tool"):
     family_discriminator: ClassVar[str] = "tool"
     label: ClassVar[str]
 
@@ -207,15 +219,6 @@ class ToolDeclaration(DeclaredFamily, affix="Tool"):
     def recorded_call(self, shown):
         """The shown call, carrying this record."""
         return shown.recorded(self)
-
-    def edit_calls(
-        self, call_id: ToolCallId, at: EventTime, thread: str, problem: str
-    ) -> tuple[EditCall, ...]:
-        return ()
-
-    def reads(self) -> str:
-        """What the call names after its label: nothing unless the tool says."""
-        return ""
 
     def context_read_paths(self) -> tuple[str, ...]:
         """Files whose visible text the call puts in the model's context: none unless the tool
@@ -270,16 +273,8 @@ class NativeRequestTools(GlobalCommsExtension, ToolDeclaration, declared_name=No
 
 
 @dataclass(frozen=True)
-class NoToolRecord(NullMember):
+class NoToolRecord(ToolEditSummary, NullMember):
     """Core did not decode the call into a tool record; its raw arguments stand."""
-
-    def reads(self) -> str:
-        return ""
-
-    def edit_calls(
-        self, call_id: ToolCallId, at: EventTime, thread: str, problem: str
-    ) -> tuple[EditCall, ...]:
-        return ()
 
     def call_digest(self, name: str, arguments: object) -> str:
         return f"{name} {one_line(json.dumps(arguments), 260)}"

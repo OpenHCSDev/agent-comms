@@ -4,8 +4,6 @@ import time
 from dataclasses import dataclass, field, replace
 from typing import Annotated
 
-
-from agent_comms.transport.tool_request import WorkReadTool
 from agent_comms.coordination.service_passes import (
     BoardUnavailable,
     ServicePassStore,
@@ -61,10 +59,12 @@ from agent_comms.transport.tool_declaration import EditCall
 from agent_comms.transport.tool_request import (
     PublishingToolRequest,
     ShortListed,
-    ThreadReadTool,
-    ThreadsArea,
+    ThreadsReadTool,
     ThreadToolRequest,
     WorkArea,
+    WorkAreaThreadReadTool,
+    WorkAreaThreadTool,
+    WorkReadTool,
 )
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.transport.tools.order_commands import (
@@ -85,7 +85,7 @@ class ProblemNumberReserved(ToolResult):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsVerdictTool(WorkArea, ThreadToolRequest):
+class CommsVerdictTool(WorkAreaThreadTool):
     """One verdict is a batch of one: Goals.judge_calls owns checking and recording."""
     label = "Judge order tool call"
     description = (
@@ -106,7 +106,7 @@ class CommsVerdictTool(WorkArea, ThreadToolRequest):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsVerdictsTool(WorkArea, ThreadToolRequest):
+class CommsVerdictsTool(WorkAreaThreadTool):
     label = "Judge many order tool calls"
     description = (
         "Record many verdicts in one call: each is checked against its order before any is "
@@ -160,7 +160,7 @@ class CommsHeadVerdictTool(HeadVerdictTool, ThreadToolRequest):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsUnjudgedTool(WorkArea, ThreadReadTool):
+class CommsUnjudgedTool(WorkAreaThreadReadTool):
     label = "Unjudged edits"
     description = "Read original edit calls since each open order, excluding that order's recorded verdicts."
 
@@ -179,7 +179,7 @@ class CommsUnjudgedTool(WorkArea, ThreadReadTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsTeamLoadTool(WorkArea, BoardReadTool, declared_name="comms_team_load"):
+class CommsTeamLoadTool(BoardReadTool, declared_name="comms_team_load"):
     label = "Measured teammate load"
     description = "Read teammate load from the latest frame, or directly from live bus stores."
 
@@ -231,7 +231,7 @@ class TeamBoard(ToolResult):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsBoardTool(ShortListed, WorkArea, BoardReadTool):
+class CommsBoardTool(ShortListed, BoardReadTool):
     label = "Team board"
     description = (
         "Read the team board as text: installed build, active teammates and goals, "
@@ -248,7 +248,7 @@ class CommsBoardTool(ShortListed, WorkArea, BoardReadTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsHudTool(WorkArea, ThreadReadTool):
+class CommsHudTool(WorkAreaThreadReadTool):
     label = "Team HUD"
     description = (
         "Read the teammate's latest HUD (orders, review timers, strikes, edits, PRs, plan "
@@ -265,7 +265,7 @@ class CommsHudTool(WorkArea, ThreadReadTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsCorrectWordingTool(WorkArea, ThreadToolRequest):
+class CommsCorrectWordingTool(WorkAreaThreadTool):
     label = "Correct teammate wording"
     description = (
         "Answer a teammate's jargon with a correction naming its open orders; the teammate's "
@@ -302,7 +302,7 @@ class CommsStandingRulesTool(CommsHudTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsProblemNumberTool(WorkArea, ThreadToolRequest):
+class CommsProblemNumberTool(WorkAreaThreadTool):
     label = "Reserve problem number"
     description = (
         "Reserve the next free problem number for comms_todo_create, the same allocation "
@@ -366,7 +366,7 @@ class CommsOrderDeliverTool(WorkArea, PublishingToolRequest[ThreadCaller, TodoCh
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsTurnsTool(ThreadsArea, ThreadReadTool):
+class CommsTurnsTool(ThreadsReadTool):
     label = "Read turns"
     description = (
         "Read a thread's turns newest-first, including any live in-flight turn, with "

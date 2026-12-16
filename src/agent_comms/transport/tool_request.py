@@ -310,6 +310,12 @@ class HumanToolRequest[Result: ToolResult = ToolResult](
     def answered(self, comms: BusContext) -> Result: ...
 
 
+class ScreenHumanToolRequest[Result: ToolResult = ToolResult](
+    ScreensArea, HumanToolRequest[Result], declared_name=None,
+):
+    """A human-only screen mutation tool."""
+
+
 class NativeToolRequest[
     Caller: ToolCaller = ToolCaller,
     Result: ToolResult = ToolResult,
@@ -376,6 +382,12 @@ class CoreRead[Result: ToolResult = ToolResult](
     """A read any caller may ask of Core, answering its declared result and changing nothing."""
 
 
+class ScreenCoreRead[Result: ToolResult = ToolResult](
+    ScreensArea, CoreRead[Result], declared_name=None,
+):
+    """A Core read owned by the Screens area."""
+
+
 class NativeReadTool(ReadTool, NativeToolRequest, declared_name=None):
     """A native tool request serving a read-only query."""
 
@@ -418,6 +430,17 @@ class ThreadReadTool[
     """Serving a read about one thread."""
 
 
+class WorkAreaThreadReadTool[
+    Result: ToolResult = ToolResult,
+    Context: TeamBusContext = BusContext,
+](WorkArea, ThreadReadTool[Result, Context], declared_name=None):
+    """A work-area thread read tool."""
+
+
+class ThreadsReadTool(ThreadsArea, ThreadReadTool, declared_name=None):
+    """A threads-area thread read tool."""
+
+
 class ThreadServedRequest[
     Result: ToolResult = ToolResult,
     Context: TeamBusContext = BusContext,
@@ -433,6 +456,21 @@ class ThreadToolRequest[
     Context: TeamBusContext = BusContext,
 ](ThreadServedRequest[Result, Context], NativeToolRequest[ThreadCaller, Result, Context]):
     """Self-relative requests declare their required caller at the shared boundary."""
+
+
+class WorkAreaThreadTool[
+    Result: ToolResult = ToolResult,
+    Context: TeamBusContext = BusContext,
+](WorkArea, ThreadToolRequest[Result, Context], declared_name=None):
+    """A work-area thread-scoped native tool."""
+
+
+class ThreadsThreadTool(ThreadsArea, ThreadToolRequest, declared_name=None):
+    """A threads-area thread-scoped native tool."""
+
+
+class HostThreadTool(HostArea, ThreadToolRequest, declared_name=None):
+    """A host-area thread-scoped native tool."""
 
 
 class ThreadContextAction[Caller: ToolCaller = ToolCaller](

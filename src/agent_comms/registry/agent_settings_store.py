@@ -12,15 +12,15 @@ from typing import ClassVar
 from agent_comms.registry.agent_settings_wire import AgentSettingsDocument
 from agent_comms.registry.thread_owned_state import DocumentThreadOwnedState
 from agent_comms.storage.locked_store import DocumentChange
-from agent_comms.storage.maintenance_barrier import CarriedDocument
-from agent_comms.storage.store_files import DependentSingleFileStore
+from agent_comms.storage.maintenance_barrier import (
+    DependentCarriedSingleFileStore,
+)
 
 
 @dataclass(frozen=True, slots=True)
 class AgentSettingsStore(
-    DependentSingleFileStore,
+    DependentCarriedSingleFileStore[AgentSettingsDocument],
     DocumentThreadOwnedState,
-    CarriedDocument[AgentSettingsDocument],
 ):
     """Persisted authored-only agent settings overrides, keyed by ``ScopeKey`` string."""
 

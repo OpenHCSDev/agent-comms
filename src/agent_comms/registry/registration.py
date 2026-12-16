@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from abc import ABC
 from collections.abc import Callable, Container, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
@@ -41,7 +40,6 @@ from agent_comms.registry.thread_identity import (
     ThreadIncarnation,
     UserThreadRole,
 )
-from agent_comms.registry.thread_presentation import ThreadOwnerBinding
 from agent_comms.registry.thread_reads import CheckoutSelectionRule, StorageRuleLoader
 from agent_comms.registry.thread_status import (
     ConnectedThreadStatus,
@@ -96,13 +94,19 @@ class Registration(
         """Transform the current declaration, narrowed to the member the change needs inside
         the same transaction, through its normal registration rules."""
         with self.store.editing() as edit:
-            current = edit.document.require_member(name, kind)
-            changed = change(current)
-            if changed != current:
-                return self._commit_registration(edit, edit.document.prepare_registration(
-                    changed, edit.document.status(current.name), new_owner=False,
-                )).thread
-            return current
+            return self.commit_member(edit, name, kind, change)
+
+    def commit_member[Kind: Thread](
+        self, edit: RegistryEdit, name: str, kind: type[Kind], change: Callable[[Kind], Thread],
+    ) -> Thread:
+        """Transform the current declaration within an active registry edit transaction."""
+        current = edit.document.require_member(name, kind)
+        changed = change(current)
+        if changed != current:
+            return self._commit_registration(edit, edit.document.prepare_registration(
+                changed, edit.document.status(current.name), new_owner=False,
+            )).thread
+        return current
 
     def select_checkout(
         self, owner: ThreadIncarnation, repository: RepositoryName, path: Path,

@@ -8,7 +8,6 @@ from pathlib import Path
 
 from pydantic import JsonValue
 
-from agent_comms.transport.tool_request import HostReadTool, ShortListedReadTool, MessagesReadTool, WorkReadTool
 from agent_comms.cli_bridges.history import OfflineHistory
 from agent_comms.cli_verbs.archive import ArchiveCliCommand
 from agent_comms.cli_verbs.cli_command import PreparedTargetAction, TargetActionCommand
@@ -33,7 +32,6 @@ from agent_comms.cli_verbs.start import StartCliCommand
 from agent_comms.cli_verbs.stop import StopCliCommand
 from agent_comms.cli_verbs.threads import ThreadsCliCommand
 from agent_comms.comms import Comms
-from agent_comms.transport.tool_request import ChannelsNativeTool, HostNativeTool, ThreadsNativeTool
 from agent_comms.coordination.tables.refusals import SendRefusal
 from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
 from agent_comms.errors import SourceOutsideImport
@@ -87,24 +85,35 @@ from agent_comms.transport.sync_answer import AwaitsWork
 from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller, ToolCaller
 from agent_comms.transport.tool_declaration import NativeRequestTools
 from agent_comms.transport.tool_request import (
-    ChannelsArea,
-    CoreRead,
+    ChannelsNativeTool,
     GoalsArea,
     HostArea,
+    HostNativeTool,
+    HostReadTool,
     HumanToolRequest,
     LiveOwnerTool,
     MessagesArea,
+    MessagesReadTool,
     NativeToolRequest,
     ObservedToolRequest,
     PublishingToolRequest,
+    ScreenCoreRead,
+    ScreenHumanToolRequest,
     ScreensArea,
+    ShortListedReadTool,
     ThreadContextAction,
     ThreadReadTool,
     ThreadsArea,
+    ThreadsNativeTool,
+    ThreadsReadTool,
+    ThreadsThreadTool,
     ThreadToolRequest,
+    WorkReadTool,
 )
 from agent_comms.transport.tool_result import ToolResult
+from agent_comms.transport.tools import background  # registers the background run family
 from agent_comms.transport.tools import channels
+from agent_comms.transport.tools import inbox  # registers comms_inbox and comms_ack
 from agent_comms.transport.tools.commands import (
     AuthoredTaskRequest,
     AvailableTool,
@@ -280,8 +289,24 @@ class ServedCommsExportWireTool(
         )
 
 
+class ThreadScreenAction[Result: ToolResult = ToolResult](
+    ScreenHumanToolRequest[Result], declared_name=None,
+):
+    """Human-only screen mutation on thread lifecycle, naming, and relationships."""
+
+
+class ConversationScreenAction[Result: ToolResult = ToolResult](
+    ScreenHumanToolRequest[Result], declared_name=None,
+):
+    """Human-only screen mutation on conversation reads, inputs, and queues."""
+
+
+class ChannelMetadataNativeTool(ChannelsNativeTool, declared_name=None):
+    """Channel-area native tool mutating pin, sort order, or channel metadata."""
+
+
 class ServedCommsImportThreadTool(
-    ScreensArea, HumanToolRequest[ThreadImported], CommsImportThreadTool
+    ThreadScreenAction[ThreadImported], CommsImportThreadTool
 ):
     """Serving CommsImportThreadTool."""
 
@@ -294,7 +319,7 @@ class ServedCommsImportThreadTool(
 
 
 class ServedCommsContextInspectionTool(
-    ScreensArea, CoreRead[ContextInspectionRead], CommsContextInspectionTool
+    ScreenCoreRead[ContextInspectionRead], CommsContextInspectionTool
 ):
     """Serving CommsContextInspectionTool."""
 
@@ -320,7 +345,7 @@ class ServedCommsContextInspectionTool(
 
 
 class ServedCommsImportedSourceTool(
-    ScreensArea, CoreRead[ContextSourceText], CommsImportedSourceTool
+    ScreenCoreRead[ContextSourceText], CommsImportedSourceTool
 ):
     """Serving CommsImportedSourceTool."""
 
@@ -331,7 +356,7 @@ class ServedCommsImportedSourceTool(
 
 
 class SavedManifestRead[R: ToolResult = ToolResult](
-    CoreRead[R], SavedManifestRequest[R], declared_name=None,
+    ScreenCoreRead[R], SavedManifestRequest[R], declared_name=None,
 ):
     """Serving a read of one retained context manifest of a stopped thread."""
 
@@ -340,7 +365,7 @@ class SavedManifestRead[R: ToolResult = ToolResult](
 
 
 class ServedCommsSavedSourceTool(
-    ScreensArea, SavedManifestRead[ContextSourceText], CommsSavedSourceTool
+    SavedManifestRead[ContextSourceText], CommsSavedSourceTool
 ):
     """Serving CommsSavedSourceTool."""
 
@@ -349,7 +374,7 @@ class ServedCommsSavedSourceTool(
 
 
 class ServedCommsSavedSegmentTool(
-    ScreensArea, SavedManifestRead[SegmentManifest], CommsSavedSegmentTool
+    SavedManifestRead[SegmentManifest], CommsSavedSegmentTool
 ):
     """Serving CommsSavedSegmentTool."""
 
@@ -358,7 +383,7 @@ class ServedCommsSavedSegmentTool(
 
 
 class ServedCommsOwnerRequestTool(
-    ScreensArea, HumanToolRequest[OwnerAnswered], CommsOwnerRequestTool
+    ConversationScreenAction[OwnerAnswered], CommsOwnerRequestTool
 ):
     """Serving CommsOwnerRequestTool."""
 
@@ -381,7 +406,7 @@ class ServedCommsOwnerRequestTool(
 
 
 class ServedCommsMoveThreadProjectTool(
-    ScreensArea, HumanToolRequest[ProjectChangeResult], CommsMoveThreadProjectTool
+    ThreadScreenAction[ProjectChangeResult], CommsMoveThreadProjectTool
 ):
     """Serving CommsMoveThreadProjectTool."""
 
@@ -390,7 +415,7 @@ class ServedCommsMoveThreadProjectTool(
 
 
 class ServedCommsRenameManagedThreadTool(
-    ScreensArea, HumanToolRequest[RenameThreadResult], CommsRenameManagedThreadTool
+    ThreadScreenAction[RenameThreadResult], CommsRenameManagedThreadTool
 ):
     """Serving CommsRenameManagedThreadTool."""
 
@@ -399,7 +424,7 @@ class ServedCommsRenameManagedThreadTool(
 
 
 class ServedCommsSetThreadTitleTool(
-    ScreensArea, HumanToolRequest[ThreadTitleResult], CommsSetThreadTitleTool
+    ThreadScreenAction[ThreadTitleResult], CommsSetThreadTitleTool
 ):
     """Serving CommsSetThreadTitleTool."""
 
@@ -408,7 +433,7 @@ class ServedCommsSetThreadTitleTool(
 
 
 class ServedCommsCaptureHumanInputTool(
-    ScreensArea, HumanToolRequest[HumanInputOrigin], CommsCaptureHumanInputTool
+    ConversationScreenAction[HumanInputOrigin], CommsCaptureHumanInputTool
 ):
     """Serving CommsCaptureHumanInputTool."""
 
@@ -417,7 +442,7 @@ class ServedCommsCaptureHumanInputTool(
 
 
 class ServedCommsQueueActionTool(
-    ScreensArea, HumanToolRequest[QueueActionApplied], CommsQueueActionTool
+    ConversationScreenAction[QueueActionApplied], CommsQueueActionTool
 ):
     """Serving CommsQueueActionTool."""
 
@@ -427,7 +452,7 @@ class ServedCommsQueueActionTool(
         return QueueActionApplied(original.name)
 
 
-class ServedCommsMarkPageReadTool(ScreensArea, HumanToolRequest[PageMarked], CommsMarkPageReadTool):
+class ServedCommsMarkPageReadTool(ConversationScreenAction[PageMarked], CommsMarkPageReadTool):
     """Serving CommsMarkPageReadTool."""
 
     def answered(self, comms: Comms) -> PageMarked:
@@ -436,7 +461,7 @@ class ServedCommsMarkPageReadTool(ScreensArea, HumanToolRequest[PageMarked], Com
 
 
 class ServedCommsAnswerQuestionTool(
-    ScreensArea, HumanToolRequest[QuestionAnswered], CommsAnswerQuestionTool
+    ScreenHumanToolRequest[QuestionAnswered], CommsAnswerQuestionTool
 ):
     """Serving CommsAnswerQuestionTool."""
 
@@ -446,7 +471,7 @@ class ServedCommsAnswerQuestionTool(
 
 
 class ServedCommsSetRelationshipOrderTool(
-    ScreensArea, HumanToolRequest[RelationshipOrdered], CommsSetRelationshipOrderTool
+    ThreadScreenAction[RelationshipOrdered], CommsSetRelationshipOrderTool
 ):
     """Serving CommsSetRelationshipOrderTool."""
 
@@ -455,7 +480,7 @@ class ServedCommsSetRelationshipOrderTool(
 
 
 class ServedCommsTargetActionsTool(
-    ScreensArea, CoreRead[TargetActionsRead], CommsTargetActionsTool
+    ScreenCoreRead[TargetActionsRead], CommsTargetActionsTool
 ):
     """Serving CommsTargetActionsTool."""
 
@@ -471,8 +496,7 @@ class ServedCommsTargetActionsTool(
 
 
 class ServedCommsPrepareTargetActionTool(
-    ScreensArea,
-    CoreRead[PreparedTargetAction],
+    ScreenCoreRead[PreparedTargetAction],
     CommsPrepareTargetActionTool,
     AwaitsWork,
 ):
@@ -483,7 +507,7 @@ class ServedCommsPrepareTargetActionTool(
 
 
 class ServedCommsTargetEditTool(
-    ScreensArea, HumanToolRequest[TargetEditResult | Channel], CommsTargetEditTool
+    ScreenHumanToolRequest[TargetEditResult | Channel], CommsTargetEditTool
 ):
     """Serving CommsTargetEditTool."""
 
@@ -494,7 +518,7 @@ class ServedCommsTargetEditTool(
 
 
 class ServedCommsSetAgentSettingsTool(
-    ScreensArea, HumanToolRequest[ScopedSettingsProjection], CommsSetAgentSettingsTool
+    ScreenHumanToolRequest[ScopedSettingsProjection], CommsSetAgentSettingsTool
 ):
     """Serving CommsSetAgentSettingsTool."""
 
@@ -507,7 +531,7 @@ class ServedCommsSetAgentSettingsTool(
 
 
 class ServedCommsCheckoutChangesTool(
-    ScreensArea, CoreRead[CheckoutChanges], CommsCheckoutChangesTool
+    ScreenCoreRead[CheckoutChanges], CommsCheckoutChangesTool
 ):
     """Serving CommsCheckoutChangesTool."""
 
@@ -519,7 +543,7 @@ class ServedCommsCheckoutChangesTool(
 
 
 class ServedCommsCheckoutActionTool(
-    ScreensArea, HumanToolRequest[CheckoutActionResult], CommsCheckoutActionTool
+    ScreenHumanToolRequest[CheckoutActionResult], CommsCheckoutActionTool
 ):
     """Serving CommsCheckoutActionTool."""
 
@@ -527,14 +551,14 @@ class ServedCommsCheckoutActionTool(
         return execute_checkout_action(comms, Path(self.checkout), self.action)
 
 
-class ServedCommsPinChannelTool(ChannelsNativeTool, CommsPinChannelTool):
+class ServedCommsPinChannelTool(ChannelMetadataNativeTool, CommsPinChannelTool):
     """Serving CommsPinChannelTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> Channel:
         return PinChannelCliCommand(name=self.name, pinned=self.pinned).apply(comms)
 
 
-class ServedCommsPinThreadTool(ChannelsNativeTool, CommsPinThreadTool):
+class ServedCommsPinThreadTool(ChannelMetadataNativeTool, CommsPinThreadTool):
     """Serving CommsPinThreadTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ChannelView:
@@ -551,9 +575,7 @@ class ServedCommsModelTool(
         """Change this thread's model or switch execution mode for future turns."""
         thread_name = self.thread.name(caller)
         threads = comms.threads.for_model_owner(self.owner)
-        with comms.registry.store.guarded_write():
-            selected = comms.registry.snapshot()
-            original = selected.require_owner_identity(thread_name, self.owner)
+        original = comms.registry.snapshot().require_owner_identity(thread_name, self.owner)
         thread = self.model.apply_for(caller, threads, original, self)
         return ModelChanged(
             thread=thread.name,
@@ -564,7 +586,7 @@ class ServedCommsModelTool(
         )
 
 
-class ServedCommsSortChannelsTool(ChannelsNativeTool, CommsSortChannelsTool):
+class ServedCommsSortChannelsTool(ChannelMetadataNativeTool, CommsSortChannelsTool):
     """Serving CommsSortChannelsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ChannelOrderSet:
@@ -592,7 +614,7 @@ class ServedCommsThreadTagsTool(ThreadsNativeTool, CommsThreadTagsTool):
 
 
 class ServedCommsSetChannelMetadataTool(
-    ChannelsArea, NativeToolRequest, CommsSetChannelMetadataTool
+    ChannelMetadataNativeTool, CommsSetChannelMetadataTool
 ):
     """Serving CommsSetChannelMetadataTool."""
 
@@ -620,14 +642,14 @@ class ServedCommsDeleteViewTool(ChannelsNativeTool, CommsDeleteViewTool):
         return channels.CommsChannelsTool().apply(comms, caller)
 
 
-class ServedCommsSortChannelTool(ChannelsNativeTool, CommsSortChannelTool):
+class ServedCommsSortChannelTool(ChannelMetadataNativeTool, CommsSortChannelTool):
     """Serving CommsSortChannelTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> Channel:
         return comms.channels.set_channel_sort(self.name, self.order)
 
 
-class ServedCommsSetProjectTool(ThreadsArea, ThreadToolRequest, CommsSetProjectTool):
+class ServedCommsSetProjectTool(ThreadsThreadTool, CommsSetProjectTool):
     """Serving CommsSetProjectTool."""
 
     def apply(self, comms: Comms, caller: ThreadCaller) -> ProjectSet:
@@ -701,7 +723,7 @@ class ServedCommsWorkBranchesTool(WorkReadTool, CommsWorkBranchesTool):
         )
 
 
-class ServedCommsCollaborationTool(ThreadsArea, ThreadToolRequest, CommsCollaborationTool):
+class ServedCommsCollaborationTool(ThreadsThreadTool, CommsCollaborationTool):
     """Serving CommsCollaborationTool."""
 
     def apply(self, comms: Comms, caller: ThreadCaller) -> CollaborationEdited:
@@ -710,7 +732,7 @@ class ServedCommsCollaborationTool(ThreadsArea, ThreadToolRequest, CommsCollabor
         )
 
 
-class ServedCommsCollaborationsTool(ThreadsArea, ThreadReadTool, CommsCollaborationsTool):
+class ServedCommsCollaborationsTool(ThreadsReadTool, CommsCollaborationsTool):
     """Serving CommsCollaborationsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> CollaborationList:
@@ -769,14 +791,14 @@ class ServedCommsShadowTool(ThreadsNativeTool, CommsShadowTool):
         )
 
 
-class ServedCommsRenameSelfTool(ThreadsArea, ThreadToolRequest, CommsRenameSelfTool):
+class ServedCommsRenameSelfTool(ThreadsThreadTool, CommsRenameSelfTool):
     """Serving CommsRenameSelfTool."""
 
     def apply(self, comms: Comms, caller: ThreadCaller) -> RenameThreadResult:
         return comms.threads.rename_self(self.display_name, caller=caller)
 
 
-class ServedCommsSetOwnThreadTitleTool(ThreadsArea, ThreadToolRequest, CommsSetOwnThreadTitleTool):
+class ServedCommsSetOwnThreadTitleTool(ThreadsThreadTool, CommsSetOwnThreadTitleTool):
     """Serving CommsSetOwnThreadTitleTool."""
 
     def apply(self, comms: Comms, caller: ThreadCaller) -> ThreadTitleResult:
@@ -811,7 +833,7 @@ class ServedCommsUserSendTool(
 
 
 class ServedCommsMarkThreadViewReadTool(
-    ScreensArea, HumanToolRequest[ThreadViewMarked], CommsMarkThreadViewReadTool
+    ConversationScreenAction[ThreadViewMarked], CommsMarkThreadViewReadTool
 ):
     """Serving CommsMarkThreadViewReadTool."""
 
@@ -823,6 +845,7 @@ class ServedCommsMarkThreadViewReadTool(
 
 
 class CommsAuthoredTaskTool(
+    GoalsArea,
     ThreadToolRequest,
     PublishingToolRequest[ThreadCaller, TaskPublished],
     AuthoredTaskRequest,
@@ -849,7 +872,7 @@ class CommsAuthoredTaskTool(
         return TaskPublished(result.message.reference, result.message.task, result.correction)
 
 
-class ServedCommsDecisionTool(GoalsArea, CommsAuthoredTaskTool, CommsDecisionTool):
+class ServedCommsDecisionTool(CommsAuthoredTaskTool, CommsDecisionTool):
     """Serving CommsDecisionTool."""
 
     def declaration(self, owner):
@@ -861,7 +884,7 @@ class ServedCommsDecisionTool(GoalsArea, CommsAuthoredTaskTool, CommsDecisionToo
         return declaration.text
 
 
-class ServedCommsConstraintTool(GoalsArea, CommsAuthoredTaskTool, CommsConstraintTool):
+class ServedCommsConstraintTool(CommsAuthoredTaskTool, CommsConstraintTool):
     """Serving CommsConstraintTool."""
 
     def declaration(self, owner):
@@ -873,7 +896,7 @@ class ServedCommsConstraintTool(GoalsArea, CommsAuthoredTaskTool, CommsConstrain
         return self.text
 
 
-class ServedCommsSubtaskTool(GoalsArea, CommsAuthoredTaskTool, CommsSubtaskTool):
+class ServedCommsSubtaskTool(CommsAuthoredTaskTool, CommsSubtaskTool):
     """Serving CommsSubtaskTool."""
 
     def declaration(self, owner):
@@ -952,8 +975,14 @@ class ServedCommsInstallTool(HostNativeTool, CommsInstallTool):
         return InstallLaunches(InstallDue.launch_due(comms))
 
 
+class NativeOwnerLifecycleControl(NativeOwnerCommand, OwnerLifecycleControl):
+    """Owner lifecycle control routed through a native owner command."""
+
+    __slots__ = ()
+
+
 class ServedCommsStopTool(
-    ThreadsArea, NativeOwnerCommand, OwnerLifecycleControl, ThreadContextAction, CommsStopTool
+    ThreadsArea, NativeOwnerLifecycleControl, ThreadContextAction, CommsStopTool
 ):
     """Serving CommsStopTool."""
 
@@ -964,7 +993,7 @@ class ServedCommsStopTool(
 
 
 class ServedCommsCliInboxTool(
-    ThreadsArea, NativeOwnerCommand, OwnerLifecycleControl, NativeToolRequest, CommsCliInboxTool
+    ThreadsArea, NativeOwnerLifecycleControl, NativeToolRequest, CommsCliInboxTool
 ):
     """Serving CommsCliInboxTool."""
 
@@ -995,8 +1024,7 @@ class ServedCommsStartTool(
 class ServedCommsQueueRestartTool(
     HostArea,
     LiveOwnerTool,
-    NativeOwnerCommand,
-    OwnerLifecycleControl,
+    NativeOwnerLifecycleControl,
     CommsQueueRestartTool,
 ):
     """Serving CommsQueueRestartTool."""

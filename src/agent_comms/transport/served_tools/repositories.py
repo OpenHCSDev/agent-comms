@@ -14,7 +14,7 @@ from agent_comms.projects.repository_storage import RepositoryReader
 from agent_comms.projects.shell_effects import ReadRepositoryStorageEffect
 from agent_comms.projects.storage_projection import StorageProjection
 from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.tool_request import HostArea, ThreadToolRequest
+from agent_comms.transport.tool_request import HostThreadTool
 from agent_comms.transport.tools.repositories import (
     CommsRepositoryReadTool,
     RepositoryReadResult,
@@ -29,7 +29,7 @@ class RepositoryReadGrant(CheckoutGrant):
 
 
 class ServedCommsRepositoryReadTool(
-    HostArea, ThreadToolRequest, RepositoryReader, CommsRepositoryReadTool,
+    HostThreadTool, RepositoryReader, CommsRepositoryReadTool,
 ):
     """Serving CommsRepositoryReadTool."""
 

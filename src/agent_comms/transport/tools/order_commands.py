@@ -44,7 +44,7 @@ from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.bus_contracts import TeamBusContext
 from agent_comms.transport.request import tool_field
 from agent_comms.transport.tool_caller import ThreadCaller, ToolCaller
-from agent_comms.transport.tool_request import ThreadReadTool, ThreadToolRequest, WorkArea
+from agent_comms.transport.tool_request import WorkAreaThreadReadTool, WorkAreaThreadTool
 from agent_comms.transport.tool_result import ToolResult
 
 
@@ -106,7 +106,7 @@ class ProblemClosed(ToolResult):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsTodoTool(ThreadToolRequest[TodoChanged | ProblemClosed, TeamComms]):
+class CommsTodoTool(WorkAreaThreadTool[TodoChanged | ProblemClosed, TeamComms]):
     label = "Change problem"
     description = (
         "Apply an exact revision-checked Todo command; only its teammate may invoke this tool."
@@ -128,7 +128,7 @@ class CommsTodoTool(ThreadToolRequest[TodoChanged | ProblemClosed, TeamComms]):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsChangeProblemTool(WorkArea, CommsTodoTool, declared_name="comms_todo"):
+class CommsChangeProblemTool(CommsTodoTool, declared_name="comms_todo"):
     operation: Annotated[
         TodoOperation, *tool_field("Typed assignment, strike, release or state command")
     ]
@@ -141,7 +141,7 @@ class CommsChangeProblemTool(WorkArea, CommsTodoTool, declared_name="comms_todo"
 class BoardReadTool[
     Result: ToolResult = ToolResult,
     Context: TeamBusContext = BusContext,
-](ThreadReadTool[Result, Context], declared_name=None):
+](WorkAreaThreadReadTool[Result, Context], declared_name=None):
     """A read of one teammate's board. An omitted thread reads the caller's own, and an
     empty board looks like a broken reader, so the reply names whose board it read."""
 
@@ -150,7 +150,7 @@ class BoardReadTool[
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsFireTool(WorkArea, ThreadToolRequest[TodoList, TeamComms]):
+class CommsFireTool(WorkAreaThreadTool[TodoList, TeamComms]):
     label = "Fire teammate"
     description = (
         "Release every open problem the teammate holds in one operation, recording one "
@@ -164,7 +164,7 @@ class CommsFireTool(WorkArea, ThreadToolRequest[TodoList, TeamComms]):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsTodoListTool(WorkArea, BoardReadTool[TodoList, TeamComms]):
+class CommsTodoListTool(BoardReadTool[TodoList, TeamComms]):
     label = "Read problems"
     description = "Read the team's Todo orders, review timers, strikes and hunts."
 
@@ -179,7 +179,7 @@ class CommsTodoListTool(WorkArea, BoardReadTool[TodoList, TeamComms]):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ProblemOrderTool(WorkArea, ThreadToolRequest[ProblemOrdered, TeamComms], declared_name=None):
+class ProblemOrderTool(WorkAreaThreadTool[ProblemOrdered, TeamComms], declared_name=None):
     """Shared execution of an order-assigning goal action over one teammate."""
 
     order: ProblemOrderGoalAction
@@ -219,7 +219,7 @@ class CommsTodoCreateTool(ProblemOrderTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsOrderDoneTool(WorkArea, CommsTodoTool):
+class CommsOrderDoneTool(CommsTodoTool):
     label = "Check delivered order"
     description = "Verify and deliver an open order by its own ID; the teammate's Goal is unchanged."
     order_id: Annotated[OrderId, *tool_field("Exact open order ID")]
@@ -257,7 +257,7 @@ class CommsOrderDoneTool(WorkArea, CommsTodoTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsOrderCheckTool(WorkArea, CommsTodoTool):
+class CommsOrderCheckTool(CommsTodoTool):
     label = "Correct order check"
     description = (
         "Replace the check of an open order, recording the old check, the new one and "
@@ -275,7 +275,7 @@ class CommsOrderCheckTool(WorkArea, CommsTodoTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsOrderRunTool(WorkArea, CommsTodoTool):
+class CommsOrderRunTool(CommsTodoTool):
     label = "Correct order run"
     description = (
         "Replace the run text that closes an open application order, recording the old run "
@@ -292,7 +292,7 @@ class CommsOrderRunTool(WorkArea, CommsTodoTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsOrderServeTool(WorkArea, CommsTodoTool):
+class CommsOrderServeTool(CommsTodoTool):
     label = "Name order phase"
     description = (
         "Name the plan phase an open order serves; only its teammate may invoke this "
@@ -305,7 +305,7 @@ class CommsOrderServeTool(WorkArea, CommsTodoTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsProblemCloseTool(WorkArea, CommsTodoTool):
+class CommsProblemCloseTool(CommsTodoTool):
     label = "Close verified problem"
     description = (
         "Record the declared run evidence and close its problem, preserving review and installation distinctions."

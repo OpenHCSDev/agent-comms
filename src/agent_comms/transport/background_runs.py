@@ -56,10 +56,9 @@ from agent_comms.transport.branch_files import (
     BackgroundRunFile,
     BackgroundRunLogFile,
 )
-from agent_comms.transport.bus_context import BusContext
+from agent_comms.transport.bus_context import BusBackedStore, BusContext
 from agent_comms.transport.tool_result import ToolResult
-from agent_comms.storage.locked_store import PatternFile
-from agent_comms.storage.locked_store import RuntimeFile
+from agent_comms.storage.locked_store import RuntimePatternFile
 
 DEFAULT_SECONDS = 3600
 TAIL_BYTES = 2000
@@ -585,7 +584,7 @@ class BackgroundRunRecord(WakesThreadActivity, BackgroundRunFile, StoredRunRecor
 
 
 @dataclass(frozen=True, slots=True)
-class ToldBackgroundRunRecord(PatternFile, RuntimeFile, StoredRunRecord):
+class ToldBackgroundRunRecord(RuntimePatternFile, StoredRunRecord):
     """One settled (told) detached run's record, retained for background_status."""
 
 
@@ -594,11 +593,10 @@ class ToldBackgroundRunRecord(PatternFile, RuntimeFile, StoredRunRecord):
 
 
 @dataclass(frozen=True, slots=True)
-class BackgroundRunStore:
+class BackgroundRunStore(BusBackedStore):
     """The detached runs on one bus, each in its own record, and the watcher
     that settles them and tells their threads."""
 
-    comms: BusContext
     watching: ClassVar[set[str]] = set()
     watching_lock: ClassVar[threading.Lock] = threading.Lock()
     _last_told_sweep: ClassVar[dict[Path, float]] = {}
@@ -607,10 +605,6 @@ class BackgroundRunStore:
     @classmethod
     def of(cls, comms: BusContext) -> BackgroundRunStore:
         return cls(comms)
-
-    @property
-    def root(self) -> Path:
-        return Path(self.comms.root)
 
     @property
     def log_directory(self) -> Path:

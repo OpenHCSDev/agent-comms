@@ -8,9 +8,8 @@ from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.cli_verbs.cli_result import TargetEditResult
+from agent_comms.cli_verbs.cli_result import TargetEditRecord
 from agent_comms.messaging.channel_targets import ChannelTarget, Tag
-from agent_comms.nominal.field_codec import RecordMember
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import ThreadIncarnation
@@ -45,7 +44,7 @@ class TagChannelOwner(ABC):
 
 
 @dataclass(frozen=True)
-class TagChangeResult(RecordMember, TargetEditResult):
+class TagChangeResult(TargetEditRecord):
     tag: str
     removed_tag: bool
     removed_threads: tuple[ThreadIncarnation, ...] = ()

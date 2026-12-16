@@ -187,13 +187,19 @@ class TranscriptItemRow:
 
 
 @dataclass(frozen=True)
-class ExternalPageRow(TranscriptItemRow, TypedRow):
+class SequencedExternalRow:
+    """Own the seq, start declarations."""
+
     seq: int
-    earlier: ExternalPage = field(default_factory=NoEarlierPage, kw_only=True)
 
     @property
     def start(self) -> int:
         return self.seq - 1
+
+
+@dataclass(frozen=True)
+class ExternalPageRow(SequencedExternalRow, TranscriptItemRow, TypedRow):
+    earlier: ExternalPage = field(default_factory=NoEarlierPage, kw_only=True)
 
     def has_records(self, through: int) -> bool:
         return True  # Zero and negative positions name real prepended items.
@@ -225,11 +231,15 @@ class ExternalTranscriptRows(StoreRows):
     """The tables of ExternalTranscript; each row declares itself one."""
 
 
+class ExternalTranscriptRow(ExternalTranscriptRows, TypedTable, declared_name=None):
+    """A table row in ExternalTranscript."""
+
+
 _THREAD_SEQ_COLUMNS: tuple[str, ...] = ("thread", "seq")
 
 
 @dataclass(frozen=True)
-class ExternalTurn(ExternalTranscriptRows, TypedTable):
+class ExternalTurn(ExternalTranscriptRow):
     """One external turn's opening deliveries, retained after its completion."""
 
     seq: Annotated[int, Column(primary_key=True, auto_increment=True)]
@@ -256,7 +266,7 @@ class ExternalTurn(ExternalTranscriptRows, TypedTable):
 
 
 @dataclass(frozen=True)
-class ExternalTurnInput(ExternalTranscriptRows, TypedTable):
+class ExternalTurnInput(ExternalTranscriptRow):
     """An indexed opening edge, not a second copy in the turn's state payload."""
 
     thread: Annotated[ThreadLookup, Column(primary_key=True)]
@@ -270,7 +280,7 @@ class ExternalTurnInput(ExternalTranscriptRows, TypedTable):
 
 
 @dataclass(frozen=True)
-class ExternalItemRow(ExternalTranscriptRows, ExternalPageRow, TypedTable):
+class ExternalItemRow(ExternalPageRow, ExternalTranscriptRow):
     """A stable item position; older pages prepend without moving saved cursors."""
 
     unique = (_THREAD_SEQ_COLUMNS,)
@@ -329,7 +339,7 @@ class ExternalItemRow(ExternalTranscriptRows, ExternalPageRow, TypedTable):
 
 
 @dataclass(frozen=True)
-class ExternalEventRow(ExternalTranscriptRows, TypedTable):
+class ExternalEventRow(ExternalTranscriptRow):
     """Each saved event exists once; SQL derives its query keys from that event."""
 
     thread: Annotated[ThreadLookup, Column(primary_key=True)]
@@ -399,15 +409,10 @@ class ExternalEventRow(ExternalTranscriptRows, TypedTable):
 
 
 @dataclass(frozen=True)
-class ExternalRecord(TranscriptRecord):
+class ExternalRecord(SequencedExternalRow, TranscriptRecord):
     """An item at its page position, with events but no decoded native entry."""
 
-    seq: int
     events: tuple[TranscriptEvent, ...]
-
-    @property
-    def start(self) -> int:
-        return self.seq - 1
 
     @property
     def end(self) -> int:

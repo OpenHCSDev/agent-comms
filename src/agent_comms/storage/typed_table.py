@@ -1896,6 +1896,10 @@ class MonotoneColumns(MutationCapability):
         return tuple(order.trigger(row) for order in row.column_orders)
 
 
+class MonotoneRevisioned(IncrementingColumn, MonotoneColumns):
+    """A table whose revision advances by one and whose declared columns are monotone."""
+
+
 class AccumulatingBits(MutationCapability):
     accumulating_columns: ClassVar[tuple[str, ...]]
 
@@ -2120,6 +2124,10 @@ class GuardedAfterWrites(MutationCapability):
 
 class ImmutableRows(NoUpdate, NoDelete):
     """A row family refuses both destructive mutations."""
+
+
+class GuardedImmutableRows(GuardedInserts, ImmutableRows):
+    """Append-only rows whose inserts pass a declared guard and can never change or delete."""
 
 
 class AppendOnlyTables(ImmutableRows, TableSchema):

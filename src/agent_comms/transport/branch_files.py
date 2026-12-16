@@ -8,10 +8,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import ClassVar
 
-from agent_comms.storage.locked_store import PatternFile, RuntimeFile
+from agent_comms.storage.locked_store import RuntimePatternFile
 
 
-class BackgroundRunFile(PatternFile, RuntimeFile):
+class BackgroundRunFile(RuntimePatternFile):
     """Active (non-terminal) detached run records under one bus root."""
 
     __slots__ = ()
@@ -23,7 +23,7 @@ class BackgroundRunFile(PatternFile, RuntimeFile):
         return (cls.watch_directory(root),)
 
 
-class BackgroundRunLogFile(PatternFile, RuntimeFile):
+class BackgroundRunLogFile(RuntimePatternFile):
     """Output from a detached run, rewritten while maintenance is open."""
 
     __slots__ = ()
@@ -31,7 +31,7 @@ class BackgroundRunLogFile(PatternFile, RuntimeFile):
     filename: ClassVar[str] = "logs/{run_id}.log"
 
 
-class BackgroundRunExitFile(PatternFile, RuntimeFile):
+class BackgroundRunExitFile(RuntimePatternFile):
     """Exit status from a detached run, written while maintenance is open."""
 
     __slots__ = ()
@@ -39,7 +39,7 @@ class BackgroundRunExitFile(PatternFile, RuntimeFile):
     filename: ClassVar[str] = "logs/{run_id}.exit"
 
 
-class AskedQuestionFile(PatternFile, RuntimeFile):
+class AskedQuestionFile(RuntimePatternFile):
     """Open and settled question records under one bus root."""
 
     __slots__ = ()

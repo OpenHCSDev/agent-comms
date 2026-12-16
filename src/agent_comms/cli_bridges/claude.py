@@ -16,9 +16,10 @@ from agent_comms.cli_bridges.history import ClaudeHistory
 from agent_comms.cli_bridges.hook_session import SessionHook
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.cli_bridges.shared import (
-    Enrol,
+    CliBridge,
     LineMonitorBridge,
     MonitorRoute,
+    Operation,
     Options,
     Watch,
     run_bridge,
@@ -76,15 +77,18 @@ class ClaudeBridge(FollowsClaudeTranscript, ClaudeHistory, LineMonitorBridge, Cl
             tasks.create_task(self.subagents.follow())
 
 
-class Connect(ConnectCommand, Enrol[ClaudeBridge]):
+class Connect(ConnectCommand, Operation[ClaudeBridge]):
     help = "Bind this running Claude session to a bus thread and start its bridge now"
-    reported = 'Session bridge running and ready. Run watch under Monitor to receive.'
 
-    def begin(self, bridge: LineMonitorBridge) -> None:
-        """Serve.launch raises unless the started bridge answers its readiness exchange."""
+    async def prepare(self, bridge: CliBridge) -> None:
+        """Enrolment leaves registration and the durable binding to SessionStart."""
+
+    async def execute(self, bridge: LineMonitorBridge) -> None:
+        WatchClaim(bridge.address.thread).enrol(bridge.watch_record(bridge.address))
         SessionHook.current(
             bridge.address.thread, str(RunningClaude(bridge.address.thread).source)
         ).start()
+        print('Session bridge running and ready. Run watch under Monitor to receive.', flush=True)
 
 
 def main() -> None:

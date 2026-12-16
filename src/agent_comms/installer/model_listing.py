@@ -110,6 +110,10 @@ class ModelOption(TaggedUnion, affix="Option"):
             cls(choices=choices, default=default) for choice in choices if choice.value == default
         )
 
+    def reported_with_native(self) -> tuple[ModelOption, ...]:
+        """Options this CLI contributes on top of Pi's native model listing."""
+        return ()
+
     def plans_in(self, record: type) -> tuple[FieldPlan, ...]:
         """The field of ``record`` that plays this option's role; none when it has none."""
         return tuple(
@@ -149,6 +153,9 @@ class ServiceTierOption(OptionValues, ModelOption, ServiceTierSetting):
     @classmethod
     def applicable(cls) -> frozenset[str]:
         return frozenset(tier.value for tier in ServiceTier)
+
+    def reported_with_native(self) -> tuple[ModelOption, ...]:
+        return (self,)
 
 
 # ---- The catalogue's records ----
