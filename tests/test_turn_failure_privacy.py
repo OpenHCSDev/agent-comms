@@ -7,7 +7,7 @@ from agent_comms.execution.turn_failure import (
     ModelRequestFailed,
     ProviderRetryExhausted,
 )
-from agent_comms.execution.turn_output import TurnOutput
+from agent_comms.execution.backend import TurnOutput
 
 
 @pytest.mark.parametrize('kind', [InputIdUnavailable, ModelRequestFailed, ProviderRetryExhausted])

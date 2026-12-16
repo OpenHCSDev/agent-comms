@@ -8,7 +8,7 @@ from agent_comms.execution.diagnostics import record_terminal_failure
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.pi_events import PiEvent
 from agent_comms.execution.turn_failure import ModelRequestFailed, NativePiTerminalFailure
-from agent_comms.execution.turn_output import TurnOutput
+from agent_comms.execution.backend import TurnOutput
 from agent_comms.nominal.field_codec import TurnId
 
 FIXTURE = Path(__file__).with_name('fixtures') / 'native_provider_transport_1011.json'

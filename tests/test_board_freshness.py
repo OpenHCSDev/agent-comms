@@ -2,17 +2,14 @@
 
 import asyncio
 import os
-import threading
 from contextlib import nullcontext
 from dataclasses import replace
-from multiprocessing import Pipe
 from pathlib import Path
 
 import pytest
 
 from agent_comms.cli_bridges.codex_connection import CodexConnection
 from agent_comms.coordination.service_passes import ServicePassStore
-from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.turn_digests import OrderEditCountReadings
 from agent_comms.messaging.messages import InfoKind, Message
@@ -22,11 +19,9 @@ from agent_comms.planning.orders import (
     TodoStore,
 )
 from agent_comms.presentation import WireRevision
-from agent_comms.team.team_hud import TeamHud
 from agent_comms.task_attachments.owner_notices import VibeCheckNotice
 from agent_comms.task_attachments.team_pings import (
     AlarmDisplay,
-    AlarmSection,
     FoldedRule,
     RuleRow,
     TeamUpdateStore,
@@ -38,24 +33,15 @@ from agent_comms.team.team_heartbeat import (
     TeamHeartbeat,
     TeamObservation,
 )
-from agent_comms.team.team_board_selection import AllTeamBoards, NamedTeamBoards
 from agent_comms.team.team_hud import (
     CodexUsage,
     TeamBoardPublicationStore,
-    TeamHud,
-    TeamPlan,
     UnreadableUsage,
 )
-from agent_comms.team.vibe_check import VibeCheckUnanswered
+from agent_comms.team.team_hud import VibeCheckUnanswered
 from agent_comms.ui_model.observation import (
-    ObserveTeamHud,
-    ObserveThreads,
-    StopTeamHud,
     TeamHudUnreadable,
-    ThreadsObserved,
 )
-from agent_comms.ui_model.surface_observation import TeamHudObserved
-from agent_comms.ui_model.observation_service import ObservationService
 from test_holder_standing_rules import held_bus  # noqa: F401
 
 

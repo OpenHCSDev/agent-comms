@@ -5,9 +5,9 @@ from dataclasses import replace
 
 import pytest
 
-from agent_comms.context_segments.awareness import AwarenessSegment
-from agent_comms.context_segments.partner_activity import PartnerActivitySegment
-from agent_comms.context_segments.relationships import RelationshipsSegment
+from agent_comms.comms import AwarenessSegment
+from agent_comms.comms import PartnerActivitySegment
+from agent_comms.comms import RelationshipsSegment
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.turn_context import (
     CoordinationSegment,
@@ -35,7 +35,6 @@ from agent_comms.registry.peer_relevance import (
     StrangerRelevance,
     Visible,
 )
-from agent_comms.registry.relationships import RelationshipEdit
 from agent_comms.registry.thread_text import ForkedParent
 from agent_comms.registry.threads import NativeThread
 from bus_record_fixture import context_comms

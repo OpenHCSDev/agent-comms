@@ -46,7 +46,7 @@ from agent_comms.execution.goal_turn_permit import NoLaunchPermit
 from agent_comms.execution.owned_turn import OwnedTurn, TurnGoalAccount
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_inputs import InputForwarding
-from agent_comms.execution.turn_output import TurnOutput
+from agent_comms.execution.backend import TurnOutput
 from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.messaging.channels import Channel
 from agent_comms.execution.pi_events import NativeOperationError

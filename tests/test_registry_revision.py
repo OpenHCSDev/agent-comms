@@ -17,7 +17,7 @@ from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.registry_tables import EditTables, RegistryRowStore, RegistryThreads
 from agent_comms.registry.thread_creation import CreationIdentityCollisionError
 from agent_comms.registry.thread_identity import UserThreadRole
-from agent_comms.registry.thread_rows import (
+from agent_comms.registry.registry_document import (
     InvalidRegistryDocument,
     StoredThreadRow,
     ThreadRows,

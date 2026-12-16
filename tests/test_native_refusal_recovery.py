@@ -8,7 +8,7 @@ from agent_comms.execution.turn_failure import (
     NativePiTerminalFailure,
     ProviderRetryExhausted,
 )
-from agent_comms.execution.turn_output import TurnOutput
+from agent_comms.execution.backend import TurnOutput
 
 
 @pytest.mark.asyncio

@@ -12,7 +12,7 @@ from agent_comms.registry.registry_document import (
 from agent_comms.registry.registry_store import UncachedRegistry
 from agent_comms.registry.registry_tables import RegistryCapture, RegistryNamedRow
 from agent_comms.registry.thread_identity import GenerationCounter
-from agent_comms.registry.thread_rows import (
+from agent_comms.registry.registry_document import (
     InvalidRegistryDocument,
     ThreadRows,
 )

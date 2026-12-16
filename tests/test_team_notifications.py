@@ -70,7 +70,6 @@ from agent_comms.task_attachments.team_pings import (
     TeamDelivery,
     TeamUpdate,
     TeamUpdateNotice,
-    TeamUpdateStore,
     UnpublishedFacts,
     WatchingAlarms,
 )
@@ -86,7 +85,7 @@ from agent_comms.team.standing_rules import (
 from agent_comms.team.team_heartbeat import TeamHeartbeat, TeamObservation
 from agent_comms.team.team_hud import CodexUsage, TeamBoardPublicationStore, TeamHud, TeamPlan, UnreadableUsage
 from agent_comms.team.team_hud_records import Teammate, TeamPhase
-from agent_comms.team.vibe_check import OverloadDegradation
+from agent_comms.team.team_hud import OverloadDegradation
 from agent_comms.transcript.transcript_events import IncomingTranscript
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tools.team_reads import TeammateRead

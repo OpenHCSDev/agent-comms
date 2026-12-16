@@ -33,7 +33,7 @@ from agent_comms.registry.thread_identity import (
     GenerationCounter,
     OwnerIdentity,
 )
-from agent_comms.registry.thread_rows import ThreadRows
+from agent_comms.registry.registry_document import ThreadRows
 from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.owner_requests import RetainedOwnerLaunch

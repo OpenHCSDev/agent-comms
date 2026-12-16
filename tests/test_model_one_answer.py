@@ -16,7 +16,7 @@ from agent_comms.installer.harness_install import InstalledHarness
 from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.thread_configuration import ThreadConfiguration
+from agent_comms.comms import ThreadConfiguration
 from agent_comms.registry.thread_model import (
     CliInboxSelection,
     DeclaredModel,

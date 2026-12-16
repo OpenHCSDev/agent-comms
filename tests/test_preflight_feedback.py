@@ -16,7 +16,7 @@ from agent_comms.execution.turn_failure import (
     NativePreflightTimeout,
     PromptSendFailed,
 )
-from agent_comms.execution.turn_output import TurnOutput
+from agent_comms.execution.backend import TurnOutput
 from agent_comms.nominal.field_codec import InputId, TurnId
 from stored_inputs import stored_inputs
 

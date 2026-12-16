@@ -49,9 +49,8 @@ from agent_comms.execution.turn_failure import (
     ModelRequestFailed,
     NativePiTerminalFailure,
 )
-from agent_comms.execution.turn_output import TurnOutput
+from agent_comms.execution.backend import TurnOutput
 from agent_comms.execution.turn_watchdog import DEFAULT_MODEL_WAIT, ProgressWatchdog
-from agent_comms.execution.pi_events import ContextCommitted, InputCommitted
 from agent_comms.nominal.field_codec import FieldCodec, InputId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation

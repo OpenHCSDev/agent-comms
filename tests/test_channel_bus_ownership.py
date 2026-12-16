@@ -4,7 +4,7 @@ import json
 from contextlib import AsyncExitStack
 from dataclasses import replace
 
-from agent_comms.context_segments.awareness import AwarenessSegment
+from agent_comms.comms import AwarenessSegment
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.owned_turn import OwnedTurn

@@ -130,7 +130,7 @@ from agent_comms.team.standing import (
 from agent_comms.team.standing_rules import DirectiveUnacted, OwedAnswer, StandingRule
 from agent_comms.team.team_heartbeat import TeamHeartbeat
 from agent_comms.team.team_hud import TeamBoardPublicationStore
-from agent_comms.team.vibe_check import ChokeholdUnanswered, VibeCheck, VibeCheckUnanswered
+from agent_comms.team.team_hud import ChokeholdUnanswered, VibeCheck, VibeCheckUnanswered
 from agent_comms.transport.connector import ConnectorSendTool
 from agent_comms.transport.connector_caller import DirectorCaller
 from agent_comms.transport.tool_caller import ForkCaller, NoThreadCaller, PeerCaller, ThreadCaller

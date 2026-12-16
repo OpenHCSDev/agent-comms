@@ -8,7 +8,7 @@ from dataclasses import replace
 import pytest
 
 from agent_comms.cli_verbs.turn_context import TurnContextCliCommand
-from agent_comms.context_segments.awareness import AwarenessSegment
+from agent_comms.comms import AwarenessSegment
 from agent_comms.context_segments.native_messages import TranscriptSegment
 from agent_comms.execution.context_prior import UNREAD_CONTEXT
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
@@ -58,7 +58,6 @@ from bus_record_fixture import context_comms
 # noqa: F401
 from delivery_owner_fixture import (
     canonical_delivery_owner,
-    qualified_owner_launch,
     start_headless_owner,
 )
 
@@ -368,7 +367,7 @@ def test_cold_client_acquires_current_and_recorded_contributor_declarations():
 import hashlib, json, sys
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.execution.turn_context import ContextSegment, SegmentManifest, TurnContext
-assert "agent_comms.context_segments.awareness" not in sys.modules
+assert "agent_comms.comms" not in sys.modules
 preview = FieldCodec.decode(TurnContext, json.load(sys.stdin))
 contributor = preview.segments[0]
 assert contributor.public_text() == "Original awareness instruction"
