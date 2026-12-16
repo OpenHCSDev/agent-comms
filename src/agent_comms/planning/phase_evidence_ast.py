@@ -157,7 +157,7 @@ class ScopeBindings(ast.NodeVisitor):
     def visit_Lambda(self, node: ast.Lambda) -> None:
         """A lambda's locals do not bind names in its enclosing scope."""
 
-    def _visit_capture(self, node: ast.AST) -> None:
+    def _visit_capture(self, node: ast.ExceptHandler | ast.MatchAs | ast.MatchMapping) -> None:
         self.names.update(capture_names(node))
         self.generic_visit(node)
 

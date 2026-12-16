@@ -1709,7 +1709,7 @@ class _RepresentedDecoder[T](_BaseRepresentedDecoder[T]):
 
     __slots__ = ()
 
-    def compared(self, value: object) -> object:
+    def compared(self, value: T) -> object:
         return self.structural.represented_comparison(self, value)
 
     def compile_comparison(self, compiled: set[object]) -> None:

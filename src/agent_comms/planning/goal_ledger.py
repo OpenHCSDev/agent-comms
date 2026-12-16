@@ -209,6 +209,10 @@ class Generation(GoalLedgerRow, GoalGenerationRead, GenerationFailureSource["Fai
             raise StorageUncertainError("Invalid persisted goal generation.") from error
 
     @classmethod
+    def ready(cls, goal_id: GoalId, number: int, *, ready_digest: str = "") -> Self:
+        return cls(goal_id, number, ReadyGeneration(), NoAttemptId(), ready_digest=ready_digest)
+
+    @classmethod
     def require_in(cls, db: sqlite3.Connection, goal_id: GoalId) -> Self:
         try:
             return cls.require(db, goal_id=goal_id)

@@ -31,7 +31,6 @@ from agent_comms.execution.pi_events import AutoRetryEnd, DurablePiEvent, RetryE
 from agent_comms.execution.pi_payloads import PiResponseData
 from agent_comms.execution.pi_vocabulary import ThinkingLevelField
 from agent_comms.execution.pi_wire import PiOmitted
-from agent_comms.execution.agent_backend import ServedRuntimeLocation
 from agent_comms.execution.native_transcript import NativeTranscriptLocation
 from agent_comms.execution.transcript_sources import TranscriptSource
 from agent_comms.nominal import field_codec
@@ -40,7 +39,7 @@ from agent_comms.transcript.external_transcript_rows import ExternalCut
 
 
 class DurableDatabase(
-    NativeTranscriptLocation, ServedRuntimeLocation, DurableDatabaseDeclaration, SessionFiles
+    NativeTranscriptLocation, DurableDatabaseDeclaration, SessionFiles
 ):
     def history_source(self, root, incarnation):
         return DurableTranscript(self)

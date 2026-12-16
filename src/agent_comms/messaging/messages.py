@@ -315,7 +315,7 @@ class ClaimHolders(ProjectionSource):
         default_factory=lambda: frozenset(BusProjectionTables.schema_rows()))
 
     @ClassFact
-    def writes(cls) -> tuple[type[ProducedRow], ...]:
+    def writes(cls: type[ClaimHolders]) -> tuple[type[ProducedRow], ...]:
         return BusProjectionTables.projection_rows()
 
     def write(self, db: sqlite3.Connection, row: TypedTable) -> None:

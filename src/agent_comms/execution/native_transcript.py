@@ -20,6 +20,7 @@ from sqlite3 import Connection
 from agent_comms.coordination.errors import TranscriptChanged
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.agent_backend import ServedRuntimeLocation
 from agent_comms.execution.native_entries import (
     _EndSourceImport,
     MessageEntry,
@@ -336,7 +337,7 @@ class NativeTranscript(ReadsPublicationRevision, TranscriptSource):
             yield NativeRecord.read(start, end, raw)
 
 
-class NativeTranscriptLocation:
+class NativeTranscriptLocation(ServedRuntimeLocation, declared_name=None):
     """Runtime location backed by a native Pi JSONL transcript file."""
 
     __slots__ = ()

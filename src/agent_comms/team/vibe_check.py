@@ -38,7 +38,6 @@ from agent_comms.team.standing_rules import (
     Degradation,
     HeartbeatFrame,
     OwedAnswer,
-    ReviewTimerUp,
     Sign,
     UndatedFamilyScan,
     UndatedIndependentStandingRule,
@@ -96,7 +95,7 @@ class OverloadDegradation(Degradation, BlocksRelease, ToolResult):
     def from_frame(cls, comms: BusContext, frame: HeartbeatFrame) -> Self:
         return cls.from_orders(
             frame.todos,
-            len(tuple(ReviewTimerUp.conditions(comms, frame))),
+            len(frame.review_timers),
             sum(frame.edit_counts(comms).values()),
         )
 

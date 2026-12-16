@@ -220,7 +220,9 @@ class AgentActivity(
 
     def _update_owner_diagnostic(
         self, thread: str, owner: OwnerIdentity,
-        transition: Callable[[DrainDiagnostic], DrainDiagnostic | None],
+        transition: Callable[
+            [DrainDiagnostic | NoDrainDiagnostic], DrainDiagnostic | NoDrainDiagnostic | None
+        ],
     ) -> bool:
         snapshot = self.registry.snapshot()
         if snapshot.owner_identity(thread) != owner:

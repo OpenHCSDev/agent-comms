@@ -88,6 +88,7 @@ from agent_comms.transport.tool_request import (
     ChannelsNativeTool,
     GoalsArea,
     HostArea,
+    HostNativeTool,
     HostReadTool,
     HumanToolRequest,
     LiveOwnerTool,
@@ -103,6 +104,7 @@ from agent_comms.transport.tool_request import (
     ThreadContextAction,
     ThreadReadTool,
     ThreadsArea,
+    ThreadsNativeTool,
     ThreadsThreadTool,
     ThreadToolRequest,
     WorkReadTool,
@@ -598,7 +600,7 @@ class ServedCommsTagsTool(ChannelsNativeTool, CommsTagsTool):
         return TagList(tuple(sorted(tags)))
 
 
-class ServedCommsThreadTagsTool(ThreadsArea, NativeToolRequest, CommsThreadTagsTool):
+class ServedCommsThreadTagsTool(ThreadsNativeTool, CommsThreadTagsTool):
     """Serving CommsThreadTagsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ThreadTags:
@@ -751,7 +753,7 @@ class ServedCommsCollaborationsTool(ThreadsArea, ThreadReadTool, CommsCollaborat
         return CollaborationList(contacts.explicit, visible, contacts.diagnostics)
 
 
-class ServedCommsShadowTool(ThreadsArea, NativeToolRequest, CommsShadowTool):
+class ServedCommsShadowTool(ThreadsNativeTool, CommsShadowTool):
     """Serving CommsShadowTool for both agent threads and human UI callers."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> ShadowToggled:
@@ -930,7 +932,7 @@ class ServedCommsRestartQueueTool(HostReadTool, CommsRestartQueueTool):
         return RestartAttempts(tuple(RestartQueue(comms.root).history(_recorded_incarnation(comms, self.name))))
 
 
-class ServedCommsCancelRestartTool(HostArea, NativeToolRequest, CommsCancelRestartTool):
+class ServedCommsCancelRestartTool(HostNativeTool, CommsCancelRestartTool):
     """Serving CommsCancelRestartTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> RestartsCancelled:
@@ -957,7 +959,7 @@ class ServedCommsForkTool(
         ).apply(comms)
 
 
-class ServedCommsInstallTool(HostArea, NativeToolRequest, CommsInstallTool):
+class ServedCommsInstallTool(HostNativeTool, CommsInstallTool):
     """Serving CommsInstallTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> InstallLaunches:
