@@ -216,12 +216,8 @@ def _unresolved_kinds() -> str:
     ) + ")"
 
 
-class InputDispositionsRows(StoreRows):
-    """The tables of InputDispositions; each row declares itself one."""
-
-
 @dataclass(frozen=True)
-class InputDispositionRow(InputDispositionsRows, TypedTable):
+class InputDispositionRow(StoreRows, TypedTable):
     """One stored input; its lookup columns are generated from the stored row."""
 
     key: Annotated[InputKey, InputKeyText, Column(primary_key=True, storage=TextStorage)]
@@ -262,7 +258,7 @@ class InputDispositions(DurableStore, CompleteInputReader, InputLookup[InputAtte
 
     root: Path
     filename: ClassVar[str] = "input_dispositions.sqlite3"
-    tables = InputDispositionsRows
+    tables = InputDispositionRow
 
     @staticmethod
     def _document(connection: sqlite3.Connection, where: str, parameters: tuple) -> InputDocument:

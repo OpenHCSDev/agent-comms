@@ -237,8 +237,14 @@ class LiveTeamLoad(LiveBusReading, TeamLoad):
 
 
 @dataclass(frozen=True)
-class TeamHudRecord(TeamLoad):
-    """Captured board data; rendering belongs to the public TeamHud view."""
+class TeamHud(TeamLoad):
+    """One disposable view of native records, shared by comms_hud and the team board.
+
+    TodoStore owns orders, review timers and strikes; OrderEditCountRead owns edit counts;
+    PullRequests owns ready/draft facts; PlanPhase owns phase state; OverloadDegradation
+    owns the load formula and decision; ForkThread owns which threads are forks. Nothing here
+    makes independent board decisions; its lines come from the retained observation.
+    """
 
     teammate: ThreadIncarnation
     units: tuple[Teammate, ...]
@@ -250,17 +256,6 @@ class TeamHudRecord(TeamLoad):
     stopped: frozenset[str] = field(default=frozenset(), kw_only=True)
     phases: Annotated[tuple[TeamPhase, ...], WireTransient()] = field(default=(), kw_only=True)
     """The team plan's phases, read from the atomic board publication with the frame, never stored in it."""
-
-
-@dataclass(frozen=True)
-class TeamHud(TeamHudRecord):
-    """One disposable view of native records, shared by comms_hud and the team board.
-
-    TodoStore owns orders, review timers and strikes; OrderEditCountRead owns edit counts;
-    PullRequests owns ready/draft facts; PlanPhase owns phase state; OverloadDegradation
-    owns the load formula and decision; ForkThread owns which threads are forks. Nothing here
-    makes independent board decisions; its lines come from the retained observation.
-    """
 
     def with_plan(self, plan: TeamPlan) -> Self:
         if self.phases == plan.phases:
@@ -640,7 +635,7 @@ class _BoardPublicationView:
     ) -> dict[ThreadIncarnation, tuple[TeamUpdate, ...]]:
         if not records:
             return {}
-        packets = FieldCodec.record_key(TeamHudRecord, "packets")
+        packets = FieldCodec.record_key(TeamHud, "packets")
         decoded = FieldCodec.decode_shared(
             tuple[tuple[TeamUpdate, ...], ...],
             [raw[packets] for raw in records.values()],
@@ -854,7 +849,7 @@ class TeamBoardPublicationStore(
 
     @staticmethod
     def frame_records(frames: SharedJson) -> dict[ThreadIncarnation, JsonValue]:
-        recipient = FieldCodec.field_plan(TeamHudRecord, "teammate")
+        recipient = FieldCodec.field_plan(TeamHud, "teammate")
         records = tuple(
             (recipient.read(raw), raw)
             for raw in frames.expanded()
@@ -914,7 +909,7 @@ class TeamBoardPublicationStore(
         }
         return SharedJson.of(
             tuple(recipients.values()),
-            tuple[TeamHudRecord, ...],
+            tuple[TeamHud, ...],
         )
 
     @staticmethod

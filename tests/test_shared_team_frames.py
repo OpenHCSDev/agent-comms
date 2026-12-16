@@ -39,7 +39,7 @@ from agent_comms.team.team_hud import (
     TeamBoardPublication,
     TeamBoardPublicationStore,
     TeamHud,
-    TeamHudRecord,
+    TeamHud,
     TeamPlan,
     UnreadableUsage,
 )
@@ -66,7 +66,7 @@ def huds():
 
 def values(items):
     # Full typed wire data, never TeamHud/Ping logical equality.
-    return FieldCodec.encode(items, tuple[TeamHudRecord, ...])
+    return FieldCodec.encode(items, tuple[TeamHud, ...])
 
 
 def test_retained_packet_copies_use_frozen_occurrences_without_losing_evidence(tmp_path, monkeypatch):
@@ -114,7 +114,7 @@ def test_one_snapshot_preserves_every_recipient_and_encodes_each_ping_once(tmp_p
     public = Ping.encode(original[0].open_pings[0])
     public["text"] = "caller edit"
     assert Ping.encode(original[0].open_pings[0])["text"] != "caller edit"
-    captured = FieldCodec.encode_shared(original, tuple[TeamHudRecord, ...])
+    captured = FieldCodec.encode_shared(original, tuple[TeamHud, ...])
     captured[0]["open_pings"][0]["subjects"].clear()
     captured[0]["open_pings"][0]["text"] = "another caller edit"
     assert Ping.encode(original[0].open_pings[0])["text"] != "another caller edit"
@@ -330,7 +330,7 @@ def test_flat_frames_carry_once_without_advancing_an_existing_recipient(tmp_path
     for item in original:
         path = FlatTeamFrameFile.path_in(tmp_path, lookup=str(item.teammate.require_recorded().lookup))
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(FieldCodec.encode(item, TeamHudRecord)))
+        path.write_text(json.dumps(FieldCodec.encode(item, TeamHud)))
     step = SharedTeamFrames(LiveFilesRequest(tmp_path), tmp_path / "spill")
     assert TeamBoardPublicationStore.path_in(tmp_path) in step.input_files()
     assert step.carry(apply=False).changed == 3
@@ -355,7 +355,7 @@ def test_last_recipient_cut_and_duplicate_stored_roots(tmp_path):
     latest = replace(original[0], packets=(), open_pings=())
     TeamBoardPublicationStore.replace_all(tmp_path, TeamPlan(), (*original, latest))
     assert values(TeamBoardPublicationStore.read_all(tmp_path)) == values((latest, *original[1:]))
-    invalid = SharedJson.of((original[0], latest), tuple[TeamHudRecord, ...])
+    invalid = SharedJson.of((original[0], latest), tuple[TeamHud, ...])
     TeamBoardPublicationStore.path_in(tmp_path).write_text(FieldCodec.compact(FieldCodec.encode(TeamBoardPublication(TeamPlan(), invalid), TeamBoardPublication)))
     with pytest.raises(MalformedRecord, match="repeats a recipient"):
         TeamBoardPublicationStore.read_all(tmp_path)
@@ -403,7 +403,7 @@ def test_one_recipient_decodes_only_its_board_and_checks_every_identity(tmp_path
     ).huds[0]
     assert values((selected,)) == values((original[1],))
     invalid = SharedJson.of(
-        (original[0], original[0]), tuple[TeamHudRecord, ...]
+        (original[0], original[0]), tuple[TeamHud, ...]
     )
     TeamBoardPublicationStore.path_in(tmp_path).write_text(FieldCodec.compact(
         FieldCodec.encode(

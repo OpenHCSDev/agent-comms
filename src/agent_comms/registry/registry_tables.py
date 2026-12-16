@@ -72,11 +72,7 @@ class StoredWire(WireValue):
         return cls(data)
 
 
-class RegistryRows(StoreRows):
-    """The registry store discovers its rows through this membership declaration."""
-
-
-class RegistryRow(RegistryRows, TypedTable, declared_name=None):
+class RegistryRow(StoreRows, TypedTable, declared_name=None):
     """A row of the registry."""
 
 
@@ -149,7 +145,7 @@ class RegistryNamedRow(AcquiredMembers, RevisionStamped, declared_name=None):
 
     @classmethod
     def families(cls) -> tuple[type[RegistryNamedRow], ...]:
-        return tuple(member for member in TypedTable.members_with(RegistryRows)
+        return tuple(member for member in TypedTable.members_with(RegistryRow)
                      if issubclass(member, RegistryNamedRow))
 
     @classmethod
@@ -480,12 +476,8 @@ class PresenceSchema(RegistryFamily):
     tables = PresenceTables
 
 
-class TurnTables(StoreRows):
-    """The turn family's rows: the record of each leased turn generation."""
-
-
 @dataclass(frozen=True)
-class TurnRow(TurnTables, TypedTable):
+class TurnRow(StoreRows, TypedTable):
     """One leased turn generation. The lease that names it writes it with the registry rows that
     name it; a phase change rewrites it alone; the lease that supersedes it deletes it."""
 
@@ -506,15 +498,11 @@ class TurnRow(TurnTables, TypedTable):
 class TurnSchema(RegistryFamily):
     """The record of each leased turn generation."""
 
-    tables = TurnTables
-
-
-class NamespaceTables(StoreRows):
-    """The namespace family's row: which native protocol root this registry is."""
+    tables = TurnRow
 
 
 @dataclass(frozen=True)
-class RegistryNamespace(NamespaceTables, TypedTable):
+class RegistryNamespace(StoreRows, TypedTable):
     """The native namespace a private root's inputs and cursors are scoped by. A public root
     has none. Written once, when the root becomes private, and never changed."""
 
@@ -525,7 +513,7 @@ class RegistryNamespace(NamespaceTables, TypedTable):
 class NamespaceSchema(RegistryFamily):
     """The registry's native namespace."""
 
-    tables = NamespaceTables
+    tables = RegistryNamespace
 
 
 @dataclass(frozen=True)
@@ -592,7 +580,7 @@ class RegistryRowStore(SharedFileTables, DurableStore, RegistryFile, TurnRows):
     (RegistryFile.copy_group), so no family's schema change refuses a reader of another."""
 
     root: Path
-    tables = RegistryRows
+    tables = RegistryRow
 
     @classmethod
     def create_schema(cls, db) -> None:

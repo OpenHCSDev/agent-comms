@@ -47,7 +47,7 @@ from agent_comms.execution.selected.result import CoordinatedTurn, publish_nativ
 from agent_comms.execution.selected.session import SelectedSession
 from agent_comms.execution.selected.triage import TriageContinuation
 from agent_comms.execution.selected.turn import SelectedAttempt, SelectedConsideration
-from agent_comms.execution.turn_failure import RetryableProviderFailure
+from agent_comms.execution.turn_failure import RetryableModelRequestFailure
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.nominal.field_codec import InputId, RootId
 from agent_comms.team.pi_rule_gate import PiRuleGate
@@ -79,7 +79,7 @@ class SelectedExecution(
     ConsidersSelectedWork,
     TriageContinuation[SelectedParticipant, SelectedSession, CoordinatedTurn],
 ):
-    max_attempts: ClassVar[int] = RetryableProviderFailure.max_retries + 1
+    max_attempts: ClassVar[int] = RetryableModelRequestFailure.max_retries + 1
 
     owner_name: str
     opt_in: bool = True

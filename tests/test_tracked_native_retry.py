@@ -22,7 +22,7 @@ from agent_comms.execution.turn_failure import (
     ModelRequestFailed,
     NativePiTerminalFailure,
     NoTurnFailure,
-    RetryableProviderFailure,
+    RetryableModelRequestFailure,
 )
 from agent_comms.execution.turn_goal_permission import InactiveGoalPermission, TurnGoalPermission
 from agent_comms.execution.turn_inbox import SteerInputPolicy
@@ -84,7 +84,7 @@ async def test_exhausted_native_request_records_required_final_error(previous):
     assert turn.output.declared_failure == ModelRequestFailed("final refusal")
     with pytest.raises(NativePiTerminalFailure) as caught:
         turn.output.raise_if_failed(None, SelectedModel("configured", "model"))
-    assert not isinstance(caught.value.failure, RetryableProviderFailure)
+    assert not isinstance(caught.value.failure, RetryableModelRequestFailure)
     message = PiMessage.from_wire({
         "role": "assistant", "content": [], "stopReason": "error",
         "errorMessage": "final refusal",

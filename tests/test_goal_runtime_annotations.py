@@ -48,7 +48,7 @@ from agent_comms.execution.context_provenance import Provenance
 from agent_comms.execution.turn_context import CoordinationSegment, PeerState, TurnContext
 from agent_comms.execution.turn_failure import (
     NativePiTerminalFailure,
-    RetryableProviderFailure,
+    RetryableModelRequestFailure,
     TurnFailure,
 )
 from agent_comms.execution.turn_lease import TurnDeclaration
@@ -244,7 +244,7 @@ def test_generation_failure_read_names_its_stored_row() -> None:
      *ConfigOption.members_with(ConfigOption),
      GenerationState, *GenerationState.members_with(GenerationState),
      GoalAttemptPhase, *GoalAttemptPhase.members_with(GoalAttemptPhase),
-     TurnFailure, *TurnFailure.members_with(TurnFailure), RetryableProviderFailure),
+     TurnFailure, *TurnFailure.members_with(TurnFailure), RetryableModelRequestFailure),
 )
 def test_declared_method_annotations_resolve(state: type) -> None:
     for name, member in vars(state).items():

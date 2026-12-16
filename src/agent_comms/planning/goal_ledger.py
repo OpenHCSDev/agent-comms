@@ -81,11 +81,7 @@ from agent_comms.storage.typed_table import (
 from agent_comms.nominal.text_digest import TextDigest
 
 
-class GoalLedgerTable(DurableTables):
-    """The rows of the goal-attempt database."""
-
-
-class GoalLedgerRow(GoalLedgerTable, TypedTable, declared_name=None):
+class GoalLedgerRow(DurableTables, TypedTable, declared_name=None):
     """A durable table row in the goal-attempt ledger."""
 
 

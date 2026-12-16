@@ -28,7 +28,7 @@ from agent_comms.registry.registry_document import NoTeamProject, RegisteredTeam
 from agent_comms.registry.registry_tables import RegistryRowStore
 from agent_comms.registry.threads import NativeThread, ParkedThreadWorkState
 from agent_comms.storage.locked_store import (
-    BusFile,
+    BusStoreFile,
     LiveFilesRequest,
     RegistryFile,
     RootFile,
@@ -56,17 +56,17 @@ def bus(directory: Path) -> tuple[Path, RecordedBusIdentity]:
 def test_fresh_install_is_excluded_by_every_declared_bus_input(private_directory):
     root = private_directory / "bus"
     root.mkdir(mode=0o700)
-    assert BusFile.fresh(root)
-    for owner, directory in BusFile.declarations_in(root):
+    assert BusStoreFile.fresh(root)
+    for owner, directory in BusStoreFile.declarations_in(root):
         path = owner.path_in(directory)
         path.touch()
-        assert not BusFile.fresh(root), owner
+        assert not BusStoreFile.fresh(root), owner
         path.unlink()
         path.symlink_to(root / "absent-input")
-        assert not BusFile.fresh(root), owner
+        assert not BusStoreFile.fresh(root), owner
         path.unlink()
     Bus.install(Bus.path_in(root))
-    assert not BusFile.fresh(root)
+    assert not BusStoreFile.fresh(root)
 
 
 def test_install_routes_a_new_bus_and_replaces_only_a_route_that_selects_none(private_directory):

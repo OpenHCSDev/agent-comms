@@ -33,7 +33,7 @@ from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.turn_failure import (
     ModelRequestFailed,
     ProviderTransportFailed,
-    RetryableProviderFailure,
+    RetryableModelRequestFailure,
 )
 
 FIXTURE = Path(__file__).with_name("fixtures") / "native_provider_transport_1011.json"
@@ -117,7 +117,7 @@ def test_native_1006_decodes_code_without_parsing_error_prose():
         event.message.error_message.value_or(""), event.message.diagnostics
     )
     assert isinstance(failure, ProviderTransportFailed)
-    assert isinstance(failure, RetryableProviderFailure)
+    assert isinstance(failure, RetryableModelRequestFailure)
 
 
 def test_native_close_without_code_uses_the_declared_codeless_state():

@@ -197,8 +197,8 @@ class ModelRequestFailed(TurnFailure):
         output.failure = NoTurnFailure()
 
 
-class RetryableProviderFailure:
-    """Capability shared by declared transient provider failures."""
+class RetryableModelRequestFailure(ModelRequestFailed, declared_name=None):
+    """Retryable transient provider failure on a model request."""
 
     retry_delays: ClassVar[tuple[float, ...]] = (15, 45, 120)
     max_retries: ClassVar[int] = len(retry_delays)
@@ -214,10 +214,6 @@ class RetryableProviderFailure:
         if not 1 <= attempt_ordinal <= self.max_retries:
             raise ValueError("Provider retry attempt is outside its retry budget")
         return self.retry_delays[attempt_ordinal - 1]
-
-
-class RetryableModelRequestFailure(RetryableProviderFailure, ModelRequestFailed, declared_name=None):
-    """Retryable provider failure on a model request."""
 
 
 class ProviderRetryExhausted(RetryableModelRequestFailure):

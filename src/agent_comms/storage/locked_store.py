@@ -950,18 +950,6 @@ class WatchedDirectoryFile(RuntimePatternFile):
         return (cls.watch_directory(root),)
 
 
-class BusFile(DurableFile):
-    """Declared data and lifecycle files that rule out a fresh bus installation."""
-
-    @classmethod
-    def fresh(cls, root: Path) -> bool:
-        return not any(
-            path.exists() or path.is_symlink()
-            for owner, directory in cls.declarations_in(root)
-            for path in (owner.path_in(directory),)
-        )
-
-
 class InputCaptureFile(RootFile):
     """A store participating in the original input capture's common source cut."""
 
@@ -1467,12 +1455,20 @@ class PublishedSQLiteFile(SQLiteFile):
 
 
 
-class BusStoreFile(BusFile, PublishedSQLiteFile):
+class BusStoreFile(DurableFile, PublishedSQLiteFile):
     """Bus database location usable by route and launcher modules without importing Bus."""
 
     __slots__ = ()
     filename = "bus.sqlite3"
     row_table: ClassVar[str] = "bus"
+
+    @classmethod
+    def fresh(cls, root: Path) -> bool:
+        return not any(
+            path.exists() or path.is_symlink()
+            for owner, directory in cls.declarations_in(root)
+            for path in (owner.path_in(directory),)
+        )
 
 
 class RegistryFile(RollbackRetained, PublishedSQLiteFile, GoalWakeFile):
