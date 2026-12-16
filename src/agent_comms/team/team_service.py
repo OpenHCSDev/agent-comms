@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 
 from agent_comms.errors import NobodyOwedError
 from agent_comms.planning.goal_management import Goals

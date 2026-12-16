@@ -36,7 +36,6 @@ from agent_comms.storage.locked_store import (
     LiveFilesRequest,
     RegistryFile,
     RetainedCopyRequest,
-    RootFile,
     UndeclaredFile,
 )
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier, NoMaintenanceHolder

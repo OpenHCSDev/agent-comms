@@ -9,9 +9,8 @@ from typing import Annotated
 from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms.execution.input_attempt import StoredInput, UnresolvedInput
+from agent_comms.execution.input_attempt import UnresolvedInput
 from agent_comms.planning.goal_store_access import GoalStoreAccess
-from agent_comms.planning.goal_wait_target import GoalWaitTarget
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.errors import UnregisteredThreadError
 from agent_comms.execution.native_input_owner import RegistryOwner
@@ -24,7 +23,6 @@ from agent_comms.planning.goal_waits import (
     GoalWait, GoalWaits, OwnerWaitRead,
 )
 from agent_comms.registry.registration import Registration
-from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_store import RegistryEdit
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.registry.threads import Thread
@@ -65,10 +63,6 @@ _INELIGIBLE_EXCLUSION_REASON = _IneligibleExclusionReason()
 @dataclass(frozen=True)
 class ExcludedInput(UnresolvedInput):
     reason: type[InputExclusion] = field(kw_only=True)
-
-    @classmethod
-    def excluded(cls, row: StoredInput, reason: type[InputExclusion]) -> ExcludedInput:
-        return cls.of(row, reason=reason)
 
 
 @dataclass(frozen=True)

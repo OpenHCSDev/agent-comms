@@ -17,7 +17,7 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field, replace
-from functools import cached_property, partial
+from functools import partial
 from pathlib import Path
 from typing import ClassVar
 
@@ -70,7 +70,6 @@ from agent_comms.messaging.bus_route_counts import BusRouteCounts
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.routing import DeliveryScope
 from agent_comms.messaging.watched import ChangeSignal, FileSource
-from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.package_stamp import STAMP
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.maintenance_barrier import MaintenanceHeldError

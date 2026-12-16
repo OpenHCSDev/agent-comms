@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from agent_comms.messaging.bus_publication import AgentOrigin
-from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget, Tag
+from agent_comms.messaging.channel_targets import CommandTarget, Tag
 from agent_comms.messaging.channels import Channel, SavedView
 from agent_comms.messaging.display_order import ChannelSort, ThreadSort
 from agent_comms.messaging.display_sources import ChannelOrderSource

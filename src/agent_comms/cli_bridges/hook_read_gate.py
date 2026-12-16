@@ -38,7 +38,7 @@ from agent_comms.registry.scoped_rule_deal import (
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.team.meant_voice import BusVoice
 from agent_comms.team.deal_delivery import ReadSpan
-from agent_comms.team.rule_deal import DealtRuleGate, Mute, Owed, RuleDeal, Voice
+from agent_comms.team.rule_deal import DealtRuleGate, Mute, Owed, Voice
 from agent_comms_hooks import Bash, ClaudeToolHook, ClaudeTranscriptHook, HookRecord
 from agent_comms_hooks.shell_commands import ConnectCommand, EmergencyHookStop, ShellCommand
 

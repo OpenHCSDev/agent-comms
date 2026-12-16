@@ -19,7 +19,7 @@ from typing import Annotated, ClassVar, Self
 from agent_comms.coordination.errors import DMPaintedBoundChanged
 from agent_comms.messaging.activity_clocks import ChannelActivity
 from agent_comms.messaging.bus import BusSnapshot, DisplayUnread
-from agent_comms.messaging.bus_read_source import BusReadSource
+from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.channels import Channel, Channels
 from agent_comms.messaging.display_references import CurrentDisplayReferences
@@ -160,7 +160,7 @@ class ReadThrough(ChannelReadMark):
 
 class BusPresentation:
     def __init__(
-        self, bus: BusReadSource, registry: Registration, catalog: ChannelCatalog,
+        self, bus: BusReader, registry: Registration, catalog: ChannelCatalog,
         agents: AgentActivity, goals: GoalSnapshotReader,
     ):
         self.bus = bus

@@ -17,7 +17,6 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.coordination.errors import (
     IdentityConflict,
-    PublicationActivationBlocked,
     StaleFence,
 )
 from agent_comms.coordination.tables.executions import ExecutionRecord
@@ -82,7 +81,6 @@ from agent_comms.storage.typed_table import (
     TableSchema,
     TableSource,
     TextStorage,
-    TypedRow,
     WithoutRowid,
     WriteOnceColumns,
     sql_literal,

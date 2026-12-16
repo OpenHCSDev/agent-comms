@@ -499,7 +499,7 @@ class ThreadManagement(ThreadArchiver):
             current.require_original_project(original)
             return current if current.project_path == target else current.moved_to_project(project)
 
-        updated = self.registry.update_thread(original.name, move)
+        updated = self.registry.update_member(original.name, Thread, move)
         previous, current = str(original.project_path), str(updated.project_path)
         return ProjectChangeResult(
             previous=previous, current=current, changed=current != previous, thread=updated.name)
@@ -642,8 +642,7 @@ class ThreadManagement(ThreadArchiver):
 
     def set_heartbeat_delivery(self, name: str, delivery: type[HeartbeatDelivery]) -> Thread:
         """Apply immediately without changing membership, process, goal or model settings."""
-        return self.registry.update_thread(
-            name, lambda thread: replace(thread, heartbeat_delivery=delivery))
+        return self.registry.update_member(name, Thread, lambda thread: replace(thread, heartbeat_delivery=delivery))
 
     def _configure_member[Kind: Thread](
         self, original: Thread, kind: type[Kind], configure: Callable[[Kind], Thread],
@@ -758,11 +757,7 @@ class ThreadManagement(ThreadArchiver):
         self, name: str, *, model: ThreadModel, thinking_level: type[ThinkingChoice],
     ) -> Thread:
         """Persist one first-known producer observation through its declaration."""
-        return self.registry.update_thread(
-            name, lambda thread: thread.initialized_native_configuration(
-                model=model, thinking_level=thinking_level,
-            ),
-        )
+        return self.registry.update_member(name, Thread, lambda thread: thread.initialized_native_configuration(model=model, thinking_level=thinking_level))
 
     def running_selection(self, name: str) -> RunningSelection:
         snapshot = self.registry.snapshot()

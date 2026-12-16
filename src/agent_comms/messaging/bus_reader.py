@@ -14,7 +14,6 @@ from agent_comms.coordination.session import CaptureBus
 from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.bus import Bus, BusSnapshot
-from agent_comms.messaging.bus_read_source import BusReadSource
 from agent_comms.messaging.bus_route_counts import HeldUnseenCounts
 from agent_comms.messaging.channel_targets import NamedTarget
 from agent_comms.messaging.channels import AnyChannel, Channel
@@ -142,7 +141,7 @@ class UnreadCut:
         return counts
 
 
-class BusReader(CaptureBus, BusCatalog, BusReadSource):
+class BusReader(CaptureBus, BusCatalog):
     """Live read-only bus access independent of publication, history archive, and coordination."""
 
     def __init__(self, root: Path, registry: Registration):

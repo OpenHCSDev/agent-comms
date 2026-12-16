@@ -343,12 +343,7 @@ class TeamHeartbeat(
         with opened_wire() as comms:
             name = type(self).__name__
             retained = ServicePassStore.at(comms.root).read().failing[name]
-            failure = ServicePassFailing(
-                watch=name,
-                since=retained.since,
-                error=retained.error,
-                failed_at=retained.failed_at,
-            )
+            failure = ServicePassFailing.of(name, retained)
             now = time.time()
             snapshot = comms.registry.snapshot()
             actions = TeamHistory.of(comms, snapshot, self.actors(snapshot))

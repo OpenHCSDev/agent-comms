@@ -233,10 +233,6 @@ class ClaimOperations(BusDerivedTables):
     def references(cls) -> tuple[ForeignKey, ...]:
         return (ForeignKey.same(Claimed.table, "seq"),)
 
-    @classmethod
-    def used(cls, db: sqlite3.Connection, operation_id: ClaimId) -> bool:
-        return cls.exists(db, where="{operation_id} = ?", parameters=(operation_id,))
-
 
 @dataclass(frozen=True)
 class HeldResources(ClaimProducer, BusDerivedTables):
@@ -338,7 +334,7 @@ class ClaimHolders(ProjectionSource):
     def before(self, db: sqlite3.Connection, transition: ClaimTransition) -> ClaimProjection: ...
 
     def operation_used(self, db: sqlite3.Connection, operation: ClaimId) -> bool:
-        return ClaimOperations.used(db, operation)
+        return ClaimOperations.exists(db, where='{operation_id} = ?', parameters=(operation,))
 
     def apply(
         self, db: sqlite3.Connection, transition: ClaimTransition, projected: ClaimProjection,

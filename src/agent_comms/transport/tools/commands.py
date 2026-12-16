@@ -62,7 +62,6 @@ from agent_comms.transport.request import (
 )
 from agent_comms.transport.tool_declaration import NativeRequestTools
 from agent_comms.transport.tool_result import ToolResult
-from agent_comms.transport.tools.model_tools import CallerSubject, NamedSubject, ToolSubject
 
 
 @dataclass(frozen=True)

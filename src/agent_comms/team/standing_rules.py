@@ -1782,10 +1782,12 @@ class ServicePassFailing(
         return cls.from_passes(ServicePassStore.at(comms.root).read())
 
     @classmethod
+    def of(cls, watch: str, failed: FailingPass) -> Self:
+        return cls(watch=watch, since=failed.since, error=failed.error, failed_at=failed.failed_at)
+
+    @classmethod
     def from_passes(cls, passes: ServicePasses) -> tuple[Self, ...]:
-        return tuple(cls(watch=watch, since=failed.since, error=failed.error,
-                         failed_at=failed.failed_at)
-                     for watch, failed in sorted(passes.failing.items()))
+        return tuple(cls.of(watch, failed) for watch, failed in sorted(passes.failing.items()))
 
     def line(self) -> str:
         return self.failure_line(self.watch)

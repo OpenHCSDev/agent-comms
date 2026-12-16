@@ -26,7 +26,7 @@ from dataclasses import (
     replace,
 )
 from functools import partial
-from typing import TYPE_CHECKING, NoReturn
+from typing import NoReturn
 
 from agent_comms.execution import agent_events as events
 from agent_comms.comms import Comms
@@ -61,7 +61,7 @@ from agent_comms.execution.turn_input_source import (
 )
 from agent_comms.execution.turn_item import UsageChargeId
 from agent_comms.execution.turn_lease import TurnLeaseFence
-from agent_comms.execution.turn_phase import CancellingPhase, PromptAcceptancePhase
+from agent_comms.execution.turn_phase import PromptAcceptancePhase
 from agent_comms.execution.turn_progress import TurnProgress
 from agent_comms.execution.turn_progress_reads import ProgressGoalAccount, ProgressTurn
 from agent_comms.execution.turn_terminal import EndedWithoutResult, TurnTerminal
@@ -81,7 +81,6 @@ from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
 from agent_comms.transport.native_tool_mode import NativeToolMode
 from agent_comms.transport.tools.goals import CommsSetGoalTool
 
-from agent_comms.execution.owned_turn_runner import OwnedTurnRunner
 from agent_comms.planning.goal_attempts import LaunchPermit
 
 

@@ -7,9 +7,7 @@ publication. Verified package and send authority remain required for every turn.
 from __future__ import annotations
 
 import os
-import shutil
 import sys
-from abc import ABC
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -36,7 +34,7 @@ from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ThinkingChoi
 from agent_comms.execution.private_nk_entrypoint import RootLaunch
 from agent_comms.execution.selected.session import SelectedSession
 from agent_comms.installer.active_route import ActiveRoute, resolve_comms_route
-from agent_comms.installer.native_package import MANIFEST, SYSTEM_PROMPT, VerifiedNativePackage
+from agent_comms.installer.native_package import SYSTEM_PROMPT, VerifiedNativePackage
 from agent_comms.nominal.field_codec import InputId
 from agent_comms.team.deal_delivery import DealDelivery, EmptyDealDelivery, SystemPromptDelivery
 from agent_comms.transport.native_tool_mode import NativeToolMode

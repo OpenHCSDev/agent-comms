@@ -12,7 +12,6 @@ from functools import partial
 from pathlib import Path
 from types import MappingProxyType
 
-import agent_comms.execution.transcript_sources as transcript_sources
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution import pi_commands as commands

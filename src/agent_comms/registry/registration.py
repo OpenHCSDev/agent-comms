@@ -85,10 +85,6 @@ class Registration(
             change = edit.document.prepare_registration(thread, status, new_owner=new_owner)
             self._commit_registration(edit, change)
 
-    def update_thread(self, name: str, change: Callable[[Thread], Thread]) -> Thread:
-        """Transform the current declaration through its normal registration rules."""
-        return self.update_member(name, Thread, change)
-
     def update_member[Kind: Thread](
         self, name: str, kind: type[Kind], change: Callable[[Kind], Thread],
     ) -> Thread:

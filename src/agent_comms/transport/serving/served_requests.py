@@ -50,7 +50,6 @@ from agent_comms.planning.goal_actions import (
     SetGoalAction,
 )
 from agent_comms.planning.goal_history import RecordedGoalHistory
-from agent_comms.planning.goal_scope import OneGoal
 from agent_comms.planning.goals import GoalDeclaration, GoalReply, GoalRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import Thread

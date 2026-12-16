@@ -7,13 +7,13 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
-from typing import Annotated, Self
+from typing import Self
 
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.cli_verbs.cli_verb import CliCommand
 from agent_comms.cli_verbs.planned_reconcile import PlannedReconcileCliCommand
 from agent_comms.cli_verbs.read_back import BusReadBack, ReadBackCliCommand
-from agent_comms.cli_verbs.reconcile_stores import ReconcileStoresCliCommand, StoreDifference
+from agent_comms.cli_verbs.reconcile_stores import ReconcileStoresCliCommand
 from agent_comms.cli_verbs.start import StartCliCommand
 from agent_comms.cli_verbs.stop import StopCliCommand
 from agent_comms.cli_verbs.target_action import TargetActionCliCommand
@@ -33,12 +33,10 @@ from agent_comms.installer.interpreter_operation import (
 from agent_comms.installer.owner_starts import OwnerStart
 from agent_comms.installer.practice import PracticeCopy
 from agent_comms.installer.probes.carry import (
-    Carried,
     Carry,
     CarryOperation,
     CarryProbe,
     FirstPendingOperation,
-    RetireInputsOperation,
 )
 from agent_comms.installer.probes.commands import (
     CliCommandProbe,
@@ -52,9 +50,8 @@ from agent_comms.installer.probes.report import InstallReportProbe
 from agent_comms.installer.probes.services import ServingProbe
 from agent_comms.installer.refusals import OwnersNotRestarted, RuntimeWireChanged, UpgradeRefused
 from agent_comms.installer.reporting import RootWriter
-from agent_comms.installer.runtime_stack import Extendable, RuntimeStack, TargetRuntime
+from agent_comms.installer.runtime_stack import RuntimeStack, TargetRuntime
 from agent_comms.installer.runtime_wire import CrossesRuntimes
-from agent_comms.nominal.field_codec import PathText
 from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.storage.locked_store import FilesRequest, LiveFilesRequest
@@ -76,12 +73,9 @@ class RuntimeWriter(RootWriter):
 
 
 from agent_comms.installer.upgrade_records import (
-    CarriedPass,
     CarryStepRunner,
     OwnersPhase,
-    RehearsalFiles,
     RestartedServices,
-    StepRun,
 )
 
 

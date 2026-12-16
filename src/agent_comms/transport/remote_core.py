@@ -28,10 +28,7 @@ from agent_comms.execution.host_platform import RelayEnding
 from agent_comms.nominal.field_codec import FieldCodec, RpcCallId
 from agent_comms.transport.connector_profile import (
     OBSERVE_PATH,
-    EndpointRoute,
-    HttpsMcpEndpoint,
     UiConnectionProfile,
-    UiCredential,
 )
 from agent_comms.transport.mcp_wire import (
     CancelledMessage,

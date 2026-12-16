@@ -36,7 +36,6 @@ from agent_comms.messaging.message_page import InboxPage
 from agent_comms.messaging.message_reference import InboxStart
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.publisher import OwnerPublisher
-from agent_comms.messaging.sending import Messaging
 from agent_comms.messaging.watched import FileSource
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.collaboration_ledger import CollaborationLedger
