@@ -72,9 +72,8 @@ class CliCommand(
         commands = cls.__mro__[:cls.__mro__.index(CliCommand) + 1]
         for declaration in commands:
             for base in get_original_bases(declaration):
-                if get_origin(base) in commands:
-                    (answer,) = get_args(base)
-                    return cast(type[Answer], answer)
+                if get_origin(base) in commands and len(args := get_args(base)) == 1:
+                    return cast(type[Answer], args[0])
         raise TypeError(f"{cls.__qualname__} declares no result in its class header")
 
     @classmethod
