@@ -720,7 +720,7 @@ class DeclaredAgentBackend(AgentBackend, declared_name=None):
         )
 
 
-class DeclaredForkingThreadBackend(DeclaredAgentBackend, Forks, declared_name=None):
+class DeclaredForkingThreadBackend(Forks, DeclaredAgentBackend, declared_name=None):
     """Lightweight backend declaration for a thread-serving backend that supports forking."""
 
     @classmethod
