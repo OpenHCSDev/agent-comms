@@ -11,7 +11,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.projects.repository_storage import RepositoryStorage
+from agent_comms.projects.checkout_allocations import StorageRule
 
 
 
@@ -34,21 +34,21 @@ class RepositorySource(WireValue):
     @abstractmethod
     def github(self) -> RepositoryName: ...
 
-    def allocations[Owner](self, rule: RepositoryStorage[Owner], thread: Owner) -> tuple[Path, ...]:
+    def allocations[Owner](self, rule: StorageRule[Owner], thread: Owner) -> tuple[Path, ...]:
         """A local donor already exists; no new source allocation is needed."""
         return ()
 
     @abstractmethod
-    def acquire[Owner](self, rule: RepositoryStorage[Owner], thread: Owner) -> Repo: ...
+    def acquire[Owner](self, rule: StorageRule[Owner], thread: Owner) -> Repo: ...
 
     def readable[Owner](
-        self, rule: RepositoryStorage[Owner], thread: Owner, reads: RepositoryReads,
+        self, rule: StorageRule[Owner], thread: Owner, reads: RepositoryReads,
     ) -> Repo:
         """An explicit local source stays on its requested checkout and revision."""
         repository = self.acquire(rule, thread)
         return reads.repository(repository.checkout)
 
-    def qualify[Owner](self, checkout: Path, rule: RepositoryStorage[Owner], thread: Owner) -> Repo:
+    def qualify[Owner](self, checkout: Path, rule: StorageRule[Owner], thread: Owner) -> Repo:
         if not Checkout.git_roots(checkout):
             raise ValueError(f"Checkout {checkout} is occupied or incomplete; retained unchanged")
         repository = Repo.from_origin(checkout)
@@ -68,7 +68,7 @@ class LocalRepositorySource(RepositorySource):
     def to_wire(self) -> str:
         return str(self.repository.checkout)
 
-    def acquire[Owner](self, rule: RepositoryStorage[Owner], thread: Owner) -> Repo:
+    def acquire[Owner](self, rule: StorageRule[Owner], thread: Owner) -> Repo:
         self.qualify(self.repository.checkout, rule, thread)
         return self.repository
 
@@ -84,15 +84,15 @@ class GitHubRepositorySource(RepositorySource):
     def to_wire(self) -> str:
         return f"github:{self.repository.to_wire()}"
 
-    def allocations[Owner](self, rule: RepositoryStorage[Owner], thread: Owner) -> tuple[Path, ...]:
+    def allocations[Owner](self, rule: StorageRule[Owner], thread: Owner) -> tuple[Path, ...]:
         return (rule.repository_donor(thread, self.repository),)
 
-    def acquire[Owner](self, rule: RepositoryStorage[Owner], thread: Owner) -> Repo:
+    def acquire[Owner](self, rule: StorageRule[Owner], thread: Owner) -> Repo:
         donor, = self.allocations(rule, thread)
         return Repo.acquire_github(self.repository, donor)
 
     def readable[Owner](
-        self, rule: RepositoryStorage[Owner], thread: Owner, reads: RepositoryReads,
+        self, rule: StorageRule[Owner], thread: Owner, reads: RepositoryReads,
     ) -> Repo:
         """Materialize only this caller's read-only donor at origin's declared default."""
         repository = super().readable(rule, thread, reads)
@@ -103,7 +103,7 @@ class GitHubRepositorySource(RepositorySource):
         Repo.git(repository.checkout, "checkout", "--detach", f"{repository.remote}/{branch}")
         return repository
 
-    def qualify[Owner](self, checkout: Path, rule: RepositoryStorage[Owner], thread: Owner) -> Repo:
+    def qualify[Owner](self, checkout: Path, rule: StorageRule[Owner], thread: Owner) -> Repo:
         repository = Repo.qualified_github(checkout, self.repository)
         donor, = self.allocations(rule, thread)
         rule.require_repository_donor(thread, self.repository, donor)

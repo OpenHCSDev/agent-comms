@@ -8,7 +8,7 @@ from agent_comms.execution.input_attempt import ReservedInput, StoredInput, Unre
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.reported_turn import ReportedTurnState
-from agent_comms.messaging.published_bus import PublishedBus
+from agent_comms.messaging.live_bus import LivePublishedBus
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.field_codec import GoalId, GoalWaitId
 from agent_comms.nominal.lifecycle_capability import Settled
@@ -176,7 +176,7 @@ class RecordedGoalInputReview(GoalWaitReview):
 
 
 class GoalRecords(GoalWaitRecovery, GoalWorkSource):
-    def __init__(self, root: Path, registry: Registration, bus: PublishedBus, agents: AgentActivity):
+    def __init__(self, root: Path, registry: Registration, bus: LivePublishedBus, agents: AgentActivity):
         super().__init__(root, agents)
         self.registry = registry
         self.bus = bus

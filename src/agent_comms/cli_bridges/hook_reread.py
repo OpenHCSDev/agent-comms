@@ -16,10 +16,14 @@ from agent_comms_hooks.skill import DeckReader, DeckStart
 
 
 @dataclass(frozen=True)
-class SliceReminder(DeckStart):
-    """Every `every` tool calls, the next slice of the deck this session's role is dealt."""
+class ReminderCall(DeckStart, GatedCall):
+    """One completed event supplies both its read result and its inline reminder."""
 
     every: ClassVar[int] = 5
+
+    @classmethod
+    def of(cls, record: Mapping[str, object], **context: object) -> ReminderCall:
+        return (SubagentReminderCall if cls.raised_by_subagent(record) else cls).decode(record, **context)
 
     def owner_bus_recall(
         self, comms: Comms, snapshot: RegistrySnapshot, thread_name: str,
@@ -27,36 +31,21 @@ class SliceReminder(DeckStart):
         """Mid-turn reminder slices do not repeat the full owner bus history block."""
         return ()
 
-    def taken(self, reader: DeckReader, number: int, comms: Comms,
-              snapshot: RegistrySnapshot) -> tuple[str, ...]:
-        deck = self.deck(reader)
-        if not deck.exists():
-            return self.widened(reader, comms, snapshot)
-        if not number or number % self.every:
-            return ()
-        slices = json.loads(deck.read_text(encoding="utf-8"))
-        return (slices[(number // self.every - 1) % len(slices)],)
-
-
-
-
-
-
-@dataclass(frozen=True)
-class ReminderCall(SliceReminder, GatedCall):
-    """One completed event supplies both its read result and its inline reminder."""
-
-    @classmethod
-    def of(cls, record: Mapping[str, object], **context: object) -> ReminderCall:
-        return (SubagentReminderCall if cls.raised_by_subagent(record) else cls).decode(record, **context)
-
     def take(self, number: int = 0) -> tuple[str, ...]:
         return (*super().take(number),
                 *ReaderBoardDelivery.lines(self.comms, self.binding.owner, time.time()))
 
     def taken(self, reader: DeckReader, number: int, comms: Comms,
               snapshot: RegistrySnapshot) -> tuple[str, ...]:
-        return super().taken(reader, number, comms, snapshot) + reader.deaf(self.session_id)
+        deck = self.deck(reader)
+        if not deck.exists():
+            taken = self.widened(reader, comms, snapshot)
+        elif not number or number % self.every:
+            taken = ()
+        else:
+            slices = json.loads(deck.read_text(encoding="utf-8"))
+            taken = (slices[(number // self.every - 1) % len(slices)],)
+        return taken + reader.deaf(self.session_id)
 
 
 @dataclass(frozen=True)

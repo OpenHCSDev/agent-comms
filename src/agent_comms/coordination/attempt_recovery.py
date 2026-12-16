@@ -68,19 +68,6 @@ class VerifiedOwnerLoss(ABC):
     _issuer: object = field(default=_OWNER_LOSS_ISSUER, init=False, repr=False)
     _active: bool = field(default=True, init=False, repr=False)
 
-    @classmethod
-    @contextmanager
-    def _observing(cls, store: Coordination) -> Iterator[tuple[Callable[[str], OwnerRelease], NativeCapture]]:
-        from agent_comms.comms import wire
-
-        if store.session.path.name != CoordinationStore.filename:
-            raise RecoveryBlocked("native recovery requires the canonical coordination store")
-        comms = wire(store.session.path.parent)
-        with (store.session.capture(comms.bus) as boundary,
-              comms.owners.releases.reading() as releases):
-            NativeRuntimeTable.require_installed(store.session._connection)
-            yield releases, boundary
-
     @staticmethod
     def _released(
         releases: Callable[[str], OwnerRelease], boundary: NativeCapture, lookup: ThreadLookup,

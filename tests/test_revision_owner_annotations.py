@@ -9,7 +9,6 @@ import pytest
 from agent_comms.messaging.history_views import HistoryViews
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.bus_reader import BusReader
-from agent_comms.messaging.published_bus import PublishedBus
 from agent_comms.planning.goal_management import Goals
 from agent_comms.planning.goal_presentation import GoalExecutionControls, GoalSnapshot
 from agent_comms.planning.goal_snapshot_reader import GoalSnapshotReader
@@ -57,7 +56,7 @@ def test_presentation_sources_are_actual_nominal_providers() -> None:
     assert goal_source in GoalSnapshotReader.__bases__
     assert not isabstract(MessageBus)
     assert not isabstract(Goals)
-    assert bus_source.opened_activity is PublishedBus.opened_activity
+    assert bus_source.opened_activity is BusReader.opened_activity
     assert owner is Thread
     assert registry_contract is RegistrySnapshot
     assert activity_contract is ActivityAnswers

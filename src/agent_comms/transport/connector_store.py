@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Literal, Self
 
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
-from metaclass_registry.mro_dispatch import MroDispatch, handles
 from yarl import URL
 
 from agent_comms.nominal.field_codec import (
@@ -59,7 +58,6 @@ from agent_comms.transport.connector_profile import (
     UrlText,
 )
 from agent_comms.transport.held_ui_profiles import connector_state_directory
-from agent_comms.transport.served_endpoints import HttpScheme, HttpsScheme, HttpUrlScheme
 from agent_comms.nominal.text_digest import TextDigest
 
 ACCESS_SECONDS = 3600
@@ -88,10 +86,15 @@ class OAuthRedirectAuthority(DeclaredFamily, affix="RedirectAuthority"):
         if url.query or url.fragment:
             raise MalformedRecord(cls.refusal)
         try:
-            scheme = HttpUrlScheme.member_named(url.scheme)
+            authority = cls.member_named(url.scheme)
         except UnknownFamilyMember as error:
             raise MalformedRecord(cls.refusal) from error
-        return _OAuthSchemeAuthority.handler_for(scheme)(_OAUTH_SCHEME_AUTHORITY, scheme(), url)
+        return authority.for_url(url)
+
+    @classmethod
+    @abstractmethod
+    def for_url(cls, url: URL) -> OAuthRedirectAuthority:
+        """Validate and construct this protocol's authority for an already-parsed URL."""
 
     @abstractmethod
     def matches(self, requested: URL, registered: URL) -> bool:
@@ -99,13 +102,17 @@ class OAuthRedirectAuthority(DeclaredFamily, affix="RedirectAuthority"):
 
 
 @dataclass(frozen=True)
-class HttpsRedirectAuthority(OAuthRedirectAuthority):
+class HttpsRedirectAuthority(OAuthRedirectAuthority, declared_name="https"):
+    @classmethod
+    def for_url(cls, url: URL) -> HttpsRedirectAuthority:
+        return cls()
+
     def matches(self, requested: URL, registered: URL) -> bool:
         return requested == registered
 
 
 @dataclass(frozen=True)
-class LoopbackRedirectAuthority(OAuthRedirectAuthority):
+class LoopbackRedirectAuthority(OAuthRedirectAuthority, declared_name="http"):
     @classmethod
     @boundary_decoder
     def for_url(cls, url: URL) -> LoopbackRedirectAuthority:
@@ -126,19 +133,6 @@ class LoopbackRedirectAuthority(OAuthRedirectAuthority):
         """A native client may choose its port; the raw remaining URL stays exact."""
 
         return requested.with_port(None) == registered.with_port(None)
-
-
-class _OAuthSchemeAuthority(MroDispatch):
-    @handles(HttpsScheme)
-    def https(self, scheme: HttpsScheme, url: URL) -> OAuthRedirectAuthority:
-        return HttpsRedirectAuthority()
-
-    @handles(HttpScheme)
-    def http(self, scheme: HttpScheme, url: URL) -> OAuthRedirectAuthority:
-        return LoopbackRedirectAuthority.for_url(url)
-
-
-_OAUTH_SCHEME_AUTHORITY = _OAuthSchemeAuthority()
 
 
 @dataclass(frozen=True)

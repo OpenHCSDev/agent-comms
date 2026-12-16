@@ -17,7 +17,7 @@ from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.turn_lease import TurnCompletion, TurnLease
 from agent_comms.execution.input_key import BusInputKey, InputKey, InputKeyText
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.messaging.published_bus import PublishedBus
+from agent_comms.messaging.live_bus import LivePublishedBus
 from agent_comms.nominal.field_codec import GoalId, NullMember
 from agent_comms.planning.goal_waits import (
     GoalWait, GoalWaits, OwnerWaitRead,
@@ -164,7 +164,7 @@ class GoalWaitRecovery(GoalStoreAccess):
     """Release and consume dependency waits against their original goal and input state."""
 
     registry: Registration
-    bus: PublishedBus
+    bus: LivePublishedBus
     agents: AgentActivity
     waits: GoalWaits
 

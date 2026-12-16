@@ -165,7 +165,6 @@ class NotificationPass:
 
 @dataclass(frozen=True)
 class CapturedNotificationEvidence(HumanReadCut):
-    root: Path
     ledger: ReadLedger = field()
     document: ReadDocument = field()
     snapshot: RegistrySnapshot

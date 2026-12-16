@@ -12,7 +12,7 @@ from typing_extensions import TypeForm
 
 import agent_comms
 from agent_comms.execution.turn_item import NativeItemId
-from agent_comms.messaging.bus_source_page import AddressedPage, SourcePage
+from agent_comms.messaging.bus_source_page import CoveragePage, SourcePage
 from agent_comms.messaging.messages import (
     ConversationRole,
     InfoKind,
@@ -1046,11 +1046,11 @@ def test_identity_and_digest_text_is_one_rule_at_every_reader(tmp_path: Path) ->
     minted = ThreadLookup.mint()
     root_id = RootId.mint()
     # The field decodes at its boundary; the guard receives the namespace's declared kind.
-    assert AddressedPage.capture(lookup=minted).lookup == minted
+    assert CoveragePage.capture(lookup=minted).lookup == minted
     assert PrivateRegistry(RegistryFile.path_in(tmp_path), root_id).namespace == root_id
     for invalid in (minted.upper(), minted[:31], int(minted, 16)):
         with pytest.raises(MalformedRecord):
-            AddressedPage.capture(lookup=invalid)
+            CoveragePage.capture(lookup=invalid)
     with pytest.raises(MalformedRecord):
         TextDigest("a" * 63)
 

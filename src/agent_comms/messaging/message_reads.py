@@ -73,14 +73,6 @@ class MessageWriter[Record](ABC):
     def append_original(self, build: RecordBuilder[Record]) -> Record: ...
 
 
-class ConversationRead[Record](ABC):
-    __slots__ = ()
-
-    @abstractmethod
-    def conversation(
-        self, lookup: ThreadLookup, *, after: int = 0, before: int | None = None,
-        limit: int = 100, descending: bool = True, sequences: tuple[int, ...] = (),
-    ) -> tuple[Record, ...]: ...
 
 
 class MessageDeliveryRead[Message](ABC):

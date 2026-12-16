@@ -41,11 +41,7 @@ from agent_comms.messaging.envelope_claim_transitions import (
     RecordedScope,
     ResourceClaim,
 )
-from agent_comms.messaging.message_reads import (
-    ConversationRead,
-    MessageIdentityRead,
-    MessageReferencesRead,
-)
+from agent_comms.messaging.message_reads import MessageIdentityRead, MessageReferencesRead
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import (
     Addressed,
@@ -295,11 +291,7 @@ class DecodedRecords(OpenSQLiteReadConnection):
         return current
 
 
-class BusReader(
-    ConversationRead[Delivered],
-    MessageReferencesRead[Message],
-    MessageIdentityRead,
-):
+class BusReader(MessageReferencesRead[Message], MessageIdentityRead):
     """One query implementation for individual reads and a held read snapshot."""
 
     def answering(self, references: tuple[MessageReference, ...], route: NamedTarget,

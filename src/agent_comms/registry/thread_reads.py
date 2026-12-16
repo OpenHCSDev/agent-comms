@@ -8,7 +8,7 @@ from typing import Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.registry.thread_presentation import ThreadOwnerBinding
+from agent_comms.registry.thread_status import ThreadStatus
 
 
 class ThreadCheckoutSource[Owner](ABC):
@@ -69,15 +69,10 @@ class StorageRuleLoader(
         return next(iter(cls.members_with(cls)))
 
 
-class ThreadOwnerStatus[Snapshot, Owner](ABC):
-    __slots__ = ()
-
-    @abstractmethod
-    def native_owner_binding(self, snapshot: Snapshot, thread: Owner) -> ThreadOwnerBinding: ...
 
 
 class ThreadOwnerSource[Owner](ABC):
     __slots__ = ()
 
     @abstractmethod
-    def status(self, name: str) -> ThreadOwnerStatus[Self, Owner]: ...
+    def status(self, name: str) -> ThreadStatus[Self, Owner]: ...
