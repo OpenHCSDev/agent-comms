@@ -10,7 +10,7 @@ from agent_comms.messaging.channel_targets import ChannelTarget
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.storage_floor import StorageFloor
 from agent_comms.registry.threads import ExternalThread, NativeThread
-from agent_comms.resources.limits import GIB, HomeDiskLimit
+from agent_comms.resources.cli import GIB, HomeDiskLimit
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tool_request import ServedRequest
 

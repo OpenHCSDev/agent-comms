@@ -13,7 +13,7 @@ import pytest
 from pydantic import JsonValue
 
 from agent_comms.cli_bridges.claude import ClaudeBridge
-from agent_comms.cli_bridges.hook_deferral import FutureOrder, Later, NextTick, TranscriptRecord
+from agent_comms.cli_bridges.hook_requests import FutureOrder, Later, NextTick, TranscriptRecord
 from agent_comms.cli_bridges.hook_requests import HookReply, StopRequest
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.comms import Comms

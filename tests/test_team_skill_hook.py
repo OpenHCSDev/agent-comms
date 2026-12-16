@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.cli_bridges.hook_deferral import StopHook
+from agent_comms.cli_bridges.hook_requests import StopHook
 from agent_comms.cli_bridges.hook_forks import SubagentHook
 from agent_comms.cli_bridges.hook_read_gate import GatedCall, MonitorInput, TranscriptWords
 from agent_comms.cli_bridges.hook_requests import (

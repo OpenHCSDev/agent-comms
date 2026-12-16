@@ -9,7 +9,6 @@ from typing import Annotated
 
 import pytest
 
-from agent_comms.cli_verbs.cli_verb import CliCommand
 from agent_comms.cli_support.checkout_grant import AddCheckoutOperation
 from agent_comms.cli_verbs.goal_checkout import GoalCheckoutCliCommand
 from agent_comms.cli_verbs.select_checkout import SelectCheckoutCliCommand
@@ -202,7 +201,7 @@ def test_private_projection_uses_new_field_declarations_without_another_roster(t
 
 def test_home_disk_limit_reads_storage_allocation_floor(tmp_path):
     from agent_comms.resources.limit import Act, Attention, Healthy
-    from agent_comms.resources.limits import (
+    from agent_comms.resources.cli import (
         DiskObservation,
         GIB,
         HomeDiskLimit,
@@ -236,7 +235,7 @@ def test_home_disk_limit_reads_storage_allocation_floor(tmp_path):
 def test_home_disk_limit_reads_root_override(tmp_path):
     import json
 
-    from agent_comms.resources.limits import GIB, HomeDiskLimit
+    from agent_comms.resources.cli import GIB, HomeDiskLimit
 
     floor = StorageRule.load(tmp_path).floor_gib
     (tmp_path / 'storage.json').write_text(json.dumps({'floor_gib': floor + 1}))

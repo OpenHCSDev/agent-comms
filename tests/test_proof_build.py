@@ -10,7 +10,7 @@ import pytest
 
 import fixture_git
 from agent_comms.comms import wire
-from agent_comms.execution.check_root import CheckRoot
+from agent_comms.cli_verbs.check_root import CheckRoot
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.build_identity import (
     DeliveredCommitNotInstalledError,
