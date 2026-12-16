@@ -15,7 +15,7 @@ from __future__ import annotations
 import sys
 import tomllib
 from pathlib import Path
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 MAIN_BRANCH = "main"
 
@@ -40,9 +40,7 @@ def _tracked_from_lock(lock: Path) -> tuple[str, ...]:
         git_url = source.get("git")
         if not isinstance(git_url, str):
             continue
-        branches = tuple(
-            value for key, value in parse_qsl(urlsplit(git_url).query) if key == "branch"
-        )
+        branches = tuple(parse_qs(urlsplit(git_url).query).get("branch", ()))
         _require_main_branch(name, branches)
         if branches:
             names.append(name)
