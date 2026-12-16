@@ -115,24 +115,6 @@ class VerifiedOwnerLoss(ABC):
 
     @classmethod
     @contextmanager
-    def observe_native_release(
-        cls, store: Coordination, execution_id: str
-    ) -> Iterator[VerifiedAttemptOwnerLoss]:
-        """Compare the recorded native send, released owner and live registry.
-
-        Keep canonical wire/bus/registry exclusion through monitor settlement.
-        The release records the original process identity (pid and start_time).
-        That process must be dead and no longer own the registry entry, and its
-        native subprocesses must have exited. A successor's claim counter or
-        active turn does not establish the predecessor's lifetime. Missing
-        input still settles UNKNOWN, never unsent or safe to replay.
-        """
-        with cls._observing(store) as (releases, boundary):
-            with cls.observe_acquired_release(store, execution_id, boundary, releases) as proof:
-                yield proof
-
-    @classmethod
-    @contextmanager
     def observe_acquired_release(
         cls, store: Coordination, execution_id: str, boundary: NativeCapture,
         releases: Callable[[str], OwnerRelease],

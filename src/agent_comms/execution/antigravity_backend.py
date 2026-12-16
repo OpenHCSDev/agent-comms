@@ -98,13 +98,6 @@ class AntigravitySession(ServedRuntimeLocation, AntigravitySessionDeclaration):
         storage = AntigravitySessionStorage.for_id(AntigravityConversationId(str(uuid.uuid4())))
         return cls(str(storage.db_path))
 
-    @classmethod
-    def fresh_in(cls, home: Path) -> Self:
-        storage = AntigravitySessionStorage.for_home(
-            AntigravityConversationId(str(uuid.uuid4())), home
-        )
-        return cls(str(storage.db_path))
-
     @property
     def storage(self) -> AntigravitySessionStorage:
         return AntigravitySessionStorage.from_db_path(Path(self.path))

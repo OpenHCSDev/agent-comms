@@ -138,12 +138,6 @@ class InstallLogs:
     def running(self) -> tuple[InstallUnit, ...]:
         return tuple(unit for unit in self.units() if unit.running())
 
-    def stop_running(self) -> None:
-        """Systemd, not their caller, owns the root's installs, so whoever removes the root
-        stops them first; a caller killed mid-install leaves its unit writing otherwise."""
-        for unit in self.running():
-            unit.stop()
-
     def launched(self, repo: RepositoryName, main: str) -> tuple[InstallUnit, ...]:
         """The runs launched for this merge, decoded once from their launch records."""
         cause = InstallCause(repo, main)

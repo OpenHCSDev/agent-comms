@@ -382,16 +382,6 @@ class CoordinationSnapshot:
         """Whether a thread works inside another's turns, so lists draw it under that thread."""
         return self.threads[name].thread.nested_in(self.threads)
 
-    def has_indexing_unread(self) -> bool:
-        """Whether this snapshot still waits for any unread source to finish indexing."""
-        return any(
-            value.waiting
-            for values in (
-                self.unread.values(), self.channel_unread.values(), self.thread_unread.values()
-            )
-            for value in values
-        )
-
     def participants(self, channel: str) -> tuple[ThreadView, ...]:
         view = self.channels.get(channel)
         if view is None:

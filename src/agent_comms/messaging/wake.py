@@ -77,26 +77,6 @@ def _member_decision(
     return NoWakeDecision(recipient.recipient_lookup)
 
 
-def resolve_wake(
-    message: AudiencedMessage,
-    *,
-    recipient: FrozenRecipient,
-    control: type[MessageControl],
-    muted: frozenset[ThreadLookup] = frozenset(),
-) -> RecipientDecision | None:
-    """Resolve one member; prefer resolve_wake_cohort for the full frozen N.
-
-    ``None`` means the lookup/name pair is absent; NoWakeDecision is a frozen
-    unmentioned observer, never a claim. Neither pure API proves bus commit.
-    ``muted`` carries the lookups whose wake the caller has resolved to suppress;
-    they still receive the message, only their wake is dropped.
-    """
-    target, effective_mentions = _validated_context(message, control)
-    if recipient not in message.recipients:
-        return None
-    return _member_decision(message, recipient, control, target, effective_mentions, muted)
-
-
 def resolve_wake_cohort(
     message: AudiencedMessage, *, control: type[MessageControl],
     muted: frozenset[ThreadLookup] = frozenset(),

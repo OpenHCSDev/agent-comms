@@ -444,47 +444,6 @@ class NotificationAssignment(NotificationSource):
             yield original, tuple(sources)
 
     @classmethod
-    def capture_responses(
-        cls, root: Path, read: NotificationAssignmentRead
-    ) -> NotificationAssignmentRead:
-        """Capture bounded independent replies after releasing the coordinator snapshot.
-
-        A reply belongs to its original/frozen author, not to a claim lifecycle or
-        model-context proof. The bus returns only the first reply per selected key,
-        in sequence order, including recipients with no claim at all.
-        """
-        if not read.selection.keys:
-            return read
-        captured = Bus(Bus.path_in(root)).recipient_replies(read.selection.keys)
-        responses = {
-            (reply.lookup, reply.original_reference): UnansweredResponse().recorded(reply)
-            for reply in captured
-        }
-        return replace(read, responses=MappingProxyType(responses))
-
-    @classmethod
-    def capture_inputs(
-        cls, source: AssignmentSource, read: NotificationAssignmentRead,
-    ) -> NotificationAssignmentRead:
-        """Capture the selected recipients' stored inputs after releasing the coordinator snapshot.
-
-        Uses the source's cached registry snapshot — never opens a fresh one.
-        """
-        registry = source.registry
-        keys = {
-            page.source.message.bus_key(thread): key
-            for page in read.selection.pages
-            for key, recipient in page.entries
-            for thread in registry.recipient(recipient, page.source).input_owners()
-        }
-        rows = source.input_dispositions.read(tuple(keys)).rows
-        consumption = dict(read.consumption)
-        for key, row in rows.items():
-            selected = keys[key]
-            consumption[selected] = (*consumption.get(selected, ()), row)
-        return replace(read, consumption=MappingProxyType(consumption))
-
-    @classmethod
     def capture_detached(
         cls, source: AssignmentSource, read: NotificationAssignmentRead,
     ) -> NotificationAssignmentRead:

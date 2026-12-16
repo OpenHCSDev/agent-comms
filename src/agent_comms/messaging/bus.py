@@ -65,7 +65,6 @@ from agent_comms.messaging.messages import (
 )
 from agent_comms.messaging.message_reads import MessageWriter, RecordBuilder
 from agent_comms.messaging.read_basis import (
-    RepliesDisplayScope,
     UnreadQuery,
     execute_unread_queries,
 )
@@ -556,12 +555,6 @@ class BusReader(
             predicate, parameters, through, select_expr="MAX(seq)", group_clause=" GROUP BY sender, target"
         )
 
-    def latest_addressed(
-        self, senders: frozenset[str], targets: frozenset[str],
-    ) -> tuple[Message, ...]:
-        with self.observing() as db:
-            return AddressedRow.latest(db, senders, targets)
-
     def latest_addressed_sources(
         self, senders: frozenset[str], targets: frozenset[str],
     ) -> dict[str, AddressedEventSource]:
@@ -681,16 +674,6 @@ class BusReader(
     ) -> tuple[MessageReference, ...]:
         with self.observing() as db:
             return AnsweredSource.unanswered_references(db, sequences, answers)
-
-    def unanswered_page(
-        self, scope: RepliesDisplayScope, *,
-        since: float, before: float, upper: int, limit: int = 100,
-        kinds: tuple[type[MessageKind], ...] = (),
-    ) -> tuple[BusRecord, ...]:
-        with self.observing() as db:
-            return AnsweredSource.unanswered(
-                db, scope, since, before, upper, limit, kinds,
-            )
 
     def unanswered_for_debtors(
         self,

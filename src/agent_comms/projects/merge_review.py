@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from agent_comms.installer.runtime_resolution import StackSources
 from agent_comms.planning.goal_management import Goals
-from agent_comms.planning.orders import HeadReviewRecord, HeadVerdict
+from agent_comms.planning.orders import HeadReviewRecord
 from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.head_review import (
     AcceptedHeadReview,
@@ -60,15 +60,6 @@ class MergeHeadReview(MergeContextReview, declared_name=None):
         inputs = cls.require_combined(request, repositories)
         cls.require_permission(request)
         return inputs
-
-    @classmethod
-    def require_verdict_merge(
-        cls, verdict: type[HeadVerdict] | HeadVerdict, request: PullRequestHead,
-        repositories: tuple[Repo, ...],
-    ) -> IntegrationInput:
-        """The queue merges only a promoted combined carrier of ok sources."""
-        verdict.require_ok(request)
-        return cls.require_merge(request, repositories)
 
     @classmethod
     def require_permission(cls, request: PullRequestHead) -> None:
