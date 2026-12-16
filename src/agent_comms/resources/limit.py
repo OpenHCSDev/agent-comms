@@ -13,7 +13,7 @@ not derive, the function restated. Here the facts live on the class.
 from __future__ import annotations
 
 from abc import abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily

@@ -5,9 +5,6 @@ import asyncio
 from functools import cached_property, partial
 from pathlib import Path
 
-from agent_comms.cli_bridges import (
-    hook_requests,  # Register the resident event declarations before serving the socket.
-)
 from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorRoute
 from agent_comms.cli_bridges.claude_subagents import FollowedSubagent, SubagentDirectory
 from agent_comms.cli_bridges.claude_transcript import FollowsClaudeTranscript, RunningClaude

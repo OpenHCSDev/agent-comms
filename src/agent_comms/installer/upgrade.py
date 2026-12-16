@@ -25,15 +25,13 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, ExitStack, contextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, ClassVar, TextIO
+from typing import TYPE_CHECKING
 
-from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.cli_bridges.bridge_pause import (
-    BridgeResume,
     SessionBridge,
     SessionBridgeResumes,
 )
@@ -63,31 +61,22 @@ from agent_comms.installer.upgrade_records import (
     CarriedRehearsal,
     CarriedRun,
     CreatedRun,
-    FinishedInstall,
     FreshRehearsal,
     InstalledUpgrade,
-    LiveInstall,
     LiveRun,
-    ObservedInstall,
     Rehearsal,
     RehearsedFiles,
     RehearsalFiles,
     RehearsedUpgrade,
-    RestartedServices,
     RetiredRun,
     RetiringRehearsal,
     StepRun,
-    StoppedOwners,
     UnchangedRehearsal,
     UnchangedRun,
-    UncopiedPractice,
     UncopiedRehearsal,
     UnresumedUpgrade,
-    Upgrade,
 )
-from agent_comms.nominal.compact_text import ReportLines
 from agent_comms.installer.backup import (
-    BackupReport,
     RestoreSpace,
     SavedFile,
     StoreBackup,
@@ -98,7 +87,6 @@ from agent_comms.installer.backup import (
 )
 from agent_comms.installer.carry import CarryChain
 from agent_comms.projects.checkout_allocations import StorageRule
-from agent_comms.registry.scoped_rule_deal import rule_gate_disabled_reasons
 from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.interpreter_operation import (
     AbortMaintenancePhase,
@@ -114,7 +102,6 @@ from agent_comms.installer.interpreter_operation import (
     LiveCheckoutPreparePhase,
     LivePhase,
     OutgoingRuntimeMaintenancePhase,
-    PhaseTiming,
     PracticePhase,
     PreparePhase,
     ProcessScanPhase,
@@ -128,8 +115,6 @@ from agent_comms.installer.interpreter_operation import (
     StoresAndRouteBackupPhase,
     TargetProgram,
 )
-from agent_comms.installer.owner_starts import OwnerStart
-from agent_comms.installer.practice import PracticeMeasurement
 from agent_comms.installer.probes.carry import (
     Carried,
     Carry,
@@ -143,24 +128,19 @@ from agent_comms.installer.refusals import (
     UpgradeRefused,
 )
 from agent_comms.installer.reporting import (
-    InstallOutcome,
     RootWriter,
-    UnfinishedInstall,
     UnpostedWriter,
 )
 from agent_comms.installer.request import InstallRequest
 from agent_comms.installer.runtime_home import RehearsalHome
 from agent_comms.installer.runtime_resolution import RuntimeResolution
 from agent_comms.installer.runtime_retention import (
-    RetirementOutcome,
     RuntimeRetention,
-    SweptRetirement,
 )
 from agent_comms.installer.runtime_stack import Extendable
 from agent_comms.installer.target_tree import TargetTree
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
-from agent_comms.nominal.field_codec import PathText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
 from agent_comms.registry.registry_store import RegistryStore

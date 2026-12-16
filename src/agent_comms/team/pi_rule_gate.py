@@ -35,7 +35,6 @@ from agent_comms.execution.native_arguments import ModelProvider, NativeArgument
 from agent_comms.team.compaction_recovery import ThreadCompactionRecovery
 from agent_comms.team.deal_delivery import DealDelivery
 from agent_comms.team.rule_deal import (
-    DealRecord,
     DealTrigger,
     DealtRuleGate,
     Redeals,

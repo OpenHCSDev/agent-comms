@@ -20,7 +20,6 @@ from agent_comms.planning.order_goal_actions import (
     FiledProblem,
     FreshChildOrderRecipient,
     OrderGoalAction,
-    ProblemOrder,
     ProblemOrderGoalAction,
 )
 from agent_comms.planning.owner_requests import NewestOpenRequest

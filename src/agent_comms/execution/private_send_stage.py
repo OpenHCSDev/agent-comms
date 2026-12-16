@@ -6,7 +6,6 @@ import asyncio
 import sqlite3
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
-from collections.abc import Iterator
 from dataclasses import dataclass
 
 from agent_comms.coordination.assignment_states import (

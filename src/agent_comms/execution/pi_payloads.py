@@ -125,7 +125,6 @@ from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.storage.recorded_time import EventMilliseconds, EventTime, UnrecordedEventTime
 from agent_comms.transcript.transcript_events import (
     NoticeTranscript,
-    SentTranscript,
     ToolEndTranscript,
     TranscriptEvent,
 )

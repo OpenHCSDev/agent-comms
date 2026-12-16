@@ -32,7 +32,6 @@ from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.cli_bridges.antigravity_protocol import (
     AntigravityRecord,
-    AntigravitySession,
 )
 from agent_comms.cli_bridges.antigravity_transcript import (
     AntigravityJsonLines,

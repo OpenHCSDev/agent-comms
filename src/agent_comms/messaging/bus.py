@@ -341,7 +341,7 @@ class BusReader(
 
     def claim_operation_used(self, operation_id: ClaimId) -> bool:
         with self.observing() as db:
-            return ClaimOperations.used(db, operation_id)
+            return ClaimOperations.exists(db, where='{operation_id} = ?', parameters=(operation_id,))
 
     def claim(self, seq: int) -> ClaimTransition:
         """Read attestation from the row's capability, never a retained-history floor."""
@@ -1221,7 +1221,7 @@ class Bus(
     ) -> Change:
         previous = HeldResources.all_claims(db)
         projected = transition.apply(previous, registry)
-        transition.require_new_operation(lambda operation: ClaimOperations.used(db, operation))
+        transition.require_new_operation(lambda operation: ClaimOperations.exists(db, where='{operation_id} = ?', parameters=(operation,)))
         return replace(transition, expired=tuple(
             resource for resource in previous
             if resource not in projected and resource not in transition.resources

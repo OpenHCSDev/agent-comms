@@ -62,8 +62,7 @@ class RecordedGoalInputReview(GoalWaitReview, PreparedStandbyReview):
         excluded: list[ExcludedInput] = []
         for row in self.unknown:
             if row.key not in self.eligible_keys:
-                excluded.append(ExcludedInput.excluded(
-                    row, reason=_INELIGIBLE_EXCLUSION_REASON.for_key(row.key)))
+                excluded.append(ExcludedInput.of(row, reason=_INELIGIBLE_EXCLUSION_REASON.for_key(row.key)))
             elif row.reviewed_for_goal(self.goal_id):
                 reviewed.append(UnresolvedInput.of(row))
             else:

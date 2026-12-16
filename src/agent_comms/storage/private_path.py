@@ -155,12 +155,6 @@ class FilesystemRole(DeclaredFamily, affix="Role"):
         return cls.opened(path, os.O_RDONLY, refusal, dir_fd=dir_fd)
 
     @classmethod
-    def updating(
-        cls, path: str | Path, refusal: Exception, *, dir_fd: int | None = None,
-    ) -> AbstractContextManager[int]:
-        return cls.opened(path, os.O_RDWR, refusal, dir_fd=dir_fd)
-
-    @classmethod
     def held(cls, fd: int, path: Path, refusal: Exception) -> None:
         observed = os.fstat(fd)
         cls.require(observed, refusal)

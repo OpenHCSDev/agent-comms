@@ -6,7 +6,7 @@ from abc import abstractmethod
 from functools import cached_property
 from pathlib import Path
 
-from agent_comms.installer.active_route import CommsRoute, resolve_comms_route
+from agent_comms.installer.active_route import resolve_comms_route
 from agent_comms.messaging.live_bus import LivePublishedBus
 from agent_comms.messaging.publisher import OwnerPublisher
 from agent_comms.messaging.sending import Messaging

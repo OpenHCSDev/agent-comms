@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from itertools import islice
-from typing import ClassVar
 
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.cli_support.context_option import ContextOptionCliCommand

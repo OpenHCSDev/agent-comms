@@ -7,7 +7,7 @@ from dataclasses import replace
 from functools import cached_property
 from multiprocessing.connection import Connection
 from threading import BoundedSemaphore, Lock
-from typing import ClassVar, Self
+from typing import ClassVar
 
 from metaclass_registry.mro_dispatch import handles
 

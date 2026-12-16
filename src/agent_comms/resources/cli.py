@@ -22,7 +22,7 @@ from functools import partial
 from pathlib import Path
 
 from agent_comms.resources.directory_queries import DirectoryQuery, ProcessPathWalk
-from agent_comms.resources.limit import Act, ResourceLimit, Scan, scan
+from agent_comms.resources.limit import ResourceLimit, Scan, scan
 from agent_comms.resources.limits import (
     BranchLimit,
     CPULimit,

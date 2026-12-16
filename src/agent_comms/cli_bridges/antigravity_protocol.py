@@ -4,10 +4,9 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections import deque
 from dataclasses import dataclass, field
-from typing import ClassVar
 
 from pydantic import Field, JsonValue
 

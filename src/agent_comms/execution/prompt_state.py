@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Never
+from typing import Never
 
 from agent_comms.execution.native_input_proof import NativeInputCommit
 from agent_comms.execution.native_pi import NativePiInputNotSent
@@ -13,7 +13,6 @@ from agent_comms.execution.native_session_callbacks import (
 )
 from agent_comms.execution.pi_events import AgentSettled, MessageStart, Response
 from agent_comms.execution.turn_failure import TerminalFailure
-from agent_comms.execution.turn_failure_reads import TerminalPromptRead
 from agent_comms.execution.turn_inbox import TurnInboxItem
 
 

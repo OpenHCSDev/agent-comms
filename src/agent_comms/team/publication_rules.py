@@ -12,7 +12,7 @@ from agent_comms.nominal.field_codec import PathText
 from agent_comms.planning.pull_requests import PullRequestLink
 from agent_comms.projects.commit_graph import UnpushedHead
 from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.projects.work_branches import CommitBase, WorkBranches
+from agent_comms.projects.work_branches import CommitBase
 from agent_comms.team.heartbeat_subjects import HeartbeatSubject, UnlandedHeadSubject
 from agent_comms.team.standing_rules import (
     DatedStandingRule,

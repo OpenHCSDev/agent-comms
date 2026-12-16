@@ -14,7 +14,6 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import cache, partial
 from pathlib import Path
-from typing import Annotated
 
 from agent_comms.coordination.errors import HistoricalSourceChanged
 from agent_comms.errors import UnregisteredThreadError
@@ -24,13 +23,11 @@ from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.messaging.channel_targets import CommandTarget, NamedTarget, ThreadTarget
 from agent_comms.messaging.channels import Channel
 from agent_comms.messaging.historical_wire import (
-    AllHistoricalSenders,
     ConversationObservation,
     ConversationRevision,
     HistoricalSenders,
     HistoricalThread,
     NamedHistoricalSender,
-    UnobservedConversation,
 )
 from agent_comms.messaging.history_source import HistoricalMessage, HistorySource
 from agent_comms.messaging.message_page import (
@@ -57,9 +54,8 @@ from agent_comms.messaging.read_basis import (
     SenderDisplayScope,
 )
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
-from agent_comms.messaging.revision_views import BusSourceView
 from agent_comms.nominal.field_codec import ScratchName
-from agent_comms.presentation import BusPresentation, WireRevision
+from agent_comms.presentation import BusPresentation
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_document import CatalogDocument
 from agent_comms.registry.catalog_store import ChannelCatalog
@@ -67,7 +63,7 @@ from agent_comms.registry.history_read_source import HistoryReadSource
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.thread_identity import UnrecordedThreadIncarnation
-from agent_comms.registry.threads import Thread, ThreadProvenance
+from agent_comms.registry.threads import Thread
 from agent_comms.storage.file_observation import FileObservation, FileRevision
 from agent_comms.storage.locked_store import DocumentChange, EmptyTupleDocument, RootFile
 from agent_comms.storage.maintenance_barrier import CarriedDocument

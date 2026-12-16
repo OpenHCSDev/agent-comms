@@ -42,7 +42,7 @@ from contextlib import AsyncExitStack, aclosing, contextmanager
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar
+from typing import Any, ClassVar, Generic, TypeVar
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
@@ -62,7 +62,6 @@ from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_proof import NativeContextProof, NativeInputCommit
 from agent_comms.execution.native_pi import NativePiRpcLaunch, read_tracked_input_commitment
 from agent_comms.execution.native_session_callbacks import (
-    NativeSessionCallbacks,
     PromptSessionCallbacks,
     SessionOutputCallbacks,
 )
@@ -94,7 +93,6 @@ from agent_comms.execution.turn_failure import (
     NativePreflightExit,
     TurnFailure,
 )
-from agent_comms.execution.turn_failure_reads import TerminalSessionRead
 from agent_comms.execution.turn_inbox import TurnInbox, TurnInboxItem
 from agent_comms.execution.turn_inputs import InputForwarding
 from agent_comms.execution.turn_item import PiRequestKey

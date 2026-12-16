@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 
 from agent_comms.nominal.async_types import UnitTask
 from dataclasses import dataclass

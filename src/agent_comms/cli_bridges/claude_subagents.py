@@ -19,7 +19,7 @@ from collections.abc import AsyncIterator, Iterable, Iterator
 from datetime import datetime
 from contextlib import aclosing
 from dataclasses import dataclass, field
-from functools import cached_property, partial
+from functools import partial
 from pathlib import Path
 from typing import BinaryIO, ClassVar
 
@@ -48,7 +48,7 @@ from agent_comms.messaging.message_files import MessageFile
 from agent_comms.messaging.message_reference import BridgeBeginning
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.watched import ChangeSignal, Watched
-from agent_comms.nominal.field_codec import ThreadLookup, TimestampText
+from agent_comms.nominal.field_codec import TimestampText
 from agent_comms.registry.thread_status import HeartbeatThreadStatus
 from agent_comms.storage.native_changes import (
     ChangeSource,
