@@ -14,7 +14,6 @@ from typing import AsyncIterator, ClassVar, Self
 
 import aiohttp
 
-from agent_comms.cli_bridges.turn_interrupt import InterruptibleTurnStarted
 from agent_comms.cli_bridges.codex_connection import CodexConnection
 from agent_comms.cli_bridges.goal_semantics import CodexGoalHarness
 from agent_comms.cli_bridges.codex_protocol import (
@@ -40,10 +39,14 @@ from agent_comms.cli_bridges.delivery_outcome import (
 from agent_comms.cli_bridges.harness_delivery_states import SentInputMonitor
 from agent_comms.cli_bridges.context_input import ContextInputMonitor
 from agent_comms.context_segments.watcher import WatcherRole
+from agent_comms.execution.cli_turn import InterruptibleCliTurn
 from agent_comms.execution.context_receipts import RetainedInstructions
 from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.execution.runtime_info import AgentRuntimeInfo
+from agent_comms.execution.runtime_info_projection import RuntimeInfoProjection
 from agent_comms.execution.turn_context import ContextSegment
 from agent_comms.cli_bridges.harness_questions import QuestionsOnBus
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.transport.asked_questions import AskedQuestions
 from agent_comms.cli_bridges.history import CodexHistory, HarnessAddress, TurnControl
 from agent_comms.cli_bridges.runtime_updates import (
@@ -74,6 +77,32 @@ from agent_comms.messaging.messages import Message
 from agent_comms.messaging.send_result import SendResult
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import UnreportedTools
+
+
+@dataclass(frozen=True)
+class CliTurnObservation(RuntimeInfoProjection[AgentRuntimeInfo]):
+    owner: ThreadLookup
+    started: InterruptibleTurnStarted
+
+    def project_runtime_info(self, current: AgentRuntimeInfo) -> AgentRuntimeInfo:
+        if not current.cli_session:
+            raise ValueError("The bridge reported a turn before identifying its session.")
+        return replace(current, cli_turn=InterruptibleCliTurn(
+            self.owner, ProcessIdentity.current(), current.cli_session, self.started.address,
+            self.started.turn_id, current.timestamp,
+        ))
+
+
+@dataclass(frozen=True, kw_only=True)
+class InterruptibleTurnStarted(TurnStarted):
+    address: str
+    turn_id: NativeTurnId
+
+    def publish(self, output: ThreadOutput) -> None:
+        output.agents.observe_runtime_info(
+            output.activity_thread, CliTurnObservation(output.transcript.lookup, self),
+        )
+        super().publish(output)
 
 
 @dataclass

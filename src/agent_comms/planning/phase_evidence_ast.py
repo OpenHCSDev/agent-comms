@@ -8,7 +8,35 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from agent_comms.planning.ast_field_decoders import capture_names, variadic_parameters
+
+
+def capture_names(
+    node: ast.ExceptHandler | ast.MatchAs | ast.MatchStar | ast.MatchMapping,
+) -> tuple[str, ...]:
+    """The name a handler or capture pattern binds itself: none for `_` or bare."""
+
+    match node:
+        case (
+            ast.ExceptHandler(name=str() as name)
+            | ast.MatchAs(name=str() as name)
+            | ast.MatchStar(name=str() as name)
+            | ast.MatchMapping(rest=str() as name)
+        ):
+            return (name,)
+    return ()
+
+
+def variadic_parameters(arguments: ast.arguments) -> tuple[ast.arg, ...]:
+    """The `*args` and `**kwargs` parameters a signature declares, in that order."""
+
+    match arguments:
+        case ast.arguments(vararg=ast.arg() as vararg, kwarg=ast.arg() as kwarg):
+            return (vararg, kwarg)
+        case ast.arguments(vararg=ast.arg() as only) | ast.arguments(
+            kwarg=ast.arg() as only
+        ):
+            return (only,)
+    return ()
 
 
 @dataclass(frozen=True)

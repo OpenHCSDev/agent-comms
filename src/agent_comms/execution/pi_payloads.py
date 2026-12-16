@@ -21,7 +21,7 @@ from agent_comms.execution.acp_failure import ExhaustedRetry, RecoveredRetry
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.backend_query import BackendQueryResponse
 from agent_comms.execution.failure_source import FailureSource
-from agent_comms.execution.native_file_artifact import NativeFileArtifact
+from agent_comms.execution.native_integer import NativeIntegerBounds
 from agent_comms.execution.native_output import AssistantOutput, NativeOutputScope, ToolOutput
 from agent_comms.execution.native_session_reopen import (
     NativeSessionIdentity,
@@ -100,6 +100,7 @@ from agent_comms.execution.turn_item import CompactionChargeId, ProviderResponse
 from agent_comms.execution.turn_phase import FailedPhase, TurnPhase
 from agent_comms.messaging.routing import Routing
 from agent_comms.messaging.published_message import MessagePublished
+from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.transcript.transcript_events import SpokenTextWire
 from agent_comms.nominal.field_codec import (
     ExternalNull,
@@ -130,6 +131,24 @@ from agent_comms.transcript.transcript_events import (
 )
 from agent_comms.transport.tool_declaration import ToolDeclaration
 from agent_comms.transport.tool_result import DeclaredReply
+
+
+class NativeFileArtifact(DeclaredFamily, affix="FileArtifact"):
+    """The original result carries its own declared evidence membership."""
+
+
+@dataclass(frozen=True)
+class Utf8FileWriteArtifact(
+    NativeFileArtifact, NativeIntegerBounds, declared_name="utf8_file_write"
+):
+    operation_path: str
+    digest: TextDigest
+    byte_count: int
+
+    def __post_init__(self):
+        if not Path(self.operation_path).is_absolute():
+            raise ValueError("Original SDK operation requires its addressed absolute path")
+        self.require_integer(self.byte_count, "Original SDK operation byte count")
 
 
 @dataclass(frozen=True)

@@ -4,8 +4,8 @@
 
 import pytest
 
-from agent_comms.execution.native_session_prepare import NativeSessionPreparation
 from agent_comms.execution.pi_counts import UnreportedCount
+from agent_comms.execution.pi_native_backend import NativeSessionPreparation
 from agent_comms.execution.pi_vocabulary import OffThinkingLevel
 from agent_comms.execution.turn_failure import QueuedInputMissing
 from agent_comms.execution.turn_inbox import (

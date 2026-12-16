@@ -7,7 +7,7 @@ from pathlib import Path
 
 from agent_comms.cli_verbs.cli_command import TargetActionCommand
 from agent_comms.cli_verbs.rename_thread import RenameThreadCliCommand
-from agent_comms.execution.pi_session_name import sync_pi_session_name
+from agent_comms.execution.pi_native_backend import sync_pi_session_name
 
 
 def test_rename_thread_verb_is_registered_target_action() -> None:
@@ -75,7 +75,7 @@ def test_inbound_pi_and_antigravity_session_rename_events() -> None:
 
 def test_sync_pi_session_name_skips_binary_session_files(tmp_path) -> None:
     """Binary Antigravity .pb or invalid-UTF-8 files must be ignored without raising."""
-    from agent_comms.execution.pi_session_name import sync_pi_session_name
+    from agent_comms.execution.pi_native_backend import sync_pi_session_name
 
     pb = tmp_path / "session.pb"
     pb_bytes = b"\x0a\x0e\x80\xffbinary-protobuf"

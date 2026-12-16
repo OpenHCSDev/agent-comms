@@ -8,6 +8,9 @@ worktrees. Nothing here is stored.
 
 from __future__ import annotations
 
+import ast
+import io
+import tokenize
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -33,12 +36,45 @@ from agent_comms.projects.git_history import (
     DetachedHead,
     RepositoryReads,
 )
-from agent_comms.projects.code_lines import CodeLines
 from agent_comms.projects.git_errors import GitCommandError, SourceReadFailure
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms_hooks import ToolRefusedError
+
+
+class CodeLines:
+    @classmethod
+    def of(cls, source: str) -> int:
+        module = ast.parse(source)
+        leading: set[ast.stmt] = set()
+        statements = module.body
+        if ast.get_docstring(module, clean=False) is not None:
+            leading.add(statements[0])
+            statements = statements[1:]
+        for statement in statements:
+            if not isinstance(statement, (ast.Import, ast.ImportFrom)):
+                break
+            leading.add(statement)
+        excluded = {
+            line
+            for statement in leading
+            for line in range(statement.lineno, statement.end_lineno + 1)
+        }
+        # A remaining statement can share an import/docstring's physical line.
+        excluded.difference_update(
+            statement.lineno for statement in module.body if statement not in leading
+        )
+        comments = {
+            token.start[0]
+            for token in tokenize.generate_tokens(io.StringIO(source).readline)
+            if token.type == tokenize.COMMENT and not token.line[: token.start[1]].strip()
+        }
+        return sum(
+            1
+            for number, line in enumerate(source.splitlines(), 1)
+            if line.strip() and number not in excluded and number not in comments
+        )
 
 
 class ClosedPullRequestsContract(ABC):
