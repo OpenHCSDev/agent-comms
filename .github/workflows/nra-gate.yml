@@ -125,6 +125,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version-file: pyproject.toml
+      - name: Restore the common checker environment
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/checker-venv
+          key: checker-venv-${{ runner.os }}-${{ hashFiles('uv.lock', 'stack/uv.lock', 'pyproject.toml') }}
+          restore-keys: |
+            checker-venv-${{ runner.os }}-
       - name: Bootstrap Core and checker dependencies at live sibling mains
         uses: ./.github/actions/install-core
         with:
@@ -278,6 +285,14 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version-file: pyproject.toml
+      - name: Cache uv downloads and wheel builds
+        if: steps.reach.outputs.reaches == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-stack-${{ runner.os }}-${{ hashFiles('stack/uv.lock', 'pyproject.toml') }}
+          restore-keys: |
+            uv-stack-${{ runner.os }}-
       - name: Install uv
         if: steps.reach.outputs.reaches == 'true'
         run: |
@@ -395,20 +410,17 @@ jobs:
         with:
           python-version-file: pyproject.toml
 
-      # The checker environment and uv's own download/build cache depend only on the locks,
-      # so every head that changes only src/ or tools/ rebuilds the same bytes. Restoring them
-      # turns the cold resolve, download and install into a verify; both steps below still run
-      # and still check the pins, so a stale or partial entry can only cost time, never truth.
-      - name: Restore the checker environment and uv's cache
+      # The checker environment depends only on the locks, so every head that changes only src/
+      # or tools/ rebuilds the same bytes. Restoring it turns cold install into a verify; both
+      # steps below still run and still check the pins, so a stale entry only costs time, never truth.
+      - name: Restore the common checker environment
         if: steps.reach.outputs.reaches == 'true'
         uses: actions/cache@v4
         with:
-          path: |
-            ~/.cache/uv
-            ${{ runner.temp }}/checker-venv
-          key: checker-${{ runner.os }}-${{ matrix.kind }}-${{ hashFiles('uv.lock', 'stack/uv.lock', 'pyproject.toml') }}
+          path: ${{ runner.temp }}/checker-venv
+          key: checker-venv-${{ runner.os }}-${{ hashFiles('uv.lock', 'stack/uv.lock', 'pyproject.toml') }}
           restore-keys: |
-            checker-${{ runner.os }}-${{ matrix.kind }}-
+            checker-venv-${{ runner.os }}-
 
       - name: Bootstrap Core and checker dependencies at live sibling mains
         if: steps.reach.outputs.reaches == 'true'
@@ -434,9 +446,13 @@ jobs:
       - if: steps.reach.outputs.reaches == 'true'
         uses: actions/cache/restore@v4
         with:
-          path: ~/.cache/agent-comms
-          key: nra-gate-${{ matrix.kind }}-${{ needs.base.outputs.base }}
-          restore-keys: nra-gate-${{ matrix.kind }}-
+          path: |
+            ~/.cache/agent-comms
+            ~/.cache/nominal-refactor-advisor
+          key: nra-gate-v2-${{ matrix.kind }}-${{ needs.base.outputs.base }}
+          restore-keys: |
+            nra-gate-v2-${{ matrix.kind }}-
+            nra-gate-${{ matrix.kind }}-
 
       - name: No new structural debt against the base
         id: gate
