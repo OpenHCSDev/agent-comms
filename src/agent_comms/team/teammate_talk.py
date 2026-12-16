@@ -8,7 +8,6 @@ without anyone reading #comms by hand. A stall is never read from prose: a phras
 
 from __future__ import annotations
 
-from abc import abstractmethod
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -19,10 +18,9 @@ from agent_comms.comms import Comms
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.team.standing_rules import (
-    FamilyScan,
     HeartbeatFrame,
     HolderLine,
-    UndatedStandingRule,
+    UndatedFamilyScan,
 )
 from agent_comms.ui_model.teammate_state import TeammateObservation, TeammateState
 
@@ -82,7 +80,7 @@ class TeammateTalk:
 
 
 @dataclass(frozen=True)
-class Ceremony(UndatedStandingRule, HolderLine, FamilyScan):
+class Ceremony(UndatedFamilyScan, HolderLine):
     """A unit publishes far more text than it commits: the report has become the work."""
 
     characters: int = field(compare=False)

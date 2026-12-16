@@ -3,8 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Self
 
-from agent_comms.cli_support.named import NamedCliCommand
-from agent_comms.cli_verbs.cli_command import PinMenuLabel, TargetActionCommand
+from agent_comms.cli_verbs.cli_command import (
+    NamedTargetActionCommand,
+    PinMenuLabel,
+)
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.pin_thread import PinThreadCliCommand
 from agent_comms.messaging.channels import Channel
@@ -15,8 +17,11 @@ from agent_comms.registry.registry_document import RegistrySnapshot, ResolvedCha
 
 
 @dataclass(frozen=True, kw_only=True)
-class PinChannelCliCommand(PinMenuLabel, NamedCliCommand, TargetActionCommand[Channel],
-                           declared_name="pin-channel"):
+class PinChannelCliCommand(
+    PinMenuLabel,
+    NamedTargetActionCommand[Channel],
+    declared_name='pin-channel',
+):
     help = "Set channel pin"
     pinned: Annotated[
         bool, TargetBound(), Argument(flags=("--pinned",))

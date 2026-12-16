@@ -21,7 +21,7 @@ from agent_comms.execution.publication_measurements import (
 from agent_comms.execution.request_progress import RequestProgress
 from agent_comms.execution.turn_lease import TurnLeaseFence
 from agent_comms.nominal.field_codec import FieldCodec, InputId, WireOmitDefault
-from agent_comms.storage.locked_store import PatternFile, RuntimeFile
+from agent_comms.storage.locked_store import RuntimePatternFile
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -124,7 +124,7 @@ def record_acquisition_progress(
     )
 
 
-class RequestObservations(RuntimeFile, PatternFile):
+class RequestObservations(RuntimePatternFile):
     """The original append-only request diagnostic stream and its publication."""
 
     filename = "diagnostics/{turn_id}.requests.jsonl"

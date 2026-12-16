@@ -5,14 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar, Self
 
-from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_result import ToolCliResult
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.page_traversal import PageCursor
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.transport.tool_result import ToolResult
 
 @dataclass(frozen=True)
-class HistoryPageResult(CliResult, ToolResult):
+class HistoryPageResult(ToolCliResult):
     messages_key: ClassVar[str] = "messages"
     messages: tuple[Message, ...]
     has_older: bool

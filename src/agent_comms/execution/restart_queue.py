@@ -19,7 +19,7 @@ from typing import Annotated, ClassVar, Self, TextIO
 
 from metaclass_registry.declared_family import DeclaredFamily, UntaggedRecords
 
-from agent_comms.cli_verbs.cli_result import ResultShower, TargetEditResult
+from agent_comms.cli_verbs.cli_result import ResultShower, TargetEditRecord
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import CoordinationError
@@ -221,7 +221,7 @@ class QueuedRestart(UntaggedRecords, RecordMember, RestartRows, TypedTable):
 
 
 @dataclass(frozen=True)
-class RestartQueued(RecordMember, TargetEditResult):
+class RestartQueued(TargetEditRecord):
     restart: QueuedRestart
 
     def show(self, shower: ResultShower, label: str, title: str) -> None:

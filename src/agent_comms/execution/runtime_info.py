@@ -12,7 +12,7 @@ from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 from abc import abstractmethod
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Annotated, ClassVar
+from typing import Annotated, ClassVar
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.context_reading import ContextReading, UnmeasuredContext
@@ -26,8 +26,9 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.registry.thread_owned_state import ThreadOwnedState
 from agent_comms.storage.locked_store import DocumentChange
-from agent_comms.storage.maintenance_barrier import CarriedDocument
-from agent_comms.storage.store_files import DependentSingleFileStore
+from agent_comms.storage.maintenance_barrier import (
+    DependentCarriedSingleFileStore,
+)
 
 
 
@@ -93,11 +94,7 @@ class RuntimeInfoDocument(SingleFieldValue):
 
 
 @dataclass(frozen=True, slots=True)
-class RuntimeInfoStore(
-    DependentSingleFileStore,
-    ThreadOwnedState,
-    CarriedDocument[RuntimeInfoDocument],
-):
+class RuntimeInfoStore(DependentCarriedSingleFileStore[RuntimeInfoDocument], ThreadOwnedState):
     """Latest observations, independently committed from the registry/log."""
 
     filename: ClassVar[str] = "runtime_info.json"

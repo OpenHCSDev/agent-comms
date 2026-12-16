@@ -40,6 +40,7 @@ from agent_comms.storage.private_path import PrivateFileRole
 from agent_comms.storage.store_files import (
     UNBOUNDED_STORE_READ,
     AtomicFile,
+    DependentSingleFileStore,
     RegistryLocking,
     StoreLock,
     StoreReadBudget,
@@ -821,3 +822,11 @@ class CarriedDocument[T](LockedStore[T], HolderWrittenFile, declared_name=None):
         async with super().write_guard_async(path, read_budget=read_budget) as lock:
             cls.require_maintenance_open_at(path)
             yield lock
+
+
+class DependentCarriedSingleFileStore[T](
+    DependentSingleFileStore, CarriedDocument[T], declared_name=None
+):
+    """A carried single-file JSON document store whose writes depend on the bus lock."""
+
+    __slots__ = ()

@@ -8,19 +8,19 @@ from typing import Annotated
 
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.cli_verbs.cli_command import TargetCommand
-from agent_comms.cli_verbs.cli_result import TargetEditResult
-from agent_comms.nominal.field_codec import Argument, PathText, RecordMember
+from agent_comms.cli_verbs.cli_result import TargetEditRecord
+from agent_comms.nominal.field_codec import Argument, PathText
 from agent_comms.team.rule_deal import RuleGateSettings, SessionRuleDeal
 
 
 @dataclass(frozen=True)
-class RuleGateConfiguredResult(RecordMember, TargetEditResult):
+class RuleGateConfiguredResult(TargetEditRecord):
     stem: Annotated[Path, PathText]
     settings: RuleGateSettings
 
 
 @dataclass(frozen=True)
-class ThreadRuleGateConfiguredResult(RecordMember, TargetEditResult):
+class ThreadRuleGateConfiguredResult(TargetEditRecord):
     """A thread's rule gate settings after an edit: what its Settings scope now resolves to."""
 
     thread: str

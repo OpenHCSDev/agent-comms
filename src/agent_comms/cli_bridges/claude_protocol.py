@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import ClassVar, Literal
 from xml.etree import ElementTree
@@ -16,7 +16,6 @@ from pydantic import (
     model_validator,
 )
 
-from agent_comms.cli_bridges.cli_protocol import StructuredTurnWire
 from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
 from agent_comms.cli_bridges.claude_session_state import (
     STARTED_TASK_RESULT,
@@ -38,6 +37,7 @@ from agent_comms.cli_bridges.cli_protocol import (
     HistoryRecord,
     OpenWire,
     RecordUpdateWire,
+    StructuredTurnWire,
     SubagentProgressWire,
     TaggedWire,
     TurnEndingWire,
@@ -489,8 +489,9 @@ class MonitorTaskNotification(TaskEnvelope):
                      for frame in self.frames)
 
 
-class TaskContent(WireModel):
-    """Both external task-record shapes share envelope decoding and observations."""
+class TaskText(WireModel):
+    """External task-record text block owning envelope decoding and observations."""
+    type: Literal['text'] = 'text'
     text: TaskEnvelope
 
     @field_validator('text', mode='before')
@@ -506,10 +507,6 @@ class TaskContent(WireModel):
 
     def notices(self, at: float) -> tuple[SubagentNotice, ...]:
         return self.text.notices(at)
-
-
-class TaskText(TaskContent):
-    type: Literal['text'] = 'text'
 
 
 class TaskMessage(ContentBlocks):

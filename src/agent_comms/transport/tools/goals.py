@@ -9,7 +9,6 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Annotated, ClassVar
 
-from pydantic import JsonValue
 
 from agent_comms.execution.input_key import InputKeyText
 from agent_comms.execution.pi_payloads import PublishedGoalToolDetails
@@ -127,7 +126,7 @@ class TeammateGoal(SingleFieldValue):
 
 
 @dataclass(frozen=True, kw_only=True)
-class GoalChangeTool(ThreadToolRequest):
+class GoalChangeTool(GoalsArea, ThreadToolRequest):
     """Your own goal, or a teammate's when thread names one: responsibility for goals is
     shared, and PeerInvocable owns what a teammate may not change."""
 
@@ -144,7 +143,7 @@ class GoalChangeTool(ThreadToolRequest):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsSetGoalTool(GoalsArea, GoalChangeTool):
+class CommsSetGoalTool(GoalChangeTool):
     label = "Set persistent goal"
     description = (
         "Set or replace your own persistent goal, or a teammate's when thread names one. "
@@ -216,7 +215,7 @@ class CommsGoalTool(GoalsArea, ThreadToolRequest):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsResumeGoalTool(GoalsArea, GoalChangeTool):
+class CommsResumeGoalTool(GoalChangeTool):
     label = "Resume paused goal"
     description = (
         "Resume a paused goal, your own or a teammate's, with the same ID only after an explicit "
@@ -244,7 +243,7 @@ class CommsResumeGoalTool(GoalsArea, GoalChangeTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsEditGoalTool(GoalsArea, GoalChangeTool):
+class CommsEditGoalTool(GoalChangeTool):
     label = "Edit goal text"
     description = (
         "Edit an existing goal's text, your own or a teammate's, while keeping its identity, "
@@ -267,7 +266,7 @@ class CommsEditGoalTool(GoalsArea, GoalChangeTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsClearGoalTool(GoalsArea, GoalChangeTool):
+class CommsClearGoalTool(GoalChangeTool):
     label = "Clear goal"
     description = (
         "Clear a goal, your own or a teammate's, leaving that thread with no goal. Held "
@@ -286,7 +285,7 @@ class CommsClearGoalTool(GoalsArea, GoalChangeTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsPauseGoalTool(GoalsArea, GoalChangeTool):
+class CommsPauseGoalTool(GoalChangeTool):
     label = "Pause goal"
     description = (
         "Pause a goal, your own or a teammate's, keeping its identity; comms_resume_goal "

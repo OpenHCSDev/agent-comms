@@ -44,13 +44,12 @@ from agent_comms.installer.harness_install import (
     OpenCodeHarness,
     PiHarness,
 )
-from agent_comms.nominal.field_codec import SubclassUnion
 from agent_comms.registry.thread_text import (
     AbsentText,
     AnySession,
     ExpectedSession,
     GivenText,
-    TextChoice,
+    TextChoiceUnion,
     ThreadText,
 )
 
@@ -135,7 +134,7 @@ class ReadAtOnce(ABC):
             yield update
 
 
-class HarnessAddress(SubclassUnion, TextChoice, affix="Address"):
+class HarnessAddress(TextChoiceUnion, affix='Address'):
     """How a running harness is reached (socket, server URL), when the import names it."""
 
 

@@ -6,7 +6,7 @@ import os
 import sys
 import sysconfig
 from abc import ABC, abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, MutableMapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
@@ -23,16 +23,11 @@ from agent_comms.nominal.field_codec import (
     NativeScope,
     PathText,
     RuntimeScope,
-    SubclassUnion,
     TextRepresentation,
     WireName,
     WireOmitDefault,
 )
-from agent_comms.registry.thread_text import (
-    AbsentText,
-    GivenText,
-    TextChoice,
-)
+from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoiceUnion
 
 
 class CallingThreadUnavailable(RelationViolationError):
@@ -304,7 +299,7 @@ class SpecifiedImportPath(ImportPath):
         return SpecifiedImportPath(os.pathsep.join((str(root), *entries)))
 
 
-class EnvironmentValue(SubclassUnion, TextChoice, affix="Variable"):
+class EnvironmentValue(TextChoiceUnion, affix='Variable'):
     """One inherited environment variable: its text, or unset."""
 
 

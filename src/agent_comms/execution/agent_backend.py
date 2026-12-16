@@ -43,7 +43,6 @@ from agent_comms.execution.process_identity import NoProcess, ProcessState
 from agent_comms.execution.history_view import OwnHistory
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import CompactionCap, ModelProvider
-from agent_comms.execution.pi_vocabulary import CompactionReason
 from agent_comms.execution.session_revision import NoSessionObservation, SessionObservation
 from agent_comms.execution.transcript_cursor_reads import (
     TranscriptHistorySource,
@@ -767,4 +766,10 @@ class DeclaredThreadServingBackend(DeclaredAgentBackend, declared_name=None):
         raise BackendDeclarationError(
             f"{type(self).__name__} is a declaration; instantiate via {type(self).runtime_module}"
         )
+
+
+class DeclaredForkingThreadBackend(
+    DeclaredThreadServingBackend, DeclaredForkingBackend, Forks, declared_name=None
+):
+    """Lightweight backend declaration for a thread-serving backend that supports forking."""
 

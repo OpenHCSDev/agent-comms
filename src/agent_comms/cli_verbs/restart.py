@@ -6,7 +6,7 @@ from typing import Annotated
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.cli_verbs.cli_command import TargetActionCommand
 from agent_comms.cli_verbs.cli_commands import _shell_words
-from agent_comms.cli_verbs.cli_result import TargetEditResult
+from agent_comms.cli_verbs.cli_result import TargetEditRecord
 from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.execution.native_arguments import (
     ConfiguredBinary,
@@ -20,14 +20,13 @@ from agent_comms.nominal.field_codec import (
     Argument,
     NamedArgumentGroup,
     Normalize,
-    RecordMember,
     TargetBound,
     WireName,
 )
 
 
 @dataclass(frozen=True)
-class OwnersRestartedResult(RecordMember, TargetEditResult):
+class OwnersRestartedResult(TargetEditRecord):
     restarted: tuple[OwnerRestartResult, ...]
 
 

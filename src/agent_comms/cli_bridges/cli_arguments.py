@@ -9,8 +9,7 @@ from typing import Never, Self
 
 from agent_comms.cli_verbs.cli_verb import CliCommand
 from agent_comms.execution.launch_root import DefaultLaunch, LaunchRequest, LaunchRoot
-from agent_comms.nominal.field_codec import SubclassUnion
-from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice
+from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoiceUnion
 
 
 class CommandParsing:
@@ -59,7 +58,7 @@ class CliParserExit(SystemExit):
         self.text = text
 
 
-class CliParserText(SubclassUnion, TextChoice, affix="CliParserText"):
+class CliParserText(TextChoiceUnion, affix='CliParserText'):
     """The parser's text carried to the invocation that owns its output."""
 
 

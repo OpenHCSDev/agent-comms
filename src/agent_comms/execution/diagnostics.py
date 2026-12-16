@@ -27,14 +27,14 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.registry.activity import DrainDiagnostic
 from agent_comms.registry.threads import Thread
-from agent_comms.storage.locked_store import PatternFile, RuntimeFile
+from agent_comms.storage.locked_store import RuntimePatternFile
 from agent_comms.storage.store_files import AtomicFile
 
 if TYPE_CHECKING:
     from agent_comms.execution.pi_events import Response
 
 
-class OwnerProcessOutput(RuntimeFile, PatternFile):
+class OwnerProcessOutput(RuntimePatternFile):
     """Startup output retained by the owner launcher."""
 
     filename = "diagnostics/owner-{lookup}-{id}.log"
@@ -162,7 +162,7 @@ class HeldDiagnosticSourceError(DiagnosticSourceError):
         return document
 
 
-class DiagnosticDocument(RuntimeFile, PatternFile, MroDispatch):
+class DiagnosticDocument(RuntimePatternFile, MroDispatch):
     """Publish diagnostic documents through their single declared location."""
 
     filename = "diagnostics/{name}.json"

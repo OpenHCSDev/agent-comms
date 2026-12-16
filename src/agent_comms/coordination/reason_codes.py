@@ -5,11 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from agent_comms.coordination.contracts import MAX_REASON_CODE_CHARS, MAX_SANITIZED_DETAIL_CHARS
-from agent_comms.nominal.field_codec import SubclassUnion
-from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice
+from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoiceUnion
 
 
-class ReasonCode(SubclassUnion, TextChoice, affix="ReasonCode"):
+class ReasonCode(TextChoiceUnion, affix='ReasonCode'):
     """A bounded reason, stored as its text, or SQL NULL when the change named none."""
 
 
@@ -27,7 +26,7 @@ class NoReasonCode(AbsentText, ReasonCode):
     pass
 
 
-class RecoveryDetail(SubclassUnion, TextChoice, affix="Detail"):
+class RecoveryDetail(TextChoiceUnion, affix='Detail'):
     """A recovery audit's sanitized detail, stored as its text, or SQL NULL when none was kept."""
 
 

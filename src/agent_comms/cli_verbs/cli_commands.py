@@ -5,22 +5,21 @@ from __future__ import annotations
 import argparse
 import re
 import shlex
-from abc import ABC
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.cli_verbs.cli_result import CliResult, TargetEditResult
+from agent_comms.cli_verbs.cli_result import CliResult, TargetEditRecord
 from agent_comms.cli_verbs.cli_verb import CliCommand
 from agent_comms.execution.process_identity import ProcessState
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingLevelField
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import (
     Argument,
-    RecordMember,
     boundary_decoder,
 )
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import ThreadModel
+from agent_comms.registry.thread_results import NamedChangeResult
 from agent_comms.registry.thread_settings import ContextEditPolicy
 
 
@@ -61,12 +60,12 @@ def _message_reference(value: str) -> dict[str, object]:
 
 
 @dataclass(frozen=True)
-class ThreadStoppedResult(RecordMember, TargetEditResult):
+class ThreadStoppedResult(TargetEditRecord):
     stopped: str
 
 
 @dataclass(frozen=True)
-class ThreadArchivedResult(RecordMember, TargetEditResult):
+class ThreadArchivedResult(TargetEditRecord):
     archived: str
 
 
@@ -78,7 +77,7 @@ class ThreadDeleted(CliResult):
 
 
 @dataclass(frozen=True)
-class ThreadCreatedResult(RecordMember, TargetEditResult):
+class ThreadCreatedResult(TargetEditRecord):
     created: str
     process_identity: ProcessState
 
@@ -87,7 +86,7 @@ class ThreadCreatedResult(RecordMember, TargetEditResult):
 
 
 @dataclass(frozen=True)
-class ThreadTagsResult(RecordMember, TargetEditResult):
+class ThreadTagsResult(TargetEditRecord):
     thread: str
     tags: frozenset[str]
 
@@ -98,32 +97,30 @@ class TeammatesResult(CliResult):
 
 
 @dataclass(frozen=True)
-class TagRenamedResult(RecordMember, TargetEditResult):
+class TagRenamedResult(TargetEditRecord):
     renamed: str
     name: str
 
 
 @dataclass(frozen=True)
-class ViewDeletedResult(RecordMember, TargetEditResult):
+class ViewDeletedResult(TargetEditRecord):
     deleted_view: str
 
 
 @dataclass(frozen=True)
-class TargetReadResult(RecordMember, TargetEditResult):
+class TargetReadResult(TargetEditRecord):
     read: str
 
 
 @dataclass(frozen=True)
-class ThreadPinnedResult(RecordMember, TargetEditResult):
+class ThreadPinnedResult(TargetEditRecord):
     thread: str
     pinned: bool
 
 
 @dataclass(frozen=True)
-class ThreadRenamedResult(RecordMember, TargetEditResult):
-    previous: str
-    current: str
-    changed: bool
+class ThreadRenamedResult(NamedChangeResult, TargetEditRecord):
+    pass
 
 
 @dataclass(frozen=True)
@@ -132,7 +129,7 @@ class UserMessageSentResult(CliResult):
 
 
 @dataclass(frozen=True)
-class ThreadConfiguredResult(RecordMember, TargetEditResult):
+class ThreadConfiguredResult(TargetEditRecord):
     configured: str
     model: ThreadModel
     thinking_level: ThinkingLevelField

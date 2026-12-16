@@ -9,7 +9,7 @@ from typing import cast
 from pydantic import JsonValue
 
 from agent_comms.cli_verbs.reply_output import ReplyOutput
-from agent_comms.nominal.field_codec import FieldCodec, PresenceExclude, SubclassUnion
+from agent_comms.nominal.field_codec import FieldCodec, PresenceExclude, RecordMember, SubclassUnion
 from agent_comms.transport.tool_result import DeclaredReply, ToolResult
 
 
@@ -69,10 +69,20 @@ class ToolCatalogResult(CliResult):
     tools: tuple[dict[str, object], ...]
 
 
-class TargetEditResult(CliResult, ToolResult, SubclassUnion, affix="TargetEditResult"):
+class ToolCliResult(CliResult, ToolResult):
+    """A result returned by both CLI commands and Core tool calls."""
+
+    __slots__ = ()
+
+
+class TargetEditResult(ToolCliResult, SubclassUnion, affix="TargetEditResult"):
     """What a thread or channel action answers. A remote UI receives it from Core and decodes
     it by shape: each member is also the CLI result it already was, with its CLI form."""
 
     def to_wire(self) -> dict[str, JsonValue]:
         """Where its reply and record parents meet, it answers as its declared reply record."""
         return cast(dict[str, JsonValue], ToolResult.to_wire(self))
+
+
+class TargetEditRecord(RecordMember, TargetEditResult, declared_name=None):
+    """A dataclass record member of TargetEditResult."""

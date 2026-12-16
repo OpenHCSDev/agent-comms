@@ -5,12 +5,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.nominal.field_codec import BoundedText, SubclassUnion
+from agent_comms.nominal.field_codec import BoundedText
 from agent_comms.projects.storage_rules import StorageRule
-from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice
+from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoiceUnion
 
 
-class InstallerChoice(SubclassUnion, TextChoice, affix="Installer"):
+class InstallerChoice(TextChoiceUnion, affix='Installer'):
     """The unit running this install, or none."""
 
     @abstractmethod

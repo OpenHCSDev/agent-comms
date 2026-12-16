@@ -15,7 +15,7 @@ from typing import Any, BinaryIO, ClassVar, Literal
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.cli_verbs.cli_result import CliResult
+from agent_comms.cli_verbs.cli_result import ToolCliResult
 from agent_comms.errors import ExportDestinationExists
 from agent_comms.messaging.bus_tables import MessageIdentitySource
 from agent_comms.messaging.channels import Channel
@@ -26,7 +26,6 @@ from agent_comms.nominal.field_codec import FieldCodec, NullMember, SingleFieldV
 from agent_comms.registry.registration import Registration
 from agent_comms.storage.store_files import AtomicFile, ExclusiveAtomicFile
 from agent_comms.transport.progress import WireExportObserver, WireExportProgress
-from agent_comms.transport.tool_result import ToolResult
 
 
 class WireExportFormat(DeclaredFamily, affix="Format"):
@@ -393,7 +392,7 @@ class WireExportBoundary:
 
 
 @dataclass(frozen=True, slots=True)
-class WireExportProvenance(CliResult, ToolResult):
+class WireExportProvenance(ToolCliResult):
     """Artifact provenance, never a delivery or source-session acknowledgement."""
 
     destination: str

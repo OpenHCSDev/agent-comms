@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar, Never
 
@@ -22,7 +21,6 @@ class NativeRecord(TranscriptRecord):
 
     start: int
     end: int
-    complete: ClassVar[bool] = False
     entry: ClassVar[RecordedEntry | None] = None
 
     @classmethod
@@ -69,7 +67,6 @@ class CompleteNativeRecord(NativeRecord):
     """A newline-terminated, decoded native transcript record."""
 
     entry: RecordedEntry
-    complete: ClassVar[bool] = True
 
     def project(self, projection):
         return projection(self)

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agent_comms.transport.tool_request import WorkReadTool
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_bound import LastTurns
 from agent_comms.execution.turn_digests import OrderEditsRead, UnavailableOrderEdits
@@ -31,10 +30,9 @@ from agent_comms.team.team_hud_records import Teammate, TeammateDetail, TeamOrde
 from agent_comms.transport.native_tools import CommunicationCall
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tool_request import (
-    HumanToolRequest,
-    ScreensArea,
-    ThreadToolRequest,
-    WorkArea,
+    ScreenHumanToolRequest,
+    WorkAreaThreadTool,
+    WorkReadTool,
 )
 from agent_comms.transport.tools.orders import (
     CommsEmergencyReleaseTool,
@@ -48,7 +46,7 @@ from agent_comms_hooks import ToolRefusedError
 
 @dataclass(frozen=True, kw_only=True)
 class ServedCommsBoardActionTool(
-    ScreensArea, HumanToolRequest[BoardActionApplied], CommsBoardActionTool
+    ScreenHumanToolRequest[BoardActionApplied], CommsBoardActionTool
 ):
     """Serving CommsBoardActionTool."""
 
@@ -115,7 +113,7 @@ class ServedTeammateRead(UiRead, WorkReadTool, TeammateRead):
         return TeammateDetail(card, details, turns.to_wire())
 
 
-class ServedCommsEmergencyReleaseTool(WorkArea, ThreadToolRequest, CommsEmergencyReleaseTool):
+class ServedCommsEmergencyReleaseTool(WorkAreaThreadTool, CommsEmergencyReleaseTool):
     """Serving CommsEmergencyReleaseTool."""
 
     native_call = CommunicationCall

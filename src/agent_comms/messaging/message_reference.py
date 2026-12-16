@@ -56,6 +56,18 @@ class MessageReference(NamedCompactText, TypedRow, ProjectionSource):
         return cls(int(seq), FieldCodec.decode(MessageId, identity))
 
 
+@dataclass(frozen=True)
+class SingleMessageReference:
+    """Own the reference, references declarations."""
+
+    __slots__ = ()
+
+    reference: MessageReference
+
+    def references(self) -> tuple[MessageReference, ...]:
+        return (self.reference,)
+
+
 class MessageReferenceName(FieldRepresentation[MessageReference]):
     """The tool-boundary codec for a `MessageReference`: encodes and decodes the displayed
     ``seq-message_id`` spelling (`MessageReference.name`) so the spelling the bus shows in
@@ -106,12 +118,7 @@ class InboxStart(SubclassUnion, affix="Start"):
 
 
 @dataclass(frozen=True, slots=True)
-class AfterMessageStart(SingleFieldValue, InboxStart):
-    reference: MessageReference
-
-    def references(self) -> tuple[MessageReference, ...]:
-        return (self.reference,)
-
+class AfterMessageStart(SingleMessageReference, SingleFieldValue, InboxStart):
     def cursor(self) -> int:
         return self.reference.seq
 

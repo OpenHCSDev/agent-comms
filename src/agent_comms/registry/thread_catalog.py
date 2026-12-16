@@ -9,12 +9,12 @@ from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.threads import Thread, ThreadCatalogFile
-from agent_comms.storage.locked_store import PatternFile, RuntimeFile
+from agent_comms.storage.locked_store import RuntimePatternFile
 from agent_comms.storage.store_files import AtomicFile
 from agent_comms.transport.tool_declaration import NativeRequestTools
 
 
-class ToolCatalogFile(RuntimeFile, PatternFile):
+class ToolCatalogFile(RuntimePatternFile):
     """The native tool catalog every thread shares, in a file named by its own content.
 
     The tools are a fact of the declarations, the same for every thread, so they are encoded

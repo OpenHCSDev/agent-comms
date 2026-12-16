@@ -15,7 +15,11 @@ from agent_comms.execution.input_ingress import InputIngressContext, InputRegist
 from agent_comms.execution.input_key import InputKey, InputKeyText
 from agent_comms.execution.context_provenance import Provenance
 from agent_comms.execution.harness_session import HarnessSession
-from agent_comms.messaging.message_reference import MessageReference, NoMessageReferences
+from agent_comms.messaging.message_reference import (
+    MessageReference,
+    NoMessageReferences,
+    SingleMessageReference,
+)
 from agent_comms.nominal.field_codec import RootId
 from agent_comms.planning.goals import GoalCheckpoint
 from agent_comms.projects.checkouts import Checkout
@@ -33,11 +37,8 @@ class InputDelivery:
 
 
 @dataclass(frozen=True)
-class DeliveredInput(InputDelivery):
-    reference: MessageReference
-
-    def references(self) -> tuple[MessageReference, ...]:
-        return (self.reference,)
+class DeliveredInput(SingleMessageReference, InputDelivery):
+    pass
 
 
 class UndeliveredInput(NoMessageReferences, InputDelivery):

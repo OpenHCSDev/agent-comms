@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
 
 from agent_comms.messaging.message_notification import (
     CapturedNotificationEvidence,
@@ -85,3 +87,16 @@ class BusContext(
     transcripts: BusTranscripts
     views: BusViews
     channels: RelationshipCatalogSource
+
+
+@dataclass(frozen=True)
+class BusBackedStore:
+    """Own the comms, root declarations."""
+
+    __slots__ = ()
+
+    comms: BusContext
+
+    @property
+    def root(self) -> Path:
+        return Path(self.comms.root)

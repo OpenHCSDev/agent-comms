@@ -1139,6 +1139,11 @@ class OrderVerb(TeamCommandVerb):
 
 
 @dataclass(frozen=True, kw_only=True)
+class ReasonedOrderVerb(Reasoned, OrderVerb, declared_name=None):
+    """An order verb that carries an explicit plain-English reason."""
+
+
+@dataclass(frozen=True, kw_only=True)
 class RequestedOrderVerb(OrderVerb, DirectiveVerb, declared_name=None):
     request: Annotated[
         RequestSelection, Argument(flags=("--request",),
@@ -1223,7 +1228,7 @@ class SendVerb(UnitDirectiveVerb, RequestedOrderVerb):
 
 
 @dataclass(frozen=True, kw_only=True)
-class StrikeVerb(Reasoned, OrderVerb, UnitDirectiveVerb):
+class StrikeVerb(ReasonedOrderVerb, UnitDirectiveVerb):
     help = "a send-back or a false claim"
     pid: Annotated[str, Argument(flags=("pid",), options={"help": "the struck problem"})]
     where: Annotated[
@@ -1250,7 +1255,7 @@ class StrikeVerb(Reasoned, OrderVerb, UnitDirectiveVerb):
 
 
 @dataclass(frozen=True, kw_only=True)
-class FireVerb(Reasoned, OrderVerb):
+class FireVerb(ReasonedOrderVerb):
     help = "take every open problem off a teammate; their orders and strikes stay"
     unit: Annotated[str, Argument(flags=("unit",))]
 
@@ -1266,7 +1271,7 @@ class FireVerb(Reasoned, OrderVerb):
 
 
 @dataclass(frozen=True, kw_only=True)
-class UnstrikeVerb(Reasoned, OrderVerb):
+class UnstrikeVerb(ReasonedOrderVerb):
     help = "void a strike recorded in error; it stays on the record and stops counting"
     pid: Annotated[str, Argument(flags=("pid",))]
     at: Annotated[
@@ -1282,7 +1287,7 @@ class UnstrikeVerb(Reasoned, OrderVerb):
 
 
 @dataclass(frozen=True, kw_only=True)
-class WithdrawVerb(Reasoned, OrderVerb):
+class WithdrawVerb(ReasonedOrderVerb):
     help = "retire an open order, delivered or not, with its reason; its problem closes with no strike"
     pid: Annotated[str, Argument(flags=("pid",))]
     superseded_by: Annotated[
@@ -1465,7 +1470,7 @@ class RunVerb(OrderVerb):
 
 
 @dataclass(frozen=True, kw_only=True)
-class UnlinkVerb(Reasoned, OrderVerb):
+class UnlinkVerb(ReasonedOrderVerb):
     help = ("take a pull request off an open order that never held its work; keeps its holder, "
             "review timer and strikes")
     pid: Annotated[str, Argument(flags=("pid",))]
@@ -1670,7 +1675,7 @@ class DropVerb(OrderVerb):
 
 
 @dataclass(frozen=True, kw_only=True)
-class FoldVerb(Reasoned, OrderVerb):
+class FoldVerb(ReasonedOrderVerb):
     help = "join duplicate open problems without losing their text"
     pid: Annotated[str, Argument(flags=("pid",))]
     into: Annotated[str, Argument(flags=("--into",))]
@@ -1724,7 +1729,7 @@ class CloseVerb(OrderVerb):
 
 
 @dataclass(frozen=True, kw_only=True)
-class HuntVerb(Reasoned, OrderVerb):
+class HuntVerb(ReasonedOrderVerb):
     help = "a hot-path read: clean unless --sent names the order it became"
     where: Annotated[
         str, Argument(flags=("where",), options={"metavar": "FILE:LINE"})

@@ -24,7 +24,7 @@ from pathlib import Path
 
 from metaclass_registry.declared_family import verified_module_name
 
-from agent_comms.cli_verbs.cli_result import TargetEditResult
+from agent_comms.cli_verbs.cli_result import TargetEditRecord
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.coordination.attempt_recovery import RecoveryMonitorCapability
 from agent_comms.coordination.errors import CommandFailure
@@ -61,7 +61,7 @@ from agent_comms.installer.active_route import resolve_comms_route
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.sending import Messaging
-from agent_comms.nominal.field_codec import InputId, RecordMember
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.planning.goal_management import Goals
 from agent_comms.registry.owner_release import OwnerReleaseStore
 from agent_comms.registry.registration import Registration
@@ -179,7 +179,7 @@ class OwnerRestartResult:
 
 
 @dataclass(frozen=True, slots=True)
-class OwnerStartResult(RecordMember, TargetEditResult):
+class OwnerStartResult(TargetEditRecord):
     thread: str
     pid: int
     launched: bool
@@ -522,22 +522,27 @@ class OwnerLifecycle:
         if not names:
             return ()
         with self.registry.store.editing() as edit:
-            snapshot = edit.original.snapshot
-            owners: list[tuple[Thread, int]] = []
-            for thread in self._stop_selection(snapshot, names):
-                thread.role.require_executable(
-                    RelationViolationError("Only agent threads can be stopped.")
-                )
-                owners.extend(thread.process_identity.stopped_seen(OwnerStop(edit, thread)))
-            stop_phase = self.maintenance.read().selected(
-                held=InstallStopped(), granted=OperatorStopped(),
-            ).cancellation_phase()
-            for thread, generation in owners:
-                snapshot.require_stopping_owner(thread, generation)
-                edit.document.fence_owner(thread.name, phase=stop_phase)
-            edit.commit()
-            fenced = edit.original.snapshot
-            return tuple((thread, fenced.claim_generation(thread.name)) for thread, _ in owners)
+            return self._fence_stop_edit(edit, names)
+
+    def _fence_stop_edit(
+        self, edit: RegistryEdit, names: Sequence[str],
+    ) -> tuple[tuple[Thread, int], ...]:
+        snapshot = edit.original.snapshot
+        owners: list[tuple[Thread, int]] = []
+        for thread in self._stop_selection(snapshot, names):
+            thread.role.require_executable(
+                RelationViolationError("Only agent threads can be stopped.")
+            )
+            owners.extend(thread.process_identity.stopped_seen(OwnerStop(edit, thread)))
+        stop_phase = self.maintenance.read().selected(
+            held=InstallStopped(), granted=OperatorStopped(),
+        ).cancellation_phase()
+        for thread, generation in owners:
+            snapshot.require_stopping_owner(thread, generation)
+            edit.document.fence_owner(thread.name, phase=stop_phase)
+        edit.commit()
+        fenced = edit.original.snapshot
+        return tuple((thread, fenced.claim_generation(thread.name)) for thread, _ in owners)
 
     def stop(self, *names: str) -> None:
         # Check the whole batch before releasing any CLI endpoint. Recheck the
@@ -553,10 +558,10 @@ class OwnerLifecycle:
         Only the metadata phase holds the registry lock: a runtime must be able to
         acknowledge its release while the caller joins its retirement.
         """
-        with self.registry.store.guarded_write():
-            selected = self.registry.snapshot().require_owner_identity(name, owner)
-            owners = self.fence_stop(selected.name)
-            fenced = self.registry.snapshot()
+        with self.registry.store.editing() as edit:
+            selected = edit.original.snapshot.require_owner_identity(name, owner)
+            owners = self._fence_stop_edit(edit, (selected.name,))
+            fenced = edit.original.snapshot
         if not owners:
             return fenced
         return self.stop_fenced(owners)

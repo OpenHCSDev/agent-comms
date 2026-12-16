@@ -79,6 +79,7 @@ from agent_comms.transcript.external_transcript_rows import (
     ExternalPage,
     ExternalPageRow,
     ExternalRecord,
+    ExternalTranscriptRow,
     ExternalTranscriptRows,
     ExternalTurn,
     ExternalTurnInput,
@@ -877,8 +878,7 @@ class RetiredDraftRow(TypedRow):
 @dataclass(frozen=True)
 class DraftAppendRow(
     TranscriptItemRow,
-    ExternalTranscriptRows,
-    TypedTable,
+    ExternalTranscriptRow,
     declared_name="external_draft_append",
 ):
     """One ordered event append for one live draft message."""

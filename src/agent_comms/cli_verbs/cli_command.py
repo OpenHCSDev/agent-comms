@@ -8,7 +8,14 @@ from typing import Annotated, ClassVar, Generic, Self, TypeVar
 from pydantic import JsonValue
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
-from agent_comms.cli_verbs.cli_result import CliResult, ResultShower, TargetEditResult, TargetReport
+from agent_comms.cli_support.named import NamedCliCommand
+from agent_comms.cli_verbs.cli_result import (
+    CliResult,
+    ResultShower,
+    TargetEditRecord,
+    TargetEditResult,
+    TargetReport,
+)
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.target_command_bindings import TargetCommandBindings
 from agent_comms.cli_verbs.target_fields import TargetField
@@ -374,7 +381,7 @@ class TargetFailed(TargetOutcome):
 
 
 @dataclass(frozen=True)
-class TargetBatchResult(RecordMember, TargetEditResult):
+class TargetBatchResult(TargetEditRecord):
     outcomes: tuple[TargetCompleted | TargetFailed, ...]
 
     def show(self, shower: ResultShower, label: str, title: str) -> None:
@@ -581,6 +588,13 @@ class TargetActionCommand[Result: TargetEditResult | Channel = TargetEditResult 
 ):
     """A command a thread, channel or project menu offers. Its answer is one a remote UI
     decodes, and the menu's catalog lists exactly these members."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class NamedTargetActionCommand[Result: TargetEditResult | Channel = TargetEditResult | Channel](
+    NamedCliCommand, TargetActionCommand[Result], declared_name=None,
+):
+    """A target action command whose subject is identified by a named CLI flag."""
 
 
 class MultipleTargets:

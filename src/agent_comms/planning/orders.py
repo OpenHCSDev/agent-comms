@@ -3329,8 +3329,12 @@ class TodoStoreRows(StoreRows):
     """The tables of TodoStore; each row declares itself one."""
 
 
+class TodoStoreTable(TodoStoreRows, TypedTable, declared_name=None):
+    """Shared composite base for agent_comms.planning.orders.TodoStoreRows, agent_comms.storage.typed_table.TypedTable."""
+
+
 @dataclass(frozen=True)
-class HuntRecord(TodoStoreRows, TypedTable):
+class HuntRecord(TodoStoreTable):
     id: Annotated[HuntId, Column(primary_key=True)]
     teammate: Annotated[ThreadIncarnation, Column(index=True)]
     hunt: Hunt
@@ -4752,7 +4756,7 @@ class HeadReviewed(ToolResult):
 
 
 @dataclass(frozen=True)
-class StoredCommitPatch(TodoStoreRows, TypedTable):
+class StoredCommitPatch(TodoStoreTable):
     """A commit's immutable fingerprints, including the empty-commit result."""
     commit: Annotated[str, GitCommitText, Column(primary_key=True)]
     patches: frozenset[str]
@@ -4775,7 +4779,7 @@ class StoredCommitPatch(TodoStoreRows, TypedTable):
 
 
 @dataclass(frozen=True)
-class StoredMainPatch(TodoStoreRows, TypedTable):
+class StoredMainPatch(TodoStoreTable):
     repo: Annotated[RepositoryName, Column(primary_key=True)]
     patch: Annotated[str, Column(primary_key=True)]
 
@@ -4810,7 +4814,7 @@ class StoredMainPatch(TodoStoreRows, TypedTable):
 
 
 @dataclass(frozen=True)
-class StoredHeadDiff(TodoStoreRows, TypedTable):
+class StoredHeadDiff(TodoStoreTable):
     """One whole diff per immutable merge-base/head pair, not per heartbeat."""
     base: Annotated[str, GitCommitText, Column(primary_key=True)]
     head: Annotated[str, GitCommitText, Column(primary_key=True)]
@@ -4827,7 +4831,7 @@ class StoredHeadDiff(TodoStoreRows, TypedTable):
 
 
 @dataclass(frozen=True)
-class StoredClosedRepository(TodoStoreRows, TypedTable):
+class StoredClosedRepository(TodoStoreTable):
     repo: Annotated[RepositoryName, Column(primary_key=True)]
     main: Annotated[str, GitCommitText]
     observed_at: float
@@ -4836,7 +4840,7 @@ class StoredClosedRepository(TodoStoreRows, TypedTable):
 
 
 @dataclass(frozen=True)
-class StoredClosedHead(TodoStoreRows, TypedTable):
+class StoredClosedHead(TodoStoreTable):
     """A committed forge observation and its prepared Git answer."""
     request: Annotated[PullRequestHead, Column(primary_key=True)]
     base: CommitBase
@@ -4876,7 +4880,7 @@ class ClosedHeadReading:
 
 
 @dataclass(frozen=True)
-class StoredHeadReview(TodoStoreRows, TypedTable):
+class StoredHeadReview(TodoStoreTable):
     seq: Annotated[int, Column(primary_key=True, auto_increment=True)]
     record: HeadReviewRecord
 
@@ -5789,13 +5793,7 @@ class ChangeTodoState(TodoOperation):
 
 
 @dataclass(frozen=True, slots=True)
-class OwnerRequest(
-    TodoStoreRows,
-    TypedTable,
-    SharedFileTables,
-    DurableTables,
-    DisclosedRecord,
-):
+class OwnerRequest(TodoStoreTable, SharedFileTables, DurableTables, DisclosedRecord):
     """One original ask and its participation, independent of any current turn goal."""
 
     indexes = (
@@ -5867,7 +5865,7 @@ class OwnerRequest(
 
 
 @dataclass(frozen=True, slots=True)
-class Todo(TodoStoreRows, TypedTable, GoalAssignment):
+class Todo(TodoStoreTable, GoalAssignment):
     unit_index: ClassVar[ExpressionIndex] = ExpressionIndex((
         Assignment.sql_field('owner_created'), '{state}',
     ))
@@ -6158,7 +6156,7 @@ def _participant(thread: Thread) -> ThreadIncarnation:
 
 
 @dataclass(frozen=True)
-class ProblemAllocation(TodoStoreRows, TypedTable):
+class ProblemAllocation(TodoStoreTable):
     """Only issued, unsent numbers; creating a Todo removes its allocation row.
 
     SQLite's sequence remembers issuance, while Todo.id owns every created identity.
@@ -6225,7 +6223,7 @@ class NoVoidedStrike(NullMember):
 
 
 @dataclass(frozen=True)
-class StoredOrderStory(TodoStoreRows, NoUpdate, NoDelete, TypedTable):
+class StoredOrderStory(NoUpdate, NoDelete, TodoStoreTable):
     """One append-only event. Scalar queries derive from these generated columns."""
 
     seq: Annotated[int, Column(primary_key=True, auto_increment=True)]

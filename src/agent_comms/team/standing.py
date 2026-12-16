@@ -87,6 +87,7 @@ from agent_comms.team.standing_rules import (
     SinceDatedStandingRule,
     StandingRule,
     SubjectsStandingRule,
+    UndatedFamilyScan,
     UndatedIndependentStandingRule,
     UndatedStandingRule,
     UrgentStandingRule,
@@ -121,7 +122,7 @@ class UninstalledMerge:
 
 
 @dataclass(frozen=True)
-class InstallDue(UndatedStandingRule, FamilyScan):
+class InstallDue(UndatedFamilyScan):
     """A configured main not contained in the installed build can use an install, from the
     pass it leaves the build: due is a disposition, never a launch.
 
@@ -310,7 +311,7 @@ class RequestStalled(
                 " is anyone on it, or did we forget? -> order its next step or mark it done")
 
 
-class PlanRule(UndatedStandingRule, FamilyScan, declared_name=None):
+class PlanRule(UndatedFamilyScan, declared_name=None):
     """Rules read from the heartbeat's one look at the plans and the teammate's orders."""
 
     @classmethod

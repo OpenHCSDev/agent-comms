@@ -19,12 +19,10 @@ from typing import ClassVar
 from agent_comms.execution.agent_backend import (
     Compacts,
     DeclaredAgentBackend,
-    DeclaredForkingBackend,
+    DeclaredForkingThreadBackend,
     DeclaredNativeCutLocation,
     DeclaredSavedModelLocation,
-    DeclaredThreadServingBackend,
     ExplicitlyRegisteredBackend,
-    Forks,
     NewThreadBackend,
     OwnedInboxDrainer,
     RuntimeLocation,
@@ -34,7 +32,6 @@ from agent_comms.execution.agent_backend import (
     TurnTranscriptSink,
 )
 from agent_comms.execution.native_arguments import AntigravityProvider
-from agent_comms.execution.pi_session_name import sync_pi_session_name
 from agent_comms.execution.session_revision import SessionObservation
 from agent_comms.execution.unstarted_runtime import ExternalTranscriptLocation
 from agent_comms.messaging.message_reference import MessageReference
@@ -64,15 +61,13 @@ class PiSessionFileDeclaration(
         return self._served().session_observation(root, thread)
 
     def sync_session_name(self, name: str) -> None:
-        sync_pi_session_name(Path(self.path), name)
+        self._served().sync_session_name(name)
 
 
 class PiNativeBackendDeclaration(
-    DeclaredThreadServingBackend,
-    DeclaredForkingBackend,
-    Forks,
+    DeclaredForkingThreadBackend,
     NewThreadBackend,
-    declared_name="pi_native",
+    declared_name='pi_native',
 ):
     """Wire declaration for the native Pi RPC backend."""
 
@@ -99,12 +94,10 @@ class AntigravitySessionDeclaration(
 
 
 class AntigravityAcpBackendDeclaration(
-    DeclaredThreadServingBackend,
-    DeclaredForkingBackend,
+    DeclaredForkingThreadBackend,
     ExplicitlyRegisteredBackend,
-    Forks,
     ThreadServingBackend,
-    declared_name="antigravity_acp",
+    declared_name='antigravity_acp',
 ):
     """Wire declaration for the multiplexed Antigravity ACP backend."""
 

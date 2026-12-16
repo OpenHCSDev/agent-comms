@@ -70,10 +70,9 @@ from agent_comms.installer.model_listing import (
     ModelListingMechanism,
     ModelOption,
     NativeModels,
-    ServiceTierOption,
     UnlistedModels,
 )
-from agent_comms.nominal.field_codec import FieldCodec, ScratchName
+from agent_comms.nominal.field_codec import ScratchName
 from agent_comms_hooks import ClaudeHookProgram, HookFamily
 from agent_comms_hooks.antigravity import (
     ANTIGRAVITY_HOOK_NAME,
@@ -724,8 +723,8 @@ class CodexHarness(CodexModelListing, NativeProviderHarness):
                 f"{model.description}; service-tier listing unavailable: {failure}")) for model in native)
         return tuple(
             replace(model, options=(*model.options, *(
-                option for option in reported[model.value].options
-                if isinstance(option, ServiceTierOption))))
+                extra for option in reported[model.value].options
+                for extra in option.reported_with_native())))
             if model.value in reported else model
             for model in native)
 

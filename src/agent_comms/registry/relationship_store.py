@@ -27,8 +27,9 @@ from agent_comms.registry.thread_owned_state import ThreadOwnedState
 from agent_comms.registry.thread_views import ThreadView
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import DocumentChange
-from agent_comms.storage.maintenance_barrier import CarriedDocument
-from agent_comms.storage.store_files import DependentSingleFileStore
+from agent_comms.storage.maintenance_barrier import (
+    DependentCarriedSingleFileStore,
+)
 
 
 class MutualThreadRelation(ABC):
@@ -496,9 +497,8 @@ class RelationshipDocument:
 
 
 class RelationshipStore(
-    DependentSingleFileStore,
+    DependentCarriedSingleFileStore[RelationshipDocument],
     ThreadOwnedState,
-    CarriedDocument[RelationshipDocument],
     RelationshipFile,
 ):
     """One current durable typed schema; retired formats are rejected."""
