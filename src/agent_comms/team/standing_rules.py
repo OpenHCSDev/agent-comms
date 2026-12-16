@@ -999,10 +999,6 @@ class OwedAnswer(IndependentStandingRule, FamilyScan, declared_name=None):
         return tuple(rule for rule in frame.answers if isinstance(rule, cls) and rule.due(now))
 
     @classmethod
-    def opened(cls, comms: BusContext, owner: ThreadIncarnation) -> tuple[Self, ...]:
-        return cls.read_scan(comms, (owner,), comms.goals.held_orders())
-
-    @classmethod
     def read_scan(cls, comms: TeamBusContext, owners: tuple[ThreadIncarnation, ...],
                   scan: HeldOrders) -> tuple[Self, ...]:
         owners = tuple(dict.fromkeys(owners))

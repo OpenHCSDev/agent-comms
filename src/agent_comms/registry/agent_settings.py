@@ -64,7 +64,7 @@ from agent_comms.registry.workspace_settings import (
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.team.dealt_sources import BundledDealtSources, DealtSourceSelection
 from agent_comms.team.prompt_reads import DealtSource
-from agent_comms.team.rule_deal import DealMode, RuleGateSettings
+from agent_comms.team.rule_deal import RuleGateSettings
 
 assert ScopeKey.SEPARATOR == SCOPE_SEPARATOR
 
@@ -589,18 +589,9 @@ class AgentSettings:
         resolved = self.resolve(scope)
         return replace(record, **resolved.authored(setting_group(RuleGateSettings)))
 
-    def set_global_rule_gate_mode(self, mode: type[DealMode]) -> ScopedSettingsProjection:
-        """Set the global ``rule_gate.mode`` override in the one UI-exposed store."""
-        return self.update_scope(GlobalSettingsScope(), {"rule_gate.mode": mode.declared_name})
-
     def clear_global_rule_gate_mode(self) -> ScopedSettingsProjection:
         """Clear the global ``rule_gate.mode`` override in the one UI-exposed store."""
         return self.update_scope(GlobalSettingsScope(), {"rule_gate.mode": None})
-
-    def clear_global_rule_gate_off(self) -> bool:
-        """Clear a global ``rule_gate.mode = off`` override, leaving other modes intact."""
-        authored = self.resolve(GlobalSettingsScope()).authored(setting_group(RuleGateSettings))
-        return authored.get("mode", DealMode).clear_if_off(self)
 
     def update_scope(
         self,

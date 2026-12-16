@@ -1087,7 +1087,7 @@ class Thread(
         """
         inherited = (
             {
-                plan.name: directive.value.choose(getattr(self, plan.name), getattr(previous, plan.name))
+                plan.name: directive.value.apply(getattr(self, plan.name), getattr(previous, plan.name))
                 for plan in FieldCodec.field_plans(type(self))
                 for directive in RegistrationPolicy.single(plan.annotation)
             }

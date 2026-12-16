@@ -43,7 +43,7 @@ from agent_comms.installer.runtime_record import CorePackage
 from agent_comms.installer.upgrade_records import RehearsedUpgrade
 from agent_comms.messaging.agent_inbox import TakenInputAfterSeq
 from agent_comms.messaging.bus import BusReader
-from agent_comms.messaging.channel_targets import ThreadTarget
+from agent_comms.messaging.channel_targets import CommandTarget, CommsTag, ThreadTarget
 from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, Id128
@@ -803,7 +803,7 @@ class TeamDeaf(InboxUnavailable, declared_name="team_deaf"):
 
     def enforce(self, comms: TeamComms) -> None:
         """The teammate's own inbox is the dead path, so #comms hears it instead."""
-        TeamNotice().announce(comms.messaging, f"{self.teammate.name}: {self.line()}")
+        TeamNotice().publish(comms.messaging, CommandTarget.named(CommsTag.channel()), f'{self.teammate.name}: {self.line()}')
 
 
 @dataclass(frozen=True)
@@ -886,7 +886,7 @@ class DirectedDeliveryStalled(InboxUnavailable):
         )
 
     def enforce(self, comms: BusContext) -> None:
-        TeamNotice().announce(comms.messaging, f"{self.unit.name}: {self.line()}")
+        TeamNotice().publish(comms.messaging, CommandTarget.named(CommsTag.channel()), f'{self.unit.name}: {self.line()}')
 
 
 @dataclass(frozen=True)

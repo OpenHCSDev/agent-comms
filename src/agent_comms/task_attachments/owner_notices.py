@@ -15,7 +15,7 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.execution.turn_context import ContextSegment
 from agent_comms.execution.turn_item import NativeTurnId
 from agent_comms.messaging.bus import BusReader
-from agent_comms.messaging.channel_targets import CommandTarget, CommsTag, NamedTarget, ThreadTarget
+from agent_comms.messaging.channel_targets import NamedTarget, ThreadTarget
 from agent_comms.messaging.messages import (
     ConversationRole,
     EscalationPosition,
@@ -152,9 +152,6 @@ class TeamNotice(OwnerNotice, declared_name="fleet_notice"):
     """A line for the whole fleet's channel; it informs and starts no member's turn."""
 
     role = NoticeRole()
-
-    def announce(self, messaging: BusMessaging, body: str) -> Message:
-        return self.publish(messaging, CommandTarget.named(CommsTag.channel()), body)
 
 
 @dataclass(frozen=True)

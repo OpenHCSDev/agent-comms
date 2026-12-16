@@ -12,7 +12,7 @@ import sys
 import traceback
 from abc import ABC, abstractmethod
 from collections import OrderedDict
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterator, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, ExitStack
 from dataclasses import dataclass, field, replace
@@ -278,6 +278,27 @@ class StoredRead[T](ABC):
     ) -> SidebarResult:
         """Project this stored sidebar read into its published sidebar result."""
 
+    @abstractmethod
+    def thread_read_result(self) -> ThreadReadResult:
+        """Project this stored thread presentation read into its thread read result."""
+
+    @abstractmethod
+    def team_hud_step(self, revision: WireRevision, reading) -> ObservationStep:
+        """Project this stored team HUD read into its next observation step."""
+
+    @abstractmethod
+    def located_threads_steps(
+        self, reading, located, results: dict[str, ThreadReadResult],
+    ) -> Iterator[ObservationStep]:
+        """Project this stored thread-location read into its observation steps."""
+
+    @abstractmethod
+    def notification_batch(
+        self, reading, request: ReadNotifications, comms,
+        revision: WireRevision, activity,
+    ):
+        """Project this stored notification read into its batch result."""
+
 
 @dataclass(frozen=True)
 class ReadValue[T](StoredRead[T]):
@@ -290,6 +311,23 @@ class ReadValue[T](StoredRead[T]):
         self: ReadValue[SidebarObserved], revision: WireRevision, request: ObserveSidebar,
     ) -> SidebarResult:
         return self.value
+
+    def thread_read_result(self: ReadValue[ThreadPresentation]) -> ThreadReadResult:
+        return ThreadPresented(self.value)
+
+    def team_hud_step(self, revision: WireRevision, reading) -> ObservationStep:
+        return self.value
+
+    def located_threads_steps(
+        self, reading, located, results: dict[str, ThreadReadResult],
+    ) -> Iterator[ObservationStep]:
+        return reading.presented(self.value.reads, results)
+
+    def notification_batch(
+        self, reading, request: ReadNotifications, comms,
+        revision: WireRevision, activity,
+    ):
+        return reading.observed_batch(request, comms, revision, activity, self.value)
 
 
 class RetryableRead[T](StoredRead[T]):
@@ -304,6 +342,23 @@ class RetryableRead[T](StoredRead[T]):
         self, revision: WireRevision, request: ObserveSidebar,
     ) -> SidebarResult:
         return SidebarPreparing(revision, request, self.error)
+
+    def thread_read_result(self) -> ThreadReadResult:
+        return ThreadBusy()
+
+    def team_hud_step(self, revision: WireRevision, reading) -> ObservationStep:
+        return reading.retry_step()
+
+    def located_threads_steps(
+        self, reading, located, results: dict[str, ThreadReadResult],
+    ) -> Iterator[ObservationStep]:
+        return reading.failed(located.names, ThreadBusy(), results)
+
+    def notification_batch(
+        self, reading, request: ReadNotifications, comms,
+        revision: WireRevision, activity,
+    ):
+        return reading.pending_batch()
 
 
 @dataclass(frozen=True)
@@ -320,6 +375,12 @@ class ReadReload[T](RetryableRead[T]):
 
     error: ReloadRequired
 
+    def notification_batch(
+        self, reading, request: ReadNotifications, comms,
+        revision: WireRevision, activity,
+    ):
+        return reading.reload_batch(request, revision, self.error)
+
 
 @dataclass(frozen=True)
 class ReadUnreadable[T](StoredRead[T]):
@@ -333,6 +394,23 @@ class ReadUnreadable[T](StoredRead[T]):
         self, revision: WireRevision, request: ObserveSidebar,
     ) -> SidebarResult:
         return SidebarUnreadable(revision, request, self.cause)
+
+    def thread_read_result(self) -> ThreadReadResult:
+        return ThreadUnavailable(self.cause)
+
+    def team_hud_step(self, revision: WireRevision, reading) -> ObservationStep:
+        return TeamHudUnreadable(revision, self.cause)
+
+    def located_threads_steps(
+        self, reading, located, results: dict[str, ThreadReadResult],
+    ) -> Iterator[ObservationStep]:
+        return reading.failed(located.names, ThreadUnavailable(self.cause), results)
+
+    def notification_batch(
+        self, reading, request: ReadNotifications, comms,
+        revision: WireRevision, activity,
+    ):
+        return reading.unreadable_batch(request, revision, self.cause)
 
 
 @dataclass(frozen=True)
