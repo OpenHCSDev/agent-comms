@@ -89,13 +89,26 @@ jobs:
             nra-gate-${{ matrix.kind }}-
 
       # The verdict belongs to the merge queue; this run only fills the cache.
+      # Only save when nra_gate.py exited cleanly (0 or 1 for findings) and actually
+      # populated the cache (>= 4 MiB); a crashed run saving a ~38 KiB empty archive
+      # would poison restore-keys for every subsequent PR and main run.
       - name: Measure main against its parent
+        id: measure
         run: |
+          status=0
           PYTHONPATH=src:tools python tools/nra_gate.py \
             --ci-inputs "$RUNNER_TEMP/paired-sources" \
-            --root ${{ matrix.kind }} --base HEAD^1 --head HEAD || true
+            --root ${{ matrix.kind }} --base HEAD^1 --head HEAD || status=$?
+          cache_kib="$(du -sk ~/.cache/agent-comms ~/.cache/nominal-refactor-advisor 2>/dev/null | awk '{s+=$1} END {print s+0}')"
+          if [ "$status" -lt 2 ] && [ "$cache_kib" -ge 4096 ]; then
+            echo "populated=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "populated=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping cache save (exit=$status, cache_kib=$cache_kib KiB)" >&2
+          fi
 
       - name: The same sources are still current before saving cache
+        if: steps.measure.outputs.populated == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
@@ -103,12 +116,14 @@ jobs:
           --runner-root "$RUNNER_TEMP" --repository "${{ github.repository }}" --tested-commit "${{ github.sha }}" --event-name "${{ github.event_name }}" --event-path "$GITHUB_EVENT_PATH"
 
       - name: Prune ephemeral NRA heavy-server runtime files before cache save
+        if: steps.measure.outputs.populated == 'true'
         run: |
           rm -rf ~/.cache/nominal-refactor-advisor/.heavy-run-server \
             ~/.cache/nominal-refactor-advisor/heavy-run.lock \
             ~/.cache/nominal-refactor-advisor/heavy-run-server.log
 
-      - uses: actions/cache/save@v4
+      - if: steps.measure.outputs.populated == 'true'
+        uses: actions/cache/save@v4
         with:
           path: |
             ~/.cache/agent-comms
