@@ -26,7 +26,7 @@ from agent_comms.messaging.notification_progress import (
     ConsumingProgress,
     DeliveryProgress,
     HarnessConsumedProgress,
-    PassthroughConsumptionEvidence,
+    ConsumptionEvidence,
 )
 from agent_comms.nominal.field_codec import TranscriptRecordId
 from agent_comms.storage.recorded_time import Timestamped
@@ -43,7 +43,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class MonitorEvidence(PassthroughConsumptionEvidence, DeclaredFamily):
+class MonitorEvidence(ConsumptionEvidence, DeclaredFamily):
     """Unsent and terminal observations cannot accept another delivery."""
 
     async def confirm(self, bridge: TranscriptConfirmsDelivery, delivery: HarnessDelivery,

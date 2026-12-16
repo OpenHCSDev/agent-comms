@@ -288,25 +288,10 @@ class TurnInputSource(StartedInput, ABC):
         return False
 
 
-class InputDependency(ABC):
-    def authorizes(self, wait: GoalWait, owner_input: bool) -> bool:
-        return self.current(wait)
-
+class NoInputDependency:
     def original_type(self) -> type[OriginalTurnInput]:
         return RoutedOriginalInput
 
-    @abstractmethod
-    def current(self, wait: GoalWait) -> bool: ...
-
-    @abstractmethod
-    def allows(self, wait: GoalWait, comms: Comms, origins: tuple[Message, ...],
-               owner: RecordedThreadIncarnation) -> bool: ...
-
-    @abstractmethod
-    def consume(self, comms: Comms, canonical: str, wait: GoalWait) -> bool: ...
-
-
-class NoInputDependency(InputDependency):
     def authorizes(self, wait: GoalWait, owner_input: bool) -> bool:
         return owner_input or wait.allows_routed_input()
 
@@ -342,7 +327,7 @@ class OriginalTurnInput(TurnInputSource):
     prompt: str
     original_display: DisplayText | NoDisplayText
     origins: tuple[Message, ...]
-    dependency: InputDependency
+    dependency: NoInputDependency
     batch: InputBatch
 
     @property

@@ -52,7 +52,6 @@ from agent_comms.execution.turn_failure import BackendFailed, CoordinationRefuse
 from agent_comms.execution.turn_goal_permission import OwnerGoalPermission, TurnGoalPermission
 from agent_comms.execution.turn_inbox import InputContent
 from agent_comms.execution.turn_input_source import (
-    InputDependency,
     NoInputDependency,
     OwnerOriginalInput,
     ResumedOriginalInput,
@@ -257,7 +256,7 @@ class OwnedTurn(ProgressTurn):
         original_owner_input: bool = False,
         resumed_routing: Routing = NoTurnRouting(),
         acceptance: TurnAcceptance,
-        dependency: InputDependency = NoInputDependency(),
+        dependency: NoInputDependency = NoInputDependency(),
     ) -> None:
         self.runner = runner
         self.session_id = FieldCodec.decode(AcpSessionId, session_id)

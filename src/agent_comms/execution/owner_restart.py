@@ -22,7 +22,7 @@ from agent_comms.execution.native_arguments import (
     LaunchArguments,
     LaunchBinary,
 )
-from agent_comms.execution.owner_cutover import OwnerCutover
+from agent_comms.execution.owner_cutover import PreserveOwnerRuntime
 from agent_comms.execution.owner_lifecycle import (
     OwnerLifecycle,
     OwnerRestartResult,
@@ -168,12 +168,12 @@ class StoppedOwnerBatch(HeldRestartPhase):
     def launch(self, runtime: LaunchRuntime) -> tuple[OwnerRestartResult, ...]:
         return self.handoff.launch(self.lifecycle, runtime)
 
-    def recover(self, operation: OwnerCutover) -> tuple[OwnerRestartResult, ...]:
+    def recover(self, operation: PreserveOwnerRuntime) -> tuple[OwnerRestartResult, ...]:
         results = operation.recover(self)
         self.close()
         return results
 
-    def complete(self, operation: OwnerCutover) -> tuple[OwnerRestartResult, ...]:
+    def complete(self, operation: PreserveOwnerRuntime) -> tuple[OwnerRestartResult, ...]:
         try:
             results = operation.complete(self)
         except BaseException as cause:
@@ -188,7 +188,7 @@ class StoppedOwnerFailure(CoordinationError):
     """A failed fenced/stopped phase, not an unsignalled restart refusal."""
 
     def __init__(
-        self, stopped: StoppedOwnerBatch | FencedOwnerBatch, operation: OwnerCutover,
+        self, stopped: StoppedOwnerBatch | FencedOwnerBatch, operation: PreserveOwnerRuntime,
         cause: BaseException,
     ):
         super().__init__(
@@ -229,12 +229,12 @@ class FencedOwnerBatch(HeldRestartPhase, OwnerBatchLaunch):
         names = {owner.name for owner in self.retired}
         return tuple(item for item in self.captured if item[0].name not in names)
 
-    def recover(self, operation: OwnerCutover) -> tuple[OwnerRestartResult, ...]:
+    def recover(self, operation: PreserveOwnerRuntime) -> tuple[OwnerRestartResult, ...]:
         # A partial fence has no all-stopped launch authority. In particular,
         # never pass changed/still-live owners to an installation's recovery.
         raise RelationViolationError('Fenced batch lacks a complete validated stopped handoff')
 
-    def complete(self, cutover: OwnerCutover) -> tuple[OwnerRestartResult, ...]:
+    def complete(self, cutover: PreserveOwnerRuntime) -> tuple[OwnerRestartResult, ...]:
         progress = self
         try:
             # Every original shares one grace period instead of waiting in turn.
@@ -270,7 +270,7 @@ class FencedOwnerBatch(HeldRestartPhase, OwnerBatchLaunch):
 class ClaimedOwnerBatch(OwnerBatchLaunch):
     @classmethod
     def restart(cls, lifecycle: OwnerLifecycle, request: OwnerRestartRequest,
-                cutover: OwnerCutover) -> tuple[OwnerRestartResult, ...]:
+                cutover: PreserveOwnerRuntime) -> tuple[OwnerRestartResult, ...]:
         with lifecycle.registry.store.current_snapshot() as cut:
             cutover.require_restart_phase(lifecycle)
             snapshot = cut.snapshot

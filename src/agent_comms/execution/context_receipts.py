@@ -1,6 +1,5 @@
 """The shared receiver contract for acknowledged context instructions."""
 
-from abc import ABC, abstractmethod
 from functools import cached_property
 from typing import Generic, TypeVar
 
@@ -12,16 +11,7 @@ from agent_comms.execution.context_provenance import Provenance
 Instruction = TypeVar("Instruction", bound=DeclaredFamily)
 
 
-class InstructionReceiver(ABC, Generic[Instruction]):
-    """The receiver retains the instruction sources it actually acknowledged."""
-
-    @abstractmethod
-    def remember_instruction(
-        self, kind: type[Instruction], provenance: tuple[Provenance, ...],
-    ) -> None: ...
-
-
-class RetainedInstructions(InstructionReceiver[Instruction]):
+class RetainedInstructions(Generic[Instruction]):
     """Acknowledged instructions in one retained harness context."""
 
     @cached_property

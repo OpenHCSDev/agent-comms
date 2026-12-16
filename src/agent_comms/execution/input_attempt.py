@@ -17,7 +17,7 @@ from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.reported_turn import ReportedTurnState
 from agent_comms.messaging.notification_progress import (
     DeliveryProgress,
-    PassthroughConsumptionEvidence,
+    ConsumptionEvidence,
     ShownToModelProgress,
 )
 from agent_comms.nominal.field_codec import (
@@ -97,7 +97,7 @@ class UnchangedInput(InputTransition):
 @dataclass(frozen=True)
 class InputAttempt(
     LifecycleCapability,
-    PassthroughConsumptionEvidence,
+    ConsumptionEvidence,
     DeclaredFamily,
     affix="Input",
 ):

@@ -49,7 +49,7 @@ from agent_comms.team.deal_delivery import (
     ReadSpan,
     SystemPromptDelivery,
 )
-from agent_comms.team.dealt_sources import DealtSources, DealtSourceSelection
+from agent_comms.team.dealt_sources import BundledDealtSources, DealtSourceSelection
 from agent_comms.team.prompt_reads import DealtRead, DealtSource
 from agent_comms.team.rule_deal_audit import (
     Asked,
@@ -326,7 +326,7 @@ class TupleDealDeliveryAction(DealDeliveryAction[tuple[str, ...]]):
 @dataclass(frozen=True, slots=True)
 class _ReplaceDealAction(DealDeliveryAction[None]):
     rule_deal: RuleDeal
-    dealt: type[DealtSources]
+    dealt: type[BundledDealtSources]
     due: AuditDue
     trigger: DealTrigger
 
@@ -565,7 +565,7 @@ class DealRecord(RuleGateSettings, DealPromptRecord):
             *(source.path for source in opened.sources if source in sources),
         )))
 
-    def widen[Said](self, deal: RuleDeal, dealt: type[DealtSources],
+    def widen[Said](self, deal: RuleDeal, dealt: type[BundledDealtSources],
                     full: Callable[[], Said], kept: Said) -> Said:
         """A session whose role now follows more sources is dealt only those: what it read and
         wrote stays, since its context was never lost."""
@@ -638,7 +638,7 @@ class UndealtRecord(DealRecord):
     def paths(self) -> tuple[Path, ...]:
         return ()
 
-    def widen[Said](self, deal: RuleDeal, dealt: type[DealtSources],
+    def widen[Said](self, deal: RuleDeal, dealt: type[BundledDealtSources],
                     full: Callable[[], Said], kept: Said) -> Said:
         """A session bound after it started is dealt in full."""
         return full()
@@ -990,11 +990,11 @@ class RuleDeal(State, StoreGuard):
             self.record.stat()  # Configuration targets an existing session, never fabricates a deal.
             self.publish(settings.applied_to(self.current()))
 
-    def deal(self, dealt: type[DealtSources], due: AuditDue, trigger: DealTrigger) -> None:
+    def deal(self, dealt: type[BundledDealtSources], due: AuditDue, trigger: DealTrigger) -> None:
         with self.write_guard(self.record):
             trigger.deliver(self.current().mode, _ReplaceDealAction(self, dealt, due, trigger))
 
-    def replace_deal(self, dealt: type[DealtSources], due: AuditDue,
+    def replace_deal(self, dealt: type[BundledDealtSources], due: AuditDue,
                      trigger: DealTrigger) -> None:
         """A start or compaction drops what was read: the read log resets first, to what the
         session's delivery already put in front of it (nothing, unless its launcher put the deal

@@ -11,7 +11,7 @@ from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_authority import GoalTurnAuthority
 
 if TYPE_CHECKING:
-    from agent_comms.execution.turn_input_source import InputDependency
+    from agent_comms.execution.turn_input_source import NoInputDependency
     from agent_comms.planning.goal_waits import GoalWait
     from agent_comms.planning.goals import GoalDeclaration
 
@@ -27,7 +27,7 @@ class GoalPermission(ABC):
     def allows_routed(self, current: GoalDeclaration) -> bool:
         return not current.accepts_following_handoff()
 
-    def dependency_current(self, dependency: InputDependency, wait: GoalWait) -> bool:
+    def dependency_current(self, dependency: NoInputDependency, wait: GoalWait) -> bool:
         return dependency.current(wait)
 
 
@@ -52,7 +52,7 @@ class OwnerGoalPermission(GoalPermission):
 class PublishedGoalPermission(RoutedGoalPermission, OwnerGoalPermission):
     """This running input itself wrote the captured declaration."""
 
-    def dependency_current(self, dependency: InputDependency, wait: GoalWait) -> bool:
+    def dependency_current(self, dependency: NoInputDependency, wait: GoalWait) -> bool:
         return dependency.current(wait) or wait.allows_routed_input()
 
 
@@ -101,7 +101,7 @@ class TurnGoalPermission(GoalPermission):
     def allows_routed(self, current: GoalDeclaration) -> bool:
         return self.captured.allows_routed(current)
 
-    def dependency_current(self, dependency: InputDependency, wait: GoalWait) -> bool:
+    def dependency_current(self, dependency: NoInputDependency, wait: GoalWait) -> bool:
         return self.captured.dependency_current(dependency, wait)
 
     def describe(self) -> str:
