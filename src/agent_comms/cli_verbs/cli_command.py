@@ -9,6 +9,7 @@ from pydantic import JsonValue
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
 from agent_comms.cli_support.named import NamedCliCommand
+from agent_comms.cli_verbs.cli_commands import ThreadRenamedResult
 from agent_comms.cli_verbs.cli_result import (
     CliResult,
     ResultShower,
@@ -595,6 +596,10 @@ class NamedTargetActionCommand[Result: TargetEditResult | Channel = TargetEditRe
     NamedCliCommand, TargetActionCommand[Result], declared_name=None,
 ):
     """A target action command whose subject is identified by a named CLI flag."""
+
+
+class NamedConfigurationCliCommand(ConfigurationCommand, NamedTargetActionCommand[ThreadRenamedResult], declared_name=None):
+    """Named target CLI command that configures a thread."""
 
 
 class MultipleTargets:

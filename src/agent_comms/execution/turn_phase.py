@@ -168,7 +168,11 @@ class Excursion(TurnPhase, declared_name=None):
         return active
 
 
-class NoModelWait(StallExempt, Excursion, declared_name=None):
+class StallExemptExcursion(StallExempt, Excursion, declared_name=None):
+    """Excursion phase exempt from stall detection."""
+
+
+class NoModelWait(StallExemptExcursion, declared_name=None):
     """Native-owned excursions have no Core model-progress deadline."""
 
     def active_wait(self, owner):
@@ -214,15 +218,19 @@ class TranscriptAbsentPhase(IdleTurnPhase):
     label = "Connected"
 
 
+class ClosingTurnPhase(ClosingTurn, TurnPhase, declared_name=None):
+    """Turn phase while a turn is closing."""
+
+
 @dataclass(frozen=True, kw_only=True)
-class FailedPhase(ClosingTurn, TurnPhase):
+class FailedPhase(ClosingTurnPhase):
     """The provider failed this turn; its owner reports the error and ends the turn."""
 
     error: ProviderDiagnosticError
     label = "Provider failed"
 
 
-class CancellingPhase(ClosingTurn, TurnPhase):
+class CancellingPhase(ClosingTurnPhase):
     def keeps_project_resume(self) -> bool:
         return False
 
@@ -231,7 +239,7 @@ class CancellingPhase(ClosingTurn, TurnPhase):
     label = "Cancelling"
 
 
-class ShutdownPhase(ClosingTurn, TurnPhase):
+class ShutdownPhase(ClosingTurnPhase):
     """Native shutdown cannot allow follow-ups or resume model activity."""
 
     activity_state = ActivityState.WORKING
@@ -244,7 +252,7 @@ class ShutdownPhase(ClosingTurn, TurnPhase):
         return record.read().interrupted_resume(self)
 
 
-class PublishingPhase(ClosingTurn, TurnPhase):
+class PublishingPhase(ClosingTurnPhase):
     label = "Finishing turn"
 
 
@@ -320,7 +328,7 @@ class CompactionPhase(NoModelWait):
         return self.resume
 
 
-class ProviderRetryPhase(StallExempt, Excursion):
+class ProviderRetryPhase(StallExemptExcursion):
     stall_reason = "retry_no_progress"
     label = "Provider retry"
     # The recovery re-requests each refused empty response; its end event
@@ -329,7 +337,7 @@ class ProviderRetryPhase(StallExempt, Excursion):
         return True
 
 
-class SummarizationRetryPhase(StallExempt, Excursion):
+class SummarizationRetryPhase(StallExemptExcursion):
     stall_reason = "summarization_retry_no_progress"
     label = "Summary retry"
 

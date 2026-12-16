@@ -219,8 +219,12 @@ class AttemptReference:
         return cls(ordinal)
 
 
+class AttemptReferencedExecution(AttemptReference, ExecutionState, declared_name=None):
+    """Execution state referencing an attempt."""
+
+
 @dataclass(frozen=True)
-class AttemptExecution(AttemptReference, ExecutionState):
+class AttemptExecution(AttemptReferencedExecution):
     sql_subset_key = "required_attempt_execution_names"
     ordinal: int
 
@@ -264,7 +268,7 @@ class CompletedExecution(Complete, Terminal, AttemptExecution):
 
 
 @dataclass(frozen=True)
-class InterruptedExecution(AttemptReference, ExecutionState):
+class InterruptedExecution(AttemptReferencedExecution):
     sql_subset_key = "optional_attempt_execution_names"
     ordinal: int | None = None
 

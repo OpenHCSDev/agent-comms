@@ -142,7 +142,11 @@ class NoProviderChoice(ProviderChoice):
         return NoSelectedModel
 
 
-class ModelSelectionArgument(NamedOption, ValueArgument):
+class NamedValueOption(NamedOption, ValueArgument, declared_name=None):
+    """Named CLI option that takes a value."""
+
+
+class ModelSelectionArgument(NamedValueOption):
     """Model-selection options are replaced rather than carried across a model change."""
 
     def kept_on_model_change(self) -> tuple[NativeArgument, ...]:
@@ -165,7 +169,7 @@ class ModelArgument(ModelSelectionArgument):
         return current.declared(self.value)
 
 
-class ExtensionArgument(NamedOption, ValueArgument):
+class ExtensionArgument(NamedValueOption):
     shorts = ("-e",)
 
 
@@ -512,7 +516,11 @@ class SessionSelectionArgument:
         raise ValueError("Managed Pi session selection belongs to SelectedSession")
 
 
-class NamedSessionOption(SessionSelectionArgument, NamedOption, ValueArgument, declared_name=None):
+class NamedSessionOption(
+    SessionSelectionArgument,
+    NamedValueOption,
+    declared_name=None,
+):
     """Composes NamedOption, SessionSelectionArgument, ValueArgument."""
 
 
@@ -536,7 +544,7 @@ class ForkArgument(NamedSessionOption):
     pass
 
 
-class ModeArgument(NamedOption, ValueArgument):
+class ModeArgument(NamedValueOption):
     def validate_rpc(self) -> None:
         if self.value != "rpc":
             raise ValueError("Managed Pi requires RPC mode")
@@ -560,7 +568,15 @@ class OneShotArgument(FlagArgument):
         raise ValueError("Managed Pi cannot run a one-shot CLI command")
 
 
-class OneShotSessionOption(SessionSelectionArgument, NamedOption, OneShotArgument, declared_name=None):
+class NamedOneShotOption(NamedOption, OneShotArgument, declared_name=None):
+    """Named one-shot CLI option."""
+
+
+class OneShotSessionOption(
+    SessionSelectionArgument,
+    NamedOneShotOption,
+    declared_name=None,
+):
     """Composes NamedOption, OneShotArgument, SessionSelectionArgument."""
 
 
@@ -576,15 +592,15 @@ class NoSessionArgument(OneShotSessionOption):
     pass
 
 
-class PrintArgument(NamedOption, OneShotArgument):
+class PrintArgument(NamedOneShotOption):
     shorts = ("-p",)
 
 
-class HelpArgument(NamedOption, OneShotArgument):
+class HelpArgument(NamedOneShotOption):
     shorts = ("-h",)
 
 
-class VersionArgument(NamedOption, OneShotArgument):
+class VersionArgument(NamedOneShotOption):
     shorts = ("-v",)
 
 

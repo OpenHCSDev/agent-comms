@@ -492,8 +492,12 @@ class ExtensionUiResponse(PiCommand):
     value: Annotated[str | PiOmitted, WireOmitDefault()] = PiOmitted()
 
 
+class SessionMutatingPiCommand(MutatesSession, PiCommand, declared_name=None):
+    """Pi command that mutates session state."""
+
+
 @dataclass(frozen=True, kw_only=True)
-class NewSession(MutatesSession, PiCommand):
+class NewSession(SessionMutatingPiCommand):
     pass
 
 
@@ -504,12 +508,12 @@ class SwitchSession(ExactResponse, MutatesSession, NativeQuery):
 
 
 @dataclass(frozen=True, kw_only=True)
-class Fork(MutatesSession, PiCommand):
+class Fork(SessionMutatingPiCommand):
     pass
 
 
 @dataclass(frozen=True, kw_only=True)
-class Clone(MutatesSession, PiCommand):
+class Clone(SessionMutatingPiCommand):
     pass
 
 

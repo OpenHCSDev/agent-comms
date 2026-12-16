@@ -86,7 +86,11 @@ class UnfinishedPiStop:
             yield event
 
 
-class PendingStopReason(UnfinishedPiStop, PiStopReason):
+class UnfinishedPiStopReason(UnfinishedPiStop, PiStopReason, declared_name=None):
+    """Pi stop reason for an unfinished turn."""
+
+
+class PendingStopReason(UnfinishedPiStopReason):
     pass
 
 
@@ -190,11 +194,11 @@ class AbortedStopReason(ErrorStopReason):
     explicit_abort = True
 
 
-class DeferredStopReason(UnfinishedPiStop, PiStopReason):
+class DeferredStopReason(UnfinishedPiStopReason):
     pass
 
 
-class UnreportedStopReason(DefaultExternalName, UnfinishedPiStop, PiStopReason):
+class UnreportedStopReason(DefaultExternalName, UnfinishedPiStopReason):
     pass
 
 

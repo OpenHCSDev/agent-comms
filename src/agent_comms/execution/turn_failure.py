@@ -222,11 +222,15 @@ class RetryableProviderFailure:
         return self.retry_delays[attempt_ordinal - 1]
 
 
-class ProviderRetryExhausted(RetryableProviderFailure, ModelRequestFailed):
+class RetryableModelRequestFailure(RetryableProviderFailure, ModelRequestFailed, declared_name=None):
+    """Retryable provider failure on a model request."""
+
+
+class ProviderRetryExhausted(RetryableModelRequestFailure):
     """The native provider-retry owner exhausted a declared transient failure."""
 
 
-class ProviderBurstLimited(RetryableProviderFailure, ModelRequestFailed):
+class ProviderBurstLimited(RetryableModelRequestFailure):
     """A known provider limit; durable output facts still decide retry safety."""
 
     @classmethod
@@ -247,7 +251,7 @@ class ModelOutputLimited(ModelRequestFailed):
         return NoTurnFailure()
 
 
-class ProviderTransportFailed(RetryableProviderFailure, ModelRequestFailed):
+class ProviderTransportFailed(RetryableModelRequestFailure):
     """The native diagnostic declared a provider transport failure."""
 
 

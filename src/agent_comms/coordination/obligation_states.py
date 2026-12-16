@@ -117,7 +117,11 @@ class UnpublishedResponseState(ResponseState, declared_name=None):
         pass
 
 
-class PendingResponse(Retryable, Pending, UnpublishedResponseState):
+class RetryableUnpublishedResponse(Retryable, UnpublishedResponseState, declared_name=None):
+    """Unpublished response state that may be retried."""
+
+
+class PendingResponse(Pending, RetryableUnpublishedResponse):
 
     def require_preparation(self) -> None:
         pass
@@ -148,7 +152,7 @@ class PublishingResponse(Publishing, PublicationResponseState):
         return PublishedResponse, FailedResponse
 
 
-class DeferredResponse(Retryable, Deferred, UnpublishedResponseState):
+class DeferredResponse(Deferred, RetryableUnpublishedResponse):
 
     @classmethod
     def resume_response(

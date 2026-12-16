@@ -72,14 +72,17 @@ class AwarenessTable(CoordinationFileTable):
     __slots__ = ()
 
 
+class CohortWithoutRowidTable(CohortTable, WithoutRowid, declared_name=None):
+    """WITHOUT ROWID cohort table."""
+
+
 @dataclass(frozen=True, kw_only=True)
 class ClaimBatchAcknowledgements(
     RetainsChildren,
     InitialOneWayColumn,
     GuardedColumns,
     NoDelete,
-    CohortTable,
-    WithoutRowid,
+    CohortWithoutRowidTable,
     declared_name="claim_batch_receipts",
 ):
     transition_column = "sealed"
@@ -173,8 +176,12 @@ class ClaimBatchAcknowledgements(
             raise ProjectionUnavailableError("selected source acknowledgement is unsealed or changed")
 
 
+class ImmutableCohortTable(CohortTable, ImmutableGuardedWithoutRowid, declared_name=None):
+    """Immutable guarded WITHOUT ROWID cohort table."""
+
+
 @dataclass(frozen=True, kw_only=True)
-class ClaimBatchMembers(CohortTable, ImmutableGuardedWithoutRowid):
+class ClaimBatchMembers(ImmutableCohortTable):
 
     insert_condition = """((SELECT sealed FROM claim_batch_receipts r
         WHERE r.wire_root_id = NEW.wire_root_id AND r.wire_seq = NEW.wire_seq) != 0)
@@ -223,7 +230,11 @@ class NoDeliveryClaim(AbsentText, DeliveryClaim):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CohortDeliveries(GuardedRelatedInserts, CohortTable, ImmutableGuardedWithoutRowid, declared_name="cohort_delivery_receipts"):
+class CohortDeliveries(
+    GuardedRelatedInserts,
+    ImmutableCohortTable,
+    declared_name="cohort_delivery_receipts",
+):
     """Sealed deliveries, including observers that receive no execution claim."""
 
     related_insert_target = WakeAssignment
@@ -284,7 +295,7 @@ class CohortDeliveries(GuardedRelatedInserts, CohortTable, ImmutableGuardedWitho
 
 
 @dataclass(frozen=True, kw_only=True)
-class AcceptanceFrontier(RecipientParticipantTable, CohortTable, WithoutRowid):
+class AcceptanceFrontier(RecipientParticipantTable, CohortWithoutRowidTable):
     """Addressed originals visited for acceptance, independent of native consumption."""
 
     page: ClassVar[int] = 101
