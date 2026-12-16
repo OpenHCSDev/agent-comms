@@ -129,6 +129,7 @@ from agent_comms.planning.progress_readings import (
 from agent_comms.planning.pull_requests import (
     BehindMergeBlock,
     BranchDeliveryMerge,
+    ClosedPullRequestTime,
     ConflictMergeBlock,
     DeliveryMerge,
     FailedCheckMergeBlock,
@@ -137,9 +138,9 @@ from agent_comms.planning.pull_requests import (
     MergedLink,
     MissingReviewMergeBlock,
     PendingCheckMergeBlock,
-    PullRequestCommit,
     PullRequestClosurePage,
     PullRequestClosureRow,
+    PullRequestCommit,
     PullRequestHeadRevision,
     PullRequestLink,
     PullRequestUpdatePage,
@@ -867,14 +868,8 @@ class DraftListedPullRequest(OpenListedPullRequest):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ClosedListedPullRequest(ListedPullRequest):
+class ClosedListedPullRequest(ClosedPullRequestTime, ListedPullRequest):
     """Closed without merging; never selected as an open request."""
-
-    closed_at: str
-
-    @cached_property
-    def closed_time(self) -> float:
-        return _github_time(self.closed_at)
 
     def retained_assignments(self, assignment: Assignment) -> tuple[Assignment, ...]:
         return ()
@@ -1330,13 +1325,18 @@ class MissingCheckout(EmptyProgressCheckout):
 
 
 @dataclass(frozen=True)
-class UnreadCheckout(EmptyProgressCheckout):
-    """A failed source read is data, never a missing checkout or no progress."""
+class UnreadReadState:
+    """Own the reason, require_read declarations."""
 
     reason: str
 
     def require_read(self) -> None:
         raise WorkBranchError(self.reason)
+
+
+@dataclass(frozen=True)
+class UnreadCheckout(UnreadReadState, EmptyProgressCheckout):
+    """A failed source read is data, never a missing checkout or no progress."""
 
     def commits(self, selected: CommitFilter, refs: tuple[str, ...],
                 *excluded: str) -> Iterator[ProgressPoint]:
@@ -1773,12 +1773,7 @@ class NoCommitProgress(OrderProgress):
 
 
 @dataclass(frozen=True)
-class UnreadProgress(OrderProgress):
-    reason: str
-
-    def require_read(self) -> None:
-        raise WorkBranchError(self.reason)
-
+class UnreadProgress(UnreadReadState, OrderProgress):
     def unjudged(self, edits: Callable[[], int]) -> int:
         """The holder's card reports this checkout; a count must not fail the whole pass."""
         return 0

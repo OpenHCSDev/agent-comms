@@ -151,95 +151,6 @@ class TeamObservation:
         )
 
 
-class TeamBoardAcquisition(
-    ReadWork,
-    RetainedPlanReadings,
-    NominalPlanReadings,
-    TeamService,
-    WatchPhase,
-):
-    """Acquire and observe one board cut; heartbeat effects live separately."""
-
-    _previous_reads: RepositoryReads | None = None
-    _answer_cuts: tuple[OwedAnswerCut, ...] = ()
-
-    def __init__(self, **kwargs: object) -> None:
-        super().__init__(**kwargs)
-        self.edit_count_readings = OrderEditCountReadings()
-
-    def _progress_read(self) -> ProgressRead:
-        progress = (
-            ProgressRead.retaining(self._previous_reads)
-            if self._previous_reads is not None
-            else ProgressRead()
-        )
-        self._previous_reads = progress
-        return progress
-
-    def close(self) -> None:
-        if self._previous_reads is not None:
-            self._previous_reads.close()
-            self._previous_reads = None
-        self.edit_count_readings.close()
-
-    def acquire_board(self, comms: Comms) -> tuple[TeamInputs, ...]:
-        self.begin_pass()
-        self.edit_count_readings.begin_pass()
-        progress = self._progress_read()
-        snapshot = comms.registry.snapshot()
-        return tuple(
-            TeamInputs.prepare(
-                comms, project, progress, self, self.edit_count_readings,
-                snapshot=snapshot,
-            )
-            for project in snapshot.team_project.boards()
-        )
-
-    def observe(
-        self,
-        comms: Comms,
-        prepared: tuple[TeamInputs, ...],
-    ) -> tuple[TeamObservation, ...]:
-        revision = comms.views.revision()
-        snapshot = prepared[0].snapshot if prepared else comms.registry.snapshot()
-        if any(inputs.snapshot is not snapshot for inputs in prepared):
-            raise ValueError("One board acquisition must carry one registry cut")
-        owners = tuple(
-            teammate.incarnation
-            for teammate in TeamService.teammates(snapshot, comms.goals)
-        )
-        cuts: list[OwedAnswerCut] = []
-        observed: list[TeamObservation] = []
-        try:
-            for inputs in prepared:
-                previous = next(
-                    (cut for cut in self._answer_cuts if cut.serves(owners, inputs)),
-                    None,
-                )
-                cut = OwedAnswerCut.capture(
-                    comms, inputs, owners, revision, previous,
-                )
-                cuts.append(cut)
-                observed.append(TeamObservation.read(
-                    comms,
-                    inputs,
-                    plans=self,
-                    answers=cut.answers,
-                    snapshot=snapshot,
-                ))
-        except BaseException:
-            if cuts:
-                self._answer_cuts = tuple(cuts)
-            self.finish_pass()
-            self.edit_count_readings.retain_prepared()
-            raise
-        else:
-            self._answer_cuts = tuple(cuts)
-            self.finish_pass()
-            self.edit_count_readings.finish_pass()
-        finally:
-            trim_allocator_heap()
-        return tuple(observed)
 
 
 class TeamHeartbeatEffects(TeamService):
@@ -405,10 +316,14 @@ class TeamHeartbeatEffects(TeamService):
 
 
 class TeamHeartbeat(
-    TeamBoardAcquisition,
     TeamHeartbeatEffects,
     TeamPass,
     PreparedWatchPass[tuple[TeamInputs, ...], tuple[TeamObservation, ...]],
+    ReadWork,
+    RetainedPlanReadings,
+    NominalPlanReadings,
+    TeamService,
+    WatchPhase,
     declared_name="team_heartbeat",
 ):
     """The scheduled owner of board acquisition, effects and publication."""
@@ -500,3 +415,85 @@ class TeamHeartbeat(
         self.finish_pass()
         self.edit_count_readings.retain_prepared()
         trim_allocator_heap()
+
+    _previous_reads: RepositoryReads | None = None
+
+    _answer_cuts: tuple[OwedAnswerCut, ...] = ()
+
+    def __init__(self, **kwargs: object) -> None:
+        super().__init__(**kwargs)
+        self.edit_count_readings = OrderEditCountReadings()
+
+    def _progress_read(self) -> ProgressRead:
+        progress = (
+            ProgressRead.retaining(self._previous_reads)
+            if self._previous_reads is not None
+            else ProgressRead()
+        )
+        self._previous_reads = progress
+        return progress
+
+    def close(self) -> None:
+        if self._previous_reads is not None:
+            self._previous_reads.close()
+            self._previous_reads = None
+        self.edit_count_readings.close()
+
+    def acquire_board(self, comms: Comms) -> tuple[TeamInputs, ...]:
+        self.begin_pass()
+        self.edit_count_readings.begin_pass()
+        progress = self._progress_read()
+        snapshot = comms.registry.snapshot()
+        return tuple(
+            TeamInputs.prepare(
+                comms, project, progress, self, self.edit_count_readings,
+                snapshot=snapshot,
+            )
+            for project in snapshot.team_project.boards()
+        )
+
+    def observe(
+        self,
+        comms: Comms,
+        prepared: tuple[TeamInputs, ...],
+    ) -> tuple[TeamObservation, ...]:
+        revision = comms.views.revision()
+        snapshot = prepared[0].snapshot if prepared else comms.registry.snapshot()
+        if any(inputs.snapshot is not snapshot for inputs in prepared):
+            raise ValueError("One board acquisition must carry one registry cut")
+        owners = tuple(
+            teammate.incarnation
+            for teammate in TeamService.teammates(snapshot, comms.goals)
+        )
+        cuts: list[OwedAnswerCut] = []
+        observed: list[TeamObservation] = []
+        try:
+            for inputs in prepared:
+                previous = next(
+                    (cut for cut in self._answer_cuts if cut.serves(owners, inputs)),
+                    None,
+                )
+                cut = OwedAnswerCut.capture(
+                    comms, inputs, owners, revision, previous,
+                )
+                cuts.append(cut)
+                observed.append(TeamObservation.read(
+                    comms,
+                    inputs,
+                    plans=self,
+                    answers=cut.answers,
+                    snapshot=snapshot,
+                ))
+        except BaseException:
+            if cuts:
+                self._answer_cuts = tuple(cuts)
+            self.finish_pass()
+            self.edit_count_readings.retain_prepared()
+            raise
+        else:
+            self._answer_cuts = tuple(cuts)
+            self.finish_pass()
+            self.edit_count_readings.finish_pass()
+        finally:
+            trim_allocator_heap()
+        return tuple(observed)

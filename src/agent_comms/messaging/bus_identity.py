@@ -8,8 +8,11 @@ from pathlib import Path
 
 from agent_comms.messaging.served_bus import IdentifiedBus, ServedBus, UnidentifiedBus
 from agent_comms.nominal.field_codec import NullMember, TaggedRecordMember, TaggedUnion
-from agent_comms.storage.locked_store import DocumentChange, LockedStore, RollbackRetained
-from agent_comms.storage.store_files import DependentSingleFileStore
+from agent_comms.storage.locked_store import (
+    DependentLockedStore,
+    DocumentChange,
+    RollbackRetained,
+)
 
 
 class BusToken(TaggedUnion, affix="Token"):
@@ -61,8 +64,7 @@ class BusIdentityRecord:
 
 @dataclass(frozen=True, slots=True)
 class BusIdentityStore(
-    DependentSingleFileStore,
-    LockedStore[BusIdentityRecord],
+    DependentLockedStore[BusIdentityRecord],
     RollbackRetained,
 ):
     """One bus's identity file. Two Cores starting on one root at once take the lock, and

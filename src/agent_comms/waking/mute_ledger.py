@@ -13,12 +13,10 @@ from typing import ClassVar
 
 from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.storage.locked_store import (
+    DependentDurableLockedStore,
     DocumentChange,
-    DurableFile,
     EmptyTupleDocument,
-    LockedStore,
 )
-from agent_comms.storage.store_files import DependentSingleFileStore
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,9 +33,7 @@ class Mute:
 @dataclass(frozen=True, slots=True)
 class MuteLedger(
     EmptyTupleDocument,
-    DependentSingleFileStore,
-    DurableFile,
-    LockedStore[tuple[Mute, ...]],
+    DependentDurableLockedStore[tuple[Mute, ...]],
     declared_name="mute_ledger",
 ):
     """Every member's active wake mute; the declarations supply the stored shape via FieldCodec."""

@@ -1067,14 +1067,9 @@ class NullDefaultFieldPlan(DeclaredFieldPlan):
         super().decode_into(target, data, context)
 
 
-class NullMemberOmission(DeclaredFieldPlan):
-    """A declared null member is absent from the wire, as its key's absence."""
-
-    def omitted(self, value: object) -> bool:
-        return not NullPresence.holds_value(value) or super().omitted(value)
 
 
-class MissingNoneFieldPlan(NullMemberOmission):
+class MissingNoneFieldPlan(DeclaredFieldPlan):
     """Wire absence is None or the declared null member, independently of the
     constructor's default factory."""
 
@@ -4091,9 +4086,28 @@ def _declared_member[Family: DeclaredFamily](
         raise OtherMemberRecord(str(error)) from error
 
 
-@dataclass(frozen=True, slots=True)
-class _TypeDecoder(_ScalarDecoder[type[DeclaredFamily], type]):
+
+
+class _FamilyNameDecoder(
+    _ChoiceDecoder[type[DeclaredFamily]],
+    _ScalarDecoder[type[DeclaredFamily], type],
+):
+    def fits_wire(self, data: object) -> bool:
+        return type(data) is str
+
+    def encode(self, value: type[DeclaredFamily]) -> str:
+        return value.declared_name
+
+    def editor_choices(self):
+        return tuple((name, name) for name in self.bound.names())
+
+    def decode(self, data):
+        if type(data) is not str:
+            raise MalformedRecord("Expected a declared family name.")
+        return _declared_member(self.bound, data)
+
     origins = (type,)
+
     bound: type[DeclaredFamily]
 
     @classmethod
@@ -4113,22 +4127,6 @@ class _TypeDecoder(_ScalarDecoder[type[DeclaredFamily], type]):
 
     def accepts_value(self, value: object) -> bool:
         return isinstance(value, type) and issubclass(value, self.bound)
-
-
-class _FamilyNameDecoder(_TypeDecoder, _ChoiceDecoder[type[DeclaredFamily]]):
-    def fits_wire(self, data: object) -> bool:
-        return type(data) is str
-
-    def encode(self, value: type[DeclaredFamily]) -> str:
-        return value.declared_name
-
-    def editor_choices(self):
-        return tuple((name, name) for name in self.bound.names())
-
-    def decode(self, data):
-        if type(data) is not str:
-            raise MalformedRecord("Expected a declared family name.")
-        return _declared_member(self.bound, data)
 
 
 @dataclass(frozen=True, slots=True)

@@ -21,13 +21,12 @@ from agent_comms.messaging.recorded_bus import RecordedBus, RecordedBusIdentity
 from agent_comms.nominal.field_codec import PathText, WireOmitDefault
 from agent_comms.storage.locked_store import (
     BusStoreFile,
+    DependentLockedStore,
     FileStore,
-    LockedStore,
     RegistryFile,
     RollbackRetained,
 )
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
-from agent_comms.storage.store_files import DependentSingleFileStore
 
 
 class Attachment(ABC):
@@ -185,8 +184,7 @@ class RootRuntimeData:
 
 @dataclass(frozen=True)
 class RootRuntimeReader(
-    DependentSingleFileStore,
-    LockedStore[RootRuntimeData],
+    DependentLockedStore[RootRuntimeData],
     RollbackRetained,
 ):
     filename = ".root-runtime.json"

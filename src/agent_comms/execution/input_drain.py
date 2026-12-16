@@ -126,20 +126,20 @@ class WakeOutcome(DeclaredFamily, TurnOutcome):
     """A completed wake owns what its session hears of it."""
 
     @abstractmethod
-    def settle(self, inputs: InputObservation, session_id: AcpSessionId) -> None: ...
+    def settle(self, inputs: InputDrain, session_id: AcpSessionId) -> None: ...
 
 
 @dataclass(frozen=True)
 class WakeHeld(WakeOutcome):
     hold: MaintenanceStatus
 
-    def settle(self, inputs: InputObservation, session_id: AcpSessionId) -> None:
+    def settle(self, inputs: InputDrain, session_id: AcpSessionId) -> None:
         """Maintenance reopening supplies the next wake."""
         inputs.state(session_id).receive(WakeUnfinished())
 
 
 class WakeDue(WakeOutcome):
-    def settle(self, inputs: InputObservation, session_id: AcpSessionId) -> None:
+    def settle(self, inputs: InputDrain, session_id: AcpSessionId) -> None:
         """The wake is over, so its observer looks at the inbox again: that drain starts the
         next wake for whatever this one could not take. The wake used to drain once more
         itself before ending, a request for the next wake made while it was still the
@@ -757,344 +757,6 @@ class BusSessionsRuntime:
     runtime: RuntimeServer
 
 
-class InputObservation(BusSessionsRuntime, ABC):
-    """File-driven observation and process-local wake behavior."""
-
-    effects: InputEffects
-    auto_wake: bool
-    closing: bool
-    drained: dict[AcpSessionId, DrainedSession]
-    root_observer: BackgroundTask
-    observed_registry: asyncio.Task[RegistryDocument]
-
-    @abstractmethod
-    def state(self, session_id: AcpSessionId) -> DrainedSession: ...
-
-    def turn_live(self, session_id: AcpSessionId) -> bool:
-        state = self.state(session_id)
-        return state.turn_open() or state.turn_task.busy
-
-    def _retire_observer(self, session_id: AcpSessionId, state: DrainedSession,
-                         task: UnitTask) -> None:
-        """Any death but a cancel is recorded as a stopped drain, so the board sees a deaf
-        owner, not an idle one. The task's owner reads what ended it; the loop itself names no
-        error it does not expect (plans/REMAINING-SLOP-PLAN.md, broad except)."""
-        if state.observer.owns(task):
-            state.observation_watcher = None
-        if not task.cancelled() and (error := task.exception()) is not None:
-            self.runtime.background(self._record_stopped(session_id, error))
-
-    async def _record_stopped(self, session_id: AcpSessionId, error: BaseException) -> None:
-        thread = self.sessions.require(session_id)
-        snapshot = await Coordination.run_worker(self.comms.registry.snapshot)
-        await record_drain_failure(
-            self.comms, thread, snapshot.owner_identity(thread), StoppedDrainDiagnostic, error,
-        )
-
-    def wake_observer(self, session_id: AcpSessionId) -> None:
-        self.ensure_live_drain(session_id)
-        self.state(session_id).wake_observer()
-
-    def register_wake(self, session_id: AcpSessionId, task: asyncio.Task[WakeOutcome]) -> None:
-        state = self.state(session_id)
-        state.wake_task = task
-        state.receive(WakeStarted())
-
-        def finished(completed: asyncio.Task[WakeOutcome]) -> None:
-            if state.wake_task is not completed:
-                return
-            state.wake_task = None
-            if completed.cancelled() or completed.exception() is not None:
-                state.receive(WakeUnfinished())
-                return
-            completed.result().settle(self, session_id)
-
-        task.add_done_callback(finished)
-
-    def ensure_live_drain(self, session_id: AcpSessionId) -> None:
-        """Share root observation, retaining an independent consumer for each session."""
-        if self.closing:
-            return
-        if not self.root_observer.busy:
-            self.root_observer = RunningBackgroundTask(self.runtime.background(self.observe_root()))
-        state = self.state(session_id)
-        if state.observing():
-            return
-
-        task = self.runtime.background(self.observe(session_id))
-        state.observer = RunningBackgroundTask(task)
-        task.add_done_callback(partial(self._retire_observer, session_id, state))
-        state.wake_observer()
-        self.root_observer.wake()
-
-    async def _own_entry(self, session_id: AcpSessionId) -> RegistryEntryRevision:
-        return await Coordination.run_worker(partial(
-            self.comms.registry.entry, self.sessions.require(session_id),
-        ))
-
-    def _quiescent(self, session_id: AcpSessionId) -> bool:
-        """No process-local work or retry is waiting on the next tick."""
-        state = self.state(session_id)
-        turn_live = self.turn_live(session_id)
-        return (
-            state.inbox.quiet
-            and not state.pending_turns
-            and not self.effects.cursors.delivery(session_id).needs_refresh
-            and not state.wake_pending()
-            and not turn_live
-        )
-
-    async def begin_observation(
-        self, state: DrainedSession, entry: RegistryEntry,
-    ) -> RegistryEntry:
-        return entry
-
-    def _read_observed_registry(self, names: tuple[str, ...]) -> RegistryDocument:
-        document = self.comms.registry.store.read()
-        for name in names:
-            document.entry_if_present(name)
-        return document
-
-    def _reading_registry(self, names: tuple[str, ...]) -> RegistryRead:
-        return asyncio.create_task(Coordination.run_worker(partial(
-            self._read_observed_registry, names,
-        )))
-
-    async def observe_root(self) -> None:
-        """One kernel registration and captured registry read feed the root's drains."""
-        bus = self.comms.bus.bus
-        inbox_sources = (
-            *(FileSource(path) for path in (
-                *bus.source_paths(self.comms.root), *CoordinationStore.source_paths(self.comms.root),
-            )),
-            FileLifetimeSource(bus.path),
-            FileLifetimeSource(CoordinationStore.path_in(self.comms.root)),
-        )
-        bus_paths = frozenset((*bus.source_paths(self.comms.root), bus.path))
-        registry_paths = frozenset(RegistryFile.source_paths(self.comms.root))
-        observed: RegistryObservation = UnreadRegistry()
-        sources = (
-            *inbox_sources,
-            *(FileSource(path) for path in GoalWakeFile.watched_paths_in(self.comms.root)),
-        )
-        entries: dict[AcpSessionId, RegistryEntry] = {}
-        try:
-            async with aclosing(bus.watch_sources(*sources)) as observations:
-                async for watcher in observations:
-                    self.root_observer = WatchingObservationTask(
-                        cast(asyncio.Task[object], asyncio.current_task()), watcher,
-                    )
-                    targets = {session_id: state for session_id, state in self.drained.items()
-                               if state.observing()}
-                    names = tuple(self.sessions.require(session_id) for session_id in targets)
-                    observed = current = observed.following(
-                        names, not registry_paths.isdisjoint(watcher.observed.declared),
-                        self._reading_registry,
-                    )
-                    read = current.read
-                    try:
-                        document = await read
-                    except UNAVAILABLE_DRAIN_ERRORS:
-                        # Each consumer records failure against its own original owner.
-                        observed = UnreadRegistry()
-                        entries = {}
-                        for state in targets.values():
-                            state.receive(RowMoved())
-                            state.observation_ready.set()
-                    else:
-                        self.effects.turns.goals.observe_root(
-                            document, (owner for state in targets.values()
-                                       for owner in state.executors()), watcher.observed.declared,
-                        )
-                        # An owner's own turn claims itself and is seen again in its entry;
-                        # its end reaches the session as a local change.
-                        read_entries = {
-                            session_id: entry.apart_from_turn()
-                            for session_id, name in zip(targets, names, strict=True)
-                            for entry in (document.entry_if_present(name),)
-                            if entry is not None
-                        }
-                        for session_id, state in targets.items():
-                            if entries.get(session_id) != read_entries.get(session_id):
-                                state.receive(RowMoved())
-                        entries = read_entries
-                    self.observed_registry = read
-                    inbox_changed = any(source.path in watcher.observed.declared for source in inbox_sources)
-                    if not bus_paths.isdisjoint(watcher.observed.declared):
-                        for state in self.drained.values():
-                            state.receive(BusCommitted())
-                    for state in targets.values():
-                        if state.observing():
-                            # Pending producers have their own completion wake;
-                            # only an explicit local request owes another tick.
-                            if inbox_changed:
-                                state.observation_ready.set()
-                            else:
-                                state.inbox.schedule_observation(state)
-                            state.observation_watcher = watcher
-        finally:
-            self.root_observer = BackgroundTask()
-            # A failed native registration cannot leave consumers waiting forever.
-            # Session retirement still owns turns, grants and queued input.
-            for state in tuple(self.drained.values()):
-                state.observer.cancel()
-
-    def _observer_active(self, state: DrainedSession) -> bool:
-        """Whether the current task still owns live observation for ``state``."""
-        task = asyncio.current_task()
-        return (
-            not self.closing
-            and task is not None
-            and not task.cancelling()
-            and state.observer.owns(task)
-        )
-
-    async def _wait_observation(self, state: DrainedSession) -> bool:
-        """Wait for the next observation signal unless this observer is retiring or cancelling."""
-        if not self._observer_active(state):
-            return False
-        await state.observation_ready.wait()
-        if not self._observer_active(state):
-            return False
-        state.observation_ready.clear()
-        return True
-
-    async def observe(self, session_id: AcpSessionId) -> None:
-        """Keep this session's input loop alive; observe_root reaches only a live one.
-
-        A contended read restarts recovery at the next real change. Any other death ends the
-        task, and `_retire_observer` records it as a stopped drain.
-        """
-        state = self.state(session_id)
-        while self._observer_active(state):
-            try:
-                await self._observe_inbox(session_id, state)
-            except DEFERRED_DRAIN_ERRORS:
-                if not await self._wait_observation(state):
-                    return
-
-    async def _observe_inbox(self, session_id: AcpSessionId, state: DrainedSession) -> None:
-        initial = await self._own_entry(session_id)
-        entry = await self.begin_observation(state, initial.entry)
-        bus = self.comms.bus.bus
-        lookup = entry.thread.incarnation.require_recorded().lookup
-        state.inbox = DrainOwed()
-        while await self._wait_observation(state):
-            read = self.observed_registry
-            if not await state.inbox.owed(
-                state, self.effects.cursors.delivery(session_id).needs_refresh, bus, lookup,
-            ):
-                continue
-            try:
-                document = await asyncio.shield(read)
-                entry = document.entry(self.sessions.require(session_id))
-            except UNAVAILABLE_DRAIN_ERRORS as error:
-                if not self._observer_active(state):
-                    return
-                thread = self.sessions.require(session_id)
-                snapshot = await Coordination.run_worker(self.comms.registry.snapshot)
-                await record_drain_failure(
-                    self.comms, thread, snapshot.owner_identity(thread),
-                    FailedWakeDiagnostic, error,
-                )
-            else:
-                if not self._observer_active(state):
-                    return
-                # This observation reads the entry the root observer just read.
-                state.inbox = state.inbox.dismissing(RowMoved())
-                await self._observe_entry(session_id, entry)
-
-    async def _observe_entry(
-        self, session_id: AcpSessionId, entry: RegistryEntry,
-    ) -> None:
-        thread = self.sessions.require(session_id)
-        try:
-            async with drain_failures(self.comms, thread, entry.owner_identity):
-                attachment = self.state(session_id).owned().identifier
-                await self.sessions.config.apply_stored_settings(attachment)
-                if entry.thread.goal.active():
-                    await Coordination.run_worker(partial(
-                        self.comms.goals.recover_goal_wait, thread,
-                    ))
-                await self.state(session_id).inbox.drain(self, session_id)
-                await self.effects.turns.project_resume_check(session_id, self).schedule()
-                await self.effects.turns.goals.schedule_goal(attachment)
-                current = await Coordination.run_worker(partial(self.comms.registry.require, thread))
-                if (current.turn_record.items_with(Executing, current) or self.turn_live(session_id)
-                        or self._quiescent(session_id)):
-                    return
-                state = self.state(session_id)
-                if state.self_tick_owed(
-                    self.effects.cursors.delivery(session_id).needs_refresh,
-                    self.turn_live(session_id),
-                ):
-                    state.notify_observer()
-        except DEFERRED_DRAIN_ERRORS:
-            pass
-
-    def _private_observation_revision(
-        self, session_id: AcpSessionId, root_id: RootId, source_prefix: SourcePrefix, entry: RegistryEntry,
-        store: Coordination,
-    ) -> PrivateObservation:
-        """Original owner/work observations, never delivery or replay authority.
-
-        Other owners' registry phases and SQL writes cannot change this owner's
-        observation. Committed wire messages, own pending/recovered work and
-        physical replacement still can. Silent context records consume bytes,
-        not the message cut used to select delivery.
-        """
-        owner = RegistryOwner(
-            thread=NativeThread.stored(entry.thread), claimed_generation=entry.claimed_generation)
-        with store.session.read():
-            participant = store.participants.get(owner.thread.incarnation.require_recorded().lookup)
-            cursor = CursorOwner(
-                thread=owner.thread, claimed_generation=owner.claimed_generation,
-                wire_root_id=root_id, generation=participant.owner_identity.generation,
-            ).state(store.session._connection)
-            pending = next_sealed_assignment(
-                store, participant.lookup, after_seq=cursor.covered_seq,
-            )
-            frontier = AcceptanceFrontier.require(
-                store.session._connection, wire_root_id=root_id,
-                recipient_lookup=participant.lookup,
-            )
-            original = store.session.path.stat()
-        observation = PrivateObservation
-        if (
-            participant.pointer.unresolved
-            and not self.owns_execution(session_id, owner.thread)
-        ):
-            observation = ExecutionWaitingObservation
-        maintenance = self.comms.owners.maintenance._current_unlocked()
-        return observation(source_prefix, entry, InboxWork(
-            root_id=root_id,
-            auto_wake=self.auto_wake,
-            published=self.sessions.published.get(session_id),
-            turn_open=self.state(session_id).turn_open(),
-            turn_running=self.state(session_id).turn_task.busy,
-            participant=participant,
-            pending=pending,
-            cursor=cursor,
-            frontier=frontier,
-            store_inode=(original.st_dev, original.st_ino),
-            maintenance_phase=maintenance.phase,
-            maintenance_generation=maintenance.generation,
-        ))
-
-    async def _observe_private_revision(
-        self, session_id: AcpSessionId, root_id: RootId
-    ) -> PrivateObservation:
-        # Pending acquisition is not an inbox failure or a completed read.
-        source_prefix = await Coordination.run_worker(partial(
-            SourcePrefix.capture, self.comms.bus.bus, 0))
-        entry = (await self._own_entry(session_id)).entry
-        # Release all bus locks before starting registry/SQL consumer work.
-        # The original coordinator owns its bounded read acquisition policy;
-        # the observation must not replace it with a zero-wait failure.
-        return await Coordination.run_read_async(
-            CoordinationStore.path_in(self.comms.root),
-            partial(self._private_observation_revision, session_id, root_id, source_prefix, entry),
-        )
 
 
 class DrainTurn(ABC):
@@ -1384,7 +1046,12 @@ class OwnerSession(DrainedSession, OwnedSessionLifetime):
         return (*super().producers(), self.auth_observer)
 
 
-class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEventSource):
+class InputDrain(
+    OwnedInboxDrainer,
+    QueuePublication,
+    InputEventSource,
+    BusSessionsRuntime,
+):
     async def begin_observation(
         self, state: DrainedSession, entry: RegistryEntry,
     ) -> RegistryEntry:
@@ -1910,3 +1577,336 @@ class InputDrain(OwnedInboxDrainer, InputObservation, QueuePublication, InputEve
             await self.emit_input_delivery_changed(session_id)
         if remaining:
             await self.emit_queue_state(session_id)
+
+    effects: InputEffects
+
+    auto_wake: bool
+
+    closing: bool
+
+    drained: dict[AcpSessionId, DrainedSession]
+
+    root_observer: BackgroundTask
+
+    observed_registry: asyncio.Task[RegistryDocument]
+
+    def turn_live(self, session_id: AcpSessionId) -> bool:
+        state = self.state(session_id)
+        return state.turn_open() or state.turn_task.busy
+
+    def _retire_observer(self, session_id: AcpSessionId, state: DrainedSession,
+                         task: UnitTask) -> None:
+        """Any death but a cancel is recorded as a stopped drain, so the board sees a deaf
+        owner, not an idle one. The task's owner reads what ended it; the loop itself names no
+        error it does not expect (plans/REMAINING-SLOP-PLAN.md, broad except)."""
+        if state.observer.owns(task):
+            state.observation_watcher = None
+        if not task.cancelled() and (error := task.exception()) is not None:
+            self.runtime.background(self._record_stopped(session_id, error))
+
+    async def _record_stopped(self, session_id: AcpSessionId, error: BaseException) -> None:
+        thread = self.sessions.require(session_id)
+        snapshot = await Coordination.run_worker(self.comms.registry.snapshot)
+        await record_drain_failure(
+            self.comms, thread, snapshot.owner_identity(thread), StoppedDrainDiagnostic, error,
+        )
+
+    def wake_observer(self, session_id: AcpSessionId) -> None:
+        self.ensure_live_drain(session_id)
+        self.state(session_id).wake_observer()
+
+    def register_wake(self, session_id: AcpSessionId, task: asyncio.Task[WakeOutcome]) -> None:
+        state = self.state(session_id)
+        state.wake_task = task
+        state.receive(WakeStarted())
+
+        def finished(completed: asyncio.Task[WakeOutcome]) -> None:
+            if state.wake_task is not completed:
+                return
+            state.wake_task = None
+            if completed.cancelled() or completed.exception() is not None:
+                state.receive(WakeUnfinished())
+                return
+            completed.result().settle(self, session_id)
+
+        task.add_done_callback(finished)
+
+    def ensure_live_drain(self, session_id: AcpSessionId) -> None:
+        """Share root observation, retaining an independent consumer for each session."""
+        if self.closing:
+            return
+        if not self.root_observer.busy:
+            self.root_observer = RunningBackgroundTask(self.runtime.background(self.observe_root()))
+        state = self.state(session_id)
+        if state.observing():
+            return
+
+        task = self.runtime.background(self.observe(session_id))
+        state.observer = RunningBackgroundTask(task)
+        task.add_done_callback(partial(self._retire_observer, session_id, state))
+        state.wake_observer()
+        self.root_observer.wake()
+
+    async def _own_entry(self, session_id: AcpSessionId) -> RegistryEntryRevision:
+        return await Coordination.run_worker(partial(
+            self.comms.registry.entry, self.sessions.require(session_id),
+        ))
+
+    def _quiescent(self, session_id: AcpSessionId) -> bool:
+        """No process-local work or retry is waiting on the next tick."""
+        state = self.state(session_id)
+        turn_live = self.turn_live(session_id)
+        return (
+            state.inbox.quiet
+            and not state.pending_turns
+            and not self.effects.cursors.delivery(session_id).needs_refresh
+            and not state.wake_pending()
+            and not turn_live
+        )
+
+    def _read_observed_registry(self, names: tuple[str, ...]) -> RegistryDocument:
+        document = self.comms.registry.store.read()
+        for name in names:
+            document.entry_if_present(name)
+        return document
+
+    def _reading_registry(self, names: tuple[str, ...]) -> RegistryRead:
+        return asyncio.create_task(Coordination.run_worker(partial(
+            self._read_observed_registry, names,
+        )))
+
+    async def observe_root(self) -> None:
+        """One kernel registration and captured registry read feed the root's drains."""
+        bus = self.comms.bus.bus
+        inbox_sources = (
+            *(FileSource(path) for path in (
+                *bus.source_paths(self.comms.root), *CoordinationStore.source_paths(self.comms.root),
+            )),
+            FileLifetimeSource(bus.path),
+            FileLifetimeSource(CoordinationStore.path_in(self.comms.root)),
+        )
+        bus_paths = frozenset((*bus.source_paths(self.comms.root), bus.path))
+        registry_paths = frozenset(RegistryFile.source_paths(self.comms.root))
+        observed: RegistryObservation = UnreadRegistry()
+        sources = (
+            *inbox_sources,
+            *(FileSource(path) for path in GoalWakeFile.watched_paths_in(self.comms.root)),
+        )
+        entries: dict[AcpSessionId, RegistryEntry] = {}
+        try:
+            async with aclosing(bus.watch_sources(*sources)) as observations:
+                async for watcher in observations:
+                    self.root_observer = WatchingObservationTask(
+                        cast(asyncio.Task[object], asyncio.current_task()), watcher,
+                    )
+                    targets = {session_id: state for session_id, state in self.drained.items()
+                               if state.observing()}
+                    names = tuple(self.sessions.require(session_id) for session_id in targets)
+                    observed = current = observed.following(
+                        names, not registry_paths.isdisjoint(watcher.observed.declared),
+                        self._reading_registry,
+                    )
+                    read = current.read
+                    try:
+                        document = await read
+                    except UNAVAILABLE_DRAIN_ERRORS:
+                        # Each consumer records failure against its own original owner.
+                        observed = UnreadRegistry()
+                        entries = {}
+                        for state in targets.values():
+                            state.receive(RowMoved())
+                            state.observation_ready.set()
+                    else:
+                        self.effects.turns.goals.observe_root(
+                            document, (owner for state in targets.values()
+                                       for owner in state.executors()), watcher.observed.declared,
+                        )
+                        # An owner's own turn claims itself and is seen again in its entry;
+                        # its end reaches the session as a local change.
+                        read_entries = {
+                            session_id: entry.apart_from_turn()
+                            for session_id, name in zip(targets, names, strict=True)
+                            for entry in (document.entry_if_present(name),)
+                            if entry is not None
+                        }
+                        for session_id, state in targets.items():
+                            if entries.get(session_id) != read_entries.get(session_id):
+                                state.receive(RowMoved())
+                        entries = read_entries
+                    self.observed_registry = read
+                    inbox_changed = any(source.path in watcher.observed.declared for source in inbox_sources)
+                    if not bus_paths.isdisjoint(watcher.observed.declared):
+                        for state in self.drained.values():
+                            state.receive(BusCommitted())
+                    for state in targets.values():
+                        if state.observing():
+                            # Pending producers have their own completion wake;
+                            # only an explicit local request owes another tick.
+                            if inbox_changed:
+                                state.observation_ready.set()
+                            else:
+                                state.inbox.schedule_observation(state)
+                            state.observation_watcher = watcher
+        finally:
+            self.root_observer = BackgroundTask()
+            # A failed native registration cannot leave consumers waiting forever.
+            # Session retirement still owns turns, grants and queued input.
+            for state in tuple(self.drained.values()):
+                state.observer.cancel()
+
+    def _observer_active(self, state: DrainedSession) -> bool:
+        """Whether the current task still owns live observation for ``state``."""
+        task = asyncio.current_task()
+        return (
+            not self.closing
+            and task is not None
+            and not task.cancelling()
+            and state.observer.owns(task)
+        )
+
+    async def _wait_observation(self, state: DrainedSession) -> bool:
+        """Wait for the next observation signal unless this observer is retiring or cancelling."""
+        if not self._observer_active(state):
+            return False
+        await state.observation_ready.wait()
+        if not self._observer_active(state):
+            return False
+        state.observation_ready.clear()
+        return True
+
+    async def observe(self, session_id: AcpSessionId) -> None:
+        """Keep this session's input loop alive; observe_root reaches only a live one.
+
+        A contended read restarts recovery at the next real change. Any other death ends the
+        task, and `_retire_observer` records it as a stopped drain.
+        """
+        state = self.state(session_id)
+        while self._observer_active(state):
+            try:
+                await self._observe_inbox(session_id, state)
+            except DEFERRED_DRAIN_ERRORS:
+                if not await self._wait_observation(state):
+                    return
+
+    async def _observe_inbox(self, session_id: AcpSessionId, state: DrainedSession) -> None:
+        initial = await self._own_entry(session_id)
+        entry = await self.begin_observation(state, initial.entry)
+        bus = self.comms.bus.bus
+        lookup = entry.thread.incarnation.require_recorded().lookup
+        state.inbox = DrainOwed()
+        while await self._wait_observation(state):
+            read = self.observed_registry
+            if not await state.inbox.owed(
+                state, self.effects.cursors.delivery(session_id).needs_refresh, bus, lookup,
+            ):
+                continue
+            try:
+                document = await asyncio.shield(read)
+                entry = document.entry(self.sessions.require(session_id))
+            except UNAVAILABLE_DRAIN_ERRORS as error:
+                if not self._observer_active(state):
+                    return
+                thread = self.sessions.require(session_id)
+                snapshot = await Coordination.run_worker(self.comms.registry.snapshot)
+                await record_drain_failure(
+                    self.comms, thread, snapshot.owner_identity(thread),
+                    FailedWakeDiagnostic, error,
+                )
+            else:
+                if not self._observer_active(state):
+                    return
+                # This observation reads the entry the root observer just read.
+                state.inbox = state.inbox.dismissing(RowMoved())
+                await self._observe_entry(session_id, entry)
+
+    async def _observe_entry(
+        self, session_id: AcpSessionId, entry: RegistryEntry,
+    ) -> None:
+        thread = self.sessions.require(session_id)
+        try:
+            async with drain_failures(self.comms, thread, entry.owner_identity):
+                attachment = self.state(session_id).owned().identifier
+                await self.sessions.config.apply_stored_settings(attachment)
+                if entry.thread.goal.active():
+                    await Coordination.run_worker(partial(
+                        self.comms.goals.recover_goal_wait, thread,
+                    ))
+                await self.state(session_id).inbox.drain(self, session_id)
+                await self.effects.turns.project_resume_check(session_id, self).schedule()
+                await self.effects.turns.goals.schedule_goal(attachment)
+                current = await Coordination.run_worker(partial(self.comms.registry.require, thread))
+                if (current.turn_record.items_with(Executing, current) or self.turn_live(session_id)
+                        or self._quiescent(session_id)):
+                    return
+                state = self.state(session_id)
+                if state.self_tick_owed(
+                    self.effects.cursors.delivery(session_id).needs_refresh,
+                    self.turn_live(session_id),
+                ):
+                    state.notify_observer()
+        except DEFERRED_DRAIN_ERRORS:
+            pass
+
+    def _private_observation_revision(
+        self, session_id: AcpSessionId, root_id: RootId, source_prefix: SourcePrefix, entry: RegistryEntry,
+        store: Coordination,
+    ) -> PrivateObservation:
+        """Original owner/work observations, never delivery or replay authority.
+
+        Other owners' registry phases and SQL writes cannot change this owner's
+        observation. Committed wire messages, own pending/recovered work and
+        physical replacement still can. Silent context records consume bytes,
+        not the message cut used to select delivery.
+        """
+        owner = RegistryOwner(
+            thread=NativeThread.stored(entry.thread), claimed_generation=entry.claimed_generation)
+        with store.session.read():
+            participant = store.participants.get(owner.thread.incarnation.require_recorded().lookup)
+            cursor = CursorOwner(
+                thread=owner.thread, claimed_generation=owner.claimed_generation,
+                wire_root_id=root_id, generation=participant.owner_identity.generation,
+            ).state(store.session._connection)
+            pending = next_sealed_assignment(
+                store, participant.lookup, after_seq=cursor.covered_seq,
+            )
+            frontier = AcceptanceFrontier.require(
+                store.session._connection, wire_root_id=root_id,
+                recipient_lookup=participant.lookup,
+            )
+            original = store.session.path.stat()
+        observation = PrivateObservation
+        if (
+            participant.pointer.unresolved
+            and not self.owns_execution(session_id, owner.thread)
+        ):
+            observation = ExecutionWaitingObservation
+        maintenance = self.comms.owners.maintenance._current_unlocked()
+        return observation(source_prefix, entry, InboxWork(
+            root_id=root_id,
+            auto_wake=self.auto_wake,
+            published=self.sessions.published.get(session_id),
+            turn_open=self.state(session_id).turn_open(),
+            turn_running=self.state(session_id).turn_task.busy,
+            participant=participant,
+            pending=pending,
+            cursor=cursor,
+            frontier=frontier,
+            store_inode=(original.st_dev, original.st_ino),
+            maintenance_phase=maintenance.phase,
+            maintenance_generation=maintenance.generation,
+        ))
+
+    async def _observe_private_revision(
+        self, session_id: AcpSessionId, root_id: RootId
+    ) -> PrivateObservation:
+        # Pending acquisition is not an inbox failure or a completed read.
+        source_prefix = await Coordination.run_worker(partial(
+            SourcePrefix.capture, self.comms.bus.bus, 0))
+        entry = (await self._own_entry(session_id)).entry
+        # Release all bus locks before starting registry/SQL consumer work.
+        # The original coordinator owns its bounded read acquisition policy;
+        # the observation must not replace it with a zero-wait failure.
+        return await Coordination.run_read_async(
+            CoordinationStore.path_in(self.comms.root),
+            partial(self._private_observation_revision, session_id, root_id, source_prefix, entry),
+        )

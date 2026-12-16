@@ -120,6 +120,17 @@ def _github_time(text: str) -> float:
     return calendar.timegm(time.strptime(text, "%Y-%m-%dT%H:%M:%SZ"))
 
 
+@dataclass(frozen=True, kw_only=True)
+class ClosedPullRequestTime:
+    """Own the closed_at, closed_time declarations."""
+
+    closed_at: str
+
+    @cached_property
+    def closed_time(self) -> float:
+        return _github_time(self.closed_at)
+
+
 @dataclass(frozen=True)
 class PullRequestCommit:
     """GitHub's mergeCommit object on a merged request."""
@@ -261,15 +272,10 @@ class OpenOrMergedClosureRow(PullRequestClosureRow):
     """Open or merged PR; carries no unmerged closed head."""
 
 
-@dataclass(frozen=True)
-class ClosedUnmergedClosureRow(PullRequestClosureRow):
+@dataclass(frozen=True, kw_only=True)
+class ClosedUnmergedClosureRow(ClosedPullRequestTime, PullRequestClosureRow):
     """Closed without merging; supplies head and closed_at from the single list query."""
     head: str
-    closed_at: str
-
-    @cached_property
-    def closed_time(self) -> float:
-        return _github_time(self.closed_at)
 
     def as_closed(self) -> tuple[ClosedUnmergedClosureRow, ...]:
         return (self,)

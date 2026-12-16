@@ -27,8 +27,7 @@ class SelectedTriageSegment(InstructionSegment):
 
 @dataclass(frozen=True, kw_only=True)
 class BroadcastReplySegment(InstructionSegment):
-    def values(self) -> dict[str, object]:
-        return {}
+    pass
 
 
 @dataclass(frozen=True, kw_only=True)
