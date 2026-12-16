@@ -445,6 +445,26 @@ class ThreadManagement(ThreadArchiver):
             role=role)
         return self.registry._claim_unlocked(thread)
 
+    @staticmethod
+    def _require_nonempty_name(display_name: str) -> str:
+        cleaned = display_name.strip()
+        if not cleaned:
+            raise ValueError("Thread name cannot be empty.")
+        return cleaned
+
+    @staticmethod
+    def _require_managed_thread(
+        edit: RegistryEdit, original: ThreadIncarnation, owner: ProcessIdentity, action: str
+    ) -> Thread:
+        thread = edit.document.require(original.name)
+        if thread.incarnation != original:
+            raise RelationViolationError(f"Thread incarnation changed before {action}")
+        if thread.process_identity != owner:
+            raise RelationViolationError(
+                f"Process {owner.pid} does not own thread {thread.name!r}."
+            )
+        return thread
+
     def rename_self(self, display_name: str, *, caller: ReadAuthority) -> RenameThreadResult:
         """Rename the bound caller's own thread to the display name it was given.
 
@@ -452,13 +472,14 @@ class ThreadManagement(ThreadArchiver):
         already claim one, and the title is the text itself. A caller naming a topic and
         a human labelling a thread therefore mean the same thing by the same input.
         """
+        cleaned = self._require_nonempty_name(display_name)
         with self.registry.store.editing() as edit:
             name = caller.own_thread()
             if edit.document.require(name).auto_title_pending:
-                self.require_concise_title(display_name)
+                self.require_concise_title(cleaned)
             return self._rename_thread_in(
-                edit, name, RegistryNames.thread_slug(display_name),
-                title=GivenThreadText(display_name))
+                edit, name, RegistryNames.thread_slug(cleaned),
+                title=GivenThreadText(cleaned))
 
     def set_project(self, target_thread: ThreadIncarnation, path: str) -> ProjectChangeResult:
         """Move the captured thread's project, never a later occupant of its name."""
@@ -488,13 +509,11 @@ class ThreadManagement(ThreadArchiver):
             previous=previous, current=current, changed=current != previous, thread=updated.name)
 
     def rename_thread(self, name: str, display_name: str) -> RenameThreadResult:
-        """Rename a thread from a CLI or UI target action."""
-        cleaned = display_name.strip()
-        if not cleaned:
-            raise ValueError("Thread name cannot be empty.")
+        """Rename a thread from a CLI or UI target action; fail loud on name collisions."""
+        cleaned = self._require_nonempty_name(display_name)
         with self.registry.store.editing() as edit:
             thread = edit.document.require(name)
-            new_name = edit.document.claim_name(cleaned, owner=thread.name)
+            new_name = RegistryNames.thread_slug(cleaned)
             return self._rename_thread_in(
                 edit, thread.name, new_name, title=GivenThreadText(cleaned)
             )
@@ -510,14 +529,16 @@ class ThreadManagement(ThreadArchiver):
             thread = edit.document.require(name)
             if initial_only and not thread.auto_title_pending:
                 return None
-            if thread.title.otherwise(thread.name) == cleaned:
+            if thread.display_title == cleaned:
                 return None
-            new_name = edit.document.claim_name(cleaned, owner=thread.name)
+            claimed = edit.document.claim_display_name(cleaned, owner=thread.name)
+            if thread.name == claimed.name and thread.display_title == claimed.title:
+                return None
             return self._rename_thread_in(
                 edit,
                 thread.name,
-                new_name,
-                title=GivenThreadText(cleaned),
+                claimed.name,
+                title=GivenThreadText(claimed.title),
                 sync_session=False,
             )
 
@@ -525,16 +546,13 @@ class ThreadManagement(ThreadArchiver):
         self, original: ThreadIncarnation, display_name: str, *, owner: ProcessIdentity
     ) -> RenameThreadResult:
         """Rename only the captured thread while its process still owns it."""
+        cleaned = self._require_nonempty_name(display_name)
         with self.registry.store.editing() as edit:
-            thread = edit.document.require(original.name)
-            if thread.incarnation != original:
-                raise RelationViolationError("Thread incarnation changed before rename")
-            if thread.process_identity != owner:
-                raise RelationViolationError(
-                    f"Process {owner.pid} does not own thread {thread.name!r}."
-                )
-            new_name = edit.document.claim_name(display_name, owner=thread.name)
-            return self._rename_thread_in(edit, thread.name, new_name, title=GivenThreadText(display_name))
+            thread = self._require_managed_thread(edit, original, owner, "rename")
+            claimed = edit.document.claim_display_name(cleaned, owner=thread.name)
+            return self._rename_thread_in(
+                edit, thread.name, claimed.name, title=GivenThreadText(claimed.title)
+            )
 
     def set_own_title(self, title: str, *, caller: ReadAuthority) -> ThreadTitleResult:
         """Correct the bound caller's own display title, leaving its identity alone.
@@ -545,31 +563,27 @@ class ThreadManagement(ThreadArchiver):
         exactly as ``rename_self`` does; a teammate could not correct its own label under
         the process-owner proof the managed rename requires.
         """
+        cleaned = self._require_nonempty_name(title)
         with self.registry.store.editing() as edit:
             name = caller.own_thread()
             edit.document.status(name).require_self_rename()
             thread = edit.document.require(name)
-            self.require_concise_title(title)
-            self._write_title(edit, thread.name, GivenThreadText(title))
+            self.require_concise_title(cleaned)
+            self._write_title(edit, thread.name, GivenThreadText(cleaned))
             edit.commit()
-            return ThreadTitleResult(thread.name, title)
+            return ThreadTitleResult(thread.name, cleaned)
 
     def set_managed_title(
         self, original: ThreadIncarnation, title: str, *, owner: ProcessIdentity
     ) -> ThreadTitleResult:
         """Correct the captured thread's display title from its UI, proving its process."""
+        cleaned = self._require_nonempty_name(title)
         with self.registry.store.editing() as edit:
-            thread = edit.document.require(original.name)
-            if thread.incarnation != original:
-                raise RelationViolationError("Thread incarnation changed before retitle")
-            if thread.process_identity != owner:
-                raise RelationViolationError(
-                    f"Process {owner.pid} does not own thread {thread.name!r}."
-                )
-            self.require_concise_title(title)
-            self._write_title(edit, thread.name, GivenThreadText(title))
+            thread = self._require_managed_thread(edit, original, owner, "retitle")
+            self.require_concise_title(cleaned)
+            self._write_title(edit, thread.name, GivenThreadText(cleaned))
             edit.commit()
-            return ThreadTitleResult(thread.name, title)
+            return ThreadTitleResult(thread.name, cleaned)
 
     @staticmethod
     def require_concise_title(title: str) -> None:
@@ -612,6 +626,8 @@ class ThreadManagement(ThreadArchiver):
     def _write_title(self, edit: RegistryEdit, name: str, title: ThreadText) -> None:
         """Write the label its operation chose, applied to whatever the thread already
         carried, and clear the one flag that lets a turn choose it later."""
+        for text in title.texts():
+            edit.document.require_name_available(RegistryNames.thread_slug(text), owner=name)
         thread = edit.document.require(name)
         titled = replace(thread, auto_title_pending=False, title=title.applied(thread.title))
         if titled != thread:

@@ -43,7 +43,7 @@ class RenameThreadCliCommand(
         catalog: CatalogAccess,
     ) -> tuple[Self, ...]:
         del comms, status, channel, catalog
-        return (cls(name=thread.name, display_name=thread.title.otherwise(thread.name)),)
+        return (cls(name=thread.name, display_name=thread.display_title),)
 
     def apply(self, ctx: CliBus) -> ThreadRenamedResult:
         result = cast(_ThreadsBus, ctx).threads.rename_thread(self.name, self.display_name)

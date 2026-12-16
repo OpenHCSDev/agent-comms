@@ -53,6 +53,11 @@ class ThreadStatusModel:
         object.__setattr__(self, "_display", self.presentation.status_display())
 
     @property
+    def title(self) -> str:
+        """The display label for this thread: its presentation title, or its canonical slug."""
+        return self.presentation.title or self.name
+
+    @property
     def status(self) -> ThreadPresentationStatus:
         return self.presentation.status
 

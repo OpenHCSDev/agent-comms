@@ -14,6 +14,14 @@ Member = TypeVar("Member", bound=ThreadIdentitySource, covariant=True)
 
 
 @dataclass(frozen=True, slots=True)
+class ClaimedThreadName:
+    """A claimed canonical slug paired with its matching display title."""
+
+    name: str
+    title: str
+
+
+@dataclass(frozen=True, slots=True)
 class DeletedThread:
     """A participant whose declaration was permanently deleted.
 
@@ -54,6 +62,14 @@ class RegistryNames(Generic[Member]):
         if self.taken(name):
             raise RelationViolationError(f"Thread name {name!r} is already reserved.")
 
+    def require_name_available(self, name: str, owner: str | None = None) -> None:
+        """Fail loud when another participant owns ``name`` directly or as a permanent alias."""
+        if self.taken(name, owner):
+            holder = self.canonical_name(name)
+            raise RelationViolationError(
+                f"Thread name {name!r} is already in use by {holder!r}."
+            )
+
     def has_invalid_aliases(self, names: Iterable[str]) -> bool:
         """Check the selected alias edges directly against this namespace's declarations."""
         return any(self.aliases[alias] not in self.threads or alias in self.threads
@@ -69,17 +85,31 @@ class RegistryNames(Generic[Member]):
         """Characters a name cannot hold become "-", trimmed; empty text names a session."""
         return re.sub(r"[^A-Za-z0-9_-]+", "-", text).strip("-") or "session"
 
+    def claim_display_name(self, wanted: str, owner: str | None = None) -> ClaimedThreadName:
+        """Claim the first free canonical slug and keep its display title aligned with any suffix.
+
+        A name that already resolves to ``owner`` is free for that owner, so a
+        rename to one of its own names keeps it without adding a suffix.
+        """
+        cleaned = wanted.strip()
+        base = self.thread_slug(cleaned)
+        if not self.taken(base, owner):
+            return ClaimedThreadName(base, cleaned or base)
+        suffix = 2
+        while self.taken(f"{base}-{suffix}", owner):
+            suffix += 1
+        name = f"{base}-{suffix}"
+        candidate = f"{cleaned} {suffix}"
+        title = candidate if cleaned and cleaned != base and self.thread_slug(candidate) == name else name
+        return ClaimedThreadName(name, title)
+
     def claim_name(self, wanted: str, owner: str | None = None) -> str:
         """The first free thread name for wanted text: its slug, then slug-2, slug-3.
 
         A name that already resolves to ``owner`` is free for that owner, so a
         rename to one of its own names keeps it.
         """
-        base = self.thread_slug(wanted)
-        name, suffix = base, 2
-        while self.taken(name, owner):
-            name, suffix = f"{base}-{suffix}", suffix + 1
-        return name
+        return self.claim_display_name(wanted, owner).name
 
     def named_members(self) -> Iterator[tuple[str, Member]]:
         """Original declarations under their canonical and retained alias names."""

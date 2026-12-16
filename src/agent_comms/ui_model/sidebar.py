@@ -75,11 +75,12 @@ class ThreadRowModel(ThreadReferenceIdentity):
         return replace(self, label=shown.label, summary=shown.summary, status=status)
 
     def tooltip(self, *, pinned: bool = False, pending_detail: str | None = None) -> str:
-        """The thread's hover tooltip: name, current detail, unread detail, pin, model texts.
+        """The thread's hover tooltip: title, current detail, unread detail, pin, model texts.
         Both backends ask this method; before it existed, the TUI assembled the same lines
         inline at the row widget while Qt showed only the title."""
         detail = pending_detail if pending_detail is not None else self.summary
-        lines: list[str | None] = [self.name, detail, self.unread.detail]
+        heading = self.title if self.title == self.name else f"{self.title} (@{self.name})"
+        lines: list[str | None] = [heading, detail, self.unread.detail]
         if pinned:
             lines.append("Pinned in this channel")
         lines.extend(self.model.texts())
@@ -410,6 +411,19 @@ class SidebarModel:
         channels = {name: ChannelRowModel.of(view, snapshot, working)
                     for name, view in snapshot.channels.items()}
         return channels, threads
+
+    def thread_row(self, incarnation: ThreadIncarnation) -> ThreadRowModel | None:
+        """The observed row for ``incarnation``, following renames by birth."""
+        current = self.observation.thread_names().known_thread_name(incarnation)
+        row = self.threads.rows.get(current)
+        return row if row is not None and row.incarnation == incarnation else None
+
+    def thread_title(self, incarnation: ThreadIncarnation) -> str:
+        """This incarnation's display title when observed, else its best known name."""
+        row = self.thread_row(incarnation)
+        if row is not None:
+            return row.title
+        return self.observation.thread_names().known_thread_name(incarnation)
 
     def listed_channels(self) -> dict[str, ChannelRowModel]:
         """The channel lists' rows, in order. ``channels.rows`` is the lookup by name, which
