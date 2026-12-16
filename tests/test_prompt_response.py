@@ -8,7 +8,6 @@ import pytest
 from agent_comms.execution import agent_events as events
 from agent_comms.execution.agent_events import FollowingInputRefused, InputCleared
 from agent_comms.execution.image_input import ImageInput
-from agent_comms.execution.native_session_prepare import NativeSessionPreparation
 from agent_comms.execution.pi_commands import (
     ClearQueue,
     FollowingPrompt,
@@ -18,6 +17,7 @@ from agent_comms.execution.pi_commands import (
     Prompt,
     SettingCommand,
 )
+from agent_comms.execution.pi_native_backend import NativeSessionPreparation
 from agent_comms.execution.pi_rpc import PiRpcChannel
 from agent_comms.execution.pi_wire import AnonymousRequest, RequestId
 from agent_comms.execution.turn_failure import PromptSendFailed

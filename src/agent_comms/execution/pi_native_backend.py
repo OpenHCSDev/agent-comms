@@ -12,11 +12,14 @@ implementation modules (``backend``, ``pi_commands``, ``pi_events``,
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import AsyncExitStack
+import os
+import sys
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Sequence
+from contextlib import AsyncExitStack, aclosing
+from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
-from typing import ClassVar, Never, Self
+from typing import Annotated, ClassVar, Never, Self
 
 from agent_comms.execution import agent_events as events
 from agent_comms.comms import Comms
@@ -31,28 +34,34 @@ from agent_comms.execution.agent_backend import (
     ServedAgentBackend,
 )
 from agent_comms.execution.agent_event import AgentEvent
+from agent_comms.execution.backend import NativeSession
 from agent_comms.execution.backend_declarations import (
     PiNativeBackendDeclaration,
     PiSessionFileDeclaration,
 )
+from agent_comms.execution.child_process import ChildResult
 from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.execution.fresh_private_session import create_fresh_private_session
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import NativeArguments
-from agent_comms.execution.native_entries import NativeEvidenceScope
+from agent_comms.execution.native_child import NativeChildState, PiSessionChild
+from agent_comms.execution.native_entries import NativeEntry, NativeEvidenceScope
 from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.execution.native_fork import RuntimeForkHelper, RuntimeForkRequest
 from agent_comms.execution.native_session_files import (
     ForkedSession,
     NativeSessionFiles,
     NativeSessionLocks,
 )
-from agent_comms.execution.native_session_prepare import NativeSessionPreparation
+from agent_comms.execution.native_session_reopen import NativeSessionIdentity
+from agent_comms.execution.native_startup import NativeStartup
 from agent_comms.execution.owned_turn import TurnDelivery
+from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.execution.persistent_pi_session import (
     PersistentPiSession as PersistentPiSession,
 )
+from agent_comms.execution.pi_helper import PiHelper, PiHelperFailed
 from agent_comms.execution.pi_payloads import PiResponseData, StateData
+from agent_comms.execution.prompt_state import PreparedSession
 from agent_comms.execution.runtime_observations import AgentInfo
 from agent_comms.execution.backend_query import TurnInputContent
 from agent_comms.execution.native_transcript import (
@@ -61,19 +70,22 @@ from agent_comms.execution.native_transcript import (
 )
 from agent_comms.execution.pi_commands import BoundCompact, NativeQuery
 from agent_comms.execution.pi_events import NativePiEvent
-from agent_comms.execution.pi_session_name import sync_pi_session_name
 from agent_comms.execution.pi_wire import PiOmitted
 from agent_comms.execution.private_nk_entrypoint import RootLaunch
 from agent_comms.execution.selected.session import SavedSelectedSession
+from agent_comms.execution.session_retention import NativeSessionRetention
 from agent_comms.execution.session_revision import SessionObservation, SessionRevision
 from agent_comms.execution.turn_watchdog import TurnWait
+from agent_comms.installer.native_package import VerifiedNativePackage
+from agent_comms.nominal import field_codec
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
 from agent_comms.execution.turn_runner import TurnRunner
 from agent_comms.installer.active_route import resolve_comms_route
-from agent_comms.nominal.field_codec import AcpSessionId
+from agent_comms.nominal.field_codec import AcpSessionId, MalformedRecord
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.registry.threads import Thread
+from agent_comms.team.deal_delivery import DealDelivery
 from agent_comms.team.pi_rule_gate import PiRedeal, PiRuleGate
 from agent_comms.transport.native_tool_transport import GatedToolTransport, ToolListener
 
@@ -83,6 +95,151 @@ from agent_comms.transport.native_tool_transport import GatedToolTransport, Tool
 #   pi-agent-core dist/types.d.ts   AgentEvent union (agent_start .. tool_execution_end)
 #   dist/modes/rpc/rpc-mode.js      output(): response, extension_ui_request, extension_error
 #   stack/native/patch-native-steering.py  steering_interrupt_started / _completed
+def sync_pi_session_name(path: Path, name: str) -> None:
+    """Append a Pi v3 ``session_info`` entry when ``path`` is a Pi session file."""
+    if not name:
+        return
+    if path.suffix != ".jsonl" or not path.is_file():
+        return
+    try:
+        raw_lines = [line for line in path.read_bytes().splitlines() if line.strip()]
+    except OSError:
+        return
+    if not raw_lines:
+        return
+    try:
+        entries = [NativeEntry.read(raw) for raw in raw_lines]
+    except (MalformedRecord, ValueError):
+        return
+    entries[0].sync_session_name(path, name, entries[1:])
+
+
+@dataclass(frozen=True)
+class RuntimeForkRequest:
+    package: str
+    file: str
+    cwd: str
+    directory: str
+    runtime: Annotated[LaunchRuntime, field_codec.WireExclude()] = field(kw_only=True)
+
+    @property
+    def launch_runtime(self) -> LaunchRuntime:
+        return self.runtime
+
+
+class RuntimeForkHelper(PiHelper):
+    """Copies the parent's whole saved history under both native writer locks.
+
+    The native package never steals a writer lock, so killing this helper
+    mid-copy leaves the parent's lock (and a partial child file) until a
+    person reviews them. Its bound therefore grows with the parent: forking
+    a 147 MB history took 5.5 s on an idle host (2026-10-09), and the bound
+    allows a several-fold slower host before it kills a writer.
+    """
+
+    script = Path(__file__).with_name("_pi_helpers") / "fork_session.mjs"
+    request = RuntimeForkRequest
+    result = NativeSessionIdentity
+    copy_bytes_per_second: ClassVar[float] = 4 * 1024 * 1024
+
+    @classmethod
+    def timeout_for(cls, request: RuntimeForkRequest) -> float:
+        return cls.timeout_seconds + Path(request.file).stat().st_size / cls.copy_bytes_per_second
+
+    @classmethod
+    def failure(cls, request: RuntimeForkRequest, result: ChildResult) -> PiHelperFailed:
+        # A thrown native error releases both locks in its finally; only a
+        # signal (our bound's stop, or an external kill) skips that release.
+        return PiHelperFailed(
+            cls.declared_name,
+            result,
+            result.outcome.fork_failure(partial(cls.interrupted_consequence, request)),
+        )
+
+    @classmethod
+    def interrupted_consequence(cls, request: RuntimeForkRequest) -> str:
+        return (
+            f"killed (bound {cls.timeout_for(request):.0f}s) while it may hold the native "
+            f"writer locks of {request.file}; that lock and any partial fork in "
+            f"{request.directory} "
+            "remain and block later forks of this parent until reviewed (locks are never "
+            "stolen automatically)"
+        )
+
+    @classmethod
+    def launch(cls, request, environment):
+        return ((str(request.runtime.interpreter), "-I", "-c",
+                 "from agent_comms.execution.native_fork import main; main()", request.package),
+                request.runtime.environment(environment))
+
+
+def main():
+    command, environment = RuntimeForkHelper.node_launch(Path(sys.argv[1]), dict(os.environ))
+    os.execvpe(command[0], command, environment)
+
+
+class NativeSessionPreparation(NativeSession):
+    """Share native launch/attestation with turns; retain an idle child, send no prompt."""
+    prompt_type = PreparedSession
+
+    def finish_result(self) -> Iterable[events.AgentEvent]:
+        if not self.native_session.child_state.retained:
+            self.prompt_state.raise_native_failure(
+                NativePiUnavailable(
+                    self.output.failure_text or "Native session preparation failed"
+                ),
+                self.native.attestation,
+            )
+        return ()
+
+    @classmethod
+    async def open(
+        cls,
+        persistent: NativeSessionRetention[PiSessionChild, NativeChildState, NativeSessionIdentity],
+        agent_bin: str,
+        agent_args: Sequence[str],
+        *,
+        package: VerifiedNativePackage,
+        worktree: str,
+        root: Path,
+        owner: ParticipantIdentity,
+        session_directory: Path,
+        delivery: DealDelivery,
+        environment: dict[str, str],
+        session_file: str,
+        observe: Callable[[StateData, AgentInfo], Awaitable[None]],
+    ) -> StateData:
+        async with persistent.lock:
+            return await cls.open_acquired(persistent, agent_bin, agent_args,
+                package=package, worktree=worktree, root=root, owner=owner,
+                session_directory=session_directory, delivery=delivery, environment=environment,
+                session_file=session_file, observe=observe)
+
+    @classmethod
+    async def open_acquired(
+        cls, persistent: NativeSessionRetention[PiSessionChild, NativeChildState, NativeSessionIdentity], agent_bin: str, agent_args: Sequence[str], *,
+        package: VerifiedNativePackage, worktree: str, root: Path, owner: ParticipantIdentity, session_directory: Path,
+        delivery: DealDelivery, environment: dict[str, str], session_file: str,
+        observe: Callable[[StateData, AgentInfo], Awaitable[None]],
+    ) -> StateData:
+        """Keep the session's child owned through launch, observation and retention."""
+        launch = await CoordinationWork.run_worker(partial(
+            persistent.child_state.managed_launch,
+            agent_bin, tuple(agent_args), worktree=Path(worktree),
+            package=package, root=root, owner=owner, directory=session_directory,
+            delivery=delivery, environment=environment, session_file=session_file,
+        ))
+        preparation = cls(launch, native_session=persistent,
+                          startup=NativeStartup.for_launch(launch))
+        async with launch.session.files(root).accept_input():
+            async with aclosing(preparation.run()) as stream:
+                async for event in stream:
+                    event.require_preparation_success()
+            state = preparation.native.attestation.require_state()
+            await observe(state, state.agent_info(preparation))
+            return state
+
+
 PI_0_85_1_EVENT_KINDS: frozenset[str] = frozenset({
     "agent_start", "agent_end", "agent_settled", "native_operation_error",
     "turn_start", "turn_end",

@@ -15,7 +15,7 @@ from agent_comms.execution.child_process import BoundedRun
 from agent_comms.execution.native_child import PiChild
 from agent_comms.execution.native_evidence_read import PrivateEvidenceRead
 from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.execution.native_session_prepare import NativeSessionPreparation
+from agent_comms.execution.pi_native_backend import NativeSessionPreparation
 from agent_comms.execution.pi_rpc import PiRpcChannel
 from agent_comms.execution.pi_wire import AnonymousRequest, RequestId
 from agent_comms.execution.provider_records import ReportedText

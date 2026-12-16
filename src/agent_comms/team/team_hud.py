@@ -12,6 +12,7 @@ from types import MappingProxyType
 from typing import Annotated, Self
 
 from pydantic import JsonValue
+from rich.text import Text
 
 from agent_comms.cli_bridges.usage_reading import RateLimitReading
 from agent_comms.coordination.service_passes import (
@@ -40,7 +41,13 @@ from agent_comms.planning.plan_phase_base import Plan, PlanPhase
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.storage.file_observation import FileRevision
 from agent_comms.storage.locked_store import JsonDocument
-from agent_comms.task_attachments.disclosure_text import ViewFacts, ViewSectionFacts, ViewTable
+from agent_comms.task_attachments.disclosure_text import (
+    HudTone,
+    PlainTone,
+    ViewFacts,
+    ViewSectionFacts,
+    ViewTable,
+)
 from agent_comms.task_attachments.team_pings import (
     AlarmDisplay,
     AlarmGroup,
@@ -65,9 +72,20 @@ from agent_comms.team.team_hud_records import (
 from agent_comms.team.team_service import TeamService
 from agent_comms.team.vibe_check import OverloadDegradation
 from agent_comms.transport.bus_context import BusContext
-from agent_comms.ui_model.hud_lines import HudLine
 from agent_comms.ui_model.teammate_state import Idle, Moving, NoPendingClock, TeammateState
 from agent_comms_hooks.board import BoardEntry
+
+
+@dataclass(frozen=True)
+class HudLine:
+    text: str
+    tone: type[HudTone] = PlainTone
+
+    def __rich__(self) -> Text:
+        return Text(self.text, style=self.tone.style)
+
+    def terminal_text(self, colour: bool) -> str:
+        return self.tone.paint(self.text, colour)
 
 
 @dataclass(frozen=True)

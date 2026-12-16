@@ -101,10 +101,10 @@ from agent_comms.team.standing_rules import (
     RetiredStandingRule,
     ReviewTimerUp,
 )
+from agent_comms.transport.connector import CommsSendTool
 from agent_comms.transport.mcp_wire import AnsweredCall
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tools.order_commands import CommsTodoListTool
-from agent_comms.transport.tools.send import CommsSendTool
 from agent_comms.ui_model.teammate_state import AwaitingTeam
 from agent_comms_hooks.board import (
     BoardEntry,

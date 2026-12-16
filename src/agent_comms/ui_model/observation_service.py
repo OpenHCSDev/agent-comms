@@ -66,6 +66,7 @@ from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.registry_document import RegistrySnapshot, UnreadRegistry
 from agent_comms.registry.registry_names import DeletedThread
 from agent_comms.registry.thread_presentation import ThreadPresentation
+from agent_comms.storage.file_append import AppendedBytes, FileAppendCursor, FileAppendStart
 from agent_comms.storage.locked_store import LockedStore
 from agent_comms.storage.native_changes import ChangeSource, FileSource
 from agent_comms.storage.typed_table import TypedTable
@@ -108,10 +109,14 @@ from agent_comms.ui_model.observation import (
     ViewerEnd,
     ViewsRetired,
 )
-from agent_comms.transport.background_runs import BackgroundRunStore
-from agent_comms.ui_model.run_output_cursor import RunOutputCursor
+from agent_comms.transport.background_runs import AbsentRun, BackgroundRunStore, StoredBackgroundRun
 from agent_comms.ui_model.surface_observation import (
-    ObserveRunOutputs, StopRunOutputs, TeamHudObserved,
+    ObserveRunOutputs,
+    RunOutputInterest,
+    RunOutputObserved,
+    RunOutputUnreadable,
+    StopRunOutputs,
+    TeamHudObserved,
 )
 from agent_comms.ui_model.observation_wire import (
     EncodedConnection,
@@ -121,6 +126,38 @@ from agent_comms.ui_model.observation_wire import (
     ObserverProcessDied,
     RelayConnection,
 )
+
+
+@dataclass
+class RunOutputCursor:
+    """A byte cut and last publication; neither owns or settles the execution."""
+
+    interest: RunOutputInterest
+    cut: FileAppendCursor = field(default_factory=FileAppendStart)
+    published: StoredBackgroundRun = field(default_factory=AbsentRun)
+
+    def read_round(
+        self, store: BackgroundRunStore, revision: WireRevision, limit: int,
+    ) -> Generator[RunOutputObserved | RunOutputUnreadable]:
+        """Finish a finite captured prefix; ongoing appends belong to the next round."""
+        try:
+            chunk = yield from self.read_next(store, revision, limit)
+            stop = chunk.revision.size
+            while chunk.stop < stop:
+                chunk = yield from self.read_next(store, revision, min(limit, stop - chunk.stop))
+        except (OSError, ValueError) as error:
+            yield RunOutputUnreadable(revision, self.interest, error)
+
+    def read_next(
+        self, store: BackgroundRunStore, revision: WireRevision, limit: int,
+    ) -> Generator[RunOutputObserved, None, AppendedBytes]:
+        run = self.interest.current(store)
+        chunk = run.read_output(self.cut, limit=limit)
+        self.cut = chunk
+        if chunk.content or run != self.published:
+            self.published = run
+            yield RunOutputObserved(revision, self.interest, run, chunk)
+        return chunk
 
 
 class ObservationInterest(ABC):

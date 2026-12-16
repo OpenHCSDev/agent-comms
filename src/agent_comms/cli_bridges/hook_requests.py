@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from functools import partial
 from abc import abstractmethod
 from dataclasses import dataclass, field, replace
@@ -10,7 +11,6 @@ from typing import ClassVar
 from pydantic import JsonValue
 
 from agent_comms.cli_bridges.hook_deferral import StopHook
-from agent_comms.cli_bridges.hook_questions import PromptedCall
 from agent_comms.cli_bridges.hook_forks import (
     AgentCall,
     SessionSubagents,
@@ -30,6 +30,17 @@ from agent_comms.cli_bridges.shared import Binding, MonitorService
 from agent_comms.cli_verbs.merge_review import ReviewedMerge
 from agent_comms.comms import Comms
 from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.execution.questions import (
+    ChoiceField,
+    ChoiceRequest,
+    FormField,
+    FormQuestion,
+    MultiChoiceField,
+    PermissionOptionId,
+    PermissionQuestion,
+    Question,
+    QuestionOption,
+)
 from agent_comms.transport.asked_questions import AskedQuestions, AskingCall
 from agent_comms_hooks import (
     Bash,
@@ -49,6 +60,85 @@ from agent_comms_hooks.session import SessionEnded
 from agent_comms_hooks.subagent_reuse import SubagentReuseGuard
 from agent_comms_hooks.skill import DeckStart, Prime
 from agent_comms_hooks.watch import HookAnswer, SkillText, UninstalledHookProgram
+
+
+@dataclass(frozen=True)
+class PromptedCall(ClaudeToolHook, ChoiceRequest[None]):
+    """A tool call Claude Code would prompt the person for."""
+
+    tool: ClassVar[str | None] = None
+    allow: ClassVar[PermissionOptionId] = PermissionOptionId("allow-once")
+    deny: ClassVar[PermissionOptionId] = PermissionOptionId("deny")
+    waiter: ProcessIdentity = field(kw_only=True, compare=False)
+
+    @classmethod
+    def of(cls, record, **context: object) -> PromptedCall:
+        """The tool picks the member: AskUserQuestion is a form, every other tool a permission."""
+        return next(
+            (member for member in cls.__subclasses__() if member.tool == record.get("tool_name")),
+            cls,
+        ).decode(record, **context)
+
+    def call(self) -> AskingCall:
+        return AskingCall.for_hook(self)
+
+    def question(self) -> Question:
+        """The whole input the tool would run with, so the person sees what they allow."""
+        return PermissionQuestion(
+            title=self.tool_name,
+            body=json.dumps(self.tool_input, indent=2, ensure_ascii=False),
+            call_id=f"claude-{self.session_id}",
+            options=(
+                QuestionOption.allow_once(self.allow),
+                QuestionOption.reject_once(self.deny),
+            ),
+        )
+
+    def decide(self, decision: dict[str, JsonValue]) -> None:
+        self.respond(decision=decision)  # type: ignore[arg-type]
+
+    def choice(self, option_id: PermissionOptionId) -> None:
+        if option_id == self.allow:
+            self.decide({"behavior": "allow"})
+        else:
+            self.decide({"behavior": "deny", "message": "The person denied this from Toad."})
+
+    def cancelled(self) -> None:
+        """Nothing answered: print nothing and the terminal's own prompt decides."""
+
+
+@dataclass(frozen=True)
+class AskedUserQuestions(PromptedCall):
+    """AskUserQuestion: each of its questions is one field of the form."""
+
+    tool: ClassVar[str | None] = "AskUserQuestion"
+
+    def fields(self) -> tuple[FormField, ...]:
+        return tuple(
+            (MultiChoiceField if asked.get("multiSelect") else ChoiceField)(
+                name=asked["question"], title=asked["question"],
+                options=tuple(option["label"] for option in asked.get("options", ())),
+            )
+            for asked in self.tool_input.get("questions", ())
+        )
+
+    def question(self) -> Question:
+        return FormQuestion(message="Claude is asking", fields=self.fields())
+
+    def filled(self, content: dict[str, JsonValue]) -> None:
+        answers = {name: self.answer_text(value) for name, value in content.items()}
+        self.decide({"behavior": "allow", "updatedInput": {**self.tool_input, "answers": answers}})
+
+    @staticmethod
+    def answer_text(value: JsonValue) -> JsonValue:
+        """Claude Code reads a multi-select answer as its labels joined by commas."""
+        match value:
+            case list() as labels:
+                return ", ".join(str(label) for label in labels)
+        return value
+
+    def choice(self, option_id: PermissionOptionId) -> None:
+        """A form is answered by filling it, never by a permission option."""
 
 
 @dataclass

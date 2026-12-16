@@ -1,16 +1,26 @@
 from __future__ import annotations
 
+import json
+from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.cli_bridges.tool_calls import CliToolArguments
 from agent_comms.execution.pi_events import PiEvent
 from agent_comms.installer.probes.carry import Carry
-from agent_comms.nominal.field_codec import Id128, MessageId, NominalSpelling, NominalText
+from agent_comms.nominal.field_codec import (
+    FieldCodec,
+    Id128,
+    MalformedRecord,
+    MessageId,
+    NominalSpelling,
+    NominalText,
+)
 from agent_comms.planning.orders import HeadReviewRecord
-from agent_comms.planning.phase_artifacts import RecordedArtifact
-from agent_comms.planning.phase_evidence_ast import QualifiedName
+from agent_comms.planning.phase_evidence_ast import QualifiedName, UnreadableEvidenceError
 from agent_comms.planning.phase_evidence_declarations import (
     BusStorageAbsent,
+    MainEvidence,
+    MainTree,
     PhaseEvidence,
 )
 from agent_comms.planning.plan_phase_base import (  # noqa: F401 — re-exported
@@ -46,6 +56,7 @@ from agent_comms.planning.phase_evidence import (
     PatternPresent,
     RestatedMembersAbsent,
 )
+from agent_comms.projects.repo import Repo
 from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.registry.thread_identity import BirthlessIncarnation
 from agent_comms.execution.turn_item import TurnItem
@@ -72,6 +83,32 @@ from agent_comms_hooks.queue_bypass import QueueBypassGuard
 from agent_comms.storage.locked_store import SQLiteStorage
 
 
+
+
+@dataclass(frozen=True)
+class RecordedArtifact(MainEvidence):
+    """The manifest must name this required file at its recorded contents.
+
+    Reviewing and recording an artifact establishes what it demonstrates. This check
+    keeps those exact bytes on main; neither a prose marker nor a replacement file
+    inherits the recorded evidence merely by occupying the same path.
+    """
+
+    manifest: str
+    path: str
+
+    def read(self, main: MainTree) -> bool:
+        if not main.has(self.manifest):
+            return False
+        content, = Repo.blobs(main.repo.checkout, main.files[self.manifest])
+        try:
+            recorded = FieldCodec.decode(dict[str, str], json.loads(content))
+        except (json.JSONDecodeError, UnicodeDecodeError, MalformedRecord) as error:
+            raise UnreadableEvidenceError(f"Invalid artifact manifest {self.manifest}: {error}") from error
+        return self.path in recorded and main.files.get(self.path) == recorded[self.path]
+
+    def describe(self) -> str:
+        return f"{self.path} at its Git blob recorded in {self.manifest}"
 
 
 class TeamNativePhase(PlanPhase, declared_name=None):

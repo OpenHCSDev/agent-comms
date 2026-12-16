@@ -47,7 +47,6 @@ from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.tagged_thread_source import TaggedThreadSource
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.registry.user_thread_lookup import UserThreadLookup
-from agent_comms.storage.bound_set import BoundSet
 from agent_comms.storage.file_observation import FileObservation, MissingFile
 from agent_comms.nominal.field_codec import MemberUnion
 
@@ -66,6 +65,24 @@ if TYPE_CHECKING:
     from agent_comms.registry.registry_document import RegistrySnapshot
     from agent_comms.registry.registry_provenance import RegistryProvenance
     from agent_comms.registry.threads import Thread
+
+
+@dataclass(frozen=True, slots=True)
+class BoundSet[Member: (str, int)]:
+    """A set bound as SQL ``IN`` parameters. A set has no order, but a parameter tuple does,
+    and a frozenset iterates in an order that depends on how it was built: binding it sorted
+    makes equal sets bind equal statements, so a query keyed by its parameters is the same
+    query however its set was assembled."""
+
+    members: frozenset[Member]
+
+    def within(self, column: str) -> str:
+        """The membership test of ``column`` in this set, one placeholder per member."""
+        return f"{column} IN ({','.join('?' for _ in self.members)})"
+
+    @property
+    def parameters(self) -> tuple[Member, ...]:
+        return tuple(sorted(self.members))
 
 
 class DisplayViewer(SubclassUnion, affix="Viewer"):

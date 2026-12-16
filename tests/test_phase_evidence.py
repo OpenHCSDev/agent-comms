@@ -15,7 +15,6 @@ from agent_comms.planning.phase_evidence_ast import (
 )
 from agent_comms.projects.commit_graph import CheckoutHistory
 from agent_comms.planning.nominal_census import NominalCensus
-from agent_comms.planning.phase_artifacts import RecordedArtifact
 from agent_comms.planning.phase_evidence import (
     AllEvidence,
     ClassDeclared,
@@ -49,6 +48,7 @@ from agent_comms.planning.plan_phases import (
     ModuleMapPhase,
     OwnedDispatchPhase,
     PlanPhase,
+    RecordedArtifact,
     RostersPhase,
     UnflattenModulesPhase,
 )
