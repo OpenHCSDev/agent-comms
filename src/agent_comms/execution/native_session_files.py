@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import os
 from abc import abstractmethod
@@ -29,6 +28,7 @@ from agent_comms.storage.locked_store import DurableFile, PatternFile
 from agent_comms.storage.private_path import PrivateDirectoryRole, PrivateFileRole
 from agent_comms.storage.store_files import AtomicFile
 from agent_comms_hooks.process_claim import ProcessSingleton
+from agent_comms.nominal.text_digest import TextDigest
 
 
 class SessionFiles:
@@ -241,7 +241,7 @@ class NativeSessionFiles(NativeSessionIdentity, NativeTranscriptFiles):
     def input_proof(self) -> Path:
         # Native IDs are opaque header data, not trusted path components. Hashing
         # keeps the key stable across transcript moves and confined to one file.
-        key = hashlib.sha256(self.session_id.encode()).hexdigest()
+        key = TextDigest.hex_of(self.session_id)
         return NativeInputProof.path_in(
             self.root, lookup=self.owner.lookup, name=key,
         )

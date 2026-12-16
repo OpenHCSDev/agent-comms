@@ -10,7 +10,6 @@ from __future__ import annotations
 import annotationlib
 import ast
 import builtins
-import hashlib
 import json
 import os
 import re
@@ -95,6 +94,7 @@ from agent_comms.storage.store_files import (
     StoreGuard,
     StoreLockFile,
 )
+from agent_comms.nominal.text_digest import TextDigest
 
 RelatedRow = TypeVar("RelatedRow", bound="TypedRow")
 
@@ -3177,7 +3177,7 @@ class ProducedTable(ProducedRow, TypedTable, ProjectionSource, declared_name=Non
             for owner, members in cls.producer_members()
             for member in members
         }))
-        return hashlib.sha256(source.encode()).hexdigest()
+        return TextDigest.hex_of(source)
 
     @classmethod
     def producer_lineage(cls) -> tuple[tuple[type[ProjectionOutputs], ...], ...]:
@@ -3780,7 +3780,7 @@ class DerivedStore(TypedStore, DerivedTables, RuntimeWriter):
         super().__init_subclass__(**kwargs)
         schema = json.dumps(cls.declared_schema(), sort_keys=True).encode()
         cls.filename = (
-            f"{declared_words(cls.__name__)}.{hashlib.sha256(schema).hexdigest()[:12]}.sqlite3"
+            f"{declared_words(cls.__name__)}.{TextDigest.hex_of(schema)[:12]}.sqlite3"
         )
 
 

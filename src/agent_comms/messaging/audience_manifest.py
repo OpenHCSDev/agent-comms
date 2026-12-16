@@ -8,7 +8,6 @@ and bind the value to the original committed envelope before runtime use.
 
 from __future__ import annotations
 
-import hashlib
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -20,6 +19,7 @@ from agent_comms.messaging.channel_targets import exact_stored_target
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.messages import BusCapability, CarriesEnvelope, Message
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, ThreadLookup
+from agent_comms.nominal.text_digest import TextDigest
 
 AUDIENCE_VERSION: Final = 1
 
@@ -55,7 +55,7 @@ def _canonical_json(value: object, *, limit: int) -> bytes:
 
 
 def _digest(domain: bytes, payload: bytes) -> str:
-    return hashlib.sha256(domain + payload).hexdigest()
+    return TextDigest.hex_of(domain + payload)
 
 
 @dataclass(frozen=True, kw_only=True)

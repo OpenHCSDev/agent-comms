@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import math
 import sqlite3
 from abc import ABC, abstractmethod
@@ -79,6 +78,7 @@ from agent_comms.storage.typed_table import (
     TextStorage,
     TypedTable,
 )
+from agent_comms.nominal.text_digest import TextDigest
 
 
 class GoalLedgerTable(DurableTables):
@@ -263,7 +263,7 @@ class Generation(GoalLedgerRow, GoalGenerationRead, GenerationFailureSource["Fai
             raise errors.UnresolvedAttemptError("A valid acknowledged ready grant is required.") from error
         if raw.hex() != grant:
             raise errors.UnresolvedAttemptError("A valid acknowledged ready grant is required.")
-        return hashlib.sha256(raw).hexdigest()
+        return TextDigest.hex_of(raw)
 
 
 @dataclass(frozen=True, slots=True)

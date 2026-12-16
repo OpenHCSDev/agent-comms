@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import math
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, MutableMapping, Sequence
@@ -36,6 +35,7 @@ from agent_comms.nominal.field_codec import (
     WireValue,
 )
 from agent_comms.registry.cli_options import JsonFlagRecord
+from agent_comms.nominal.text_digest import TextDigest
 
 if TYPE_CHECKING:
     from agent_comms.messaging.messages import Message
@@ -350,7 +350,7 @@ class RecordedThreadIncarnation(ThreadIncarnation, ParticipantIdentity):
     def lookup(self) -> ThreadLookup:
         """The creation lookup, computed once for this recorded incarnation."""
         identity = f"agent-comms:thread-creation:v1\0{float(self.created_at)!r}".encode()
-        return ThreadLookup(hashlib.sha256(identity).hexdigest()[:32])
+        return ThreadLookup(TextDigest.hex_of(identity)[:32])
 
 
 @dataclass(frozen=True, eq=False)

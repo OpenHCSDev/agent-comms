@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,6 +10,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution.context_provenance import HistoricalInstructionProvenance
 from agent_comms.execution.turn_context import DigestedSpan
+from agent_comms.nominal.text_digest import TextDigest
 
 
 class RolloutInstructionReader(
@@ -46,7 +46,7 @@ class CodexRolloutProvenance(DigestedSpan, HistoricalInstructionProvenance):
         with Path(self.path).open("rb") as source:
             source.seek(self.offset)
             raw = source.read(self.length)
-        if len(raw) != self.length or hashlib.sha256(raw).hexdigest() != self.sha256:
+        if len(raw) != self.length or TextDigest.hex_of(raw) != self.sha256:
             raise ValueError("Historical Codex source record changed or is unavailable")
         reader, = RolloutInstructionReader.members_with(RolloutInstructionReader)
         try:

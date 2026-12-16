@@ -16,6 +16,7 @@ from agent_comms.nominal.field_codec import TaggedRecordMember, TaggedUnion
 from agent_comms.projects.checkouts import Checkout, CheckoutMove
 from agent_comms.projects.repo import Repo
 from agent_comms.storage.store_files import StoreGuard
+from agent_comms.nominal.text_digest import TextDigest
 
 
 class PublishingCheckout(Checkout, StoreGuard):
@@ -96,7 +97,7 @@ class PublicationFile(Sha256Digest):
             raise ValueError(f"Checkout file parent follows a symlink: {relative}")
         observed = path.lstat()
         if stat.S_ISLNK(observed.st_mode):
-            digest = hashlib.sha256(os.fsencode(os.readlink(path))).hexdigest()
+            digest = TextDigest.hex_of(os.fsencode(os.readlink(path)))
         elif stat.S_ISREG(observed.st_mode):
             with path.open("rb") as stream:
                 digest = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -126,7 +127,7 @@ class PublicationFile(Sha256Digest):
         if bool(self.mode & stat.S_IXUSR) != bool(mode & stat.S_IXUSR):
             raise ValueError(f"Saved mode does not match its preservation commit: {self.relative}")
         content = Repo.git_bytes(checkout.path, "show", f"{commit}:{self.relative}")
-        if hashlib.sha256(content).hexdigest() != self.sha256:
+        if TextDigest.hex_of(content) != self.sha256:
             raise ValueError(f"Saved bytes do not match their preservation commit: {self.relative}")
 
     @classmethod
@@ -177,8 +178,8 @@ class CheckoutEdits:
                                 *options, "--", *paths)
         unstaged = Repo.git_bytes(checkout.path, "--no-optional-locks", "diff",
                                   *options, "--", *paths)
-        return cls(staged=hashlib.sha256(staged).hexdigest(),
-                   unstaged=hashlib.sha256(unstaged).hexdigest(),
+        return cls(staged=TextDigest.hex_of(staged),
+                   unstaged=TextDigest.hex_of(unstaged),
                    untracked=tuple(PublicationFile.observe(checkout.path, name)
                                    for name in untracked))
 

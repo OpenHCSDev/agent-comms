@@ -1,7 +1,6 @@
 """Prepared prompt locations and the exact source reads their manifests retain."""
 from __future__ import annotations
 
-import hashlib
 import json
 from abc import abstractmethod
 from dataclasses import dataclass
@@ -11,6 +10,7 @@ from pathlib import Path, PurePosixPath
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.nominal.text_digest import TextDigest
 
 
 class DealtSource(DeclaredFamily, affix="DealtSource"):
@@ -31,7 +31,7 @@ class DealtSource(DeclaredFamily, affix="DealtSource"):
         """Whether this source currently exists on disk."""
 
     def digest(self) -> str:
-        return hashlib.sha256(self.path.read_bytes()).hexdigest()
+        return TextDigest.hex_of(self.path.read_bytes())
 
     @classmethod
     def of(cls, path: Path) -> DealtSource:

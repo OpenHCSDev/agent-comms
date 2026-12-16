@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from abc import abstractmethod
 from dataclasses import dataclass
@@ -18,6 +17,7 @@ from agent_comms.execution.turn_context import ContextSpan
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.working_memory.working_memory_questions import OtherSpan, SpanAnswer, SpanQuestion
+from agent_comms.nominal.text_digest import TextDigest
 
 
 class Classifier(DeclaredFamily, affix="Classifier"):
@@ -53,7 +53,7 @@ class QuestionVersion(Sha256Digest):
              "owner_rules": question.disclosed_owner_rules(owner_rules)},
             sort_keys=True,
         ).encode()
-        return cls(question=question, sha256=hashlib.sha256(raw).hexdigest())
+        return cls(question=question, sha256=TextDigest.hex_of(raw))
 
 
 @dataclass(frozen=True)

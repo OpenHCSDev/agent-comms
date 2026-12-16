@@ -5,7 +5,6 @@ Every path that posts that status goes through here.
 
 from __future__ import annotations
 
-import hashlib
 import json
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
@@ -25,12 +24,12 @@ from agent_comms.nominal.field_codec import (
     boundary_decoder,
 )
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.work_branches import WorkBranches
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms_hooks import ToolRefusedError
+from agent_comms.nominal.text_digest import TextDigest
 
 if TYPE_CHECKING:
     from agent_comms.planning.goal_management import Goals
@@ -529,7 +528,7 @@ class IntegrationInput(DeclaredFamily, affix="Input"):
 
     @property
     def digest(self) -> str:
-        return hashlib.sha256(self.canonical.encode("utf-8")).hexdigest()
+        return TextDigest.hex_of(self.canonical)
 
     @property
     def tested(self) -> str:
@@ -539,7 +538,7 @@ class IntegrationInput(DeclaredFamily, affix="Input"):
         pull-request run has nothing new to check."""
         cut = [[source.repository.to_wire(), source.baseline.commit, source.candidate_tree]
                for source in self.sources]
-        return hashlib.sha256(FieldCodec.compact(cut).encode("utf-8")).hexdigest()
+        return TextDigest.hex_of(FieldCodec.compact(cut))
 
     @property
     def trailer(self) -> str:

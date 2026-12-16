@@ -14,17 +14,16 @@ the turn leaves the original recoverable from the commit that recorded it.
 
 from __future__ import annotations
 
-import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from agent_comms.execution.context_sizes import ContextSizes
+from agent_comms.nominal.text_digest import TextDigest
 
 if TYPE_CHECKING:
     from polystore.git import GitBackend
-    from polystore.zarr import ZarrStorageBackend
 
 CONTEXT_DIRECTORY = "ctx"
 ORIGINALS_INDEX = "originals.json"
@@ -79,7 +78,7 @@ class ContextHistory:
     def content_id(original: bytes) -> str:
         """The id an original is kept under, here and wherever else it is named: the SHA-256
         of its bytes."""
-        return hashlib.sha256(original).hexdigest()
+        return TextDigest.hex_of(original)
 
     def retain(self, original: bytes) -> str:
         """Keep ``original`` as an array under its content id, once, and answer the id. The

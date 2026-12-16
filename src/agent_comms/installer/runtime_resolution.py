@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import platform
 import re
 import shutil
@@ -47,6 +46,7 @@ from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.work_branches import WorkBranches
 from agent_comms_hooks import ToolRefusedError
+from agent_comms.nominal.text_digest import TextDigest
 
 
 class RuntimeStackContract(ABC):
@@ -761,7 +761,7 @@ class RegistrySource(LockSource):
         return PackagePin(version)
 
     def project_source(self) -> UvIndexSource:
-        return UvIndexSource(index="locked-" + hashlib.sha256(self.registry.encode()).hexdigest())
+        return UvIndexSource(index="locked-" + TextDigest.hex_of(self.registry))
 
     def shared_identity(self) -> object:
         """Versions from one registry reconcile in the common solve; only the registry is shared."""

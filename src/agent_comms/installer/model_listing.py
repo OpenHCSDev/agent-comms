@@ -11,7 +11,6 @@ speaks; the harness turns each reported model into a pick (``catalog_model``).
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import itertools
 import json
 import os
@@ -46,6 +45,7 @@ from agent_comms.registry.setting_roles import (
     SettingRole,
     ThinkingSetting,
 )
+from agent_comms.nominal.text_digest import TextDigest
 
 
 @dataclass(frozen=True, slots=True)
@@ -579,7 +579,7 @@ class SavedListing:
 
     @classmethod
     def of(cls, root: Path, harness: type, worktree: Path, key: tuple[object, ...]) -> SavedListing:
-        place = hashlib.sha256(repr((harness, worktree)).encode()).hexdigest()[:24]
+        place = TextDigest.hex_of(repr((harness, worktree)))[:24]
         return cls(root / "model-listings" / f"{place}.json", repr(key))
 
     def read(self) -> ModelListing:

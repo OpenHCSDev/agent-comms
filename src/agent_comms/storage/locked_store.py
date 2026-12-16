@@ -65,6 +65,7 @@ from agent_comms.storage.store_files import (
     is_store_lock,
     store_lock_path,
 )
+from agent_comms.nominal.text_digest import TextDigest
 
 T = TypeVar("T")
 
@@ -412,7 +413,7 @@ class RootFile:
 
     @staticmethod
     def digest(path: Path) -> str:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
+        return TextDigest.hex_of(path.read_bytes())
 
     @staticmethod
     def files(path: Path) -> tuple[Path, ...]:

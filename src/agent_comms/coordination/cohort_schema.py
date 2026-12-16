@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import sqlite3
 from dataclasses import dataclass, replace
 from typing import Annotated, ClassVar
@@ -56,6 +55,7 @@ from agent_comms.waking.errors import ProjectionUnavailableError
 from agent_comms.storage.typed_table import OneWayColumn
 from agent_comms.storage.typed_table import RowMutation
 from agent_comms.storage.typed_table import SQLiteSchemaObject
+from agent_comms.nominal.text_digest import TextDigest
 
 _CLAIM_MEMBER_COLUMNS: tuple[str, ...] = ("wire_root_id", "wire_seq", "claim_id")
 
@@ -142,7 +142,7 @@ class ClaimBatchAcknowledgements(
         encoded = _canonical([decision.to_wire() for decision in delivery.decisions])
         if len(encoded) > MAX_AUDIENCE_BYTES:
             raise ValueError("Private decision set exceeds its byte bound.")
-        return hashlib.sha256(cls.decision_domain + encoded).hexdigest()
+        return TextDigest.hex_of(cls.decision_domain + encoded)
 
     @classmethod
     def for_delivery(

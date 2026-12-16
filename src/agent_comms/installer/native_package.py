@@ -39,6 +39,7 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.storage.private_path import PrivateDirectoryRole, TrustedAncestorRole
 from agent_comms.storage.store_files import AtomicFile
+from agent_comms.nominal.text_digest import TextDigest
 
 TREE_PREFIX = "# agent-comms-native-tree-v1 "
 
@@ -359,7 +360,7 @@ def write_native_manifest(root: Path) -> None:
             lines.append(TREE_PREFIX + tree)
         elif line and not line.startswith("#"):
             _, path = line.split("  ", 1)
-            lines.append(hashlib.sha256((root / path).read_bytes()).hexdigest() + "  " + path)
+            lines.append(TextDigest.hex_of((root / path).read_bytes()) + "  " + path)
         else:
             lines.append(line)
     lines.append(INPUTS_PREFIX + NativeBuildInputs(RESOURCES.parent).digest(MANIFEST))
@@ -396,7 +397,7 @@ class NativeSourceDeclaration:
             content = snapshot_path.read_bytes()
         except (OSError, ValueError) as error:
             raise NativePackageError("Native extension source snapshot is unavailable") from error
-        if len(content) != self.byte_count or hashlib.sha256(content).hexdigest() != self.sha256:
+        if len(content) != self.byte_count or TextDigest.hex_of(content) != self.sha256:
             raise NativePackageError(
                 "Native extension source snapshot differs from its declaration"
             )

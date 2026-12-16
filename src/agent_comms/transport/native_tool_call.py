@@ -8,7 +8,6 @@ These process-local transactions never reconstruct authority from saved evidence
 from __future__ import annotations
 
 import asyncio
-import hashlib
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -24,6 +23,7 @@ from agent_comms.nominal.lifecycle_capability import Complete, Executing, Lifecy
 from agent_comms.projects.shell_effects import StorageEffect
 from agent_comms.storage.storage_room import NoRoomNeeded, RoomReservation
 from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.nominal.text_digest import TextDigest
 
 if TYPE_CHECKING:
     from agent_comms.team.pi_rule_gate import PiRuleGate
@@ -234,7 +234,7 @@ class NativeToolCall(ABC):
 
     def slot(self, input_id: InputId, round_number: int) -> SlotId:
         identity = f"{input_id}\0{round_number}\0{self.call_id}"
-        return SlotId(hashlib.sha256(identity.encode()).hexdigest()[:32])
+        return SlotId(TextDigest.hex_of(identity)[:32])
 
     def correlate(self, candidate: NativeToolCall) -> None:
         if self != candidate:

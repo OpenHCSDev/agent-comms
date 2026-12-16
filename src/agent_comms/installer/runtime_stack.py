@@ -5,7 +5,6 @@ interpreter, so nothing here may import Core's bus composition (agent_comms.comm
 """
 from __future__ import annotations
 
-import hashlib
 import os
 import shutil
 import tempfile
@@ -58,6 +57,7 @@ from agent_comms.installer.target_tree import STEPS
 from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
+from agent_comms.nominal.text_digest import TextDigest
 
 HOME = Path.home()
 
@@ -397,7 +397,7 @@ class MainRuntimeBuild(RuntimeBuild):
 
     def stage(self, source: RuntimeStack, core: str) -> TargetRuntime:
         source.resolve()
-        resolution = hashlib.sha256(source.lock.read_bytes()).hexdigest()[:16]
+        resolution = TextDigest.hex_of(source.lock.read_bytes())[:16]
         prefix = self.runtimes / f"core-{core[:9]}-lock-{resolution}"
         built = source.extended(
             TargetRuntime, runtime=LaunchRuntime.at_prefix(prefix),

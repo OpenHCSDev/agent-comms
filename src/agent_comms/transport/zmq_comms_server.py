@@ -14,7 +14,6 @@ Mirrors OpenHCS's ``zmqruntime`` server/client architecture:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import logging
 import os
@@ -65,6 +64,7 @@ from agent_comms.transport.tool_caller import ToolCaller
 from agent_comms.transport.tool_request import ServedRequest
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import CoreCallFailed
+from agent_comms.nominal.text_digest import TextDigest
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +96,7 @@ class CommsZMQConfig(ZMQConfig):
         )
         if len(str(sample)) <= 100:
             return self.bus_root
-        digest = hashlib.sha256(str(self.bus_root).encode("utf-8")).hexdigest()[:12]
+        digest = TextDigest.hex_of(str(self.bus_root))[:12]
         return Path.home() / ".cache" / "ac-zmq" / digest
 
     @classmethod
