@@ -79,6 +79,7 @@ from agent_comms.storage.locked_store import (
     SelfDeclaringRootFile,
     SQLiteFile,
     SQLiteReader,
+    SQLiteStorage,
     StoreCommittedError,
     WrittenFile,
 )
@@ -3559,6 +3560,39 @@ class GuardedExternalStore(ExternalStore, StoreGuard, ABC, declared_name=None):
                      for resource in cls.resources(files))
 
 
+class WriterOwnedStore(SQLiteStorage, GuardedExternalStore, declared_name=None):
+    """An external SQLite file its own writer reconciles when it opens it
+    (``WriterOwnedFile``). Before cutover the installer opens a copy of each with the
+    target's declaration, so a stored schema the declaration cannot carry refuses the install
+    and names the file, instead of failing the writer's next launch."""
+
+    @classmethod
+    def retained_members(
+        cls, path: Path, observed: Mapping[Path, os.stat_result],
+    ) -> frozenset[Path]:
+        """Retain the original primary and committed WAL bytes without checkpointing."""
+        return cls.snapshot_members(path, observed)
+
+    @classmethod
+    def practice_opening(cls, files: FilesRequest, directory: Path) -> None:
+        for resource in cls.resources(files):
+            path = files.location(resource)
+            if not path.is_file():
+                continue
+            copied = directory / resource.path
+            copied.parent.mkdir(parents=True, exist_ok=True)
+            cls.copy_group(path, copied)
+            try:
+                with closing(cls.writer(copied)) as db, db:
+                    cls.table_schema().install_schema(db, WriterOwnedFile())
+                    cls.table_schema().require_readable(db)
+            except RelationViolationError as error:
+                raise RelationViolationError(
+                    f"{path} cannot open on this runtime: {error}") from error
+
+    @classmethod
+    @abstractmethod
+    def table_schema(cls) -> type[TableSchema]: ...
 
 
 class CarriedWriter(HolderWrittenFile, StoreWriter):

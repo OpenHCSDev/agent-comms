@@ -22,6 +22,11 @@ class Fold(ABC):
         """The answer so far with an accumulating part added."""
 
 
+class Accumulates(Fold):
+    """A part the answer gathers: folding it in adds it to whatever the answer holds."""
+
+    def joined(self, answer: Self) -> Self:
+        return answer.including(self)
 
 
 class Absorbs(Fold):

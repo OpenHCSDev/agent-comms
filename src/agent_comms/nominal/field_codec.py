@@ -3756,7 +3756,7 @@ class _ContextDecoder[T](ValueDecoder[T]):
     def decode_bound(self, data: object, context: Mapping[str, object]) -> T: ...
 
 
-class _ChoiceDecoder(ValueDecoder[T]):
+class _ChoiceDecoder[T](ValueDecoder[T]):
     """A finite domain: its command line offers exactly the editor's choices."""
 
     __slots__ = ()

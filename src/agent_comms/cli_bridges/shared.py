@@ -147,12 +147,11 @@ from agent_comms.storage.typed_table import (
     TypedTable,
     WriterOwnedFile,
     WriterOwnedResource,
+    WriterOwnedStore,
 )
 from agent_comms.transcript.transcript_publication import PublishesToBus
 from agent_comms.transport.tool_declaration import ContextRows
 from agent_comms_hooks.watch import SessionCommandError
-from agent_comms.storage.typed_table import GuardedExternalStore
-from agent_comms.storage.locked_store import SQLiteStorage
 
 
 class ReaderState:
@@ -1148,7 +1147,7 @@ def core_watch_failure(lines: asyncio.Queue[Callable[[], Awaitable[None]]]) -> I
         lines.put_nowait(partial(raised, ended))
 
 
-class BridgeDeliveryStore(SQLiteStorage, GuardedExternalStore):
+class BridgeDeliveryStore(WriterOwnedStore):
     """Every binding's delivery.sqlite3. A binding's state directory is its bridge's state
     directory joined with its bus thread (``GivenBinding.from_arguments``), so the children of
     each bridge's directory are its bindings."""
@@ -1172,30 +1171,6 @@ class BridgeDeliveryStore(SQLiteStorage, GuardedExternalStore):
     @classmethod
     def table_schema(cls) -> type[TableSchema]:
         return BridgeStateTable
-
-    @classmethod
-    def retained_members(
-        cls, path: Path, observed: Mapping[Path, os.stat_result],
-    ) -> frozenset[Path]:
-        """Retain the original primary and committed WAL bytes without checkpointing."""
-        return cls.snapshot_members(path, observed)
-
-    @classmethod
-    def practice_opening(cls, files: FilesRequest, directory: Path) -> None:
-        for resource in cls.resources(files):
-            path = files.location(resource)
-            if not path.is_file():
-                continue
-            copied = directory / resource.path
-            copied.parent.mkdir(parents=True, exist_ok=True)
-            cls.copy_group(path, copied)
-            try:
-                with closing(cls.writer(copied)) as db, db:
-                    cls.table_schema().install_schema(db, WriterOwnedFile())
-                    cls.table_schema().require_readable(db)
-            except RelationViolationError as error:
-                raise RelationViolationError(
-                    f"{path} cannot open on this runtime: {error}") from error
 
 
 class WatchRecordStore(ExternalStore):
