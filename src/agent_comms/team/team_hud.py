@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import threading
 import time
-from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from functools import cached_property
@@ -525,9 +524,6 @@ class TeamHud(TeamHudRecord):
                 table.folded_lines() for table in section.tables
             ))
         return tuple(result)
-
-    def group_text(self, *, colour: bool = False) -> tuple[str, ...]:
-        return tuple(line.terminal_text(colour) for line in self.group_lines)
 
     @cached_property
     def display(self) -> HudDisplay:

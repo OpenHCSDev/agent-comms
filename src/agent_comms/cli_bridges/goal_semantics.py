@@ -55,16 +55,44 @@ class TrackedGoalCursor(GoalCursorState):
     state: GoalState
 
 
-class WakesViaBusGoal:
-    """An external CLI woken through its bus inbox when its goal stays active."""
+class ExternalGoalHarness(DeclaredFamily, affix='GoalHarness'):
+    """Nominal goal-semantics contract for an external CLI harness on the bus."""
+
+    @classmethod
+    def supports_stop_continuation(cls) -> bool:
+        return False
+
+    @classmethod
+    def supports_context_injection(cls) -> bool:
+        return False
 
     @classmethod
     def wake_goal(cls, messaging: Messaging, thread: Thread) -> None:
         GoalWakeNotice.wake(messaging, thread)
 
 
-class InjectsGoalContext:
-    """An external CLI whose invocation hooks inject the bound thread's live bus goal."""
+class ContinuesActiveGoalOnStop(ExternalGoalHarness, declared_name=None):
+    """An external CLI whose turn-end hook keeps an active bus goal moving."""
+
+    idle_turns_asked: ClassVar[int] = 3
+
+    @classmethod
+    def supports_stop_continuation(cls) -> bool:
+        return True
+
+    @classmethod
+    def continue_on_stop(
+        cls,
+        messaging: Messaging,
+        thread: Thread,
+        idle_turns: int,
+    ) -> bool:
+        """Wake ``thread`` while its bus goal is active and consecutive idle turns stay bounded."""
+        held = GoalWakeNotice.reasons(thread)
+        if held and idle_turns < cls.idle_turns_asked:
+            GoalWakeNotice.send(messaging, thread, held)
+            return True
+        return False
 
     @classmethod
     def supports_context_injection(cls) -> bool:
@@ -106,42 +134,6 @@ class InjectsGoalContext:
             return cursor, "\n".join(lines)
         cursor = EmptyGoalCursor(thread=thread.name)
         return cursor, f"No bus goal set on `{thread.name}`. {cls.goal_sync_guidance(thread.name)}"
-
-
-class ExternalGoalHarness(WakesViaBusGoal, DeclaredFamily, affix="GoalHarness"):
-    """Nominal goal-semantics contract for an external CLI harness on the bus."""
-
-    @classmethod
-    def supports_stop_continuation(cls) -> bool:
-        return False
-
-    @classmethod
-    def supports_context_injection(cls) -> bool:
-        return False
-
-
-class ContinuesActiveGoalOnStop(InjectsGoalContext, ExternalGoalHarness, declared_name=None):
-    """An external CLI whose turn-end hook keeps an active bus goal moving."""
-
-    idle_turns_asked: ClassVar[int] = 3
-
-    @classmethod
-    def supports_stop_continuation(cls) -> bool:
-        return True
-
-    @classmethod
-    def continue_on_stop(
-        cls,
-        messaging: Messaging,
-        thread: Thread,
-        idle_turns: int,
-    ) -> bool:
-        """Wake ``thread`` while its bus goal is active and consecutive idle turns stay bounded."""
-        held = GoalWakeNotice.reasons(thread)
-        if held and idle_turns < cls.idle_turns_asked:
-            GoalWakeNotice.send(messaging, thread, held)
-            return True
-        return False
 
 
 class InboxGoalHarness(ExternalGoalHarness):

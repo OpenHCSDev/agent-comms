@@ -79,7 +79,6 @@ from agent_comms.storage.locked_store import (
     SelfDeclaringRootFile,
     SQLiteFile,
     SQLiteReader,
-    SQLiteStorage,
     StoreCommittedError,
     WrittenFile,
 )
@@ -1791,25 +1790,6 @@ class GuardedColumns(MutationCapability):
         return tuple(guard.trigger(row) for guard in row.column_guards)
 
 
-class FrozenColumns(MutationCapability):
-    @classmethod
-    def immutable_columns(cls, row: type[TypedTable]) -> tuple[_Field, ...]:
-        return tuple(
-            immutable for field in row._columns
-            for immutable in field.column.immutable_fields(field)
-        )
-
-    @classmethod
-    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        columns = cls.immutable_columns(row)
-        if not columns:
-            return ()
-        condition = " OR ".join(
-            f'NEW."{column.wire_name}" IS NOT OLD."{column.wire_name}"' for column in columns)
-        return (RowMutation.UPDATE.abort_trigger(
-            row, when=condition, suffix="_frozen", message="Column values are immutable"),)
-
-
 class OneWayColumn(MutationCapability):
     """Every update consumes one declared old-to-new column transition."""
 
@@ -1826,13 +1806,6 @@ class OneWayColumn(MutationCapability):
             row, when=condition, suffix="_one_way", message="Column transition is one-way"),)
 
 
-class InitialOneWayColumn(OneWayColumn):
-    @classmethod
-    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        column = row._column_list((row.transition_column,))
-        return (RowMutation.INSERT.abort_trigger(
-            row, when=f"NEW.{column} IS NOT {row.transition_from}", suffix="_initial_value",
-            message="Initial value must precede its transition"),)
 
 
 class IncrementingColumn(MutationCapability):
@@ -2018,16 +1991,6 @@ class LifecycleChanges(MutationCapability):
             suffix="_changed", message="Lifecycle disposition must change"),)
 
 
-class FinalizedLifecycle(MutationCapability):
-    @classmethod
-    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        (field,) = row._fields_named(("lifecycle",))
-        closed = ",".join(sql_literal(name) for name, targets in
-                          field.lifecycle_family.transition_table().items() if not targets)
-        return (RowMutation.UPDATE.abort_trigger(
-            row, when=f"{field.discriminator('OLD')} = {field.discriminator('NEW')} AND "
-            f"{field.discriminator('OLD')} IN ({closed})", suffix="_final",
-            message="Final lifecycle cannot be rewritten"),)
 
 
 class CounterDependent:
@@ -2529,10 +2492,7 @@ class StoredColumnCarry:
                 db.execute(f"ALTER TABLE {_identifier(row.declared_name)} DROP COLUMN {_identifier(name)}")
 
 
-class TypedTable(
-    FrozenColumns, StoredColumnCarry, StoredRowDecoding, DeclaredFamily, DeclaredSchemaFacts,
-    affix="Row", discovery_package="agent_comms",
-):
+class TypedTable(MutationCapability, StoredColumnCarry, StoredRowDecoding, DeclaredFamily, DeclaredSchemaFacts, affix='Row', discovery_package='agent_comms'):
     """The row declaration owns its table; no separate table/schema registry.
 
     Fields declare SQL capabilities with ``Annotated[T, Column(...)]``. Composite keys derive
@@ -3146,6 +3106,23 @@ class TypedTable(
             tuple(item.encode(changes[item.name]) for item in selected) + parameters,
         )
 
+    @classmethod
+    def immutable_columns(cls, row: type[TypedTable]) -> tuple[_Field, ...]:
+        return tuple(
+            immutable for field in row._columns
+            for immutable in field.column.immutable_fields(field)
+        )
+
+    @classmethod
+    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
+        columns = cls.immutable_columns(row)
+        if not columns:
+            return ()
+        condition = " OR ".join(
+            f'NEW."{column.wire_name}" IS NOT OLD."{column.wire_name}"' for column in columns)
+        return (RowMutation.UPDATE.abort_trigger(
+            row, when=condition, suffix="_frozen", message="Column values are immutable"),)
+
 
 @dataclass(frozen=True)
 class WriterOwnedResource(DeclaredFile):
@@ -3582,39 +3559,6 @@ class GuardedExternalStore(ExternalStore, StoreGuard, ABC, declared_name=None):
                      for resource in cls.resources(files))
 
 
-class WriterOwnedStore(SQLiteStorage, GuardedExternalStore, declared_name=None):
-    """An external SQLite file its own writer reconciles when it opens it
-    (``WriterOwnedFile``). Before cutover the installer opens a copy of each with the
-    target's declaration, so a stored schema the declaration cannot carry refuses the install
-    and names the file, instead of failing the writer's next launch."""
-
-    @classmethod
-    def retained_members(
-        cls, path: Path, observed: Mapping[Path, os.stat_result],
-    ) -> frozenset[Path]:
-        """Retain the original primary and committed WAL bytes without checkpointing."""
-        return cls.snapshot_members(path, observed)
-
-    @classmethod
-    def practice_opening(cls, files: FilesRequest, directory: Path) -> None:
-        for resource in cls.resources(files):
-            path = files.location(resource)
-            if not path.is_file():
-                continue
-            copied = directory / resource.path
-            copied.parent.mkdir(parents=True, exist_ok=True)
-            cls.copy_group(path, copied)
-            try:
-                with closing(cls.writer(copied)) as db, db:
-                    cls.table_schema().install_schema(db, WriterOwnedFile())
-                    cls.table_schema().require_readable(db)
-            except RelationViolationError as error:
-                raise RelationViolationError(
-                    f"{path} cannot open on this runtime: {error}") from error
-
-    @classmethod
-    @abstractmethod
-    def table_schema(cls) -> type[TableSchema]: ...
 
 
 class CarriedWriter(HolderWrittenFile, StoreWriter):

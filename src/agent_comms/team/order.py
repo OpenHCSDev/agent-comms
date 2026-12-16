@@ -1213,10 +1213,6 @@ class SendVerb(UnitDirectiveVerb, RequestedOrderVerb):
         document = ctx.order_file(self.body_file)
         return document.existing_requests({todo.id: todo for todo in ctx.todos()})
 
-    def resolves_claim(self, unit: str, problem: str) -> bool:
-        return (self.unit == unit
-                and problem in OrderFile.read(Path(self.body_file).read_text()).problems)
-
     def apply_directive(
         self, ctx: Team, references: tuple[MessageReference, ...]
     ) -> tuple[OrderActionIdentity, ...]:
@@ -1339,9 +1335,6 @@ class DoneVerb(OrderVerb):
         str,
         Argument(flags=("--seen",), options=DeliveryEvidence.cli_options()),
     ] = ""
-
-    def resolves_claim(self, unit: str, problem: str) -> bool:
-        return self.unit == unit and self.problem == problem
 
     def run(self, ctx: Team) -> OrderActionResult:
         todo = ctx.comms.goals.todos.resolve_order(ctx.incarnation, self.unit, self.problem)

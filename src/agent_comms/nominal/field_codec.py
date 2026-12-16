@@ -3756,14 +3756,7 @@ class _ContextDecoder[T](ValueDecoder[T]):
     def decode_bound(self, data: object, context: Mapping[str, object]) -> T: ...
 
 
-class ChoiceEditors:
-    """Finite editor choices shared by scalar and record-family decoders."""
-
-    def select_editor[Editor](self, unrestricted: Editor, choices: Editor) -> Editor:
-        return choices
-
-
-class _ChoiceDecoder[T](ChoiceEditors, ValueDecoder[T]):
+class _ChoiceDecoder(ValueDecoder[T]):
     """A finite domain: its command line offers exactly the editor's choices."""
 
     __slots__ = ()
@@ -3775,6 +3768,9 @@ class _ChoiceDecoder[T](ChoiceEditors, ValueDecoder[T]):
 
     def argument_options(self, argument: Argument) -> dict[str, object]:
         return {"choices": [self.argument_text(value) for _, value in self.editor_choices()]}
+
+    def select_editor[Editor](self, unrestricted: Editor, choices: Editor) -> Editor:
+        return choices
 
 
 @dataclass(frozen=True, slots=True)

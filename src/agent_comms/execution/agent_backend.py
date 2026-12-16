@@ -738,18 +738,14 @@ class DeclaredAgentBackend(AgentBackend, declared_name=None):
         )
 
 
-class DeclaredForkingBackend(DeclaredAgentBackend, declared_name=None):
-    """Lightweight backend declaration mixin with forking capability."""
+class DeclaredForkingThreadBackend(DeclaredAgentBackend, Forks, declared_name=None):
+    """Lightweight backend declaration for a thread-serving backend that supports forking."""
 
     @classmethod
     async def fork(
         cls, parent: Thread, launcher: str, runtime: LaunchRuntime, root: Path,
     ) -> RuntimeLocation:
         return await cls.served().fork(parent, launcher, runtime, root)
-
-
-class DeclaredThreadServingBackend(DeclaredAgentBackend, declared_name=None):
-    """Lightweight thread-serving backend declaration mixin."""
 
     def run_turn(
         self, thread: Thread, content: TurnInputContent, delivery: TurnDelivery
@@ -767,10 +763,4 @@ class DeclaredThreadServingBackend(DeclaredAgentBackend, declared_name=None):
         raise BackendDeclarationError(
             f"{type(self).__name__} is a declaration; instantiate via {type(self).runtime_module}"
         )
-
-
-class DeclaredForkingThreadBackend(
-    DeclaredThreadServingBackend, DeclaredForkingBackend, Forks, declared_name=None
-):
-    """Lightweight backend declaration for a thread-serving backend that supports forking."""
 

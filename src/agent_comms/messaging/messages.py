@@ -37,8 +37,6 @@ from agent_comms.messaging.envelope_claim_transitions import (
     UnclaimedResource,
 )
 from agent_comms.messaging.membership_transition import (
-    JoinedMembership,
-    LeftMembership,
     MembershipTransition,
     NoMembershipChange,
     RoleActivitySource,
@@ -71,7 +69,6 @@ from agent_comms.nominal.field_codec import (
     FieldCodec,
     InlineRecord,
     MessageId,
-    NullMember,
     PublicationExclude,
     ThreadLookup,
     WireExclude,
@@ -88,12 +85,10 @@ from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 from agent_comms.storage.typed_table import (
     LOCAL_TABLE_SOURCE,
     Column,
-    DerivedTables,
     DurableTables,
     ForeignKey,
     ImmutableRows,
     Index,
-    ProducedTable,
     RowNotFoundError,
     SharedFileTables,
     TableReference,
@@ -643,27 +638,7 @@ class MessageRoutes(ProjectionOutputs):
         return (BusRouteCounts.from_message(message), BusRouteKeys.from_message(message))
 
 
-class DeliveredMessageRoutes(ProjectionOutputs):
-    """Per-recipient route totals emitted by conversation deliveries, separate from BusRouteCounts."""
-
-    __slots__ = ()
-
-    @ClassFact
-    def writes(cls) -> tuple[type[ProducedRow], ...]:
-        from agent_comms.messaging.bus_tables import BusRecipientRouteCounts
-        return (BusRecipientRouteCounts,)
-
-    @classmethod
-    def recipient_route_rows(cls, message):
-        from agent_comms.messaging.bus_tables import BusRecipientRouteCounts
-
-        return tuple(
-            BusRecipientRouteCounts.from_delivery(recipient.recipient_lookup, message)
-            for recipient in message.recipients
-        )
-
-
-class MessageKind(DeclaredFamily, MessageRoutes, DeliveredMessageRoutes, ProjectionSource, affix="Kind"):
+class MessageKind(DeclaredFamily, MessageRoutes, ProjectionSource, affix='Kind'):
     """A declared message kind; each member owns the validation it requires.
 
     Members are the kind themselves, never instances: the wire carries the
@@ -687,6 +662,22 @@ class MessageKind(DeclaredFamily, MessageRoutes, DeliveredMessageRoutes, Project
     def allows_automatic_reply(cls, message: Message) -> bool:
         """Human inputs need a reply even when their committed kind is informational."""
         return message.sender_role.allows_automatic_reply()
+
+    __slots__ = ()
+
+    @ClassFact
+    def writes(cls) -> tuple[type[ProducedRow], ...]:
+        from agent_comms.messaging.bus_tables import BusRecipientRouteCounts
+        return (BusRecipientRouteCounts,)
+
+    @classmethod
+    def recipient_route_rows(cls, message):
+        from agent_comms.messaging.bus_tables import BusRecipientRouteCounts
+
+        return tuple(
+            BusRecipientRouteCounts.from_delivery(recipient.recipient_lookup, message)
+            for recipient in message.recipients
+        )
 
 
 class SendableMessageKind(MessageKind, declared_name=None):

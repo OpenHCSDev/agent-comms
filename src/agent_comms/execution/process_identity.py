@@ -54,9 +54,6 @@ class NoProcess(NullMember, ProcessState):
     def pid_label(self) -> str:
         return "no process"
 
-    def allows_inactive_stop(self) -> bool:
-        return True
-
     def require_held_by(self, role: type[ThreadRole]) -> None:
         """No process is held, so any role may declare it."""
 

@@ -11,11 +11,7 @@ class RecoveryCondition(LifecycleCapability, CoordinatorVocabulary, affix="Recov
     sql_names_key = "recovery_names"
 
 
-class IncidentRecovery(Unresolved):
-    pass
-
-
-class IncidentRecoveryCondition(IncidentRecovery, RecoveryCondition, declared_name=None):
+class IncidentRecoveryCondition(Unresolved, RecoveryCondition, declared_name=None):
     """Recovery condition triggered by an incident."""
 
 

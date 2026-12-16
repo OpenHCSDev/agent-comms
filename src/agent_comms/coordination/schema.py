@@ -19,7 +19,6 @@ from agent_comms.storage.typed_table import (
     NoDelete,
     SharedFileTables,
     TypedTable,
-    WithoutRowid,
 )
 
 COORDINATION_SNAPSHOT_VERSION: Final = 3
@@ -58,10 +57,6 @@ class CoordinatorRow(CoordinatorTable, TypedTable, declared_name=None):
     def _sql(cls, expression: str) -> str:
         """Render state vocabulary wherever the row renders a SQL expression."""
         return super()._sql(expression).format(**CoordinatorVocabulary.schema_context())
-
-
-class WithoutRowidCoordinatorRow(CoordinatorRow, WithoutRowid, declared_name=None):
-    """WITHOUT ROWID coordinator row."""
 
 
 class NoDeleteCoordinatorRow(NoDelete, CoordinatorRow, declared_name=None):

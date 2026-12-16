@@ -463,17 +463,6 @@ class NativeNpmSource:
     def pathspecs(self) -> tuple[str, ...]:
         return tuple(f"{self.root}/{name}" for name in (*self.install, *self.files, *self.trees))
 
-    def install_into(self, source: Path, target: Path, environment: dict[str, str]) -> None:
-        """Install only this source's locked dependencies, without lifecycle scripts."""
-        for name in self.install:
-            shutil.copyfile(source / name, target / name)
-        subprocess.run(
-            ["npm", "ci", "--prefer-offline", "--ignore-scripts", "--omit=dev",
-             "--omit=peer", "--no-audit", "--no-fund"],
-            cwd=target, env=environment, check=True, stdout=sys.stderr,
-            stderr=sys.stderr, timeout=120,
-        )
-
 
 @dataclass(frozen=True)
 class NativeBuildTools(NativeNpmSource):

@@ -31,10 +31,6 @@ class DeletedThread:
 
     name: str
 
-    def answering_thread[Reader](self, reader: Reader) -> Reader:
-        """No transcript survives deletion, so what it owed falls to whoever reads the debt."""
-        return reader
-
     @property
     def incarnation(self) -> ThreadIncarnation:
         return ThreadIncarnation.deleted(self.name)

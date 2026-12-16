@@ -42,8 +42,6 @@ class Published:
     __slots__ = ()
 
 
-class Publishing(RequiresIntent):
-    __slots__ = ()
 
 
 @dataclass(frozen=True)
@@ -117,11 +115,7 @@ class UnpublishedResponseState(ResponseState, declared_name=None):
         pass
 
 
-class RetryableUnpublishedResponse(Retryable, UnpublishedResponseState, declared_name=None):
-    """Unpublished response state that may be retried."""
-
-
-class PendingResponse(Pending, RetryableUnpublishedResponse):
+class PendingResponse(Pending, Retryable, UnpublishedResponseState):
 
     def require_preparation(self) -> None:
         pass
@@ -139,7 +133,7 @@ class PublicationResponseState(ResponseState, declared_name=None):
             raise CoordinationError("publishing and published obligations require intent")
 
 
-class PublishingResponse(Publishing, PublicationResponseState):
+class PublishingResponse(PublicationResponseState, RequiresIntent):
 
     def require_publishing(self) -> None:
         pass
@@ -151,8 +145,10 @@ class PublishingResponse(Publishing, PublicationResponseState):
     def successors(cls):
         return PublishedResponse, FailedResponse
 
+    __slots__ = ()
 
-class DeferredResponse(Deferred, RetryableUnpublishedResponse):
+
+class DeferredResponse(Deferred, Retryable, UnpublishedResponseState):
 
     @classmethod
     def resume_response(

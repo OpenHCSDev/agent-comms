@@ -170,9 +170,6 @@ class ProcessState(SubclassUnion, affix=""):
         raise RelationViolationError("Retired session acquired another process")
 
     @abstractmethod
-    def allows_inactive_stop(self) -> bool: ...
-
-    @abstractmethod
     def require_held_by(self, role: type[ThreadRole]) -> None: ...
 
     @abstractmethod
@@ -295,9 +292,6 @@ class ProcessIdentity(RecordMember, ProcessState):
 
     def allows_owner_start(self) -> bool:
         return False
-
-    def allows_inactive_stop(self) -> bool:
-        return self.runs_here()
 
     def require_held_by(self, role: type[ThreadRole]) -> None:
         role.require_executable(
@@ -424,35 +418,6 @@ class GroupMember(ProcessIdentity, declared_name=None):
         return (self,) if platform.matches(self) else ()
 
 
-class PidfdHandles:
-    @staticmethod
-    def _call_libc(name: str, argtypes: tuple[type, ...], *args: object) -> int:
-        function = getattr(ctypes.CDLL(None, use_errno=True), name, None)
-        if function is None:
-            raise NotImplementedError(f"Linux libc {name} unavailable")
-        function.argtypes = argtypes
-        function.restype = ctypes.c_int
-        result = int(function(*args))
-        if result < 0:
-            code = ctypes.get_errno()
-            raise OSError(code, os.strerror(code))
-        return result
-
-    @classmethod
-    def open_pidfd(cls, pid: int) -> int:
-        """Use libc when a portable Python build omitted Linux wrappers."""
-        if hasattr(os, "pidfd_open"):
-            return os.pidfd_open(pid)
-        return cls._call_libc("pidfd_open", (ctypes.c_int, ctypes.c_uint), pid, 0)
-
-    @classmethod
-    def signal_pidfd(cls, pidfd: int, sig: int) -> None:
-        if hasattr(signal, "pidfd_send_signal"):
-            signal.pidfd_send_signal(pidfd, sig)
-            return
-        cls._call_libc("pidfd_send_signal", (ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint), pidfd, sig, None, 0)
-
-
 class ProcessOperations(HostFilesystem, ABC):
     """OS process inspection, liveness, naming and signalling without child spawning."""
 
@@ -555,7 +520,7 @@ class LinuxProcessRecord:
     flags: int = 0
 
 
-class LinuxProcessOperations(PidfdHandles, LinuxHostFilesystem, ProcessOperations):
+class LinuxProcessOperations(LinuxHostFilesystem, ProcessOperations):
     def require_watched_procfs(self, refusal: Exception) -> None:
         return None
 
@@ -700,6 +665,33 @@ class LinuxProcessOperations(PidfdHandles, LinuxHostFilesystem, ProcessOperation
             self.signal_pidfd(descriptor, signum)
         finally:
             os.close(descriptor)
+
+    @staticmethod
+    def _call_libc(name: str, argtypes: tuple[type, ...], *args: object) -> int:
+        function = getattr(ctypes.CDLL(None, use_errno=True), name, None)
+        if function is None:
+            raise NotImplementedError(f"Linux libc {name} unavailable")
+        function.argtypes = argtypes
+        function.restype = ctypes.c_int
+        result = int(function(*args))
+        if result < 0:
+            code = ctypes.get_errno()
+            raise OSError(code, os.strerror(code))
+        return result
+
+    @classmethod
+    def open_pidfd(cls, pid: int) -> int:
+        """Use libc when a portable Python build omitted Linux wrappers."""
+        if hasattr(os, "pidfd_open"):
+            return os.pidfd_open(pid)
+        return cls._call_libc("pidfd_open", (ctypes.c_int, ctypes.c_uint), pid, 0)
+
+    @classmethod
+    def signal_pidfd(cls, pidfd: int, sig: int) -> None:
+        if hasattr(signal, "pidfd_send_signal"):
+            signal.pidfd_send_signal(pidfd, sig)
+            return
+        cls._call_libc("pidfd_send_signal", (ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint), pidfd, sig, None, 0)
 
 
 class DarwinProcessOperations(ProcessOperations):

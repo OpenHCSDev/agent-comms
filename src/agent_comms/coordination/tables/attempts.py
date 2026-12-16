@@ -24,10 +24,14 @@ from agent_comms.coordination.tables.participants import (
 )
 from agent_comms.coordination.tables.replay_fact import ReplayFact
 from agent_comms.nominal.field_codec import SnapshotExclude, ThreadLookup, projected
+from agent_comms.storage.typed_table import MutationCapability
+from agent_comms.storage.typed_table import RowMutation
+from agent_comms.storage.typed_table import SQLiteSchemaObject
+from agent_comms.storage.typed_table import TypedTable
+from agent_comms.storage.typed_table import sql_literal
 from agent_comms.storage.typed_table import (
     Column,
     CounterDependent,
-    FinalizedLifecycle,
     ForeignKey,
     FrozenColumn,
     Generated,
@@ -69,7 +73,15 @@ class NoPreviousAttempt(PreviousAttempt):
 
 
 @dataclass(frozen=True, slots=True)
-class AttemptRecord(FinalizedLifecycle, CounterDependent, OwnerRecord, GuardedInserts, LifecycleCoordinatorRow, PreviousAttempt, declared_name="attempts"):
+class AttemptRecord(
+    CounterDependent,
+    OwnerRecord,
+    GuardedInserts,
+    LifecycleCoordinatorRow,
+    PreviousAttempt,
+    MutationCapability,
+    declared_name="attempts",
+):
     counter_reference = ForeignKey.mapping(
         OwnerGenerations, ("owner_lookup", "owner_lookup"), ("owner_generation", "generation")
     )
@@ -267,3 +279,13 @@ class AttemptRecord(FinalizedLifecycle, CounterDependent, OwnerRecord, GuardedIn
                 deferred=True,
             ),
         )
+
+    @classmethod
+    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
+        (field,) = row._fields_named(("lifecycle",))
+        closed = ",".join(sql_literal(name) for name, targets in
+                          field.lifecycle_family.transition_table().items() if not targets)
+        return (RowMutation.UPDATE.abort_trigger(
+            row, when=f"{field.discriminator('OLD')} = {field.discriminator('NEW')} AND "
+            f"{field.discriminator('OLD')} IN ({closed})", suffix="_final",
+            message="Final lifecycle cannot be rewritten"),)

@@ -47,16 +47,6 @@ class NoFollowupTurnPhase:
         return False
 
 
-class ClosingTurn(NoFollowupTurnPhase):
-    """Native tail observations cannot reopen a closing turn."""
-
-    def can_cancel(self) -> bool:
-        return False
-
-    def observed(self, phase: TurnPhase) -> Self:
-        return self
-
-
 class ActivityWord:
     """The activity alone names this phase: Ready while idle, Thinking on the model."""
 
@@ -218,8 +208,14 @@ class TranscriptAbsentPhase(IdleTurnPhase):
     label = "Connected"
 
 
-class ClosingTurnPhase(ClosingTurn, TurnPhase, declared_name=None):
+class ClosingTurnPhase(NoFollowupTurnPhase, TurnPhase, declared_name=None):
     """Turn phase while a turn is closing."""
+
+    def can_cancel(self) -> bool:
+        return False
+
+    def observed(self, phase: TurnPhase) -> Self:
+        return self
 
 
 @dataclass(frozen=True, kw_only=True)

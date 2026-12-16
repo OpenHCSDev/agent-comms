@@ -275,18 +275,9 @@ class WatchedDelivery:
         return ClaudeMonitorFrame(self.message, self.files)
 
 
-class WatchReportFields(WireModel):
-    """The fields every watch report carries, protocol first so its lines start with the
-    prefix. They sit on a plain model, as TextDisplay's do, where constructors can see them."""
-
-    protocol: Literal['agent-comms-watch'] = 'agent-comms-watch'
-    wire_prefix: ClassVar[str] = '{"protocol":' + json.dumps(protocol) + ','
-    printed: tuple[WireReference, ...]
 
 
-
-
-class WatchReport(WatchReportFields, TaggedWire, JsonLineWire, affix="", declared_name=None):
+class WatchReport(TaggedWire, JsonLineWire, affix='', declared_name=None):
     """What a watch client says up its socket besides its transcript: the messages it may have
     shown. A reference is written to the client's ledger before its event is printed, so the
     ledger can only overstate what was shown; a message missing from it was never printed."""
@@ -295,6 +286,10 @@ class WatchReport(WatchReportFields, TaggedWire, JsonLineWire, affix="", declare
         """Each printed message's attempt is emitted: shown or about to be, never sent again."""
         await pushed.emitted(frozenset(self.printed))
         return ()
+
+    protocol: Literal['agent-comms-watch'] = 'agent-comms-watch'
+    wire_prefix: ClassVar[str] = '{"protocol":' + json.dumps(protocol) + ','
+    printed: tuple[WireReference, ...]
 
 
 class PrintedNow(WatchReport, declared_name='printed'):

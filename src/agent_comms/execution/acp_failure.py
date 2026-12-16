@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import re
 from abc import ABC, abstractmethod
-from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Annotated, ClassVar, Literal, NoReturn
 
@@ -145,10 +144,6 @@ class ACPFailure(DeliveryFailure):
     @property
     def input_disposition(self) -> str:
         return InputAttempt.reported(self.input_state).public_status.replace("_", " ").capitalize()
-
-    def input_failure_result[T](self, known: Callable[[], T], unknown: Callable[[], T]) -> T:
-        """Classify the report, not the RPC status or its display text."""
-        return InputAttempt.reported(self.input_state).failure_result(known, unknown)
 
     @property
     @abstractmethod
