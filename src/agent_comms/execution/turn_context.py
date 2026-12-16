@@ -20,7 +20,7 @@ from agent_comms.execution.annotation_disclosure import (
     WithheldDisclosure,
 )
 from agent_comms.execution.context_owner import ContextOwner
-from agent_comms.execution.context_receipts import InstructionReceiver
+from agent_comms.execution.context_receipts import RetainedInstructions
 from agent_comms.execution.context_provenance import (
     FileProvenance,
     OwnerProvenance,
@@ -1022,7 +1022,7 @@ class ReceivedInstructions(ContextSegment, declared_name=None):
 
     @classmethod
     def remember_received(
-        cls, child: InstructionReceiver[ContextSegment], provenance: tuple[Provenance, ...],
+        cls, child: RetainedInstructions[ContextSegment], provenance: tuple[Provenance, ...],
     ) -> None:
         child.remember_instruction(cls, provenance)
 

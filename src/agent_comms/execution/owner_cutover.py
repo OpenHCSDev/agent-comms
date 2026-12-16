@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from contextlib import nullcontext
 from typing import TYPE_CHECKING, NoReturn
 
-from agent_comms.errors import RelationViolationError
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.restart_refusals import OwnerMaintenancePendingRefusal
 from agent_comms.registry.registry_document import RegistrySnapshot
@@ -26,13 +24,8 @@ if TYPE_CHECKING:
     )
 
 
-class OwnerCutover(ABC):
-    """An operation owns its audience and retained maintenance proof.
-
-    Selection validation precedes every fence or signal. Installation runs
-    after original process exit and before replacement launch. Each replacement
-    reserves its exact stopped declaration in the registry transaction.
-    """
+class PreserveOwnerRuntime:
+    """An operation owns its audience and retained maintenance proof; normal restart needs no installation."""
 
     def restart(self, lifecycle: OwnerLifecycle, request: OwnerRestartRequest) -> tuple[OwnerRestartResult, ...]:
         """The cutover member owns which runtime may decode original records."""
@@ -45,14 +38,6 @@ class OwnerCutover(ABC):
     ) -> OwnerRestartSelection:
         return request.owner_selection(snapshot, owner)
 
-    @abstractmethod
-    def require_selection(self, snapshot: RegistrySnapshot, owners: Sequence[Thread]) -> None:
-        pass
-
-    def require_launch(self, lifecycle: OwnerLifecycle) -> None:
-        """Installations may supply target launch authority only after stopping."""
-        pass
-
     def require_restart_phase(self, lifecycle: OwnerLifecycle) -> None:
         """Ordinary restarts require READY; maintained cutovers bind their hold."""
         if lifecycle.maintenance.current_unlocked().turn_pending:
@@ -61,15 +46,6 @@ class OwnerCutover(ABC):
     def stopped_resources(self, lifecycle: OwnerLifecycle):
         """Acquire installation resources after the selected readers exit."""
         return nullcontext()
-
-    @abstractmethod
-    def complete(self, stopped: StoppedOwnerBatch) -> tuple[OwnerRestartResult, ...]:
-        """Install and launch only from a batch whose owners have all stopped."""
-        pass
-
-    def recover(self, stopped: StoppedOwnerBatch) -> tuple[OwnerRestartResult, ...]:
-        """No recovery without this operation's unchanged-original proof."""
-        raise RelationViolationError('This operation has not checked original-unchanged recovery')
 
     def failed(self, failure: StoppedOwnerFailure) -> NoReturn:
         """Release the operation's resources before reporting its failure.
@@ -84,10 +60,6 @@ class OwnerCutover(ABC):
         """A one-shot operation explicitly releases its failed-launch resources."""
         failure.abandon()
         raise failure
-
-
-class PreserveOwnerRuntime(OwnerCutover):
-    """Normal retained restart needs no installation."""
 
     def launch_runtime(self, stopped: StoppedOwnerBatch) -> LaunchRuntime:
         return stopped.handoff.launch_runtime

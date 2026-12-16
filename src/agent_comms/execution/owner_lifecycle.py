@@ -263,7 +263,7 @@ class LaunchingOwnerStart(PreparedOwnerStart):
         return OwnerStartResult(owner.name, owner.require_process().pid, True)
 
 
-from agent_comms.execution.owner_cutover import OwnerCutover, PreserveOwnerRuntime
+from agent_comms.execution.owner_cutover import PreserveOwnerRuntime
 
 
 @dataclass(frozen=True, slots=True)
@@ -452,7 +452,7 @@ class OwnerLifecycle:
         agent_args: LaunchArguments = InheritedArguments(),
         expected: OwnerRestartSelection | None = None,
         runtime: RestartEnvironment | None = None,
-        cutover: OwnerCutover = PreserveOwnerRuntime(),
+        cutover: PreserveOwnerRuntime = PreserveOwnerRuntime(),
     ) -> tuple[OwnerRestartResult, ...]:
         """Retain one batch through stop, optional quiet maintenance and launch.
 

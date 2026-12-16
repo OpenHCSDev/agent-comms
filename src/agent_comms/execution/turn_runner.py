@@ -51,7 +51,6 @@ from agent_comms.execution.session_owner_reads import SessionTaskOwner
 from agent_comms.execution.turn_context import SegmentManifest
 from agent_comms.execution.turn_effects import TurnEffects
 from agent_comms.execution.turn_input_source import (
-    InputDependency,
     NoInputDependency,
     TurnAcceptance,
 )
@@ -519,7 +518,7 @@ class TurnRunner(OwnedTurnRunner, SessionControllerSeat):
         original_owner_input: bool = False,
         resumed_routing: Routing = NoTurnRouting(),
         acceptance: TurnAcceptance,
-        dependency: InputDependency = NoInputDependency(),
+        dependency: NoInputDependency = NoInputDependency(),
     ) -> None:
         await OwnedTurn(
             self,

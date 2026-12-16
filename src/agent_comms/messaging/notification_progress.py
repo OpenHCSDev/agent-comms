@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from dataclasses import dataclass, replace
 from typing import ClassVar, Self
 
@@ -205,15 +205,8 @@ class DeliveryProgress(ThreadPresentationStatus):
         return self
 
 
-class ConsumptionEvidence(ABC):
+class ConsumptionEvidence:
     """A recorded fact that may prove a delivery entered the model's context."""
-
-    @abstractmethod
-    def consumed_progress(self, progress: DeliveryProgress) -> DeliveryProgress: ...
-
-
-class PassthroughConsumptionEvidence(ConsumptionEvidence):
-    """Consumption evidence that preserves the recorded delivery progress unchanged."""
 
     def consumed_progress(self, progress: DeliveryProgress) -> DeliveryProgress:
         return progress

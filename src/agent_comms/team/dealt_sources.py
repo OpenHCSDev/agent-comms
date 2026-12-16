@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import inspect
-from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
@@ -69,25 +68,7 @@ class DealtSourceSelection(ConfigurationRecord):
         return tuple(dict.fromkeys(resolved))
 
 
-class DealtSources(ABC):
-    """The file-selection contract a backend's deck supplies."""
-
-    @classmethod
-    @abstractmethod
-    def rules(cls) -> tuple[RuleFile, ...]: ...
-
-    @classmethod
-    @abstractmethod
-    def sources(cls) -> tuple[Path, ...]:
-        """The default files ordered read in full: the rules themselves, never a copy."""
-
-    @classmethod
-    def sources_for(cls, selection: DealtSourceSelection) -> tuple[Path, ...]:
-        """The files dealt under ``selection`` (bundled toggles + custom local sources)."""
-        return tuple(dict.fromkeys((*cls.sources(), *selection.expand_custom_sources())))
-
-
-class BundledDealtSources(DealtSources):
+class BundledDealtSources:
     """The common bundled decks and configured additional sources, shared by Settings and prompts."""
 
     @classmethod
