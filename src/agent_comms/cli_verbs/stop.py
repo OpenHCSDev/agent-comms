@@ -9,7 +9,7 @@ from agent_comms.cli_verbs.cli_commands import ThreadStoppedResult
 
 
 @dataclass(frozen=True, kw_only=True)
-class StopCliCommand(OwnerLifecycleControlCliCommand):
+class StopCliCommand(OwnerLifecycleControlCliCommand[ThreadStoppedResult]):
     help = "Stop process"
     menu_label = "Stop"
 

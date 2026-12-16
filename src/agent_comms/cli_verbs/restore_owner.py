@@ -10,7 +10,7 @@ from agent_comms.execution.owner_lifecycle import OwnerStartResult
 
 @dataclass(frozen=True, kw_only=True)
 class RestoreOwnerCliCommand(
-    OwnerLifecycleControlCliCommand,
+    OwnerLifecycleControlCliCommand[OwnerStartResult],
     declared_name="restore-owner",
 ):
     help = "Restore owner process without changing its goal"

@@ -73,8 +73,9 @@ class CliCommand(
         for declaration in commands:
             for base in get_original_bases(declaration):
                 if get_origin(base) in commands:
-                    (answer,) = get_args(base)
-                    return cast(type[Answer], answer)
+                    match get_args(base):
+                        case (answer,):
+                            return cast(type[Answer], answer)
         raise TypeError(f"{cls.__qualname__} declares no result in its class header")
 
     @classmethod

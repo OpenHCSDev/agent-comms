@@ -5,7 +5,6 @@ from typing import Annotated, Self
 
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.cli_verbs.cli_command import ConfigurationCommand, NamedTargetActionCommand
-from agent_comms.cli_verbs.cli_commands import ThreadRenamedResult
 from agent_comms.cli_verbs.cli_commands import ThreadTagsResult, _tag_text, _tags
 from agent_comms.messaging.channel_targets import SurroundingChannel
 from agent_comms.nominal.field_codec import Argument, EditorFormat, Normalize
@@ -15,7 +14,7 @@ from agent_comms.registry.threads import Thread
 
 
 @dataclass(frozen=True, kw_only=True)
-class ThreadTagsCliCommand(ConfigurationCommand, NamedTargetActionCommand[ThreadRenamedResult], declared_name='thread-tags'):
+class ThreadTagsCliCommand(ConfigurationCommand, NamedTargetActionCommand[ThreadTagsResult], declared_name='thread-tags'):
     help = "Edit thread tags"
     menu_label = "Tags"
     tags: Annotated[
