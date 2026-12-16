@@ -14,8 +14,8 @@ from pydantic import Field, JsonValue
 from agent_comms.cli_bridges.claude_monitor_frames import ClaudeMonitorFrame
 from agent_comms.cli_bridges.claude_session_state import ClaudeToolDraft, TimedWords
 from agent_comms.cli_bridges.cli_protocol import (
+    BeginsHistory,
     CompactionAwareWire,
-    HistoryBoundaryRecord,
     HistoryRecord,
     TaggedWire,
 )
@@ -371,7 +371,7 @@ class GenericStepRecord(StepContentRecord, declared_name="GENERIC"):
 
 
 class CheckpointRecord(
-    HistoryBoundaryRecord,
+    BeginsHistory,
     AntigravityRecord,
     declared_name="CHECKPOINT",
 ):

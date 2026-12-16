@@ -9,8 +9,9 @@ holds the same user-message digest and the required execution evidence is record
 
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
+
+from agent_comms.nominal.text_digest import TextDigest
 
 from agent_comms.execution.image_input import ImageInput
 from agent_comms.execution.native_entries import (
@@ -45,11 +46,9 @@ def native_request_digest(
     images: tuple[ImageInput, ...] = (),
 ) -> str:
     """sha256 over the pinned native request envelope, not the bare text."""
-    return hashlib.sha256(
-        ("pi-input-request-v1\n" + encode_request(
-            text, streaming_behavior=streaming_behavior, images=images,
-        )).encode("utf-8")
-    ).hexdigest()
+    return TextDigest.hex_of(
+        "pi-input-request-v1\n" + encode_request(text, streaming_behavior=streaming_behavior, images=images)
+    )
 
 
 def expected_prompt_matches_journal(

@@ -1,15 +1,9 @@
 from __future__ import annotations
 
-from abc import abstractmethod
-from collections.abc import Generator, Sequence
+from collections.abc import Generator
 from contextlib import nullcontext
 from pathlib import Path
 from typing import BinaryIO
-
-from agent_comms.execution.native_records import NativeRecord
-from agent_comms.execution.native_session_reopen import PiSessionId
-from agent_comms.execution.session_cut import ReadsPublicationRevision
-
 
 
 def reverse_records(
@@ -54,16 +48,3 @@ def record_end(stream: BinaryIO, size: int) -> int:
             return position - count + boundary + 1
         position -= count
     return 0
-
-
-class ReadsNativeInputs(ReadsPublicationRevision):
-    """The original native file supplies its session identity and input ancestry."""
-
-    path: Path
-
-    @property
-    @abstractmethod
-    def session_id(self) -> PiSessionId | None: ...
-
-    @abstractmethod
-    def inputs_for(self, records: Sequence[NativeRecord], *, floor: int = 0) -> tuple[NativeRecord, ...]: ...

@@ -93,7 +93,7 @@ from agent_comms.transport.tool_request import (
     HumanToolRequest,
     LiveOwnerTool,
     MessagesArea,
-    MessagesReadTool,
+    NativeReadTool,
     NativeToolRequest,
     ObservedToolRequest,
     PublishingToolRequest,
@@ -105,7 +105,6 @@ from agent_comms.transport.tool_request import (
     ThreadReadTool,
     ThreadsArea,
     ThreadsNativeTool,
-    ThreadsReadTool,
     ThreadsThreadTool,
     ThreadToolRequest,
     WorkReadTool,
@@ -678,7 +677,7 @@ class ServedCommsThreadsTool(ThreadsArea, ShortListedReadTool, CommsThreadsTool)
         return caller.listing(comms, threads.threads)
 
 
-class ServedCommsMessageOutcomesTool(MessagesReadTool, CommsMessageOutcomesTool):
+class ServedCommsMessageOutcomesTool(MessagesArea, NativeReadTool, CommsMessageOutcomesTool):
     """Serving CommsMessageOutcomesTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> MessageOutcomes:
@@ -732,7 +731,7 @@ class ServedCommsCollaborationTool(ThreadsThreadTool, CommsCollaborationTool):
         )
 
 
-class ServedCommsCollaborationsTool(ThreadsReadTool, CommsCollaborationsTool):
+class ServedCommsCollaborationsTool(ThreadsArea, ThreadReadTool, CommsCollaborationsTool):
     """Serving CommsCollaborationsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> CollaborationList:
@@ -805,7 +804,7 @@ class ServedCommsSetOwnThreadTitleTool(ThreadsThreadTool, CommsSetOwnThreadTitle
         return comms.threads.set_own_title(self.title, caller=caller)
 
 
-class ServedCommsSendRefusalsTool(MessagesReadTool, CommsSendRefusalsTool):
+class ServedCommsSendRefusalsTool(MessagesArea, NativeReadTool, CommsSendRefusalsTool):
     """Serving CommsSendRefusalsTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> SendRefusalsRead:
@@ -922,30 +921,22 @@ class ServedCommsHistoryTool(MessagesArea, ShortListedReadTool, CommsHistoryTool
         ).apply(comms)
 
 
+def _recorded_incarnation(comms: Comms, name: str):
+    return comms.registry.require(name).incarnation.require_recorded()
+
+
 class ServedCommsRestartQueueTool(HostReadTool, CommsRestartQueueTool):
     """Serving CommsRestartQueueTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> RestartAttempts:
-        return RestartAttempts(
-            tuple(
-                RestartQueue(comms.root).history(
-                    comms.registry.require(self.name).incarnation.require_recorded()
-                )
-            )
-        )
+        return RestartAttempts(tuple(RestartQueue(comms.root).history(_recorded_incarnation(comms, self.name))))
 
 
 class ServedCommsCancelRestartTool(HostNativeTool, CommsCancelRestartTool):
     """Serving CommsCancelRestartTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> RestartsCancelled:
-        return RestartsCancelled(
-            tuple(
-                RestartQueue(comms.root).cancel(
-                    comms.registry.require(self.name).incarnation.require_recorded()
-                )
-            )
-        )
+        return RestartsCancelled(tuple(RestartQueue(comms.root).cancel(_recorded_incarnation(comms, self.name))))
 
 
 class ServedCommsForkTool(

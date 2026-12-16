@@ -357,13 +357,8 @@ class NativeRetryEnd(AutoRetryEnd):
 
 
 @dataclass(frozen=True, kw_only=True)
-class RetryAttemptEvent(NativePiEvent, declared_name=None):
-    """Original Pi retry data and shared observation behavior.
-
-    This intermediate declaration factors the same fields and algorithm from
-    three external events. It neither authorizes replay nor stores an attempt
-    separate from the event that Pi emitted.
-    """
+class RetryPhaseStartEvent(PhaseStartEvent, NativePiEvent, declared_name=None):
+    """Original Pi retry data and shared observation behavior for retry events that start a phase."""
 
     attempt: int | PiOmitted = PiOmitted()
     max_attempts: Annotated[int | PiOmitted, WireName("maxAttempts")] = PiOmitted()
@@ -374,10 +369,6 @@ class RetryAttemptEvent(NativePiEvent, declared_name=None):
     async def act(self, session: TurnSession) -> None:
         self.prepare_retry(session)
         session.watchdog.progress()
-
-
-class RetryPhaseStartEvent(PhaseStartEvent, RetryAttemptEvent, declared_name=None):
-    """Retry attempt event that starts a phase."""
 
 
 class AutoRetryStart(RetryPhaseStartEvent, DurablePiEvent):

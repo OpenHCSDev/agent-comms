@@ -18,9 +18,11 @@ class ContextCommitProof(ABC):
 
 
 class TurnInputContent(ABC):
-    """Prepared input payload handed to RunsTurns.run_turn."""
+    """Prepared input payload handed to ThreadServingBackend.run_turn."""
 
     text: str
+    images: tuple[object, ...]
+    contributions: tuple[object, ...]
 
     @abstractmethod
     def acp_prompt_blocks(self) -> list[dict[str, object]]:

@@ -460,11 +460,6 @@ class TranscriptSource(
         """Read input-bounded turns under one original record-source cut."""
         return self.capture_turns(bound).turns
 
-    def record_cut(self) -> RecordsCut:
-        """The current original record coordinate, independent of its concrete store."""
-        with self.reading() as reader:
-            return reader.cut()
-
     def capture_append(self, previous: RecordsCut) -> CapturedTranscriptAppend | None:
         """Read only the records appended to ``previous`` under one source cut.
 

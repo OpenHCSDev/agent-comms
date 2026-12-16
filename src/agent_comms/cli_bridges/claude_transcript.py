@@ -5,7 +5,6 @@ import asyncio
 import json
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Iterable, Iterator
-from contextlib import aclosing
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO, ClassVar, Literal, Self
@@ -40,10 +39,9 @@ from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_files import MessageFile, MessageFileContent
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
-from agent_comms.messaging.watched import ChangeSignal, Watched
+from agent_comms.messaging.watched import ChangeSignal
 from agent_comms.nominal.field_codec import FieldCodec, StoredSessionId
 from agent_comms.registry.thread_text import NamedSession, NoThreadText, ThreadText
-from agent_comms.storage.file_observation import FileRevision
 from agent_comms.storage.native_changes import ChangeSource, FileSource
 
 class SubagentMeta(WireModel):
@@ -399,29 +397,14 @@ class FollowsClaudeTranscript(RecentClaudeWindow):
         await anext(changes)
 
     async def transcript(self) -> AsyncIterator[RuntimeUpdate]:
-        session = self.start_state()
-        source = self.transcript_source()
-        async with aclosing(Watched.watch_sources(*self.change_sources())) as changes:
-            signal = await anext(changes)
-            while not source.exists():
-                await anext(changes)
-            with source.open('rb') as stream:
-                original = FileRevision.from_file(stream)
-                for update in self.decoded(stream, self.history_start(stream, original.size), original.size, session):
-                    yield update
-                # Only the current status is published from the recent window.
-                for update in session.phase.window_ended(session):
-                    yield update
-                while self.follows():
-                    await self.next_change(changes, signal)
-                    opened = FileRevision.from_file(stream)
-                    replaced = ValueError('Claude transcript was replaced or truncated')
-                    current = FileRevision.capture(source).require(replaced)
-                    if (current.identity != original.identity
-                            or min(opened.size, current.size) < stream.tell()):
-                        raise replaced
-                    for update in self.decoded(stream, stream.tell(), opened.size, session):
-                        yield update
+        async for update in self.follow_transcript(
+            self.transcript_source(),
+            label="Claude",
+            change_sources=self.change_sources(),
+            follows=self.follows,
+            next_change=self.next_change,
+        ):
+            yield update
 
 
 class RunningClaude(ClaudeTranscript, OnlineHistory):

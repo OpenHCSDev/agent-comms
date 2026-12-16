@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Callable
 from dataclasses import dataclass, field, fields, replace
 from typing import Annotated, ClassVar, Self
 
@@ -45,15 +44,7 @@ class InputAlreadyCleared(RelationViolationError):
     """A positively cleared input cannot acquire another native write."""
 
 
-class KnownInputState:
-    """A reported definite disposition, not permission to write or replay input."""
-
-    @classmethod
-    def failure_result[T](cls, known: Callable[[], T], unknown: Callable[[], T]) -> T:
-        return known()
-
-
-class ClearedInputState(KnownInputState):
+class ClearedInputState:
     public_status = "cleared"
     cancellation_feedback = "Input cleared before native start."
 
@@ -150,10 +141,6 @@ class InputAttempt(
     def reported(cls, state: type[InputAttempt] | None) -> type[InputAttempt]:
         """Interpret an optional wire report without inventing a stored input."""
         return UnreportedInput if state is None else state
-
-    @classmethod
-    def failure_result[T](cls, known: Callable[[], T], unknown: Callable[[], T]) -> T:
-        return unknown()
 
     def source_text_or(self, fallback: str) -> str:
         return fallback
@@ -524,7 +511,7 @@ class ClearedNativeInput(ClearedInputState, SentInput):
     """The native queue confirmed removal; original wire binding stays intact."""
 
 
-class StartedInput(KnownInputState, SentInput):
+class StartedInput(SentInput):
     def counts_as_started(self) -> bool:
         return True
 
@@ -605,7 +592,7 @@ class ContextConsumedInput(StartedInput):
         return UnchangedInput(self)
 
 
-class NotSentInput(KnownInputState, Unresolved, RecoverableUnboundInput):
+class NotSentInput(Unresolved, RecoverableUnboundInput):
     public_status = "not_sent"
     cancellation_feedback = (
         "Not sent — cancellation completed before native delivery."

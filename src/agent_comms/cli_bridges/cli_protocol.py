@@ -93,10 +93,6 @@ class BeginsHistory:
         return True
 
 
-class HistoryBoundaryRecord(BeginsHistory, HistoryRecord):
-    """History records that mark the beginning of a retained history slice."""
-
-
 class TimestampedWire(WireModel):
     """A source record's original ISO timestamp, decoded before making any events."""
 

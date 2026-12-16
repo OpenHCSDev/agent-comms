@@ -35,17 +35,12 @@ class NamedChangeResult:
 
 
 @dataclass(frozen=True, slots=True)
-class ChangeResult(NamedChangeResult, ToolResult):
-    """A value that moved from previous to current; changed says whether it differs."""
-
-
-@dataclass(frozen=True, slots=True)
-class RenameThreadResult(ChangeResult):
+class RenameThreadResult(NamedChangeResult, ToolResult):
     """A thread display name change."""
 
 
 @dataclass(frozen=True, slots=True)
-class ProjectChangeResult(ChangeResult):
+class ProjectChangeResult(NamedChangeResult, ToolResult):
     thread: str
 
 

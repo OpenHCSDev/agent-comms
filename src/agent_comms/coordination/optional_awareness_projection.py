@@ -9,13 +9,14 @@ native send boundary must recheck that owner after this optional read.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import os
 import sqlite3
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+
+from agent_comms.nominal.text_digest import TextDigest
 from dataclasses import dataclass, field
 from typing import ClassVar
 
@@ -238,11 +239,9 @@ class OptionalAwarenessProjection:
         content_instruction = InstructionFile.read("selected-awareness-content.md")
         # This digest names the captured typed SQL projection, not the whole file
         # or a refreshed permission. The original rows remain in their owner.
-        digest = hashlib.sha256(
-            json.dumps(
-                FieldCodec.encode((tuple(selected), tuple(current_obligations))), sort_keys=True
-            ).encode()
-        ).hexdigest()
+        digest = TextDigest.hex_of(
+            json.dumps(FieldCodec.encode((tuple(selected), tuple(current_obligations))), sort_keys=True)
+        )
         result = CompleteAwareness(
             lookup,
             page.through_seq,

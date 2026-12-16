@@ -194,12 +194,7 @@ def _kernel_observed_paths(proc_dir: Path) -> tuple[Path, ...]:
 
 
 @dataclass(frozen=True)
-class HoldsNothing(HoldsNoPaths, NothingUnread):
-    """Holds no build paths and leaves nothing unread."""
-
-
-@dataclass(frozen=True)
-class ForeignReference(HoldsNothing, RuntimeReference):
+class ForeignReference(HoldsNoPaths, NothingUnread, RuntimeReference):
     """A path outside the installation, which holds none of its builds."""
 
     def describes(self) -> str:

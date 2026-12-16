@@ -341,23 +341,23 @@ class UvSourceDeclaration:
     def tracked_sources(self, name: str) -> tuple[tuple[str, str], ...]:
         return ()
 
-
-class UvSourceOptions(UvRecord, UvSourceDeclaration):
-    """Only fields consumed here are modeled; UV retains every other source option."""
-
-    marker: str = ""
-
     def materialize(
         self,
         original: Path,
         core: Path,
         projects: dict[RepositoryName, tuple[Path, ProjectMetadata]],
         name: str,
-    ) -> UvSourceOptions:
+    ) -> Self:
         return self
 
+
+class UvSourceOptions(UvRecord, UvSourceDeclaration):
+    """Only fields consumed here are modeled; UV retains every other source option."""
+
+    marker: str = ""
+
     def retained_options(self) -> dict[str, object]:
-        return self.model_dump(mode="python", by_alias=True, exclude_unset=True)
+        return self.document()
 
     def with_options(self, options: dict[str, object], marker: str) -> Self:
         selected = type(self).model_validate({**options, **self.document()})
@@ -435,15 +435,6 @@ class UvIndexSource(UvSourceOptions):
 
 class UvConditionalSources(RootModel[list[UvSourceOptions]], UvSourceDeclaration):
     """Conditional source arrays pass through intact; an exact pin cannot replace them."""
-
-    def materialize(
-        self,
-        original: Path,
-        core: Path,
-        projects: dict[RepositoryName, tuple[Path, ProjectMetadata]],
-        name: str,
-    ) -> UvConditionalSources:
-        return self
 
     def retained_options(self) -> dict[str, object]:
         raise ValueError("Ambiguous private conditional source declarations")

@@ -90,11 +90,6 @@ class ConnectorVerb(
 
 
 @dataclass(frozen=True, kw_only=True)
-class ConnectorRootOptions(ConnectorRootFields, ConnectorVerb, declared_name=None):
-    """A connector verb taking `--root`."""
-
-
-@dataclass(frozen=True, kw_only=True)
 class ConnectorOptions(ServeEndpoint, ConnectorVerb, declared_name=None):
     """The endpoint's CLI fields and their declared argument spelling."""
 

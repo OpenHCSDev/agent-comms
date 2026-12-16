@@ -1241,30 +1241,6 @@ class ReasonedStandingRule(StandingRule, declared_name=None):
         return self.text.format(why=self.why)
 
 
-@dataclass(frozen=True)
-class HeldOrderDue(HeldOrderLine, DatedStandingRule, declared_name=None):
-    """Each held order supplies one dated condition; the rule owns its wording."""
-
-    since: EventTime
-
-    @classmethod
-    def scan_observed(cls, comms: BusContext,
-                      observed: Sequence[ObservedTeammate], frame: HeartbeatFrame) -> tuple[Self, ...]:
-        """Conditions read the frame's own progress facts, never a second forge read."""
-        return tuple(cls(problem=todo.id, holder=todo.held().owner_identity,
-                         order=todo.order.checked().id, since=due)
-                     for todo, due in cls.conditions(comms, frame))
-
-    @classmethod
-    @abstractmethod
-    def conditions(
-        cls, comms: BusContext, frame: HeartbeatFrame,
-    ) -> Iterable[tuple[Todo, EventTime]]: ...
-
-    def began(self) -> float:
-        return self.since.recorded_at("An order alarm")
-
-
 class HeadReviewRule(HeadRule, declared_name=None):
     """A head verdict can answer this rule's review request."""
 
@@ -1303,22 +1279,24 @@ class OrderHeadReviewCommands(HeadReviewCommands, declared_name=None):
         return {**super().command_values(), "problem": self.todo.id}
 
 
-class ReviewTimerUp(HeldOrderDue, FamilyScan):
+@dataclass(frozen=True)
+class ReviewTimerUp(HeldOrderLine, DatedStandingRule, FamilyScan):
     """The timer owns the request and wake; the unit's ReviewDue row owns its display."""
+
+    since: EventTime
+
+    def began(self) -> float:
+        return self.since.recorded_at("An order alarm")
 
     @classmethod
     def alarm_pings[P](cls, ping: P) -> tuple[P, ...]:
         return ()
 
     @classmethod
-    def conditions(cls, comms: BusContext, frame: HeartbeatFrame) -> Iterable[tuple[Todo, EventTime]]:
-        return frame.review_timers
-
-    @classmethod
     def scan_observed(cls, comms: BusContext,
                       observed: Sequence[ObservedTeammate], frame: HeartbeatFrame) -> tuple[ReviewTimerUp, ...]:
         rules: list[ReviewTimerUp] = []
-        for todo, due in cls.conditions(comms, frame):
+        for todo, due in frame.review_timers:
             for request in frame.pulls.open_for(todo)[:1]:
                 head = PullRequestHead(todo.repo, request.number, request.head)
                 if todo.order.holds_head(head):

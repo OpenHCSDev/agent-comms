@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass, replace
+
+from agent_comms.nominal.text_digest import TextDigest
 
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.coordination.response_acknowledgement import (
@@ -88,9 +89,7 @@ class ResponseConversation:
                 members.setdefault(member.recipient_lookup, member)
         members.pop(self.responder.recipient_lookup, None)
         recipients = CommandTarget.named(self.obligation.exact_target).response_recipients(tuple(members.values()))
-        revision = hashlib.sha256(
-            "\n".join(source.digest for source in self.sources).encode()
-        ).hexdigest()
+        revision = TextDigest.hex_of("\n".join(source.digest for source in self.sources))
         return freeze_audience(
             message,
             recipients,

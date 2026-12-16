@@ -76,8 +76,8 @@ class PiStopReason(LifecycleCapability, ExternalName, affix="StopReason"):
             raise ValueError("Saved assistant message did not end its turn as a failure")
 
 
-class UnfinishedPiStop:
-    """A message that ended without a terminal its session can take as the answer."""
+class UnfinishedPiStopReason(PiStopReason, declared_name=None):
+    """Pi stop reason for an unfinished turn."""
 
     @classmethod
     async def apply(cls, session, message):
@@ -86,35 +86,21 @@ class UnfinishedPiStop:
             yield event
 
 
-class UnfinishedPiStopReason(UnfinishedPiStop, PiStopReason, declared_name=None):
-    """Pi stop reason for an unfinished turn."""
-
-
 class PendingStopReason(UnfinishedPiStopReason):
     pass
 
 
-class FailedUnpublishedPiStop:
-    """Recovery knows this attempt failed, independently of its output facts."""
-
+class FinishedPiStop:
     @classmethod
     def record_recovery(cls, db: sqlite3.Connection, execution: ExecutionRecord) -> UnsuccessfulTerminal:
         from agent_comms.coordination.attempt_states import AttemptFailedAttempt
-
-        return AttemptFailedAttempt()
-
-
-class FinishedPiStop(FailedUnpublishedPiStop):
-    @classmethod
-    def record_recovery(cls, db: sqlite3.Connection, execution: ExecutionRecord) -> UnsuccessfulTerminal:
         from agent_comms.coordination.tables import attempts, executions
 
-        outcome = super().record_recovery(db, execution)
         # The native turn finished, but recovery cannot invent a delivered reply.
         executions.ReplayAssessments.accumulate(
             db, execution.execution_id, attempts.ReplayFact.ASSISTANT_OUTPUT,
         )
-        return outcome
+        return AttemptFailedAttempt()
 
 
 class StopStopReason(Successful, FinishedPiStop, PiStopReason):

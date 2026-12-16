@@ -1463,12 +1463,6 @@ class BusStoreFile(BusFile, PublishedSQLiteFile):
     row_table: ClassVar[str] = "bus"
 
 
-class BusSQLiteReader(FileStore, SQLiteReader, BusStoreFile):
-    """A read-only SQLite store opened against the bus database file."""
-
-    __slots__ = ()
-
-
 class RegistryFile(RollbackRetained, PublishedSQLiteFile, GoalWakeFile):
     """Registry location usable by record types without importing their decoder. Its rows signal
     each commit through the published change file, so every waker watches that, never the
@@ -1710,7 +1704,7 @@ _read_cache: dict[Path, DecodedDocument[object]] = {}
 
 
 @dataclass(frozen=True, slots=True)
-class BusRevisionReader(BusSQLiteReader):
+class BusRevisionReader(FileStore, SQLiteReader, BusStoreFile):
     """Read-only bus sequence check for route/launch validation without importing Bus."""
 
     def revision(self) -> int:

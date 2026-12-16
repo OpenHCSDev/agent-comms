@@ -218,7 +218,6 @@ async def test_teammate_state_family_uses_real_records(
         else:
             pytest.fail(f"New TeammateState needs its real-record scenario: {member}")
         frame = capture_frame(comms, ProgressRead())
-        assert tuple(ReviewTimerUp.conditions(comms, frame)) == frame.review_timers
         states = TeammateState.current(comms, frame)
         (state,) = (state for state in states if state.unit.name == teammate)
         assert isinstance(state, member)

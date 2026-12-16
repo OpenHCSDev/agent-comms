@@ -9,7 +9,6 @@ same startup and post-compaction rule deal as Pi and Claude Code.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import shlex
@@ -65,6 +64,7 @@ from agent_comms.team.rule_deal import (
     TupleDealDeliveryAction,
     UnstampedCompactionDeal,
 )
+from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.team.rule_deal_audit import AuditDue
 from agent_comms_hooks.shell_commands import EmergencyHookStop
 from agent_comms_hooks.skill import DeckReader, RulesOnly
@@ -662,7 +662,7 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate, Redeals):
                 if not segments:
                     return ((), "", "")
                 text = "".join(segment.text() for segment in segments).strip()
-                sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
+                sha = TextDigest.hex_of(text)
                 return (role.guidance(), text, sha)
         except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
             return ((), "", "")
@@ -801,7 +801,7 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate, Redeals):
         step, created_at, size, latest_tokens = self.latest_transcript_state()
         watcher_guidance, watcher_text, watcher_sha = self._watcher_state()
         bus_words = self.owner_bus_words()
-        bus_sha = hashlib.sha256(bus_words.encode("utf-8")).hexdigest() if bus_words else ""
+        bus_sha = TextDigest.hex_of(bus_words) if bus_words else ""
         self._active_repos = repos
         self._active_guidance = watcher_guidance
         self._emitted_messages = []

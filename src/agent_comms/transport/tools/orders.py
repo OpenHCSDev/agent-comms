@@ -59,7 +59,8 @@ from agent_comms.transport.tool_declaration import EditCall
 from agent_comms.transport.tool_request import (
     PublishingToolRequest,
     ShortListed,
-    ThreadsReadTool,
+    ThreadReadTool,
+    ThreadsArea,
     ThreadToolRequest,
     WorkArea,
     WorkAreaThreadReadTool,
@@ -350,23 +351,22 @@ class CommsOrderDeliverTool(WorkArea, PublishingToolRequest[ThreadCaller, TodoCh
         # The identical call resumes a retained claim's publication; nothing is claimed again.
         for claim in todo.order.team_claims():
             if claim.resumed_by(self.pull_request, self.head, self.report.text, self.reviewer):
-                resumed = ResumeClaimOrder(todo.revision, actor, generation, claim).record(
-                    comms.goals, todo.id)
-                return TodoChanged(resumed, resumed.strike_count)
-        claim = OrderClaim.for_order(
-            todo, actor, self.pull_request, self.head, self.report.text,
-            tuple(comms.bus.bus.lookup_message(answered).reference
-                  for answered in todo.held().consent.answered(todo)),
-            reviewer=self.reviewer,
-        )
-        changed = ClaimOrder(
-            todo.revision, actor, generation, claim
-        ).record(comms.goals, todo.id)
+                operation: ClaimOrder = ResumeClaimOrder(todo.revision, actor, generation, claim)
+                break
+        else:
+            claim = OrderClaim.for_order(
+                todo, actor, self.pull_request, self.head, self.report.text,
+                tuple(comms.bus.bus.lookup_message(answered).reference
+                      for answered in todo.held().consent.answered(todo)),
+                reviewer=self.reviewer,
+            )
+            operation = ClaimOrder(todo.revision, actor, generation, claim)
+        changed = operation.record(comms.goals, todo.id)
         return TodoChanged(changed, changed.strike_count)
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsTurnsTool(ThreadsReadTool):
+class CommsTurnsTool(ThreadsArea, ThreadReadTool):
     label = "Read turns"
     description = (
         "Read a thread's turns newest-first, including any live in-flight turn, with "

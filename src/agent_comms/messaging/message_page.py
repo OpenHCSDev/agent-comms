@@ -1,9 +1,5 @@
 from __future__ import annotations
 
-from abc import (
-    ABC,
-    abstractmethod,
-)
 from collections import deque
 from dataclasses import (
     dataclass,
@@ -150,23 +146,10 @@ NEWEST_PAGE = PageBounds()
 
 
 @dataclass(frozen=True, slots=True)
-class MessageReadRequest[T](ABC):
-    """One opened-source/index lifetime for scoped pages and existence queries."""
-
-    scope: MessageDisplayScope
-
-    @property
-    @abstractmethod
-    def empty(self) -> T: ...
-
-    @abstractmethod
-    def read_opened(self, source: BusReader) -> T: ...
-
-
-@dataclass(frozen=True, slots=True)
-class MessagePageRequest(MessageReadRequest[MessagePage]):
+class MessagePageRequest:
     """Captured membership, direction and bounds for indexed paging."""
 
+    scope: MessageDisplayScope
     bounds: PageBounds = NEWEST_PAGE
     empty: ClassVar[MessagePage] = MessagePage((), False, False, NoDisplaySelection())
 

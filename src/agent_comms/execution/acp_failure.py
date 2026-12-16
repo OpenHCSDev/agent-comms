@@ -22,7 +22,6 @@ from agent_comms.execution.pi_wire import PiDiagnostic
 from agent_comms.execution.session_updates import AgentCommsUpdate
 from agent_comms.execution.text_route_update import TextRouteUpdate
 from agent_comms.execution.turn_failure import TurnFailure
-from agent_comms.messaging.delivery_presentation import DeliveryPresentation
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     JsonShapeFamily,
@@ -34,7 +33,9 @@ from agent_comms.nominal.field_codec import (
     WireOmitDefault,
 )
 
-class DeliveryFailure(DeliveryPresentation, DeclaredFamily, affix="Failure"):
+class DeliveryFailure(DeclaredFamily, affix="Failure"):
+    def present(self, receiver, body: str) -> None:
+        receiver.delivery_refused(self.description, body)
     @property
     def title(self) -> str:
         return "Delivery unconfirmed"

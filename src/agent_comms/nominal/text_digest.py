@@ -15,8 +15,13 @@ class TextDigest:
         Sha256Text.decode(self.value)
 
     @classmethod
+    def hex_of(cls, content: str | bytes) -> str:
+        raw = content.encode("utf-8") if isinstance(content, str) else content
+        return hashlib.sha256(raw).hexdigest()
+
+    @classmethod
     def of(cls, text: str) -> Self:
-        return cls(hashlib.sha256(text.encode("utf-8")).hexdigest())
+        return cls(cls.hex_of(text))
 
     def matches(self, text: str) -> bool:
         return self == self.of(text)

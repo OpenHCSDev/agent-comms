@@ -516,23 +516,18 @@ class CommsZMQClient(ZMQClient, CoreAccess):
         )
         return CommsPongResponse.from_dict(reply)
 
-    def heartbeat_cli(self, thread_name: str, *, pid: int | None = None) -> CommsPongResponse:
-        reply = self.send_control_request(
-            CliHeartbeatRequest(
-                thread_name=thread_name,
-                pid=os.getpid() if pid is None else pid,
-            )
+    def _cli_lifecycle(
+        self, request_cls: type[CliHeartbeatRequest | CliDetachRequest], thread_name: str, pid: int
+    ) -> CommsPongResponse:
+        return CommsPongResponse.from_dict(
+            self.send_control_request(request_cls(thread_name=thread_name, pid=pid))
         )
-        return CommsPongResponse.from_dict(reply)
+
+    def heartbeat_cli(self, thread_name: str, *, pid: int | None = None) -> CommsPongResponse:
+        return self._cli_lifecycle(CliHeartbeatRequest, thread_name, os.getpid() if pid is None else pid)
 
     def detach_cli(self, thread_name: str, *, pid: int | None = None) -> CommsPongResponse:
-        reply = self.send_control_request(
-            CliDetachRequest(
-                thread_name=thread_name,
-                pid=os.getpid() if pid is None else pid,
-            )
-        )
-        return CommsPongResponse.from_dict(reply)
+        return self._cli_lifecycle(CliDetachRequest, thread_name, os.getpid() if pid is None else pid)
 
     def call[R: ToolResult](self, request: ToolRequest[R]) -> R:
         reply = self.send_control_request(

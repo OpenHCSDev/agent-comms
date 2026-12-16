@@ -22,10 +22,9 @@ from agent_comms.execution.provider_records import ReportedText
 from agent_comms.execution.turn_item import PiRequestKey
 from agent_comms.execution.turn_phase import (
     CompactionPhase,
-    Excursion,
     ModelWaitPhase,
     PromptAcceptancePhase,
-    StallExempt,
+    StallExemptExcursion,
     ToolRunningPhase,
     TurnPhase,
 )
@@ -35,7 +34,7 @@ from agent_comms.transport.native_tool_mode import OwnerToolConnection
 from native_response_fixture import native_response_session
 
 
-class AuditPausePhase(StallExempt, Excursion):
+class AuditPausePhase(StallExemptExcursion):
     stall_reason = "audit_pause_no_progress"
 
 

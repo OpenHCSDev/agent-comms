@@ -54,9 +54,10 @@ from agent_comms.execution.persistent_pi_session import (
 )
 from agent_comms.execution.pi_payloads import PiResponseData, StateData
 from agent_comms.execution.runtime_observations import AgentInfo
+from agent_comms.execution.backend_query import TurnInputContent
 from agent_comms.execution.native_transcript import (
     NativeTranscript,
-    ServedNativeTranscriptLocation,
+    NativeTranscriptLocation,
 )
 from agent_comms.execution.pi_commands import BoundCompact, NativeQuery
 from agent_comms.execution.pi_events import NativePiEvent
@@ -68,7 +69,6 @@ from agent_comms.execution.session_revision import SessionObservation, SessionRe
 from agent_comms.execution.turn_watchdog import TurnWait
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
-from agent_comms.execution.turn_inbox import InputContent
 from agent_comms.execution.turn_runner import TurnRunner
 from agent_comms.installer.active_route import resolve_comms_route
 from agent_comms.nominal.field_codec import AcpSessionId
@@ -101,7 +101,7 @@ PI_0_85_1_EVENT_KINDS: frozenset[str] = frozenset({
 })
 
 
-class PiSessionFile(ServedNativeTranscriptLocation, PiSessionFileDeclaration):
+class PiSessionFile(NativeTranscriptLocation, PiSessionFileDeclaration):
     """The native backend's stored Pi transcript."""
 
     def select_session(self, directory, execution, source_reads, *, participant):
@@ -219,7 +219,7 @@ class PiNativeBackend(
     # -- RunsTurns / Steers / Interrupts ------------------------------------
 
     async def run_turn(
-        self, thread: Thread, content: InputContent, delivery: TurnDelivery
+        self, thread: Thread, content: TurnInputContent, delivery: TurnDelivery
     ) -> AsyncIterator[AgentEvent]:
         # Model changes are stored for the next turn after its selected snapshot was
         # acquired. Extension selection is a launch-time fact, so build the launch

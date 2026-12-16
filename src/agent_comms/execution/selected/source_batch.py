@@ -1,5 +1,6 @@
-import hashlib
 from dataclasses import dataclass
+
+from agent_comms.nominal.text_digest import TextDigest
 
 from agent_comms.coordination.assignment_store import AssignmentStore
 from agent_comms.coordination.errors import IdentityConflict
@@ -86,9 +87,7 @@ class SelectedSourceBatch:
 
     @property
     def execution_id(self) -> str:
-        return "wirev1" + hashlib.sha256(
-            FieldCodec.compact(self.assignment_ids).encode()
-        ).hexdigest()
+        return "wirev1" + TextDigest.hex_of(FieldCodec.compact(self.assignment_ids))
 
     @property
     def requires_triage(self) -> bool:

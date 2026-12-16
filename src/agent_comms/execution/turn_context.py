@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from abc import ABC, abstractmethod
@@ -14,6 +13,7 @@ from metaclass_registry.declared_family import DeclaredFamily, DeclaredFirstMemb
 from pydantic import JsonValue
 
 from agent_comms.installer.route_selection import SourceRequirement
+from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.execution.annotation_disclosure import (
     DisclosurePolicy,
@@ -114,7 +114,7 @@ class InstructionFile:
     @classmethod
     def read(cls, name: str) -> InstructionFile:
         read = InstructionBytes.read(name)
-        return cls(read.text, FileProvenance(path=str(read.path), sha256=hashlib.sha256(read.raw).hexdigest()))
+        return cls(read.text, FileProvenance(path=str(read.path), sha256=TextDigest.hex_of(read.raw)))
 
     def render(self, values: dict[str, object]) -> str:
         return self.content.format_map(values)
@@ -369,7 +369,7 @@ class SentEntries(SentWhole):
         runs = {name: length for name, length in self.runs.items() if length <= len(entries)}
         for entry in sent.contributors:
             identity = entry.entry_reference.entry_id
-            mark = hashlib.sha256(f"{mark}\n{identity}:{entry.sha256}".encode()).hexdigest()
+            mark = TextDigest.hex_of(f"{mark}\n{identity}:{entry.sha256}")
             entries.append(entry)
             runs[mark] = len(entries)
         return replace(self, entries=tuple(entries), runs=runs)
@@ -732,7 +732,7 @@ class ContextSegment(
     def manifest(self, tokens: int) -> SegmentManifest:
         raw = self.text().encode()
         return SegmentManifest(
-            kind=type(self), provenance=self.provenance, sha256=hashlib.sha256(raw).hexdigest(), utf8_bytes=len(raw), tokens=tokens
+            kind=type(self), provenance=self.provenance, sha256=TextDigest.hex_of(raw), utf8_bytes=len(raw), tokens=tokens
         )
 
     def source_membership(self):
@@ -747,7 +747,7 @@ class ContextSegment(
         raw = text.encode()
         return InputContributionCoordinates(
             kind=type(self), provenance=self.provenance,
-            offset=offset, length=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+            offset=offset, length=len(raw), sha256=TextDigest.hex_of(raw))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -770,14 +770,14 @@ class ContributionCoordinates(ProvenancedSegment, DigestedSpan):
     @classmethod
     def capture(cls, kind, provenance, offset, text):
         raw = text.encode("utf-8")
-        return cls(kind=kind, provenance=provenance, offset=offset, length=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+        return cls(kind=kind, provenance=provenance, offset=offset, length=len(raw), sha256=TextDigest.hex_of(raw))
 
     def public_text(self, original: str) -> str:
         raw = original.encode("utf-8")
         if self.offset + self.length > len(raw):
             raise ValueError("Contribution extends beyond the original public value")
         selected = raw[self.offset:self.offset + self.length]
-        if hashlib.sha256(selected).hexdigest() != self.sha256:
+        if TextDigest.hex_of(selected) != self.sha256:
             raise ValueError("Contribution differs from its original addressed bytes")
         return selected.decode("utf-8")
 

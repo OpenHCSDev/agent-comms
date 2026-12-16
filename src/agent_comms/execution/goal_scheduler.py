@@ -158,21 +158,23 @@ class GoalScheduler:
         await self.schedule_goal(session_id)
         return goal
 
+    async def _checked_goal(
+        self, session_id: AcpSessionId, goal_id: GoalId, expected_revision: int
+    ) -> tuple[str, Goal]:
+        name = self.sessions.require(session_id)
+        thread = await CoordinationWork.run_worker(partial(self.comms.registry.require, name))
+        return name, thread.goal.require_checkpoint(GoalRevision(goal_id, expected_revision))
+
     async def edit_goal(
         self, session_id: AcpSessionId, goal_id: GoalId, expected_revision: int, text: str
     ) -> Goal:
         """Edit the current objective without replacing its identity or execution state."""
-        name = self.sessions.require(session_id)
-        thread = await CoordinationWork.run_worker(partial(self.comms.registry.require, name))
-        goal = thread.goal.require_checkpoint(GoalRevision(goal_id, expected_revision))
+        name, goal = await self._checked_goal(session_id, goal_id, expected_revision)
         # update_goal owns the registry lock and atomically rechecks both this
         # snapshot and the executing owner. Do not acquire its lock twice.
         edited = await CoordinationWork.run_worker(lambda: self.comms.goals.update_goal(
             name,
-            EditGoalAction(
-                text=text,
-                expect=GoalPrecondition.for_current_owner(goal_id, goal),
-            ),
+            EditGoalAction(text=text, expect=GoalPrecondition.for_current_owner(goal_id, goal)),
             actor=OwnerInvocable,
         ))
         await self.sessions.config.apply_stored_settings(session_id)
@@ -183,15 +185,11 @@ class GoalScheduler:
     ) -> GoalDeclaration:
         """Apply an explicit UI pause, resume, or clear through the current owner."""
         action.require_owner_control()
-        name = self.sessions.require(session_id)
-        thread = await CoordinationWork.run_worker(partial(self.comms.registry.require, name))
-        goal = thread.goal.require_checkpoint(GoalRevision(goal_id, expected_revision))
+        name, goal = await self._checked_goal(session_id, goal_id, expected_revision)
         try:
             updated = await CoordinationWork.run_worker(lambda: self.comms.goals.update_goal(
                 name,
-                action(
-                    expect=GoalPrecondition.for_current_owner(goal_id, goal),
-                ),
+                action(expect=GoalPrecondition.for_current_owner(goal_id, goal)),
                 actor=OwnerInvocable,
             ))
         finally:
@@ -203,16 +201,12 @@ class GoalScheduler:
 
     async def retry_goal(self, session_id: AcpSessionId, goal_id: GoalId, expected_revision: int) -> Goal:
         """Record an explicit UI retry in the executing owner's private ledger."""
-        name = self.sessions.require(session_id)
-        thread = await CoordinationWork.run_worker(partial(self.comms.registry.require, name))
-        goal = thread.goal.require_checkpoint(GoalRevision(goal_id, expected_revision))
+        name, goal = await self._checked_goal(session_id, goal_id, expected_revision)
         if self.pending_goal_origins.get(name) == goal_id:
             raise GoalRefused("Wait for the goal origin turn to finish.")
         resumed = await CoordinationWork.run_worker(lambda: self.comms.goals.update_goal(
             name,
-            RetryGoalAction(
-                expect=GoalPrecondition.for_current_owner(goal_id, goal),
-            ),
+            RetryGoalAction(expect=GoalPrecondition.for_current_owner(goal_id, goal)),
             actor=OwnerInvocable,
         ))
         assert resumed is not None

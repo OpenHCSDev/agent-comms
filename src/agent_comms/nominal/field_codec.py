@@ -1601,10 +1601,6 @@ class ValueDecoder[T](DecoderPlan, JsonSchemaOwner):
     def encode_array(self, items: Iterable[object], encoding: ValueEncoding) -> list[object]:
         return [encoding.encode(self, item) for item in items]
 
-    @property
-    def uses_representation(self) -> bool:
-        return False
-
     def decode_selected(self, data, selections):
         return self.decode_bound(data, {})
 
@@ -1652,18 +1648,6 @@ class _TextEditorDecoder[T](ValueDecoder[T]):
         return value
 
 
-class _StructuralComparison:
-    """Delegate comparison to the underlying structural decoder rather than wire text."""
-
-    __slots__ = ()
-
-    def compared(self, value: object) -> object:
-        return self.structural.represented_comparison(self, value)
-
-    def compile_comparison(self, compiled: set[object]) -> None:
-        self.structural.compile_represented_comparison(compiled)
-
-
 @dataclass(frozen=True, slots=True)
 class _BaseRepresentedDecoder[T](ValueDecoder[T]):
     """A declared representation capability; null without one decodes structurally."""
@@ -1703,10 +1687,6 @@ class _BaseRepresentedDecoder[T](ValueDecoder[T]):
     def external_decoders(self, data: object) -> Iterable[ExternalDecoder]:
         return FieldCodec.external_decoders(self.representation)
 
-    @property
-    def uses_representation(self) -> bool:
-        return True
-
     def argument_options(self, argument: Argument) -> dict[str, object]:
         return self.representation.argument_options(argument)
 
@@ -1724,10 +1704,16 @@ class _BaseRepresentedDecoder[T](ValueDecoder[T]):
         return self.representation.decode_field(data, self.structural)
 
 
-class _RepresentedDecoder[T](_StructuralComparison, _BaseRepresentedDecoder[T]):
+class _RepresentedDecoder[T](_BaseRepresentedDecoder[T]):
     """A declared representation whose structure owns comparison semantics."""
 
     __slots__ = ()
+
+    def compared(self, value: T) -> object:
+        return self.structural.represented_comparison(self, value)
+
+    def compile_comparison(self, compiled: set[object]) -> None:
+        self.structural.compile_represented_comparison(compiled)
 
 
 class _TextRepresentedDecoder[T](_RepresentedDecoder[T], _TextEditorDecoder[T]):
@@ -2216,10 +2202,6 @@ class SubclassUnion(UntaggedRecords, DeclaredFamily, AcceptsNull, MemberUnion):
 
 class TaggedUnion(SubclassUnion):
     """A family whose members cross the wire as tagged records, each carrying its kind."""
-
-    @classmethod
-    def decodes_tagged_records(cls) -> bool:
-        return True
 
     @classmethod
     def _from_tagged_wire(cls, data: Mapping[str, object]) -> Self:

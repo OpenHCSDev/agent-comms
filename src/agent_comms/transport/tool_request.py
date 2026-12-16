@@ -400,10 +400,6 @@ class HostReadTool(HostArea, NativeReadTool, declared_name=None):
     """A native read tool in the host area."""
 
 
-class MessagesReadTool(MessagesArea, NativeReadTool, declared_name=None):
-    """A native read tool in the messages area."""
-
-
 class ShortListedReadTool(ShortListed, NativeReadTool, declared_name=None):
     """A short-listed native read tool."""
 
@@ -435,10 +431,6 @@ class WorkAreaThreadReadTool[
     Context: TeamBusContext = BusContext,
 ](WorkArea, ThreadReadTool[Result, Context], declared_name=None):
     """A work-area thread read tool."""
-
-
-class ThreadsReadTool(ThreadsArea, ThreadReadTool, declared_name=None):
-    """A threads-area thread read tool."""
 
 
 class ThreadServedRequest[

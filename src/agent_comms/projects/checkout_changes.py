@@ -170,39 +170,36 @@ def _read_untracked_diff(top: Path, rel_path: str) -> str:
 class _CheckoutDiffReader:
     top: Path
 
+    def _git_diff(self, *args: str, file_path: str = "") -> str:
+        cmd = ["diff", *args]
+        if file_path:
+            cmd.extend(("--", file_path))
+        return Repo.git(self.top, *cmd)
+
     def read_working_tree(
         self, file_path: str
     ) -> tuple[str, tuple[CheckoutFileChange, ...], str]:
         porcelain = Repo.git(self.top, "status", "--porcelain=v1", "-uall")
-        has_head = Repo.answers(self.top, "rev-parse", "--verify", "--quiet", "HEAD")
-        numstat_cmd = ("diff", "--numstat", "HEAD") if has_head else ("diff", "--numstat")
-        stats = _parse_numstat(Repo.git(self.top, *numstat_cmd))
+        head_args = ("HEAD",) if Repo.answers(self.top, "rev-parse", "--verify", "--quiet", "HEAD") else ()
+        stats = _parse_numstat(Repo.git(self.top, "diff", "--numstat", *head_args))
         files: list[CheckoutFileChange] = []
         untracked: set[str] = set()
         for raw_line in porcelain.splitlines():
             if len(raw_line) < 4:
                 continue
-            code = raw_line[:2]
-            rel = raw_line[3:].strip()
+            code, rel = raw_line[:2], raw_line[3:].strip()
             if " -> " in rel:
                 rel = rel.split(" -> ", 1)[1]
             status = "?" if code == "??" else (code[1] if code[1] != " " else code[0])
             if status == "?":
                 untracked.add(rel)
             files.append(CheckoutFileChange.from_numstat(rel, status, stats))
-
         if file_path and file_path in untracked:
             diff_text = _read_untracked_diff(self.top, file_path)
         else:
-            diff_args: list[str] = ["diff"]
-            if has_head:
-                diff_args.append("HEAD")
-            if file_path:
-                diff_args.extend(("--", file_path))
-            diff_text = Repo.git(self.top, *diff_args)
+            diff_text = self._git_diff(*head_args, file_path=file_path)
             if not file_path and untracked:
-                extras = [_read_untracked_diff(self.top, rel) for rel in sorted(untracked)[:10]]
-                diff_text = diff_text + "".join(extras)
+                diff_text += "".join(_read_untracked_diff(self.top, rel) for rel in sorted(untracked)[:10])
         return ("HEAD", tuple(files), _truncate_diff(diff_text))
 
     def read_branch_diff(
@@ -212,24 +209,16 @@ class _CheckoutDiffReader:
         if not base:
             return ("", (), "")
         try:
-            merge_base = Repo.git(self.top, "merge-base", base, "HEAD").strip()
+            spec = f"{Repo.git(self.top, 'merge-base', base, 'HEAD').strip()}...HEAD"
         except GitCommandError:
             return (base, (), "")
-        name_status = Repo.git(self.top, "diff", "--name-status", f"{merge_base}...HEAD")
-        stats = _parse_numstat(Repo.git(self.top, "diff", "--numstat", f"{merge_base}...HEAD"))
-        files: list[CheckoutFileChange] = []
-        for line in name_status.splitlines():
-            parts = line.split("\t")
-            if len(parts) < 2:
-                continue
-            status = parts[0][:1]
-            rel = parts[-1]
-            files.append(CheckoutFileChange.from_numstat(rel, status, stats))
-        diff_args = ["diff", f"{merge_base}...HEAD"]
-        if file_path:
-            diff_args.extend(("--", file_path))
-        diff_text = Repo.git(self.top, *diff_args)
-        return (base, tuple(files), _truncate_diff(diff_text))
+        stats = _parse_numstat(Repo.git(self.top, "diff", "--numstat", spec))
+        files = tuple(
+            CheckoutFileChange.from_numstat(parts[-1], parts[0][:1], stats)
+            for line in Repo.git(self.top, "diff", "--name-status", spec).splitlines()
+            if len(parts := line.split("\t")) >= 2
+        )
+        return (base, files, _truncate_diff(self._git_diff(spec, file_path=file_path)))
 
 
 def _ahead_behind(top: Path, upstream: str) -> tuple[int, int]:

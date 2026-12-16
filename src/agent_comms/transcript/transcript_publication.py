@@ -11,14 +11,14 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import Awaitable, Callable
+from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator, Awaitable, Callable
 from functools import partial
 from typing import ClassVar
 
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, ThreadOutput
 from agent_comms.comms import Comms
 from agent_comms.coordination.errors import CoordinationReadUnavailable
-from agent_comms.execution.agent_runtime import PublishesTranscript
 from agent_comms.execution.host_platform import HostPlatform
 
 
@@ -41,12 +41,16 @@ class WaitsOnBusyStore:
                 await asyncio.sleep(HostPlatform.current().store_lock_interval)
 
 
-class PublishesToBus(WaitsOnBusyStore, PublishesTranscript):
+class PublishesToBus(WaitsOnBusyStore, ABC):
     """A session's turns and items published on its own thread as they arrive."""
 
     output_type: ClassVar[type[ThreadOutput]] = ThreadOutput
     comms: Comms
     transcript_thread: str
+
+    @abstractmethod
+    def transcript(self) -> AsyncIterator[RuntimeUpdate]:
+        """Observe the runtime's output without submitting inputs or executing tools."""
 
     async def confirm_delivery(self, update: RuntimeUpdate) -> RuntimeUpdate:
         """A transcript this route did not deliver into confirms nothing."""

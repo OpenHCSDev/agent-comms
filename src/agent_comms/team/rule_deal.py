@@ -1102,24 +1102,7 @@ class ToolGate(RuleDeal):
         """Deliver this refusal to the model the way the backend refuses a tool call."""
 
 
-class ParsesItsAudit(ToolGate, owes=(UnreadableAudit,)):
-    """An audit that does not parse is said out loud before anything else is asked of it."""
-
-
-class AsksIfMeant(ToolGate, owes=(Unmeant,)):
-    """Each batch answered is followed by Tristan's "did you mean it?"; nothing new opens until
-    the session says yes or no. A mute deal never asks, so it never owes this."""
-
-
-class ReadsDealtSources(ToolGate, owes=(Unread,)):
-    """Every dealt file is read in full before anything else runs."""
-
-
-class AuditsDealtRules(ToolGate, owes=(Unaudited,)):
-    """After reading, the audit answers every prompt and every owed probe."""
-
-
-class DealtRuleGate(ParsesItsAudit, AsksIfMeant, ReadsDealtSources, AuditsDealtRules):
+class DealtRuleGate(ToolGate, owes=(UnreadableAudit, Unmeant, Unread, Unaudited)):
     """Read every batch, answer the owner's words and the probes, say whether you meant it:
     the gate every backend runs."""
 

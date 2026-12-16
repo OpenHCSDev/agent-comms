@@ -21,8 +21,8 @@ from pydantic import (
 )
 
 from agent_comms.cli_bridges.cli_protocol import (
+    BeginsHistory,
     Declared,
-    HistoryBoundaryRecord,
     HistoryRecord,
     OpenWire,
     RequestTextWire,
@@ -226,7 +226,7 @@ class Compaction(WireModel):
     guardian_history: list[JsonValue] = Field(default_factory=list)
 
 
-class CompactedRecord(HistoryBoundaryRecord, RolloutRecord, declared_name='compacted'):
+class CompactedRecord(BeginsHistory, RolloutRecord, declared_name='compacted'):
     """Codex replaced the conversation with a summary and the items it kept."""
     payload: Compaction
 

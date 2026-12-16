@@ -16,7 +16,6 @@ reports authoritative `state.runState` (`RUN_STATE_IDLE` / `RUN_STATE_RUNNING`).
 from __future__ import annotations
 
 import asyncio
-import os
 import re
 import sqlite3
 import time
@@ -166,15 +165,6 @@ class AntigravityConversationApi(RunStateProbe):
 
     REQUEST_TIMEOUT: ClassVar[float] = 3.0
 
-    @classmethod
-    def from_env(cls, conversation_id: str) -> Self | None:
-        env_conv = os.environ.get("ANTIGRAVITY_CONVERSATION_ID", "").strip()
-        address = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
-        csrf_token = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
-        if not (address and csrf_token and conversation_id and env_conv == conversation_id):
-            return None
-        return cls(address=address, csrf_token=csrf_token, conversation_id=conversation_id)
-
     @property
     def endpoint(self) -> str:
         return f"http://{self.address}/product.v1.ConversationService/GetConversation"
@@ -264,15 +254,6 @@ class TmuxPaneWake(PaneWakeTarget):
     pane_id: str
 
     COMMAND_TIMEOUT: ClassVar[float] = 3.0
-
-    @classmethod
-    def from_env(cls, conversation_id: str) -> Self | None:
-        env_conv = os.environ.get("ANTIGRAVITY_CONVERSATION_ID", "").strip()
-        tmux = os.environ.get("TMUX", "").strip()
-        pane_id = os.environ.get("TMUX_PANE", "").strip()
-        if not (tmux and pane_id and conversation_id and env_conv == conversation_id):
-            return None
-        return cls(pane_id=pane_id)
 
     async def capture_tail(self) -> str:
         try:

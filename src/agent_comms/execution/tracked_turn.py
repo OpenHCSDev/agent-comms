@@ -179,20 +179,20 @@ class UnansweredTrackedTerminal:
         return self
 
 
-class NotificationTrackedTerminal(
+class NotifiedTrackedTerminal(
     UnansweredTrackedTerminal,
     NotificationIgnoringTerminal,
-    ToolRoundPreservingTerminal,
+    AnsweredTrackedTerminal,
 ):
-    """Notice handling cannot answer or revise the original requested task."""
-
-
-class NotifiedTrackedTerminal(NotificationTrackedTerminal, AnsweredTrackedTerminal):
     def later_input(self, parts):
         return AnsweredTrackedTerminal(self.text)
 
 
-class UnansweredNotifiedTrackedTerminal(NotificationTrackedTerminal, PendingTrackedTerminal):
+class UnansweredNotifiedTrackedTerminal(
+    UnansweredTrackedTerminal,
+    ToolRoundPreservingTerminal,
+    PendingTrackedTerminal,
+):
     def empty_answer(self) -> TrackedTerminal:
         return EmptyAnswerTrackedTerminal()
 

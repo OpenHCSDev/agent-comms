@@ -36,13 +36,13 @@ from agent_comms.execution.native_input_proof import (
 )
 from agent_comms.execution.native_output import NativeRecordLocation
 from agent_comms.execution.native_record_file import (
-    ReadsNativeInputs,
     record_end,
     reverse_records,
 )
 from agent_comms.execution.session_cut import (
     MissingSessionCut,
     PresentSessionCut,
+    ReadsPublicationRevision,
     SessionCut,
 )
 from agent_comms.execution.native_records import NativeRecord, NoNativeInput
@@ -68,7 +68,7 @@ from agent_comms.storage.typed_table import StoreWriter
 from agent_comms.transcript.transcript_events import AssistantTranscript, TranscriptEvent
 
 
-class NativeTranscript(ReadsNativeInputs, TranscriptSource):
+class NativeTranscript(ReadsPublicationRevision, TranscriptSource):
     def __init__(self, path: Path):
         self.path = path
 
@@ -337,19 +337,13 @@ class NativeTranscript(ReadsNativeInputs, TranscriptSource):
             yield NativeRecord.read(start, end, raw)
 
 
-class NativeTranscriptLocation:
+class NativeTranscriptLocation(ServedRuntimeLocation, declared_name=None):
     """Runtime location backed by a native Pi JSONL transcript file."""
 
     __slots__ = ()
 
     def native_cut(self, key: str) -> SessionCut:
         return NativeTranscript(Path(key)).cut()
-
-
-class ServedNativeTranscriptLocation(
-    NativeTranscriptLocation, ServedRuntimeLocation, declared_name=None
-):
-    """A served runtime location backed by a native Pi transcript store."""
 
 
 class DraftPublication:
@@ -435,7 +429,7 @@ class LiveAssignedTranscriptSource(AssignedTranscriptSource):
         self,
         fragments: Iterator[tuple[NativeRecord, ...]],
         routes: _SessionRoutes,
-        reader: ReadsNativeInputs,
+        reader: NativeTranscript,
     ) -> Iterator[tuple[NativeRecord, tuple[TranscriptEvent, ...]]]:
         """Native ancestry precedes one atomic SQL read per bounded fragment."""
         from agent_comms.transcript.transcripts import TranscriptRead
