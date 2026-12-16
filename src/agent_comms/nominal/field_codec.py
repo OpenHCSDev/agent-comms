@@ -4088,6 +4088,7 @@ def _declared_member[Family: DeclaredFamily](
 
 
 
+@dataclass(frozen=True, slots=True)
 class _FamilyNameDecoder(
     _ChoiceDecoder[type[DeclaredFamily]],
     _ScalarDecoder[type[DeclaredFamily], type],
