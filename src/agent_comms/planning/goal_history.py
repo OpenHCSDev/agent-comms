@@ -20,7 +20,6 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.planning.goal_ledger import FailedTurnEvidence
 from agent_comms.planning.goal_scope import GoalScope
 from agent_comms.planning.goals import GoalDeclaration, NoGoal
-from agent_comms.planning.recorded_goal_revision import RecordedGoalRevision, RevisionKind
 from agent_comms.storage.locked_store import DurableFile
 from agent_comms.storage.store_files import AtomicFile
 from agent_comms.storage.typed_table import (
@@ -30,6 +29,27 @@ from agent_comms.storage.typed_table import (
     RowidSequenced,
 )
 from agent_comms.transport.tool_result import ToolResult
+from agent_comms.nominal.field_codec import WireOmitDefault
+from agent_comms.planning.owner_requests import NoRequestRevision, RequestRevision
+from agent_comms.storage.typed_table import Column, JsonStorage
+
+class RevisionKind(DeclaredFamily, affix="Revision"):
+    """The declared reason a goal revision entered the journal."""
+@dataclass(frozen=True)
+class RecordedGoalRevision:
+    """A history entry's public fields; its owner key and journal state stay in the store."""
+    request_before: Annotated[
+        RequestRevision, Column(storage=JsonStorage, nullable=True), WireOmitDefault(),
+    ] = field(default=NoRequestRevision(), kw_only=True)
+    request_after: Annotated[
+        RequestRevision, Column(storage=JsonStorage, nullable=True), WireOmitDefault(),
+    ] = field(default=NoRequestRevision(), kw_only=True)
+    sequence: Annotated[int, Column(primary_key=True)]
+    kind: type[RevisionKind]
+    observed_at: float
+    before: Annotated[GoalDeclaration, Column(storage=JsonStorage, nullable=True)]
+    after: Annotated[GoalDeclaration, Column(storage=JsonStorage, nullable=True)]
+
 
 
 class GoalHistoryError(RuntimeError):

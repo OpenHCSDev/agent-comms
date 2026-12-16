@@ -50,7 +50,6 @@ from agent_comms.coordination.snapshot import RecoverySnapshot
 from agent_comms.coordination.tables.executions import ReplayAssessments
 from agent_comms.coordination.errors import StaleFence
 from agent_comms.coordination.errors import StaleRevision
-from agent_comms.coordination.attempt_store import StartResult
 from agent_comms.coordination.attempt_states import TerminalAttempt
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.coordination.attempt_states import UnknownOutcomeAttempt
@@ -71,6 +70,13 @@ import sqlite3
 from agent_comms.coordination.tables.publications import PublicationEvidence
 from agent_comms.coordination.tables.publications import PublicationIntents
 from agent_comms.coordination.tables.recovery import RecoveryAudit
+from dataclasses import dataclass
+
+@dataclass(frozen=True, slots=True)
+class StartResult:
+    snapshot: RecoverySnapshot
+    fence: OwnerFence
+
 
 if TYPE_CHECKING:
     from agent_comms.comms import Comms
