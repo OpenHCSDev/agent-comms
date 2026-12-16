@@ -23,13 +23,11 @@ class SourcePage:
         return FieldCodec.decode(cls, values)
 
 
+
+
 @dataclass(frozen=True, kw_only=True)
-class AddressedPage(SourcePage):
+class CoveragePage(SourcePage):
     lookup: ThreadLookup
-
-
-@dataclass(frozen=True, kw_only=True)
-class CoveragePage(AddressedPage):
     partial: bool = False
 
     def __post_init__(self) -> None:

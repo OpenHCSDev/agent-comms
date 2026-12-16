@@ -8,10 +8,6 @@ from typing import Protocol, Self
 
 class RegistrationInheritance[T](ABC):
     @classmethod
-    def choose(cls, incoming: T, previous: T) -> T:
-        return cls.apply(incoming, previous)
-
-    @classmethod
     @abstractmethod
     def apply(cls, incoming: T, previous: T) -> T: ...
 

@@ -29,7 +29,6 @@ from agent_comms.execution.acp_extension import (
     PromptCancelledUpdate,
     TextNoticeUpdate,
 )
-from agent_comms.execution.acp_tool_action import AcpToolAction
 from agent_comms.execution.context_reading import ContextUsage, UnsizedContext
 from agent_comms.execution.controller import SessionUpdateSink
 from agent_comms.execution.native_output import NativeRecordLocation
@@ -120,7 +119,7 @@ class AcpEventConsumer(MroDispatch):
             session_update="tool_call",
             tool_call_id=event.id,
             title=event.title or event.name or "tool",
-            kind=AcpToolAction.kind(event.kind),
+            kind=event.kind.acp_kind,
             status="in_progress",
         )
         event.apply_raw_input(start_update)

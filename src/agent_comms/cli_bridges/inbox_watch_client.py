@@ -63,15 +63,11 @@ from agent_comms.cli_bridges.claude_transcript import (
 from agent_comms.cli_bridges.antigravity_cloud import CloudAntigravityJournal
 from agent_comms.cli_bridges.harness_delivery_states import PrintLedgerId
 from agent_comms.cli_bridges.session_watch import WatchClaim
-from agent_comms.comms import client_wire
 from agent_comms.execution.launch_runtime import RunningSource
-from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.watched import FileSource
 from agent_comms.storage.native_changes import WrittenFilesSource
-from agent_comms.transport.served_tools.watch import CommsWatchTool
-from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.ui_model.observation_wire import (
     WEBSOCKET_CLIENT_TIMEOUT,
     WEBSOCKET_CONNECT_TIMEOUT,
@@ -786,14 +782,6 @@ class InboxSocket:
             await self.filed(WatchedFilePart.model_validate_json(frame))
             return
         await self.deliver(frame, socket)
-
-
-def run_watch_thread(
-    thread: str, root: Path | None = None, transcript: Path | None = None,
-) -> None:
-    with client_wire(root or ActiveRoute.published_launch().path) as comms:
-        url = CommsWatchTool().apply(comms, ThreadCaller(thread)).url
-    run_watch_url(url, transcript)
 
 
 def run_watch_url(url: str, transcript: Path | None = None) -> None:

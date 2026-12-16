@@ -8,7 +8,7 @@ from abc import abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, ClassVar, Self
+from typing import Annotated, ClassVar, Literal, Self
 
 from metaclass_registry.class_fact import ClassFact
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
@@ -58,6 +58,9 @@ class ToolAction:
     """A tool capability, composed beside its declaration family."""
 
     members: ClassVar[set[type[ToolAction]]] = set()
+    acp_kind: ClassVar[Literal[
+        "read", "edit", "delete", "move", "search", "execute", "think", "fetch", "switch_mode", "other"
+    ]] = "other"
 
     def __init_subclass__(cls) -> None:
         super().__init_subclass__()
@@ -68,21 +71,31 @@ class ToolAction:
 class SearchAction(ToolAction):
     """Find matching information."""
 
+    acp_kind = "search"
+
 
 class ReadAction(ToolAction):
     """Read existing content."""
+
+    acp_kind = "read"
 
 
 class ExecuteAction(ToolAction):
     """Execute a command."""
 
+    acp_kind = "execute"
+
 
 class EditAction(ToolAction):
     """Change content."""
 
+    acp_kind = "edit"
+
 
 class OtherAction(ToolAction):
     """A tool with no more specific action."""
+
+    acp_kind = "other"
 
 
 class ContextRows:

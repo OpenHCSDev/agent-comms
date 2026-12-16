@@ -245,17 +245,6 @@ class ContextRequest(ContextStoreRows, RowidSequenced):
         return "thread_birth=?", (owner.require_recorded().created_at,)
 
     @classmethod
-    def newest(cls, db: sqlite3.Connection, owner: ThreadIncarnation) -> list[ContextRequest]:
-        """The thread's newest request, read through the owner index."""
-        return cls.select(
-            db,
-            thread_birth=owner.require_recorded().created_at,
-            order_by=("id",),
-            descending=True,
-            limit=1,
-        )
-
-    @classmethod
     def append(cls, db: sqlite3.Connection, record: RecordedContextManifest) -> int:
         versions = tuple(ContextSegmentVersion.append(db, part) for part in record.segments)
         identity = FieldCodec.decode(
@@ -312,7 +301,7 @@ class AbsentContext(RecordedContextState):
     def require_newest(
         self, db: sqlite3.Connection, source: ContextStoreIdentity, owner: ThreadIncarnation
     ) -> None:
-        if ContextRequest.newest(db, owner):
+        if ContextRequest.select(db, thread_birth=owner.require_recorded().created_at, order_by=('id',), descending=True, limit=1):
             raise RelationViolationError(
                 f"{owner.name} has recorded context this writer never read"
             )
@@ -352,7 +341,7 @@ class CapturedContext(RecordedContextState):
     def require_newest(
         self, db: sqlite3.Connection, source: ContextStoreIdentity, owner: ThreadIncarnation
     ) -> None:
-        newest = ContextRequest.newest(db, owner)
+        newest = ContextRequest.select(db, thread_birth=owner.require_recorded().created_at, order_by=('id',), descending=True, limit=1)
         if source != self.source or not newest or newest[0].id != self.record_id:
             raise RelationViolationError(
                 f"{owner.name} recorded context after request {self.record_id}"
@@ -525,7 +514,7 @@ class ContextStore(ReadsContextPrior, DurableStore, InputCaptureFile):
         source: ContextStoreIdentity,
         owner: ThreadIncarnation,
     ) -> RecordedContextState:
-        rows = ContextRequest.newest(db, owner)
+        rows = ContextRequest.select(db, thread_birth=owner.require_recorded().created_at, order_by=('id',), descending=True, limit=1)
         if not rows:
             return AbsentContext()
         return next(self.resolve(db, source, rows))

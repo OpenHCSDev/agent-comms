@@ -95,23 +95,15 @@ from agent_comms.ui_model.observation import (
     PublishState,
     ReadBusy,
     ReadNotifications,
-    ReadReload,
     ReadRequest,
-    ReadUnreadable,
-    ReadValue,
-    RetryableRead,
     RevisionObserved,
     ServiceResult,
     SidebarResult,
     StopObserving,
     StopSidebar,
     StopTeamHud,
-    TeamHudUnreadable,
-    ThreadBusy,
-    ThreadPresented,
     ThreadReadResult,
     ThreadsObserved,
-    ThreadUnavailable,
     UnreadableHistory,
     ViewerEnd,
     ViewsRetired,
@@ -269,6 +261,9 @@ class ReadingObservation[InterestT: InterestRequest](
     def invalidate(self) -> None:
         """A changed read stage or completed preparation needs a new read, not a new file."""
         self.read_revision = NoRevision()
+
+    def retry_step(self) -> ObservationStep:
+        return RetryObservationStep(self)
 
     def step(self, service: ObservationService, revision: WireRevision) -> None:
         """Advance one yield; a completed current revision has no work to schedule."""
@@ -479,49 +474,6 @@ class NotificationBatch(BatchRead):
         return iter(())
 
 
-class _NotificationReadOutcome(MroDispatch):
-    @handles(ReadValue)
-    def observed(
-        self, outcome: ReadValue[NotificationWindow], request: ReadNotifications,
-        comms: Comms, revision: WireRevision, activity,
-    ) -> BatchRead:
-        return NotificationBatch(
-            request, NotificationsRead.of(revision, comms, activity, outcome.value),
-            NotificationsObserved(revision, request, outcome.value.outcomes),
-        )
-
-    @handles(RetryableRead)
-    def deferred(
-        self, outcome: RetryableRead[NotificationWindow], request: ReadNotifications,
-        comms: Comms, revision: WireRevision, activity,
-    ) -> BatchRead:
-        return PendingBatch()
-
-    @handles(ReadReload)
-    def reload(
-        self, outcome: ReadReload[NotificationWindow], request: ReadNotifications,
-        comms: Comms, revision: WireRevision, activity,
-    ) -> BatchRead:
-        # The request's own display cut is stale: answer it, so the UI asks afresh.
-        return NotificationBatch(
-            request, StaleNotificationsRead(revision),
-            NotificationsReload(revision, request, outcome.error),
-        )
-
-    @handles(ReadUnreadable)
-    def unreadable(
-        self, outcome: ReadUnreadable[NotificationWindow], request: ReadNotifications,
-        comms: Comms, revision: WireRevision, activity,
-    ) -> BatchRead:
-        return NotificationBatch(
-            request, UnreadableNotificationsRead(revision),
-            NotificationsUnreadable(revision, request, outcome.cause),
-        )
-
-
-_NOTIFICATION_READ_OUTCOME = _NotificationReadOutcome()
-
-
 class NotificationReading(ReadingObservation[ObserveNotifications]):
     """Answers each visible-set request from the batches that cover it, and reads only the
     references no current batch covers. Scrolling therefore reads the newly visible rows,
@@ -594,8 +546,39 @@ class NotificationReading(ReadingObservation[ObserveNotifications]):
             return request.read(comms)
 
         outcome = UnreadableHistory.outcome(read)
-        return _NotificationReadOutcome.handler_for(type(outcome))(
-            _NOTIFICATION_READ_OUTCOME, outcome, request, comms, revision, activity,
+        return outcome.notification_batch(self, request, comms, revision, activity)
+
+    @staticmethod
+    def observed_batch(
+        request: ReadNotifications, comms: Comms, revision: WireRevision,
+        activity, window: NotificationWindow,
+    ) -> BatchRead:
+        return NotificationBatch(
+            request, NotificationsRead.of(revision, comms, activity, window),
+            NotificationsObserved(revision, request, window.outcomes),
+        )
+
+    @staticmethod
+    def pending_batch() -> BatchRead:
+        return PendingBatch()
+
+    @staticmethod
+    def reload_batch(
+        request: ReadNotifications, revision: WireRevision, error,
+    ) -> BatchRead:
+        # The request's own display cut is stale: answer it, so the UI asks afresh.
+        return NotificationBatch(
+            request, StaleNotificationsRead(revision),
+            NotificationsReload(revision, request, error),
+        )
+
+    @staticmethod
+    def unreadable_batch(
+        request: ReadNotifications, revision: WireRevision, cause: UnreadableHistory,
+    ) -> BatchRead:
+        return NotificationBatch(
+            request, UnreadableNotificationsRead(revision),
+            NotificationsUnreadable(revision, request, cause),
         )
 
     def answer(self, request: ReadNotifications, revision: WireRevision) -> Iterator[Observed]:
@@ -643,32 +626,6 @@ class SidebarReading(ReadingObservation[ObserveSidebar]):
             yield result
 
 
-class _TeamHudReadOutcome(MroDispatch):
-    @handles(ReadValue)
-    def observed(
-        self, outcome: ReadValue[TeamHudObserved], revision: WireRevision,
-        reading: ReadingObservation,
-    ) -> ObservationStep:
-        return outcome.value
-
-    @handles(RetryableRead)
-    def retrying(
-        self, outcome: RetryableRead[TeamHudObserved], revision: WireRevision,
-        reading: ReadingObservation,
-    ) -> ObservationStep:
-        return RetryObservationStep(reading)
-
-    @handles(ReadUnreadable)
-    def unreadable(
-        self, outcome: ReadUnreadable[TeamHudObserved], revision: WireRevision,
-        reading: ReadingObservation,
-    ) -> ObservationStep:
-        return TeamHudUnreadable(revision, outcome.cause)
-
-
-_TEAM_HUD_READ_OUTCOME = _TeamHudReadOutcome()
-
-
 @dataclass(frozen=True)
 class RetainedTeamFrames:
     """The heartbeat's retained atomic publication for one reader selection."""
@@ -684,9 +641,7 @@ class RetainedTeamFrames:
                 TeamBoardPublicationStore.read_cut(comms.root, self.selection),
             ),
         )
-        yield _TeamHudReadOutcome.handler_for(type(outcome))(
-            _TEAM_HUD_READ_OUTCOME, outcome, revision, reading,
-        )
+        yield outcome.team_hud_step(revision, reading)
 
 
 class TeamHudReading(ReadingObservation[ObserveTeamHud]):
@@ -758,47 +713,6 @@ class RunOutputReading(SourceReading[ObserveRunOutputs]):
                 reading.close()
 
 
-class _LocatedThreadsOutcome(MroDispatch):
-    @handles(ReadValue)
-    def observed(
-        self, outcome: ReadValue[LocatedThreads], reading: ThreadReading,
-        located: LocatedThreads, results: dict[str, ThreadReadResult],
-    ) -> Iterator[ObservationStep]:
-        return reading.presented(outcome.value.reads, results)
-
-    @handles(RetryableRead)
-    def busy(
-        self, outcome: RetryableRead[LocatedThreads], reading: ThreadReading,
-        located: LocatedThreads, results: dict[str, ThreadReadResult],
-    ) -> Iterator[ObservationStep]:
-        return reading.failed(located.names, ThreadBusy(), results)
-
-    @handles(ReadUnreadable)
-    def unreadable(
-        self, outcome: ReadUnreadable[LocatedThreads], reading: ThreadReading,
-        located: LocatedThreads, results: dict[str, ThreadReadResult],
-    ) -> Iterator[ObservationStep]:
-        return reading.failed(located.names, ThreadUnavailable(outcome.cause), results)
-
-
-class _ThreadPresentationOutcome(MroDispatch):
-    @handles(ReadValue)
-    def presented(self, outcome: ReadValue[ThreadPresentation]) -> ThreadReadResult:
-        return ThreadPresented(outcome.value)
-
-    @handles(RetryableRead)
-    def busy(self, outcome: RetryableRead[ThreadPresentation]) -> ThreadReadResult:
-        return ThreadBusy()
-
-    @handles(ReadUnreadable)
-    def unreadable(self, outcome: ReadUnreadable[ThreadPresentation]) -> ThreadReadResult:
-        return ThreadUnavailable(outcome.cause)
-
-
-_LOCATED_THREADS_OUTCOME = _LocatedThreadsOutcome()
-_THREAD_PRESENTATION_OUTCOME = _ThreadPresentationOutcome()
-
-
 @dataclass(frozen=True)
 class LocatedThreads:
     activity: Mapping[str, ObservedActivity | DeletedThread]
@@ -833,9 +747,7 @@ class ThreadReading(ReadingObservation[ObserveThreads]):
         results: dict[str, ThreadReadResult] = {}
         outcome = UnreadableHistory.outcome(partial(self.located, comms, revision, previous))
         located = self.located_threads
-        yield from _LocatedThreadsOutcome.handler_for(type(outcome))(
-            _LOCATED_THREADS_OUTCOME, outcome, self, located, results,
-        )
+        yield from outcome.located_threads_steps(self, located, results)
         retained = {**previous.results, **located.painted}
         results.update(
             (name, value) for name, value in retained.items()
@@ -930,9 +842,7 @@ class ThreadReading(ReadingObservation[ObserveThreads]):
         with reads as captured:
             for name, read in captured.items():
                 outcome = UnreadableHistory.outcome(read)
-                results[name] = _ThreadPresentationOutcome.handler_for(type(outcome))(
-                    _THREAD_PRESENTATION_OUTCOME, outcome,
-                )
+                results[name] = outcome.thread_read_result()
                 yield ObservationStep()
 
 

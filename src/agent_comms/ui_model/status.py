@@ -18,7 +18,6 @@ from agent_comms.registry.thread_presentation import (
     StatusPending,
     ThreadPresentation,
     ThreadPresentationStatus,
-    ThreadRetired,
     ThreadStatusDisplay,
 )
 from agent_comms.ui_model.changes import KeyedModel
@@ -101,10 +100,6 @@ class ThreadStatusModel:
     @classmethod
     def pending(cls, name: str) -> ThreadStatusModel:
         return cls.known(name, StatusPending().presentation(name))
-
-    @classmethod
-    def retired(cls, name: str) -> ThreadStatusModel:
-        return cls.known(name, ThreadRetired().presentation(name))
 
     @classmethod
     def other_route(cls, name: str) -> ThreadStatusModel:
