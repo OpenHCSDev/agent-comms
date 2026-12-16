@@ -7,6 +7,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field, replace
 from functools import cached_property
+from threading import Lock
 
 from agent_comms.cli_bridges.codex_connection import CodexConnection
 from agent_comms.comms import Comms
@@ -421,6 +422,9 @@ class TeamHeartbeat(
 
     def __init__(self, **kwargs: object) -> None:
         super().__init__(**kwargs)
+        self.plans: tuple[PlanReading, ...] = ()
+        self.prepared: tuple[PlanReading, ...] = ()
+        self.lock = Lock()
         self.edit_count_readings = OrderEditCountReadings()
 
     def _progress_read(self) -> ProgressRead:

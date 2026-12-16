@@ -415,12 +415,18 @@ class RestartEnvironment(EnvironmentRecord):
         return replace(self, pythonpath=self.pythonpath.first(root))
 
     def for_interpreter(self, interpreter: Path) -> RestartEnvironment:
-        """Put this process's runtime first, exactly once; preserve other search paths."""
+        """Put this process's runtime first, exactly once; drop stale sibling runtimes."""
         directory = str(interpreter.parent)
+        runtimes = interpreter.parent.parent.parent
+        sibling_runtimes = runtimes if runtimes.name == "runtimes" else None
         inherited = self.path.otherwise(os.defpath)
-        path = os.pathsep.join(
-            (directory, *(entry for entry in inherited.split(os.pathsep) if entry != directory))
-        )
+        kept = [
+            entry for entry in inherited.split(os.pathsep)
+            if entry and entry != directory and (
+                sibling_runtimes is None or not Path(entry).is_relative_to(sibling_runtimes)
+            )
+        ]
+        path = os.pathsep.join((directory, *kept))
         return replace(self, path=SetVariable(path))
 
     def encode_native(self) -> dict[str, str]:

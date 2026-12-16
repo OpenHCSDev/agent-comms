@@ -123,6 +123,7 @@ class RuntimePublication:
         self.retire_undeclared(current)
         replace_link(current, selected)
         self.publish_independent_tools()
+        self.retire_private_commands()
         for harness in Harness.present(Path.home()):
             harness.configure()
         store = ConnectorStore.owned()
