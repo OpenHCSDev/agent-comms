@@ -61,14 +61,20 @@ class FamilyDeletion(OrderDeletion):
                 f"{self.count.command}",)
 
 
-@dataclass(frozen=True)
-class ProblemFinding(DeclaredFamily, affix="ProblemFinding"):
+class SourceReferenced:
+    """Declarations that may point to repository source locations and validate them."""
+
+    __slots__ = ()
+
     def source_locations(self) -> tuple[FileLine, ...]:
         return ()
 
     def require_references(self, roots: SourceRoots, revision: SourceRevision) -> None:
-        """An unlocated finding has no source reference to validate."""
+        """Unlocated declarations have no source reference to validate."""
 
+
+@dataclass(frozen=True)
+class ProblemFinding(SourceReferenced, DeclaredFamily, affix="ProblemFinding"):
     def in_declarations(self, declarations: tuple[Declaration, ...], root: Path) -> bool:
         return False
 
@@ -127,7 +133,7 @@ class NoSuccessor(NullMember, Successor):
 
 
 @dataclass(frozen=True)
-class FixShape:
+class FixShape(SourceReferenced):
     """The parent declarations owning a fix and the related member declarations."""
 
     parents: tuple[FileLine, ...]

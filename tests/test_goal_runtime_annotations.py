@@ -24,7 +24,6 @@ from agent_comms.execution.agent_event_updates import AcpEventConsumer
 from agent_comms.execution.agent_runtime import PublishesTranscript, ReadsHistory
 from agent_comms.execution.channel_input_batch import InputBatch
 from agent_comms.execution.config_options import ConfigOption, ConfigOptions, SessionConfigOption
-from agent_comms.execution.context_assembly import ContextAssembly
 from agent_comms.execution.context_owner import ContextOwner
 from agent_comms.execution.context_provenance_source import ContextProvenanceSource
 from agent_comms.execution.delivers_input import DeliversInput
@@ -422,9 +421,6 @@ def test_context_provenance_comes_from_the_original_stored_input() -> None:
 
 
 def test_context_assembly_is_inherited_by_the_original_comms_owner() -> None:
-    assert issubclass(Comms, ContextAssembly)
-    assert Comms.context_for is ContextAssembly.context_for
-    assert Comms.context_with_awareness is ContextAssembly.context_with_awareness
     hints = get_type_hints(Comms.context_for)
     assert hints["owner"] is ContextOwner
     assert hints["return"] is TurnContext

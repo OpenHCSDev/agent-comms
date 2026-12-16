@@ -24,7 +24,7 @@ from agent_comms.nominal.field_codec import (
     WireRequired,
 )
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
-from agent_comms.registry.thread_owned_state import ThreadOwnedState
+from agent_comms.registry.thread_owned_state import RenamesThreadState
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import (
     DependentCarriedSingleFileStore,
@@ -94,7 +94,7 @@ class RuntimeInfoDocument(SingleFieldValue):
 
 
 @dataclass(frozen=True, slots=True)
-class RuntimeInfoStore(DependentCarriedSingleFileStore[RuntimeInfoDocument], ThreadOwnedState):
+class RuntimeInfoStore(DependentCarriedSingleFileStore[RuntimeInfoDocument], RenamesThreadState):
     """Latest observations, independently committed from the registry/log."""
 
     filename: ClassVar[str] = "runtime_info.json"

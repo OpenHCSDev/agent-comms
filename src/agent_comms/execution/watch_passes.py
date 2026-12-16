@@ -49,7 +49,7 @@ class JoinedWatch(ConnectorWatch, Watch):
     def watch_pass(self, opened_wire: Callable[[], AbstractContextManager[Comms]]) -> None: ...
 
 
-class PreparedWatchPass[Prepared, Observed](Watch):
+class PreparedWatchPass[Prepared, Observed, Result = None](Watch):
     """Joined effects finish; a source-proved safe read can drop observation."""
 
     async def run(self, opened_wire: Callable[[], AbstractContextManager[Comms]]) -> None:
@@ -68,7 +68,7 @@ class PreparedWatchPass[Prepared, Observed](Watch):
     def observe(self, comms: Comms, prepared: Prepared) -> Observed: ...
 
     @abstractmethod
-    def pass_body(self, comms: Comms, observed: Observed) -> None: ...
+    def pass_body(self, comms: Comms, observed: Observed) -> Result: ...
 
 
 class WatchPass[Observed](PreparedWatchPass[None, Observed]):

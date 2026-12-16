@@ -87,11 +87,11 @@ from agent_comms.registry.thread_identity import AgentThreadRole, ThreadRole
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 from agent_comms.storage.typed_table import (
     LOCAL_TABLE_SOURCE,
-    AppendOnlyTables,
     Column,
     DerivedTables,
     DurableTables,
     ForeignKey,
+    ImmutableRows,
     Index,
     ProducedTable,
     RowNotFoundError,
@@ -106,7 +106,7 @@ from agent_comms.ui_model.message_category import InboundCategory, MessageCatego
 from agent_comms.waking.wake_policy import BoundedTriageWake, PassiveWake
 
 
-class BusTables(TypedTable, AppendOnlyTables, SharedFileTables, DurableTables, declared_name=None):
+class BusTables(TypedTable, ImmutableRows, SharedFileTables, DurableTables, declared_name=None):
     """Bus history cannot be rebuilt from another source."""
 
 

@@ -188,8 +188,18 @@ class VerifiedCursorObservation(CursorObservation):
             raise ValueError("Cursor observation does not belong to its scope")
 
 
+class FieldCodecDigested:
+    """Records whose digest is derived directly from their declared FieldCodec encoding."""
+
+    __slots__ = ()
+
+    @property
+    def digest(self) -> str:
+        return FieldCodec.digest(self)
+
+
 @dataclass(frozen=True)
-class CursorEnvelope:
+class CursorEnvelope(FieldCodecDigested):
     scope: CursorScope
     revision: int
     observation: CursorObservation
@@ -206,10 +216,6 @@ class CursorEnvelope:
     def same_observation(self, other: CursorEnvelope) -> bool:
         """Publication equality excludes only the local observation revision."""
         return self.scope == other.scope and self.observation == other.observation
-
-    @property
-    def digest(self) -> str:
-        return FieldCodec.digest(self)
 
 
 @dataclass(frozen=True)
@@ -373,7 +379,7 @@ class SessionScopedUpdate(AgentCommsUpdate, declared_name=None):
 
 
 @dataclass(frozen=True)
-class QueueChangedUpdate(SessionScopedUpdate):
+class QueueChangedUpdate(FieldCodecDigested, SessionScopedUpdate):
     scope: QueueScope
     revision: int
     projection: QueueProjection
@@ -384,10 +390,6 @@ class QueueChangedUpdate(SessionScopedUpdate):
     @property
     def status(self) -> str | None:
         return self.projection.status
-
-    @property
-    def digest(self) -> str:
-        return FieldCodec.digest(self)
 
 
 @dataclass(frozen=True)

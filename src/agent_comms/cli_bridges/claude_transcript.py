@@ -190,28 +190,37 @@ class ReceivesWatchReports(ABC):
         is not visible from the filesystem.  Enter a presentation state that says so."""
 
 
-class ReconnectUrl(WireModel):
+class JsonLineWire(WireModel):
+    """A Pydantic wire frame serialized as one JSON line, with optional protocol prefix."""
+
+    wire_prefix: ClassVar[str] = ""
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        super().__init_subclass__(**kwargs)
+        if "protocol" in cls.__dict__:
+            cls.wire_prefix = '{"protocol":' + json.dumps(cls.__dict__["protocol"]) + ','
+
+    def line(self) -> str:
+        return self.model_dump_json()
+
+
+class ReconnectUrl(JsonLineWire):
     """The connector's one frame that is not a message: where this watch's client reconnects
     after a network reset, without its model. It stands until it is redeemed or a newer watch
     of the thread opens. The client keeps it in memory only; it is a bearer credential, so it
     is never printed, logged or written to the ledger."""
 
     protocol: Literal['agent-comms-watch-reconnect'] = 'agent-comms-watch-reconnect'
-    wire_prefix: ClassVar[str] = '{"protocol":' + json.dumps(protocol) + ','
     url: str
 
-    def line(self) -> str:
-        return self.model_dump_json()
 
-
-class WatchedFilePart(WireModel):
+class WatchedFilePart(JsonLineWire):
     """One piece of one file a pushed message carries, sent to a client that asked for that
     message's files. The session reads a picture from its own disk; the only other read hands
     the bytes back as text inside the conversation, where a phone photo is several million
     characters. The pieces of a file arrive in order and joined they are its base64 text."""
 
     protocol: Literal['agent-comms-watch-file'] = 'agent-comms-watch-file'
-    wire_prefix: ClassVar[str] = '{"protocol":' + json.dumps(protocol) + ','
     message: WireReference
     position: int
     name: str
@@ -234,9 +243,6 @@ class WatchedFilePart(WireModel):
                          mime_type=file.mime_type, size=file.size, sha256=file.sha256,
                          part=number, parts=len(pieces), data=piece)
                      for number, piece in enumerate(pieces, start=1))
-
-    def line(self) -> str:
-        return self.model_dump_json()
 
 
 @dataclass(frozen=True)
@@ -280,13 +286,10 @@ class WatchReportFields(WireModel):
 
 
 
-class WatchReport(WatchReportFields, TaggedWire, affix="", declared_name=None):
+class WatchReport(WatchReportFields, TaggedWire, JsonLineWire, affix="", declared_name=None):
     """What a watch client says up its socket besides its transcript: the messages it may have
     shown. A reference is written to the client's ledger before its event is printed, so the
     ledger can only overstate what was shown; a message missing from it was never printed."""
-
-    def line(self) -> str:
-        return self.model_dump_json()
 
     async def received(self, pushed: ReceivesWatchReports) -> tuple[RuntimeUpdate, ...]:
         """Each printed message's attempt is emitted: shown or about to be, never sent again."""

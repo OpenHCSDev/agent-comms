@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import Annotated, ClassVar
 
+from agent_comms.execution.image_input import Base64Sized
 from agent_comms.messaging.carried import Carried
 from agent_comms.messaging.message_reference import MessageReference, MessageReferenceName
 from agent_comms.nominal.field_codec import FieldCodec, MessageId, WireName, WireOmitDefault
@@ -68,7 +69,7 @@ def require_file_name(name: str) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class FileUpload:
+class FileUpload(Base64Sized):
     """One file a sender attaches: its name, its MIME type and its bytes as base64."""
 
     name: str
@@ -97,10 +98,6 @@ class FileUpload:
             return base64.b64decode(self.data, validate=True)
         except (ValueError, binascii.Error) as error:
             raise ValueError("File data must be valid base64.") from error
-
-    @property
-    def size(self) -> int:
-        return len(self.data) * 3 // 4 - (len(self.data) - len(self.data.rstrip("=")))
 
     @property
     def sha256(self) -> str:

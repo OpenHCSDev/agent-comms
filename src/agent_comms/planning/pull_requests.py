@@ -253,15 +253,22 @@ class PullRequestUpdatePage:
     page_info: PageInfo
 
 
-@dataclass(frozen=True)
-class PullRequestClosureRow(DeclaredFamily, affix="ClosureRow"):
-    """Scalar PR update for ClosedPullRequestWatch, without check-rollup queries."""
-    number: int
+class PullRequestUpdated:
+    """Pull-request rows parsing their GitHub ``updated`` timestamp once."""
+
+    __slots__ = ()
     updated: str
 
     @cached_property
     def updated_at(self) -> float:
         return _github_time(self.updated)
+
+
+@dataclass(frozen=True)
+class PullRequestClosureRow(PullRequestUpdated, DeclaredFamily, affix="ClosureRow"):
+    """Scalar PR update for ClosedPullRequestWatch, without check-rollup queries."""
+    number: int
+    updated: str
 
     def as_closed(self) -> tuple[ClosedUnmergedClosureRow, ...]:
         return ()

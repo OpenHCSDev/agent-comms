@@ -15,8 +15,19 @@ IMAGE_MIME_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/web
 MAX_IMAGE_BYTES = 4 * 1024 * 1024
 
 
+class Base64Sized:
+    """Base64-encoded binary payload deriving its decoded byte length from ``data``."""
+
+    __slots__ = ()
+    data: str
+
+    @property
+    def size(self) -> int:
+        return len(self.data) * 3 // 4 - (len(self.data) - len(self.data.rstrip("=")))
+
+
 @dataclass(frozen=True, slots=True)
-class ImageInput:
+class ImageInput(Base64Sized):
     data: str
     mime_type: Annotated[str, field_codec.WireName("mimeType")]
     type: Annotated[Literal["image"], field_codec.WireRequired()] = field(
@@ -36,7 +47,3 @@ class ImageInput:
             raise ValueError("Image data is empty.")
         if len(decoded) > MAX_IMAGE_BYTES:
             raise ValueError("Image attachments exceed the 4 MiB prompt limit.")
-
-    @property
-    def size(self) -> int:
-        return len(self.data) * 3 // 4 - (len(self.data) - len(self.data.rstrip("=")))

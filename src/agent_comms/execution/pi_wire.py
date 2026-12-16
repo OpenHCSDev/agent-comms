@@ -53,12 +53,23 @@ if TYPE_CHECKING:
 class EvidenceBearingPiPayload:
     """Pi payloads that may preserve tracked evidence and unread-reply state; defaults are inert."""
 
+    __slots__ = ()
+
     def preserve_evidence(self, raw: Mapping[str, object]) -> Self:
         return self
 
     @property
     def unread_reply(self) -> bool:
         return False
+
+
+class RenderedPiValue:
+    """Optional or reported Pi values that render to display text; omitted values render empty."""
+
+    __slots__ = ()
+
+    def rendered_text(self, separator: str) -> str:
+        return ""
 
 
 class FinalReplyPiPayload:
@@ -199,7 +210,7 @@ class PiReported[T](SingleFieldValue):
 
 
 @dataclass(frozen=True, slots=True)
-class PiOmitted(UnsuppliedArgument, NativeResponseErrorRead):
+class PiOmitted(RenderedPiValue, UnsuppliedArgument, NativeResponseErrorRead):
     """Pi left an optional field out or sent null; it goes back out the same way."""
 
     def is_reported(self) -> bool:
@@ -208,9 +219,6 @@ class PiOmitted(UnsuppliedArgument, NativeResponseErrorRead):
     @property
     def message_parts(self) -> tuple[PiContent, ...]:
         return ()
-
-    def rendered_text(self, separator: str) -> str:
-        return ""
 
     def preserve_evidence(self, raw: object) -> Self:
         return self

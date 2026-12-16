@@ -60,15 +60,22 @@ class AssignedSourceIdentity(PublicationSource):
         return self.root == assigned.root and self.recipient == assigned.recipient
 
 
+class RecordedScopeMessage:
+    """A sent-message record whose source scope requires a recorded recipient incarnation."""
+
+    __slots__ = ()
+    scope: AssignedSourceIdentity
+
+    def __post_init__(self):
+        self.scope.recipient.require_recorded()
+
+
 @dataclass(frozen=True, eq=False)
-class OutgoingMessageReference:
+class OutgoingMessageReference(RecordedScopeMessage):
     """The original wire, sender birth and exact message; rename is not reuse."""
 
     scope: AssignedSourceIdentity
     message: MessageReference
-
-    def __post_init__(self):
-        self.scope.recipient.require_recorded()
 
     def __hash__(self):
         return hash((self.scope.publication_key, self.message))
@@ -81,14 +88,11 @@ class OutgoingMessageReference:
 
 
 @dataclass(frozen=True)
-class PublishedSentMessage:
+class PublishedSentMessage(RecordedScopeMessage):
     """A full reported message proved by its original sender's wire assignment."""
 
     original: Message
     scope: AssignedSourceIdentity
-
-    def __post_init__(self):
-        self.scope.recipient.require_recorded()
 
     @classmethod
     def from_originals(

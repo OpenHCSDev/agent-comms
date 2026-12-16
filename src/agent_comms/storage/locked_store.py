@@ -273,6 +273,10 @@ class RootFile:
     filename: ClassVar[str | None] = None
     root_directory: ClassVar[str] = "."
 
+    @classmethod
+    def source_paths(cls, root: Path) -> tuple[Path, ...]:
+        return (cls.path_in(root),)
+
     def __init_subclass__(cls, **kwargs: object) -> None:
         """A declared file is either retained across installations or rewritten by its
         running owner; a declaration that is neither has no install behaviour at all."""
@@ -934,6 +938,16 @@ class RuntimePatternFile(PatternFile, RuntimeFile):
     __slots__ = ()
 
 
+class WatchedDirectoryFile(RuntimePatternFile):
+    """A runtime pattern file whose watch source is its owning directory."""
+
+    __slots__ = ()
+
+    @classmethod
+    def source_paths(cls, root: Path) -> tuple[Path, ...]:
+        return (cls.watch_directory(root),)
+
+
 class BusFile(DurableFile):
     """Declared data and lifecycle files that rule out a fresh bus installation."""
 
@@ -962,10 +976,6 @@ class WireWakeFile(RootFile):
     """Declared commit signals wake idle readers, unlike lock-file churn."""
 
     __slots__ = ()
-
-    @classmethod
-    def source_paths(cls, root: Path) -> tuple[Path, ...]:
-        return (cls.path_in(root),)
 
     @classmethod
     def watched_paths_in(cls, root: Path) -> frozenset[Path]:

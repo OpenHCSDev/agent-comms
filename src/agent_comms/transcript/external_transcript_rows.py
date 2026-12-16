@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Generator, Iterable, Iterator
 from contextlib import closing
 from dataclasses import dataclass, field
@@ -149,14 +150,34 @@ class RequestedEarlierPage(EarlierPage):
         return (row,)
 
 
-class NoItems:
-    start = 0
+class TranscriptPageBounds:
+    """Bounds, frame projection and pending checks shared by external page cursors and store reads."""
 
-    def has_records(self, through: int) -> bool:
-        return False
+    __slots__ = ()
+
+    @property
+    def start(self) -> int:
+        return 0
 
     def valid_offset(self, offset: int, through: int) -> bool:
         return 0 <= offset <= through
+
+    def pending(self, request) -> bool:
+        return False
+
+    @abstractmethod
+    def has_records(self, through: int) -> bool: ...
+
+    @abstractmethod
+    def has_older(self, offset: int) -> bool: ...
+
+    @abstractmethod
+    def frames(self) -> tuple: ...
+
+
+class NoItems(TranscriptPageBounds):
+    def has_records(self, through: int) -> bool:
+        return False
 
     def has_older(self, offset: int) -> bool:
         return False
@@ -171,9 +192,6 @@ class NoItems:
         pass
 
     def matches(self, item) -> bool:
-        return False
-
-    def pending(self, request) -> bool:
         return False
 
 
@@ -198,7 +216,7 @@ class SequencedExternalRow:
 
 
 @dataclass(frozen=True)
-class ExternalPageRow(SequencedExternalRow, TranscriptItemRow, TypedRow):
+class ExternalPageRow(SequencedExternalRow, TranscriptItemRow, TypedRow, TranscriptPageBounds):
     earlier: ExternalPage = field(default_factory=NoEarlierPage, kw_only=True)
 
     def has_records(self, through: int) -> bool:

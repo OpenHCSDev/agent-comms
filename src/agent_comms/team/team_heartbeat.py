@@ -153,10 +153,28 @@ class TeamObservation:
 
 
 
-class TeamHeartbeatEffects(TeamService):
-    """Apply one acquired board as the heartbeat's retained/public effects."""
+class TeamHeartbeat(
+    TeamPass,
+    PreparedWatchPass[
+        tuple[TeamInputs, ...],
+        tuple[TeamObservation, ...],
+        tuple[TeamPlan, tuple[TeamHud, ...]],
+    ],
+    ReadWork,
+    RetainedPlanReadings,
+    NominalPlanReadings,
+    TeamService,
+    WatchPhase,
+    declared_name="team_heartbeat",
+):
+    """The scheduled owner of board acquisition, effects and publication."""
 
     _retained_board: RetainedTeamBoard | None = None
+
+    def prepare(self, comms: Comms) -> tuple[TeamInputs, ...]:
+        inputs = self.acquire_board(comms)
+        self.prepare_effects(comms, inputs)
+        return inputs
 
     def prepare_effects(self, comms: Comms, inputs: tuple[TeamInputs, ...]) -> None:
         if not inputs:
@@ -313,25 +331,6 @@ class TeamHeartbeatEffects(TeamService):
                 ),
             )
         return plan, tuple(huds.values())
-
-
-class TeamHeartbeat(
-    TeamHeartbeatEffects,
-    TeamPass,
-    PreparedWatchPass[tuple[TeamInputs, ...], tuple[TeamObservation, ...]],
-    ReadWork,
-    RetainedPlanReadings,
-    NominalPlanReadings,
-    TeamService,
-    WatchPhase,
-    declared_name="team_heartbeat",
-):
-    """The scheduled owner of board acquisition, effects and publication."""
-
-    def prepare(self, comms: Comms) -> tuple[TeamInputs, ...]:
-        inputs = self.acquire_board(comms)
-        self.prepare_effects(comms, inputs)
-        return inputs
 
     def failed(
         self,

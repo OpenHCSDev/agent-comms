@@ -166,51 +166,6 @@ class GoalWaitReview(OwnerWaitRead):
         return self.snapshot.names_for(self.owner.name)
 
 
-@dataclass(frozen=True, slots=True)
-class GoalInputReview(GoalWaitReview):
-    """Reply eligibility and the exact bus cut inspected before publication."""
-
-    through_seq: int
-    targets: tuple[GoalWaitTarget, ...]
-    unknown: tuple[StoredInput, ...]
-    eligible_keys: frozenset[InputKey]
-
-    def _current_goal(self, owner: Thread) -> bool:
-        """Publishing an input review still requires the exact prepared goal."""
-        return owner.goal == self.owner.goal
-
-    def current_for(self, goals: GoalWaitRecovery) -> bool:
-        if not super(GoalInputReview, self).current_for(goals):
-            return False
-        snapshot = goals.registry.snapshot()
-        before = self.snapshot
-        return all(any(
-            snapshot.same_thread(actual, before, before.require(target.incarnation.name))
-            for actual in snapshot.threads_for(target.incarnation)
-        ) for target in self.targets)
-
-    def standby_review(self) -> StandbyReview:
-        eligible: list[UnresolvedInput] = []
-        reviewed: list[UnresolvedInput] = []
-        excluded: list[ExcludedInput] = []
-        for row in self.unknown:
-            if row.key not in self.eligible_keys:
-                excluded.append(ExcludedInput.excluded(
-                    row, reason=_INELIGIBLE_EXCLUSION_REASON.for_key(row.key)))
-            elif row.reviewed_for_goal(self.goal_id):
-                reviewed.append(UnresolvedInput.of(row))
-            else:
-                eligible.append(UnresolvedInput.of(row))
-        return StandbyReview(
-            self.goal_id,
-            tuple(target.incarnation.name for target in self.targets),
-            tuple(item.input_id for item in eligible),
-            tuple(eligible),
-            tuple(reviewed),
-            tuple(excluded),
-        )
-
-
 class GoalWaitRecovery(GoalStoreAccess):
     """Release and consume dependency waits against their original goal and input state."""
 

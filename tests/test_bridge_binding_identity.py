@@ -4,16 +4,17 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.cli_bridges.claude import ClaudeBridge
-from agent_comms.cli_bridges.session_watch import LiveWatch, WatchClaim
-from agent_comms.cli_bridges.shared import (
+from agent_comms.cli_bridges.bridge_binding import (
     Binding,
     BindingAddress,
-    ChannelsFrom,
-    Enrol,
     Options,
-    StoredBinding,
     Watch,
+)
+from agent_comms.cli_bridges.claude import ClaudeBridge, Connect
+from agent_comms.cli_bridges.session_watch import LiveWatch, WatchClaim
+from agent_comms.cli_bridges.shared import (
+    ChannelsFrom,
+    StoredBinding,
 )
 from agent_comms.errors import UnregisteredThreadError
 from agent_comms.projects.checkouts import Checkout
@@ -32,7 +33,7 @@ async def test_enrol_register_rename_and_rebind_preserve_reader(comms, tmp_path,
     address = BindingAddress(root=str(comms.root), bus='new-reader', thread='session',
                              start=Binding.bus_head(str(comms.root)))
     with Binding.open(state) as db:
-        bridge = ClaudeBridge(Options(Enrol(), StoredBinding(), state, state.parent), address, db)
+        bridge = ClaudeBridge(Options(Connect(), StoredBinding(), state, state.parent), address, db)
         await bridge.options.operation.prepare(bridge)
         await bridge.options.operation.execute(bridge)
         assert WatchClaim('session').bindings()[0].bus == 'new-reader'

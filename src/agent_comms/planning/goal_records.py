@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from agent_comms.execution.input_attempt import ReservedInput
+from agent_comms.execution.input_attempt import ReservedInput, StoredInput, UnresolvedInput
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.reported_turn import ReportedTurnState
@@ -15,9 +15,11 @@ from agent_comms.nominal.lifecycle_capability import Settled
 from agent_comms.planning.attempt_resolution import ComplianceDecision, RetryDecision
 from agent_comms.planning.goal_action_store import GoalActionStore, PreparedStandbyReview
 from agent_comms.planning.goal_wait_recovery import (
-    GoalInputReview,
+    _INELIGIBLE_EXCLUSION_REASON,
+    ExcludedInput,
     GoalWaitRecovery,
     GoalWaitReview,
+    StandbyReview,
 )
 from agent_comms.planning.goal_wait_target import GoalWaitTarget
 from agent_comms.planning.goal_waits import GoalWaits, RecordedGoalWait
@@ -31,10 +33,49 @@ from agent_comms.registry.threads import Thread
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class RecordedGoalInputReview(GoalInputReview, PreparedStandbyReview):
+class RecordedGoalInputReview(GoalWaitReview, PreparedStandbyReview):
     """A prepared dependency-reply review bound to the store that will publish its wait."""
 
+    through_seq: int
+    targets: tuple[GoalWaitTarget, ...]
+    unknown: tuple[StoredInput, ...]
+    eligible_keys: frozenset[InputKey]
     goals: GoalRecords = field(repr=False, compare=False)
+
+    def _current_goal(self, owner: Thread) -> bool:
+        """Publishing an input review still requires the exact prepared goal."""
+        return owner.goal == self.owner.goal
+
+    def current_for(self, goals: GoalWaitRecovery) -> bool:
+        if not super(RecordedGoalInputReview, self).current_for(goals):
+            return False
+        snapshot = goals.registry.snapshot()
+        before = self.snapshot
+        return all(any(
+            snapshot.same_thread(actual, before, before.require(target.incarnation.name))
+            for actual in snapshot.threads_for(target.incarnation)
+        ) for target in self.targets)
+
+    def standby_review(self) -> StandbyReview:
+        eligible: list[UnresolvedInput] = []
+        reviewed: list[UnresolvedInput] = []
+        excluded: list[ExcludedInput] = []
+        for row in self.unknown:
+            if row.key not in self.eligible_keys:
+                excluded.append(ExcludedInput.excluded(
+                    row, reason=_INELIGIBLE_EXCLUSION_REASON.for_key(row.key)))
+            elif row.reviewed_for_goal(self.goal_id):
+                reviewed.append(UnresolvedInput.of(row))
+            else:
+                eligible.append(UnresolvedInput.of(row))
+        return StandbyReview(
+            self.goal_id,
+            tuple(target.incarnation.name for target in self.targets),
+            tuple(item.input_id for item in eligible),
+            tuple(eligible),
+            tuple(reviewed),
+            tuple(excluded),
+        )
 
     def commit_standby(
         self,

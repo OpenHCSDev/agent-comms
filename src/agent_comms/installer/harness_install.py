@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import cast, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
+from pydantic import JsonValue
 
 import agent_comms.cli_bridges
 import agent_comms_hooks
@@ -60,10 +61,14 @@ from agent_comms.installer.cli_model_settings import (
 from agent_comms.installer.model_listing import (
     AcpModelListing,
     CatalogModel,
-    ClaudeCodeModelListing,
+    ChildLines,
+    ClaudeControlRequestWire,
+    ClaudeControlResponseWire,
     CliModelId,
     CliModels,
-    CodexModelListing,
+    CodexModelPageWire,
+    CodexModelWire,
+    JsonRpcChild,
     ListedModels,
     ModelListing,
     ModelListingFailed,
@@ -552,12 +557,41 @@ _AUTH_LOGIN_ARGUMENTS: tuple[str, ...] = ("auth", "login")
 
 
 @dataclass(frozen=True)
-class ClaudeCodeHarness(ClaudeCodeModelListing, TmuxStartedHarness, ConnectorClientHarness):
+class ClaudeCodeHarness(TmuxStartedHarness, ConnectorClientHarness):
     """Claude Code reads the bus through a Monitor on `agent-comms-claude-bridge watch`;
     no config holds it."""
 
     executable: ClassVar[str] = "claude"
     skills_dir: ClassVar[str] = ".claude/skills"
+    listing_arguments: ClassVar[tuple[str, ...]] = (
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--setting-sources",
+        "",
+        "--strict-mcp-config",
+        "--no-session-persistence",
+    )
+
+    @classmethod
+    async def reported_models(
+        cls, models: NativeModels, worktree: Path
+    ) -> tuple[CatalogModel, ...]:
+        request = ClaudeControlRequestWire()
+        async with ChildLines.started(
+            (cls.executable, *cls.listing_arguments), worktree, cls.listing_timeout
+        ) as claude:
+            await claude.send(request.model_dump(mode="json", by_alias=True))
+            # The only control request in flight is this one, so the first answer is its.
+            frame = await claude.answer("type", "control_response")
+        initialized = cls.decoded(ClaudeControlResponseWire, frame).response.response
+        return tuple(
+            cls.catalog_model(model.value, model.display_name or model.value, model.description, ())
+            for model in initialized.models
+        )
     bus_threads: ClassVar[tuple[str, ...]] = ("claude-code",)
     title: ClassVar[str] = "Claude Code"
     account_storage: ClassVar[type[ProviderAccountStorage]] = ClaudeCodeAccountStorage
@@ -692,12 +726,38 @@ class AntigravityHarness(AcpModelListing, NativeProviderHarness, ConnectorClient
 
 
 @dataclass(frozen=True)
-class CodexHarness(CodexModelListing, NativeProviderHarness):
+class CodexHarness(NativeProviderHarness):
     """Codex is pushed to by a user service; the user starts it after binding a conversation.
     Core starts no Codex session, so a pick on a model Codex lists runs on native Pi's
     `openai-codex` provider, the same models over the same backend."""
 
     executable: ClassVar[str] = "codex"
+
+    @classmethod
+    async def _app_server_models(cls, worktree: Path) -> tuple[CatalogModel, ...]:
+        listed: list[CodexModelWire] = []
+        async with JsonRpcChild.started(
+            (cls.executable, "app-server"), worktree, cls.listing_timeout
+        ) as server:
+            await server.call(
+                "initialize",
+                {"clientInfo": {"name": "agent-comms", "version": "0"}, "capabilities": {}},
+            )
+            await server.notify("initialized", {})
+            cursor: dict[str, JsonValue] = {}
+            while True:
+                page = cls.decoded(CodexModelPageWire, await server.call("model/list", cursor))
+                listed.extend(page.data)
+                if not page.next_cursor:
+                    break
+                cursor = {"cursor": page.next_cursor}
+        return tuple(
+            cls.catalog_model(
+                model.id, model.display_name or model.id, model.description, model.options()
+            )
+            for model in listed
+            if not model.hidden
+        )
     skills_dir: ClassVar[str] = ".codex/skills"
     title: ClassVar[str] = "Codex"
     account_storage: ClassVar[type[ProviderAccountStorage]] = CodexAccountStorage
@@ -717,7 +777,7 @@ class CodexHarness(CodexModelListing, NativeProviderHarness):
             model for model in await models.native_choices(worktree)
             if SelectedModel.decode(model.value).provider_type is cls.native_provider)
         try:
-            reported = {model.value: model for model in await super().reported_models(models, worktree)}
+            reported = {model.value: model for model in await cls._app_server_models(worktree)}
         except ModelListingFailed as failure:
             return tuple(replace(model, description=(
                 f"{model.description}; service-tier listing unavailable: {failure}")) for model in native)

@@ -33,8 +33,3 @@ class WakeWorkContext(RecordMember):
     tags: tuple[str, ...]
     original_assignment: ThreadText
     current_goal: WakeGoalValue
-
-
-class WakeWorkSource[Owner](ABC):
-    @abstractmethod
-    def wake_context(self, owner: Owner) -> WakeWorkContext: ...

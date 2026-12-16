@@ -13,7 +13,6 @@ from agent_comms.context_segments.wake_values import (
     NoWakeGoalContext,
     WakeGoalContext,
     WakeWorkContext,
-    WakeWorkSource,
 )
 from agent_comms.coordination.errors import DeferredRead, StaleFence
 from agent_comms.errors import (
@@ -192,7 +191,6 @@ class Goals(
     GoalRecords,
     GoalSnapshotReader,
     ProblemGoals,
-    WakeWorkSource[Thread],
     GoalFork[Thread, GoalDeclaration],
     MessageDirections[Message],
     GoalStoreSource[GoalAttemptStore],

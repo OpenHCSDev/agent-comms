@@ -67,7 +67,7 @@ from agent_comms.messaging.messages import (
     MessageKind,
     MessageRole,
 )
-from agent_comms.messaging.publisher import InitialWrites, ParticipantPublisher
+from agent_comms.messaging.publisher import OwnerPublisher, ParticipantPublisher
 from agent_comms.nominal.field_codec import FieldCodec, RecordedTimestamp
 from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_ledger import FailedTurnEvidence
@@ -198,7 +198,7 @@ def publish_initial(
     """Publish through the ordinary owner without submitting to a native agent."""
     type.require_sendable()
     publisher = comms.bus.publisher
-    assert isinstance(publisher, InitialWrites)
+    assert isinstance(publisher, OwnerPublisher)
     return publisher.publish_ordinary(
         Message(sender=sender, target=target, body=body, type=type, role=role),
         destination=CommandTarget.named(target), origin=AgentOrigin(),

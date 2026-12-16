@@ -55,6 +55,7 @@ from agent_comms.execution.pi_wire import (
     PiPayload,
     PiReported,
     PiUsage,
+    RenderedPiValue,
     ReportedInputId,
     StorageRefusalPiPayload,
     TaggedPayload,
@@ -343,7 +344,7 @@ class UnreportedUsage(PiUsage):
 
 
 @dataclass(frozen=True)
-class ReportedParts(PiReported[tuple[PiContent, ...]]):
+class ReportedParts(PiReported[tuple[PiContent, ...]], RenderedPiValue):
     """Pi supplied an array; an empty array remains reported, not omitted."""
 
     value: tuple[PiContent, ...]

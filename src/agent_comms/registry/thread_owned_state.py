@@ -44,6 +44,15 @@ class ThreadOwnedState(StoreOwner):
             )
 
 
+class RenamesThreadState(ThreadOwnedState):
+    """Thread-owned stores that rewrite persisted thread-name keys when a thread is renamed."""
+
+    __slots__ = ()
+
+    @abstractmethod
+    def rename_thread(self, old_name: str, new_name: str) -> object: ...
+
+
 class DocumentThreadOwnedState(ThreadOwnedState):
     """A document-backed thread-owned store whose document owns ``without_threads``."""
 
