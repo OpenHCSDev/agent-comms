@@ -66,10 +66,6 @@ class ExternalGoalHarness(DeclaredFamily, affix='GoalHarness'):
     def supports_context_injection(cls) -> bool:
         return False
 
-    @classmethod
-    def wake_goal(cls, messaging: Messaging, thread: Thread) -> None:
-        GoalWakeNotice.wake(messaging, thread)
-
 
 class ContinuesActiveGoalOnStop(ExternalGoalHarness, declared_name=None):
     """An external CLI whose turn-end hook keeps an active bus goal moving."""

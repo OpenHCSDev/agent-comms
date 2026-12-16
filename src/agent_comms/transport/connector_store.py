@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import ipaddress
 import re
 import secrets
@@ -61,6 +60,7 @@ from agent_comms.transport.connector_profile import (
 )
 from agent_comms.transport.held_ui_profiles import connector_state_directory
 from agent_comms.transport.served_endpoints import HttpScheme, HttpsScheme, HttpUrlScheme
+from agent_comms.nominal.text_digest import TextDigest
 
 ACCESS_SECONDS = 3600
 
@@ -155,7 +155,7 @@ class OAuthRedirectUri(SingleFieldValue):
 
 
 def digest(secret: str) -> str:
-    return hashlib.sha256(secret.encode()).hexdigest()
+    return TextDigest.hex_of(secret)
 
 
 class OAuthClientId(NominalText):

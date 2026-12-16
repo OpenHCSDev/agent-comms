@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import secrets
 from dataclasses import dataclass
 
@@ -13,6 +12,7 @@ from agent_comms.coordination.contracts import (
     validate_execution_id,
 )
 from agent_comms.nominal.field_codec import ThreadLookup
+from agent_comms.nominal.text_digest import TextDigest
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,4 +64,4 @@ def prepare_fence_token() -> str:
 def _digest(token: str) -> str:
     if not isinstance(token, str) or not 1 <= len(token) <= MAX_IDENTIFIER_CHARS:
         raise ValueError("invalid retained fence token")
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+    return TextDigest.hex_of(token)

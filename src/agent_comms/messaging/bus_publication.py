@@ -22,13 +22,7 @@ from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.delivery_recipients import DeliveryRecipients
 from agent_comms.messaging.initial_origin import InitialOrigin, OwnerVoiceOrigin
 from agent_comms.messaging.message_directions import MessageDirections
-from agent_comms.messaging.message_reads import (
-    DirectableMessage,
-    MessageDeliveryRead,
-    MessageIdentityRead,
-    MessageWriter,
-    RecordBuilder,
-)
+from agent_comms.messaging.message_reads import MessageDeliveryRead, MessageIdentityRead, MessageWriter, RecordBuilder
 from agent_comms.messaging.message_send_reads import PublishedMessageRead
 from agent_comms.messaging.messages import BusRecord, BusRow, Message
 from agent_comms.messaging.projection_source import ProducedRow
@@ -37,6 +31,7 @@ from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.thread_role_source import ThreadRoleSource
 from agent_comms.storage.typed_table import Column, Generated, sql_literal
 from agent_comms.waking.wake_policy import RecipientDecision
+from agent_comms.messaging.message_reads import PublishedRecord
 
 
 class Delivered(
@@ -136,11 +131,11 @@ class KeyedPublication(BusRecord, declared_name=None):
 class AutomatedOrigin(InitialOrigin):
     """Shared non-human publication, without an implied owner turn or directive."""
 
-    def published[M](self, goals: MessageDirections[M], message: DirectableMessage[M]) -> None:
+    def published[M](self, goals: MessageDirections[M], message: PublishedRecord[M]) -> None:
         """An automated message directs no thread: only the owner's voice does."""
 
     def require_sender[M](
-        self, message: DirectableMessage[M], sender_thread: ThreadRoleSource, snapshot: RegistryNames
+        self, message: PublishedRecord[M], sender_thread: ThreadRoleSource, snapshot: RegistryNames
     ) -> None:
         sender_thread.role.require_automated_publication(
             RelationViolationError("Initial sender must be a registered automated publisher.")
@@ -159,7 +154,7 @@ class AgentOrigin(AutomatedOrigin):
     """An executable thread's owner; it may resend under the same message id."""
 
     def require_sender[M](
-        self, message: DirectableMessage[M], sender_thread: ThreadRoleSource, snapshot: RegistryNames
+        self, message: PublishedRecord[M], sender_thread: ThreadRoleSource, snapshot: RegistryNames
     ) -> None:
         sender_thread.role.require_executable(
             RelationViolationError("Initial sender must be a visible registered executable.")
@@ -171,7 +166,7 @@ class ServiceOrigin(AutomatedOrigin):
     """A service publisher does not impersonate an executable colleague."""
 
     def require_sender[M](
-        self, message: DirectableMessage[M], sender_thread: ThreadRoleSource, snapshot: RegistryNames
+        self, message: PublishedRecord[M], sender_thread: ThreadRoleSource, snapshot: RegistryNames
     ) -> None:
         sender_thread.role.require_service_publication(
             RelationViolationError("Initial sender must be a declared service publisher.")

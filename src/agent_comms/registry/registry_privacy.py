@@ -20,7 +20,6 @@ from agent_comms.coordination.errors import PublicationActivationBlocked
 from agent_comms.coordination.private_runtime_schema import PrivateCoordinatorTable
 from agent_comms.coordination.schema import CoordinatorTable
 from agent_comms.coordination.tables.participants import Participants
-from agent_comms.coordination.tables.response_schema import ResponseTable
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.input_root_authority import InputRootAuthority
@@ -42,6 +41,7 @@ from agent_comms.registry.thread_identity import ClaimedIdentity
 from agent_comms.storage.file_observation import FileObservation
 from agent_comms.storage.typed_table import TableSchema
 from agent_comms.transport.attachment_scope import CursorScope, LiveCursorScope, NoCursorScope
+from agent_comms.coordination.tables.response_schema import PublicationAppendDispatches
 
 
 def _reject(detail: str) -> NoReturn:
@@ -205,7 +205,7 @@ class PrivateRegistry(RegistryPrivacy):
     def publication_connection(self, connection: sqlite3.Connection) -> sqlite3.Connection:
 
         NativeRuntimeTable.require_installed(connection)
-        ResponseTable.require_installed(connection)
+        PublicationAppendDispatches.require_installed(connection)
         return connection
 
     @classmethod

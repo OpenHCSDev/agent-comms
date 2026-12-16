@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -13,6 +12,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.team.prompt_reads import DealtRead, DealtSource, PreparedPrompt, PromptReads
+from agent_comms.nominal.text_digest import TextDigest
 
 
 @dataclass(frozen=True)
@@ -129,7 +129,7 @@ class InjectedDelivery(DealDelivery):
             resolved = path.resolve()
             raw = resolved.read_bytes()
             source = DealtSource.of(resolved)
-            reads.append(DealtRead(source, hashlib.sha256(raw).hexdigest()))
+            reads.append(DealtRead(source, TextDigest.hex_of(raw)))
             chunks.extend(
                 _split_inline_section(
                     source.label,

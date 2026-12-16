@@ -19,13 +19,8 @@ from metaclass_registry.declared_family import DeclaredFamily
 from agent_comms.coordination.errors import StaleRevision, TranscriptChanged
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.build_observation import FileIdentity
-from agent_comms.execution.external_transcript_file import ExternalTranscriptFile
 from agent_comms.execution.history_view import HistoryView
-from agent_comms.execution.transcript_cursor_reads import (
-    MarksSourceRead,
-    TranscriptHistorySource,
-    TranscriptRuntime,
-)
+from agent_comms.execution.transcript_cursor_reads import MarksSourceRead, TranscriptHistorySource
 from agent_comms.execution.transcript_record_base import (
     PublishedReplyRevision,
     RecordsCut,
@@ -99,6 +94,7 @@ from agent_comms.transcript.transcript_events import (
     TurnDigest,
 )
 from agent_comms.transport.tool_declaration import ToolDeclaration
+from agent_comms.execution.agent_backend import RuntimeLocation
 
 
 class UnassignedSentReportResolver(ResolvesSentReports):
@@ -593,7 +589,7 @@ class TranscriptCursor(DeclaredFamily, affix="TranscriptCursor"):
     def with_frontier(self, frontier: WireFrontier) -> TranscriptCursor: ...
 
     @abstractmethod
-    def mark_read(self, reads: MarksSourceRead[RecordsCut], viewer: str, runtime: TranscriptRuntime) -> None: ...
+    def mark_read(self, reads: MarksSourceRead[RecordsCut], viewer: str, runtime: RuntimeLocation) -> None: ...
 
     def contains(self, other: TranscriptCursor) -> bool:
         return other.within(self)
@@ -620,11 +616,11 @@ class TranscriptCursor(DeclaredFamily, affix="TranscriptCursor"):
         """A painted read position pins the page to the source it was read from."""
         return Through(self)
 
-    def matches_runtime(self, runtime: TranscriptRuntime) -> bool:
+    def matches_runtime(self, runtime: RuntimeLocation) -> bool:
         return self.session_file == runtime.read_key
 
     def require_readable(
-        self, runtime: TranscriptRuntime, reader: TranscriptSource, current: RecordsCut, through: int,
+        self, runtime: RuntimeLocation, reader: TranscriptSource, current: RecordsCut, through: int,
     ) -> None:
         if (not self.matches_runtime(runtime) or not reader.valid_offset(self.offset, through)
                 or not self.indexed_by(current)):
@@ -664,7 +660,7 @@ class TranscriptCursor(DeclaredFamily, affix="TranscriptCursor"):
 class NoOpReadTranscriptCursor(TranscriptCursor, declared_name=None):
     """A transcript cursor with no displayed messages to mark read."""
 
-    def mark_read(self, reads: MarksSourceRead[RecordsCut], viewer: str, runtime: TranscriptRuntime) -> None:
+    def mark_read(self, reads: MarksSourceRead[RecordsCut], viewer: str, runtime: RuntimeLocation) -> None:
         ...
 
 
@@ -735,7 +731,7 @@ class NativeTranscriptCursor(FileTranscriptCursor):
     def with_frontier(self, frontier: WireFrontier) -> TranscriptCursor:
         return frontier.cursor(self.session_file, self.offset, file=self.file)
 
-    def mark_read(self, reads: MarksSourceRead[RecordsCut], viewer: str, runtime: TranscriptRuntime) -> None:
+    def mark_read(self, reads: MarksSourceRead[RecordsCut], viewer: str, runtime: RuntimeLocation) -> None:
         if self.session_file != runtime.read_key:
             raise TranscriptChanged()
         for key in runtime.read_keys():
@@ -757,7 +753,7 @@ class PagePosition(DeclaredFamily, affix=""):
     """Where a bounded transcript page starts: the latest page, or one side of a read cursor."""
 
     def require_readable(
-        self, runtime: TranscriptRuntime, reader: TranscriptSource, current: RecordsCut, through: int,
+        self, runtime: RuntimeLocation, reader: TranscriptSource, current: RecordsCut, through: int,
     ) -> None:
         """The latest page has no cursor to validate."""
 
@@ -791,7 +787,7 @@ class CursorPage(PagePosition, declared_name=None):
     cursor: TranscriptCursor
 
     def require_readable(
-        self, runtime: TranscriptRuntime, reader: TranscriptSource, current: RecordsCut, through: int,
+        self, runtime: RuntimeLocation, reader: TranscriptSource, current: RecordsCut, through: int,
     ) -> None:
         self.cursor.require_readable(runtime, reader, current, through)
 
@@ -827,7 +823,7 @@ class PageLimit(DeclaredFamily, affix=""):
     def bound(self, frontier: TranscriptCursor) -> TranscriptCursor:
         return frontier
 
-    def accepts_runtime(self, runtime: TranscriptRuntime) -> bool:
+    def accepts_runtime(self, runtime: RuntimeLocation) -> bool:
         """An unpinned page uses the thread's first available transcript source."""
         return True
 
@@ -846,7 +842,7 @@ class Through(PageLimit):
     def bound(self, frontier: TranscriptCursor) -> TranscriptCursor:
         return self.cursor
 
-    def accepts_runtime(self, runtime: TranscriptRuntime) -> bool:
+    def accepts_runtime(self, runtime: RuntimeLocation) -> bool:
         return self.cursor.matches_runtime(runtime)
 
 
@@ -1058,7 +1054,7 @@ class StoreRead(TranscriptPageBounds, TranscriptSource):
 
 
 @dataclass(frozen=True, slots=True)
-class ExternalTranscript(TranscriptSource, ExternalTranscriptFile, DurableStore):
+class ExternalTranscript(TranscriptSource, DurableStore):
     """One sessionless thread's CLI items: published by its bridge, paged by Core."""
 
     root: Path
@@ -1233,6 +1229,9 @@ class ExternalTranscript(TranscriptSource, ExternalTranscriptFile, DurableStore)
 
     def _cut(self, connection) -> ExternalCut:
         return ExternalItemRow.cut(connection, self.lookup)
+
+
+    filename = "external_transcripts.sqlite3"
 
 
 @dataclass(frozen=True)

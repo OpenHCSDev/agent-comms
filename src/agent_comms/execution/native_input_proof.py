@@ -19,7 +19,6 @@ from pydantic import JsonValue
 from agent_comms.storage.typed_table import ImmutableGuardedWithoutRowid
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.backend_query import ContextCommitProof
 from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_integer import PositiveNativeIntegerBounds
@@ -235,7 +234,7 @@ class NativeInputProof(
 
 
 @dataclass(frozen=True, slots=True)
-class NativeContextProof(ContextCommitProof, NativeContextRecord, NativeInputLocation):
+class NativeContextProof(NativeContextRecord, NativeInputLocation):
     session_file: Annotated[Path, PathText]
 
     def session_identity(self) -> NativeSessionIdentity:

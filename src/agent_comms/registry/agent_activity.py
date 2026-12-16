@@ -60,7 +60,6 @@ from agent_comms.registry.registration_reads import ActivityRegistration
 from agent_comms.registry.thread_identity import OwnerIdentity, ThreadIncarnation
 from agent_comms.registry.thread_status import ThreadStatus
 from agent_comms.registry.threads import NativeThread, Thread
-from agent_comms.transport.bus_contracts import BusAgents
 
 
 _LOG = logging.getLogger(__name__)
@@ -117,7 +116,6 @@ class CapturedActivity(ActivityAnswers):
 
 
 class AgentActivity(
-    BusAgents,
     ActivityAnswers,
     RuntimeInfoWrites[RuntimeInfoProjection[AgentRuntimeInfo]],
 ):

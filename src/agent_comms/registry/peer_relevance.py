@@ -25,20 +25,8 @@ class AlwaysListed(RelevanceCapability):
     """The peer is in the peer list whatever its name and however many threads exist."""
 
 
-class GoalProjection:
-    """Hidden goals are the default; GoalShown supplies the one differing behavior."""
-
-    @classmethod
-    def projected_goal_instructions(cls, owner, goals) -> tuple[str, ...]:
-        return ()
 
 
-class GoalShown(RelevanceCapability, GoalProjection):
-    """The peer list says what the peer is working on now."""
-
-    @classmethod
-    def projected_goal_instructions(cls, owner, goals) -> tuple[str, ...]:
-        return owner.goal.active().instructions_for(goals, owner.incarnation)
 
 
 class Prioritized(RelevanceCapability):
@@ -49,7 +37,7 @@ class Informed(RelevanceCapability):
     """The thread is told when the peer's goal changes."""
 
 
-class PeerRelevance(DeclaredFamily, GoalProjection, affix="Relevance"):
+class PeerRelevance(DeclaredFamily, affix="Relevance"):
     """How much one thread matters to another.
 
     A member guarantees everything the members it derives from guarantee, so
@@ -71,6 +59,10 @@ class PeerRelevance(DeclaredFamily, GoalProjection, affix="Relevance"):
                 return member
         raise TypeError(f"Granted relevance has no single most derived member: {granted!r}")
 
+    @classmethod
+    def projected_goal_instructions(cls, owner, goals) -> tuple[str, ...]:
+        return ()
+
 
 class StrangerRelevance(PeerRelevance):
     """Every registered peer, with nothing else known about it."""
@@ -80,8 +72,12 @@ class ChannelmateRelevance(StrangerRelevance, Visible):
     """A peer that shares a tag channel."""
 
 
-class GoalContactRelevance(ChannelmateRelevance, AlwaysListed, GoalShown, Prioritized):
+class GoalContactRelevance(ChannelmateRelevance, AlwaysListed, Prioritized):
     """A peer bound to an active goal by a mention."""
+
+    @classmethod
+    def projected_goal_instructions(cls, owner, goals) -> tuple[str, ...]:
+        return owner.goal.active().instructions_for(goals, owner.incarnation)
 
 
 class CollaboratorRelevance(GoalContactRelevance, Informed):

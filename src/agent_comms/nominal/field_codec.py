@@ -894,9 +894,6 @@ class FieldPlan(ViewColumn):
     def editor_formatter(self) -> Callable[[object], JsonValue]:
         return self.setting(EditorFormat, self.value.encode_editor)
 
-    def argument_payload(self, value: object) -> object:
-        return self.argument_normalizer(value)
-
     def argument_words(self, encoded: object) -> tuple[str, ...]:
         """The command-line spelling ``argument_payload`` decodes back to ``encoded``."""
         argument = Argument.declared(self.annotation)
@@ -2137,22 +2134,6 @@ class MemberUnion(ExternalJsonShape, WireValue):
         return FieldCodec.value_schema(cls.union_decoder().target)
 
 
-class CapabilityUnion(MemberUnion):
-    """A capability shared by members of several declared families. Its wire value is the
-    member it holds; it names the families, and each family's members with this
-    capability are its members, so no member is listed by hand."""
-
-    __slots__ = ()
-
-    @classmethod
-    @abstractmethod
-    def capability_families(cls) -> tuple[type[DeclaredFamily], ...]:
-        """The declared families whose members can hold this capability."""
-
-    @classmethod
-    def union_members(cls) -> tuple[type, ...]:
-        return tuple(dict.fromkeys(
-            member for family in cls.capability_families() for member in family.members_with(cls)))
 
 
 class DeclaredError(DeclaredWireType):
@@ -2998,8 +2979,6 @@ class AssignmentIdText(NominalSpelling[AssignmentId]):
         return BoundedText.schema()
 
 
-class Token256Text(Hex256Text):
-    """A random 256-bit secret token."""
 
 
 class GitCommitText(HexDigits):
@@ -3404,7 +3383,7 @@ class FieldCodec(MroDispatch, Sealed):
         """Argparse contributes only raw input; field plans own its conversion."""
         raw = vars(arguments)
         return cls.decode_record(target, {
-            entry.key: entry.argument_payload(raw[entry.key])
+            entry.key: entry.argument_normalizer(raw[entry.key])
             for entry in cls.argument_fields(target)
             if entry.key in raw
         })

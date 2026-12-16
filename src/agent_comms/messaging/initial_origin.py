@@ -8,13 +8,7 @@ from dataclasses import dataclass
 
 from agent_comms.errors import HumanSendRefusedError, RelationViolationError
 from agent_comms.messaging.message_directions import MessageDirections
-from agent_comms.messaging.message_reads import (
-    DirectableMessage,
-    MessageIdentityRead,
-    MessageWriter,
-    PublishedRecord,
-    RecordBuilder,
-)
+from agent_comms.messaging.message_reads import MessageIdentityRead, MessageWriter, PublishedRecord, RecordBuilder
 from agent_comms.messaging.messages import CommittedMessageError
 from agent_comms.nominal.field_codec import MessageId
 from agent_comms.projects.checkouts import Checkout
@@ -30,7 +24,7 @@ class InitialOrigin(ABC):
 
     @abstractmethod
     def require_sender[M](
-        self, message: DirectableMessage[M], sender_thread: ThreadRoleSource, snapshot: RegistryNames
+        self, message: PublishedRecord[M], sender_thread: ThreadRoleSource, snapshot: RegistryNames
     ) -> None:
         """Refuse a sender this origin cannot speak for."""
 
@@ -43,7 +37,7 @@ class InitialOrigin(ABC):
         """Commit the record, reporting failure as this origin requires."""
 
     @abstractmethod
-    def published[M](self, goals: MessageDirections[M], message: DirectableMessage[M]) -> None:
+    def published[M](self, goals: MessageDirections[M], message: PublishedRecord[M]) -> None:
         """What a committed message from this origin records beyond the bus."""
 
     def complete[M](self, goals: MessageDirections[M], record: PublishedRecord[M]) -> M:
@@ -60,7 +54,7 @@ class OwnerVoiceOrigin(InitialOrigin):
 
     __slots__ = ()
 
-    def published[M](self, goals: MessageDirections[M], message: DirectableMessage[M]) -> None:
+    def published[M](self, goals: MessageDirections[M], message: PublishedRecord[M]) -> None:
         message.direct(goals)
 
 
@@ -81,7 +75,7 @@ class HumanOrigin(OwnerVoiceOrigin):
         return cls(user.name, user.incarnation.wire_birth, user.worktree)
 
     def require_sender[M](
-        self, message: DirectableMessage[M], sender_thread: ThreadRoleSource, snapshot: RegistryNames
+        self, message: PublishedRecord[M], sender_thread: ThreadRoleSource, snapshot: RegistryNames
     ) -> None:
         self.require_registered(snapshot)
         if message.sender != self.sender:

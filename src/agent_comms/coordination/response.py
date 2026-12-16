@@ -40,10 +40,7 @@ from agent_comms.coordination.tables.publications import (
     PublicationEvidence,
     PublicationIntents,
 )
-from agent_comms.coordination.tables.response_schema import (
-    PublicationAppendDispatches,
-    ResponseTable,
-)
+from agent_comms.coordination.tables.response_schema import PublicationAppendDispatches
 from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.native_input_owner import RegistryOwner
@@ -333,7 +330,7 @@ def _require_cohort_assignments(
     Caller holds the original registry authority before the SQL transaction.
     """
     db = store.session._connection
-    ResponseTable.require_installed(db)
+    PublicationAppendDispatches.require_installed(db)
     CohortTable.require_installed(db)
     snapshot.require_wire_responses()
     wire_root_id = privacy.namespace
@@ -536,7 +533,7 @@ def _settle_fenced_response(
             # a first attempt from a lost response/crash. If it commits but the
             # process dies before appending, no automatic retry is authorized.
             with boundary.registry_cut.current(), store.session.writing() as db:
-                ResponseTable.require_installed(db)
+                PublicationAppendDispatches.require_installed(db)
                 terminal = _terminal_replay(store, fence, bus, boundary.privacy, owner_witness, exact_target)
                 if terminal is not None:
                     return terminal
@@ -556,7 +553,7 @@ def _settle_fenced_response(
                 elif not prior.matches(wire_root_id, fence, exact_target):
                     raise IdentityConflict("response dispatch belongs to another root or owner")
         with boundary.registry_cut.current(), store.session.writing() as db:
-            ResponseTable.require_installed(db)
+            PublicationAppendDispatches.require_installed(db)
             terminal = _terminal_replay(store, fence, bus, boundary.privacy, owner_witness, exact_target)
             if terminal is not None:
                 return terminal

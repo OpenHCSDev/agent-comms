@@ -9,9 +9,9 @@ from pathlib import Path
 from agent_comms.coordination.errors import TranscriptChanged
 from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.transcript_record_base import PublishedReplyRevision, RecordsCut
-from agent_comms.messaging.transcript_read_mark import MarksTranscriptRead
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.storage.file_observation import FileRevision, MissingFile
+from agent_comms.messaging.read_ledger import ReadLedger
 
 
 class ReadsPublicationRevision(ABC):
@@ -31,7 +31,7 @@ class SessionCut(RecordsCut):
         return self.holds(current, self.offset)
 
     @abstractmethod
-    def mark_read(self, reads: MarksTranscriptRead, viewer: str, source: str, through: int) -> None: ...
+    def mark_read(self, reads: ReadLedger, viewer: str, source: str, through: int) -> None: ...
 
     @abstractmethod
     def publication_revision(
@@ -46,7 +46,7 @@ class MissingSessionCut(SessionCut):
     def contains(self, current: SessionCut, through: int) -> bool:
         return through == 0
 
-    def mark_read(self, reads: MarksTranscriptRead, viewer: str, source: str, through: int) -> None:
+    def mark_read(self, reads: ReadLedger, viewer: str, source: str, through: int) -> None:
         # No file means no written transcript, just as unread counts return zero.
         pass
 
@@ -74,7 +74,7 @@ class PresentSessionCut(SessionCut):
         # Appends keep the inode; a rewrite through os.replace moves every offset past 0.
         return offset == 0 or file == self.revision.identity
 
-    def mark_read(self, reads: MarksTranscriptRead, viewer: str, source: str, through: int) -> None:
+    def mark_read(self, reads: ReadLedger, viewer: str, source: str, through: int) -> None:
         if not 0 <= through <= self.offset:
             raise TranscriptChanged()
         reads.mark_transcript(viewer, source, self.revision.identity.inode,

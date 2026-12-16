@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import re
 
 from agent_comms.nominal.field_codec import GoalId
@@ -17,6 +16,7 @@ from agent_comms.planning.goals import (
 )
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.threads import Thread
+from agent_comms.nominal.text_digest import TextDigest
 
 _GOAL_TOKEN = re.compile(
     r"(?<![\w@/\\])@([A-Za-z0-9_-]+(?:[./\\@][A-Za-z0-9_-]+)*)(?![\w@/\\]|\.[A-Za-z0-9_.-])"
@@ -73,7 +73,7 @@ def bind_goal_mentions(
     return GoalMentionSource(
         goal_id=goal_id,
         text_revision=revision,
-        text_digest=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        text_digest=TextDigest.hex_of(text),
         owner_name=owner.name,
         owner_created_at=owner.incarnation.wire_birth,
         bindings=tuple(bindings),

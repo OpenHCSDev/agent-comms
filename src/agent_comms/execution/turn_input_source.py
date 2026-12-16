@@ -454,10 +454,17 @@ class ScheduledOriginalInput(DirectOriginalTurnInput):
         return self.dependency.allows(wait, comms, self.origins, owner)
 
 
+
+
 @dataclass(frozen=True, kw_only=True)
-class FollowingTurnInput(TurnInputSource):
+class AcceptedFollowingInput(DirectInput):
+    def require_goal_permit(self, goal_permit: object, goal_store: object) -> None:
+        pass
+
     keys: tuple[InputKey, ...]
+
     when_busy: ClassVar[type[BusyInputPolicy]] = SteerInputPolicy
+
     owner_check = RunningOrdinaryOwnerCheck
 
     def require_context_source(self, sender: OwnedSend) -> None:
@@ -477,11 +484,6 @@ class FollowingTurnInput(TurnInputSource):
     def defers_send(self, sender: OwnedSend, current: Thread) -> bool:
         """Keep unwritten input for a fresh turn when the thread switched projects."""
         return sender.thread.worktree != current.worktree
-
-
-class AcceptedFollowingInput(FollowingTurnInput, DirectInput):
-    def require_goal_permit(self, goal_permit: object, goal_store: object) -> None:
-        pass
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -13,7 +13,6 @@ through --append-system-prompt, Claude Code through claude_launch's
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import tempfile
@@ -28,6 +27,7 @@ from agent_comms.registry.scoped_rule_deal import default_settings_root_if_prese
 from agent_comms.team.dealt_sources import DealtSourceSelection
 from agent_comms.team.prompt_reads import DealtRead, DealtSource, PreparedPrompt, PromptReads
 from agent_comms_hooks.skill import DeckReader
+from agent_comms.nominal.text_digest import TextDigest
 
 
 @dataclass(frozen=True)
@@ -56,7 +56,7 @@ class DealPrompt:
         for path in paths:
             raw = path.read_bytes()
             source = DealtSource.of(path)
-            reads.append(DealtRead(source, hashlib.sha256(raw).hexdigest()))
+            reads.append(DealtRead(source, TextDigest.hex_of(raw)))
             sections.append(f"## {source.label}\n\n{raw.decode('utf-8').strip()}")
         return cls("\n\n".join(sections) + "\n", PromptReads(tuple(reads)))
 
@@ -72,7 +72,7 @@ class DealPrompt:
             if root is not None:
                 selection = AgentSettings.at(root).resolve(GlobalSettingsScope()).values.rule_gate
         prompt = cls.render(selection)
-        digest = hashlib.sha256(prompt.text.encode("utf-8")).hexdigest()[:16]
+        digest = TextDigest.hex_of(prompt.text)[:16]
         launched = path.with_name(f"{path.stem}-{digest}{path.suffix}")
         cls.publish(PreparedPrompt(launched).manifest, json.dumps(FieldCodec.encode(prompt.reads)))
         cls.publish(launched, prompt.text)

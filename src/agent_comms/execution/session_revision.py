@@ -2,27 +2,15 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from dataclasses import dataclass
-from pathlib import Path
 
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.storage.file_observation import FileRevision
+from agent_comms.execution.native_session_files import NativeSessionFiles
 
 
-class ObservedSessionFiles(ABC):
-    """Saved session file paired with its input-proof sidecar for revision observation."""
-
-    __slots__ = ()
-
-    @property
-    @abstractmethod
-    def session(self) -> Path: ...
-
-    @property
-    @abstractmethod
-    def input_proof(self) -> Path: ...
 
 
 class SessionRevisionUnavailable(ValueError):
@@ -79,7 +67,7 @@ class SessionRevision(SessionObservation):
     input_proof: InputProofRevision
 
     @classmethod
-    def observe(cls, files: ObservedSessionFiles) -> SessionObservation:
+    def observe(cls, files: NativeSessionFiles) -> SessionObservation:
         try:
             native = FileRevision.from_stat(files.session.stat())
             try:
@@ -99,5 +87,5 @@ class SessionRevision(SessionObservation):
     def matches(self, reserved: SessionRevision) -> bool:
         return self == reserved
 
-    def current(self, files: ObservedSessionFiles) -> bool:
+    def current(self, files: NativeSessionFiles) -> bool:
         return self.observe(files).matches(self)

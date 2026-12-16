@@ -29,13 +29,7 @@ from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.native_integer import PositiveNativeIntegerBounds
 from agent_comms.execution.native_session_reopen import PiSessionId
-from agent_comms.execution.transcript_routes import (
-    InputDisplay,
-    NoDisplayText,
-    TrackedInputEntry,
-    TranscriptEventsEntry,
-    TranscriptProjection,
-)
+from agent_comms.execution.transcript_routes import InputDisplay, NoDisplayText, TranscriptProjection
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import (
     AssignmentId,
@@ -56,6 +50,8 @@ from agent_comms.storage.typed_table import (
     sql_literal,
 )
 from agent_comms.transcript.transcript_events import TranscriptEvent
+from agent_comms.execution.native_entries import MessageEntry
+from agent_comms.execution.native_entries import RecordedEntry
 
 if TYPE_CHECKING:
     from sqlite3 import Connection
@@ -152,7 +148,7 @@ class NativeInputExecution(DeclaredFamily, affix="NativeExecution"):
         return TextStorage.constraints(column, Literal[names])[0]
 
     def transcript_events(
-        self, entry: TranscriptEventsEntry, projection: TranscriptProjection, user: TrackedInputEntry,
+        self, entry: RecordedEntry, projection: TranscriptProjection, user: MessageEntry,
     ) -> list[TranscriptEvent]:
         """Selected prompts consume original wire sources, never human authorship.
 
@@ -243,7 +239,7 @@ class NativeInputExecution(DeclaredFamily, affix="NativeExecution"):
 class TriageNativeExecution(NativeInputExecution):
 
     def transcript_events(
-        self, entry: TranscriptEventsEntry, projection: TranscriptProjection, user: TrackedInputEntry,
+        self, entry: RecordedEntry, projection: TranscriptProjection, user: MessageEntry,
     ) -> list[TranscriptEvent]:
         return [event.as_context() for event in
                 super().transcript_events(entry, projection, user)]

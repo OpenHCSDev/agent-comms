@@ -7,7 +7,6 @@ uses ThreadIncarnation; process and turn generations do not alter provenance.
 
 from __future__ import annotations
 
-import asyncio
 import json
 import sqlite3
 from abc import ABC, abstractmethod
@@ -16,7 +15,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from itertools import product
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, ClassVar, NoReturn, Self, TextIO
+from typing import TYPE_CHECKING, Annotated, ClassVar, NoReturn, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 
@@ -35,7 +34,6 @@ from agent_comms.messaging.notification_evidence import AllOutcomes, DisplayOutc
 from agent_comms.messaging.projection_source import ProjectionSource
 from agent_comms.messaging.recorded_bus import RecordedBus, RecordedBusIdentity
 from agent_comms.nominal.field_codec import (
-    CapabilityUnion,
     FieldCodec,
     NullMember,
     PathText,
@@ -51,6 +49,7 @@ from agent_comms.registry.thread_identity import RecordedThreadIncarnation, Thre
 from agent_comms.registry.user_thread_lookup import UserThreadLookup
 from agent_comms.storage.bound_set import BoundSet
 from agent_comms.storage.file_observation import FileObservation, MissingFile
+from agent_comms.nominal.field_codec import MemberUnion
 
 if TYPE_CHECKING:
     from agent_comms.messaging.bus import Bus, BusReader, BusSnapshot
@@ -198,7 +197,7 @@ class OperatorOutcomes(ReadAuthority):
         return AllOutcomes()
 
 
-class DisplayCut(OperatorOutcomes, CapabilityUnion):
+class DisplayCut(OperatorOutcomes, MemberUnion):
     """The selected display cut, including the absence of a painted display."""
 
     __slots__ = ()
@@ -210,6 +209,11 @@ class DisplayCut(OperatorOutcomes, CapabilityUnion):
     @property
     @abstractmethod
     def notification_identity(self) -> DisplayCut: ...
+
+    @classmethod
+    def union_members(cls) -> tuple[type, ...]:
+        return tuple(dict.fromkeys(
+            member for family in cls.capability_families() for member in family.members_with(cls)))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -356,23 +360,6 @@ class DMSelection(TaggedRecordMember, SelectedDisplay):
     def select_evidence(self, selected: frozenset[int]) -> Self:
         return replace(self, basis=replace(self.basis,
             displayed=self.basis.displayed.select(selected)))
-
-
-class LineOutput:
-    """Flush once per event-loop pass."""
-
-    def __init__(self, stream: TextIO) -> None:
-        self.stream = stream
-        self.pending: asyncio.Handle | None = None
-
-    def write(self, line: str) -> None:
-        self.stream.write(line + '\n')
-        if self.pending is None:
-            self.pending = asyncio.get_running_loop().call_soon(self.flush)
-
-    def flush(self) -> None:
-        self.pending = None
-        self.stream.flush()
 
 
 @dataclass(frozen=True)

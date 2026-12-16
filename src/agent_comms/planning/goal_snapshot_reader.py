@@ -34,7 +34,6 @@ from agent_comms.planning.goal_presentation import (
     RunningExecution,
     StandbyExecution,
 )
-from agent_comms.planning.goal_snapshots import GoalSnapshots
 from agent_comms.planning.goal_states import PauseSource
 from agent_comms.planning.goal_store_access import GoalStoreAccess
 from agent_comms.planning.goal_wait_target import GoalWaitTarget
@@ -43,6 +42,7 @@ from agent_comms.planning.goals import Goal, GoalDeclaration
 from agent_comms.registry.agent_activity import ActivityAnswers
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.threads import Thread
+from agent_comms.planning.goal_waits import GoalWaits
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -134,10 +134,7 @@ class GoalExecutionSource(
         return self.goal.state.execution(self)
 
 
-class GoalSnapshotReader(
-    GoalStoreAccess,
-    GoalSnapshots[Thread, GoalSnapshot, RegistrySnapshot, ActivityAnswers],
-):
+class GoalSnapshotReader(GoalStoreAccess):
     """Read-only projection of owners' current goals and scheduling states."""
 
     def snapshot_for(self, owner: Thread, snapshot: RegistrySnapshot,
@@ -178,3 +175,6 @@ class GoalSnapshotReader(
             )
             return GoalSnapshot(goal, source.execution())
         return GoalSnapshot(owner.goal, IdleGoalExecution())
+
+
+    waits: GoalWaits

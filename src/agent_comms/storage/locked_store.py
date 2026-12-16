@@ -47,6 +47,8 @@ from agent_comms.storage.private_path import (
     PrivateDirectoryRole,
     PrivateFileRole,
 )
+from agent_comms.storage.store_files import IsolationLevel
+from agent_comms.storage.store_files import StoreGuard
 from agent_comms.storage.store_files import (
     DEFAULT_ISOLATION,
     DEFAULT_STORE_CONTENTION,
@@ -55,7 +57,6 @@ from agent_comms.storage.store_files import (
     DrainedWriters,
     FileTransactions,
     RankedStoreLock,
-    SqliteStore,
     StoreContention,
     StoreLock,
     StoreLockFile,
@@ -64,6 +65,7 @@ from agent_comms.storage.store_files import (
     is_store_lock,
     store_lock_path,
 )
+from agent_comms.nominal.text_digest import TextDigest
 
 T = TypeVar("T")
 
@@ -411,7 +413,7 @@ class RootFile:
 
     @staticmethod
     def digest(path: Path) -> str:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
+        return TextDigest.hex_of(path.read_bytes())
 
     @staticmethod
     def files(path: Path) -> tuple[Path, ...]:
@@ -1104,7 +1106,7 @@ class IdleReadHandles(local):
             self.idle.pop().retire()
 
 
-class SQLiteStorage(RootFile, SqliteStore):
+class SQLiteStorage(RootFile, StoreGuard, ABC):
     """SQLite connections, transactions and companion membership shared by file policies."""
 
     @staticmethod
@@ -1249,6 +1251,16 @@ class SQLiteStorage(RootFile, SqliteStore):
             if connection.in_transaction:
                 connection.execute("ROLLBACK")
             raise
+
+    @classmethod
+    @contextmanager
+    def exclusive_writer(
+        cls, path: Path, *, isolation_level: IsolationLevel = None, uri: bool = False,
+    ) -> Iterator[sqlite3.Connection]:
+        """Serialize schema reconciliation and WAL truncation with other maintenance."""
+        with (cls.write_guard(path),
+              closing(cls.writer(path, isolation_level=isolation_level, uri=uri)) as db):
+            yield db
 
 
 class PublishedProperty[Value](cached_property[Value]):

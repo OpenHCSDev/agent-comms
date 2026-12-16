@@ -25,11 +25,9 @@ from agent_comms.nominal.field_codec import (
     projected,
 )
 from agent_comms.planning.goal_execution import GoalExecution
-from agent_comms.planning.goal_execution_snapshot import GoalExecutionSnapshot
-from agent_comms.planning.goal_snapshots import GoalSnapshots
 from agent_comms.planning.goal_waits import GoalWaits
 from agent_comms.registry.activity import Activity, ActivityData, ActivityState, ObservedActivity
-from agent_comms.registry.agent_activity import ActivityAnswers, AgentActivity, CapturedActivity
+from agent_comms.registry.agent_activity import AgentActivity, CapturedActivity
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.roster_visibility import DEFAULT_ROSTER, RosterVisibility
 from agent_comms.registry.thread_presentation import (
@@ -39,6 +37,7 @@ from agent_comms.registry.thread_presentation import (
 )
 from agent_comms.registry.thread_status import ActiveThreadPresence, ThreadStatus, ThreadStatusName
 from agent_comms.registry.threads import Thread
+from agent_comms.planning.goal_snapshot_reader import GoalSnapshotReader
 
 
 @dataclass(frozen=True)
@@ -104,7 +103,7 @@ class ThreadRecord(PresenceExcludedReply):
         snapshot: RegistrySnapshot,
         bus: PendingCountSource,
         agents: AgentActivity,
-        goals: GoalSnapshots[Thread, GoalExecutionSnapshot, RegistrySnapshot, ActivityAnswers],
+        goals: GoalSnapshotReader,
         *,
         active_only: bool = False,
     ) -> tuple[ThreadRecord, ...]:
@@ -122,7 +121,7 @@ class ThreadRecord(PresenceExcludedReply):
         cls,
         snapshot: RegistrySnapshot,
         agents: AgentActivity,
-        goals: GoalSnapshots[Thread, GoalExecutionSnapshot, RegistrySnapshot, ActivityAnswers],
+        goals: GoalSnapshotReader,
         threads: Iterable[Thread],
         pending: Mapping[str, InboxCount],
     ) -> tuple[ThreadRecord, ...]:
@@ -185,7 +184,7 @@ class ThreadView(ThreadRecord):
         cls,
         snapshot: RegistrySnapshot,
         agents: AgentActivity,
-        goals: GoalSnapshots[Thread, GoalExecutionSnapshot, RegistrySnapshot, ActivityAnswers],
+        goals: GoalSnapshotReader,
     ) -> tuple[ThreadView, ...]:
         """Who is here: live presences, with no unread scan that grows with history."""
         live = tuple(thread.name for thread in snapshot.active_threads(snapshot.active_candidates()))
@@ -201,7 +200,7 @@ class ThreadView(ThreadRecord):
         cls,
         snapshot: RegistrySnapshot,
         agents: AgentActivity,
-        goals: GoalSnapshots[Thread, GoalExecutionSnapshot, RegistrySnapshot, ActivityAnswers],
+        goals: GoalSnapshotReader,
         visibility: RosterVisibility,
         *,
         names: Iterable[str] | None = None,

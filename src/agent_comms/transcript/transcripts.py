@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import logging
-from abc import abstractmethod
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, fields, replace
 from functools import partial
 from pathlib import Path
 from sqlite3 import Connection
@@ -30,20 +29,17 @@ from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.native_entries import NativeEvidenceScope
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.native_output import NativeRecordLocation
-from agent_comms.execution.session_cut import SessionCut
 from agent_comms.execution.native_session_files import NativeSessionFiles
 from agent_comms.execution.native_transcript import (
     LiveAssignedTranscriptSource,
     NativeTranscript,
 )
-from agent_comms.execution.transcript_record_base import PublishedReplyRevision, RecordsCut
 from agent_comms.execution.transcript_routes import TranscriptRoutes
 from agent_comms.execution.transcript_sources import (
     AssignedTranscriptSource,
     AtFrontier,
     ExternalTranscript,
     LatestPage,
-    NativeTranscriptCursor,
     PageLimit,
     PagePosition,
     Through,
@@ -56,15 +52,14 @@ from agent_comms.execution.turn_digests import (
     ThreadTurns,
     TurnDigestRead,
 )
-from agent_comms.execution.turn_lease import TurnLeaseFence, TurnState
+from agent_comms.execution.turn_lease import TurnLeaseFence
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.history_source import HistorySource
 from agent_comms.messaging.message_bus import MessageBus
-from agent_comms.messaging.message_files import MessageFile, MessageFiles
+from agent_comms.messaging.message_files import MessageFiles
 from agent_comms.messaging.message_notification import (
     MessageNotification,
-    NotificationWindow,
 )
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.notification_assignment import (
@@ -77,30 +72,21 @@ from agent_comms.messaging.page_traversal import HistorySourceKey
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.messaging.routing import TurnRouting
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
-from agent_comms.messaging.sent_reports import CapturedSentReports
 from agent_comms.nominal.field_codec import (
-    ContentExclude,
-    FieldCodec,
     MalformedRecord,
     WireName,
-    WireOmitDefault,
-    projected,
 )
 from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.registry_store import RegistryStore
-from agent_comms.registry.registry_tables import RegistryRowRevision
 from agent_comms.registry.thread_identity import (
     RecordedThreadIncarnation,
-    ThreadIncarnation,
 )
-from agent_comms.registry.thread_presentation import ThreadOwnerBinding, ThreadPresentation
-from agent_comms.registry.thread_text import ThreadParent, ThreadText
-from agent_comms.registry.threads import Thread, ThreadProvenance
+from agent_comms.registry.thread_presentation import ThreadPresentation
+from agent_comms.registry.threads import Thread
 from agent_comms.storage.file_observation import (
-    FileObservation,
     FileRevision,
 )
 from agent_comms.transcript.transcript_drafts import TranscriptDraft
@@ -115,16 +101,13 @@ from agent_comms.transcript.transcript_wire import (
     LivePageSource,
     LiveTranscriptReadIdentity,
     NativeCommittedPrefix,
-    NotifiedThreadPresentation,
     PageSource,
-    RecordedPageSource,
     RecordedTranscriptReadIdentity,
     ResolvedTranscriptSource,
     TranscriptPage,
     TranscriptReadIdentity,
     TranscriptSourceOwner,
 )
-from agent_comms.transport.bus_contracts import BusTranscripts
 
 _LOG = logging.getLogger(__name__)
 
@@ -269,7 +252,7 @@ class TranscriptSourceWindow:
             sent_references=tuple(source.message.reference for source in self.sent_sources))
 
 
-class Transcripts(TurnPublicationRecorder, TranscriptSourceOwner, BusTranscripts):
+class Transcripts(TurnPublicationRecorder, TranscriptSourceOwner):
     def __init__(self, root: Path, registry: Registration, bus: MessageBus):
         self.root = root
         self.registry = registry

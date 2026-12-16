@@ -20,7 +20,6 @@ from agent_comms.coordination.attempt_states import (
     SettlingAttempt,
     ToolRunningAttempt,
 )
-from agent_comms.coordination.attempt_store import AttemptStore
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.coordination.owner_fence import OwnerFence
@@ -67,7 +66,7 @@ class ReplayEvidence(MroDispatch):
 
 @dataclass(eq=False, repr=False)
 class DurableTurn(MroDispatch):
-    attempts: AttemptStore
+    attempts: Coordination
     fence: OwnerFence
     pointer_revision: int
     input_id: InputId

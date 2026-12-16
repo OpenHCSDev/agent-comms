@@ -4,7 +4,6 @@ from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from sqlite3 import Connection
-from typing import TYPE_CHECKING, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 
@@ -20,14 +19,7 @@ from agent_comms.planning.goal_failure_observation import (
     GoalFailureEvidence,
     NoFailedTurnEvidence,
 )
-from agent_comms.planning.goal_mutation import (
-    GoalAttemptRead,
-    GoalGenerationChanges,
-    GoalGenerationGrants,
-    GoalGenerationProjection,
-    GoalGenerationRead,
-    GoalReadyGrantSource,
-)
+from agent_comms.planning.goal_mutation import GoalGenerationChanges, GoalGenerationGrants, GoalGenerationProjection, GoalGenerationRead, GoalReadyGrantSource
 
 
 @dataclass(frozen=True)
@@ -82,7 +74,7 @@ class GenerationState(DeclaredFamily, LifecycleState, affix="Generation"):
         return False
 
     def stopped_permit[Reservation](
-        self, store: GoalAttemptRead[Reservation], generation: GoalGenerationRead,
+        self, store: GoalGenerationGrants[Reservation], generation: GoalGenerationRead,
         make_permit: Callable[[Reservation], GoalTurnPermit],
     ) -> GoalTurnPermit:
         return NoLaunchPermit()
@@ -150,7 +142,7 @@ class ReservedGeneration(GenerationState):
         )
 
     def stopped_permit[Reservation](
-        self, store: GoalAttemptRead[Reservation], generation: GoalGenerationRead,
+        self, store: GoalGenerationGrants[Reservation], generation: GoalGenerationRead,
         make_permit: Callable[[Reservation], GoalTurnPermit],
     ) -> GoalTurnPermit:
         return store.read_attempt(generation.attempt_identity.attempt_id).stopped_permit(make_permit)

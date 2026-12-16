@@ -10,7 +10,6 @@ from __future__ import annotations
 import annotationlib
 import ast
 import builtins
-import hashlib
 import json
 import os
 import re
@@ -95,6 +94,7 @@ from agent_comms.storage.store_files import (
     StoreGuard,
     StoreLockFile,
 )
+from agent_comms.nominal.text_digest import TextDigest
 
 RelatedRow = TypeVar("RelatedRow", bound="TypedRow")
 
@@ -2377,38 +2377,6 @@ class DeclaredSchemaFacts(TypedRow, FamilyMember):
         return frozenset(cls.schema_objects())
 
 
-class StoredRowDecoding(TypedRow):
-    """Stream a table's stored records through its decoder with diagnostic identities."""
-
-    declared_name: ClassVar[str]
-    row_reference_label: ClassVar[str] = "rowid"
-
-    @classmethod
-    def row_reference(cls) -> str:
-        """The stored row's diagnostic identity, independent of its decoded value."""
-        return cls.row_reference_label
-
-    @classmethod
-    @abstractmethod
-    def _select_list(cls, table: type[StoredRowDecoding]) -> str:
-        """Each stored-row declaration supplies its SQL projection."""
-
-    @classmethod
-    def require_decodable_rows(cls, db: sqlite3.Connection) -> None:
-        """Decode every row without keeping history-sized results in memory."""
-        with closing(db.execute(
-            f'SELECT {cls.row_reference()} AS "__stored_reference", '
-            f'{cls._select_list(cls)} FROM {_identifier(cls.declared_name)}'
-        )) as cursor:
-            positions = cls._positions(cls.result_columns(cursor), {"stored_reference": "__stored_reference"})
-            for stored in cursor:
-                try:
-                    cls._decode_row(stored, positions)
-                except (ValueError, TypeError) as error:
-                    raise RelationViolationError(
-                        f"{cls.declared_name} {cls.row_reference_label} {stored[0]} "
-                        f"cannot decode: {error}"
-                    ) from error
 
 
 class StoredColumnCarry:
@@ -2493,7 +2461,14 @@ class StoredColumnCarry:
                 db.execute(f"ALTER TABLE {_identifier(row.declared_name)} DROP COLUMN {_identifier(name)}")
 
 
-class TypedTable(MutationCapability, StoredColumnCarry, StoredRowDecoding, DeclaredFamily, DeclaredSchemaFacts, affix='Row', discovery_package='agent_comms'):
+class TypedTable(
+    MutationCapability,
+    StoredColumnCarry,
+    DeclaredFamily,
+    DeclaredSchemaFacts,
+    affix='Row',
+    discovery_package='agent_comms',
+):
     """The row declaration owns its table; no separate table/schema registry.
 
     Fields declare SQL capabilities with ``Annotated[T, Column(...)]``. Composite keys derive
@@ -2551,7 +2526,7 @@ class TypedTable(MutationCapability, StoredColumnCarry, StoredRowDecoding, Decla
 
 
     @classmethod
-    def _select_list(cls, table: type[StoredRowDecoding]) -> str:
+    def _select_list(cls, table: type[TypedTable]) -> str:
         return cls._column_list(tuple(cls.column_projection()))
 
 
@@ -3124,6 +3099,32 @@ class TypedTable(MutationCapability, StoredColumnCarry, StoredRowDecoding, Decla
         return (RowMutation.UPDATE.abort_trigger(
             row, when=condition, suffix="_frozen", message="Column values are immutable"),)
 
+    declared_name: ClassVar[str]
+
+    row_reference_label: ClassVar[str] = "rowid"
+
+    @classmethod
+    def row_reference(cls) -> str:
+        """The stored row's diagnostic identity, independent of its decoded value."""
+        return cls.row_reference_label
+
+    @classmethod
+    def require_decodable_rows(cls, db: sqlite3.Connection) -> None:
+        """Decode every row without keeping history-sized results in memory."""
+        with closing(db.execute(
+            f'SELECT {cls.row_reference()} AS "__stored_reference", '
+            f'{cls._select_list(cls)} FROM {_identifier(cls.declared_name)}'
+        )) as cursor:
+            positions = cls._positions(cls.result_columns(cursor), {"stored_reference": "__stored_reference"})
+            for stored in cursor:
+                try:
+                    cls._decode_row(stored, positions)
+                except (ValueError, TypeError) as error:
+                    raise RelationViolationError(
+                        f"{cls.declared_name} {cls.row_reference_label} {stored[0]} "
+                        f"cannot decode: {error}"
+                    ) from error
+
 
 @dataclass(frozen=True)
 class WriterOwnedResource(DeclaredFile):
@@ -3176,7 +3177,7 @@ class ProducedTable(ProducedRow, TypedTable, ProjectionSource, declared_name=Non
             for owner, members in cls.producer_members()
             for member in members
         }))
-        return hashlib.sha256(source.encode()).hexdigest()
+        return TextDigest.hex_of(source)
 
     @classmethod
     def producer_lineage(cls) -> tuple[tuple[type[ProjectionOutputs], ...], ...]:
@@ -3551,7 +3552,7 @@ class ExternalStore(ExternalFile, DeclaredFamily, affix="Store"):
 class GuardedExternalStore(ExternalStore, StoreGuard, ABC, declared_name=None):
     """External declarations lend the installer their existing file writer lock.
 
-    Keep StoreGuard before the shared ABC ancestor, as SqliteStore does.
+    Keep StoreGuard before the shared ABC ancestor, as SQLiteStorage does.
     """
 
     @classmethod
@@ -3779,7 +3780,7 @@ class DerivedStore(TypedStore, DerivedTables, RuntimeWriter):
         super().__init_subclass__(**kwargs)
         schema = json.dumps(cls.declared_schema(), sort_keys=True).encode()
         cls.filename = (
-            f"{declared_words(cls.__name__)}.{hashlib.sha256(schema).hexdigest()[:12]}.sqlite3"
+            f"{declared_words(cls.__name__)}.{TextDigest.hex_of(schema)[:12]}.sqlite3"
         )
 
 

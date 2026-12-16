@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import partial
 from typing import Annotated, Self
@@ -11,23 +10,17 @@ from typing import Annotated, Self
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution import input_attempt
-from agent_comms.cli_bridges.delivery_outcome import Outcome
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.delivers_input import DeliversInput
 from agent_comms.execution.input_lookup import InputLookup
-from agent_comms.execution.input_publication_read import InputPublicationRead
-from agent_comms.execution.context_provenance import Provenance, WireProvenance
+from agent_comms.execution.context_provenance import Provenance
 from agent_comms.execution.turn_context import ContextSegment
-from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_directions import MessageDirections
 from agent_comms.messaging.message_reads import MessageReferencesRead
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.messaging.projection_source import ProjectionSource
-from agent_comms.messaging.task_callbacks import DeliveredContext, TeamObservation
 import agent_comms.messaging.messages as messages
 import agent_comms.messaging.retained_task_facts as task_facts
 from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment
-from agent_comms.nominal.field_codec import FieldCodec, ThreadLookup, TurnId, WireOmitDefault
+from agent_comms.nominal.field_codec import FieldCodec, TurnId, WireOmitDefault
 from agent_comms.planning.owner_requests import OwnerRequestId, RequestDirective
 from agent_comms.planning.task_scope import TaskScope, TaskScopeSelection
 from agent_comms.registry.registry_names import RegistryNames
@@ -40,8 +33,6 @@ from agent_comms.registry.thread_identity import (
     UserThreadRole,
 )
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource
-from agent_comms.storage.typed_table import TypedTable
-from agent_comms.ui_model.message_category import MessageCategory
 from agent_comms.working_memory.working_memory_requests import AnnotationBudgetExhausted
 
 
@@ -431,7 +422,7 @@ class NativeInputConstraintPin(HumanConstraintPin):
         return dict(wording=FieldCodec.encode(original.context_provenance()),
                     author=origin.author.sender, author_role=FieldCodec.encode(UserThreadRole))
 
-    def require_wording_publication(self, registry: TaskRegistry[TaskOwner], original_source: InputPublicationRead[Provenance, input_attempt.StoredInput]) -> None:
+    def require_wording_publication(self, registry: TaskRegistry[TaskOwner], original_source: PublicationSnapshot) -> None:
         privacy, row = original_source.input_publication(self.subject)
         origin = row.origin.require_human()
         if origin.root_id != privacy.namespace:
@@ -488,8 +479,8 @@ class Constraint(ModelTaskDeclaration):
         return (task_facts.ConstraintTaskFact(message),)
 
 
-from agent_comms.execution.turn_context import ContextSegment
 from agent_comms.working_memory.working_memory_labels import ClassifierVersion, JevClassifier
+from agent_comms.messaging.publisher import PublicationSnapshot
 
 
 @dataclass(frozen=True, kw_only=True)

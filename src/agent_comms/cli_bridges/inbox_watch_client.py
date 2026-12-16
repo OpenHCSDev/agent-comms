@@ -13,8 +13,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import hashlib
-import json
 import os
 import re
 import secrets
@@ -80,6 +78,7 @@ from agent_comms.ui_model.observation_wire import (
     WEBSOCKET_HEARTBEAT_SECONDS,
 )
 from agent_comms_hooks.inbox_watch import main as dispatch_inbox_watch
+from agent_comms.nominal.text_digest import TextDigest
 
 
 class PrintLedger:
@@ -707,7 +706,7 @@ class InboxSocket:
             return
         data = base64.b64decode(arriving.read_text(encoding="ascii"))
         arriving.unlink()
-        if hashlib.sha256(data).hexdigest() != part.sha256:
+        if TextDigest.hex_of(data) != part.sha256:
             print(ClaudeMonitorFrame.file_corrupt_notice(
                 part.position, part.message, part.name), flush=True)
         else:

@@ -11,14 +11,10 @@ from agent_comms.nominal.field_codec import RootId
 from agent_comms.storage.typed_table import Column, ForeignKey, ImmutableRows, WithoutRowid
 
 
-class ResponseTable(ImmutableRows, PrivateCoordinatorTable):
-    """An immutable response definition with its write checks and append evidence."""
-
-    schema_error = PublicationActivationBlocked
 
 
 @dataclass(frozen=True)
-class PublicationAppendDispatches(ResponseTable, WithoutRowid):
+class PublicationAppendDispatches(ImmutableRows, PrivateCoordinatorTable, WithoutRowid):
     execution_id: Annotated[str, Column(primary_key=True)]
     exact_target: Annotated[
         str, Column(primary_key=True, check="length(exact_target) BETWEEN 1 AND 256")
@@ -50,3 +46,5 @@ class PublicationAppendDispatches(ResponseTable, WithoutRowid):
             attempt_ordinal=attempt_ordinal,
             dispatched_at_ms=self.dispatched_at_ms,
         )
+
+    schema_error = PublicationActivationBlocked

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import base64
 import binascii
-import hashlib
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -32,6 +31,7 @@ from agent_comms.storage.typed_table import (
 from agent_comms.transport.request import tool_field
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import ToolRefusedError
+from agent_comms.nominal.text_digest import TextDigest
 
 MAX_MESSAGE_FILE_MIB = 32
 MAX_MESSAGE_FILE_BYTES = MAX_MESSAGE_FILE_MIB * 1024 * 1024
@@ -101,7 +101,7 @@ class FileUpload(Base64Sized):
 
     @property
     def sha256(self) -> str:
-        return hashlib.sha256(self.content).hexdigest()
+        return TextDigest.hex_of(self.content)
 
     @staticmethod
     def require_bounded(uploads: tuple[FileUpload, ...]) -> None:

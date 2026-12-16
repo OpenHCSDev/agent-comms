@@ -17,7 +17,6 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
 from agent_comms.coordination.errors import DMPaintedBoundChanged
-from agent_comms.execution.external_transcript_file import ExternalTranscriptFile
 from agent_comms.messaging.activity_clocks import ChannelActivity
 from agent_comms.messaging.bus import BusSnapshot, DisplayUnread
 from agent_comms.messaging.bus_read_source import BusReadSource
@@ -65,11 +64,9 @@ from agent_comms.nominal.field_codec import (
     WireExclude,
     WireInline,
 )
-from agent_comms.planning.goal_execution_snapshot import GoalExecutionSnapshot
-from agent_comms.planning.goal_snapshots import GoalSnapshots
 from agent_comms.planning.todo_store_file import TodoStoreFile
 from agent_comms.registry.activity import ObservedActivity
-from agent_comms.registry.agent_activity import ActivityAnswers, AgentActivity
+from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.agent_settings_wire import SettingsScopeContext
 from agent_comms.registry.catalog_document import CatalogDocument
 from agent_comms.registry.catalog_store import ChannelCatalog
@@ -93,6 +90,8 @@ from agent_comms.ui_model.unread import (
     UnobservedUnread,
     UnreadPresentation,
 )
+from agent_comms.execution.transcript_sources import ExternalTranscript
+from agent_comms.planning.goal_snapshot_reader import GoalSnapshotReader
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,7 +161,7 @@ class ReadThrough(ChannelReadMark):
 class BusPresentation:
     def __init__(
         self, bus: BusReadSource, registry: Registration, catalog: ChannelCatalog,
-        agents: AgentActivity, goals: GoalSnapshots[Thread, GoalExecutionSnapshot, RegistrySnapshot, ActivityAnswers],
+        agents: AgentActivity, goals: GoalSnapshotReader,
     ):
         self.bus = bus
         self.registry = registry
@@ -540,7 +539,7 @@ class WireRevision(ReadState, ToolResult):
     ]
     external_transcripts: Annotated[
         tuple[FileRevision, ...],
-        *revision_source(lambda views: ExternalTranscriptFile.source_paths(views.root), StoresView, ExternalTranscriptsView),
+        *revision_source(lambda views: ExternalTranscript.source_paths(views.root), StoresView, ExternalTranscriptsView),
     ]
     team_frames: Annotated[
         tuple[FileRevision, ...],

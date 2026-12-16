@@ -16,9 +16,7 @@ import agent_comms.execution.input_disposition as input_disposition
 import agent_comms.registry.registry_store as registry_store
 from agent_comms.execution.context_provenance import Provenance
 from agent_comms.nominal.text_digest import TextDigest
-from agent_comms.execution.input_publication_read import InputPublicationRead
 from agent_comms.execution.input_root_authority import InputRootAuthority
-from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.response_acknowledgement import canonical_publication_key
 from agent_comms.coordination.tables.publications import PublicationIntents
 from agent_comms.errors import (
@@ -54,9 +52,7 @@ from agent_comms.storage.file_observation import FileRevision
 from agent_comms.waking.mute_ledger import MuteLedger
 
 
-class PublicationSnapshot(
-    InputPublicationRead[Provenance, input_attempt.StoredInput], BusSnapshot,
-):
+class PublicationSnapshot(BusSnapshot):
     """The original held bus cut with input-publication acquisition."""
 
     def input_publication(
@@ -68,6 +64,7 @@ class PublicationSnapshot(
             provenance.key,
         ).require_original_provenance(provenance)
         return privacy, row
+
 
 
 @dataclass(eq=False, repr=False)

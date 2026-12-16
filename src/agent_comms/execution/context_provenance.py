@@ -16,6 +16,7 @@ from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import TurnId
 from agent_comms.registry.thread_identity import ThreadIncarnation
+from agent_comms.nominal.text_digest import TextDigest
 
 
 @dataclass(frozen=True)
@@ -93,7 +94,7 @@ class FileProvenance(Sha256Digest, Provenance):
                 f"Original file is too large to be public text: {self.path!r} exceeds "
                 f"{self.max_public_text_bytes} bytes"
             )
-        self.require_digest(hashlib.sha256(raw).hexdigest())
+        self.require_digest(TextDigest.hex_of(raw))
         try:
             return raw.decode("utf-8")
         except UnicodeDecodeError as error:
@@ -116,7 +117,7 @@ class OwnerProvenance(Provenance):
 
     @classmethod
     def for_encoded(cls, owner: ThreadIncarnation, encoded: object, *, sort_keys: bool = False) -> OwnerProvenance:
-        return cls(owner, hashlib.sha256(json.dumps(encoded, sort_keys=sort_keys).encode()).hexdigest())
+        return cls(owner, TextDigest.hex_of(json.dumps(encoded, sort_keys=sort_keys)))
 
     def public_description(self) -> str:
         return f"Owner {self.owner.name} · born {self.owner.created_at} · revision {self.revision}"

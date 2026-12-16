@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 from abc import ABC, abstractmethod
@@ -29,6 +28,7 @@ from agent_comms.registry.activity import DrainDiagnostic
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import RuntimePatternFile
 from agent_comms.storage.store_files import AtomicFile
+from agent_comms.nominal.text_digest import TextDigest
 
 if TYPE_CHECKING:
     from agent_comms.execution.pi_events import Response
@@ -119,7 +119,7 @@ def record_drain_failure(
         "outcome": "inbox observation failed; this record grants no retry authority",
         **DiagnosticDocument.source_error_evidence(HeldDiagnosticSourceError(source_error)),
     }
-    digest = hashlib.sha256(json.dumps(document, sort_keys=True).encode()).hexdigest()
+    digest = TextDigest.hex_of(json.dumps(document, sort_keys=True))
     path = DiagnosticDocument.path_in(root, name=f"drain-{digest}")
     try:
         original = path.read_text()

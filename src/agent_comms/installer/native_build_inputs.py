@@ -21,6 +21,7 @@ from pathlib import Path
 from tempfile import TemporaryFile
 from time import monotonic
 from typing import IO, ClassVar, Self, TypedDict, Unpack, cast
+from agent_comms.nominal.text_digest import TextDigest
 
 INPUTS_PREFIX = "# agent-comms-native-inputs-v1 "
 
@@ -430,7 +431,7 @@ def built_tree_pin(manifest: Path) -> str:
         for line in manifest.read_text().splitlines(keepends=True)
         if not line.startswith(INPUTS_PREFIX)
     )
-    return hashlib.sha256((PREPARATION_SCHEME + "\n" + built).encode()).hexdigest()[:16]
+    return TextDigest.hex_of(PREPARATION_SCHEME + "\n" + built)[:16]
 
 
 @dataclass(frozen=True)

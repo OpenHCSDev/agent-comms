@@ -1,7 +1,6 @@
 """Session lookup and observation contracts below their lifetime owners."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable
 
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.registry.registry_document import RegistryEntry
@@ -31,8 +30,3 @@ class SessionIdentity(ABC):
     identifier: AcpSessionId
 
 
-class OwnedObservation(SessionIdentity):
-    """An original owner admits and joins observations until its stop begins."""
-
-    @abstractmethod
-    async def observe_live(self, observe: Callable[[], Awaitable[object]]) -> None: ...

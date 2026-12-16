@@ -6,7 +6,7 @@ from agent_comms.cli_bridges.tool_calls import CliToolArguments
 from agent_comms.execution.pi_events import PiEvent
 from agent_comms.installer.probes.carry import Carry
 from agent_comms.nominal.field_codec import Id128, MessageId, NominalSpelling, NominalText
-from agent_comms.planning.orders import HeadReviewRecord, Todo
+from agent_comms.planning.orders import HeadReviewRecord
 from agent_comms.planning.phase_artifacts import RecordedArtifact
 from agent_comms.planning.phase_evidence_ast import QualifiedName
 from agent_comms.planning.phase_evidence_declarations import (
@@ -65,10 +65,11 @@ from agent_comms.team.standing_rules import (
 from agent_comms.team.team_hud import TeamHud
 from agent_comms.transport.tools.orders import CommsOrderStoryTool, CommsTeamStoryTool
 from agent_comms.registry.thread_identity import ClaimScoped
-from agent_comms.storage.store_files import MultiFileStore, SingleFileStore, SqliteStore
+from agent_comms.storage.store_files import MultiFileStore, SingleFileStore
 from agent_comms.storage.typed_table import SingletonRow, WithoutRowid
 from agent_comms_hooks.process_claim import ProcessSingleton
 from agent_comms_hooks.queue_bypass import QueueBypassGuard
+from agent_comms.storage.locked_store import SQLiteStorage
 
 
 
@@ -901,7 +902,7 @@ class StoreGuardFamiliesPhase(StoreGuardsPhase):
 
     evidence = AllEvidence(
         (
-            ClassDeclared(SqliteStore.__name__, ("src/agent_comms/storage/store_files.py",)),
+            ClassDeclared(SQLiteStorage.__name__, ("src/agent_comms/storage/store_files.py",)),
             ClassDeclared(ProcessSingleton.__name__, ("src/agent_comms_hooks/process_claim.py",)),
             PatternAbsent(r"fcntl\.flock\(",
                           ("src", ":!src/agent_comms_hooks/process_claim.py", ":!src/agent_comms/skills/")),

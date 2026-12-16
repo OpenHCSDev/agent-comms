@@ -25,7 +25,6 @@ pushed commit; Core checks git for each, and edits it refuses stay for ok or bac
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -96,6 +95,7 @@ from agent_comms.transport.tools.orders import (
     CommsUnjudgedTool,
     CommsVerdictsTool,
 )
+from agent_comms.nominal.text_digest import TextDigest
 
 EDIT_LINE = "required with edit IDs: an exact diff line each edit contains; repeat for each"
 BRANCH = re.compile(r"\bisinstance\(|\bhasattr\(|^\s*(if|elif|match|case)\b|\bif\b.*\belse\b")
@@ -132,7 +132,7 @@ class Edit(EditCall):
 
     def code(self) -> str:
         """Four hex digits derived from the edit's own text; shown only after its full hunks."""
-        return hashlib.sha256((self.id + json.dumps([asdict(h) for h in self.hunks])).encode()).hexdigest()[:4]
+        return TextDigest.hex_of(self.id + json.dumps([asdict(h) for h in self.hunks]))[:4]
 
     def branches_added(self) -> int:
         return sum(hunk.branches_added() for hunk in self.hunks)

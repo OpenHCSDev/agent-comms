@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import math
 from abc import abstractmethod
 from collections.abc import Mapping
@@ -24,6 +23,7 @@ from agent_comms.nominal.field_codec import (
     RootId,
     SubclassUnion,
 )
+from agent_comms.nominal.text_digest import TextDigest
 
 
 def _canonical(value: object) -> bytes:
@@ -41,7 +41,7 @@ def public_envelope_digest(record: Mapping[str, object]) -> str:
         or not math.isfinite(timestamp)
     ):
         raise MalformedRecord("A keyed wire timestamp must be finite.")
-    return hashlib.sha256(_canonical(record)).hexdigest()
+    return TextDigest.hex_of(_canonical(record))
 
 
 def canonical_publication_key(execution_id: str, exact_target: str) -> str:

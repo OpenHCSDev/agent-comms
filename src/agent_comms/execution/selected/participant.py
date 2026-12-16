@@ -33,7 +33,6 @@ from agent_comms.coordination.response import LiveResponseOwner
 from agent_comms.coordination.snapshot import RecoverySnapshot
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.coordination.tables.executions import WireOrigin
-from agent_comms.coordination.tables.response_schema import ResponseTable
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.agent_events import CompactionEvent
 from agent_comms.execution.cursor_publication import CursorDelivery
@@ -80,6 +79,7 @@ from agent_comms.nominal.field_codec import (
     ThreadLookup,
     TurnId,
 )
+from agent_comms.coordination.tables.response_schema import PublicationAppendDispatches
 
 
 class NoLivePublication(MroDispatch):
@@ -454,7 +454,7 @@ class ClaimPass(DrainRecipient):
         with store.session.read():
             with measured.operation("participant_and_pending"):
                 CohortTable.require_installed(store.session._connection)
-                ResponseTable.require_installed(store.session._connection)
+                PublicationAppendDispatches.require_installed(store.session._connection)
                 NativeRuntimeTable.require_installed(store.session._connection)
                 participant = store.participants.get(lookup)
                 identity = ParticipantOwner(thread, participant.owner_identity.generation)

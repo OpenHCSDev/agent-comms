@@ -5,7 +5,6 @@ decoders produce the same transcript updates.
 """
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import BinaryIO
@@ -19,6 +18,7 @@ from agent_comms.cli_bridges.codex_records import (
 from agent_comms.cli_bridges.history import CodexHistory, JsonLinesFile, OfflineHistory
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, UnpublishedRuntimeUpdate
 from agent_comms.nominal.field_codec import StoredSessionId
+from agent_comms.nominal.text_digest import TextDigest
 
 
 @dataclass(frozen=True)
@@ -51,7 +51,7 @@ class CodexRollout(JsonLinesFile[RolloutRecord], CodexHistory, OfflineHistory):
     def record_updates(self, record: RolloutRecord, state: RolloutState, offset: int,
                        raw: bytes) -> Iterator[RuntimeUpdate]:
         yield from record.updates(state, offset)
-        digest = hashlib.sha256(raw).hexdigest()
+        digest = TextDigest.hex_of(raw)
         for index, _ in enumerate(record.instructions()):
             yield HistoricalInstruction(CodexRolloutProvenance(
                 path=str(self.source.resolve()), instruction=index,

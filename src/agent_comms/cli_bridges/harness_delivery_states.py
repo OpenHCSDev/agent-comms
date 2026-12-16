@@ -6,7 +6,6 @@ attempts can declare these families without importing the bridge transport.
 
 from __future__ import annotations
 
-import hashlib
 import sqlite3
 from abc import abstractmethod
 from dataclasses import dataclass, replace
@@ -31,6 +30,7 @@ from agent_comms.messaging.notification_progress import (
 )
 from agent_comms.nominal.field_codec import TranscriptRecordId
 from agent_comms.storage.recorded_time import Timestamped
+from agent_comms.nominal.text_digest import TextDigest
 
 if TYPE_CHECKING:
     from agent_comms.cli_bridges.shared import (
@@ -156,7 +156,7 @@ class EmittedRecord(MonitorEvidence, declared_name=None):
 
     @staticmethod
     def digest(lines: tuple[str, ...]) -> str:
-        return hashlib.sha256('\n'.join(lines).encode()).hexdigest()
+        return TextDigest.hex_of('\n'.join(lines))
 
     def emitted(self, lines: tuple[str, ...]) -> bool:
         return self.digest(lines) == self.shown

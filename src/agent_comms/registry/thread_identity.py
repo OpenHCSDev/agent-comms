@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import math
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, MutableMapping, Sequence
@@ -17,7 +16,6 @@ from metaclass_registry.declared_family import (
 
 from agent_comms.errors import RelationViolationError, RetiredThreadError
 from agent_comms.execution.participant_identity import ParticipantIdentity
-from agent_comms.messaging.message_clock_source import SenderClockSource
 from agent_comms.messaging.projection_source import ActivityDisplayOutputs, ProjectionSource
 from agent_comms.messaging.response_message_source import SenderReplyRole
 from agent_comms.messaging.response_policy import (
@@ -37,6 +35,7 @@ from agent_comms.nominal.field_codec import (
     WireValue,
 )
 from agent_comms.registry.cli_options import JsonFlagRecord
+from agent_comms.nominal.text_digest import TextDigest
 
 if TYPE_CHECKING:
     from agent_comms.messaging.messages import Message
@@ -351,7 +350,7 @@ class RecordedThreadIncarnation(ThreadIncarnation, ParticipantIdentity):
     def lookup(self) -> ThreadLookup:
         """The creation lookup, computed once for this recorded incarnation."""
         identity = f"agent-comms:thread-creation:v1\0{float(self.created_at)!r}".encode()
-        return ThreadLookup(hashlib.sha256(identity).hexdigest()[:32])
+        return ThreadLookup(TextDigest.hex_of(identity)[:32])
 
 
 @dataclass(frozen=True, eq=False)
@@ -615,7 +614,6 @@ class ThreadRole(
     DeclaredFamily,
     ActivityDisplayOutputs,
     ProjectionSource,
-    SenderClockSource,
     SenderReplyRole[ResponsePolicy],
     affix='ThreadRole',
 ):
@@ -708,6 +706,10 @@ class ThreadRole(
     def format_reply_route(cls, owner) -> str:
         """Format the reply route line only when this sender role hears each reply."""
         return ''
+
+    @classmethod
+    @abstractmethod
+    def last_user_input(cls, previous: float, timestamp: float) -> float: ...
 
 
 class NonExecutingThreadRole(ThreadRole, declared_name=None):

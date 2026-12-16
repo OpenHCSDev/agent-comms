@@ -3,7 +3,6 @@
 import os
 import tomllib
 from dataclasses import dataclass, field
-import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -18,6 +17,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_environment import RepositoryEnvironment
 from agent_comms.storage.store_files import AtomicFile
+from agent_comms.nominal.text_digest import TextDigest
 
 
 class RetainedEnvironmentId(Id128):
@@ -78,7 +78,7 @@ class DeclaredTestEnvironment:
         content = declaration.read_bytes()
         if content != committed.encode("utf-8"):
             raise ValueError(f"Commit {relative} before syncing the shared environment")
-        return declaration, revision, hashlib.sha256(content).hexdigest()
+        return declaration, revision, TextDigest.hex_of(content)
 
     def source(self) -> tuple[Path, str, str]:
         return self.committed(self.requirements)
@@ -175,7 +175,7 @@ class LockedProjectTestEnvironment(DeclaredTestEnvironment):
         _, lock_revision, lock_digest = self.committed(self.requirements.with_name("uv.lock"))
         if lock_revision != revision:
             raise ValueError("The project declaration and lock changed revisions during capture")
-        return declaration, revision, hashlib.sha256((digest + lock_digest).encode()).hexdigest()
+        return declaration, revision, TextDigest.hex_of(digest + lock_digest)
 
     def resolve(self, commands: InstallCommands, uv: Path, python: Path, directory: Path) -> Path:
         declaration, _, _ = self.source()
