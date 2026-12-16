@@ -15,7 +15,6 @@ from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessState
 from agent_comms.execution.runtime_info import RuntimeInfo
-from agent_comms.messaging.pending_count_source import PendingCountSource
 from agent_comms.nominal.field_codec import (
     JsonShapeFamily,
     JsonShapeMember,
@@ -26,7 +25,6 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.planning.goal_execution import GoalExecution
 from agent_comms.planning.goal_execution_snapshot import GoalExecutionSnapshot
-from agent_comms.planning.goal_snapshots import GoalSnapshots
 from agent_comms.planning.goal_waits import GoalWaits
 from agent_comms.registry.activity import Activity, ActivityData, ActivityState, ObservedActivity
 from agent_comms.registry.agent_activity import ActivityAnswers, AgentActivity, CapturedActivity
@@ -39,6 +37,8 @@ from agent_comms.registry.thread_presentation import (
 )
 from agent_comms.registry.thread_status import ActiveThreadPresence, ThreadStatus, ThreadStatusName
 from agent_comms.registry.threads import Thread
+from agent_comms.messaging.bus_reader import BusReader
+from agent_comms.planning.goal_snapshot_reader import GoalSnapshotReader
 
 
 @dataclass(frozen=True)
@@ -67,19 +67,19 @@ class InboxRead(DeclaredFamily, affix="Read"):
     """Whether a thread read counts each thread's unread messages."""
 
     @abstractmethod
-    def counts(self, bus: PendingCountSource, names: Sequence[str]) -> Mapping[str, InboxCount]: ...
+    def counts(self, bus: BusReader, names: Sequence[str]) -> Mapping[str, InboxCount]: ...
 
 
 @dataclass(frozen=True)
 class CountedRead(InboxRead):
-    def counts(self, bus: PendingCountSource, names: Sequence[str]) -> Mapping[str, InboxCount]:
+    def counts(self, bus: BusReader, names: Sequence[str]) -> Mapping[str, InboxCount]:
         # One bus snapshot for every thread, not one per thread.
         return {name: CountedInbox(count) for name, count in bus.pending_counts_all(names).items()}
 
 
 @dataclass(frozen=True)
 class UncountedRead(InboxRead):
-    def counts(self, bus: PendingCountSource, names: Sequence[str]) -> Mapping[str, InboxCount]:
+    def counts(self, bus: BusReader, names: Sequence[str]) -> Mapping[str, InboxCount]:
         return {name: UncountedInbox() for name in names}
 
 
@@ -102,9 +102,9 @@ class ThreadRecord(PresenceExcludedReply):
     def list_threads(
         cls,
         snapshot: RegistrySnapshot,
-        bus: PendingCountSource,
+        bus: BusReader,
         agents: AgentActivity,
-        goals: GoalSnapshots[Thread, GoalExecutionSnapshot, RegistrySnapshot, ActivityAnswers],
+        goals: GoalSnapshotReader[Thread, GoalExecutionSnapshot, RegistrySnapshot, ActivityAnswers],
         *,
         active_only: bool = False,
     ) -> tuple[ThreadRecord, ...]:
@@ -122,7 +122,7 @@ class ThreadRecord(PresenceExcludedReply):
         cls,
         snapshot: RegistrySnapshot,
         agents: AgentActivity,
-        goals: GoalSnapshots[Thread, GoalExecutionSnapshot, RegistrySnapshot, ActivityAnswers],
+        goals: GoalSnapshotReader[Thread, GoalExecutionSnapshot, RegistrySnapshot, ActivityAnswers],
         threads: Iterable[Thread],
         pending: Mapping[str, InboxCount],
     ) -> tuple[ThreadRecord, ...]:
@@ -185,7 +185,7 @@ class ThreadView(ThreadRecord):
         cls,
         snapshot: RegistrySnapshot,
         agents: AgentActivity,
-        goals: GoalSnapshots[Thread, GoalExecutionSnapshot, RegistrySnapshot, ActivityAnswers],
+        goals: GoalSnapshotReader[Thread, GoalExecutionSnapshot, RegistrySnapshot, ActivityAnswers],
     ) -> tuple[ThreadView, ...]:
         """Who is here: live presences, with no unread scan that grows with history."""
         live = tuple(thread.name for thread in snapshot.active_threads(snapshot.active_candidates()))
@@ -201,7 +201,7 @@ class ThreadView(ThreadRecord):
         cls,
         snapshot: RegistrySnapshot,
         agents: AgentActivity,
-        goals: GoalSnapshots[Thread, GoalExecutionSnapshot, RegistrySnapshot, ActivityAnswers],
+        goals: GoalSnapshotReader[Thread, GoalExecutionSnapshot, RegistrySnapshot, ActivityAnswers],
         visibility: RosterVisibility,
         *,
         names: Iterable[str] | None = None,

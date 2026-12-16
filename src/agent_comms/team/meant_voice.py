@@ -7,11 +7,15 @@ from abc import abstractmethod
 from agent_comms.comms import Comms
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.task_attachments.owner_notices import MeantNotice
-from agent_comms.team.rule_deal import RuleDeal, Speaking
+from agent_comms.team.rule_deal import RuleDeal
 from agent_comms.team.rule_deal_audit import Asked
+from agent_comms.storage.locked_store import DocumentChange
+from agent_comms.team.rule_deal_audit import MeantRecord
+from agent_comms.team.rule_deal_audit import SessionAudit
+from agent_comms.team.rule_deal import Voice
 
 
-class BusVoice(Speaking):
+class BusVoice(Voice):
     """Every gate that publishes on the bus: a member names only the thread it gates."""
 
     comms: Comms
@@ -32,3 +36,28 @@ class BusVoice(Speaking):
         reference = self.comms.bus.bus.message_reference(question.message_id)
         for human in self.comms.registry.snapshot().user_thread().existing():
             self.comms.messaging.send(self.speaker(), human.name, answer, answers=(reference,))
+
+    def question(self, deal: RuleDeal, audit: SessionAudit, answered: frozenset[str]) -> None:
+        """After an audit edit: ask about the probes it newly answered, once."""
+
+        def asked(meant: MeantRecord) -> DocumentChange[MeantRecord, MeantRecord]:
+            covered = meant.covering(answered)
+            fresh = answered - covered.asked
+            if not fresh:
+                return DocumentChange.to(covered)
+            line = audit.his_question(fresh)
+            return DocumentChange.to(covered.asking(fresh, self.say(line, deal)))
+
+        deal.meant.update(asked)
+
+    def escalate(self, deal: RuleDeal, audit: SessionAudit) -> None:
+        """Each successful non-answer edit is one dodge. Retrying a refused tool is not a
+        new commitment and cannot repeatedly escalate the same unchanged audit."""
+
+        def escalated(meant: MeantRecord) -> DocumentChange[MeantRecord, MeantRecord]:
+            words = audit.answers_for(meant.open[0].message_id) if meant.open else ()
+            if not words or meant.answered_by(audit):
+                return DocumentChange.to(meant)
+            return DocumentChange.to(meant.said(self.say(meant.next_line(audit), deal)))
+
+        deal.meant.update(escalated)

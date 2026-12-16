@@ -10,24 +10,14 @@ from agent_comms.registry.task_owner import TaskOwner
 from agent_comms.registry.task_registry import TaskRegistry
 from agent_comms.registry.thread_identity import ClaimedIdentity
 from agent_comms.registry.user_thread_lookup import UserThreadLookup
+from agent_comms.registry.registry_document import RegistrySnapshot
 
 
-class InputRegistry[Owner: TaskOwner](TaskRegistry[Owner]):
-    __slots__ = ()
-
-    @abstractmethod
-    def require_active(self, name: str) -> Owner: ...
-
-    @abstractmethod
-    def claimed_identity(self, name: str) -> ClaimedIdentity: ...
-
-    @abstractmethod
-    def user_thread(self) -> UserThreadLookup[Owner]: ...
 
 
 class InputAuthorityCut[Owner: TaskOwner](ABC):
     __slots__ = ()
-    snapshot: InputRegistry[Owner]
+    snapshot: RegistrySnapshot[Owner]
     privacy: InputRootAuthority
 
 

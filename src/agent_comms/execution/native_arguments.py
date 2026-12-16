@@ -33,6 +33,7 @@ from agent_comms.execution.provider_account import (
 from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ThinkingChoice, ThinkingLevel
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, SingleFieldValue, SubclassUnion
 from agent_comms.transport.native_tool_mode import NativeToolMode
+from agent_comms.team.rule_deal import UndealtRecord
 
 if TYPE_CHECKING:
     from agent_comms.execution.owner_lifecycle import OwnerLifecycle
@@ -212,11 +213,6 @@ class ClientHost(TurnHost):
 TurnHost.here = ClientHost()
 
 
-class UndealtRuleDeal(ABC):
-    """A session's undealt rule-gate record, owning how it disables its own mode."""
-
-    @abstractmethod
-    def disabled(self) -> Self: ...
 
 
 class CompactionCap:
@@ -265,7 +261,7 @@ class ModelProvider(DeclaredFamily, CompactionCap, affix="Provider"):
         return mode
 
     @classmethod
-    def undealt[Record: UndealtRuleDeal](cls, record: Record) -> Record:
+    def undealt[Record: UndealtRecord](cls, record: Record) -> Record:
         """The rule-gate settings a never-dealt thread on this provider starts from."""
         return record
 
@@ -424,7 +420,7 @@ class ClmLocalProvider(ModelProvider, declared_name="clm-local"):
         return ContextLanguageModelMode(owner)
 
     @classmethod
-    def undealt[Record: UndealtRuleDeal](cls, record: Record) -> Record:
+    def undealt[Record: UndealtRecord](cls, record: Record) -> Record:
         """No papers, rules or audit by default (Tristan, 2026-11-20): the deal is context the
         checkpoint never saw and its window cannot hold, and its audit is not its protocol."""
 

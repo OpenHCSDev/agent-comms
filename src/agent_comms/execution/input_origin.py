@@ -11,7 +11,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging import initial_origin
 from agent_comms.execution.controller import NO_CONTROLLER
-from agent_comms.execution.input_ingress import InputIngressContext, InputRegistry
+from agent_comms.execution.input_ingress import InputIngressContext
 from agent_comms.execution.input_key import InputKey, InputKeyText
 from agent_comms.execution.context_provenance import Provenance
 from agent_comms.execution.harness_session import HarnessSession
@@ -27,6 +27,7 @@ from agent_comms.registry.task_owner import TaskOwner
 from agent_comms.registry.task_registry import TaskRegistry
 from agent_comms.registry.thread_identity import ClaimedIdentity, ClaimScoped
 from agent_comms.transport.tool_result import ToolResult
+from agent_comms.registry.registry_document import RegistrySnapshot
 
 
 class InputDelivery:
@@ -49,7 +50,7 @@ class InputOrigin(DeclaredFamily, affix="InputOrigin"):
     """The original reservation owns this source through every disposition."""
 
     def require_ingress[Owner: TaskOwner](
-        self, comms: InputIngressContext[Owner], snapshot: InputRegistry[Owner],
+        self, comms: InputIngressContext[Owner], snapshot: RegistrySnapshot[Owner],
         claim_scope: ClaimedIdentity, controller,
     ) -> None:
         pass
@@ -155,7 +156,7 @@ class HumanInputOrigin(InputOrigin, ClaimScoped, ToolResult):
 
     @staticmethod
     def _require_owner[Owner: TaskOwner](
-        snapshot: InputRegistry[Owner], claim_scope: ClaimedIdentity,
+        snapshot: RegistrySnapshot[Owner], claim_scope: ClaimedIdentity,
     ) -> Owner:
         owner = snapshot.require_active(claim_scope.incarnation.name)
         if snapshot.claimed_identity(owner.name) != claim_scope:

@@ -581,29 +581,6 @@ class StoreBusy(StoreContention):
 DEFAULT_STORE_CONTENTION = StoreWait()
 
 
-class SqliteStore(StoreGuard, ABC):
-    """SQLite owns ordinary connection concurrency; file guards protect maintenance."""
-
-    __slots__ = ()
-
-    @classmethod
-    @abstractmethod
-    def writer(
-        cls, path: str | os.PathLike[str], contention: StoreContention = DEFAULT_STORE_CONTENTION,
-        *, isolation_level: IsolationLevel = DEFAULT_ISOLATION,
-        uri: bool = False, check_same_thread: bool = True,
-    ) -> sqlite3.Connection:
-        """Open the file family's writer with its declared contention policy and options."""
-
-    @classmethod
-    @contextmanager
-    def exclusive_writer(
-        cls, path: Path, *, isolation_level: IsolationLevel = None, uri: bool = False,
-    ) -> Iterator[sqlite3.Connection]:
-        """Serialize schema reconciliation and WAL truncation with other maintenance."""
-        with (cls.write_guard(path),
-              closing(cls.writer(path, isolation_level=isolation_level, uri=uri)) as db):
-            yield db
 
 
 def store_lock_path(store_path: Path) -> Path:

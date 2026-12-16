@@ -30,7 +30,6 @@ from typing import Annotated, Literal
 
 from agent_comms.errors import OutsideRegistrySlice, RelationViolationError, UnregisteredThreadError
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.input_ingress import InputRegistry
 from agent_comms.registry.native_owner_registry import NativeOwnerRegistry
 from agent_comms.execution.restart_refusals import (
     OwnerBusyRefusal,
@@ -1003,7 +1002,6 @@ class RegistrySnapshot(
     RegistryProvenance,
     ToolResult,
     ThreadOwnerSource[Thread],
-    InputRegistry[Thread],
     ActivityRegistryRead,
     ClaimRegistryRead[Thread],
 ):
@@ -1345,6 +1343,13 @@ class RegistrySnapshot(
             raise RelationViolationError("Stopping owner process changed")
         if self.claim_generation(expected.name) != claim_scope:
             raise RelationViolationError("Stopping owner claim_scope changed")
+
+
+    @abstractmethod
+    def require_active(self, name: str) -> Thread: ...
+
+    @abstractmethod
+    def user_thread(self) -> UserThreadLookup[Thread]: ...
 
 
 @dataclass(frozen=True, slots=True)

@@ -32,7 +32,6 @@ from agent_comms.messaging.read_basis import (
     ReadCursor,
 )
 from agent_comms.messaging.recorded_bus import NoRecordedBus, RecordedBus, RecordedBusIdentity
-from agent_comms.messaging.transcript_read_mark import MarksTranscriptRead
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, SingleFieldValue, SubclassUnion
 from agent_comms.nominal.sealed import Sealed
 from agent_comms.registry.registry_document import RegistrySnapshot
@@ -44,6 +43,7 @@ from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import CarriedDocument
 from agent_comms.storage.private_path import ObservedPath
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
+from abc import ABC
 
 class ReadNotice(SubclassUnion, affix="ReadNotice"):
     """A decoded notice owns consumption and whether it has anything to display."""
@@ -112,7 +112,13 @@ class ReadDocument:
         )
 
 
-class ReadLedger(MarksTranscriptRead, SingleFileStore, Sealed, ThreadOwnedState, CarriedDocument[ReadDocument], DependentStateTier):
+class ReadLedger(
+    SingleFileStore,
+    Sealed,
+    ThreadOwnedState,
+    CarriedDocument[ReadDocument],
+    DependentStateTier,
+):
     filename = "read_ledger.json"
 
     record_type = ReadDocument

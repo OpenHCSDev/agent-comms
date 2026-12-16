@@ -31,10 +31,8 @@ from metaclass_registry.declared_family import DeclaredFamily
 from python_introspect.jsonable import RegisteredClassChoices
 from python_introspect.validation import validate_annotated_dataclass
 
-from agent_comms.execution.compaction_redeal import CompactionRedeal
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.pi_counts import PiCount, UnreportedCount
-from agent_comms.execution.native_arguments import UndealtRuleDeal
 from agent_comms.nominal.field_codec import (
     Description,
     FieldCodec,
@@ -52,7 +50,6 @@ from agent_comms.team.deal_delivery import (
     SystemPromptDelivery,
 )
 from agent_comms.team.dealt_sources import DealtSources, DealtSourceSelection
-from agent_comms.team.instruction_deck import DealtCalls
 from agent_comms.team.prompt_reads import DealtRead, DealtSource
 from agent_comms.team.rule_deal_audit import (
     Asked,
@@ -67,6 +64,12 @@ from agent_comms.team.rule_deal_audit import (
     RefreshCycleStore,
     SessionAudit,
 )
+from agent_comms.team.instruction_deck import GateNotices
+from agent_comms.team.instruction_deck import QuietGate
+from agent_comms.team.instruction_deck import RecordedGateCall
+from agent_comms.storage.store_files import StoreGuard
+from contextlib import contextmanager
+import os
 
 
 class Voice(ABC):
@@ -88,38 +91,6 @@ class Voice(ABC):
         return Mute()
 
 
-class Speaking(Voice):
-    """A voice that reaches its session. The question and its escalation are decided here, for
-    every backend; a member says how a line reaches the session and how its answer is shown."""
-
-    @abstractmethod
-    def say(self, line: str, deal: RuleDeal) -> Asked:
-        """Put this line in front of the session as the owner's."""
-
-    def question(self, deal: RuleDeal, audit: SessionAudit, answered: frozenset[str]) -> None:
-        """After an audit edit: ask about the probes it newly answered, once."""
-
-        def asked(meant: MeantRecord) -> DocumentChange[MeantRecord, MeantRecord]:
-            covered = meant.covering(answered)
-            fresh = answered - covered.asked
-            if not fresh:
-                return DocumentChange.to(covered)
-            line = audit.his_question(fresh)
-            return DocumentChange.to(covered.asking(fresh, self.say(line, deal)))
-
-        deal.meant.update(asked)
-
-    def escalate(self, deal: RuleDeal, audit: SessionAudit) -> None:
-        """Each successful non-answer edit is one dodge. Retrying a refused tool is not a
-        new commitment and cannot repeatedly escalate the same unchanged audit."""
-
-        def escalated(meant: MeantRecord) -> DocumentChange[MeantRecord, MeantRecord]:
-            words = audit.answers_for(meant.open[0].message_id) if meant.open else ()
-            if not words or meant.answered_by(audit):
-                return DocumentChange.to(meant)
-            return DocumentChange.to(meant.said(self.say(meant.next_line(audit), deal)))
-
-        deal.meant.update(escalated)
 
 
 class Mute(Voice):
@@ -173,7 +144,7 @@ class ToolGateState(State):
         return self
 
     @abstractmethod
-    def enforce(self, gate: ToolGate, tool: str) -> None:
+    def enforce(self, gate: DealtRuleGate, tool: str) -> None:
         """Refuse this call, or let it run."""
 
     @abstractmethod
@@ -199,7 +170,7 @@ class Open(PermitsDealtRead, PermitsSourceRead, ToolGateState):
     def is_open(self) -> bool:
         return True
 
-    def enforce(self, gate: ToolGate, tool: str) -> None:
+    def enforce(self, gate: DealtRuleGate, tool: str) -> None:
         return
 
 
@@ -217,7 +188,7 @@ class Blocked(ToolGateState):
 
     cause: Owed
 
-    def enforce(self, gate: ToolGate, tool: str) -> None:
+    def enforce(self, gate: DealtRuleGate, tool: str) -> None:
         gate.blocked(self.cause, tool)
 
     def permits_read(self, path: Path) -> bool:
@@ -610,7 +581,7 @@ class DealRecord(RuleGateSettings, DealPromptRecord):
 
 
 @dataclass(frozen=True)
-class UndealtRecord(DealRecord, UndealtRuleDeal):
+class UndealtRecord(DealRecord):
     """The record of a session with no deal on disk: nothing dealt, nothing due."""
 
     dealt: tuple[Path, ...] = ()
@@ -852,7 +823,7 @@ class UnreadableAudit(Owed):
         return False
 
 
-class RuleDeal(State, DealtCalls):
+class RuleDeal(State, StoreGuard):
     """One session's deal: the files beside its `stem` that record what it was dealt, what it
     has read in full and the audit it wrote."""
 
@@ -1042,6 +1013,45 @@ class RuleDeal(State, DealtCalls):
                 record.write(line)
                 return first
 
+    @property
+    @abstractmethod
+    def stem(self) -> Path:
+        """The backend's identity selects the session's state location."""
+
+    @property
+    def calls(self) -> Path:
+        return self.stem.with_suffix(".calls")
+
+    def count_call(self) -> int:
+        with self.calls.open("ab", buffering=0) as calls:
+            calls.write(QuietGate.marker())
+            return calls.tell()
+
+    @property
+    def refusals(self) -> Path:
+        """One byte per refused call since the deal: what Tristan's line counts, apart from the
+        call ordinals the notices carry (2026-11-06: "that's 199 tries" counted every call)."""
+        return self.stem.with_suffix(".refusals")
+
+    def count_refusal(self) -> int:
+        with self.refusals.open("ab", buffering=0) as refusals:
+            refusals.write(QuietGate.marker())
+            return refusals.tell()
+
+    @contextmanager
+    def recorded_call(self) -> Iterator[RecordedGateCall]:
+        """Order the refusal/read transition and its publication against parallel calls.
+
+        The first-read record and the refusal marker must observe the same order as
+        their ordinals. Keep this session's lock through publication so the read notice
+        cannot overtake the refusal it answers. Ordinary tool completions only append.
+        """
+        with self.write_guard(self.calls):
+            fd = os.open(self.calls, os.O_CREAT | os.O_RDWR, 0o600)
+            with os.fdopen(fd, "r+b", buffering=0) as record:
+                notices = GateNotices.from_marker(record.read(1))
+                yield RecordedGateCall(notices, self.count_call(), record)
+
 
 @dataclass(frozen=True)
 class SessionRuleDeal(RuleDeal):
@@ -1054,9 +1064,11 @@ class SessionRuleDeal(RuleDeal):
         return self.path
 
 
-class ToolGate(RuleDeal):
-    """A deal that judges each tool call before it runs. Each requirement is a parent declaring
-    the case it can owe; this base requires nothing."""
+
+
+class DealtRuleGate(RuleDeal, owes=(UnreadableAudit, Unmeant, Unread, Unaudited)):
+    """Read every batch, answer the owner's words and the probes, say whether you meant it:
+    the gate every backend runs."""
 
     def judge_tool(self, tool: str) -> None:
         """Refuse this call while anything is owed, or let it run."""
@@ -1102,12 +1114,7 @@ class ToolGate(RuleDeal):
         """Deliver this refusal to the model the way the backend refuses a tool call."""
 
 
-class DealtRuleGate(ToolGate, owes=(UnreadableAudit, Unmeant, Unread, Unaudited)):
-    """Read every batch, answer the owner's words and the probes, say whether you meant it:
-    the gate every backend runs."""
-
-
-class Redeals(RuleDeal, CompactionRedeal):
+class Redeals(RuleDeal):
     """A deal its backend renews itself: at the first start, after each compaction, and at
     each declared share of post-compaction free room, using the backend's retained count."""
 

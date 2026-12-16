@@ -42,22 +42,20 @@ class ScopedMessage(MessageReferenceRead):
     def user_task_facts(self) -> Iterable[object]: ...
 
 
-class DirectableMessage[Message](ABC):
-    """A message whose sender can be checked and whose task can direct owner goals."""
-    __slots__ = ()
-    sender: str
-
-    @abstractmethod
-    def direct(self, goals: MessageDirections[Message]) -> None: ...
 
 
-class PublishedRecord[Message](DirectableMessage[Message]):
+class PublishedRecord[Message]:
     """A committed bus record carrying its authored message."""
     __slots__ = ()
 
     @property
     @abstractmethod
     def message(self) -> Message: ...
+
+    sender: str
+
+    @abstractmethod
+    def direct(self, goals: MessageDirections[Message]) -> None: ...
 
 
 type RecordBuilder[Record] = Callable[[int, sqlite3.Connection], Record]

@@ -53,8 +53,6 @@ from agent_comms.execution.pi_wire import (
 )
 from agent_comms.execution.provider_records import ReportedText
 from agent_comms.execution.transcript_routes import (
-    TrackedInputEntry,
-    TranscriptEventsEntry,
     TranscriptProjection,
     _SessionRoutes,
 )
@@ -110,7 +108,7 @@ class NoEntryId(UnroutedEntry, NullMember):
 
 
 @dataclass(frozen=True, kw_only=True)
-class RecordedEntry(UnroutedEntry, TranscriptEventsEntry, FinalReplyPiPayload, PiPayload):
+class RecordedEntry(UnroutedEntry, FinalReplyPiPayload, PiPayload):
     """Shared source identity and projection; each journal declares its own clock."""
 
     id: str | NoEntryId = NoEntryId()
@@ -169,6 +167,9 @@ class RecordedEntry(UnroutedEntry, TranscriptEventsEntry, FinalReplyPiPayload, P
         if not self.id:
             raise ValueError("Native publication requires an original entry ID")
         return str(self.id)
+
+    @abstractmethod
+    def events(self, context: TranscriptProjection) -> list[TranscriptEvent]: ...
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -700,7 +701,7 @@ class _EndSourceImport(Exception):
 
 
 @dataclass(frozen=True, kw_only=True)
-class MessageEntry(TrackedInputEntry, RoutedNativeEntry):
+class MessageEntry(RoutedNativeEntry):
     def preserve_evidence(self, raw: dict) -> MessageEntry:
         message = raw[FieldCodec.record_key(type(self), "message")]
         # Opaque display roles must not hide a tracked ID from proof readers.

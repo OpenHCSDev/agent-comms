@@ -15,7 +15,6 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 
 from agent_comms.execution.agent_event import AgentEvent as AgentEvent
-from agent_comms.execution.compaction_redeal import CompactionRedeal
 from agent_comms.execution.acp_failure import (
     NativeTurnOutcome,
     NoRetry,
@@ -54,6 +53,7 @@ from agent_comms.execution.input_event_source import InputEventSource
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, ToolCallId, TurnId
 from agent_comms.transcript.transcript_events import SentTranscript
 from agent_comms.transport.tool_declaration import OtherAction, ToolAction, ToolDeclaration
+from agent_comms.team.rule_deal import Redeals
 
 
 @dataclass(frozen=True)
@@ -209,7 +209,7 @@ class CompactionEvent(AgentEvent, DeclaredFamily, affix="Event"):
     def phase(self) -> str:
         """ACP phase of this observation."""
 
-    def deal_rules(self, deal: CompactionRedeal) -> None:
+    def deal_rules(self, deal: Redeals) -> None:
         """Only a compaction that placed its summary drops the rules from context."""
 
     @property
@@ -248,7 +248,7 @@ class CompactionEnd(CompactionFinish):
     def phase(self) -> str:
         return "end"
 
-    def deal_rules(self, deal: CompactionRedeal) -> None:
+    def deal_rules(self, deal: Redeals) -> None:
         """The summary that replaced the context is a paraphrase of the rules: deal them again,
         saying when it compacted so the fresh context reads the cause instead of guessing it."""
         deal.redeal_compacted(

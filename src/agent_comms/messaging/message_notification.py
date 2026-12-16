@@ -13,7 +13,7 @@ from agent_comms.messaging.notification_assignment import (
     NotificationReadMark,
     NotificationSelection,
 )
-from agent_comms.messaging.notification_contracts import NotificationEvidenceSource, RevisionChanges, RecipientActivityRead
+from agent_comms.messaging.notification_contracts import NotificationEvidenceSource, RevisionChanges
 
 
 from abc import abstractmethod
@@ -55,6 +55,7 @@ from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 from agent_comms.registry.threads import NativeThread, Thread
+from agent_comms.registry.recipient_activity import RecipientActivity
 
 
 
@@ -357,7 +358,7 @@ class MessageNotification(AssignmentNotice[DeliveryProgress]):
         cls,
         read_cut: HumanReadCut,
         snapshot: NamespaceRead[Member, Selection],
-        observations: Mapping[ThreadLookup, RecipientActivityRead[AssignmentNotice[DeliveryProgress], AssignmentProgress, DeliveryProgress]],
+        observations: Mapping[ThreadLookup, RecipientActivity[AssignmentNotice[DeliveryProgress], AssignmentProgress, DeliveryProgress]],
         *,
         assignment_read: NotificationAssignmentRead,
     ) -> NotificationWindow:

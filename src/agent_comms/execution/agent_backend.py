@@ -34,21 +34,13 @@ from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.process_platform import ProcessState
 from agent_comms_hooks import ToolRefusedError
 from agent_comms.execution.agent_event import AgentEvent
-from agent_comms.execution.backend_query import (
-    BackendQuery,
-    BackendQueryResponse,
-    ContextCommitProof,
-    TurnInputContent,
-)
+from agent_comms.execution.backend_query import BackendQuery, BackendQueryResponse, TurnInputContent
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.history_view import OwnHistory
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import CompactionCap, ModelProvider
 from agent_comms.execution.session_revision import NoSessionObservation, SessionObservation
-from agent_comms.execution.transcript_cursor_reads import (
-    TranscriptHistorySource,
-    TranscriptRuntime,
-)
+from agent_comms.execution.transcript_cursor_reads import TranscriptHistorySource
 from agent_comms.execution.turn_outcome import TurnOutcome
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, TurnId
@@ -59,6 +51,8 @@ from agent_comms.registry.thread_identity import (
 )
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.transport.tool_result import DeclaredReply
+from agent_comms.execution.native_input_proof import NativeContextProof
+from collections.abc import Iterable
 
 if TYPE_CHECKING:
     from agent_comms.execution.owned_turn import TurnDelivery
@@ -164,7 +158,7 @@ class BackendDeclarationError(TypeError):
     """A backend declaration is incomplete; the message names every missing piece."""
 
 
-class RuntimeLocation(DeclaredFamily, TranscriptRuntime, affix='Runtime'):
+class RuntimeLocation(DeclaredFamily, affix='Runtime'):
     """Runtime behavior derived once by the owning thread record."""
 
     path: str
@@ -322,7 +316,7 @@ class InputStartListener(ABC):
     @abstractmethod
     def following(self, public_id: InputId, native_id: InputId, text: str) -> bool: ...
 
-    async def original_context_committed(self, sent_text: str, context: ContextCommitProof) -> None:
+    async def original_context_committed(self, sent_text: str, context: NativeContextProof) -> None:
         """An unowned input has no durable ordinary disposition to acknowledge."""
         return None
 
@@ -330,7 +324,7 @@ class InputStartListener(ABC):
         self,
         public_id: InputId,
         sent_text: str,
-        context: ContextCommitProof,
+        context: NativeContextProof,
     ) -> None:
         """An unowned following input has no durable ordinary disposition."""
         return None

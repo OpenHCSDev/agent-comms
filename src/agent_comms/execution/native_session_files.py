@@ -24,12 +24,12 @@ from agent_comms.execution.native_input_proof import NativeInputProof
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.execution.pi_counts import PiCount
-from agent_comms.execution.session_revision import ObservedSessionFiles
 from agent_comms.nominal.field_codec import FieldCodec, JsonValue, WireName
 from agent_comms.storage.locked_store import DurableFile, PatternFile
 from agent_comms.storage.private_path import PrivateDirectoryRole, PrivateFileRole, TrustedAncestorRole
 from agent_comms.storage.store_files import AtomicFile
 from agent_comms_hooks.process_claim import ProcessSingleton
+from abc import ABC
 
 
 class SessionFiles:
@@ -184,7 +184,7 @@ class NativeSessionLocks(NativeTranscriptFiles):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class NativeSessionFiles(NativeSessionIdentity, NativeTranscriptFiles, ObservedSessionFiles):
+class NativeSessionFiles(NativeSessionIdentity, NativeTranscriptFiles):
     """Bind the existing saved identity to its bus and participant namespace."""
 
     root: Path

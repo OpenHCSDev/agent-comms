@@ -15,7 +15,6 @@ from agent_comms.cli_bridges.delivery_outcome import Outcome
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.delivers_input import DeliversInput
 from agent_comms.execution.input_lookup import InputLookup
-from agent_comms.execution.input_publication_read import InputPublicationRead
 from agent_comms.execution.context_provenance import Provenance, WireProvenance
 from agent_comms.execution.turn_context import ContextSegment
 from agent_comms.messaging.channel_targets import CommandTarget
@@ -431,7 +430,7 @@ class NativeInputConstraintPin(HumanConstraintPin):
         return dict(wording=FieldCodec.encode(original.context_provenance()),
                     author=origin.author.sender, author_role=FieldCodec.encode(UserThreadRole))
 
-    def require_wording_publication(self, registry: TaskRegistry[TaskOwner], original_source: InputPublicationRead[Provenance, input_attempt.StoredInput]) -> None:
+    def require_wording_publication(self, registry: TaskRegistry[TaskOwner], original_source: PublicationSnapshot[Provenance, input_attempt.StoredInput]) -> None:
         privacy, row = original_source.input_publication(self.subject)
         origin = row.origin.require_human()
         if origin.root_id != privacy.namespace:
@@ -488,8 +487,8 @@ class Constraint(ModelTaskDeclaration):
         return (task_facts.ConstraintTaskFact(message),)
 
 
-from agent_comms.execution.turn_context import ContextSegment
 from agent_comms.working_memory.working_memory_labels import ClassifierVersion, JevClassifier
+from agent_comms.messaging.publisher import PublicationSnapshot
 
 
 @dataclass(frozen=True, kw_only=True)

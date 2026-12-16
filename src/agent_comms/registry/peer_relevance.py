@@ -33,12 +33,6 @@ class GoalProjection:
         return ()
 
 
-class GoalShown(RelevanceCapability, GoalProjection):
-    """The peer list says what the peer is working on now."""
-
-    @classmethod
-    def projected_goal_instructions(cls, owner, goals) -> tuple[str, ...]:
-        return owner.goal.active().instructions_for(goals, owner.incarnation)
 
 
 class Prioritized(RelevanceCapability):
@@ -80,8 +74,12 @@ class ChannelmateRelevance(StrangerRelevance, Visible):
     """A peer that shares a tag channel."""
 
 
-class GoalContactRelevance(ChannelmateRelevance, AlwaysListed, GoalShown, Prioritized):
+class GoalContactRelevance(ChannelmateRelevance, AlwaysListed, Prioritized):
     """A peer bound to an active goal by a mention."""
+
+    @classmethod
+    def projected_goal_instructions(cls, owner, goals) -> tuple[str, ...]:
+        return owner.goal.active().instructions_for(goals, owner.incarnation)
 
 
 class CollaboratorRelevance(GoalContactRelevance, Informed):

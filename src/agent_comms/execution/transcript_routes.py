@@ -35,18 +35,8 @@ from agent_comms.transcript.transcript_events import ContextTranscript, Transcri
 from agent_comms.closable import ClosableResource
 
 
-class TranscriptEventsEntry(ABC):
-    """A recorded transcript entry that projects its events under a TranscriptProjection."""
-
-    @abstractmethod
-    def events(self, context: TranscriptProjection) -> list[TranscriptEvent]: ...
 
 
-class TrackedInputEntry(ABC):
-    """A recorded user entry carrying a tracked native input ID."""
-
-    @abstractmethod
-    def require_input_id(self) -> InputId: ...
 
 
 class ProjectedUserMessage[Part](ABC):

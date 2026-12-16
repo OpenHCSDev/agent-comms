@@ -6,19 +6,16 @@ from dataclasses import dataclass
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.messaging.assignment_notice import AssignmentNotice
-from agent_comms.messaging.notification_contracts import RecipientActivityRead
 from agent_comms.messaging.notification_progress import (
     AssignmentProgress,
     DeliveryProgress,
     TakenProgress,
 )
 from agent_comms.registry.thread_identity import ThreadIncarnation
+from abc import ABC
+from abc import abstractmethod
 
-class RecipientActivity(
-    DeclaredFamily,
-    RecipientActivityRead[AssignmentNotice[DeliveryProgress], AssignmentProgress, DeliveryProgress],
-    affix='RecipientActivity',
-):
+class RecipientActivity(DeclaredFamily, affix='RecipientActivity'):
     """Acquired recipient availability; no assignment, start or retry authority."""
 
     def turn_started_by(self, updated_at_ms: int) -> bool:

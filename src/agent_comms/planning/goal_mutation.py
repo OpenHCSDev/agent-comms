@@ -125,12 +125,9 @@ class GoalStoppedAttempt[Reservation](ABC):
     ) -> GoalTurnPermit: ...
 
 
-class GoalAttemptRead[Reservation](ABC):
-    @abstractmethod
-    def read_attempt(self, attempt_id: AttemptId) -> GoalStoppedAttempt[Reservation]: ...
 
 
-class GoalGenerationGrants[Reservation](GoalAttemptRead[Reservation]):
+class GoalGenerationGrants[Reservation]:
     @abstractmethod
     def reserve(
         self, goal_id: GoalId, expected_generation: int, *, ready_grant: str | None = None,
@@ -138,6 +135,9 @@ class GoalGenerationGrants[Reservation](GoalAttemptRead[Reservation]):
 
     @abstractmethod
     def claim_launch(self, reservation: Reservation) -> GoalTurnPermit: ...
+
+    @abstractmethod
+    def read_attempt(self, attempt_id: AttemptId) -> GoalStoppedAttempt[Reservation]: ...
 
 
 class GoalReadyGrantSource[Owner, Generation](ABC):

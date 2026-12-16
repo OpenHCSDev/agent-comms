@@ -13,8 +13,6 @@ class BackendQueryResponse(ABC):
     """The response payload returned by a backend inspection query."""
 
 
-class ContextCommitProof(ABC):
-    """Corroborated model-context commit proof handed to InputStartListener."""
 
 
 class TurnInputContent(ABC):
