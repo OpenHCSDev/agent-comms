@@ -13,7 +13,7 @@ from agent_comms.execution.test_lease import (
     LeaseStart,
     TestLease,
 )
-from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.projects.checkout_allocations import StorageRule
 
 
 class TestSession(ExitStack):

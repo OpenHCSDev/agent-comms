@@ -5,8 +5,8 @@ from __future__ import annotations
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.projects.checkout_allocations import CheckoutAllocation, StorageRule
 from agent_comms.projects.repo import Repo
-from agent_comms.projects.storage_rules import CheckoutAllocation, StorageRule
 from agent_comms.registry.threads import Thread
 from agent_comms.team.package import TeamPackage
 

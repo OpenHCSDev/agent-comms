@@ -22,7 +22,7 @@ from agent_comms.planning.orders import (
     Todo,
 )
 from agent_comms.planning.owner_requests import NewestOpenRequest
-from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tools.orders import CommsVerdictTool

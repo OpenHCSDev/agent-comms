@@ -6,6 +6,7 @@ from functools import cached_property, partial
 from pathlib import Path
 
 from agent_comms.comms import Comms
+from agent_comms.projects.checkout_allocations import CheckoutAllocation, StorageRule, UnitStorage
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.remote_transport import RemoteTransportAuthority, RemoteWriteTarget
@@ -13,7 +14,6 @@ from agent_comms.projects.repository_sources import RepositorySource
 from agent_comms.projects.repository_storage import RepositoryReader
 from agent_comms.projects.shell_effects import StorageEffect
 from agent_comms.projects.storage_admission import CheckoutDestination, StorageAdmission
-from agent_comms.projects.storage_rules import CheckoutAllocation, StorageRule, UnitStorage
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.threads import Thread
 from agent_comms.transport.native_tool_call import CodingCall

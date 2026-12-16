@@ -14,14 +14,14 @@ from agent_comms.planning.orders import (
     TodoState,
 )
 from agent_comms.planning.todo_refusals import SharedWorktreeRefusal
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.projects.shell_effects import WriteStorageEffect
-from agent_comms.projects.storage_projection import StorageProjection
-from agent_comms.projects.storage_rules import (
+from agent_comms.projects.checkout_allocations import (
     CheckoutAllocation,
     EditableCheckoutAllocation,
     StorageRule,
 )
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.projects.shell_effects import WriteStorageEffect
+from agent_comms.projects.storage_projection import StorageProjection
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.threads import ExternalThread
 from agent_comms.transport.tool_caller import ThreadCaller

@@ -13,7 +13,7 @@ from agent_comms.planning.phase_evidence_ast import (
     QualifiedName,
     UnreadableEvidenceError,
 )
-from agent_comms.projects.git_history import CheckoutHistory
+from agent_comms.projects.commit_graph import CheckoutHistory
 from agent_comms.planning.nominal_census import NominalCensus
 from agent_comms.planning.phase_artifacts import RecordedArtifact
 from agent_comms.planning.phase_evidence import (

@@ -24,7 +24,7 @@ from agent_comms.planning.phase_evidence_ast import (
     UnreadableEvidenceError,
 )
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.projects.git_history import CheckoutHistory
+from agent_comms.projects.commit_graph import CheckoutHistory
 from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.repo import Repo
 

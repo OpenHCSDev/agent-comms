@@ -99,7 +99,6 @@ from agent_comms.registry.thread_identity import (
 from agent_comms.registry.thread_presentation import ThreadOwnerBinding, ThreadPresentation
 from agent_comms.registry.thread_text import ThreadParent, ThreadText
 from agent_comms.registry.threads import Thread, ThreadProvenance
-from agent_comms.registry.view_unread import TranscriptReadState
 from agent_comms.storage.file_observation import (
     FileObservation,
     FileRevision,

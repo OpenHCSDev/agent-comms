@@ -27,6 +27,11 @@ from metaclass_registry.declared_family import DeclaredFamily
 from agent_comms.coordination.session import NativeCapture
 from agent_comms.errors import MissingSourceLine, TodoError
 from agent_comms.execution.child_outcome import OrderCheckFailedError
+from agent_comms.projects.checkout_allocations import CheckoutAllocation, StorageRule
+from agent_comms.projects.commit_graph import (
+    CommitFilter,
+    EveryCommit,
+)
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.workspace_settings import TeamBoardSettings
 from agent_comms.execution.child_process import ChildResult
@@ -173,9 +178,7 @@ from agent_comms.projects.change_report import (
 )
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_history import (
-    CommitFilter,
     CommitsNaming,
-    EveryCommit,
     RepositoryReads,
 )
 from agent_comms.projects.git_errors import (
@@ -201,7 +204,6 @@ from agent_comms.projects.remote_transport import RemoteTransportAuthority, SshT
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.slop import DeclarationDerivation, Slop
-from agent_comms.projects.storage_rules import CheckoutAllocation, StorageRule
 from agent_comms.transport.tool_denial import StorageDenied
 from agent_comms.projects.work_branches import (
     BranchComparison,

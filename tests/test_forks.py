@@ -20,6 +20,7 @@ from html import escape
 from pathlib import Path
 
 import pytest
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.registry.thread_views import ThreadView
 from agent_comms.transport.tools.order_commands import CommsTodoListTool
 from cli_command import team
@@ -104,7 +105,6 @@ from agent_comms.projects.change_report import FileLine, NamedRepository
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.slop import DeclarationDerivation, ExistingLine, Slop
-from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.activity import ActivityState
 from agent_comms.registry.thread_identity import (
     CoreWatcherIncarnation,

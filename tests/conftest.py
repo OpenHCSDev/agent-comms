@@ -71,9 +71,9 @@ from agent_comms.messaging.publisher import InitialWrites, ParticipantPublisher
 from agent_comms.nominal.field_codec import FieldCodec, RecordedTimestamp
 from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_ledger import FailedTurnEvidence
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
-from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegisteredTeamProject
 from agent_comms.registry.thread_model import DeclaredModel

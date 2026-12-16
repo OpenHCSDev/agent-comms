@@ -7,11 +7,11 @@ import pytest
 
 from agent_comms.comms import wire
 from agent_comms.execution.session_file import RegistrySessionLocation
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.shell_effects import AllocateStorageEffect
 from agent_comms.projects.storage_projection import StorageProjection
-from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.owner_connection import socket_path
 from agent_comms.transport.tool_caller import NoThreadCaller

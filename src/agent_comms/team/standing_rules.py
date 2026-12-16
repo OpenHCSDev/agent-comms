@@ -49,6 +49,7 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.planning.goal_management import Goals
 from agent_comms.planning.held_orders import HeldOrders
+from agent_comms.projects.checkout_allocations import MemoryUse, StorageRule, UnitStorage
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.planning.orders import (
     ListedPullRequest,
@@ -78,7 +79,6 @@ from agent_comms.projects.git_errors import FailedGitCommand, GitCommandError
 from agent_comms.projects.head_review import HeadReviewOrder, PullRequestHead
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.projects.storage_rules import MemoryUse, StorageRule, UnitStorage
 from agent_comms.projects.work_branches import (
     BranchDifference,
     RepositoryBranch,

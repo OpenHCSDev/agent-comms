@@ -22,8 +22,7 @@ from agent_comms.planning.goal_wait_target import GoalWaitTarget
 from agent_comms.planning.goal_waits import GoalWaits, RecordedGoalWait
 from agent_comms.presentation import WireRevision
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import NativeThread
-from agent_comms.registry.view_unread import (
+from agent_comms.registry.reply_preparation import (
     NativeReplyPreparation,
     ReplyIndex,
     ReplyIndexUpdate,
@@ -31,6 +30,7 @@ from agent_comms.registry.view_unread import (
     ReplyReading,
     TranscriptReadState,
 )
+from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.file_observation import FileRevision
 from agent_comms.storage.locked_store import RegistryFile, SQLiteStorage
 
