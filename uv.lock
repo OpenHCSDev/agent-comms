@@ -23,6 +23,7 @@ dependencies = [
     { name = "google-colab-cli" },
     { name = "immutables" },
     { name = "keyrings-alt" },
+    { name = "live-surfaces" },
     { name = "metaclass-registry" },
     { name = "nominal-refactor-advisor" },
     { name = "objectstate" },
@@ -31,6 +32,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pytest" },
     { name = "python-introspect" },
+    { name = "rich" },
 ]
 
 [package.optional-dependencies]
@@ -54,6 +56,7 @@ requires-dist = [
     { name = "google-colab-cli", specifier = "==0.8.1" },
     { name = "immutables" },
     { name = "keyrings-alt", specifier = "==5.0.2" },
+    { name = "live-surfaces", git = "https://github.com/OpenHCSDev/live-surfaces?branch=main" },
     { name = "metaclass-registry", git = "https://github.com/OpenHCSDev/metaclass-registry?branch=main" },
     { name = "mypy", marker = "extra == 'dev'", specifier = "==2.3.0" },
     { name = "nominal-refactor-advisor", git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main" },
@@ -67,6 +70,7 @@ requires-dist = [
     { name = "pytest-timeout", marker = "extra == 'dev'", specifier = ">=2.3" },
     { name = "pytest-xdist", marker = "extra == 'dev'", specifier = ">=3.6" },
     { name = "python-introspect", git = "https://github.com/OpenHCSDev/python-introspect?branch=main" },
+    { name = "rich" },
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.16.0" },
     { name = "tomli-w", marker = "extra == 'dev'", specifier = "==1.2.0" },
     { name = "uv", marker = "extra == 'dev'", specifier = "==0.13.1" },
@@ -1100,6 +1104,15 @@ wheels = [
 ]
 
 [[package]]
+name = "live-surfaces"
+version = "0.1.0"
+source = { git = "https://github.com/OpenHCSDev/live-surfaces?branch=main#9ccff29f09024e40e91b86d183c4e55d7989515d" }
+dependencies = [
+    { name = "metaclass-registry" },
+    { name = "rich" },
+]
+
+[[package]]
 name = "locket"
 version = "1.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1144,7 +1157,7 @@ wheels = [
 [[package]]
 name = "metaclass-registry"
 version = "0.5.2"
-source = { git = "https://github.com/OpenHCSDev/metaclass-registry?branch=main#3c140a1171a31293a8e27eb166ad99500657036c" }
+source = { git = "https://github.com/OpenHCSDev/metaclass-registry?branch=main#34f4ec7d8530a71d5b91b00275da3d92e80284eb" }
 
 [[package]]
 name = "more-itertools"
@@ -1303,7 +1316,7 @@ wheels = [
 [[package]]
 name = "nominal-refactor-advisor"
 version = "0.1.0"
-source = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main#a43c31282d891b8962ef684ad2cfb08433c37a6f" }
+source = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main#853cbfb66d98254e37c87fea2985e9c7dd2b6955" }
 dependencies = [
     { name = "metaclass-registry" },
     { name = "mypy" },
@@ -1379,8 +1392,8 @@ wheels = [
 
 [[package]]
 name = "objectstate"
-version = "5.0.3"
-source = { git = "https://github.com/OpenHCSDev/objectstate?branch=main#87487be1eea5755f929ddfd6feabe99bbfd07490" }
+version = "5.0.4"
+source = { git = "https://github.com/OpenHCSDev/objectstate?branch=main#6178d425101f1461ea40127a4b053f4e15603a2e" }
 dependencies = [
     { name = "dill" },
     { name = "pycodify" },
@@ -1526,8 +1539,8 @@ wheels = [
 
 [[package]]
 name = "polystore"
-version = "0.6.7"
-source = { git = "https://github.com/OpenHCSDev/polystore?branch=main#1bd527a3c9f03a70b8ae1bd212072e984093661a" }
+version = "0.6.9"
+source = { git = "https://github.com/OpenHCSDev/polystore?branch=main#94786b1540c505102fc4bd3410b2f1b933bafffc" }
 dependencies = [
     { name = "arraybridge" },
     { name = "imageio" },
@@ -1843,8 +1856,8 @@ wheels = [
 
 [[package]]
 name = "python-introspect"
-version = "0.4.4"
-source = { git = "https://github.com/OpenHCSDev/python-introspect?branch=main#44ea4e6491b75b43a9bb154b17daab6389e0d601" }
+version = "0.4.5"
+source = { git = "https://github.com/OpenHCSDev/python-introspect?branch=main#573120af8c22e35f7b0580e14bbf0a98adc1a577" }
 dependencies = [
     { name = "annotated-types" },
     { name = "metaclass-registry" },

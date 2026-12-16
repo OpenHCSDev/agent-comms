@@ -1,0 +1,56 @@
+name: Install Core
+description: >-
+  Install Core with uv, reconciling pyproject.toml and floating every branch-tracking sibling
+  to its live main HEAD without dirtying the checkout's committed uv.lock.
+inputs:
+  environment:
+    description: Target virtual environment directory
+    required: false
+    default: .venv
+  extras:
+    description: Extra sync flags (e.g. '--all-extras', '--extra dev', or empty)
+    required: false
+    default: ""
+  editable:
+    description: Whether to install Core editable ('true') or non-editable ('false')
+    required: false
+    default: "true"
+  restore-lock:
+    description: Restore tracked uv.lock after syncing so later git cleanliness checks stay clean
+    required: false
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - name: Install declared uv
+      shell: bash
+      run: |
+        python -m pip install packaging
+        python -m pip install "$(python -I src/agent_comms/installer/declared_uv.py pyproject.toml)"
+    - name: Float sibling mains and sync Core
+      shell: bash
+      env:
+        TARGET_ENV: ${{ inputs.environment }}
+        EXTRAS: ${{ inputs.extras }}
+        EDITABLE: ${{ inputs.editable }}
+        RESTORE_LOCK: ${{ inputs.restore-lock }}
+      run: |
+        refresh_args=$(python -I src/agent_comms/installer/refresh_arguments.py uv.lock)
+        uv lock --python "$(command -v python)" $refresh_args
+        sync_args=(--locked --python "$(command -v python)")
+        if [[ "$EDITABLE" != "true" ]]; then
+          sync_args+=(--no-editable)
+        fi
+        if [[ -n "$EXTRAS" ]]; then
+          read -ra extra_args <<< "$EXTRAS"
+          sync_args+=("${extra_args[@]}")
+        fi
+        UV_PROJECT_ENVIRONMENT="$TARGET_ENV" uv sync "${sync_args[@]}"
+        if [[ "$RESTORE_LOCK" == "true" ]]; then
+          git checkout -- uv.lock 2>/dev/null || true
+        fi
+        case "$TARGET_ENV" in
+          /*) env_path="$TARGET_ENV" ;;
+          *) env_path="$PWD/$TARGET_ENV" ;;
+        esac
+        echo "$env_path/bin" >> "$GITHUB_PATH"

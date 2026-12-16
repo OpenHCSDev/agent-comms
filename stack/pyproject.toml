@@ -27,6 +27,7 @@ override-dependencies = [
     # dependency above and the test interpreter locks its tools without installing them.
     "agent-comms[dev]",
     "formbridge",
+    "live-surfaces",
     "metaclass-registry",
     "nominal-refactor-advisor",
     "objectstate",
@@ -41,6 +42,7 @@ override-dependencies = [
 [tool.uv.sources]
 agent-comms = { path = "..", editable = true }
 formbridge = { git = "https://github.com/OpenHCSDev/formbridge", branch = "main" }
+live-surfaces = { git = "https://github.com/OpenHCSDev/live-surfaces", branch = "main" }
 metaclass-registry = { git = "https://github.com/OpenHCSDev/metaclass-registry", branch = "main" }
 nominal-refactor-advisor = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor", branch = "main" }
 objectstate = { git = "https://github.com/OpenHCSDev/objectstate", branch = "main" }

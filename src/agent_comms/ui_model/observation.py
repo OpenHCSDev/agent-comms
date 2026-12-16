@@ -60,7 +60,7 @@ from agent_comms.nominal.field_codec import (
     TaggedRecordMember,
     TaggedUnion,
 )
-from agent_comms.nominal.fold import Absorbs, Fold
+from agent_comms.nominal.fold import Absorbs, Accumulates, Fold
 from agent_comms.presentation import CoordinationSnapshot, WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ObservedActivity
@@ -1251,7 +1251,7 @@ class NotificationAnswer(Observed, Fold):
 
 
 @dataclass(frozen=True)
-class NotificationsObserved(NotificationAnswer, Fold):
+class NotificationsObserved(Accumulates, NotificationAnswer):
     outcomes: Mapping[tuple[int, MessageId], tuple[MessageNotification, ...]]
 
     def including(self, batch: NotificationsObserved) -> NotificationsObserved:
@@ -1259,9 +1259,6 @@ class NotificationsObserved(NotificationAnswer, Fold):
         keys = frozenset(self.request.keys)
         return replace(self, outcomes={**self.outcomes, **{
             key: rows for key, rows in batch.outcomes.items() if key in keys}})
-
-    def joined(self, answer: Self) -> Self:
-        return answer.including(self)
 
 
 @dataclass(frozen=True)

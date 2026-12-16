@@ -1439,15 +1439,8 @@ class ForkedProcessPool(ExitStack, ProcessPoolExecutor, ParentLifeline):
 
 
 
-@dataclass(frozen=True)
-class ControllingTerminalCommand(DeclaredFamily):
-    """Acquire stdin's PTY after exec, inside the acquired child's new session."""
-
-    command: tuple[str, ...]
-
-    def run(self) -> None:
-        fcntl.ioctl(0, termios.TIOCSCTTY, 0)
-        os.execvpe(self.command[0], self.command, os.environ)
+class ChildCommand(DeclaredFamily, affix="Command"):
+    """Internal child entrypoints decode once through their declaration owner."""
 
     def argv(self) -> tuple[str, ...]:
         # Decode this process's private command with the same declarations that encoded it.
@@ -1461,3 +1454,17 @@ class ControllingTerminalCommand(DeclaredFamily):
     @classmethod
     def main(cls) -> None:
         FieldCodec.decode(cls, json.loads(sys.argv[1])).run()
+
+    @abstractmethod
+    def run(self) -> None: ...
+
+
+@dataclass(frozen=True)
+class ControllingTerminalCommand(ChildCommand):
+    """Acquire stdin's PTY after exec, inside the acquired child's new session."""
+
+    command: tuple[str, ...]
+
+    def run(self) -> None:
+        fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+        os.execvpe(self.command[0], self.command, os.environ)
