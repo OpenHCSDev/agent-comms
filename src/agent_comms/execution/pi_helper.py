@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import Mapping
-from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
@@ -13,7 +12,6 @@ from metaclass_registry.declared_family import DeclaredFamily
 from agent_comms.execution.child_process import BoundedRun, ChildResult
 from agent_comms.execution.launch_runtime import (
     INHERITED_ENVIRONMENT,
-    LaunchRuntime,
     RestartEnvironment,
 )
 from agent_comms.installer.native_package import VerifiedNativePackage
@@ -40,14 +38,6 @@ class PiHelperFailed(PiHelperError):
         )
 
 
-@dataclass(frozen=True)
-class SessionHelperRequest:
-    package: str
-    file: str
-
-    @property
-    def launch_runtime(self) -> LaunchRuntime:
-        return LaunchRuntime.running()
 
 
 class PiHelper(DeclaredFamily, affix="Helper"):

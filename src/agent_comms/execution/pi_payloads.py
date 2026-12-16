@@ -982,7 +982,7 @@ class SnapshotAttestation(ABC):
     """The identity-conflict contract a native snapshot can ask its attestation."""
 
     @abstractmethod
-    def conflicts(self, data: NativeSessionSnapshot) -> bool: ...
+    def conflicts(self, data: SessionStatsData) -> bool: ...
 
     @abstractmethod
     def observe(self, data: StateData) -> SnapshotAttestation: ...
@@ -1117,12 +1117,15 @@ class SessionSwitchData(StrictFields, PiResponseData):
 
 
 @dataclass(frozen=True)
-class NativeSessionSnapshot(PiPayload):
+class SessionStatsData(PiResponseData):
     """External snapshots may report only part of a saved session's identity."""
 
     session_id: Annotated[PiField[ReportedText | PiOmitted], WireName("sessionId")] = PiOmitted()
     session_file: Annotated[
         PiField[ReportedText | PiOmitted], WireName("sessionFile")
+    ] = PiOmitted()
+    context_usage: Annotated[
+        PiField[ReportedContextUsage | PiOmitted], WireName("contextUsage")
     ] = PiOmitted()
 
     def _known_identity(self) -> dict[str, str]:
@@ -1142,19 +1145,12 @@ class NativeSessionSnapshot(PiPayload):
             self.session_file.text_or(""),
         )
 
-    def conflicts(self, other: NativeSessionSnapshot) -> bool:
+    def conflicts(self, other: SessionStatsData) -> bool:
         known, observed = self._known_identity(), other._known_identity()
         return any(known[key] != observed[key] for key in known.keys() & observed.keys())
 
     def conflicts_attestation(self, attestation: SnapshotAttestation) -> bool:
         return attestation.conflicts(self)
-
-
-@dataclass(frozen=True)
-class SessionStatsData(NativeSessionSnapshot, PiResponseData):
-    context_usage: Annotated[
-        PiField[ReportedContextUsage | PiOmitted], WireName("contextUsage")
-    ] = PiOmitted()
 
     def native_updates[Native: AttestedChild, Output: PayloadOutput](
         self, session: PayloadSession[Native, Output]

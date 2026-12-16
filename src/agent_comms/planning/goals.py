@@ -41,12 +41,8 @@ from agent_comms.planning.goal_authority import GoalAuthority, GoalTurnAuthority
 from agent_comms.planning.goal_mutation import GoalMutation
 from agent_comms.planning.goal_permit_source import GoalPermitSource
 from agent_comms.planning.goal_states import ActiveGoal, GoalState
-from agent_comms.planning.goal_work import (
-    GoalAssignment,
-    GoalObservation,
-    GoalOwner,
-    GoalWorkSource,
-)
+from agent_comms.planning.goal_work import GoalAssignment, GoalObservation, GoalWorkSource
+from agent_comms.planning.goal_failure_owner import GoalFailureOwner
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.transport.tool_result import DeclaredReply
 from agent_comms.ui_model.goal import GoalDisplay, GoalExecutionDisplay
@@ -294,7 +290,7 @@ class GoalConsentRequired(GoalRefused, RejectedEnforcementError):
 
     reason: ClassVar[str] = "goal owner approval required"
 
-    def __init__(self, owner: GoalOwner, actor: ThreadIncarnation) -> None:
+    def __init__(self, owner: GoalFailureOwner, actor: ThreadIncarnation) -> None:
         super().__init__(
             f"{owner.name} already has {owner.goal.captured}; {actor.name} cannot assign "
             "new work without that goal owner's approval."
@@ -306,7 +302,7 @@ class GoalChangedError(GoalRefused, RejectedEnforcementError):
 
     reason: ClassVar[str] = "goal changed"
 
-    def __init__(self, thread: GoalOwner, expected: GoalCheckpoint) -> None:
+    def __init__(self, thread: GoalFailureOwner, expected: GoalCheckpoint) -> None:
         super().__init__(
             f"{thread.name}: observed {expected}, now {thread.goal.captured}; "
             "the action was not applied"
@@ -474,7 +470,7 @@ class GoalDeclaration(
     def accepts_following_handoff(self) -> bool:
         return False
 
-    def require_work(self, actor: ThreadIncarnation, owner: GoalOwner) -> None:
+    def require_work(self, actor: ThreadIncarnation, owner: GoalFailureOwner) -> None:
         """No goal occupies this ready thread's work slot."""
 
     def work_candidates[Owner](self, thread: Owner) -> tuple[Owner, ...]:
@@ -696,7 +692,7 @@ class Goal(CompactText, RecordMember, GoalDeclaration):
     def accepts_following_handoff(self) -> bool:
         return bool(self.state.items_with(Active, self))
 
-    def require_work(self, actor: ThreadIncarnation, owner: GoalOwner) -> None:
+    def require_work(self, actor: ThreadIncarnation, owner: GoalFailureOwner) -> None:
         self.state.require_work(actor, owner)
 
     def work_candidates[Owner](self, thread: Owner) -> tuple[Owner, ...]:

@@ -11,7 +11,7 @@ from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.config_options import ConfigOptions, ModelConfigOption
 from agent_comms.execution.native_arguments import NativeArguments
-from agent_comms.execution.runtime_observations import NativeMetadataObservation
+from agent_comms.execution.runtime_observations import AgentInfo
 from agent_comms.installer.harness_install import InstalledHarness
 from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.nominal.field_codec import FieldCodec
@@ -136,7 +136,7 @@ async def test_menu_reports_the_model_the_runtime_runs(tmp_path, monkeypatch):
         project = tmp_path / "alpha"
         project.mkdir()
         name = owner.sessions.declare_thread(str(project)).name
-        reported = NativeMetadataObservation(model=DeclaredModel("test/two"))
+        reported = AgentInfo(model=DeclaredModel("test/two"))
         comms.agents.observe_runtime_info(name, reported)
         config = owner.sessions.config
         selection = comms.threads.running_selection(name)
@@ -162,7 +162,7 @@ async def test_menu_offers_the_catalog_when_the_running_model_left_it(tmp_path, 
         project.mkdir()
         name = owner.sessions.declare_thread(str(project)).name
         comms.agents.observe_runtime_info(
-            name, NativeMetadataObservation(model=DeclaredModel("gone/model")))
+            name, AgentInfo(model=DeclaredModel("gone/model")))
         menu = await owner.sessions.config.describe(
             owner.inputs.configuration.catalog_for(ModelConfigOption),
             comms.threads.running_selection(name),

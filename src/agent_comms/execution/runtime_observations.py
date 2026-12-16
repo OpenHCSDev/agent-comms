@@ -121,9 +121,11 @@ class ReportedNativeSessionPath(NativeSessionPathObservation):
             await attachment(self.path)
 
 
+
+
 @dataclass(frozen=True, kw_only=True)
-class NativeMetadataObservation(ModelObservation):
-    """Only native state snapshots carry identity/configuration observations."""
+class AgentInfo(ModelObservation, ContextSizeObservation):
+    """Native state observes metadata and context size, never context usage."""
 
     session_file: NativeSessionPathObservation = UnobservedNativeSessionPath()
     thinking_level: ThinkingLevelField = NoThinkingOverride
@@ -134,11 +136,6 @@ class NativeMetadataObservation(ModelObservation):
         await consumer.before_native_metadata(self)
         await super().record_in(consumer)
         await consumer.after_native_metadata(self)
-
-
-@dataclass(frozen=True, kw_only=True)
-class AgentInfo(NativeMetadataObservation, ContextSizeObservation):
-    """Native state observes metadata and context size, never context usage."""
 
 
 class AgentEventConsumer[Client: RuntimeInfoSource[RuntimeInfoObservation]](MroDispatch):
@@ -156,10 +153,10 @@ class AgentEventConsumer[Client: RuntimeInfoSource[RuntimeInfoObservation]](MroD
     def thread_name(self) -> str:
         return self._thread_name
 
-    async def before_native_metadata(self, event: NativeMetadataObservation) -> None:
+    async def before_native_metadata(self, event: AgentInfo) -> None:
         pass
 
-    async def after_native_metadata(self, event: NativeMetadataObservation) -> None:
+    async def after_native_metadata(self, event: AgentInfo) -> None:
         pass
 
     @handles(RuntimeInfoObservation)

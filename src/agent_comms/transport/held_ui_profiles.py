@@ -18,6 +18,7 @@ def connector_state_directory() -> Path:
     return Path.home() / ".local/state/agent-comms/connector"
 
 
+@dataclass(frozen=True)
 class HeldProfile(ABC):
     """One remote bus this machine holds a profile for, as a UI offers it.
 
@@ -40,7 +41,6 @@ class HeldProfile(ABC):
 class ReplaceableProfile(HeldProfile):
     """A held grant that a successful replacement revokes on its peer."""
 
-    path: Path
     profile: UiConnectionProfile
 
     def replacement_grants(self) -> tuple[UiGrantId, ...]:
@@ -73,7 +73,6 @@ class MisdirectedProfile(HeldProfile):
     it, and the reason is in the row.
     """
 
-    path: Path
     profile: UiConnectionProfile
 
     def label(self) -> str:
@@ -87,7 +86,6 @@ class MisdirectedProfile(HeldProfile):
 class UnreadableProfile(HeldProfile):
     """A file in the held directory that is not a private profile this build can read."""
 
-    path: Path
     refusal: str
 
     def label(self) -> str:

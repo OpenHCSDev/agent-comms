@@ -86,7 +86,7 @@ from agent_comms.storage.typed_table import (
 from agent_comms.transport.progress import InterruptibleRead
 from agent_comms.ui_model.message_category import InboundCategory, MessageCategory, OtherCategory
 from agent_comms.waking.wake_policy import BoundedTriageWake, PassiveWake
-from agent_comms.nominal.field_codec import DecoderPlan
+from agent_comms.nominal.field_codec import ValueDecoder
 from agent_comms.nominal.field_codec import ExternalJsonShape
 from agent_comms.nominal.field_codec import InlineFieldPlan
 from agent_comms.nominal.field_codec import WireValue
@@ -843,7 +843,7 @@ class MessageRole(WireValue, ExternalJsonShape, RoleActivitySource):
             raise ValueError("direct frozen recipient must match the exact stored target.")
 
     @classmethod
-    def wire_structure(cls, structural: DecoderPlan) -> DecoderPlan:
+    def wire_structure(cls, structural: ValueDecoder[object]) -> ValueDecoder[object]:
         return _member_decoders[cls.wire_record()]
 
     @classmethod

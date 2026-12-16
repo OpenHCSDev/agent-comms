@@ -10,7 +10,7 @@ from agent_comms.instructions.instruction_bytes import InstructionBytes
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Active, Complete, Terminal
 from agent_comms.planning.goal_mutation import GoalStateOrder, GoalStateProjection
-from agent_comms.planning.goal_work import GoalOwner
+from agent_comms.planning.goal_failure_owner import GoalFailureOwner
 from agent_comms.registry.thread_identity import ThreadIncarnation
 
 
@@ -76,7 +76,7 @@ class GoalState(DeclaredFamily, LifecycleState, affix="Goal"):
     ) -> Subject:
         return action.continue_goal(goal, ctx)
 
-    def require_work(self, actor: ThreadIncarnation, owner: GoalOwner) -> None:
+    def require_work(self, actor: ThreadIncarnation, owner: GoalFailureOwner) -> None:
         owner.require_goal_assignment(actor)
 
     def work_candidates[Owner](self, thread: Owner) -> tuple[Owner, ...]:
@@ -204,7 +204,7 @@ class PausedGoal(OpenGoal):
         if self.protected and not owner:
             raise ValueError(self.source.instruction())
 
-    def require_work(self, actor: ThreadIncarnation, owner: GoalOwner) -> None:
+    def require_work(self, actor: ThreadIncarnation, owner: GoalFailureOwner) -> None:
         self.require_model_resume()
         super().require_work(actor, owner)
 
@@ -273,7 +273,7 @@ class UnrecordedBlockGoal(BlockedState):
 @dataclass(frozen=True)
 class CompletedGoal(Complete, Terminal, GoalState):
 
-    def require_work(self, actor: ThreadIncarnation, owner: GoalOwner) -> None:
+    def require_work(self, actor: ThreadIncarnation, owner: GoalFailureOwner) -> None:
         """Completion frees the goal slot; held Todo and parked-thread fences still apply."""
 
     def work_candidates[Owner](self, thread: Owner) -> tuple[Owner, ...]:

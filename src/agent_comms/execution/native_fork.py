@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import Annotated, ClassVar
@@ -12,17 +12,24 @@ from typing import Annotated, ClassVar
 from agent_comms.execution.child_process import ChildResult
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
-from agent_comms.execution.pi_helper import PiHelper, PiHelperFailed, SessionHelperRequest
+from agent_comms.execution.pi_helper import PiHelper, PiHelperFailed
 from agent_comms.nominal import field_codec
 
 
 @dataclass(frozen=True)
-class ForkSessionRequest(SessionHelperRequest):
+class RuntimeForkRequest:
+    package: str
+    file: str
     cwd: str
     directory: str
+    runtime: Annotated[LaunchRuntime, field_codec.WireExclude()] = field(kw_only=True)
+
+    @property
+    def launch_runtime(self) -> LaunchRuntime:
+        return self.runtime
 
 
-class ForkSessionHelper(PiHelper):
+class RuntimeForkHelper(PiHelper):
     """Copies the parent's whole saved history under both native writer locks.
 
     The native package never steals a writer lock, so killing this helper
@@ -33,16 +40,16 @@ class ForkSessionHelper(PiHelper):
     """
 
     script = Path(__file__).with_name("_pi_helpers") / "fork_session.mjs"
-    request = ForkSessionRequest
+    request = RuntimeForkRequest
     result = NativeSessionIdentity
     copy_bytes_per_second: ClassVar[float] = 4 * 1024 * 1024
 
     @classmethod
-    def timeout_for(cls, request: ForkSessionRequest) -> float:
+    def timeout_for(cls, request: RuntimeForkRequest) -> float:
         return cls.timeout_seconds + Path(request.file).stat().st_size / cls.copy_bytes_per_second
 
     @classmethod
-    def failure(cls, request: ForkSessionRequest, result: ChildResult) -> PiHelperFailed:
+    def failure(cls, request: RuntimeForkRequest, result: ChildResult) -> PiHelperFailed:
         # A thrown native error releases both locks in its finally; only a
         # signal (our bound's stop, or an external kill) skips that release.
         return PiHelperFailed(
@@ -52,7 +59,7 @@ class ForkSessionHelper(PiHelper):
         )
 
     @classmethod
-    def interrupted_consequence(cls, request: ForkSessionRequest) -> str:
+    def interrupted_consequence(cls, request: RuntimeForkRequest) -> str:
         return (
             f"killed (bound {cls.timeout_for(request):.0f}s) while it may hold the native "
             f"writer locks of {request.file}; that lock and any partial fork in "
@@ -61,17 +68,6 @@ class ForkSessionHelper(PiHelper):
             "stolen automatically)"
         )
 
-
-@dataclass(frozen=True, kw_only=True)
-class RuntimeForkRequest(ForkSessionRequest):
-    runtime: Annotated[LaunchRuntime, field_codec.WireExclude()]
-
-    @property
-    def launch_runtime(self) -> LaunchRuntime:
-        return self.runtime
-
-
-class RuntimeForkHelper(ForkSessionHelper):
     @classmethod
     def launch(cls, request, environment):
         return ((str(request.runtime.interpreter), "-I", "-c",
@@ -80,5 +76,5 @@ class RuntimeForkHelper(ForkSessionHelper):
 
 
 def main():
-    command, environment = ForkSessionHelper.node_launch(Path(sys.argv[1]), dict(os.environ))
+    command, environment = RuntimeForkHelper.node_launch(Path(sys.argv[1]), dict(os.environ))
     os.execvpe(command[0], command, environment)

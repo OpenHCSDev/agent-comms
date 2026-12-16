@@ -27,10 +27,10 @@ from agent_comms.planning.orders import (
     EditSendBackVerdict,
     JudgedCall,
     OrderMessage,
-    OrderVerdict,
     ReleaseTodo,
     SendBackVerdict,
     StrikeTodo,
+    ToolCallVerdict,
     UnorderedProblemOrder,
     WithdrawTodo,
 )
@@ -126,7 +126,7 @@ def test_order_story_copied_bus_strike_and_send_back_once(comms, tmp_path):
     assert story.line.count(f"Ordered {resent_id}:") == story.line.count("Accepted") == 1
     assert story.line.count("bad-call") == story.line.count("accepted-call") == 1
     assert "strike recorded" in story.line
-    assert len(saved.history.events(saved.id, StrikeTodo)) == len(saved.history.events(saved.id, OrderVerdict)) == 2
+    assert len(saved.history.events(saved.id, StrikeTodo)) == len(saved.history.events(saved.id, ToolCallVerdict)) == 2
     assert CommsOrderStoryTool.invoke(copied, {"order_id": str(resent_id)}, caller=caller) == result
     fleet = FieldCodec.decode(TeamStory, board_read(CommsTeamStoryTool, copied, NoThreadCaller()))
     assert fleet.lines == (f"P1 worker: {saved.order.line}",)

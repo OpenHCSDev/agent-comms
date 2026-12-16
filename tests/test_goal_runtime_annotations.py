@@ -37,7 +37,7 @@ from agent_comms.execution.native_entries import ImportedSessionWriter
 from agent_comms.execution.private_send_claim import PrivateSendClaim
 from agent_comms.execution.runtime_observations import (
     AgentEventConsumer,
-    NativeMetadataObservation,
+    AgentInfo,
     RuntimeInfoObservation,
 )
 from agent_comms.execution.session_lifecycle import AttachedSessionLifecycle, SessionLifecycle
@@ -64,7 +64,6 @@ from agent_comms.messaging.response_message_source import ResponseMessageSource
 from agent_comms.messaging.retained_task_facts import ExactTaskFact
 from agent_comms.messaging.sending import Messaging
 from agent_comms.nominal.field_codec import NullMember, PresentMember, ThreadLookup
-from agent_comms.planning.goal_action_store import GoalActionStore
 from agent_comms.planning.goal_actions import GoalAction, SetGoalAction, StandbyGoalAction
 from agent_comms.planning.goal_attempt_phase import GoalAttemptPhase
 from agent_comms.planning.goal_attempts import LaunchPermit
@@ -78,7 +77,7 @@ from agent_comms.planning.goal_records import GoalRecords
 from agent_comms.planning.goal_states import GoalState
 from agent_comms.planning.goal_wait_target import GoalWaitTarget
 from agent_comms.planning.goal_waits import GoalWait, GoalWaits, NoGoalWait, RecordedGoalWait
-from agent_comms.planning.goal_work import GoalOwner, GoalWorkSource
+from agent_comms.planning.goal_work import GoalWorkSource
 from agent_comms.planning.goals import (
     GoalDeclaration,
     GoalMentionBinding,
@@ -112,7 +111,6 @@ from agent_comms.messaging.routing import Routing
 from agent_comms.messaging.routing import ScheduledTurn
 from agent_comms.messaging.routing import TurnRouting
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate
-from agent_comms.cli_bridges.runtime_updates import SessionFacts
 from agent_comms.execution.session_config_options import SessionConfigOptions
 from agent_comms.execution.tracked_turn import TrackedTurnSession
 from agent_comms.task_attachments.task_sources import ScopedTaskDeclaration
@@ -145,8 +143,7 @@ def test_goal_publication_callback_annotations_resolve(
 
 @pytest.mark.parametrize("callback", (GoalAction.prepare, StandbyGoalAction.prepare))
 def test_goal_preparation_uses_its_record_owner(callback: Callable[..., object]) -> None:
-    assert get_type_hints(callback)["goals"] is GoalActionStore
-    assert issubclass(GoalRecords, GoalActionStore)
+    assert get_type_hints(callback)["goals"] is GoalRecords
 
 
 @pytest.mark.parametrize("declaration", (GoalDeclaration, *GoalDeclaration.__subclasses__()))
@@ -175,7 +172,7 @@ def test_goal_context_callback_keeps_its_context_type(declaration: type[GoalDecl
 
 @pytest.mark.parametrize("declaration", (GoalDeclaration, *GoalDeclaration.__subclasses__()))
 def test_goal_assignment_checks_use_their_owner_read_contract(declaration: type[GoalDeclaration]) -> None:
-    assert get_type_hints(declaration.require_work)["owner"] is GoalOwner
+    assert get_type_hints(declaration.require_work)["owner"] is GoalFailureOwner
 
 
 @pytest.mark.parametrize("binding", (GoalMentionBinding, *GoalMentionBinding.__subclasses__()))
@@ -238,7 +235,7 @@ def test_generation_failure_read_names_its_stored_row() -> None:
      agent_events.InputRefused, *agent_events.InputRefused.__subclasses__(),
      agent_events.Done, agent_events.CompactionEvent, agent_events.CompactionEnd,
      agent_events.TextEvent, agent_events.Notice, RuntimeInfoObservation,
-     NativeMetadataObservation, AgentEventConsumer,
+     AgentInfo, AgentEventConsumer,
      TurnProgress, ActivityClient,
      (task_scope := get_type_hints(Thread.task_scope.fget)["return"]),
      *task_scope.members_with(task_scope),

@@ -19,7 +19,6 @@ from agent_comms.planning.goal_execution import (
     GoalExecution,
     WaitingExecution,
 )
-from agent_comms.planning.goal_execution_snapshot import GoalExecutionSnapshot
 from agent_comms.planning.goal_ledger import FailedTurnEvidence
 from agent_comms.planning.goal_states import PauseSource, StatedBlockReason
 from agent_comms.planning.goal_wait_target import GoalWaitTarget
@@ -184,7 +183,7 @@ class UnpublishedGoalSnapshot(NullMember, GoalPublicationSnapshot):
 
 
 @dataclass(frozen=True)
-class GoalSnapshot(GoalPublicationSnapshot, GoalExecutionSnapshot):
+class GoalSnapshot(GoalPublicationSnapshot):
     goal: GoalDeclaration
     execution: GoalExecutionControls
 

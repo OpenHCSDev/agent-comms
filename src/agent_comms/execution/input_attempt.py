@@ -337,10 +337,6 @@ class HistoricalInput(UnresolvedInput):
     def record_text(self) -> str:
         return super().record_text() + ("\nNotice cleared." if self.notice_dismissed else "")
 
-    @classmethod
-    def notice(cls, row: StoredInput, notice_dismissed: bool) -> HistoricalInput:
-        return cls.of(row, notice_dismissed=notice_dismissed)
-
 
 @dataclass(frozen=True)
 class StoredInput(InputAttempt, ContextProvenanceSource[input_origin.InputProvenance]):

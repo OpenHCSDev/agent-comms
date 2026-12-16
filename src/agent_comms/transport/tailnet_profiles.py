@@ -26,6 +26,7 @@ from agent_comms.transport.tailnet_buses import PeerBus, TailnetBuses
 from agent_comms.transport.tool_result import ToolResult
 
 
+@dataclass(frozen=True)
 class AskedPeer(ToolResult, DeclaredFamily, affix="Peer"):
     """What asking a peer for a UI profile came back with.
 
@@ -59,7 +60,6 @@ class AvailablePeerProfile(AskedPeer, declared_name=None):
 class HoldingPeerProfile(AvailablePeerProfile):
     """It handed over a profile, now held here: this bus can be opened."""
 
-    found: PeerBus
     path: Path
 
 
@@ -67,7 +67,6 @@ class HoldingPeerProfile(AvailablePeerProfile):
 class OfferedPeerProfile(AvailablePeerProfile):
     """Core obtained the profile; only the receiving terminal holds its file."""
 
-    found: PeerBus
     profile: UiConnectionProfile
 
     def hold(self) -> HoldingPeerProfile:
@@ -83,7 +82,6 @@ class PeerRefusedProfile(AskedPeer):
     """Its CLI answered, and said no: its own words say what to do about it, which is
     usually serving the endpoint to the tailnet or minting by hand."""
 
-    found: PeerBus
     refusal: str
 
     def reason(self) -> str:
@@ -95,7 +93,6 @@ class PeerAnsweredNothing(AskedPeer):
     """ssh got nowhere, or what came back was not a profile: an older install on the peer
     has no offer-ui, and a password prompt nobody can answer is a failure here too."""
 
-    found: PeerBus
     refusal: str
 
     def reason(self) -> str:

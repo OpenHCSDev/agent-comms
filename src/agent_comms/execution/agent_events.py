@@ -36,6 +36,7 @@ from agent_comms.execution.pi_vocabulary import (
     LiveEditCompactionReason,
     UnknownCompactionReason,
 )
+from agent_comms.execution.turn_phase import TurnPhase
 from agent_comms.execution.pi_wire import (
     McpLiveAcknowledgement,
     PiDiagnostic,
@@ -209,6 +210,10 @@ class CompactionEvent(AgentEvent, DeclaredFamily, affix="Event"):
     def phase(self) -> str:
         """ACP phase of this observation."""
 
+    @abstractmethod
+    def next_turn_phase(self, phase: TurnPhase) -> TurnPhase:
+        """Turn phase after observing this compaction transition."""
+
     def deal_rules(self, deal: Redeals) -> None:
         """Only a compaction that placed its summary drops the rules from context."""
 
@@ -223,6 +228,9 @@ class CompactionStart(CompactionEvent):
     def phase(self) -> str:
         return "start"
 
+    def next_turn_phase(self, phase: TurnPhase) -> TurnPhase:
+        return phase.compacting()
+
 
 @dataclass(frozen=True)
 class CompactionFinish(CompactionEvent, declared_name=None):
@@ -230,6 +238,9 @@ class CompactionFinish(CompactionEvent, declared_name=None):
 
     context_used: PiCount = field(default_factory=UnreportedCount)
     will_retry: bool = False
+
+    def next_turn_phase(self, phase: TurnPhase) -> TurnPhase:
+        return phase.compaction_ended()
 
     async def transcript_changed(self, publish: Callable[[], Awaitable[None]]) -> None:
         """An aborted compaction left the transcript as it was."""
