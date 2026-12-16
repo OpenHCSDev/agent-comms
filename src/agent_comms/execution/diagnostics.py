@@ -10,11 +10,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from traceback import TracebackException
-from typing import TYPE_CHECKING
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms.execution.native_failures import NativeRequestFailure
+from agent_comms.execution.pi_events import Response
 from agent_comms.execution.process_platform import ProcessPlatform
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.nominal.field_codec import (
@@ -29,9 +29,6 @@ from agent_comms.registry.threads import Thread
 from agent_comms.storage.locked_store import RuntimePatternFile
 from agent_comms.storage.store_files import AtomicFile
 from agent_comms.nominal.text_digest import TextDigest
-
-if TYPE_CHECKING:
-    from agent_comms.execution.pi_events import Response
 
 
 class OwnerProcessOutput(RuntimePatternFile):

@@ -22,6 +22,7 @@ from typing import Annotated, ClassVar, Final, Self
 from immutables import Map, MapMutation
 from metaclass_registry.declared_family import DeclaredFamily
 
+from agent_comms.storage.store_files import AtomicFile
 from agent_comms.nominal.field_codec import FieldCodec, GitCommitText, PathText
 from agent_comms.projects.checkout_status import GitHead
 from agent_comms.projects.checkouts import Checkout
@@ -1004,8 +1005,6 @@ class GitHistoryCache:
         if cut == self._retained:
             return
         try:
-            # store_files reaches process launch, which already imports Checkout.
-            from agent_comms.storage.store_files import AtomicFile
             encoded = snapshot.to_bytes()
             if len(encoded) > self.maximum_bytes:
                 return
