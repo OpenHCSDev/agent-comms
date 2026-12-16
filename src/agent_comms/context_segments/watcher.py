@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
+
+from agent_comms.nominal.text_digest import TextDigest
 
 from agent_comms.execution.context_owner import ContextOwner
 from agent_comms.execution.context_provenance import FileProvenance, OwnerProvenance
@@ -34,11 +35,11 @@ class WatcherRole:
             return UnassignedWatcher()
         path = TeamPackage.watcher_skill()
         raw = path.read_bytes()
-        revision = hashlib.sha256(FieldCodec.compact(FieldCodec.encode(assigned)).encode()).hexdigest()
+        revision = TextDigest.hex_of(FieldCodec.compact(FieldCodec.encode(assigned)))
         return WatcherSegment(
             provenance=(
                 OwnerProvenance(owner=owner.incarnation, revision=revision),
-                FileProvenance(path=str(path), sha256=hashlib.sha256(raw).hexdigest()),
+                FileProvenance(path=str(path), sha256=TextDigest.hex_of(raw)),
             ),
             targets=assigned,
             content=raw.decode("utf-8"),

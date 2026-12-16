@@ -9,13 +9,14 @@ an interceptor for Pi/shell/edit writes or a filesystem security boundary.
 from __future__ import annotations
 
 import base64
-import hashlib
 import os
 from contextlib import ExitStack, suppress
 from dataclasses import (
     dataclass,
     fields,
 )
+
+from agent_comms.nominal.text_digest import TextDigest
 from pathlib import Path
 from typing import Literal
 
@@ -115,7 +116,7 @@ class AcceptedWriteIntent(SelectedWriteIntent, declared_name="accepted"):
 
     def planned(self, worktree: Checkout) -> PlannedWrite:
         raw = base64.b64decode(self.contents_b64, validate=True)
-        if not raw or len(raw) > _MAX_BYTES or hashlib.sha256(raw).hexdigest() != self.digest:
+        if not raw or len(raw) > _MAX_BYTES or TextDigest.hex_of(raw) != self.digest:
             raise IdentityConflict("Selected write intent bytes are corrupt")
         resource = ExistingFileClaim(Path(self.resource))
         resource.normalized(worktree.path)
@@ -225,7 +226,7 @@ class SelectedWritePlans(DurableFile, PatternFile):
                 source_message_id=source_message_id, claim_id=selected[0].assignment_id,
                 owner=owner.incarnation.require_recorded(), claim_epoch=claimed_generation,
                 expected_attempt_ordinal=1, operation_id=operation_id, resource=str(path),
-                contents_b64=base64.b64encode(raw).decode("ascii"), digest=hashlib.sha256(raw).hexdigest(),
+                contents_b64=base64.b64encode(raw).decode("ascii"), digest=TextDigest.hex_of(raw),
             )
             data = FieldCodec.compact(FieldCodec.encode(record), sort_keys=True).encode()
             with ExitStack() as writing:

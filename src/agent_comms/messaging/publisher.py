@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import sqlite3
 import time
 from collections.abc import Callable, Sequence
@@ -16,6 +15,7 @@ import agent_comms.execution.input_attempt as input_attempt
 import agent_comms.execution.input_disposition as input_disposition
 import agent_comms.registry.registry_store as registry_store
 from agent_comms.execution.context_provenance import Provenance
+from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.execution.input_publication_read import InputPublicationRead
 from agent_comms.execution.input_root_authority import InputRootAuthority
 from agent_comms.coordination.database import CoordinationStore
@@ -233,12 +233,9 @@ class OwnerPublisher(ClaimWrites):
                 )
                 origin.require_source(source, sender, stored.message_id)
                 carries.named(stored.reference)
-                revision = hashlib.sha256(
-                    repr((
-                        FileRevision.capture(self.registry.store.path),
-                        self.channels.revision_unlocked(),
-                    )).encode()
-                ).hexdigest()
+                revision = TextDigest.hex_of(
+                    repr((FileRevision.capture(self.registry.store.path), self.channels.revision_unlocked()))
+                )
                 audience = freeze_audience(
                     stored,
                     tuple(FrozenRecipient(lookup, name)

@@ -919,30 +919,22 @@ class ServedCommsHistoryTool(MessagesArea, ShortListedReadTool, CommsHistoryTool
         ).apply(comms)
 
 
+def _recorded_incarnation(comms: Comms, name: str):
+    return comms.registry.require(name).incarnation.require_recorded()
+
+
 class ServedCommsRestartQueueTool(HostReadTool, CommsRestartQueueTool):
     """Serving CommsRestartQueueTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> RestartAttempts:
-        return RestartAttempts(
-            tuple(
-                RestartQueue(comms.root).history(
-                    comms.registry.require(self.name).incarnation.require_recorded()
-                )
-            )
-        )
+        return RestartAttempts(tuple(RestartQueue(comms.root).history(_recorded_incarnation(comms, self.name))))
 
 
 class ServedCommsCancelRestartTool(HostArea, NativeToolRequest, CommsCancelRestartTool):
     """Serving CommsCancelRestartTool."""
 
     def apply(self, comms: Comms, caller: ToolCaller) -> RestartsCancelled:
-        return RestartsCancelled(
-            tuple(
-                RestartQueue(comms.root).cancel(
-                    comms.registry.require(self.name).incarnation.require_recorded()
-                )
-            )
-        )
+        return RestartsCancelled(tuple(RestartQueue(comms.root).cancel(_recorded_incarnation(comms, self.name))))
 
 
 class ServedCommsForkTool(
