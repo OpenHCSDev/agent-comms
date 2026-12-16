@@ -20,7 +20,8 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.team.standing_rules import (
     HeartbeatFrame,
     HolderLine,
-    UndatedFamilyScan,
+    FamilyScan,
+    UndatedStandingRule,
 )
 from agent_comms.ui_model.teammate_state import TeammateObservation, TeammateState
 
@@ -80,7 +81,7 @@ class TeammateTalk:
 
 
 @dataclass(frozen=True)
-class Ceremony(UndatedFamilyScan, HolderLine):
+class Ceremony(UndatedStandingRule, FamilyScan, HolderLine):
     """A unit publishes far more text than it commits: the report has become the work."""
 
     characters: int = field(compare=False)
