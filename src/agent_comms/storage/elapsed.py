@@ -7,85 +7,54 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 
+@dataclass(frozen=True, slots=True)
 class ElapsedUnit:
     """One rung of the ladder; a rung covers its own span up to the next rung's."""
 
-    seconds: ClassVar[float]
-    word: ClassVar[str]
-    short: ClassVar[str]
+    seconds: float
+    word: str = ""
+    short: str = ""
+    plural: str = "s"
 
-    @classmethod
-    def spoken(cls, amount: int) -> str:
-        return f"{amount} {cls.word}{'' if amount == 1 else 's'} ago"
+    def spoken(self, amount: int) -> str:
+        return f"{amount} {self.word}{'' if amount == 1 else self.plural} ago"
 
-    @classmethod
-    def compact(cls, amount: int) -> str:
-        return f"{amount}{cls.short}"
-
-    @classmethod
-    def ladder(cls) -> tuple[type[ElapsedUnit], ...]:
-        """Every rung, smallest first."""
-        return tuple(sorted(cls.__subclasses__(), key=lambda unit: unit.seconds))
+    def compact(self, amount: int) -> str:
+        return f"{amount}{self.short}"
 
 
+@dataclass(frozen=True, slots=True)
 class JustNow(ElapsedUnit):
-    seconds = 0
+    seconds: float = 0
 
-    @classmethod
-    def spoken(cls, amount: int) -> str:
+    def spoken(self, amount: int) -> str:
         return "now"
 
-    @classmethod
-    def compact(cls, amount: int) -> str:
+    def compact(self, amount: int) -> str:
         return "now"
-
-
-class MinuteElapsed(ElapsedUnit):
-    seconds = 60
-    word = "min"
-    short = "m"
-
-    @classmethod
-    def spoken(cls, amount: int) -> str:
-        return f"{amount} min ago"
-
-
-class HourElapsed(ElapsedUnit):
-    seconds = 3600
-    word = "hour"
-    short = "h"
-
-
-class DayElapsed(ElapsedUnit):
-    seconds = 86400
-    word = "day"
-    short = "d"
-
-
-class MonthElapsed(ElapsedUnit):
-    seconds = 30 * 86400
-    word = "month"
-    short = "mo"
-
-
-class YearElapsed(ElapsedUnit):
-    seconds = 365 * 86400
-    word = "year"
-    short = "y"
 
 
 @dataclass(frozen=True)
 class Elapsed:
     """The time from `at` to a reading of the clock, on the largest rung it reaches."""
 
+    ladder: ClassVar[tuple[ElapsedUnit, ...]] = (
+        JustNow(),
+        ElapsedUnit(60, "min", "m", plural=""),
+        ElapsedUnit(3600, "hour", "h"),
+        ElapsedUnit(86400, "day", "d"),
+        ElapsedUnit(30 * 86400, "month", "mo"),
+        ElapsedUnit(365 * 86400, "year", "y"),
+    )
+
     at: float
-    unit: type[ElapsedUnit]
+    unit: ElapsedUnit
     amount: int
 
     @classmethod
     def between(cls, at: float, now: float) -> Elapsed:
         span = max(0.0, now - at)
-        unit = [rung for rung in ElapsedUnit.ladder() if rung.seconds <= span][-1]
+        unit = [rung for rung in cls.ladder if rung.seconds <= span][-1]
         return cls(at, unit, int(span // unit.seconds) if unit.seconds else 0)
 
     def spoken(self) -> str:
@@ -96,8 +65,7 @@ class Elapsed:
 
     def changes_at(self) -> float:
         """The clock reading at which its wording next changes."""
-        ladder = ElapsedUnit.ladder()
-        higher = ladder[ladder.index(self.unit) + 1 :]
+        higher = self.ladder[self.ladder.index(self.unit) + 1 :]
         step = self.unit.seconds or higher[0].seconds
         following = self.at + (self.amount + 1) * step
         return min((following, *(self.at + rung.seconds for rung in higher)))

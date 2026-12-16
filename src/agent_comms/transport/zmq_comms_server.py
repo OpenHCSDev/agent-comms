@@ -47,7 +47,6 @@ from zmqruntime import (
     ZMQClient,
     ZMQConfig,
     ZMQServer,
-    resolve_transport_mode,
     serve_forever,
 )
 from zmqruntime.client import SubprocessEndpointProcess
@@ -58,7 +57,6 @@ from agent_comms.comms import Comms
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.registry.thread_settings import CliTransportMode
 from agent_comms.transport.request import CoreAccess, ToolRequest
 from agent_comms.transport.tool_caller import ToolCaller
 from agent_comms.transport.tool_request import ServedRequest
@@ -71,11 +69,6 @@ logger = logging.getLogger(__name__)
 DEFAULT_COMMS_ZMQ_PORT = 7790
 DEFAULT_COMMS_CONTROL_OFFSET = 1000
 COMMS_APPLICATION = EndpointApplication(identifier="agent-comms", version="1")
-
-
-def transport_mode_for_cli(mode: CliTransportMode) -> TransportMode:
-    """Project Core's ``CliTransportMode`` onto ``zmqruntime.TransportMode``."""
-    return resolve_transport_mode(TransportMode(mode.zmq_transport_name()))
 
 
 @dataclass(frozen=True, slots=True)

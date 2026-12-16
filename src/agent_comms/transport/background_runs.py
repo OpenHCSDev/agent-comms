@@ -60,7 +60,6 @@ from agent_comms.transport.bus_context import BusBackedStore, BusContext
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.storage.locked_store import RuntimePatternFile
 
-DEFAULT_SECONDS = 3600
 TAIL_BYTES = 2000
 KILL_GRACE = 30.0
 RETENTION = 24 * 3600

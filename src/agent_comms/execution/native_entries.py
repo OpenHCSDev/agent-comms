@@ -124,9 +124,6 @@ class RecordedEntry(UnroutedEntry, FinalReplyPiPayload, PiPayload):
     def annotation_id(self) -> FreshNativeId | NoEntryId:
         return NoEntryId()
 
-    def routing_in(self, routes: _SessionRoutes) -> Routing:
-        return NoTurnRouting()
-
     @property
     def child_parent(self) -> object:
         return self.require_entry_id()

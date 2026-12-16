@@ -10,7 +10,6 @@ from agent_comms.messaging.bus_publication import AgentOrigin
 from agent_comms.messaging.channel_targets import CommandTarget, Tag
 from agent_comms.messaging.channels import Channel, SavedView
 from agent_comms.messaging.display_order import ChannelSort, ThreadSort
-from agent_comms.messaging.display_sources import ChannelOrderSource
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.messages import InfoKind, MembershipConversationRole, Message
 from agent_comms.messaging.tag_edits import (
@@ -29,7 +28,6 @@ from agent_comms.registry.threads import Thread
 
 class ChannelManagement(
     TagChannelOwner,
-    ChannelOrderSource[type[ThreadSort], type[ChannelSort]],
     RelationshipCatalogSource,
 ):
     def __init__(self, root: Path, registry: Registration, bus: MessageBus, threads: ThreadManagement):

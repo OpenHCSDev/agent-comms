@@ -38,12 +38,10 @@ from agent_comms.storage.file_observation import FileObservation, FileRevision
 from agent_comms.storage.locked_store import DurableFile, LockedStore, RegistryFile, WrittenFile
 from agent_comms.storage.private_path import PrivateFileRole
 from agent_comms.storage.store_files import (
-    UNBOUNDED_STORE_READ,
     AtomicFile,
     DependentSingleFileStore,
     RegistryLocking,
     StoreLock,
-    StoreReadBudget,
 )
 from agent_comms_hooks import ToolRefusedError
 
@@ -806,20 +804,16 @@ class CarriedDocument[T](LockedStore[T], HolderWrittenFile, declared_name=None):
 
     @classmethod
     @contextmanager
-    def write_guard(
-        cls, path: Path, *, read_budget: StoreReadBudget = UNBOUNDED_STORE_READ,
-    ) -> Iterator[StoreLock]:
+    def write_guard(cls, path: Path) -> Iterator[StoreLock]:
         """Refuse before an editor can prepare changes under this document's lock."""
-        with super().write_guard(path, read_budget=read_budget) as lock:
+        with super().write_guard(path) as lock:
             cls.require_maintenance_open_at(path)
             yield lock
 
     @classmethod
     @asynccontextmanager
-    async def write_guard_async(
-        cls, path: Path, *, read_budget: StoreReadBudget = UNBOUNDED_STORE_READ,
-    ) -> AsyncIterator[StoreLock]:
-        async with super().write_guard_async(path, read_budget=read_budget) as lock:
+    async def write_guard_async(cls, path: Path) -> AsyncIterator[StoreLock]:
+        async with super().write_guard_async(path) as lock:
             cls.require_maintenance_open_at(path)
             yield lock
 

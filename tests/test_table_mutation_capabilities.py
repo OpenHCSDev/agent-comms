@@ -26,7 +26,6 @@ from agent_comms.storage.typed_table import (
     AccumulatingBits,
     Column,
     ColumnGuard,
-    FinalizedColumn,
     FinalizedLifecycle,
     FirstValueState,
     FrozenColumn,
@@ -127,13 +126,12 @@ class ValidatedRow(ValidatedInserts, TypedTable):
 
 
 @dataclass(frozen=True)
-class ProofRow(WriteOnceColumns, RequiredUpdateColumns, FinalizedColumn, TypedTable):
+class ProofRow(WriteOnceColumns, RequiredUpdateColumns, TypedTable):
     claim: int | None
     session: str | None
     proof: int | None
     write_once_columns = ("claim", "session")
     required_update_columns = ("claim",)
-    finalized_column = "proof"
 
 
 @dataclass(frozen=True)
@@ -314,9 +312,6 @@ def test_proof_requires_its_reference_and_then_freezes_the_row(db):
     ProofRow.update(db, where="1", session="session")
     with pytest.raises(sqlite3.IntegrityError):
         ProofRow.update(db, where="1", session="different")
-    ProofRow.update(db, where="1", proof=1)
-    with pytest.raises(sqlite3.IntegrityError):
-        ProofRow.update(db, where="1", claim=1)
 
 
 def test_pointer_values_require_a_new_reference(db):

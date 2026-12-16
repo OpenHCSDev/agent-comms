@@ -16,7 +16,7 @@ from functools import cached_property
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Annotated, ClassVar, Self
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from urllib.parse import parse_qsl, urlsplit
 from zipfile import ZipFile
 
 from metaclass_registry.declared_family import DeclaredFamily
@@ -738,9 +738,6 @@ class LockSource(BaseModel):
     def tracked(self, name: str) -> tuple[str, ...]:
         return ()
 
-    def tracked_requirement(self, name: str) -> tuple[str, ...]:
-        return ()
-
     def project_source(self) -> UvSourceOptions:
         raise ValueError("Local/virtual sources have no external retention projection")
 
@@ -791,21 +788,6 @@ class GitSource(LockSource):
         branches = self.location.selector.branches()
         self.require_branches(name, branches)
         return (name,) if branches else ()
-
-    def tracked_requirement(self, name: str) -> tuple[str, ...]:
-        """This package named by the branch it follows, for an installer outside the lock.
-
-        The locked revision answers "what did this branch point at when we solved"; a test
-        environment asking for the branch wants today's answer, and reading the revision
-        out of the lock gives it a dead one.
-        """
-        branches = self.location.selector.branches()
-        self.require_branches(name, branches)
-        if not branches:
-            return ()
-        fields = self.location.package.fields()
-        suffix = f"#{urlencode(fields)}" if fields else ""
-        return (f"{name} @ git+{self.location.repository}@{branches[0]}{suffix}",)
 
     @staticmethod
     def require_branches(name: str, branches: tuple[str, ...]) -> None:

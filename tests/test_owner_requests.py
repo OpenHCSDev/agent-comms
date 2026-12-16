@@ -20,7 +20,7 @@ from agent_comms.planning.orders import (
     TriageScope,
     WithdrawTodo,
 )
-from agent_comms.planning.owner_requests import NewestOpenRequest
+from agent_comms.planning.owner_requests import NewestOpenRequest, RequestAtRevision
 from agent_comms.planning.pull_requests import PullRequestLink
 from agent_comms.projects.change_report import FileLine, MainRevision
 from agent_comms.projects.checkouts import Checkout
@@ -188,7 +188,7 @@ def test_independent_requests_orders_and_directives(comms: Comms, durable_home, 
         original = first.directives[0].original(source)
         assert original.seq == named
         assert second.directives[0].original(source).seq == newest
-    prefix = first.at_revision(first.directives)
+    prefix = RequestAtRevision(first.id, len(first.directives))
     prefix.validate({first.id: first})
     with pytest.raises(RelationViolationError):
         replace(prefix, directive_count=len(first.directives) + 1).validate({first.id: first})

@@ -416,7 +416,7 @@ def test_promised_content_is_unreadable_not_absent_and_never_lazily_acquired(
     with pytest.raises(UnavailableCommitError):
         SourceGrowth.capture(repo.checkout, base, head, changed, timeout=reader.timeout)
     with pytest.raises(GitCommandError):
-        Repo.git_pipeline(repo.checkout, ("cat-file", "blob", objects[0]), ("hash-object", "--stdin"))
+        Repo.acquire_pipeline(repo.checkout, ("cat-file", "blob", objects[0]), ("hash-object", "--stdin"))
     evidence = BusStorageAbsent()
     plans = RetainedNominalPlanReadings()
     failed = plans.prepare_reading(repo, (), (evidence,), history=CheckoutHistory.capture(Checkout(repo.checkout)))

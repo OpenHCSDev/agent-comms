@@ -1911,17 +1911,6 @@ class RequiredUpdateColumns(MutationCapability):
             row, when=condition, suffix="_present", message="Update requires recorded references"),)
 
 
-class FinalizedColumn(MutationCapability):
-    finalized_column: ClassVar[str]
-
-    @classmethod
-    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        (field,) = row._fields_named((row.finalized_column,))
-        return (RowMutation.UPDATE.abort_trigger(
-            row, when=f"{field.reference('OLD')} IS NOT NULL", suffix="_recorded",
-            message="Recorded row cannot be changed"),)
-
-
 class StableReferenceColumns(MutationCapability):
     reference_column: ClassVar[str]
     stable_reference_columns: ClassVar[tuple[str, ...]]

@@ -302,10 +302,6 @@ class DealMode(DeclaredFamily, affix="DealMode"):
     disabled_reason: ClassVar[tuple[str, ...]] = ()
 
     @classmethod
-    def clear_if_off(cls, settings: object) -> bool:
-        return False
-
-    @classmethod
     def delivery(cls, prompt: Path) -> DealDelivery:
         return SystemPromptDelivery(prompt)
 
@@ -332,11 +328,6 @@ class OffDealMode(DealMode):
     """Do not enforce the read/audit gate or automatically redeal."""
 
     disabled_reason = ("Global rule_gate.mode is off in Settings",)
-
-    @classmethod
-    def clear_if_off(cls, settings: object) -> bool:
-        settings.clear_global_rule_gate_mode()
-        return True
 
     @classmethod
     def delivery(cls, prompt: Path) -> DealDelivery:

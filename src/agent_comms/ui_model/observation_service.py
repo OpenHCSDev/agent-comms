@@ -1036,12 +1036,6 @@ class ObservationService(ObservationHost, MroDispatch):
                 continue
             await self.write_one()
 
-    async def drain_writes(self) -> None:
-        """Flush all currently queued replies in order for callers driving passes without ``run``."""
-        while self.unwritten and not self.closed:
-            if not await self.write_one():
-                break
-
     def receive(self) -> None:
         if self.closed:
             return

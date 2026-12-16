@@ -26,12 +26,10 @@ from agent_comms.execution.context_provenance import (
     JournalProvenance,
     NativeProvenance,
     PreviewProvenance,
-    UnattributedProvenance,
 )
 from agent_comms.execution.turn_context import (
     ContextManifest,
     ContextSourceText,
-    ContributionCoordinates,
     InstructionFile,
     NextContextTurn,
     ObservedDispatchRequest,
@@ -39,8 +37,6 @@ from agent_comms.execution.turn_context import (
     SystemLayerSegment,
     TurnContext,
     UnobservedDispatchRequest,
-    UnretainedSourceText,
-    UserInputSegment,
 )
 from agent_comms.execution.turn_item import PiRequestKey
 from agent_comms.nominal.field_codec import FieldCodec, TurnId
@@ -396,25 +392,6 @@ else:
     raise AssertionError("Unknown context kind must still refuse")
 '''], input=json.dumps(payload), capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, result.stderr
-
-
-def test_a_saved_segment_shows_its_retained_text_or_says_none_was_kept():
-    """A saved record has no live owner to read from. Before, a segment that kept no public text
-    came back as the not-retained notice in the field that means "the original text", and a span
-    read against it raised "Contribution differs from its original addressed bytes", so opening
-    an annotation on a stopped thread's record crashed the detail (toad#1557's census)."""
-    segment = UserInputSegment(content="Keep the original instruction.",
-                               provenance=(UnattributedProvenance(),))
-    coordinates = ContributionCoordinates.capture(
-        UserInputSegment, segment.provenance, 0, "Keep")
-    retained = replace(segment.manifest(0), captured_text=(segment.content,)).saved_source_text()
-    assert type(retained) is ContextSourceText
-    assert retained.text == segment.content and retained.span_text(coordinates) == "Keep"
-    unretained = segment.manifest(0).saved_source_text()
-    assert isinstance(unretained, UnretainedSourceText)
-    assert unretained.span_text(coordinates) == unretained.text
-    with pytest.raises(ValueError):
-        ContextSourceText(unretained.description, unretained.text).span_text(coordinates)
 
 
 def test_journal_provenance_compacts_large_entry_lists():

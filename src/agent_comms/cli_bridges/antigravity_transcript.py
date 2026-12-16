@@ -143,14 +143,27 @@ class RunningAntigravity(AntigravityTranscript, OnlineHistory):
         ".gemini/jetski/brain/*/*/*/{thread}/.system_generated/logs/transcript.jsonl",
     )
 
-    def __init__(self, thread: str, *, home: Path | None = None) -> None:
+    @classmethod
+    def _matching_transcripts(cls, thread: str, *, home: Path | None = None) -> tuple[Path, ...]:
         base = home or Path.home()
-        matches = tuple(
+        return tuple(
             path
-            for pattern in self.TRANSCRIPT_GLOBS
+            for pattern in cls.TRANSCRIPT_GLOBS
             for path in base.glob(pattern.format(thread=thread))
             if path.is_file()
         )
+
+    @classmethod
+    def _from_path(cls, path: Path, thread: str | None = None) -> Self:
+        resolved = cls.full_source(path)
+        instance = object.__new__(cls)
+        AntigravityTranscript.__init__(
+            instance, resolved, NamedSession(thread or cls.conversation_id_of(resolved))
+        )
+        return instance
+
+    def __init__(self, thread: str, *, home: Path | None = None) -> None:
+        matches = self._matching_transcripts(thread, home=home)
         if not matches:
             raise ValueError(f"No Antigravity transcript for {thread}")
         newest = self.full_source(max(matches, key=lambda path: path.stat().st_mtime))
@@ -169,34 +182,13 @@ class RunningAntigravity(AntigravityTranscript, OnlineHistory):
             path = Path(explicit)
             if not path.is_file():
                 raise ValueError(f"ANTIGRAVITY_TRANSCRIPT does not exist: {path}")
-            resolved = cls.full_source(path)
-            instance = object.__new__(cls)
-            AntigravityTranscript.__init__(
-                instance, resolved, NamedSession(cls.conversation_id_of(resolved))
-            )
-            return instance
+            return cls._from_path(path)
         if conversation_id := os.environ.get("ANTIGRAVITY_CONVERSATION_ID", "").strip():
             return cls(conversation_id, home=home)
-        base = home or Path.home()
-        candidates = tuple(
-            path
-            for pattern in cls.TRANSCRIPT_GLOBS
-            for path in base.glob(pattern.format(thread="*"))
-            if path.is_file()
-        )
+        candidates = cls._matching_transcripts("*", home=home)
         if not candidates:
             cloud = CloudAntigravityJournal.active(home=home)
             if cloud is None:
                 raise ValueError("No Antigravity transcript found under ~/.gemini/")
-            resolved = cloud.ensure_exists()
-            instance = object.__new__(cls)
-            AntigravityTranscript.__init__(
-                instance, resolved, NamedSession(cloud.session_id)
-            )
-            return instance
-        newest = cls.full_source(max(candidates, key=lambda path: path.stat().st_mtime))
-        instance = object.__new__(cls)
-        AntigravityTranscript.__init__(
-            instance, newest, NamedSession(cls.conversation_id_of(newest))
-        )
-        return instance
+            return cls._from_path(cloud.ensure_exists(), cloud.session_id)
+        return cls._from_path(max(candidates, key=lambda path: path.stat().st_mtime))

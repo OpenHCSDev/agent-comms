@@ -11,7 +11,6 @@ import pytest
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.storage.store_files import (
-    BoundedStoreReadBudget,
     ExclusiveLock,
     SharedLock,
     StoreGuard,
@@ -76,17 +75,6 @@ def test_ended_context_does_not_reuse_its_closed_descriptor(tmp_path):
         with _store_lock(path, ExclusiveLock(), StoreGuard.contention):
             assert not probe(path)
     retained.run(capture_again)
-    assert probe(path, shared=False)
-
-
-def test_nested_source_still_checks_each_borrows_budget(tmp_path):
-    path = tmp_path / 'wire'
-    path.write_bytes(b'not within the nested budget')
-    with _store_lock(path, ExclusiveLock(), StoreGuard.contention):
-        with pytest.raises(RelationViolationError):
-            with _store_lock(path, SharedLock(), StoreGuard.contention, read_budget=BoundedStoreReadBudget(1)):
-                pytest.fail('nested source skipped its read budget')
-        assert not probe(path)
     assert probe(path, shared=False)
 
 

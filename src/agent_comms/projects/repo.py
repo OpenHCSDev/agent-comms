@@ -233,12 +233,6 @@ class Repo(GitLaunch, BaseModel, PydanticWireValue):
         return run.stdout
 
     @classmethod
-    def git_pipeline(cls, checkout: Path | str, producer: tuple[str, ...], consumer: tuple[str, ...],
-                     *, timeout: float = GitLaunch.command_timeout, input: str = '') -> str:
-        return cls._output(checkout, cls._pipe(checkout, producer, consumer,
-                           timeout=timeout, input=input.encode())).decode()
-
-    @classmethod
     def acquire_pipeline(
         cls, checkout: Path | str, producer: tuple[str, ...], consumer: tuple[str, ...],
         *, timeout: float = GitLaunch.command_timeout, input: str = '',

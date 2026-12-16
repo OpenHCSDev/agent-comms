@@ -6,13 +6,11 @@ from abc import abstractmethod
 from typing import ClassVar
 
 from agent_comms.messaging.display_sources import (
-    ChannelOrderSource,
     ChannelSortView,
     SentHistorySource,
 )
 from agent_comms.nominal.declared_choice import DeclaredChoice, TitledChoice
 
-type ChannelOrders = ChannelOrderSource[type[ThreadSort], type[ChannelSort]]
 type ChannelDisplay = ChannelSortView[type[ChannelSort]]
 
 
@@ -22,10 +20,6 @@ class DisplayOrder(TitledChoice, DeclaredChoice):
     @classmethod
     def label(cls) -> str:
         return cls.title
-
-    @classmethod
-    @abstractmethod
-    def store_channel_order(cls, channels: ChannelOrders, channel: str | None) -> type[DisplayOrder]: ...
 
 
 class ThreadSort(DisplayOrder, affix="ThreadSort"):
@@ -40,12 +34,6 @@ class ThreadSort(DisplayOrder, affix="ThreadSort"):
     @staticmethod
     @abstractmethod
     def timestamp(created: float, activity: float, sent: float) -> float: ...
-
-    @classmethod
-    def store_channel_order(cls, channels: ChannelOrders, channel: str | None) -> type[ThreadSort]:
-        if channel is None:
-            raise ValueError("Member ordering requires a channel")
-        return channels.set_channel_sort(channel, cls).order
 
     @staticmethod
     def sent_timestamps[Registry](
@@ -92,10 +80,6 @@ class ChannelSort(DisplayOrder, affix="ChannelSort"):
     @classmethod
     def key(cls, view: ChannelDisplay) -> tuple[int, int, float, float, str]:
         return view.channel.sort_key(cls, view)
-
-    @classmethod
-    def store_channel_order(cls, channels: ChannelOrders, channel: str | None) -> type[ChannelSort]:
-        return channels.set_channel_order(cls)
 
     @classmethod
     @abstractmethod

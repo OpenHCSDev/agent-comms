@@ -7,7 +7,6 @@ and ~123 MB RSS down to ~0.2s and ~32 MB RSS.
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 from dataclasses import dataclass
@@ -114,32 +113,3 @@ def wait_for_log_growth_sync(
                     active_journal.record_wake(chunk)
                 return chunk
             changes.block_until_change(60.0)
-
-
-async def wait_for_log_growth(
-    path: Path,
-    *,
-    offset: int | None = None,
-    journal: CloudAntigravityJournal | None = None,
-) -> str:
-    """Async event-driven wrapper over `ChangedSources` for waiting on a watch log."""
-    target = path.expanduser()
-    state = LogGrowthState(target, offset=offset)
-    active_journal = journal if journal is not None else CloudAntigravityJournal.active()
-    if active_journal is not None:
-        active_journal.record_turn_idle()
-    loop = asyncio.get_running_loop()
-    ready = asyncio.Event()
-    with ChangedSources(FileSource(target)) as changes:
-        loop.add_reader(changes.fd, ready.set)
-        try:
-            while True:
-                ready.clear()
-                changes.changes()
-                if (chunk := state.poll()) is not None:
-                    if active_journal is not None:
-                        active_journal.record_wake(chunk)
-                    return chunk
-                await ready.wait()
-        finally:
-            loop.remove_reader(changes.fd)

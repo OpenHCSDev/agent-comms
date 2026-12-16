@@ -25,12 +25,10 @@ from agent_comms.execution.turn_progress_reads import ProgressGoalAccount, Progr
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.display_sources import (
     ActivitySource,
-    ChannelOrderSource,
     ChannelSortView,
     SentClocks,
     SentHistorySource,
     SortedChannel,
-    StoredThreadOrder,
 )
 from agent_comms.messaging.history_views import HistoryViews
 from agent_comms.planning.goal_failure_owner import GoalFailureOwner
@@ -43,7 +41,6 @@ from agent_comms.planning.goal_work import (
 from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.execution.backend import NativeSession
-from agent_comms.messaging.channel_management import ChannelManagement
 from agent_comms.coordination.tables.executions import ReplayAssessments
 from agent_comms.execution.goal_turn_permit import NoLaunchPermit
 from agent_comms.execution.owned_turn import OwnedTurn, TurnGoalAccount
@@ -70,8 +67,7 @@ from agent_comms.registry.threads import Thread
 
 @pytest.mark.parametrize("provider, contract", (
     (ActivityClocks, SentClocks), (BusReader, ActivitySource),
-    (HistoryViews, SentHistorySource), (Channel, StoredThreadOrder),
-    (ChannelManagement, ChannelOrderSource), (Channel, SortedChannel),
+    (HistoryViews, SentHistorySource), (Channel, SortedChannel),
     (ChannelView, ChannelSortView),
     (GoalDeclaration, GoalObservation), (Thread, GoalFailureOwner),
     (Todo, GoalAssignment), (TodoStore, GoalAssignments),

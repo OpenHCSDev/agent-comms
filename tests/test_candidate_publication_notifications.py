@@ -10,14 +10,14 @@ def test_release_scope_closes_after_context_switch_and_stale_context_starts_fres
     entered, exited = Context(), Context()
     release = StoreLock.releasing()
 
-    entered.run(release.__enter__)
-    entered.run(lambda: StoreLock.current_release().callback(calls.append, "first"))
+    scope = entered.run(release.__enter__)
+    entered.run(lambda: scope.callback(calls.append, "first"))
     exited.run(release.__exit__, None, None, None)
     assert calls == ["first"]
 
     def independent():
-        with StoreLock.releasing():
-            StoreLock.current_release().callback(calls.append, "second")
+        with StoreLock.releasing() as inner_scope:
+            inner_scope.callback(calls.append, "second")
             assert calls == ["first"]
 
     entered.run(independent)
@@ -29,7 +29,7 @@ def test_nested_release_scope_runs_only_after_outer_release():
     with StoreLock.releasing() as outer:
         with StoreLock.releasing() as inner:
             assert inner is outer
-            StoreLock.current_release().callback(calls.append, "released")
+            inner.callback(calls.append, "released")
         assert calls == []
     assert calls == ["released"]
 
