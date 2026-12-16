@@ -7,7 +7,6 @@ import json
 import os
 import sqlite3
 import sys
-from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -24,16 +23,15 @@ from bus_record_fixture import prepare_native_comms
 from agent_comms.execution import agent_events as events
 from agent_comms.comms import wire
 from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-from agent_comms.execution.antigravity_acp import (
+from agent_comms.execution.antigravity_backend import (
     AntigravityConversationId,
     AntigravitySessionFiles,
     AntigravitySessionStorage,
 )
-from agent_comms.execution.antigravity_acp_process import (
+from agent_comms.execution.antigravity_backend_process import (
     AntigravityAcpPool,
-    AntigravityAcpProcess,
 )
-from agent_comms.execution.antigravity_acp_events import (
+from agent_comms.execution.antigravity_backend_events import (
     ANTIGRAVITY_ACP_EVENT_KINDS,
     AcpTurnStreamState,
     AntigravityAcpUpdate,
@@ -421,7 +419,6 @@ async def test_comms_agent_drains_and_runs_two_turns_on_antigravity_acp(
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
     from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
-    from agent_comms.nominal.field_codec import ToolCallId
     from agent_comms.registry.threads import NextTurnConfiguration
 
     fake_script = tmp_path / "fake_agy.py"
@@ -1887,7 +1884,7 @@ def test_a_quota_banner_ends_the_turn_as_a_failure_not_a_reply(text: str, ok: bo
     three agents posted it as their answer to Tristan's message (seq 12843-12845). Only a
     text that is the banner fails; a reply that mentions the quota is posted."""
     from agent_comms.execution import agent_events as events
-    from agent_comms.execution.antigravity_acp_events import AcpReply
+    from agent_comms.execution.antigravity_backend_events import AcpReply
     from agent_comms.execution.turn_failure import ModelRequestFailed
 
     ending = AcpReply.read(text).done()
@@ -1904,7 +1901,7 @@ async def test_external_turn_transcript_sink_commits_tool_start_and_end_as_one_i
     """An ACP tool call must live in the draft while running and commit (start, end)
     together in one ExternalTranscript item on completion so pages never split a round
     or leave finished calls stuck as running."""
-    from agent_comms.execution.antigravity_transcript import ExternalTurnTranscriptSink
+    from agent_comms.execution.antigravity_backend import ExternalTurnTranscriptSink
     from agent_comms.execution.transcript_sources import ExternalTranscript
     from agent_comms.nominal.field_codec import ToolCallId, TurnId
     from agent_comms.transcript.transcript_drafts import NoDraft

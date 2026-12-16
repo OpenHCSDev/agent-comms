@@ -42,11 +42,6 @@ from agent_comms.execution.antigravity_acp_process import (
 from agent_comms.execution.process_platform import ProcessState
 from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from agent_comms.installer.cli_model_settings import AntigravityModelSettings
-from agent_comms.execution.antigravity_acp import (
-    AntigravityConversationId,
-    AntigravitySessionFiles,
-    AntigravitySessionStorage,
-)
 from agent_comms.execution.antigravity_acp_events import (
     ANTIGRAVITY_ACP_EVENT_KINDS,
     AcpPromptFrame,
@@ -54,7 +49,6 @@ from agent_comms.execution.antigravity_acp_events import (
     AcpTurnStreamState,
     AntigravityAcpUpdate,
 )
-from agent_comms.execution.antigravity_transcript import ExternalTurnTranscriptSink
 from agent_comms.execution.backend_declarations import (
     AntigravityAcpBackendDeclaration,
     AntigravitySessionDeclaration,
@@ -88,6 +82,558 @@ from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_model import DeclaredModel, ThreadModel, UndeclaredModel
+import logging
+import os
+import re
+import shutil
+import sqlite3
+from asyncio import Queue
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pydantic import Field, JsonValue, ValidationError
+from agent_comms.execution.antigravity_acp_process import AcpNotificationMethod, AcpQueueItem
+from agent_comms.execution.antigravity_acp_events import (
+    AcpUpdateFrame,
+)
+from agent_comms.execution.process_platform import ProcessPlatform
+from agent_comms.installer.model_listing import AcpWireModel
+from agent_comms.execution.native_session_files import SessionFiles
+from agent_comms.nominal.field_codec import NominalSpelling, NominalText
+from agent_comms.storage.store_files import AtomicFile
+import time
+from abc import ABC, abstractmethod
+from collections.abc import Callable
+from dataclasses import field
+from functools import partial
+from pydantic import TypeAdapter
+from agent_comms.cli_bridges.tool_calls import CliToolArguments, ToolCall
+from agent_comms.coordination.work import CoordinationWork
+from agent_comms.execution.pi_wire import ReportedInputId
+from agent_comms.execution.transcript_sources import ExternalTranscript
+from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
+from agent_comms.nominal.field_codec import ToolCallId
+from agent_comms.transcript.transcript_events import (
+    AssistantTranscript,
+    ThinkingTranscript,
+    ToolStartTranscript,
+    TranscriptEvent,
+    UserTranscript,
+)
+
+_DRAFT_FLUSH_INTERVAL_SECONDS = 0.25
+_JSON_DICT: TypeAdapter[dict[str, JsonValue]] = TypeAdapter(dict[str, JsonValue])
+_JSON_VALUE: TypeAdapter[JsonValue] = TypeAdapter(JsonValue)
+@dataclass(frozen=True)
+class _PendingToolCall:
+    """In-flight ACP tool call held as a live draft until its completion arrives."""
+
+    item_id: NativeItemId
+    call: ToolCall
+    start: ToolStartTranscript
+def _tool_arguments(raw_input: object) -> dict[str, JsonValue]:
+    if isinstance(raw_input, dict):
+        return _JSON_DICT.validate_python({str(key): value for key, value in raw_input.items()})
+    if raw_input in (None, ""):
+        return {}
+    return {"input": _JSON_VALUE.validate_python(raw_input)}
+class _StreamedTextBuffer(ABC):
+    """Nominal state for a streamed thinking or assistant text item."""
+
+    @property
+    @abstractmethod
+    def has_content(self) -> bool: ...
+
+    @abstractmethod
+    def append(self, text: str) -> _ActiveTextBuffer: ...
+
+    @abstractmethod
+    def item_and_timestamp(self) -> tuple[NativeItemId, float]: ...
+
+    @abstractmethod
+    def flush_with(self, emit: Callable[[NativeItemId, float, str], None]) -> _IdleTextBuffer: ...
+class _IdleTextBuffer(_StreamedTextBuffer):
+    """No streamed text item is currently open."""
+
+    @property
+    def has_content(self) -> bool:
+        return False
+
+    def append(self, text: str) -> _ActiveTextBuffer:
+        return _ActiveTextBuffer(
+            item_id=NativeItemId.fresh(),
+            started_at=time.time(),
+            parts=[text],
+        )
+
+    def item_and_timestamp(self) -> tuple[NativeItemId, float]:
+        return NativeItemId.fresh(), time.time()
+
+    def flush_with(self, emit: Callable[[NativeItemId, float, str], None]) -> _IdleTextBuffer:
+        del emit
+        return self
+@dataclass
+class _ActiveTextBuffer(_StreamedTextBuffer):
+    """Accumulated chunks for one in-progress thinking or assistant item."""
+
+    item_id: NativeItemId
+    started_at: float
+    parts: list[str]
+
+    @property
+    def has_content(self) -> bool:
+        return bool(self.parts)
+
+    @property
+    def text(self) -> str:
+        return "".join(self.parts)
+
+    def append(self, text: str) -> _ActiveTextBuffer:
+        self.parts.append(text)
+        return self
+
+    def item_and_timestamp(self) -> tuple[NativeItemId, float]:
+        return self.item_id, self.started_at
+
+    def flush_with(self, emit: Callable[[NativeItemId, float, str], None]) -> _IdleTextBuffer:
+        body = self.text
+        if body.strip():
+            emit(self.item_id, self.started_at, body)
+        return _IDLE_BUFFER
+_IDLE_BUFFER = _IdleTextBuffer()
+@dataclass
+class ExternalTurnTranscriptSink(TurnTranscriptSink):
+    """Writes one Antigravity ACP turn's live drafts and items to ``ExternalTranscript``."""
+
+    transcript: ExternalTranscript
+    turn_id: NativeTurnId
+    opening: tuple[MessageReference, ...]
+    _opened: bool = False
+    _thinking: _StreamedTextBuffer = _IDLE_BUFFER
+    _reply: _StreamedTextBuffer = _IDLE_BUFFER
+    _last_draft_at: float = 0.0
+    _tool_calls: dict[ToolCallId, _PendingToolCall] = field(default_factory=dict)
+
+    @classmethod
+    def for_turn(
+        cls,
+        root: Path,
+        incarnation: ThreadIncarnation,
+        turn_id: TurnId,
+        opening: tuple[MessageReference, ...],
+    ) -> ExternalTurnTranscriptSink:
+        return cls(
+            transcript=ExternalTranscript(root, incarnation),
+            turn_id=NativeTurnId(str(turn_id)),
+            opening=opening,
+        )
+
+    def _ensure_opened(self) -> None:
+        if self._opened:
+            return
+        self._opened = True
+        if self.opening:
+            self.transcript.delivered(self.turn_id, self.opening)
+
+    def _emit_thinking(self, item_id: NativeItemId, started_at: float, text: str) -> None:
+        self._ensure_opened()
+        self.transcript.finish(
+            turn_id=self.turn_id,
+            item_id=item_id,
+            events=(ThinkingTranscript.at(text, item_id, started_at),),
+        )
+
+    def _flush_thinking(self) -> None:
+        self._thinking = self._thinking.flush_with(self._emit_thinking)
+
+    def _publish_reply_draft(self, item_id: NativeItemId, started_at: float, body: str) -> None:
+        self._ensure_opened()
+        self.transcript.draft(
+            turn_id=self.turn_id,
+            item_id=item_id,
+            events=(AssistantTranscript.at(body, item_id, started_at),),
+        )
+
+    def _record_tool_start(self, event: events.ToolStart) -> None:
+        self._flush_thinking()
+        self._ensure_opened()
+        arguments = _tool_arguments(event.args)
+        call = CliToolArguments.decode(
+            ToolCall(id=event.id, name=event.name, arguments=arguments),
+            arguments,
+        )
+        item_id = NativeItemId(f"acp-tool-{event.id}")
+        start_event = call.started(item_id, time.time())
+        self._tool_calls[event.id] = _PendingToolCall(item_id, call, start_event)
+        self.transcript.draft(
+            turn_id=self.turn_id,
+            item_id=item_id,
+            events=(start_event,),
+        )
+
+    def _record_tool_end(self, event: events.ToolEnd) -> None:
+        self._flush_thinking()
+        self._ensure_opened()
+        now = time.time()
+        if event.id in self._tool_calls:
+            pending = self._tool_calls.pop(event.id)
+            item_id = pending.item_id
+            committed: tuple[TranscriptEvent, ...] = (
+                pending.start,
+                pending.call.ended(event.output or "", event.ok, item_id, now),
+            )
+        else:
+            item_id = NativeItemId(f"acp-tool-{event.id}")
+            call = ToolCall(id=event.id, name=event.name, arguments={})
+            committed = (call.ended(event.output or "", event.ok, item_id, now),)
+        self.transcript.finish(
+            turn_id=self.turn_id,
+            item_id=item_id,
+            events=committed,
+        )
+        if self._tool_calls:
+            remaining = next(iter(self._tool_calls.values()))
+            self.transcript.draft(
+                turn_id=self.turn_id,
+                item_id=remaining.item_id,
+                events=(remaining.start,),
+            )
+
+    def _record_user_input(self, text: str, native_id: InputId) -> None:
+        self._flush_thinking()
+        self._ensure_opened()
+        item_id = NativeItemId(f"acp-user-{native_id}")
+        event = UserTranscript(
+            text, position=item_id, timestamp=time.time(),
+        ).with_native_input(ReportedInputId(native_id))
+        self.transcript.finish(
+            turn_id=self.turn_id,
+            item_id=item_id,
+            events=(event,),
+        )
+
+    def _record_delivered(self, references: tuple[MessageReference, ...]) -> None:
+        self._opened = True
+        self.transcript.delivered(self.turn_id, references)
+
+    async def on_user_input(self, text: str, native_id: InputId) -> None:
+        if not text.strip():
+            return
+        await CoordinationWork.run_worker(partial(self._record_user_input, text, native_id))
+
+    async def on_delivered(self, references: tuple[MessageReference, ...]) -> None:
+        if not references:
+            return
+        await CoordinationWork.run_worker(partial(self._record_delivered, references))
+
+    async def on_thinking(self, text: str) -> None:
+        if not text:
+            return
+        self._thinking = self._thinking.append(text)
+
+    async def on_chunk(self, text: str) -> None:
+        if not text:
+            return
+        if self._thinking.has_content:
+            await CoordinationWork.run_worker(self._flush_thinking)
+        active = self._reply.append(text)
+        self._reply = active
+        now = time.monotonic()
+        due = (
+            self._last_draft_at == 0.0 or now - self._last_draft_at >= _DRAFT_FLUSH_INTERVAL_SECONDS
+        )
+        body = active.text
+        if due and body.strip():
+            self._last_draft_at = now
+            await CoordinationWork.run_worker(
+                partial(self._publish_reply_draft, active.item_id, active.started_at, body)
+            )
+
+    async def on_tool_start(self, event: events.ToolStart) -> None:
+        await CoordinationWork.run_worker(partial(self._record_tool_start, event))
+
+    async def on_tool_end(self, event: events.ToolEnd) -> None:
+        await CoordinationWork.run_worker(partial(self._record_tool_end, event))
+
+    def _emit_assistant(
+        self,
+        item_id: NativeItemId,
+        started_at: float,
+        body: str,
+        published: tuple[MessageReference, ...],
+    ) -> None:
+        self._ensure_opened()
+        event = AssistantTranscript.at(body, item_id, started_at)
+        if published:
+            event = event.with_publications(published)
+        self.transcript.finish(
+            turn_id=self.turn_id,
+            item_id=item_id,
+            events=(event,),
+        )
+
+    def on_committed_progress(
+        self,
+        text: str,
+        published: tuple[MessageReference, ...],
+    ) -> None:
+        self._flush_thinking()
+        item_id, started_at = self._reply.item_and_timestamp()
+        self._reply = _IDLE_BUFFER
+        self._last_draft_at = 0.0
+        if text.strip():
+            self._emit_assistant(item_id, started_at, text, published)
+
+    def discard_reply(self) -> None:
+        self._flush_thinking()
+        if not self._reply.has_content:
+            return
+        item_id, _ = self._reply.item_and_timestamp()
+        self._reply = _IDLE_BUFFER
+        self._last_draft_at = 0.0
+        if self._opened:
+            self.transcript.finish(
+                turn_id=self.turn_id,
+                item_id=item_id,
+                events=(),
+            )
+
+    def on_finish(self, published: tuple[MessageReference, ...]) -> None:
+        self._flush_thinking()
+        self._reply = self._reply.flush_with(
+            lambda item_id, started_at, body: self._emit_assistant(
+                item_id, started_at, body, published
+            )
+        )
+        self._last_draft_at = 0.0
+        self._tool_calls.clear()
+        if self._opened:
+            self.transcript.finish_replies(self.turn_id)
+            self.transcript.end_turn()
+
+    def on_abort(self) -> None:
+        self._flush_thinking()
+        self._reply = _IDLE_BUFFER
+        self._last_draft_at = 0.0
+        self._tool_calls.clear()
+        if self._opened:
+            self.transcript.finish_replies(self.turn_id)
+            self.transcript.end_turn()
+
+
+DEFAULT_ANTIGRAVITY_HOME: Path = Path(".gemini/antigravity-cli")
+logger = logging.getLogger(__name__)
+class AntigravityConversationId(NominalText):
+    """Nominal identifier for one Antigravity conversation database on disk."""
+class AntigravityConversationIdText(NominalSpelling[AntigravityConversationId]):
+    spelling = re.compile(r"\S{1,4096}")
+class TranscriptModelLineWire(AcpWireModel):
+    """Minimal schema for reading the latest model name from `transcript.jsonl`."""
+
+    model: str = ""
+class AcpSessionUpdateParamsWire(AcpWireModel):
+    """Parameters of an ACP `session/update` notification."""
+
+    session_key: str = Field(default="", alias="sessionId")
+    update: dict[str, JsonValue] = Field(default_factory=dict)
+@dataclass(frozen=True)
+class AcpQueuedUpdate(AcpQueueItem):
+    update: AntigravityAcpUpdate
+
+    def frames(self) -> tuple[AcpPromptFrame, ...]:
+        return (AcpUpdateFrame(self.update),)
+class SessionUpdateNotificationMethod(AcpNotificationMethod, declared_name="session/update"):
+    @classmethod
+    def deliver(
+        cls,
+        params: Mapping[str, JsonValue],
+        session_queues: Mapping[AcpSessionId, Queue[AcpQueueItem]],
+    ) -> None:
+        parsed = AcpSessionUpdateParamsWire.model_validate(params)
+        if not parsed.session_key:
+            return
+        sid = AcpSessionId(parsed.session_key)
+        if sid in session_queues:
+            session_queues[sid].put_nowait(
+                AcpQueuedUpdate(AntigravityAcpUpdate.decode_wire(parsed.update))
+            )
+@dataclass(frozen=True)
+class AntigravitySessionStorage:
+    """Single owner of one Antigravity conversation's durable files on disk."""
+
+    root: Path
+    conversation_id: AntigravityConversationId
+
+    TRANSIENT_BRAIN_NAMES: ClassVar[frozenset[str]] = frozenset(
+        {
+            ".agy-thread.json",
+            ".agy-goal-cursor.json",
+        }
+    )
+    TRANSIENT_BRAIN_SUFFIXES: ClassVar[tuple[str, ...]] = (".agy-checkpoint.json",)
+
+    @classmethod
+    def default_root(cls) -> Path:
+        return Path.home() / DEFAULT_ANTIGRAVITY_HOME
+
+    @classmethod
+    def root_for_home(cls, home: Path) -> Path:
+        return home / DEFAULT_ANTIGRAVITY_HOME
+
+    @classmethod
+    def for_id(cls, conversation_id: AntigravityConversationId) -> Self:
+        return cls(root=cls.default_root(), conversation_id=conversation_id)
+
+    @classmethod
+    def for_home(cls, conversation_id: AntigravityConversationId, home: Path) -> Self:
+        return cls(root=cls.root_for_home(home), conversation_id=conversation_id)
+
+    @classmethod
+    def from_db_path(cls, db_path: Path) -> Self:
+        resolved = db_path.expanduser().resolve()
+        conv = AntigravityConversationId(resolved.stem)
+        parent = resolved.parent
+        candidate = parent.parent
+        if candidate / "conversations" / f"{conv}.db" == resolved:
+            return cls(root=candidate, conversation_id=conv)
+        return cls(root=parent, conversation_id=conv)
+
+    @property
+    def db_path(self) -> Path:
+        return self.root / "conversations" / f"{self.conversation_id}.db"
+
+    @property
+    def annotations_path(self) -> Path:
+        return self.root / "annotations" / f"{self.conversation_id}.pbtxt"
+
+    @property
+    def brain_dir(self) -> Path:
+        return self.root / "brain" / str(self.conversation_id)
+
+    @property
+    def transcript_path(self) -> Path:
+        logs = self.brain_dir / ".system_generated/logs"
+        full = logs / "transcript_full.jsonl"
+        return full if full.is_file() else logs / "transcript.jsonl"
+
+    @property
+    def exists(self) -> bool:
+        return self.db_path.is_file()
+
+    def last_written(self) -> float:
+        mtimes = [
+            path.stat().st_mtime for path in (self.db_path, self.transcript_path) if path.is_file()
+        ]
+        return max(mtimes, default=0.0)
+
+    def latest_reported_model(self) -> str:
+        """Read the newest model reported in `transcript.jsonl` without loading `cli_bridges`."""
+        path = self.transcript_path
+        if not path.is_file():
+            return ""
+        size = path.stat().st_size
+        with path.open("rb") as stream:
+            stream.seek(max(0, size - 256 * 1024))
+            lines = stream.read().splitlines()
+        for raw in reversed(lines):
+            try:
+                record = TranscriptModelLineWire.model_validate_json(raw)
+            except ValidationError:
+                continue
+            model = record.model.strip()
+            if model:
+                return model
+        return ""
+
+    def _ignore_transient_brain(self, directory: str, names: list[str]) -> set[str]:
+        del directory
+        return {
+            name
+            for name in names
+            if name in self.TRANSIENT_BRAIN_NAMES
+            or any(name.endswith(suffix) for suffix in self.TRANSIENT_BRAIN_SUFFIXES)
+        }
+
+    def clone_to(self, child_id: AntigravityConversationId) -> AntigravitySessionStorage:
+        """Atomically fork this conversation into ``child_id`` with a fresh trajectory identity.
+
+        Uses SQLite's online ``backup()`` API so live WAL-mode conversations fork losslessly
+        without pausing the parent session, then rewrites ``trajectory_meta`` so Antigravity's
+        ``session/load`` and ``session/resume`` bind the child under ``child_id``.
+        """
+        if not self.exists:
+            raise FileNotFoundError(f"Antigravity conversation database not found: {self.db_path}")
+        child = AntigravitySessionStorage(root=self.root, conversation_id=child_id)
+        child.db_path.parent.mkdir(parents=True, exist_ok=True)
+        child.annotations_path.parent.mkdir(parents=True, exist_ok=True)
+        child.brain_dir.parent.mkdir(parents=True, exist_ok=True)
+        temp_db = child.db_path.with_suffix(".db.forking")
+        try:
+            src_conn = sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True)
+            dst_conn = sqlite3.connect(temp_db)
+            try:
+                src_conn.backup(dst_conn)
+                new_trajectory = str(uuid.uuid4())
+                dst_conn.execute(
+                    "UPDATE trajectory_meta SET trajectory_id = ?, cascade_id = ?",
+                    (new_trajectory, str(child_id)),
+                )
+                dst_conn.commit()
+            finally:
+                dst_conn.close()
+                src_conn.close()
+            os.replace(temp_db, child.db_path)
+        except BaseException:
+            temp_db.unlink(missing_ok=True)
+            raise
+        if self.annotations_path.is_file():
+            AtomicFile(child.annotations_path).write_bytes(self.annotations_path.read_bytes())
+        if self.brain_dir.is_dir():
+            shutil.copytree(
+                self.brain_dir,
+                child.brain_dir,
+                ignore=self._ignore_transient_brain,
+                dirs_exist_ok=True,
+            )
+        return child
+@dataclass(frozen=True)
+class AntigravitySessionFiles(SessionFiles):
+    """Lifecycle-owned storage files for one Antigravity conversation."""
+
+    storage: AntigravitySessionStorage
+    session: Path
+    members: tuple[Path, ...]
+
+    @classmethod
+    def for_storage(cls, storage: AntigravitySessionStorage) -> Self:
+        db = storage.db_path
+        lock = db.with_suffix(".db.lock")
+        return cls(
+            storage=storage,
+            session=db,
+            members=(
+                db,
+                Path(f"{db}-wal"),
+                Path(f"{db}-shm"),
+                lock,
+                storage.annotations_path,
+            ),
+        )
+
+    @property
+    def writer_lock(self) -> Path:
+        return self.session.with_suffix(".db.lock")
+
+    def delete(self) -> int:
+        freed = super().delete()
+        brain = self.storage.brain_dir
+        if brain.is_dir():
+            for entry in brain.rglob("*"):
+                if entry.is_file() or entry.is_symlink():
+                    freed += entry.lstat().st_size
+            shutil.rmtree(brain)
+            ProcessPlatform.current().sync_directory(brain.parent)
+        return freed
+
 
 
 class AntigravitySession(ServedRuntimeLocation, AntigravitySessionDeclaration):

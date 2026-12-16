@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 
 from agent_comms.resources import Act, Attention, Healthy, Observation, ResourceLimit, Scan
 from agent_comms.resources.limit import scan
-from agent_comms.resources.limits import (
+from agent_comms.resources.cli import (
     BranchLimit,
     CPULimit,
     MemoryStallLimit,
