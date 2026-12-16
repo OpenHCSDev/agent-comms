@@ -5,6 +5,13 @@ description: >-
 runs:
   using: composite
   steps:
+    - name: Cache uv downloads and wheel builds
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/uv
+        key: uv-stack-${{ runner.os }}-${{ hashFiles('stack/uv.lock', 'pyproject.toml') }}
+        restore-keys: |
+          uv-stack-${{ runner.os }}-
     - name: Install uv
       shell: bash
       run: |

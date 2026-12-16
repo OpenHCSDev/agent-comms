@@ -44,6 +44,24 @@ jobs:
         with:
           python-version-file: pyproject.toml
 
+      - name: Cache the common checker environment
+        if: matrix.kind == 'src'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/checker-venv
+          key: checker-venv-${{ runner.os }}-${{ hashFiles('uv.lock', 'stack/uv.lock', 'pyproject.toml') }}
+          restore-keys: |
+            checker-venv-${{ runner.os }}-
+
+      - name: Restore the common checker environment
+        if: matrix.kind != 'src'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/checker-venv
+          key: checker-venv-${{ runner.os }}-${{ hashFiles('uv.lock', 'stack/uv.lock', 'pyproject.toml') }}
+          restore-keys: |
+            checker-venv-${{ runner.os }}-
+
       - name: Bootstrap Core and checker dependencies at live sibling mains
         uses: ./.github/actions/install-core
         with:
@@ -62,9 +80,13 @@ jobs:
 
       - uses: actions/cache/restore@v4
         with:
-          path: ~/.cache/agent-comms
-          key: nra-gate-${{ matrix.kind }}-${{ github.sha }}
-          restore-keys: nra-gate-${{ matrix.kind }}-
+          path: |
+            ~/.cache/agent-comms
+            ~/.cache/nominal-refactor-advisor
+          key: nra-gate-v2-${{ matrix.kind }}-${{ github.sha }}
+          restore-keys: |
+            nra-gate-v2-${{ matrix.kind }}-
+            nra-gate-${{ matrix.kind }}-
 
       # The verdict belongs to the merge queue; this run only fills the cache.
       - name: Measure main against its parent
@@ -80,7 +102,15 @@ jobs:
           PYTHONPATH=src python -m agent_comms.projects.integration --revalidate-ci-inputs "$RUNNER_TEMP/paired-sources"
           --runner-root "$RUNNER_TEMP" --repository "${{ github.repository }}" --tested-commit "${{ github.sha }}" --event-name "${{ github.event_name }}" --event-path "$GITHUB_EVENT_PATH"
 
+      - name: Prune ephemeral NRA heavy-server runtime files before cache save
+        run: |
+          rm -rf ~/.cache/nominal-refactor-advisor/.heavy-run-server \
+            ~/.cache/nominal-refactor-advisor/heavy-run.lock \
+            ~/.cache/nominal-refactor-advisor/heavy-run-server.log
+
       - uses: actions/cache/save@v4
         with:
-          path: ~/.cache/agent-comms
-          key: nra-gate-${{ matrix.kind }}-${{ github.sha }}
+          path: |
+            ~/.cache/agent-comms
+            ~/.cache/nominal-refactor-advisor
+          key: nra-gate-v2-${{ matrix.kind }}-${{ github.sha }}

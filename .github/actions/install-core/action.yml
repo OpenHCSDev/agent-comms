@@ -22,6 +22,13 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Cache uv downloads and wheel builds
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/uv
+        key: uv-core-${{ runner.os }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}
+        restore-keys: |
+          uv-core-${{ runner.os }}-
     - name: Install declared uv
       shell: bash
       run: |
