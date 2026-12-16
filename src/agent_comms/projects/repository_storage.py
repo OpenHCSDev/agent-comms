@@ -3,7 +3,6 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-from agent_comms.projects.repository_name import RepositoryName
 
 
 

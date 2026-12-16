@@ -2,12 +2,7 @@
 
 from __future__ import annotations
 
-import os
-from abc import abstractmethod
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass
-from pathlib import Path
 from typing import BinaryIO
 
 from metaclass_registry.declared_family import DeclaredFamily
@@ -18,7 +13,6 @@ from agent_comms.messaging.compaction_notices import (
     StartedRuleReading,
 )
 from agent_comms.nominal.field_codec import boundary_decoder
-from agent_comms.storage.store_files import StoreGuard
 
 
 class GateNotices(DeclaredFamily):

@@ -19,7 +19,6 @@ from contextlib import (
     AbstractContextManager,
     ExitStack,
     asynccontextmanager,
-    closing,
     contextmanager,
 )
 from contextvars import Context, ContextVar

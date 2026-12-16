@@ -12,8 +12,6 @@ from agent_comms.messaging.notification_progress import (
     TakenProgress,
 )
 from agent_comms.registry.thread_identity import ThreadIncarnation
-from abc import ABC
-from abc import abstractmethod
 
 class RecipientActivity(DeclaredFamily, affix='RecipientActivity'):
     """Acquired recipient availability; no assignment, start or retry authority."""

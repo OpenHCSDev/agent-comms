@@ -42,9 +42,7 @@ from agent_comms.planning.goals import Goal, GoalDeclaration
 from agent_comms.registry.agent_activity import ActivityAnswers
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.threads import Thread
-from abc import ABC
 from agent_comms.planning.goal_waits import GoalWaits
-from abc import abstractmethod
 
 
 @dataclass(frozen=True, kw_only=True)

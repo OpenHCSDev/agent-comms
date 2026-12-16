@@ -52,7 +52,6 @@ from agent_comms.registry.thread_identity import (
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.transport.tool_result import DeclaredReply
 from agent_comms.execution.native_input_proof import NativeContextProof
-from collections.abc import Iterable
 
 if TYPE_CHECKING:
     from agent_comms.execution.owned_turn import TurnDelivery

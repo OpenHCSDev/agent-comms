@@ -90,7 +90,6 @@ from agent_comms.storage.typed_table import (
     SQLiteDatabase,
     WalStore,
 )
-from abc import ABC
 from contextlib import AbstractContextManager
 from agent_comms.messaging.bus_tables import BusRecipientRouteCounts
 from agent_comms.messaging.bus_route_counts import BusRouteCounts

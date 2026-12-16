@@ -43,7 +43,6 @@ from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import CarriedDocument
 from agent_comms.storage.private_path import ObservedPath
 from agent_comms.storage.store_files import DependentStateTier, SingleFileStore
-from abc import ABC
 
 class ReadNotice(SubclassUnion, affix="ReadNotice"):
     """A decoded notice owns consumption and whether it has anything to display."""

@@ -42,7 +42,6 @@ from agent_comms.storage.typed_table import (
     SelfSchemaReconciledFile,
     TypedTable,
 )
-from abc import ABC
 
 
 @dataclass(frozen=True, slots=True)

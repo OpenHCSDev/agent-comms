@@ -17,7 +17,6 @@ import agent_comms.registry.registry_store as registry_store
 from agent_comms.execution.context_provenance import Provenance
 from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.execution.input_root_authority import InputRootAuthority
-from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.response_acknowledgement import canonical_publication_key
 from agent_comms.coordination.tables.publications import PublicationIntents
 from agent_comms.errors import (
@@ -294,5 +293,3 @@ class ParticipantPublisher(ResponseWrites, ClaimWrites):
 
 from agent_comms.coordination import session as coordination_session
 from agent_comms.registry import threads
-from abc import ABC
-from abc import abstractmethod

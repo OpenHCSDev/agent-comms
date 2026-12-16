@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from functools import reduce
 import shutil
 from pathlib import Path
-from typing import Any, TYPE_CHECKING, ClassVar, Self
+from typing import Any, TYPE_CHECKING, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 

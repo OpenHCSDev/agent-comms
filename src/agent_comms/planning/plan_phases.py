@@ -6,7 +6,7 @@ from agent_comms.cli_bridges.tool_calls import CliToolArguments
 from agent_comms.execution.pi_events import PiEvent
 from agent_comms.installer.probes.carry import Carry
 from agent_comms.nominal.field_codec import Id128, MessageId, NominalSpelling, NominalText
-from agent_comms.planning.orders import HeadReviewRecord, Todo
+from agent_comms.planning.orders import HeadReviewRecord
 from agent_comms.planning.phase_artifacts import RecordedArtifact
 from agent_comms.planning.phase_evidence_ast import QualifiedName
 from agent_comms.planning.phase_evidence_declarations import (

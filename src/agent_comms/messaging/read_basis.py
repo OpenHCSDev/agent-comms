@@ -7,7 +7,6 @@ uses ThreadIncarnation; process and turn generations do not alter provenance.
 
 from __future__ import annotations
 
-import asyncio
 import json
 import sqlite3
 from abc import ABC, abstractmethod
@@ -16,7 +15,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from itertools import product
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, ClassVar, NoReturn, Self, TextIO
+from typing import TYPE_CHECKING, Annotated, ClassVar, NoReturn, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 
@@ -361,23 +360,6 @@ class DMSelection(TaggedRecordMember, SelectedDisplay):
     def select_evidence(self, selected: frozenset[int]) -> Self:
         return replace(self, basis=replace(self.basis,
             displayed=self.basis.displayed.select(selected)))
-
-
-class LineOutput:
-    """Flush once per event-loop pass."""
-
-    def __init__(self, stream: TextIO) -> None:
-        self.stream = stream
-        self.pending: asyncio.Handle | None = None
-
-    def write(self, line: str) -> None:
-        self.stream.write(line + '\n')
-        if self.pending is None:
-            self.pending = asyncio.get_running_loop().call_soon(self.flush)
-
-    def flush(self) -> None:
-        self.pending = None
-        self.stream.flush()
 
 
 @dataclass(frozen=True)

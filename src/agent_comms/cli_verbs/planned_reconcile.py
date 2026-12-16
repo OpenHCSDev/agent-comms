@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.cli_support.store_reconcile import StoreReconcileCliCommand
+from agent_comms.cli_verbs.cli_verb import RootCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.nominal.field_codec import Argument
 from agent_comms.projects.checkout_allocations import StorageRule
@@ -30,7 +30,7 @@ class PlannedStoresResult(CliResult):
 
 @dataclass(frozen=True, kw_only=True)
 class PlannedReconcileCliCommand(
-    StoreReconcileCliCommand[PlannedStoresResult], declared_name="planned-reconcile",
+    RootCliCommand[PlannedStoresResult], declared_name="planned-reconcile",
 ):
     carrying: Annotated[tuple[type[ExternalStore], ...], Argument(options={"nargs": "*"})] = ()
     """These declarations are validated after their pending carries, not before them."""

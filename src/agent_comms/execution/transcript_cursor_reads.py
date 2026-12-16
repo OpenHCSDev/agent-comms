@@ -1,6 +1,5 @@
 """The runtime coordinates and acknowledgement a transcript cursor consumes."""
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
 
 
 class MarksSourceRead[Cut](ABC):

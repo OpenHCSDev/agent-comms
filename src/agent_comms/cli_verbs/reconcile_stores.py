@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.cli_support.store_reconcile import StoreReconcileCliCommand
+from agent_comms.cli_verbs.cli_verb import RootCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.nominal.field_codec import Argument, PathText
 from agent_comms.storage.typed_table import (
@@ -36,7 +36,7 @@ class ReconciledStoresResult(CliResult):
 
 @dataclass(frozen=True, kw_only=True)
 class ReconcileStoresCliCommand(
-    StoreReconcileCliCommand[ReconciledStoresResult], declared_name=HeldBusFile.carry_verb,
+    RootCliCommand[ReconciledStoresResult], declared_name=HeldBusFile.carry_verb,
 ):
     help = ("Reconcile every declared store's schema onto this runtime's declarations; "
             "the installer runs it under maintenance after the outgoing owners stop")

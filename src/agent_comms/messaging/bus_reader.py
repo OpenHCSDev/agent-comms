@@ -49,7 +49,6 @@ from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_store import RegistryCut
-from agent_comms.messaging.published_bus import BusResources
 
 
 class PendingProjection(ABC):

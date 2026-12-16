@@ -7,9 +7,6 @@ from abc import ABC, abstractmethod
 from agent_comms.execution.input_root_authority import InputRootAuthority
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.task_owner import TaskOwner
-from agent_comms.registry.task_registry import TaskRegistry
-from agent_comms.registry.thread_identity import ClaimedIdentity
-from agent_comms.registry.user_thread_lookup import UserThreadLookup
 from agent_comms.registry.registry_document import RegistrySnapshot
 
 
