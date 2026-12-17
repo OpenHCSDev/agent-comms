@@ -13,6 +13,7 @@ from pydantic import JsonValue
 from python_introspect.choices import AnnotationChoices
 
 from agent_comms.execution.native_arguments import (
+    ModelProvider,
     NativeArguments,
     ProviderChoice,
     SelectedModel,
@@ -48,6 +49,9 @@ class ModelSelection(TextChoice):
 
     def native(self, arguments: NativeArguments) -> NativeArguments:
         return arguments
+
+    def catalog_backend_name(self, for_provider: Callable[[type[ModelProvider]], str]) -> str:
+        return for_provider(self.native(NativeArguments(())).provider_type)
 
     def provider_name(self) -> str | None:
         """Normalized provider identifier for a provider-qualified model, or ``None``."""
@@ -319,6 +323,10 @@ class DeclaredModel(NativeModelText, ThreadModel):
 
 
 class CliInboxExecution(ThreadModel, declared_name=None):
+    def catalog_backend_name(self, for_provider: Callable[[type[ModelProvider]], str]) -> str:
+        del for_provider
+        return ""
+
     """CLI inbox execution shared by plain inbox and named harness models."""
 
     def thinking_level_models(self) -> tuple[ModelSelection, ...]:
@@ -490,3 +498,6 @@ class CatalogSelection(ModelPickAccess, ABC):
     model: ThreadModel
     thinking_level: type[ThinkingChoice]
     service_tier: ServiceTier
+
+    def preferred_backend_name(self) -> str:
+        return ""

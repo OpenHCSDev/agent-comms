@@ -105,6 +105,9 @@ class RunningSelection(CatalogSelection):
     def admits_live_cli(self, harness: object) -> bool:
         return self.connection.admits_live_cli(harness)
 
+    def preferred_backend_name(self) -> str:
+        return self.thread.backend.declared_name
+
     def available_model_picks[Pick](self, picks: Iterable[Pick]) -> tuple[Pick, ...]:
         return self.thread.available_model_picks(picks)
 

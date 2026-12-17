@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from concurrent.futures import Future, ThreadPoolExecutor
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import aclosing
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
 from threading import Lock
@@ -15,6 +15,7 @@ from typing import ClassVar
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.coordination.errors import Refused
+from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend
 from agent_comms.execution.config_option import (
     CatalogConfigOption,
     ConfigCatalogSource,
@@ -241,9 +242,23 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
     def catalogue(
         self, thread: CatalogSelection, settings: Mapping[type, object], *, refresh: bool = False,
     ) -> tuple[CliModels, ...]:
-        """The connection's admitted lists, configured by settings at the picker's scope."""
-        return tuple(harness.catalogued(self.answered(listing), settings)
-                     for harness, listing in self.listings_for(thread, refresh=refresh))
+        """The connection's admitted lists, configured by settings at the picker's scope,
+        ordered with the selection's active backend first."""
+        default_backend = NewThreadBackend.selected().declared_name
+        instances = tuple(
+            replace(
+                harness.catalogued(self.answered(listing), settings),
+                backend=harness.catalog_backend(
+                    default_backend,
+                    lambda provider: AgentBackend.for_provider(provider).declared_name,
+                ),
+            )
+            for harness, listing in self.listings_for(thread, refresh=refresh)
+        )
+        preferred = thread.preferred_backend_name()
+        if not preferred:
+            return instances
+        return tuple(sorted(instances, key=lambda item: 0 if item.backend == preferred else 1))
 
     async def choices(self, thread: CatalogSelection) -> list[CatalogChoice]:
         """Read on every ask: the listings it is made from are the only cache."""
@@ -328,13 +343,13 @@ class ContextEditConfigOption(ContextEditSetting, SessionConfigOption):
         )
 
 
-class ModelCatalog(DeclaredFamily, affix="ModelCatalog"):
+class NativeModelSource(DeclaredFamily, affix="Models"):
     """The launch's selected discovery source, decoded once at its environment boundary."""
 
     variable: ClassVar[str] = "AGENT_COMMS_AGENT_MODELS"
 
     @classmethod
-    def configured(cls, environment: Mapping[str, str] = os.environ) -> ModelCatalog:
+    def configured(cls, environment: Mapping[str, str] = os.environ) -> NativeModelSource:
         values = tuple(value.strip() for value in environment.get(cls.variable, "").split(",")
                        if value.strip())
         return SpecifiedModels(values) if values else DiscoveredModels()
@@ -348,7 +363,7 @@ class ModelCatalog(DeclaredFamily, affix="ModelCatalog"):
 
 
 @dataclass(frozen=True)
-class SpecifiedModels(ModelCatalog):
+class SpecifiedModels(NativeModelSource):
     values: tuple[str, ...]
 
     async def qualified(self, owner: ConfigOptions, worktree: Path) -> tuple[str, ...]:
@@ -356,7 +371,7 @@ class SpecifiedModels(ModelCatalog):
 
 
 @dataclass(frozen=True)
-class DiscoveredModels(ModelCatalog):
+class DiscoveredModels(NativeModelSource):
     async def choices(self, owner: ConfigOptions, worktree: Path) -> list[CatalogModel]:
         data = await GetAvailableModels().discover(
             owner.launch.binary, owner.agent_args.argv, owner.route.root, package=owner.package,
@@ -400,8 +415,8 @@ class ConfigOptions(ConfigCatalogSource, NativeModels):
         return NativeArguments.parse(self.launch.arguments)
 
     @cached_property
-    def models(self) -> ModelCatalog:
-        return ModelCatalog.configured(self.launch.environment)
+    def models(self) -> NativeModelSource:
+        return NativeModelSource.configured(self.launch.environment)
 
     @cached_property
     def package(self) -> VerifiedNativePackage:

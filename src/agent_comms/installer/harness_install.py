@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 from abc import abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from importlib import import_module
 from importlib.metadata import EntryPoints, entry_points
@@ -32,6 +32,7 @@ import agent_comms.cli_bridges
 import agent_comms_hooks
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_process import Platform, ResidentManager
+from agent_comms.registry.model_access import ModelPickAccess
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.provider_account import (
     AntigravityAccountStorage,
@@ -141,10 +142,19 @@ class Harness(DeclaredFamily, ModelListingMechanism, affix="Harness"):
     bus_threads: ClassVar[tuple[str, ...]] = ()
 
     @classmethod
-    def admitted_by(cls, access: object) -> bool:
-        """External CLI harnesses are never cross-backend targets unless a live bridge supports switching."""
-        del access
-        return False
+    def admitted_by(cls, access: ModelPickAccess) -> bool:
+        """External CLI harnesses are admitted only when the selection's live bridge supports them."""
+        return access.admits_live_cli(cls)
+
+    @classmethod
+    def catalog_backend(
+        cls,
+        default_native_backend: str,
+        for_provider: Callable[[type[ModelProvider]], str],
+    ) -> str:
+        """Declared AgentBackend name that runs models from this harness, or '' for external CLIs."""
+        del default_native_backend, for_provider
+        return ""
 
     @classmethod
     def found(cls) -> bool:
@@ -242,12 +252,21 @@ class NativeHarness:
     __slots__ = ()
 
     @classmethod
-    def admitted_by(cls, access: object) -> bool:
+    def admitted_by(cls, access: ModelPickAccess) -> bool:
         del access
         return True
 
 
 class PiHarness(NativeHarness, Harness, declared_name="pi"):
+    @classmethod
+    def catalog_backend(
+        cls,
+        default_native_backend: str,
+        for_provider: Callable[[type[ModelProvider]], str],
+    ) -> str:
+        del for_provider
+        return default_native_backend
+
     """agent-comms' own native Pi: its sessions are already the format every thread runs, so an
     import keeps one byte for byte. Install builds Pi as the native package and never finds,
     links or configures it as a harness. Its models are what Pi's model registry lists, less
@@ -408,6 +427,15 @@ class ConnectorClientHarness(InstalledHarness):
 
 
 class NativeProviderHarness(NativeHarness, InstalledHarness):
+    @classmethod
+    def catalog_backend(
+        cls,
+        default_native_backend: str,
+        for_provider: Callable[[type[ModelProvider]], str],
+    ) -> str:
+        del default_native_backend
+        return for_provider(cls.native_provider)
+
     """A harness whose models a native provider runs: a pick on one is that provider's
     `provider/model`, which Core applies as any native pick, forking a thread on another
     provider, and the thread runs on the backend declared for the provider

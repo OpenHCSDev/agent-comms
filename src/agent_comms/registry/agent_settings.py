@@ -575,6 +575,10 @@ class AgentSettings:
         the thread's scope, without a channel (``GlobalAgentSettings``' CLI groups)."""
         return self.resolve(ThreadSettingsScope(project.name, thread)).groups()
 
+    def model_settings_for_project(self, project: Path) -> dict[type, object]:
+        """Each group as the model catalogue reads it for a new-thread picker on ``project``."""
+        return self.resolve(ProjectSettingsScope(project.name)).groups()
+
     def apply_rule_gate_overrides[Record: RuleGateSettings](
         self,
         record: Record,
