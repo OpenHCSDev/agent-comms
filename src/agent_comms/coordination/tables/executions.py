@@ -18,6 +18,7 @@ from agent_comms.coordination.errors import (
 )
 from agent_comms.coordination.execution_states import ExecutionState, OrdinalTransitions
 from agent_comms.coordination.reason_codes import ReasonCode
+from agent_comms.coordination.results import ReplayFact
 from agent_comms.coordination.schema import NoDeleteCoordinatorRow, LifecycleCoordinatorRow
 from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
 from agent_comms.coordination.tables.attempts import (
@@ -25,7 +26,6 @@ from agent_comms.coordination.tables.attempts import (
     AttemptRecord,
 )
 from agent_comms.coordination.tables.participants import Participants
-from agent_comms.coordination.tables.replay_fact import ReplayFact
 from agent_comms.nominal.field_codec import (
     MalformedRecord,
     NullMember,

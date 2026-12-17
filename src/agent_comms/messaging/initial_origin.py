@@ -12,9 +12,9 @@ from agent_comms.messaging.message_reads import MessageIdentityRead, MessageWrit
 from agent_comms.messaging.messages import CommittedMessageError
 from agent_comms.nominal.field_codec import MessageId
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.presence_reads import ThreadRoleSource
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource
-from agent_comms.registry.thread_role_source import ThreadRoleSource
 
 
 class InitialOrigin(ABC):

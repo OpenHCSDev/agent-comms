@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_support.target_arguments import TargetArguments
+from agent_comms.cli_support.command_mixins import TargetArguments
 from agent_comms.cli_verbs.cli_command import TargetAction, TargetActionCommand, TargetCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.messaging.channel_targets import CommandTarget

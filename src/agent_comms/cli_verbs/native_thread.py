@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agent_comms.cli_support.named_thread import NamedThreadCliCommand
+from agent_comms.cli_support.command_mixins import NamedThreadCliCommand
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.cli_inbox import ThreadExecutionResult
 from agent_comms.nominal.field_codec import FieldCodec

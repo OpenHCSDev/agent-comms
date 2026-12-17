@@ -46,14 +46,13 @@ from agent_comms.projects.checkouts import Checkout, LaunchCheckout
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.agent_settings_store import AgentSettingsStore
 from agent_comms.registry.catalog_store import ChannelCatalog
-from agent_comms.registry.collaboration_ledger import CollaborationLedger
 from agent_comms.registry.heartbeat_delivery import HeartbeatDelivery
 from agent_comms.registry.native_settings import NativeThreadDefaults
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.registry_store import RegistryEdit
-from agent_comms.registry.relationship_store import RelationshipStore
+from agent_comms.registry.relationship_store import CollaborationLedger, RelationshipStore
 from agent_comms.registry.tag_choice import InheritedTags, TagChoice
 from agent_comms.registry.thread_catalog import ThreadCatalog
 from agent_comms.registry.thread_identity import (

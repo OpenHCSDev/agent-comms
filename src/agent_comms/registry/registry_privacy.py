@@ -17,8 +17,7 @@ from typing import NoReturn
 from agent_comms.coordination.cohort_schema import AcceptanceFrontier, PrivateCoordinatorSchema
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import PublicationActivationBlocked
-from agent_comms.coordination.private_runtime_schema import PrivateCoordinatorTable
-from agent_comms.coordination.schema import CoordinatorTable
+from agent_comms.coordination.schema import CoordinatorTable, PrivateCoordinatorTable
 from agent_comms.coordination.tables.participants import Participants
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.host_platform import HostPlatform
@@ -34,8 +33,11 @@ from agent_comms.execution.private_nk_entrypoint import (
 )
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import AcpSessionId, RootId, ThreadLookup
-from agent_comms.registry.notification_selection_read import NotificationSelectionRead
-from agent_comms.registry.privacy_reads import CursorMetadataRead, NativeAnswerRead
+from agent_comms.registry.presence_reads import (
+    CursorMetadataRead,
+    NativeAnswerRead,
+    NotificationSelectionRead,
+)
 from agent_comms.registry.registry_tables import RegistryNamespace, RegistryRowStore
 from agent_comms.registry.thread_identity import ClaimedIdentity
 from agent_comms.storage.file_observation import FileObservation

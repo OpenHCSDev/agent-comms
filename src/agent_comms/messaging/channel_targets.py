@@ -686,10 +686,9 @@ class ChannelTarget(NamedTarget):
                        everything: type[HistoryPageResult], messages: tuple[Message, ...],
                        has_older: bool) -> HistoryPageResult:
         del direct
-        result_type = (
-            everything if require_channel(self.name).includes_all_channels else channel
+        return require_channel(self.name).history_page(
+            channel.for_target, everything.for_target, messages, has_older
         )
-        return result_type.for_target(self.name, messages, has_older)
 
     def pending_count(
         self, counts: dict[str, int], snapshot: RegistryProvenance,

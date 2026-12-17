@@ -1132,6 +1132,10 @@ class DealtRuleGate(RuleDeal, owes=(UnreadableAudit, Unmeant, Unread, Unaudited)
         if path != self.audit.resolve():
             self.judge_tool(tool)
 
+    def _refuse_owed(self, cause: Owed, tool: str, template: str | None = None) -> None:
+        resolved = self.template_once(cause.record.due) if template is None else template
+        self.refuse(cause.explain_refusal(tool, self.count_refusal(), resolved))
+
     def blocked(self, cause: Owed, tool: str) -> None:
         refusal = self.count_refusal()
         template = "\n\n".join(part for part in (

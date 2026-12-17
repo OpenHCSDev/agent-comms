@@ -84,7 +84,7 @@ from agent_comms.storage.typed_table import (
     WriteOnceColumns,
     sql_literal,
 )
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 from abc import abstractmethod
 from pathlib import Path
 from agent_comms.errors import RelationViolationError

@@ -18,7 +18,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.cli_bridges.delivery_outcome import DeliveredOutcome, Outcome
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.delivers_input import DeliversInput
+from agent_comms.execution.input_root_authority import DeliversInput
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import (

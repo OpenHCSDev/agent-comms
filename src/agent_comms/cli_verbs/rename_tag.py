@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Annotated, Self
 
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_support.exact_tag import ExactTagCliCommand
+from agent_comms.cli_support.command_mixins import ExactTagCliCommand
 from agent_comms.cli_verbs.cli_command import TargetActionCommand
 from agent_comms.cli_verbs.cli_commands import TagRenamedResult
 from agent_comms.nominal.field_codec import Argument

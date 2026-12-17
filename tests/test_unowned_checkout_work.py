@@ -62,7 +62,7 @@ from agent_comms.team.team_heartbeat import (
     TeamHeartbeat,
     TeamObservation,
 )
-from agent_comms.transport.tool_denial import StorageDenied
+from agent_comms.transport.tool_declaration import StorageDenied
 from agent_comms.transcript.transcript_events import AssistantTranscript
 from agent_comms.ui_model.teammate_state import TeammateState, Unreadable
 from order_scope_fixture import FIX_SCOPE

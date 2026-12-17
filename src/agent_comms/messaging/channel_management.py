@@ -20,7 +20,7 @@ from agent_comms.messaging.tag_edits import (
 )
 from agent_comms.registry.catalog_document import CatalogDocument
 from agent_comms.registry.registration import Registration
-from agent_comms.registry.relationship_catalog_source import RelationshipCatalogSource
+from agent_comms.registry.relationship_file import RelationshipCatalogSource
 from agent_comms.registry.tag_choice import ChangedTags, GivenTags, TagChoice
 from agent_comms.registry.thread_management import ThreadManagement
 from agent_comms.registry.threads import Thread

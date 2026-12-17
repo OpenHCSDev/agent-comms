@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
-from agent_comms.cli_support.constraint_pin import ConstraintSupersededResult
+from agent_comms.cli_support.command_mixins import ConstraintSupersededResult
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.cli_commands import (
     WorktreeArgument,

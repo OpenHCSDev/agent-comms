@@ -12,7 +12,6 @@ from typing import BinaryIO
 from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
 from agent_comms.cli_bridges.history import CodexHistory, JsonLinesFile, OfflineHistory
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, UnpublishedRuntimeUpdate
-from agent_comms.nominal.field_codec import StoredSessionId
 from agent_comms.nominal.text_digest import TextDigest
 import json
 from dataclasses import (
@@ -221,8 +220,6 @@ class HistoricalInstruction(UnpublishedRuntimeUpdate):
 class CodexRollout(JsonLinesFile[RolloutRecord], CodexHistory, OfflineHistory):
     """`~/.codex/sessions/.../rollout-*.jsonl`: Codex's stored session, which it appends to while it runs."""
 
-    suffixes = frozenset({'.jsonl'})
-
     records = ROLLOUT_RECORD
     state = RolloutState
 
@@ -230,8 +227,7 @@ class CodexRollout(JsonLinesFile[RolloutRecord], CodexHistory, OfflineHistory):
         """The first record names the session; the selected history may start long after it."""
         for offset, raw in self.complete_lines(stream, 0, boundary):
             record = self.decode_line(raw, offset)
-            if not self.session.holds(StoredSessionId(record.session.id)):
-                raise ValueError('The rollout belongs to a different Codex session.')
+            self.require_session(record.session.id, 'The rollout belongs to a different Codex session.')
             yield from record.updates(self.start_state(), offset)
             return
         raise ValueError('A Codex rollout starts with its session metadata.')

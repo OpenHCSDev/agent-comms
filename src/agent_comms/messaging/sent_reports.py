@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from agent_comms.messaging.sent_message import PublishedSentMessage
 from agent_comms.transcript.transcript_events import SentTranscript
@@ -35,14 +35,3 @@ class ResolvesSentReports(ABC):
                      for report, answer in self.resolve_sent_messages(reports).items())
 
 
-@dataclass(frozen=True)
-class CapturedSentReports(ResolvesSentReports):
-    """Immutable source answers; rendering cannot reopen the source's filesystem."""
-
-    sent_resolutions: tuple[SentReportResolution, ...] = field(default=(), kw_only=True)
-
-    def resolve_sent(
-        self, messages: tuple[SentTranscript, ...],
-    ) -> tuple[SentTranscript | PublishedSentMessage, ...]:
-        answers = {resolution.report: resolution.answer for resolution in self.sent_resolutions}
-        return tuple(answers[report] for report in messages)

@@ -27,8 +27,8 @@ from agent_comms.messaging.message_send_reads import PublishedMessageRead
 from agent_comms.messaging.messages import BusRecord, BusRow, Message
 from agent_comms.messaging.projection_source import ProducedRow
 from agent_comms.nominal.field_codec import FieldCodec, MessageId, ThreadLookup
+from agent_comms.registry.presence_reads import ThreadRoleSource
 from agent_comms.registry.registry_names import RegistryNames
-from agent_comms.registry.thread_role_source import ThreadRoleSource
 from agent_comms.storage.typed_table import Column, Generated, sql_literal
 from agent_comms.waking.wake_policy import RecipientDecision
 from agent_comms.messaging.message_reads import PublishedRecord

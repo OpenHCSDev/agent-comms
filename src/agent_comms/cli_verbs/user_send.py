@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_support.publishing import PublishingCliCommand
+from agent_comms.cli_support.command_mixins import PublishingCliCommand
 from agent_comms.cli_verbs.cli_commands import UserMessageSentResult, WorktreeArgument
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.messaging.channel_targets import CommandTarget

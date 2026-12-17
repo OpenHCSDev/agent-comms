@@ -112,7 +112,7 @@ from agent_comms.transport.native_tool_transport import (
     ToolTransport,
     UnboundToolTransport,
 )
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 from agent_comms.execution.pi_events import CancelledUiChoice, DialogUiRequest, ExtensionUiChoice
 from agent_comms.execution.pi_wire import LiveStatusClaim, McpLiveAcknowledgement
 from agent_comms.execution.turn_failure import ExtensionUiFailed

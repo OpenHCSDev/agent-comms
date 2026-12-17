@@ -12,7 +12,7 @@ from agent_comms.installer.harness_install import ClaudeCodeHarness
 from agent_comms_hooks.hook_switch import FamilyStop, HooksVerb, StartVerb, StopVerb
 from agent_comms_hooks.read_gate import ReadGateProgram
 from agent_comms_hooks.reread import ReminderProgram
-from agent_comms_hooks.shell_commands import EmergencyHookStop
+from agent_comms_hooks.shell_commands import is_whole_of, way_out
 
 GATE = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "rule_gate.py"
 STOP = "agent-comms-hooks stop --from someone --why 'the gate is wrong'"
@@ -40,7 +40,7 @@ STOP = "agent-comms-hooks stop --from someone --why 'the gate is wrong'"
     ("ls", False),
 ))
 def test_the_way_out_runs_only_as_the_whole_command(command, passes):
-    assert EmergencyHookStop.is_whole_of(command) is passes
+    assert is_whole_of(command) is passes
 
 
 def gate(home: Path, verb: str, **record: object) -> str:
@@ -54,7 +54,7 @@ def test_the_reading_gate_lets_the_stop_through_and_names_it(tmp_path):
     gate(tmp_path, "deal", source="compact")
     refused = gate(tmp_path, "gate", tool_name="Bash", tool_input={"command": "ls"})
     assert json.loads(refused)["hookSpecificOutput"]["permissionDecision"] == "deny"
-    assert EmergencyHookStop.way_out in refused
+    assert way_out in refused
     assert "deny" not in gate(tmp_path, "gate", tool_name="Bash", tool_input={"command": STOP})
     assert "deny" in gate(tmp_path, "gate", tool_name="Bash",
                           tool_input={"command": f"{STOP}; ls"})

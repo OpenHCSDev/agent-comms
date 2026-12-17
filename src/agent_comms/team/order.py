@@ -1130,6 +1130,34 @@ class DirectiveVerb(TeamCommandVerb):
 class OrderVerb(TeamCommandVerb):
     """A verb of `order`."""
 
+    @staticmethod
+    def problem_identity(problem: str) -> ProblemActionIdentity:
+        return ProblemActionIdentity(ProblemNumber.parse(problem))
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProblemIdVerb(OrderVerb, declared_name=None):
+    """An order verb targeting one problem by id."""
+
+    pid: Annotated[str, Argument(flags=("pid",))]
+
+    def pid_identity(self) -> ProblemActionIdentity:
+        return self.problem_identity(self.pid)
+
+
+@dataclass(frozen=True, kw_only=True)
+class HeldProblemVerb(OrderVerb, declared_name=None):
+    """An order verb targeting one teammate's held problem."""
+
+    unit: Annotated[str, Argument(flags=("unit",))]
+    problem: Annotated[
+        str,
+        Argument(
+            flags=("problem",),
+            options={"metavar": "PROBLEM", "help": "the held problem id from order board"},
+        ),
+    ]
+
 
 @dataclass(frozen=True, kw_only=True)
 class ReasonedOrderVerb(Reasoned, OrderVerb, declared_name=None):
@@ -1240,7 +1268,7 @@ class StrikeVerb(ReasonedOrderVerb, UnitDirectiveVerb):
         ctx.strike(self.unit, self.pid, self.why, self.caught,
                    evidence=(FileLine.from_wire(self.where),),
                    answers=references)
-        return (ProblemActionIdentity(ProblemNumber.parse(self.pid)),)
+        return (self.problem_identity(self.pid),)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1251,8 +1279,7 @@ class FireVerb(ReasonedOrderVerb):
     def run(self, ctx: Team) -> OrderActionResult:
         problems = ctx.fire(self.unit, self.why)
         return (
-            self.applied(*(ProblemActionIdentity(ProblemNumber.parse(problem))
-                           for problem in problems))
+            self.applied(*(self.problem_identity(problem) for problem in problems))
             if problems
             else self.unchanged(ThreadActionIdentity(
                 ctx.comms.registry.require(self.unit).incarnation))
@@ -1260,9 +1287,8 @@ class FireVerb(ReasonedOrderVerb):
 
 
 @dataclass(frozen=True, kw_only=True)
-class UnstrikeVerb(ReasonedOrderVerb):
+class UnstrikeVerb(ReasonedOrderVerb, ProblemIdVerb):
     help = "void a strike recorded in error; it stays on the record and stops counting"
-    pid: Annotated[str, Argument(flags=("pid",))]
     at: Annotated[
         StrikeSelector,
         Argument(
@@ -1272,13 +1298,12 @@ class UnstrikeVerb(ReasonedOrderVerb):
 
     def run(self, ctx: Team) -> OrderActionResult:
         ctx.unstrike(self.pid, self.why, self.at)
-        return self.applied(ProblemActionIdentity(ProblemNumber.parse(self.pid)))
+        return self.applied(self.pid_identity())
 
 
 @dataclass(frozen=True, kw_only=True)
-class WithdrawVerb(ReasonedOrderVerb):
+class WithdrawVerb(ReasonedOrderVerb, ProblemIdVerb):
     help = "retire an open order, delivered or not, with its reason; its problem closes with no strike"
-    pid: Annotated[str, Argument(flags=("pid",))]
     superseded_by: Annotated[
         Successor,
         Argument(
@@ -1289,21 +1314,13 @@ class WithdrawVerb(ReasonedOrderVerb):
 
     def run(self, ctx: Team) -> OrderActionResult:
         ctx.withdraw(self.pid, self.why, self.superseded_by)
-        return self.applied(ProblemActionIdentity(ProblemNumber.parse(self.pid)))
+        return self.applied(self.pid_identity())
 
 
 @dataclass(frozen=True, kw_only=True)
-class DoneVerb(OrderVerb):
+class DoneVerb(HeldProblemVerb):
     help = "Core checks the order's merged PR at its merge commit; late delivery is a strike"
     clears = (DeliveryAwaitingJudgement,)
-    unit: Annotated[str, Argument(flags=("unit",), options={"metavar": "UNIT"})]
-    problem: Annotated[
-        str,
-        Argument(
-            flags=("problem",),
-            options={"metavar": "PROBLEM", "help": "the held problem id from order board"},
-        ),
-    ]
     source: Annotated[
         CommandDeliverySource,
         Normalize(FieldCodec.encode),
@@ -1336,10 +1353,7 @@ class DoneVerb(OrderVerb):
             problem=todo.id, order_id=order.id,
             delivery=SourceCompletion(self.source, self.screenshot, self.seen), claims=()))
         print(f'{todo.holder_state.previous_assignment().owner}: order {order.id} delivered')
-        return self.applied(
-            ProblemActionIdentity(ProblemNumber.parse(todo.id)),
-            OrderIdentity(order.id),
-        )
+        return self.applied(self.problem_identity(todo.id), OrderIdentity(order.id))
 
 
 @dataclass(frozen=True)
@@ -1381,10 +1395,9 @@ class ExistingPullRequestSelection(PullRequestSelection):
 
 
 @dataclass(frozen=True, kw_only=True)
-class PullRequestVerb(OrderVerb, declared_name="pr"):
+class PullRequestVerb(ProblemIdVerb, declared_name="pr"):
     help = ("create or adopt a PR in the owned project checkout, "
             "and record its GitHub identity on this order")
-    pid: Annotated[str, Argument(flags=("pid",))]
     title: Annotated[str, Argument(flags=("--title",))] = ""
     body_file: Annotated[str, Argument(flags=("--body-file",))] = ""
     existing: Annotated[
@@ -1408,26 +1421,16 @@ class PullRequestVerb(OrderVerb, declared_name="pr"):
         storage.require_owned_checkout(holder, source.checkout, source.github, RepositoryReads())
         link = self.existing.run(ctx, todo, source, self.title, self.body_file)
         print(link.url)
-        return self.applied(
-            ProblemActionIdentity(ProblemNumber.parse(self.pid)),
-            PullRequestIdentity(link),
-        )
+        return self.applied(self.pid_identity(), PullRequestIdentity(link))
 
 
 @dataclass(frozen=True, kw_only=True)
-class CheckVerb(OrderVerb):
+class CheckVerb(ReasonedOrderVerb, ProblemIdVerb):
     help = "replace an open order's wrong check using send's rule; keeps its review timer and strikes"
-    pid: Annotated[str, Argument(flags=("pid",))]
     check: Annotated[
         str,
         Argument(
             flags=("--check",), options={"help": '"<repo> :: <shell command> -> <integer>"'}
-        ),
-    ]
-    why: Annotated[
-        str,
-        Argument(
-            flags=("--why",), options={"help": "what was wrong with the recorded check"}
         ),
     ]
 
@@ -1435,31 +1438,26 @@ class CheckVerb(OrderVerb):
         check = ctx.read_check(self.check)
         ctx.call(CommsOrderCheckTool(problem=self.pid, check=check, why=self.why))
         print(f'{self.pid}: order now checks `{check.command}`')
-        return self.applied(ProblemActionIdentity(ProblemNumber.parse(self.pid)))
+        return self.applied(self.pid_identity())
 
 
 @dataclass(frozen=True, kw_only=True)
-class RunVerb(OrderVerb):
+class RunVerb(ReasonedOrderVerb, ProblemIdVerb):
     help = "replace an open application order's wrong run text; keeps its review timer and strikes"
-    pid: Annotated[str, Argument(flags=("pid",))]
     text: Annotated[
         str, Argument(flags=("--run",), options={"help": "what the installed app must show"})
-    ]
-    why: Annotated[
-        str, Argument(flags=("--why",), options={"help": "what was wrong with the recorded run"})
     ]
 
     def run(self, ctx: Team) -> OrderActionResult:
         ctx.call(CommsOrderRunTool(problem=self.pid, run=self.text, why=self.why))
         print(f'{self.pid}: order now works when {self.text}')
-        return self.applied(ProblemActionIdentity(ProblemNumber.parse(self.pid)))
+        return self.applied(self.pid_identity())
 
 
 @dataclass(frozen=True, kw_only=True)
-class UnlinkVerb(ReasonedOrderVerb):
+class UnlinkVerb(ReasonedOrderVerb, ProblemIdVerb):
     help = ("take a pull request off an open order that never held its work; keeps its holder, "
             "review timer and strikes")
-    pid: Annotated[str, Argument(flags=("pid",))]
     repo: Annotated[RepositoryName, Argument(flags=("repo",), options={"metavar": "OWNER/NAME"})]
     number: Annotated[int, Argument(flags=("number",), options={"metavar": "PR"})]
 
@@ -1470,16 +1468,12 @@ class UnlinkVerb(ReasonedOrderVerb):
             todo.revision, ctx.incarnation, self.why,
             previous=todo.order.pull_requests, link=link)))
         print(f'{self.pid}: order no longer links {link.url}')
-        return self.applied(
-            ProblemActionIdentity(ProblemNumber.parse(self.pid)),
-            PullRequestIdentity(link),
-        )
+        return self.applied(self.pid_identity(), PullRequestIdentity(link))
 
 
 @dataclass(frozen=True, kw_only=True)
-class ServeVerb(OrderVerb):
+class ServeVerb(ProblemIdVerb):
     help = "name the plan phase an open order serves; keeps its id, review timer and strikes"
-    pid: Annotated[str, Argument(flags=("pid",))]
     phase: Annotated[
         str,
         Argument(
@@ -1491,10 +1485,7 @@ class ServeVerb(OrderVerb):
         phase = OrderPhase.member_named(self.phase)
         ctx.call(CommsOrderServeTool(problem=self.pid, serves=phase))
         print(f'{self.pid} serves {self.phase}')
-        return self.applied(
-            ProblemActionIdentity(ProblemNumber.parse(self.pid)),
-            PhaseActionIdentity(phase),
-        )
+        return self.applied(self.pid_identity(), PhaseActionIdentity(phase))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1633,16 +1624,8 @@ class ProblemVerb(RequestedOrderVerb):
 
 
 @dataclass(frozen=True, kw_only=True)
-class DropVerb(OrderVerb):
+class DropVerb(HeldProblemVerb):
     help = "drop an old order for a live newer one without a strike"
-    unit: Annotated[str, Argument(flags=("unit",))]
-    problem: Annotated[
-        str,
-        Argument(
-            flags=("problem",),
-            options={"metavar": "PROBLEM", "help": "the held problem id from order board"},
-        ),
-    ]
     by: Annotated[
         str,
         Argument(
@@ -1655,52 +1638,35 @@ class DropVerb(OrderVerb):
         ctx.comms.goals.todos.drop(ctx.incarnation, self.unit, self.problem, self.by)
         print(f'{self.unit}: {self.problem} replaced by {self.by}')
         return self.applied(
-            ProblemActionIdentity(ProblemNumber.parse(self.problem)),
+            self.problem_identity(self.problem),
             ReplacementProblemIdentity(ProblemNumber.parse(self.by)),
         )
 
 
 @dataclass(frozen=True, kw_only=True)
-class FoldVerb(ReasonedOrderVerb):
+class FoldVerb(ReasonedOrderVerb, ProblemIdVerb):
     help = "join duplicate open problems without losing their text"
-    pid: Annotated[str, Argument(flags=("pid",))]
     into: Annotated[str, Argument(flags=("--into",))]
 
     def run(self, ctx: Team) -> OrderActionResult:
         ctx.comms.goals.todos.fold(ctx.incarnation, self.pid, self.into, self.why)
         print(f'{self.pid} folded into {self.into}')
-        return self.applied(
-            ProblemActionIdentity(ProblemNumber.parse(self.pid)),
-            FoldDestinationIdentity(ProblemNumber.parse(self.into)),
-        )
+        return self.applied(self.pid_identity(), FoldDestinationIdentity(ProblemNumber.parse(self.into)))
 
 
 @dataclass(frozen=True, kw_only=True)
-class LinkVerb(OrderVerb):
+class LinkVerb(ProblemIdVerb, HeldProblemVerb):
     help = "attach an unassigned problem to an existing order"
-    pid: Annotated[str, Argument(flags=("pid",))]
-    unit: Annotated[str, Argument(flags=("unit",))]
-    problem: Annotated[
-        str,
-        Argument(
-            flags=("problem",),
-            options={"metavar": "PROBLEM", "help": "the held problem id from order board"},
-        ),
-    ]
 
     def run(self, ctx: Team) -> OrderActionResult:
         ctx.comms.goals.todos.link(ctx.incarnation, self.pid, self.unit, self.problem)
         print(f'{self.pid} held by {self.unit} through {self.problem}')
-        return self.applied(
-            ProblemActionIdentity(ProblemNumber.parse(self.pid)),
-            OrderProblemIdentity(ProblemNumber.parse(self.problem)),
-        )
+        return self.applied(self.pid_identity(), OrderProblemIdentity(ProblemNumber.parse(self.problem)))
 
 
 @dataclass(frozen=True, kw_only=True)
-class CloseVerb(OrderVerb):
+class CloseVerb(ProblemIdVerb):
     help = "the fix works in the app; Core closes the problem"
-    pid: Annotated[str, Argument(flags=("pid",))]
     works: Annotated[str, Argument(flags=("--works",))]
     artifact: Annotated[
         str,
@@ -1711,7 +1677,7 @@ class CloseVerb(OrderVerb):
 
     def run(self, ctx: Team) -> OrderActionResult:
         ctx.close(self.pid, self.works, self.artifact)
-        return self.applied(ProblemActionIdentity(ProblemNumber.parse(self.pid)))
+        return self.applied(self.pid_identity())
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1735,7 +1701,7 @@ class HuntVerb(ReasonedOrderVerb):
         ctx.hunt(self.where, self.why, self.sent)
         identities: tuple[OrderActionIdentity, ...] = (
             SourceActionIdentity(FileLine.from_wire(self.where)),
-            *((ProblemActionIdentity(ProblemNumber.parse(self.sent)),) if self.sent else ()),
+            *((self.problem_identity(self.sent),) if self.sent else ()),
         )
         return self.applied(*identities)
 

@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 from agent_comms.context_segments.watcher import WatcherRole
-from agent_comms.execution.agent_backend import TurnInputAcknowledger
-from agent_comms.execution.context_owner import ContextOwner
+from agent_comms.execution.agent_backend import HarnessSession, TurnInputAcknowledger
 from agent_comms.execution.context_store import ContextStore
-from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.execution.input_attempt import InputAttempt
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.input_ingress import InputIngressContext
-from agent_comms.execution.input_lookup import InputLookup
-from agent_comms.execution.turn_context import NextContextTurn, TurnContext
+from agent_comms.execution.input_root_authority import InputLookup
+from agent_comms.execution.turn_context import ContextOwner, NextContextTurn, TurnContext
 from agent_comms.messaging.history_views import HistoryViews
 from agent_comms.messaging.message_notification import CapturedNotificationEvidence
 
@@ -35,8 +33,8 @@ from agent_comms.messaging.messages import Message
 from agent_comms.messaging.publisher import OwnerPublisher
 from agent_comms.messaging.watched import FileSource
 from agent_comms.registry.catalog_store import ChannelCatalog
-from agent_comms.registry.collaboration_ledger import CollaborationLedger
 from agent_comms.registry.peer_relation import PeerRelation
+from agent_comms.registry.relationship_store import CollaborationLedger
 from agent_comms.registry.relationships import ThreadRelationships
 from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
 from agent_comms.registry.thread_identity import ThreadIncarnation

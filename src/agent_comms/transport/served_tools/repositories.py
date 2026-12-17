@@ -10,9 +10,8 @@ from agent_comms.cli_verbs.tool import InvokeCliCommand
 from agent_comms.comms import Comms
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.repository_sources import GitHubRepositorySource
-from agent_comms.projects.repository_storage import RepositoryReader
 from agent_comms.projects.shell_effects import ReadRepositoryStorageEffect
-from agent_comms.projects.storage_projection import StorageProjection
+from agent_comms.projects.storage_projection import RepositoryReader, StorageProjection
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tool_request import HostThreadTool
 from agent_comms.transport.tools.repositories import (

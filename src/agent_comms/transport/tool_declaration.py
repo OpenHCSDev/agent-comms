@@ -23,7 +23,15 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.storage.recorded_time import EventTime
 from agent_comms.transport import served_tools, tools as tool_declarations
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms_hooks import ToolRefusedError
+
+
+class SelectedToolDenied(ToolRefusedError):  # noqa: N818 - nominal fail-closed outcome
+    """A rejected request, including duplicate or uncertain prior consumption."""
+
+
+class StorageDenied(SelectedToolDenied):  # noqa: N818 - existing nominal refusal
+    """The storage preflight refused an operation before it executed, or found no room for it."""
 
 
 class GlobalCommsExtension:

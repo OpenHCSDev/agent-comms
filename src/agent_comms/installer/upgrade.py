@@ -48,7 +48,7 @@ from agent_comms.installer.active_route import (
     RouteFileSelection,
     active_route_path,
 )
-from agent_comms.installer.installer_choice import InstallerChoice
+from agent_comms.installer.install_choices import InstallerChoice
 from agent_comms.installer.upgrade_phases import (
     OwnersStopped,
     PracticeBus,

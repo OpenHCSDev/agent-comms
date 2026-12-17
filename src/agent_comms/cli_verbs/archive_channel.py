@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Self
 
-from agent_comms.cli_support.named import NamedCliCommand
+from agent_comms.cli_verbs.cli_verb import NamedCliCommand
 from agent_comms.cli_verbs.archive import ArchiveCliCommand
 from agent_comms.cli_verbs.cli_command import MultiTargetActionCommand
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand

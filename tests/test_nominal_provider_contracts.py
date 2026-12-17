@@ -5,7 +5,7 @@ from typing import get_type_hints
 
 import pytest
 
-from agent_comms.execution.native_failure_reads import (
+from agent_comms.execution.native_failures import (
     NativeOperationFailureRead,
     NativeResponseErrorRead,
     NativeResponseFailureRead,
@@ -21,7 +21,7 @@ from agent_comms.execution.turn_failure_reads import (
     TerminalPromptRead,
     TerminalSessionRead,
 )
-from agent_comms.execution.turn_progress_reads import ProgressGoalAccount, ProgressTurn
+from agent_comms.execution.turn_progress import ProgressGoalAccount, ProgressTurn
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.display_sources import (
     ActivitySource,
@@ -31,7 +31,7 @@ from agent_comms.messaging.display_sources import (
     SortedChannel,
 )
 from agent_comms.messaging.history_views import HistoryViews
-from agent_comms.planning.goal_failure_owner import GoalFailureOwner
+from agent_comms.planning.goal_control import GoalFailureOwner
 from agent_comms.planning.goal_ledger import AttemptRecord, Generation, Reservation
 from agent_comms.planning.goal_work import (
     GoalAssignment,

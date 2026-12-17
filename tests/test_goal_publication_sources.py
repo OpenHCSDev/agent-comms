@@ -11,7 +11,7 @@ from acp.schema import SessionInfoUpdate
 from agent_comms.execution.acp_extension import GoalChangedUpdate, decode_updates
 from agent_comms.execution.native_child import PiChild
 from agent_comms.execution.pi_durable_backend import PiDurableBackend
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from delivery_owner_fixture import canonical_agent
 from goal_owner_fixture import canonical_goal_wire
 from pydantic import BaseModel

@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-from abc import abstractmethod
-from collections.abc import Callable
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from typing import Annotated, ClassVar, Self
 from urllib.parse import quote
@@ -30,7 +30,6 @@ from agent_comms.execution.tool_results import (
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
-from agent_comms.messaging.published_messages import ReadsPublishedMessages
 from agent_comms.messaging.routing import (
     MessageRoute,
     NoTurnRouting,
@@ -38,6 +37,11 @@ from agent_comms.messaging.routing import (
     TurnRouting,
 )
 from agent_comms.nominal.compact_text import CompactText
+
+
+class ReadsPublishedMessages(ABC):
+    @abstractmethod
+    def sent_messages(self, references: Iterable[MessageReference]) -> dict[MessageReference, Message]: ...
 
 
 class SpokenTextWire:
@@ -559,6 +563,33 @@ class ToolStartTranscript(ToolTranscript):
     def import_to(self, accept: Callable[[ImportedMessage], None]) -> None:
         ImportedInput(f"[Historical tool call: {self.tool_name}]\n"
                       + json.dumps(self.raw_input, ensure_ascii=False)).import_to(accept)
+
+
+@dataclass(frozen=True)
+class ToolCallHeader:
+    """Shared tool-call identity and transcript-start projection."""
+
+    id: ToolCallId
+    name: str
+    arguments: object
+
+    @property
+    def tool_record(self) -> tool_declaration.ToolDeclaration | tool_declaration.NoToolRecord:
+        return tool_declaration.NoToolRecord()
+
+    def started(
+        self,
+        position: int | NativeItemId,
+        timestamp: float,
+    ) -> ToolStartTranscript:
+        return ToolStartTranscript(
+            position=position,
+            timestamp=timestamp,
+            tool_call_id=self.id,
+            tool_name=self.name,
+            raw_input=self.arguments,  # type: ignore[arg-type]
+            tool=self.tool_record,
+        )
 
 
 @dataclass(frozen=True, kw_only=True)

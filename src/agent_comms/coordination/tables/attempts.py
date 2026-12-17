@@ -16,13 +16,13 @@ from agent_comms.coordination.contracts import (
 from agent_comms.coordination.errors import RecoveryBlocked, StaleFence
 from agent_comms.coordination.owner_fence import AttemptAuthority
 from agent_comms.coordination.reason_codes import ReasonCode
+from agent_comms.coordination.results import ReplayFact
 from agent_comms.coordination.schema import LifecycleCoordinatorRow
 from agent_comms.coordination.tables.participants import (
     OwnerGenerations,
     OwnerRecord,
     Participants,
 )
-from agent_comms.coordination.tables.replay_fact import ReplayFact
 from agent_comms.nominal.field_codec import SnapshotExclude, ThreadLookup, projected
 from agent_comms.storage.typed_table import MutationCapability
 from agent_comms.storage.typed_table import RowMutation

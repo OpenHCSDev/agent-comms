@@ -14,7 +14,7 @@ from agent_comms.planning.phase_evidence_ast import (
     UnreadableEvidenceError,
 )
 from agent_comms.projects.commit_graph import CheckoutHistory
-from agent_comms.planning.nominal_census import NominalCensus
+from agent_comms.planning.phase_evidence import NominalCensus
 from agent_comms.planning.phase_evidence import (
     AllEvidence,
     ClassDeclared,

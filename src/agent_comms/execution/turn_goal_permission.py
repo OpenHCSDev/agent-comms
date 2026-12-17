@@ -67,11 +67,6 @@ class ContinuationGoalPermission(RoutedGoalPermission):
         return f"continuation of goal {self.goal_id}"
 
 
-class InactiveGoalPermission(GoalPermission):
-    def allows(self, current: GoalDeclaration) -> bool:
-        return not current.accepts_following_handoff()
-
-
 @dataclass(frozen=True)
 class AcceptedGoalPermission(GoalPermission):
     """An accepted direct or steered input is never revoked by goal changes."""

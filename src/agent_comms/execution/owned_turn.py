@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from agent_comms.execution.agent_backend import InputStartListener
 from agent_comms.execution.channel_input_batch import InputBatch
 from agent_comms.execution.following_inputs import OwnerFollowingInputs
 from agent_comms.execution.input_attempt import ReservedInput
 from agent_comms.execution.owned_turn_runner import OwnedTurnRunner
 from agent_comms.execution.context_provenance import TurnProvenance
+from agent_comms.execution.send_outcome import SendBoundary
 from agent_comms.execution.turn_context import (
     AutomaticTitleSegment,
     RecordedContextTurn,
@@ -47,10 +49,9 @@ from agent_comms.execution.owned_send import OwnedSend
 from agent_comms.execution.pi_events import DialogUiRequest, ExtensionUiChoice
 from agent_comms.execution.pi_wire import PiUsage
 from agent_comms.execution.transcript_routes import DisplayText, NoDisplayText
-from agent_comms.execution.turn_delivery import DirectTurnDelivery
 from agent_comms.execution.turn_failure import BackendFailed, CoordinationRefused, TurnFailure
 from agent_comms.execution.turn_goal_permission import OwnerGoalPermission, TurnGoalPermission
-from agent_comms.execution.turn_inbox import InputContent
+from agent_comms.execution.turn_inbox import InputContent, TurnInbox
 from agent_comms.execution.turn_input_source import (
     NoInputDependency,
     OwnerOriginalInput,
@@ -61,8 +62,7 @@ from agent_comms.execution.turn_input_source import (
 from agent_comms.execution.turn_item import UsageChargeId
 from agent_comms.execution.turn_lease import TurnLeaseFence
 from agent_comms.execution.turn_phase import PromptAcceptancePhase
-from agent_comms.execution.turn_progress import TurnProgress
-from agent_comms.execution.turn_progress_reads import ProgressGoalAccount, ProgressTurn
+from agent_comms.execution.turn_progress import ProgressGoalAccount, ProgressTurn, TurnProgress
 from agent_comms.execution.turn_terminal import EndedWithoutResult, TurnTerminal
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.routing import (
@@ -81,6 +81,16 @@ from agent_comms.transport.native_tool_mode import NativeToolMode
 from agent_comms.transport.tools.goals import CommsSetGoalTool
 
 from agent_comms.planning.goal_attempts import LaunchPermit
+
+
+@dataclass(frozen=True, kw_only=True)
+class DirectTurnDelivery:
+    """Turn-scoped delivery bindings needed by direct streaming backends."""
+
+    worktree: str
+    inbox: TurnInbox
+    send_boundary: SendBoundary
+    input_start: InputStartListener
 
 
 @dataclass(kw_only=True)

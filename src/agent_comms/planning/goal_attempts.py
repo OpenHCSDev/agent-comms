@@ -40,7 +40,6 @@ from agent_comms.planning.attempt_resolution import (
     UnverifiedLaunchRetired,
     WorkDecision,
 )
-from agent_comms.planning.goal_attempt_identity import GoalAttemptIdentity
 from agent_comms.planning.goal_attempt_phase import (
     ClaimedAttempt,
     FailedAttempt,
@@ -49,7 +48,12 @@ from agent_comms.planning.goal_attempt_phase import (
     ResolvedAttempt,
     SucceededAttempt,
 )
-from agent_comms.planning.goal_failure_owner import GoalFailureOwner
+from agent_comms.planning.goal_control import (
+    GoalAttemptIdentity,
+    GoalFailureOwner,
+    GoalPermitSource,
+    GoalStoreSource,
+)
 from agent_comms.planning.goal_generation import (
     BlockedGeneration,
     CancelledGeneration,
@@ -77,7 +81,6 @@ from agent_comms.planning.goal_mutation import (
     GoalGenerationChanges,
     GoalGenerationGrants,
 )
-from agent_comms.planning.goal_permit_source import GoalPermitSource, GoalStoreSource
 from agent_comms.planning.goal_scope import GoalScope
 from agent_comms.planning.goals import Goal
 from agent_comms.registry.thread_identity import TurnFence

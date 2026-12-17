@@ -45,7 +45,7 @@ from agent_comms.team.rule_deal_audit import AuditDue
 from agent_comms.transport.native_tool_call import DuplicateToolCallIdentity, SelectedToolBusy
 from agent_comms.transport.native_tool_mode import OwnerToolConnection
 from agent_comms.transport.native_tools import NativeToolDeclaration
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 from agent_comms_hooks.skill import DeckReader
 from coding_owner_fixture import OwnerDouble
 

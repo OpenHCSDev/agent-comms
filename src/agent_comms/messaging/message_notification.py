@@ -45,11 +45,11 @@ from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger
 from agent_comms.messaging.revision_views import AssignmentEvidenceView, HumanReadEvidenceView
 from agent_comms.messaging.routing import Routing
 from agent_comms.nominal.field_codec import MessageId, TaggedRecordMember, TaggedUnion, ThreadLookup
+from agent_comms.registry.presence_reads import ActivityRegistration
+from agent_comms.registry.registry_provenance import NamespaceRead
 from agent_comms.registry.thread_reads import CheckoutSelectionRule
 from agent_comms.registry.agent_activity import AgentActivity
-from agent_comms.registry.namespace_reads import NamespaceRead
 from agent_comms.registry.recipient_activity import RecordedRecipientActivity
-from agent_comms.registry.registration_reads import ActivityRegistration
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource

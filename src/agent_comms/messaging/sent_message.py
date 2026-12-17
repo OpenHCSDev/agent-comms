@@ -26,19 +26,6 @@ class PublicationSource(ABC):
     def same_as_assigned(self, assigned: AssignedSourceIdentity) -> bool:
         return False
 
-    def same_as_unassigned(self) -> bool:
-        return False
-
-
-class NoAssignedSource(PublicationSource):
-    """A publication no wire recipient was assigned to."""
-
-    def same_publication_source(self, other: PublicationSource) -> bool:
-        return other.same_as_unassigned()
-
-    def same_as_unassigned(self) -> bool:
-        return True
-
 
 @dataclass(frozen=True)
 class AssignedSourceIdentity(PublicationSource):

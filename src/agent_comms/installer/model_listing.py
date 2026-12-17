@@ -39,7 +39,7 @@ from agent_comms.nominal.field_codec import (
     TaggedRecordMember,
     TaggedUnion,
 )
-from agent_comms.registry.setting_roles import (
+from agent_comms.registry.agent_settings_wire import (
     ModelSetting,
     ServiceTierSetting,
     SettingRole,
@@ -161,12 +161,11 @@ class ServiceTierOption(OptionValues, ModelOption, ServiceTierSetting):
 # ---- The catalogue's records ----
 
 
-@dataclass(frozen=True)
-class CatalogModel:
+@dataclass(frozen=True, slots=True)
+class CatalogModel(CatalogChoice):
     """One model a picker offers: its CLI's name and description for it, the pick's spelling
     (a `ModelChoice` on the wire), and the options a pick on it carries."""
 
-    name: str
     value: str
     description: str = ""
     options: tuple[ModelOption, ...] = ()

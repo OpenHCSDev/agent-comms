@@ -16,7 +16,7 @@ from agent_comms.nominal.text_digest import TextDigest
 class RolloutInstructionReader(
     DeclaredFamily,
     affix="RolloutInstructionReader",
-    discovery_package="agent_comms.cli_bridges.codex_records",
+    discovery_package="agent_comms.cli_bridges.codex_rollout",
 ):
     """Decodes an authenticated Codex rollout record into its historical instruction text."""
 

@@ -22,7 +22,10 @@ from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice
 from agent_comms.team.rule_deal import OffDealMode
 from agent_comms_hooks import HookFamily
 from agent_comms_hooks.antigravity import ANTIGRAVITY_HOOK_NAME
-from agent_comms_hooks.shell_commands import EmergencyHookStop
+from agent_comms_hooks.shell_commands import (
+    emergency_hook_stop_program,
+    emergency_hook_stop_verb,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,7 +102,7 @@ class HooksVerb(DeclaredVerb, affix="Verb"):
 
     @classmethod
     def tool(cls) -> str:
-        return EmergencyHookStop.program.name
+        return emergency_hook_stop_program.name
 
     @abstractmethod
     def run(self, home: Path) -> str:
@@ -107,7 +110,7 @@ class HooksVerb(DeclaredVerb, affix="Verb"):
 
 
 @dataclass(frozen=True, kw_only=True)
-class StopVerb(HooksVerb, declared_name=EmergencyHookStop.verb):
+class StopVerb(HooksVerb, declared_name=emergency_hook_stop_verb):
     help = "Turn every hook off, or one family's with --only, and say so in #comms"
     sender: Annotated[str, Argument(flags=("--from",), options={"help": "your name on the bus"})]
     why: Annotated[str, Argument(flags=("--why",), options={"help": "what the gate got wrong"})]

@@ -12,8 +12,7 @@ from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ThinkingLevelField
 from agent_comms.execution.runtime_info import AgentRuntimeInfo
-from agent_comms.execution.runtime_info_projection import RuntimeInfoProjection
-from agent_comms.execution.runtime_info_source import RuntimeInfoSource
+from agent_comms.execution.runtime_info_source import RuntimeInfoProjection, RuntimeInfoSource
 from agent_comms.nominal.field_codec import NullMember, boundary_decoder
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 

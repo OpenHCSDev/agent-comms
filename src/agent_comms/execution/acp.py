@@ -52,7 +52,7 @@ from pydantic import BaseModel, JsonValue, ValidationError
 
 from agent_comms.execution import acp_extension
 from agent_comms.comms import Comms, wire
-from agent_comms.coordination.cohort import next_sealed_assignment
+from agent_comms.coordination.cohort import DrainRecipient, next_sealed_assignment
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import IdentityConflict, Refused
@@ -80,12 +80,12 @@ from agent_comms.execution.image_inputs import prompt_images
 from agent_comms.execution.input_drain import (
     InboxUnchanged,
     InputDrain,
+    InputEffects,
     SchedulesWake,
     WakeDue,
     WakeHeld,
     WakeOutcome,
 )
-from agent_comms.execution.input_effects import InputEffects
 from agent_comms.execution.launch_root import LaunchRoot, started
 from agent_comms.execution.login import run_login
 from agent_comms.execution.native_arguments import (
@@ -99,9 +99,12 @@ from agent_comms.execution.queued_input import DeliveredInput
 from agent_comms.execution.runtime import RuntimeProxy
 from agent_comms.execution.selected.actions import BoundSelectedWriteAuthority
 from agent_comms.execution.selected.write_plan import SelectedWritePlans
-from agent_comms.execution.session_effects import SessionEffects
-from agent_comms.execution.session_lifecycle import AttachedSessionLifecycle, SessionControllerSeat, SessionLifecycle
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.execution.session_lifecycle import (
+    AttachedSessionLifecycle,
+    SessionControllerSeat,
+    SessionEffects,
+    SessionLifecycle,
+)
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.turn_effects import TurnEffects
 from agent_comms.execution.turn_runner import RELAY_PREFIX, TurnRunner
@@ -119,6 +122,7 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.registry.activity import FailedWakeDiagnostic
 from agent_comms.registry.thread_identity import OwnerIdentity
 from agent_comms.registry.threads import Thread
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.transport.owner_connection import socket_path
 from agent_comms.transport.owner_requests import RetainedOwnerLaunch
 from agent_comms.transport.runtime_server import RuntimeServer
@@ -126,7 +130,6 @@ from agent_comms.coordination.cohort_schema import AcceptanceFrontier
 from agent_comms.coordination.cohort import AcceptedCohort
 from agent_comms.coordination.cohort_schema import CohortDeliveries
 from agent_comms.coordination.cohort_schema import CohortTable
-from agent_comms.coordination.cohort_foreground import DrainRecipient
 from agent_comms.coordination.session import NativeCommit
 from pathlib import Path
 from agent_comms.errors import RelationViolationError

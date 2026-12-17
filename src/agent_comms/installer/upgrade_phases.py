@@ -21,7 +21,7 @@ from agent_comms.execution.root_host_store import RootHostStore
 from agent_comms.execution.root_runtime import RootRuntime, RootRuntimeStore
 from agent_comms.host_services import HostService, RestartedService
 from agent_comms.installer.carry import CarryChain
-from agent_comms.installer.installer_choice import InstallerChoice
+from agent_comms.installer.install_choices import InstallerChoice
 from agent_comms.installer.interpreter_operation import (
     CopyPhase,
     InstallClock,

@@ -28,9 +28,7 @@ from agent_comms.execution.antigravity_backend import (
     AntigravitySessionFiles,
     AntigravitySessionStorage,
 )
-from agent_comms.execution.antigravity_backend_process import (
-    AntigravityAcpPool,
-)
+from agent_comms.execution.antigravity_acp_process import for_runner as acp_for_runner
 from agent_comms.execution.antigravity_backend_events import (
     ANTIGRAVITY_ACP_EVENT_KINDS,
     AcpTurnStreamState,
@@ -251,7 +249,7 @@ async def test_shared_acp_process_multiplexes_two_backends_and_streams_events(tm
         comms = None
 
     runner = _FakeRunner()
-    process = AntigravityAcpPool.for_runner(
+    process = acp_for_runner(
         runner, command=(sys.executable, "-u", "-c", _FAKE_ACP_SERVER),
     )
     backend_a = AntigravityAcpBackend.for_worker(runner, AcpSessionId("a"))
@@ -1776,7 +1774,7 @@ for raw in sys.stdin:
         comms = None
 
     runner = _FakeRunner()
-    process = AntigravityAcpPool.for_runner(
+    process = acp_for_runner(
         runner, command=(sys.executable, "-u", "-c", bg_wait_server),
     )
     backend = AntigravityAcpBackend.for_worker(runner, AcpSessionId("bg-wait"))

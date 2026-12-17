@@ -4,6 +4,7 @@ from __future__ import annotations
 
 
 import json
+from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from functools import cached_property, partial
@@ -13,12 +14,39 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.message_sender import PublicSender
 from agent_comms.nominal.field_codec import FieldCodec, ThreadLookup
-from agent_comms.registry.namespace_reads import NamespaceRead
 from agent_comms.registry.recipient_activity import UnavailableRecipientActivity
-from agent_comms.registry.recipient_selection import RecipientSelection
 from agent_comms.registry.registry_names import RegistryNames as RegistryNames
 from agent_comms.registry.thread_identity import ThreadIncarnation
+from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 from agent_comms.registry.threads import Thread, ThreadProvenance
+
+class NamespaceRead[Member: ThreadIdentitySource, Selection](RegistryNames[Member], ABC):
+    __slots__ = ()
+
+    @abstractmethod
+    def displayed_recipient_effect(self, reads, message, thread: Member, *, document=None) -> tuple[ThreadIncarnation, ...]: ...
+
+    @abstractmethod
+    def historical_recipient(self, recipient: FrozenRecipient) -> Selection: ...
+
+
+class RecipientSelection(ABC):
+    """One registry selection owns live, archived and retired recipient behavior."""
+
+    def activity_threads(self) -> tuple[Thread, ...]:
+        return ()
+
+    @abstractmethod
+    def activity(self, observations, snapshot): ...
+
+    @abstractmethod
+    def read_effect(self, reads, message, snapshot, *, document=None) -> tuple[ThreadIncarnation, ...]:
+        """The readers whose display of `message` this recipient records: a tuple, never a scalar."""
+
+    def input_owners(self) -> tuple[Thread, ...]:
+        """The live thread whose stored inputs this recipient's deliveries are keyed by."""
+        return ()
+
 
 @dataclass(frozen=True, slots=True)
 class KnownRecipient(RecipientSelection):
@@ -138,7 +166,7 @@ class RegistryProvenance(NamespaceRead[ThreadProvenance, RecipientSelection]):
         return since
 
     def displayed_recipient_effect(self, reads, message, thread: ThreadProvenance, *, document=None) -> tuple[ThreadIncarnation, ...]:
-        return reads.displayed_incarnation(message, thread.incarnation, self, document=document)
+        return thread.displayed_recipient_effect(reads, message, self, document)
 
     def historical_recipient(
         self, recipient: FrozenRecipient,

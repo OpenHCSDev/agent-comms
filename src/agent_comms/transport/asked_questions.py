@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import time
 from abc import abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -222,22 +222,25 @@ class AskedQuestions(BusBackedStore):
             next((current.state for current in stored.present()), OpenState())
             .withdrawn(time.time()))))
 
+    def _waiting_for_thread(self, thread: Callable[[], ThreadIncarnation]) -> Iterator[AskedQuestion]:
+        for asked in self.asked():
+            for pending in asked.state.waiting_entries(asked):
+                if pending.thread == thread():
+                    yield pending
+
     def withdraw_call(self, thread: Callable[[], ThreadIncarnation], call: AskingCall) -> None:
         """The call ended without the hook's answer: withdraw the oldest open question it
         matches, and only one, so two identical pending calls withdraw one each. Every
         tool call ends here, so the thread is resolved only once a question exists."""
-        for asked in self.asked():
-            for pending in asked.state.waiting_entries(asked):
-                if pending.call == call and pending.thread == thread():
-                    self.withdraw(pending)
-                    return
+        for pending in self._waiting_for_thread(thread):
+            if pending.call == call:
+                self.withdraw(pending)
+                return
 
     def withdraw_thread(self, thread: Callable[[], ThreadIncarnation]) -> None:
         """The thread's turn or session ended: nothing it asked is still asked."""
-        for asked in self.asked():
-            for pending in asked.state.waiting_entries(asked):
-                if pending.thread == thread():
-                    self.withdraw(pending)
+        for pending in self._waiting_for_thread(thread):
+            self.withdraw(pending)
 
     def await_answer(self, asked: AskedQuestion) -> Answer:
         """Block until the person answers or the question is withdrawn. Its kind's time

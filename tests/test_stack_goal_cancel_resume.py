@@ -21,7 +21,7 @@ from agent_comms.planning.goal_states import (
     PausedGoal,
 )
 from agent_comms.planning.goals import Goal
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from compaction_loopback import LoopbackProvider
 from native_backend_fixture import native_backend_fixture
 from stored_inputs import stored_inputs

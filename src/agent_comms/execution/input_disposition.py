@@ -29,12 +29,12 @@ from agent_comms.execution.input_attempt import (
     UnresolvedInput,
 )
 from agent_comms.execution.input_key import InputKey, InputKeyText, TurnInputKey
-from agent_comms.execution.input_lookup import InputLookup
 from agent_comms.execution.input_origin import (
     HarnessAttemptOrigin,
     InputOrigin,
     UnattributedInputOrigin,
 )
+from agent_comms.execution.input_root_authority import InputLookup
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.original_inputs import OriginalInputs
 from agent_comms.execution.reported_turn import ReportedTurnState

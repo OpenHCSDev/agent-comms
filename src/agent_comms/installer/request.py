@@ -8,12 +8,10 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from agent_comms.installer.install_choices import (
+    InstallerChoice,
     LiveMode,
     RehearsalMode,
     RunMode,
-)
-from agent_comms.installer.installer_choice import (
-    InstallerChoice,
     UnnamedInstaller,
 )
 from agent_comms.installer.probes.harnesses import HarnessInstallation

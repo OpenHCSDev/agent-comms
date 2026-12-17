@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.execution.antigravity_acp_process import AntigravityAcpPool
+from agent_comms.execution.antigravity_acp_process import for_runner, retire_account
 from agent_comms.execution.native_arguments import AntigravityProvider, ModelProvider
 from agent_comms.execution.provider_account import (
     AntigravityAccountStorage,
@@ -130,16 +130,16 @@ def test_antigravity_acp_pool_keys_by_runner_and_account_and_retires_selectively
 
     runner = DummyRunner()
     work = ProviderAccount("work")
-    proc_default = AntigravityAcpPool.for_runner(runner, account=DEFAULT_PROVIDER_ACCOUNT)
-    proc_work = AntigravityAcpPool.for_runner(runner, account=work)
+    proc_default = for_runner(runner, account=DEFAULT_PROVIDER_ACCOUNT)
+    proc_work = for_runner(runner, account=work)
     assert proc_default is not proc_work
-    assert AntigravityAcpPool.for_runner(runner, account=work) is proc_work
+    assert for_runner(runner, account=work) is proc_work
     assert "antigravity-accounts/work" in proc_work._command
 
-    retired = asyncio.run(AntigravityAcpPool.retire_account(work))
+    retired = asyncio.run(retire_account(work))
     assert retired == 1
-    assert AntigravityAcpPool.for_runner(runner, account=DEFAULT_PROVIDER_ACCOUNT) is proc_default
-    assert AntigravityAcpPool.for_runner(runner, account=work) is not proc_work
+    assert for_runner(runner, account=DEFAULT_PROVIDER_ACCOUNT) is proc_default
+    assert for_runner(runner, account=work) is not proc_work
 
 
 def test_cli_model_settings_carries_default_account() -> None:

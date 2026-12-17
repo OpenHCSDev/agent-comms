@@ -5,7 +5,7 @@ from typing import Annotated
 
 from agent_comms.coordination.errors import PublicationActivationBlocked
 from agent_comms.coordination.owner_fence import OwnerFence
-from agent_comms.coordination.private_runtime_schema import PrivateCoordinatorTable
+from agent_comms.coordination.schema import PrivateCoordinatorTable
 from agent_comms.coordination.tables.publications import PublicationIntents
 from agent_comms.nominal.field_codec import RootId
 from agent_comms.storage.typed_table import Column, ForeignKey, ImmutableRows, WithoutRowid

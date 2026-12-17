@@ -12,7 +12,6 @@ from typing import NoReturn, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.execution.context_receipts import RetainedInstructions
 from agent_comms.execution.pi_payloads import AttestedChild, PiResponseData, StateData
 from agent_comms.execution.process_platform import ProcessState
 from agent_comms.nominal.async_types import UnitTask
@@ -35,7 +34,7 @@ from agent_comms.execution.pi_rpc import PiRpcChannel
 from agent_comms.execution.publication_measurements import PublicationMeasurements
 from agent_comms.execution.session_retention import NativeSessionRetention
 from agent_comms.execution.session_revision import SessionRevision
-from agent_comms.execution.turn_context import ContextSegment, TurnContext
+from agent_comms.execution.turn_context import ContextSegment, RetainedInstructions, TurnContext
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.private_path import PrivateSocketRole

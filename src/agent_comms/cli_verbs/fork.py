@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Annotated, Self
 
 from agent_comms.messaging.channel_targets import DeclaredTag
-from agent_comms.cli_support.thread_bound import ThreadBoundCliCommand
+from agent_comms.cli_support.command_mixins import ThreadBoundCliCommand
 from agent_comms.cli_verbs.new import CreateThreadCliCommand
 from agent_comms.nominal.field_codec import Argument, TargetBound
 from agent_comms.registry.tag_choice import GivenTags

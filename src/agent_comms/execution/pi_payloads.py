@@ -18,10 +18,10 @@ from pydantic import JsonValue
 
 from agent_comms.execution import agent_events as events
 from agent_comms.execution.acp_failure import ExhaustedRetry, RecoveredRetry
+from agent_comms.execution.agent_backend import BackendQueryResponse
 from agent_comms.execution.agent_event import AgentEvent
-from agent_comms.execution.backend_query import BackendQueryResponse
 from agent_comms.execution.failure_source import FailureSource
-from agent_comms.execution.native_integer import NativeIntegerBounds
+from agent_comms.execution.native_input_proof import NativeIntegerBounds
 from agent_comms.execution.native_output import AssistantOutput, NativeOutputScope, ToolOutput
 from agent_comms.execution.native_session_reopen import (
     NativeSessionIdentity,

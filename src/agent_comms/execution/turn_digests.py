@@ -32,11 +32,11 @@ from agent_comms.nominal.field_codec import (
     projected,
 )
 from agent_comms.planning.held_orders import HeldOrders, LiveHold
-from agent_comms.planning.order_work import OrderWork
 from agent_comms.planning.orders import (
     EditWorkplaces,
     NoCommitProgress,
     OrderProgress,
+    OrderWork,
     ProblemGoals,
     ProgressRead,
     Todo,

@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import re
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
@@ -123,12 +123,13 @@ class QuestionOption:
         return cls(id=option_id, label=label, kind=RejectOnceOption())
 
 
+@dataclass(frozen=True)
 class FormField(DeclaredFamily, affix="Field"):
     """One field of a form, rendered as the JSON Schema property elicitation carries."""
 
     name: str
     title: str
-    required: bool
+    required: bool = field(default=True, kw_only=True)
 
     @abstractmethod
     def schema(self) -> dict[str, JsonValue]: ...
@@ -136,10 +137,7 @@ class FormField(DeclaredFamily, affix="Field"):
 
 @dataclass(frozen=True)
 class TextField(FormField):
-    name: str
-    title: str
     default: str | None = None
-    required: bool = True
 
     def schema(self) -> dict[str, JsonValue]:
         written: dict[str, JsonValue] = {"type": "string", "title": self.title}
@@ -150,10 +148,7 @@ class TextField(FormField):
 class ChoiceField(FormField):
     """Pick one of the offered options."""
 
-    name: str
-    title: str
     options: tuple[str, ...]
-    required: bool = True
 
     def schema(self) -> dict[str, JsonValue]:
         return {"type": "string", "title": self.title,

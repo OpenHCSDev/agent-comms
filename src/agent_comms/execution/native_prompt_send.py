@@ -51,11 +51,6 @@ class PromptBoundary(ABC):
         raise RelationViolationError("An unowned prompt cannot authorize following input")
 
 
-class UnguardedPrompt(PromptBoundary):
-    async def send_prompt(self, turn: TrackedTurnSession) -> None:
-        await turn.send(turn.command)
-
-
 class PromptSendFailure(RuntimeError):  # noqa: N818 - original writer failure
     """Failure from the one owning raw writer, never permission to replay."""
 

@@ -56,23 +56,19 @@ class Wait:
     condition: tuple[Words, ...]
 
     def polls_pgrep_f(self) -> bool:
-        return any(map(Pgrep.full_match, self.condition))
+        return any(map(full_match, self.condition))
 
 
-class Pgrep:
-    """`pgrep -f`: matching the pattern against whole command lines, the waiter's own included."""
+pgrep_program: str = "pgrep"
 
-    program: ClassVar[str] = "pgrep"
-    full: ClassVar[re.Pattern[str]] = re.compile(r"--full|-\w*f\w*")
-    """`--full`, or a cluster of short options holding `f`."""
+full: re.Pattern[str] = re.compile(r"--full|-\w*f\w*")
 
-    @classmethod
-    def full_match(cls, segment: Words) -> bool:
-        return any(
-            run.program == cls.program
-            and any(map(cls.full.fullmatch, takewhile(lambda arg: arg.startswith("-"), run.args)))
-            for run in WaitCommand.commands(segment)
-        )
+def full_match(segment: Words) -> bool:
+    return any(
+        run.program == pgrep_program
+        and any(map(full.fullmatch, takewhile(lambda arg: arg.startswith("-"), run.args)))
+        for run in WaitCommand.commands(segment)
+    )
 
 
 @dataclass(frozen=True)

@@ -26,7 +26,7 @@ from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import GlobalSettingsScope, ProjectSettingsScope
-from agent_comms.registry.setting_roles import ModelSetting
+from agent_comms.registry.agent_settings_wire import ModelSetting
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.threads import NativeThread

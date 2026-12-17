@@ -40,14 +40,17 @@ from agent_comms.messaging.page_traversal import (
 from agent_comms.messaging.read_basis import ReadAuthority
 from agent_comms.presentation import WireRevision
 from agent_comms.registry.agent_settings import AgentSettings
-from agent_comms.registry.agent_settings_wire import AgentSettingsScope, ScopedSettingsProjection
+from agent_comms.registry.agent_settings_wire import (
+    AgentSettingsScope,
+    ModelSetting,
+    ScopedSettingsProjection,
+)
 from agent_comms.registry.registry_document import (
     ProjectThreadSelection,
     RegistrySlice,
     RegistrySnapshot,
 )
 from agent_comms.registry.relationships import CommsRelationshipSnapshot
-from agent_comms.registry.setting_roles import ModelSetting
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transcript.transcript_wire import NotifiedThreadPresentation
 from agent_comms.transcript.transcripts import TranscriptRead

@@ -49,7 +49,7 @@ from agent_comms.transport.tool_declaration import (
     ToolDeclaration,
     UndeclaredTool,
 )
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 from agent_comms.transport.tool_request import NativeToolRequest
 from agent_comms.transport.tools.send import CommsSendTool
 from conftest import transcript_records

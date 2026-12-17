@@ -68,7 +68,7 @@ from agent_comms.task_attachments.task_sources import (
     UserTaskDrop,
     UserTaskSupersession,
 )
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from stored_inputs import stored_inputs
 from test_acp_queue_contract import _owner
 

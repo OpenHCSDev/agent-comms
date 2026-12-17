@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from agent_comms.execution.agent_backend import AgentBackend
-from agent_comms.execution.runtime_info_projection import RuntimeInfoProjection
-from agent_comms.execution.runtime_info_source import RuntimeInfoWrites
+from agent_comms.execution.runtime_info_source import RuntimeInfoProjection, RuntimeInfoWrites
 from agent_comms.messaging.assignment_notice import AssignmentNotice
 from agent_comms.messaging.delivery_recipients import DeliveryRecipients
 
@@ -40,6 +39,8 @@ from agent_comms.messaging.notification_progress import (
 )
 from agent_comms.messaging.routing import NoTurnRouting, Routing
 from agent_comms.nominal.field_codec import ThreadLookup, TurnId
+from agent_comms.registry.presence_reads import ActivityRegistration, PresenceSnapshot
+from agent_comms.registry.registry_provenance import RecipientSelection
 from agent_comms.registry.thread_reads import CheckoutSelectionRule
 from agent_comms.registry.activity import (
     Activity,
@@ -51,15 +52,33 @@ from agent_comms.registry.activity import (
     NoDrainDiagnostic,
     ObservedActivity,
 )
-from agent_comms.registry.activity_registry_reads import ActivityRegistryRead
 from agent_comms.registry.recipient_activity import (
     OnlineRecipientActivity,
     RecipientActivity,
 )
-from agent_comms.registry.registration_reads import ActivityRegistration
 from agent_comms.registry.thread_identity import OwnerIdentity, ThreadIncarnation
 from agent_comms.registry.thread_status import ThreadStatus
 from agent_comms.registry.threads import NativeThread, Thread
+
+
+class ActivityRegistryRead(PresenceSnapshot):
+    __slots__ = ()
+    threads: Mapping[str, Thread]
+
+    @abstractmethod
+    def canonical_name(self, name: str) -> str: ...
+
+    @abstractmethod
+    def require(self, name: str) -> Thread: ...
+
+    @abstractmethod
+    def status(self, name: str) -> ThreadStatus: ...
+
+    @abstractmethod
+    def claimed_readers(self, names: Iterable[str]) -> tuple[str, ...]: ...
+
+    @abstractmethod
+    def recipient(self, recipient: FrozenRecipient, original: DeliveryRecipients) -> RecipientSelection: ...
 
 
 _LOG = logging.getLogger(__name__)

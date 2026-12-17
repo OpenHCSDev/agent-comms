@@ -21,7 +21,6 @@ from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.native_failures import NativePiUnavailable
-from agent_comms.execution.native_integer import PositiveNativeIntegerBounds
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity, PiSessionId
 from agent_comms.execution.turn_item import FreshNativeId
 from agent_comms.nominal.field_codec import (
@@ -42,6 +41,31 @@ from agent_comms.storage.typed_table import (
     SelfSchemaReconciledFile,
     TypedTable,
 )
+
+
+class NativeIntegerBounds:
+    """A numeric capability; owners retain their own fields and wire contracts."""
+
+    __slots__ = ()
+    minimum: ClassVar[int] = 0
+    maximum: ClassVar[int] = 2**53 - 1
+
+    @classmethod
+    def interval(cls) -> range:
+        return range(cls.minimum, cls.maximum + 1)
+
+    @classmethod
+    def require_integer(cls, value: int, label: str) -> None:
+        if value not in cls.interval():
+            raise ValueError(f"{label} is outside its native range")
+
+    @classmethod
+    def sql_check(cls, column: str) -> str:
+        return f"{column} BETWEEN {cls.minimum} AND {cls.maximum}"
+
+
+class PositiveNativeIntegerBounds(NativeIntegerBounds):
+    minimum = 1
 
 
 @dataclass(frozen=True, slots=True)

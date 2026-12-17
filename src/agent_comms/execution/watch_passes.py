@@ -5,12 +5,23 @@ from abc import abstractmethod
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from functools import partial
+from pathlib import Path
 
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.comms import Comms
 from agent_comms.execution.async_retirement import AsyncWork
-from agent_comms.storage.watch_phase import WatchPhase
+from agent_comms.installer.native_build_inputs import GitLaunch
+from agent_comms.storage.maintenance_barrier import FreshIngress
+
+
+class WatchPhase(FreshIngress):
+    """A phase enters only while maintenance and its Git acquisition lifetime admit it."""
+
+    def enter_phase[Result](self, root: Path, operation: Callable[[], Result]) -> Result:
+        GitLaunch.enter_phase()
+        self.require_entry_open(root)
+        return operation()
 
 
 class Watch(AsyncWork, WatchPhase, DeclaredFamily, discovery_package="agent_comms"):

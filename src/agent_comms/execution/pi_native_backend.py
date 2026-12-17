@@ -32,6 +32,7 @@ from agent_comms.execution.agent_backend import (
     PlacedCompaction,
     RuntimeLocation,
     ServedAgentBackend,
+    TurnInputContent,
 )
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.backend import NativeSession
@@ -62,7 +63,6 @@ from agent_comms.execution.persistent_pi_session import (
 from agent_comms.execution.pi_payloads import PiResponseData, StateData
 from agent_comms.execution.prompt_state import PreparedSession
 from agent_comms.execution.runtime_observations import AgentInfo
-from agent_comms.execution.backend_query import TurnInputContent
 from agent_comms.execution.native_transcript import (
     NativeTranscript,
     NativeTranscriptLocation,

@@ -25,6 +25,12 @@ if TYPE_CHECKING:
     from agent_comms.execution.turn_progress import TurnProgress
 
 
+class TurnOutcome(ABC):
+    """A completed Core turn task, independent of its transport's response."""
+
+    __slots__ = ()
+
+
 class TurnInterruption(ABC):
     @abstractmethod
     def interrupting(self, prior: TurnTerminal) -> TurnTerminal: ...

@@ -13,9 +13,8 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.bus_publication import Delivered
-from agent_comms.nominal.field_codec import GoalId, GoalWaitId, ThreadLookup, TurnId
+from agent_comms.nominal.field_codec import GoalId, GoalWaitId, ThreadLookup, TurnId, WireValue
 from agent_comms.planning.goal_mutation import GoalWaitProjection
-from agent_comms.planning.goal_wait_target import GoalWaitTarget
 from agent_comms.planning.goals import Goal, GoalDeclaration
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.registry_document import RegistrySnapshot
@@ -33,6 +32,25 @@ from agent_comms.storage.typed_table import (
     StoreRows,
     TypedTable,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class GoalWaitTarget(WireValue):
+    incarnation: RecordedThreadIncarnation
+
+    def sent(self, sender_lookup: ThreadLookup) -> bool:
+        return sender_lookup == self.incarnation.lookup
+
+    def to_wire(self) -> dict[str, str | float]:
+        return self.incarnation.to_wire()
+
+    @classmethod
+    def from_wire(cls, data: dict[str, object]) -> GoalWaitTarget:
+        return cls(RecordedThreadIncarnation.from_wire(data))
+
+    @classmethod
+    def schema(cls) -> dict:
+        return RecordedThreadIncarnation.schema()
 
 
 class WaitAvailability:

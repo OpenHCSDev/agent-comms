@@ -16,24 +16,27 @@ from agent_comms.nominal.text_digest import TextDigest
 
 
 @dataclass(frozen=True, slots=True)
-class AttemptAuthority:
-    """Immutable authority of one attempt; revisions advance within it."""
+class AttemptScope:
+    """Shared execution and owner-generation identity of an attempt."""
 
     execution_id: str
-    ordinal: int
     owner_lookup: ThreadLookup
     owner_generation: int
+
+
+@dataclass(frozen=True, slots=True)
+class AttemptAuthority(AttemptScope):
+    """Immutable authority of one attempt; revisions advance within it."""
+
+    ordinal: int
     token_digest: str
 
 
 @dataclass(frozen=True, slots=True)
-class AttemptIdentity:
+class AttemptIdentity(AttemptScope):
     """The fields an attempt's fence and start share: one identity, declared once."""
 
-    execution_id: str
     attempt_ordinal: int
-    owner_lookup: ThreadLookup
-    owner_generation: int
     token: str
 
 
@@ -44,8 +47,11 @@ class OwnerFence(AttemptIdentity):
     @property
     def authority(self) -> AttemptAuthority:
         return AttemptAuthority(
-            execution_id=self.execution_id, ordinal=self.attempt_ordinal, owner_lookup=self.owner_lookup,
-            owner_generation=self.owner_generation, token_digest=_digest(self.token),
+            execution_id=self.execution_id,
+            ordinal=self.attempt_ordinal,
+            owner_lookup=self.owner_lookup,
+            owner_generation=self.owner_generation,
+            token_digest=_digest(self.token),
         )
 
     def __post_init__(self) -> None:

@@ -43,8 +43,8 @@ from agent_comms.nominal.field_codec import (
     TaggedUnion,
 )
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.presence_reads import TaggedThreadSource
 from agent_comms.registry.registry_names import RegistryNames
-from agent_comms.registry.tagged_thread_source import TaggedThreadSource
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.registry.user_thread_lookup import UserThreadLookup
 from agent_comms.storage.file_observation import FileObservation, MissingFile
@@ -1274,6 +1274,16 @@ class UnreadScanMode(ABC):
     rank: ClassVar[int] = -1
 
     @classmethod
+    def _cursor_cte(cls, tables: str, extra_where: str = "") -> str:
+        return (
+            f'WITH {ReadCursor.sql("?")}, requests AS ('
+            f"SELECT 'viewer' AS actor, seq, sender, target FROM {tables} "
+            f'WHERE seq > ? AND seq <= ?{extra_where} '
+            f'AND sender NOT IN (SELECT value FROM json_each(?))), '
+            f'{ReadCursor.joined_sql}'
+        )
+
+    @classmethod
     @abstractmethod
     def plan_query(
         cls,
@@ -1320,11 +1330,8 @@ class StandaloneQueryScan(UnreadScanMode):
                 (low, through, *query.parameters, query.viewer_names),
             ).fetchone()[0])
         return FieldCodec.decode(int, db.execute(
-            f'WITH {ReadCursor.sql("?")}, requests AS ('
-            f'SELECT \'viewer\' AS actor, seq, sender, target FROM {tables} '
-            f'WHERE seq > ? AND seq <= ? AND ({rendered}) '
-            f'AND sender NOT IN (SELECT value FROM json_each(?))), '
-            f'{ReadCursor.joined_sql} SELECT count(*) FROM cursors WHERE {ReadCursor.unread_sql}',
+            f'{cls._cursor_cte(tables, f" AND ({rendered})")} '
+            f'SELECT count(*) FROM cursors WHERE {ReadCursor.unread_sql}',
             (json.dumps(active), low, through, *query.parameters, query.viewer_names),
         ).fetchone()[0])
 
@@ -1413,11 +1420,7 @@ class GroupedAddressedScan(BatchableUnreadScan):
             ).fetchall()
         else:
             rows = db.execute(
-                f'WITH {ReadCursor.sql("?")}, requests AS ('
-                f'SELECT \'viewer\' AS actor, seq, sender, target FROM "{addressed}" '
-                f'WHERE seq > ? AND seq <= ?{target_filter} '
-                f'AND sender NOT IN (SELECT value FROM json_each(?))), '
-                f'{ReadCursor.joined_sql} '
+                f"{cls._cursor_cte(f'\"{addressed}\"', target_filter)} "
                 f'SELECT target, count(*) FROM cursors WHERE {ReadCursor.unread_sql} GROUP BY target',
                 (json.dumps(active), low, through, *target_params, viewer_names),
             ).fetchall()
@@ -1478,12 +1481,7 @@ class MentionJoinedScan(BatchableUnreadScan):
             ).fetchall()
         else:
             raw_rows = db.execute(
-                f'WITH {ReadCursor.sql("?")}, requests AS ('
-                f'SELECT \'viewer\' AS actor, seq, sender, target '
-                f'FROM "{addressed}" '
-                f'WHERE seq > ? AND seq <= ? '
-                f'AND sender NOT IN (SELECT value FROM json_each(?))), '
-                f'{ReadCursor.joined_sql}, '
+                f"{cls._cursor_cte(f'\"{addressed}\"')}, "
                 f'unread_rows AS MATERIALIZED ('
                 f'SELECT seq, sender, target FROM cursors WHERE {ReadCursor.unread_sql}) '
                 f'SELECT u.target, u.sender, m.mentions '

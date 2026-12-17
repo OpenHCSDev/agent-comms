@@ -2,10 +2,30 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Callable
 
 from agent_comms.coordination.errors import DrainDeferred
 from agent_comms.execution.failure_source import FailureSource, UnrecordedFailureSource
+
+class NativeResponseErrorRead(ABC):
+    __slots__ = ()
+
+    @abstractmethod
+    def text_or(self, otherwise: str, /) -> str: ...
+
+
+class NativeResponseFailureRead(ABC):
+    __slots__ = ()
+
+    error: NativeResponseErrorRead
+
+
+class NativeOperationFailureRead(ABC):
+    __slots__ = ()
+
+    error: str
+
 
 class NativeRequestFailure(RuntimeError, DrainDeferred):  # noqa: N818 - nominal request outcome
     """A failed input is reported and settled without authorizing a retry."""

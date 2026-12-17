@@ -27,7 +27,7 @@ from agent_comms.messaging.notification_evidence import (
 from agent_comms.presentation import ChannelView, WireRevision
 from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.registry_names import DeletedThread
-from agent_comms.registry.relationship_catalog_source import RelationshipCatalogSource
+from agent_comms.registry.relationship_file import RelationshipCatalogSource
 from agent_comms.registry.thread_presentation import ThreadPresentation
 from agent_comms.transcript.transcripts import Transcripts
 from agent_comms.transport.bus_contracts import TeamBusContext

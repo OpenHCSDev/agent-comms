@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.team.pi_rule_gate import PiRuleGate
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 
 
 @dataclass(frozen=True)

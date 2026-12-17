@@ -19,7 +19,7 @@ from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, Pro
 from agent_comms.installer.model_listing import CliModelId
 from agent_comms.nominal.configuration_record import ConfigurationRecord
 from agent_comms.nominal.field_codec import Catalog, Description
-from agent_comms.registry.setting_roles import ServiceTierSetting, ThinkingSetting
+from agent_comms.registry.agent_settings_wire import ServiceTierSetting, ThinkingSetting
 
 
 @dataclass(frozen=True)

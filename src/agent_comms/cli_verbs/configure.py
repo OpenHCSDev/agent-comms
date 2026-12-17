@@ -5,8 +5,8 @@ import sys
 from dataclasses import dataclass, replace
 from time import perf_counter
 
-from agent_comms.cli_support.named import NamedCliCommand
-from agent_comms.cli_support.thread_bound import DirectThreadCliCommand
+from agent_comms.cli_verbs.cli_verb import NamedCliCommand
+from agent_comms.cli_support.command_mixins import DirectThreadCliCommand
 from agent_comms.cli_verbs.cli_command import ShellAppliedCommand, TargetActionCommand
 from agent_comms.cli_verbs.cli_commands import ThreadConfiguredResult
 from agent_comms.cli_verbs.model_context import ModelContextArguments

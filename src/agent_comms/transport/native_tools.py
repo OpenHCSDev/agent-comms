@@ -48,11 +48,11 @@ from agent_comms.transport.tool_declaration import (
     ReadAction,
     ReplacementEdit,
     SearchAction,
+    SelectedToolDenied,
     ToolAction,
     ToolDeclaration,
     one_line,
 )
-from agent_comms.transport.tool_denial import SelectedToolDenied
 
 if TYPE_CHECKING:
     from agent_comms.team.pi_rule_gate import PiRuleGate

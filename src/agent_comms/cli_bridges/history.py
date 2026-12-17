@@ -31,14 +31,13 @@ from agent_comms.cli_bridges.runtime_updates import (
     RuntimeUpdate,
     SessionFacts,
 )
+from agent_comms.execution.agent_backend import HarnessSession
 from agent_comms.messaging.watched import ChangeSignal, ChangeSource, Watched
 from agent_comms.storage.file_observation import FileRevision
-from agent_comms.execution.import_history_source import ImportHistorySource
 from agent_comms.execution.turn_item import NativeTurnId
 from agent_comms.execution.imported_conversation import ImportedConversation
 from agent_comms.execution.imported_messages import ImportLimits
-from agent_comms.execution.importing import ImportSnapshot
-from agent_comms.execution.harness_session import HarnessSession
+from agent_comms.execution.importing import ImportHistorySource, ImportSnapshot
 from agent_comms.installer.harness_install import (
     AntigravityHarness,
     ClaudeCodeHarness,
@@ -47,6 +46,7 @@ from agent_comms.installer.harness_install import (
     OpenCodeHarness,
     PiHarness,
 )
+from agent_comms.nominal.field_codec import StoredSessionId
 from agent_comms.registry.thread_text import (
     AbsentText,
     AnySession,
@@ -241,9 +241,12 @@ class JsonLines[Record: HistoryRecord](ABC):
             raise
         yield from self.record_updates(record, state, offset, raw)
 
+    def reverse_records(self, stream: BinaryIO, boundary: int) -> Iterator[Record]:
+        for offset, raw in self.reverse_lines(stream, boundary):
+            yield self.decode_line(raw, offset)
+
     def earlier_request(self, stream: BinaryIO, start: int) -> str:
-        for offset, raw in self.reverse_lines(stream, start):
-            record = self.decode_line(raw, offset)
+        for record in self.reverse_records(stream, start):
             if text := record.request():
                 return text
         return ''
@@ -252,16 +255,15 @@ class JsonLines[Record: HistoryRecord](ABC):
         """The person's last `count` prompts, oldest first, read across any compaction: a
         summary paraphrases them, so a reader that must answer to them reads the records."""
         found: list[str] = []
-        for offset, raw in self.reverse_lines(stream, boundary):
-            found.extend(reversed(self.decode_line(raw, offset).owner_words()))
+        for record in self.reverse_records(stream, boundary):
+            found.extend(reversed(record.owner_words()))
             if len(found) >= count:
                 break
         return tuple(reversed(found[:count]))
 
     def history_start(self, stream: BinaryIO, boundary: int) -> int:
         for offset, raw in self.reverse_lines(stream, boundary):
-            record = self.decode_line(raw, offset)
-            if record.begins_history():
+            if self.decode_line(raw, offset).begins_history():
                 return offset
         return 0
 
@@ -343,6 +345,13 @@ class JsonLinesFile[Record: HistoryRecord](JsonLines[Record], ReadAtOnce):
     """A JSONL session file read once, including a final record its harness never finished."""
 
     source: Path
+    session: ExpectedSession
+    suffixes = frozenset({".jsonl"})
+
+    def require_session(self, session_id: str, message: str) -> str:
+        if not self.session.holds(StoredSessionId(session_id)):
+            raise ValueError(message)
+        return session_id
 
     def facts(self, stream: BinaryIO, boundary: int) -> Iterator[RuntimeUpdate]:
         """Session facts that precede the selected history; none unless the format keeps them apart."""

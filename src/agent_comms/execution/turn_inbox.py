@@ -13,9 +13,8 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution import agent_events as events
 from agent_comms.nominal.async_types import UnitFuture
-from agent_comms.execution.agent_backend import InputStartListener
+from agent_comms.execution.agent_backend import InputStartListener, TurnInputContent
 from agent_comms.execution.agent_event import AgentEvent
-from agent_comms.execution.backend_query import TurnInputContent
 from agent_comms.execution.image_input import ImageInput
 from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.pi_vocabulary import ThinkingLevelField

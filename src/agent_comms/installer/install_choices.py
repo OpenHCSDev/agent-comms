@@ -7,12 +7,14 @@ from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from agent_comms.cli_bridges.bridge_pause import SessionBridgeResumes
 from agent_comms.installer.probes.harnesses import InstallResult
 from agent_comms.installer.reporting import RootWriter, UnpostedWriter
-from agent_comms.nominal.field_codec import SingleFieldValue, SubclassUnion
+from agent_comms.nominal.field_codec import BoundedText, SingleFieldValue, SubclassUnion
+from agent_comms.projects.checkout_allocations import StorageRule
+from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoiceUnion
 
 if TYPE_CHECKING:
     from agent_comms.installer.install_report import InstallReport
@@ -22,6 +24,28 @@ if TYPE_CHECKING:
         OwnersStopped,
         Stack,
     )
+
+
+class InstallerChoice(TextChoiceUnion, affix='Installer'):
+    """The unit running this install, or none."""
+
+    @abstractmethod
+    def scratch(self, rule: StorageRule) -> Path:
+        """Where this install keeps its worktree and practice copies."""
+
+
+@dataclass(frozen=True, slots=True)
+class NamedInstaller(GivenText, InstallerChoice):
+    text: Annotated[str, BoundedText]
+
+    def scratch(self, rule: StorageRule) -> Path:
+        return rule.initial_roots(self.text).scratch
+
+
+@dataclass(frozen=True, slots=True)
+class UnnamedInstaller(AbsentText, InstallerChoice):
+    def scratch(self, rule: StorageRule) -> Path:
+        return rule.scratch_base
 
 
 class RunMode(SubclassUnion, affix="Mode"):

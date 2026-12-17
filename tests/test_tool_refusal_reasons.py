@@ -12,7 +12,7 @@ from agent_comms.execution.selected.tool_broker import verify_sent_full_input
 from agent_comms.nominal.field_codec import InputId
 from agent_comms.transport.native_tool_call import AwaitingClaim, ExecutingCall, SelectedToolBusy
 from agent_comms.transport.native_tools import NativeToolDeclaration
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 from agent_comms_hooks import ToolRefusedError
 from conftest import answer_rules
 from native_backend_fixture import native_backend_fixture

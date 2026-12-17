@@ -5,8 +5,8 @@ These values are never decoded from a transport. Pi JSON is parsed by backend;
 ACP publication constructs SDK updates directly from these declared fields.
 """
 
-from abc import abstractmethod
-from collections.abc import Awaitable, Callable
+from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import ClassVar
@@ -50,11 +50,34 @@ from agent_comms.execution.turn_failure import NoTurnFailure, TurnFailure
 from agent_comms.execution.turn_goal_account import OriginGoalSettlement, VerifiedGoalSettlement
 from agent_comms.execution.turn_item import UsageChargeId
 from agent_comms.execution.turn_terminal import FailedGoalTurn
-from agent_comms.execution.input_event_source import InputEventSource
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, ToolCallId, TurnId
 from agent_comms.transcript.transcript_events import SentTranscript
 from agent_comms.transport.tool_declaration import OtherAction, ToolAction, ToolDeclaration
 from agent_comms.team.rule_deal import Redeals
+
+
+class InputEventState(ABC):
+    """The event reads the existing started sources, without owning their map."""
+
+    following: Mapping[InputId, StartedInput]
+
+    @abstractmethod
+    def require_first_source(self) -> StartedInput: ...
+
+
+class InputEventSource(ABC):
+    """The original input owner applies its captured event."""
+
+    @abstractmethod
+    def state(self, session_id: AcpSessionId) -> InputEventState: ...
+
+    @abstractmethod
+    async def input_refused(self, session_id: AcpSessionId, input_id: InputId) -> None: ...
+
+    @abstractmethod
+    async def input_cleared(
+        self, session_id: AcpSessionId, input_id: InputId, native_id: InputId, text: str,
+    ) -> None: ...
 
 
 @dataclass(frozen=True)

@@ -51,7 +51,7 @@ from agent_comms.planning.command import Command
 from agent_comms.registry.registry_document import RegistryEntry
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.private_path import PrivateSocketRole
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.transport.owner_connection import socket_path
 from agent_comms.transport.runtime_request import (
     AttachedResultRuntimeRequest,

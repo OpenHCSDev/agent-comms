@@ -41,7 +41,7 @@ from agent_comms.registry.thread_creation import RecordedCreationTime
 from agent_comms.registry.thread_status import ArchivedThreadStatus, StoppedThreadStatus
 from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.storage.recorded_time import RecordedEventTime
-from agent_comms.transport.tool_denial import StorageDenied
+from agent_comms.transport.tool_declaration import StorageDenied
 from cli_command import core, core_process
 from order_scope_fixture import FIX_SCOPE
 from source_revision_fixture import SourceRepository

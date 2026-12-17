@@ -5,9 +5,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
+from agent_comms.execution.turn_context import InstructionFile, ReplyRouteSegment
 from agent_comms.nominal.field_codec import NullMember, RecordMember, SubclassUnion, WireName
 from agent_comms.planning.goal_execution import GoalExecution
 from agent_comms.registry.thread_text import ThreadText
+
+
+@dataclass(frozen=True, kw_only=True)
+class SelectedResponseSegment(ReplyRouteSegment):
+    """Recorded kind only: nothing produces it now, saved turns still name it."""
+
+    sender: str
+    example: InstructionFile
 
 
 class WakeGoalValue(SubclassUnion):

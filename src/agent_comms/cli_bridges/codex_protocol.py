@@ -24,10 +24,9 @@ from pydantic import (
 )
 
 from agent_comms.cli_bridges.cli_protocol import Declared, TaggedWire
-from agent_comms.cli_bridges.context_input import ContextReplacedItem
 from agent_comms.cli_bridges.harness_questions import AsksPerson, HarnessQuestions, IgnoredQuestions, OnceOrReject
 from agent_comms.execution.questions import ChoiceField, FormField, FormQuestion, Question, TextField
-from agent_comms.cli_bridges.harness_delivery_states import ObservedBridgeInput
+from agent_comms.cli_bridges.harness_delivery_states import ObservedBridgeInput, SentInputMonitor
 from agent_comms.cli_bridges.runtime_updates import (
     AppendDraftItem,
     CompletedItem,
@@ -51,6 +50,7 @@ from agent_comms.cli_bridges.usage_reading import RateLimits
 from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
 from agent_comms.execution.provider_records import CodelessProviderDiagnosticError
 from agent_comms.execution.tool_results import NoToolDiff, ToolDiff
+from agent_comms.execution.turn_context import ContextSegment, RetainedInstructions, SegmentManifest
 from agent_comms.execution.turn_item import NamedSourceTurn, NativeItemId, NativeTurnId
 from agent_comms.execution.turn_phase import (
     CompactionPhase,
@@ -78,11 +78,32 @@ from agent_comms.transport.native_tools import FilePatchTool
 from agent_comms.transport.tool_declaration import ToolDeclaration
 
 
+@dataclass(frozen=True)
+class ContextInputMonitor(SentInputMonitor):
+    """The original delivery attempt also records its supplied instruction sources."""
+
+    instructions: tuple[SegmentManifest, ...]
+
+    def remember_received(self, bridge: RetainedInstructions[ContextSegment]) -> None:
+        for instruction in self.instructions:
+            instruction.remember_received(bridge)
+
+
+@dataclass(frozen=True)
+class ContextReplacedItem(CompletedItem):
+    """A completed harness compaction invalidates receipts, not an attempted one."""
+
+    async def observed(self, bridge: RetainedInstructions[ContextSegment]) -> RuntimeUpdate:
+        bridge.forget_context()
+        return self
+
+
 class UserInput(TaggedWire, affix=""):
+    label: ClassVar[str]
 
     @property
-    @abstractmethod
-    def display(self) -> str: ...
+    def display(self) -> str:
+        return self.label
 
 
 class TextDisplay(WireModel):
@@ -97,35 +118,29 @@ class TextInput(TextDisplay, UserInput, declared_name='text'):
     pass
 
 
-class ImageInput(UserInput, declared_name='image'):
-
-    @property
-    def display(self) -> str:
-        return 'Image'
-
-
-class LocalImageInput(UserInput, declared_name='localImage'):
+class LocalPathInput(UserInput, declared_name=None):
     path: str
 
     @property
     def display(self) -> str:
-        return f'Image: {self.path}'
+        return f'{self.label}: {self.path}'
+
+
+class ImageInput(UserInput, declared_name='image'):
+    label = 'Image'
+
+
+class LocalImageInput(LocalPathInput, declared_name='localImage'):
+    label = 'Image'
 
 
 class AudioInput(UserInput, declared_name='audio'):
     url: str
-
-    @property
-    def display(self) -> str:
-        return 'Audio'
+    label = 'Audio'
 
 
-class LocalAudioInput(UserInput, declared_name='localAudio'):
-    path: str
-
-    @property
-    def display(self) -> str:
-        return f'Audio: {self.path}'
+class LocalAudioInput(LocalPathInput, declared_name='localAudio'):
+    label = 'Audio'
 
 
 class SkillInput(UserInput, declared_name='skill'):

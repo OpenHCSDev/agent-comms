@@ -20,7 +20,7 @@ from typing import Any, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.transport.probed_command import ProbedCommand
+from agent_comms.transport.served_endpoints import ProbedCommand
 
 
 @dataclass(frozen=True, slots=True)

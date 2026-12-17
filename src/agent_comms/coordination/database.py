@@ -17,7 +17,12 @@ from metaclass_registry.declared_family import DeclaredFamily
 from agent_comms.coordination.errors import CoordinationReadUnavailable, CoordinationError
 from agent_comms.coordination.schema import CoordinatorTable
 from agent_comms.execution.host_platform import HostPlatform
-from agent_comms.storage.locked_store import FileStore, InputCaptureFile, SQLiteReader
+from agent_comms.storage.locked_store import (
+    ClosableResource,
+    FileStore,
+    InputCaptureFile,
+    SQLiteReader,
+)
 from agent_comms.storage.store_files import DEFAULT_STORE_CONTENTION, StoreContention
 from agent_comms.storage.typed_table import (
     CarriedWriter,
@@ -26,7 +31,6 @@ from agent_comms.storage.typed_table import (
     StoreWriter,
     TableSchema,
 )
-from agent_comms.closable import ClosableResource
 
 
 class StoreFile(DeclaredFamily):

@@ -8,7 +8,7 @@ import asyncio
 from contextlib import AsyncExitStack
 
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from delivery_owner_fixture import canonical_agent, reply_turn_finished
 from native_backend_fixture import native_backend_fixture
 

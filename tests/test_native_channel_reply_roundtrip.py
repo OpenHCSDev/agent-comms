@@ -31,7 +31,7 @@ from agent_comms.nominal.lifecycle_capability import Executing
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.threads import NativeThread
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from bus_history import read_history
 from bus_record_fixture import configure_local_native, prepare_native_comms, start_source_owner
 

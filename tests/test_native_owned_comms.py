@@ -20,7 +20,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.storage_room import NoRoomNeeded
 from agent_comms.transport.native_tools import NativeToolDeclaration
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 from test_pi_adapter_reply_bound import HOOKS
 
 

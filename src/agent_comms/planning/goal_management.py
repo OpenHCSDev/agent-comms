@@ -42,6 +42,7 @@ from agent_comms.planning.goal_actions import (
     RuntimeInvocable,
     SetGoalAction,
 )
+from agent_comms.planning.goal_control import GoalStoreSource
 from agent_comms.planning.order_goal_actions import (
     SentBackOrderGoalAction,
 )
@@ -53,7 +54,6 @@ from agent_comms.planning.goal_mutation import (
     GoalFork,
     GoalReadyGrantSource,
 )
-from agent_comms.planning.goal_permit_source import GoalStoreSource
 from agent_comms.planning.goal_presentation import (
     GoalExecutionControls,
     GoalPublicationSnapshot,

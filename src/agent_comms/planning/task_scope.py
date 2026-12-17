@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -11,7 +11,15 @@ from metaclass_registry.declared_family import DeclaredFamily
 from agent_comms.errors import RelationViolationError
 from agent_comms.planning.goals import GoalDeclaration, GoalRevision
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.task_scope_owner import TaskScopeOwner
+
+
+class TaskScopeOwner[Scope](ABC):
+    worktree: Checkout
+    goal: GoalDeclaration
+
+    @property
+    @abstractmethod
+    def task_scope(self) -> Scope: ...
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -66,7 +66,7 @@ from agent_comms.team.rule_deal import (
 )
 from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.team.rule_deal_audit import AuditDue
-from agent_comms_hooks.shell_commands import EmergencyHookStop
+from agent_comms_hooks.shell_commands import is_whole_of, way_out
 from agent_comms_hooks.skill import DeckReader, RulesOnly
 from agent_comms_hooks.watch import SessionCommandError
 
@@ -309,7 +309,7 @@ class AntigravityRunCommandTool(AntigravityToolMeaning, declared_name="run_comma
 
     def judge(self, gate: AntigravityRuleGate, tool: str, args: Mapping[str, object]) -> None:
         command = _str_value(args, "CommandLine")
-        if EmergencyHookStop.is_whole_of(command) or _command_watches_bus(command):
+        if is_whole_of(command) or _command_watches_bus(command):
             return
         gate.judge_tool(tool)
 
@@ -390,11 +390,10 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate, Redeals):
         return candidate.resolve()
 
     def refuse(self, reason: str) -> None:
-        self.denied_reason = f"{reason}\n\n{EmergencyHookStop.way_out}"
+        self.denied_reason = f"{reason}\n\n{way_out}"
 
     def blocked(self, cause: Owed, tool: str) -> None:
-        template = self.template_once(cause.record.due)
-        self.refuse(cause.explain_refusal(tool, self.count_refusal(), template))
+        self._refuse_owed(cause, tool)
 
     def owner_words(self) -> tuple[str, ...]:
         if self.transcript_path == Path() or not self.transcript_path.is_file():

@@ -5,12 +5,14 @@ from __future__ import annotations
 from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar, cast
 
 from pydantic import JsonValue
 
 from agent_comms.cli_bridges.history import OfflineHistory
 from agent_comms.cli_verbs.archive import ArchiveCliCommand
 from agent_comms.cli_verbs.cli_command import PreparedTargetAction, TargetActionCommand
+from agent_comms.cli_verbs.cli_verb import NamedCliCommand
 from agent_comms.cli_verbs.cli_commands import (
     ThreadArchivedResult,
     ThreadCreatedResult,
@@ -20,7 +22,7 @@ from agent_comms.cli_verbs.cli_inbox import (
     CliInboxCliCommand,
     ThreadExecutionResult,
 )
-from agent_comms.cli_verbs.cli_result import TargetEditResult
+from agent_comms.cli_verbs.cli_result import CliResult, TargetEditResult
 from agent_comms.cli_verbs.delete_view import DeleteViewCliCommand
 from agent_comms.cli_verbs.fork import ForkCliCommand
 from agent_comms.cli_verbs.history import HistoryCliCommand
@@ -75,13 +77,14 @@ from agent_comms.registry.threads import (
 )
 from agent_comms.task_attachments.task_sources import Constraint, Decision, Subtask
 from agent_comms.team.standing import InstallDue
+from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.host_logs import HostLogRead
 from agent_comms.transport.native_tools import CommunicationCall
 from agent_comms.transport.owner_connection import OwnerConnection
 from agent_comms.transport.runtime_requests import QueueActionRuntimeRequest
 from agent_comms.transport.runtime_server import ServedRuntimeRequest
 from agent_comms.transport.serving.owner_launch import HostResources
-from agent_comms.transport.sync_answer import AwaitsWork
+from agent_comms.transport.remote_core import AwaitsWork
 from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller, ToolCaller
 from agent_comms.transport.tool_declaration import NativeRequestTools
 from agent_comms.transport.tool_request import (
@@ -964,72 +967,51 @@ class ServedCommsInstallTool(HostNativeTool, CommsInstallTool):
         return InstallLaunches(InstallDue.launch_due(comms))
 
 
+class NamedCliCommandTool[Answer: CliResult]:
+    """Served tool delegating directly to a single named CLI command."""
+
+    name: str
+    cli_command: ClassVar[type[NamedCliCommand[CliResult]]]
+
+    def apply(self, comms: BusContext, caller: ToolCaller) -> Answer:
+        return cast(Answer, self.cli_command(name=self.name).apply(cast(Comms, comms)))
+
+
 class NativeOwnerLifecycleControl(NativeOwnerCommand, OwnerLifecycleControl):
     """Owner lifecycle control routed through a native owner command."""
 
     __slots__ = ()
 
 
-class ServedCommsStopTool(
-    ThreadsArea, NativeOwnerLifecycleControl, ThreadContextAction, CommsStopTool
-):
+class ServedCommsStopTool(NamedCliCommandTool[ThreadStoppedResult], ThreadsArea, NativeOwnerLifecycleControl, ThreadContextAction, CommsStopTool):
     """Serving CommsStopTool."""
-
     action_label = "Stop process"
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> ThreadStoppedResult:
-        return StopCliCommand(name=self.name).apply(comms)
+    cli_command = StopCliCommand
 
 
-class ServedCommsCliInboxTool(
-    ThreadsArea, NativeOwnerLifecycleControl, NativeToolRequest, CommsCliInboxTool
-):
+class ServedCommsCliInboxTool(NamedCliCommandTool[ThreadExecutionResult], ThreadsArea, NativeOwnerLifecycleControl, NativeToolRequest, CommsCliInboxTool):
     """Serving CommsCliInboxTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> ThreadExecutionResult:
-        return CliInboxCliCommand(name=self.name).apply(comms)
+    cli_command = CliInboxCliCommand
 
 
-class ServedCommsNativeThreadTool(
-    ThreadsArea, ExternalOwnerCommand, OwnerLifecycleControl, NativeToolRequest, CommsNativeThreadTool
-):
+class ServedCommsNativeThreadTool(NamedCliCommandTool[ThreadExecutionResult], ThreadsArea, ExternalOwnerCommand, OwnerLifecycleControl, NativeToolRequest, CommsNativeThreadTool):
     """Serving CommsNativeThreadTool."""
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> ThreadExecutionResult:
-        return NativeThreadCliCommand(name=self.name).apply(comms)
+    cli_command = NativeThreadCliCommand
 
 
-class ServedCommsStartTool(
-    ThreadsArea, LiveOwnerTool, NativeOwnerCommand, StartOwnerControl, CommsStartTool
-):
+class ServedCommsStartTool(NamedCliCommandTool[OwnerStartResult], ThreadsArea, LiveOwnerTool, NativeOwnerCommand, StartOwnerControl, CommsStartTool):
     """Serving CommsStartTool."""
-
     action_label = "Start thread"
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> OwnerStartResult:
-        return StartCliCommand(name=self.name).apply(comms)
+    cli_command = StartCliCommand
 
 
-class ServedCommsQueueRestartTool(
-    HostArea,
-    LiveOwnerTool,
-    NativeOwnerLifecycleControl,
-    CommsQueueRestartTool,
-):
+class ServedCommsQueueRestartTool(NamedCliCommandTool[RestartQueued], HostArea, LiveOwnerTool, NativeOwnerLifecycleControl, CommsQueueRestartTool):
     """Serving CommsQueueRestartTool."""
-
     action_label = "Queue idle restart"
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> RestartQueued:
-        return QueueRestartCliCommand(name=self.name).apply(comms)
+    cli_command = QueueRestartCliCommand
 
 
-class ServedCommsArchiveTool(
-    ThreadsArea, ArchiveOwnerControl, ThreadContextAction, CommsArchiveTool
-):
+class ServedCommsArchiveTool(NamedCliCommandTool[ThreadArchivedResult], ThreadsArea, ArchiveOwnerControl, ThreadContextAction, CommsArchiveTool):
     """Serving CommsArchiveTool."""
-
     action_label = "Archive stopped thread"
-
-    def apply(self, comms: Comms, caller: ToolCaller) -> ThreadArchivedResult:
-        return ArchiveCliCommand(name=self.name).apply(comms)
+    cli_command = ArchiveCliCommand

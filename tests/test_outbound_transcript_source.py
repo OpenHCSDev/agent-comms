@@ -37,7 +37,6 @@ from agent_comms.messaging.notification_progress import (
 )
 from agent_comms.messaging.routing import MessageRoute, TurnRouting
 from agent_comms.messaging.sent_message import PublishedSentMessage
-from agent_comms.messaging.sent_reports import CapturedSentReports
 from agent_comms.nominal.field_codec import FieldCodec, ToolCallId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import StoppedDrainDiagnostic
@@ -457,8 +456,9 @@ def test_captured_report_evidence_keeps_unproved_reports_unproved(tmp_path):
     tool = ToolEndTranscript(tool_call_id=ToolCallId("send"), tool_name="comms_send", timestamp=message.timestamp,
                              position=0, sent_message=report)
     assert tool.sent_reports() == (report,)
-    captured = CapturedSentReports(sent_resolutions=source.capture_sent_reports((report, forged)))
-    remote = FieldCodec.decode(CapturedSentReports, FieldCodec.encode(captured))
+    page = comms.transcripts.capture_page_read("beta").read()
+    captured = replace(page, sent_resolutions=source.capture_sent_reports((report, forged)))
+    remote = FieldCodec.decode(TranscriptPage, FieldCodec.encode(captured))
     resolved, unproved = remote.resolve_sent((report, forged))
     assert isinstance(resolved, PublishedSentMessage)
     assert resolved.original == Message.from_message(message)

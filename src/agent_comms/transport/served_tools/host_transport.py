@@ -8,7 +8,7 @@ from agent_comms.nominal.served_declaration import ServesDeclaration
 from agent_comms.projects import remote_transport
 from agent_comms.projects.remote_transport import TransportFile, TransportInput
 from agent_comms.transport.served_tools.ssh_configuration import SshConfiguration
-from agent_comms.transport.tool_denial import StorageDenied
+from agent_comms.transport.tool_declaration import StorageDenied
 
 
 class HostTransport(remote_transport.HostTransport, metaclass=ServesDeclaration):

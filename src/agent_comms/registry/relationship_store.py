@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from typing import Annotated, ClassVar, Literal
 
 from metaclass_registry.declared_family import DeclaredFamily
 
+from agent_comms.errors import UnregisteredThreadError
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.messaging.messages import Message
@@ -19,9 +20,11 @@ from agent_comms.registry.peer_relevance import (
     GoalContactRelevance,
     PeerRelevance,
 )
+from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.shadow_case import ShadowCase, UnselectedShadowCase
 from agent_comms.registry.relationship_file import RelationshipFile
+from agent_comms.registry.shared_ledger import SharedLedger
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.registry.thread_owned_state import ThreadOwnedState
 from agent_comms.registry.thread_views import ThreadView
@@ -30,6 +33,18 @@ from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import (
     DependentCarriedSingleFileStore,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class CollaborationLedger(SharedLedger):
+    registry: Registration
+
+    def merge(self, updates: Mapping[str, object], author: str) -> None:
+        with self.registry.store.current_snapshot() as cut:
+            registry = cut.snapshot
+            if registry.canonical_name(author) not in registry.threads:
+                raise UnregisteredThreadError(f"Author {author!r} is not registered.")
+            super().merge(updates, author)
 
 
 class MutualThreadRelation(ABC):

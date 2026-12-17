@@ -25,7 +25,7 @@ from agent_comms.storage.storage_room import (
     WaitingRoomPhase,
     WorkPeak,
 )
-from agent_comms.transport.tool_denial import StorageDenied
+from agent_comms.transport.tool_declaration import StorageDenied
 
 
 def test_host_ledger_writer_carries_old_schema_and_preserves_peaks_and_claims(tmp_path):

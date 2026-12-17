@@ -411,7 +411,7 @@ def test_a_context_language_model_runs_with_owner_authorized_bash_alone(tmp_path
     on the coding transport its owner authorizes, whatever the input would grant; any other
     model keeps the input's mode."""
     from agent_comms.execution.channel_coding_tools import CodingToolMode
-    from agent_comms.execution.context_language_model import ContextLanguageModelMode
+    from agent_comms.execution.channel_coding_tools import ContextLanguageModelMode
 
     comms = wire(tmp_path)
     thread = NativeThread("clm", frozenset(), Checkout(tmp_path))

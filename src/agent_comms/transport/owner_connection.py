@@ -19,17 +19,50 @@ from agent_comms.errors import RelationViolationError, UnregisteredThreadError
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
 from agent_comms.execution.owner_protocol import OwnerLine
-from agent_comms.nominal.field_codec import FieldCodec, NullMember, SingleFieldValue, SubclassUnion
+from agent_comms.nominal.field_codec import (
+    FieldCodec,
+    MalformedRecord,
+    NullMember,
+    SingleFieldValue,
+    SubclassUnion,
+)
 from agent_comms.registry.registry_document import RegistryEntry
 from agent_comms.registry.thread_identity import OwnerIdentity, ThreadIncarnation
 from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.storage.maintenance_barrier import MaintenanceHolder
 from agent_comms.storage.private_path import PrivateSocketRole
 from agent_comms.transport.bus_contracts import RegistryBus
-from agent_comms.transport.jsonl_stream import JsonlStreamReader
 
 if TYPE_CHECKING:
     from agent_comms.transport.runtime_request import RuntimeRequest
+
+
+class JsonlStreamReader:
+    def __init__(self, reader: asyncio.StreamReader):
+        self.reader = reader
+        self.chunks: list[bytes] = []
+
+    async def readline(self, *, max_bytes: int | None = None) -> bytes:
+        size = sum(map(len, self.chunks))
+        while True:
+            try:
+                line = await self.reader.readuntil(b"\n")
+            except asyncio.LimitOverrunError as error:
+                if max_bytes is not None and size + error.consumed > max_bytes:
+                    self.chunks.clear()
+                    raise MalformedRecord("Native RPC record exceeds transport limit") from error
+                self.chunks.append(await self.reader.readexactly(error.consumed))
+                size += error.consumed
+                continue
+            except asyncio.IncompleteReadError as error:
+                line = error.partial
+            if max_bytes is not None and size + len(line) > max_bytes:
+                self.chunks.clear()
+                raise MalformedRecord("Native RPC record exceeds transport limit")
+            self.chunks.append(line)
+            record = b"".join(self.chunks)
+            self.chunks.clear()
+            return record
 
 
 def socket_path(root: Path, pid: int) -> Path:

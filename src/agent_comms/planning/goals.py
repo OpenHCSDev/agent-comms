@@ -38,11 +38,10 @@ from agent_comms.nominal.lifecycle_capability import Active
 from agent_comms.nominal.registration_inheritance import RegistrationInheritance
 from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.planning.goal_authority import GoalAuthority, GoalTurnAuthority, NoGoalAuthority
+from agent_comms.planning.goal_control import GoalFailureOwner, GoalPermitSource
 from agent_comms.planning.goal_mutation import GoalMutation
-from agent_comms.planning.goal_permit_source import GoalPermitSource
 from agent_comms.planning.goal_states import ActiveGoal, GoalState
 from agent_comms.planning.goal_work import GoalAssignment, GoalObservation, GoalWorkSource
-from agent_comms.planning.goal_failure_owner import GoalFailureOwner
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.transport.tool_result import DeclaredReply
 from agent_comms.ui_model.goal import GoalDisplay, GoalExecutionDisplay

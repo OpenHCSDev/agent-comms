@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_support.constraint_pin import ConstraintPinnedResult, OriginalConstraintPin
+from agent_comms.cli_support.command_mixins import ConstraintPinnedResult, OriginalConstraintPin
 from agent_comms.cli_verbs.cli_commands import _message_reference
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.messaging.message_reference import MessageReference

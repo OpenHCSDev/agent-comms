@@ -27,7 +27,7 @@ from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
 from agent_comms.execution.pi_vocabulary import ManualCompactionReason
 from agent_comms.execution.queued_input import InitialInput
 from agent_comms.nominal.field_codec import AcpSessionId, InputId
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.transport.owner_connection import socket_path
 from delivery_owner_fixture import canonical_agent
 

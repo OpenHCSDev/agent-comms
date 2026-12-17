@@ -21,7 +21,7 @@ from agent_comms.planning.goals import (
     ProblemGoalOrder,
 )
 from agent_comms.transport.native_tools import CoordinationCall, ReadTool
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 from agent_comms.transport.tools.goals import GoalSet
 
 

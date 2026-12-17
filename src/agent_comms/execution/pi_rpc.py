@@ -12,7 +12,8 @@ from agent_comms.execution.pi_events import PiEvent, Response
 from agent_comms.execution.publication_measurements import WorkCpu
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.nominal.sealed import Sealed
-from agent_comms.transport.jsonl_stream import JsonlStreamReader
+from agent_comms.transport.owner_connection import JsonlStreamReader
+
 
 class PiRpcChannel(JsonlStreamReader, Sealed):
     """Read whole JSONL records regardless of asyncio's transport buffer limit.
