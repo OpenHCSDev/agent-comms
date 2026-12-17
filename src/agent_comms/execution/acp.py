@@ -882,9 +882,6 @@ def main() -> int:
     return 0
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
-
 class AnnotationWorker:
     def __init__(self, comms: Comms, runtime: RuntimeServer, policy: AnnotationPolicy):
         self.comms, self.runtime, self.policy = comms, runtime, policy
@@ -959,3 +956,7 @@ class AnnotationWorker:
         if labels:
             await publish(update=SessionInfoUpdate(session_update="session_info_update",
                 field_meta=encode_updates(ContextAnnotatedUpdate(manifest, tuple(labels)))))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
