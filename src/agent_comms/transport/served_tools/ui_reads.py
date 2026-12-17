@@ -1,10 +1,8 @@
-from agent_comms.transport.tool_request import BusContext
 """Fast-path server-side UI read tool implementations, loaded without CLI write verbs or order/runtime stacks."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from pathlib import Path
 from functools import partial
 from pathlib import Path
 
@@ -62,6 +60,7 @@ from agent_comms.transport.runtime_server import AttachedRuntimeRequestContext
 from agent_comms.transport.serving.owned_read import OwnedRead, OwnerLiveRead
 from agent_comms.transport.tool_caller import ToolCaller
 from agent_comms.transport.tool_request import (
+    BusContext,
     ChannelsArea,
     CoreRead,
     GoalsArea,
