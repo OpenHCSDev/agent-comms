@@ -237,7 +237,7 @@ class SessionConfigOptions(
             choice.apply_for, HumanCaller(), self.comms.threads.for_running_owner(), thread,
             NextTurnConfiguration(model=choice),
         ))
-        picked.left_native_runtime(self)
+        picked.left_native_runtime(self, previous_backend=thread.backend)
 
     def schedule_retire_after_switch(self) -> None:
         self.runtime.background(self._retire_after_switch())

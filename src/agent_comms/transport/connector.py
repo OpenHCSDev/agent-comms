@@ -60,7 +60,7 @@ from agent_comms.transport.connector_oauth import (
 from agent_comms.transport.connector_server import Connector
 from agent_comms_hooks import ToolRefusedError
 from pydantic import JsonValue
-from agent_comms.execution.launch_root import started
+from agent_comms.execution.launch_root import LaunchRoot, started
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.messaging.bus_identity import BusIdentityStore
 from agent_comms.messaging.channel_targets import NamedTarget
@@ -447,12 +447,13 @@ class ServeVerb(ConnectorOptions):
     def apply(self, ctx: ConnectorStore) -> int | str:
         # Serving is where a bus's identity is minted: the read that answers it is a read,
         # and this runs once per Core rather than once per client that asks.
-        BusIdentityStore.minted_for(self.root)
-        connector = Connector(ctx, self.issuer.rstrip("/"), self.root)
-        app = connector.application()
-        logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
-        asyncio.run(self.serve(app, connector))
-        return 0
+        with LaunchRoot.from_path(self.root).selected():
+            BusIdentityStore.minted_for(self.root)
+            connector = Connector(ctx, self.issuer.rstrip("/"), self.root)
+            app = connector.application()
+            logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+            asyncio.run(self.serve(app, connector))
+            return 0
 
     async def serve(self, app: web.Application, connector: Connector) -> None:
         """Bind, then report ready, so a restart returns only once the port answers."""

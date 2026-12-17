@@ -192,8 +192,10 @@ class RuntimeLocation(DeclaredFamily, affix='Runtime'):
 
     path: str
     _backend: ClassVar[type[AgentBackend]]
+    session_suffix: ClassVar[str] = ""
+
     def is_resumable(self) -> bool:
-        return True
+        return not self.session_suffix or Path(self.path).suffix == self.session_suffix
 
     @property
     def backend(self):

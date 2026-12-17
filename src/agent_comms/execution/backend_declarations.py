@@ -47,6 +47,7 @@ class PiSessionFileDeclaration(
 ):
     """Wire declaration for Pi's stored JSONL session file."""
 
+    session_suffix: ClassVar[str] = ".jsonl"
     path: str
 
     def select_session(self, directory, execution, source_reads, *, participant):
@@ -87,6 +88,7 @@ class AntigravitySessionDeclaration(
 ):
     """Wire declaration for an Antigravity ACP conversation database."""
 
+    session_suffix: ClassVar[str] = ".db"
     path: str
 
     def last_written(self) -> float:
@@ -163,6 +165,7 @@ class AntigravityAcpBackendDeclaration(
 class DurableDatabaseDeclaration(DeclaredNativeCutLocation, declared_name="durable_database"):
     """Wire declaration for Pi Durable's SQLite session database."""
 
+    session_suffix: ClassVar[str] = ".sqlite3"
     path: str
 
     def __post_init__(self) -> None:
