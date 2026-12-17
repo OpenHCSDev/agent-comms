@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, fields
 from pathlib import Path
+from collections.abc import Iterable
 from typing import Annotated, ClassVar, Self
 
 from agent_comms.cli_verbs.cli_verb import CliBus
@@ -58,6 +59,9 @@ class CreateThreadCliCommand(
     @property
     def project_path(self) -> Path:
         return self.project.path
+
+    def cli_inbox_picks[Pick](self, picks: Iterable[Pick]) -> tuple[Pick, ...]:
+        return self.available_model_picks(picks)
 
     def apply(self, ctx: CliBus) -> ThreadCreatedResult:
         options = ConfigOptions.for_route(ctx.route)

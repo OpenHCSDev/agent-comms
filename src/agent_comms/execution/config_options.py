@@ -36,6 +36,7 @@ from agent_comms.execution.private_nk_entrypoint import RootLaunch
 from agent_comms.installer.active_route import CommsRoute, resolve_comms_route
 from agent_comms.installer.harness_install import Harness
 from agent_comms.installer.model_listing import (
+    ListedModels,
     CatalogChoice,
     CatalogModel,
     CliModels,
@@ -59,6 +60,7 @@ from agent_comms.registry.agent_settings_wire import (
 )
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_model import CatalogSelection, CliInboxSelection
+from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.thread_settings import ContextEditPolicy
 from agent_comms.registry.threads import (
     ChosenContextEdit,
@@ -245,20 +247,32 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
         """The connection's admitted lists, configured by settings at the picker's scope,
         ordered with the selection's active backend first."""
         default_backend = NewThreadBackend.selected().declared_name
+        backend_for = lambda provider: AgentBackend.for_provider(provider).declared_name
         instances = tuple(
             replace(
                 harness.catalogued(self.answered(listing), settings),
-                backend=harness.catalog_backend(
-                    default_backend,
-                    lambda provider: AgentBackend.for_provider(provider).declared_name,
-                ),
+                backend=harness.catalog_backend(default_backend, backend_for),
             )
             for harness, listing in self.listings_for(thread, refresh=refresh)
         )
-        preferred = thread.preferred_backend_name()
+        extra: tuple[CatalogModel, ...] = thread.cli_inbox_picks((self.cli_inbox,))
+        if extra:
+            instances = (
+                *instances,
+                CliModels(name=CliInboxSelection.choice_label, listing=ListedModels(extra), login=()),
+            )
+        preferred = thread.preferred_backend_name(backend_for)
         if not preferred:
             return instances
         return tuple(sorted(instances, key=lambda item: 0 if item.backend == preferred else 1))
+
+    async def catalog_instances(self, thread: CatalogSelection) -> tuple[CliModels, ...]:
+        for _harness, listing in self.listings_for(thread):
+            await asyncio.wrap_future(listing)
+        settings = AgentSettings.at(self.owner.route.root).model_settings_for_project(
+            thread.project_path
+        )
+        return self.catalogue(thread, settings)
 
     async def choices(self, thread: CatalogSelection) -> list[CatalogChoice]:
         """Read on every ask: the listings it is made from are the only cache."""

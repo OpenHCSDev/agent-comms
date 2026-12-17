@@ -7,6 +7,7 @@ from typing import cast
 from pydantic import JsonValue
 
 from agent_comms.execution.config_option import CatalogConfigOption, ConfigCatalogSource
+from agent_comms.installer.model_listing import CliModels
 from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.nominal import field_codec
 from agent_comms.nominal.field_codec import FieldCodec
@@ -60,7 +61,13 @@ class TargetField:
         """The choices preparation found; an unrestricted field offers none."""
         return ()
 
-    def with_offered(self, options: tuple[CatalogChoice, ...]) -> TargetField:
+    def catalog_instances(self) -> tuple[CliModels, ...]:
+        """Structured model groups preparation found; empty for non-model fields."""
+        return ()
+
+    def with_offered(
+        self, options: tuple[CatalogChoice, ...], instances: tuple[CliModels, ...] = ()
+    ) -> TargetField:
         """A field prepared elsewhere keeps the choices it was offered there."""
         return self
 
@@ -96,7 +103,9 @@ class ChoiceTargetField(TargetField):
     def offered(self) -> tuple[CatalogChoice, ...]:
         return self.options
 
-    def with_offered(self, options: tuple[CatalogChoice, ...]) -> ChoiceTargetField:
+    def with_offered(
+        self, options: tuple[CatalogChoice, ...], instances: tuple[CliModels, ...] = ()
+    ) -> ChoiceTargetField:
         return replace(self, options=options)
 
     async def prepare(self, catalogs: ConfigCatalogSource,
@@ -111,7 +120,17 @@ class ChoiceTargetField(TargetField):
         return (choices(self),)
 
 
+@dataclass(frozen=True)
 class CatalogTargetField(ChoiceTargetField):
+    instances: tuple[CliModels, ...] = ()
+
+    def catalog_instances(self) -> tuple[CliModels, ...]:
+        return self.instances
+
+    def with_offered(
+        self, options: tuple[CatalogChoice, ...], instances: tuple[CliModels, ...] = ()
+    ) -> CatalogTargetField:
+        return replace(self, options=options, instances=instances)
     @property
     def catalog(self) -> type[CatalogConfigOption]:
         return CatalogConfigOption.implementing(self.plan.setting(field_codec.Catalog, CatalogConfigOption))
@@ -137,9 +156,11 @@ class CatalogTargetField(ChoiceTargetField):
     async def prepare(self, catalogs: ConfigCatalogSource,
                       selection: object) -> CatalogTargetField:
         catalog = catalogs.catalog_for(self.catalog)
+        selected = cast(CatalogSelection, selection)
         options = await catalog.display_choices(
-            cast(CatalogSelection, selection), current=self.choice_value(self.editor_default))
-        return replace(self, options=tuple(options))
+            selected, current=self.choice_value(self.editor_default))
+        instances = await catalog.catalog_instances(selected)
+        return replace(self, options=tuple(options), instances=instances)
 
     def value_schema(self) -> dict[str, JsonValue]:
         return {**FieldCodec.value_schema(self.plan.annotation),

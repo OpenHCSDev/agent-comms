@@ -20,6 +20,7 @@ from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.target_command_bindings import TargetCommandBindings
 from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.execution.config_option import ConfigCatalogSource
+from agent_comms.installer.model_listing import CliModels
 from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.installer.owner_starts import OwnerStart, RefusedOwner, StartedOwner
 from agent_comms.messaging.channel_targets import (
@@ -279,8 +280,11 @@ class TargetAction:
     async def prepared(self, catalogs: ConfigCatalogSource) -> PreparedTargetAction:
         """Core's host prepares the fields; a remote editor receives what it offered."""
         fields = await self.bound[0].prepare_fields(catalogs)
-        return PreparedTargetAction(self.bound, self.targets, self.declaration, self.channels,
-                                    offered=tuple(item.offered() for item in fields))
+        return PreparedTargetAction(
+            self.bound, self.targets, self.declaration, self.channels,
+            offered=tuple(item.offered() for item in fields),
+            catalogs=tuple(item.catalog_instances() for item in fields),
+        )
 
     @property
     def label(self) -> str:
@@ -317,11 +321,15 @@ class PreparedTargetAction(TargetAction, ToolResult):
     """An action whose fields were prepared where its configuration lives: one tuple of
     offered choices per editable field, in their declared order."""
     offered: tuple[tuple[CatalogChoice, ...], ...] = field(default=(), kw_only=True)
+    catalogs: tuple[tuple[CliModels, ...], ...] = field(default=(), kw_only=True)
 
     @property
     def fields(self) -> tuple[TargetField, ...]:
-        return tuple(item.with_offered(options)
-                     for item, options in zip(self.editable_fields, self.offered, strict=True))
+        groups = self.catalogs or ((),) * len(self.editable_fields)
+        return tuple(
+            item.with_offered(options, instances)
+            for item, options, instances in zip(self.editable_fields, self.offered, groups, strict=True)
+        )
 
 
 class TargetOutcome(TargetReport, LifecycleCapability, ABC):

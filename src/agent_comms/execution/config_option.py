@@ -13,6 +13,7 @@ from agent_comms.installer.active_route import CommsRoute
 from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.nominal.field_codec import Description, FieldCodec, FieldPlan
 from agent_comms.registry.thread_model import CatalogSelection
+from agent_comms.installer.model_listing import CliModels
 from agent_comms.registry.thread_settings import (
     ConfigurationSlot,
     ThreadSettings,
@@ -134,6 +135,10 @@ class CatalogConfigOption(ConfigOption):
             self.waiters.subtract((catalog,))
             if not self.waiters[catalog]:
                 del self.waiters[catalog]
+
+    async def catalog_instances(self, thread: CatalogSelection) -> tuple[CliModels, ...]:
+        """Structured model groups for picker-backed fields; empty for flat choice fields."""
+        return ()
 
     async def display_choices(self, thread: CatalogSelection, *, current: str | None) -> list[CatalogChoice]:
         """Keep the editor's current value, distinct from its discovery context, reachable."""

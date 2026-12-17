@@ -23,7 +23,7 @@ from agent_comms.execution.process_identity import NO_PROCESS
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend
 from agent_comms.execution.imported_messages import ImportLimits
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.native_arguments import ConfiguredBinary, NativeArguments
+from agent_comms.execution.native_arguments import ConfiguredBinary, ModelProvider, NativeArguments
 from agent_comms.execution.native_entries import ImportedSessionWriter
 from agent_comms.execution.native_session_reopen import PiSessionId
 from agent_comms.execution.owner_lifecycle import (
@@ -105,7 +105,7 @@ class RunningSelection(CatalogSelection):
     def admits_live_cli(self, harness: object) -> bool:
         return self.connection.admits_live_cli(harness)
 
-    def preferred_backend_name(self) -> str:
+    def preferred_backend_name(self, backend_for_provider: Callable[[type[ModelProvider]], str]) -> str:
         return self.thread.backend.declared_name
 
     def available_model_picks[Pick](self, picks: Iterable[Pick]) -> tuple[Pick, ...]:

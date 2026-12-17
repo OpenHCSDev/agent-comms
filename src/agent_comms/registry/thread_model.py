@@ -4,7 +4,7 @@ from abc import (
     ABC,
     abstractmethod,
 )
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
@@ -499,5 +499,9 @@ class CatalogSelection(ModelPickAccess, ABC):
     thinking_level: type[ThinkingChoice]
     service_tier: ServiceTier
 
-    def preferred_backend_name(self) -> str:
-        return ""
+    def preferred_backend_name(self, backend_for_provider: Callable[[type[ModelProvider]], str]) -> str:
+        return self.model.catalog_backend_name(backend_for_provider)
+
+    def cli_inbox_picks[Pick](self, picks: Iterable[Pick]) -> tuple[Pick, ...]:
+        """Extra non-native CLI inbox picks offered alongside native catalogs."""
+        return ()
