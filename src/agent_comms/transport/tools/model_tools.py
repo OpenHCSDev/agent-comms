@@ -7,7 +7,7 @@ model-selection UI loads only model tool declarations without pulling standalone
 from __future__ import annotations
 
 from abc import abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Annotated
 
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingLevelField
@@ -82,15 +82,29 @@ class CommsModelTool(NextTurnConfiguration, ToolRequest[ModelChanged]):
 
 
 @dataclass(frozen=True)
-class ModelCatalog(ToolResult):
+class ModelCatalogBase(ToolResult):
+    """Structured backend-aware model catalog shared across thread and pre-creation pickers."""
+
+    instances: tuple[CliModels, ...]
+    current_backend: str = field(default="", kw_only=True)
+
+
+@dataclass(frozen=True)
+class ModelCatalog(ModelCatalogBase):
     """The picks Core can apply, with the captured connection that supplies their authority.
 
     Native threads list installed harnesses. A CLI without a proven connected control has
     no picks, even when an installed copy of that CLI can list models.
     """
 
-    instances: tuple[CliModels, ...]
     connection: ThreadConnection
+
+
+@dataclass(frozen=True)
+class ProjectModelCatalog(ModelCatalogBase):
+    """Backend-aware model catalog for creating a new thread in a project checkout."""
+
+    default_model: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -104,4 +118,18 @@ class CommsModelCatalogTool(ReadRequest[ModelCatalog]):
         "each model's options. CLI inboxes without live model-switch control offer no picks."
     )
     thread: Annotated[str, *tool_field("Thread name")]
+    refresh: Annotated[bool, *tool_field("Ask every CLI for its models again")] = False
+
+
+@dataclass(frozen=True, kw_only=True)
+class CommsProjectModelCatalogTool(ReadRequest[ProjectModelCatalog]):
+    """A UI's model picker lists Core's structured model catalog when creating a new thread."""
+
+    label = "Project model catalog"
+    description = (
+        "The models available when creating a new thread for a project, ordered with the "
+        "active or default backend first."
+    )
+    project: Annotated[str, *tool_field("Project checkout path")] = ""
+    backend: Annotated[str, *tool_field("Preferred backend name, if already selected")] = ""
     refresh: Annotated[bool, *tool_field("Ask every CLI for its models again")] = False

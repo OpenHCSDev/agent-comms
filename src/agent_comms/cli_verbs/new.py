@@ -76,7 +76,7 @@ class CreateThreadCliCommand(
 
 @dataclass(frozen=True, kw_only=True)
 class NewThreadCliCommand(CreateThreadCliCommand, declared_name="new"):
-    help = "Create a new pi thread"
+    help = "Create a new thread"
     menu_label = "New thread"
 
     @classmethod
