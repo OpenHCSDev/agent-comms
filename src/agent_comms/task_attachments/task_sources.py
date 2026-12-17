@@ -11,8 +11,8 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution import input_attempt
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.input_lookup import InputLookup
 from agent_comms.execution.context_provenance import Provenance
+from agent_comms.execution.input_root_authority import InputLookup
 from agent_comms.execution.turn_context import ContextSegment
 from agent_comms.messaging.message_directions import MessageDirections
 from agent_comms.messaging.message_reads import MessageReferencesRead

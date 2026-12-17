@@ -51,7 +51,7 @@ from agent_comms.transport.native_tool_transport import (
 )
 from agent_comms.transport.native_tools import NativeToolDeclaration
 from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.tool_denial import SelectedToolDenied, StorageDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied, StorageDenied
 from agent_comms.transport.tool_invocation import invoke_tool
 
 
@@ -342,3 +342,10 @@ class CodingToolSocket(GatedToolTransport[CodingCall]):
         except StorageDenied as denial:
             return {"ok": False, "error": str(denial),
                     "details": StorageDenialToolDetails(str(denial)).to_wire()}
+
+
+class ContextLanguageModelMode(CodingToolMode):
+    """A context language model acts through one bash tool, as it was trained to."""
+
+    def allowed_tools(self) -> tuple[str, ...]:
+        return ("bash",)

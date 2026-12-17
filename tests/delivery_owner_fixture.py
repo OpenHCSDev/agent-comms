@@ -11,7 +11,7 @@ from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_arguments import GivenBinary
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.nominal.field_codec import AcpSessionId
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.transport.owner_requests import RetainedOwnerLaunch
 from bus_record_fixture import prepare_native_comms
 from test_coordinated_runtime import _root

@@ -22,11 +22,12 @@ from agent_comms.execution.native_entries import (
     NoEvidenceRead,
 )
 from agent_comms.execution.native_evidence_read import NativeInputUncommitted
-from agent_comms.execution.native_failure_reads import (
+from agent_comms.execution.native_failures import (
     NativeOperationFailureRead,
+    NativePiUnavailable,
+    NativeRequestFailure,
     NativeResponseFailureRead,
 )
-from agent_comms.execution.native_failures import NativePiUnavailable, NativeRequestFailure
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.native_session_files import NativeAgentSettings, NativeSessionFiles
 from agent_comms.execution.participant_identity import ParticipantIdentity

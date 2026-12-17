@@ -9,12 +9,12 @@ from typing import Annotated
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.agent_backend import HarnessSession
 from agent_comms.messaging import initial_origin
 from agent_comms.execution.controller import NO_CONTROLLER
 from agent_comms.execution.input_ingress import InputIngressContext, InputRegistry
 from agent_comms.execution.input_key import InputKey, InputKeyText
 from agent_comms.execution.context_provenance import Provenance
-from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.messaging.message_reference import (
     MessageReference,
     NoMessageReferences,

@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
+from agent_comms.registry.presence_reads import TaggedThreadSource, ThreadRoleSource
 from agent_comms.registry.registry_names import RegistryNames
-from agent_comms.registry.tagged_thread_source import TaggedThreadSource
-from agent_comms.registry.thread_role_source import ThreadRoleSource
 
 
 class ChannelMemberSource(TaggedThreadSource, ThreadRoleSource):

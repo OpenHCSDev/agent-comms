@@ -42,7 +42,7 @@ from agent_comms.team.rule_deal import (
 )
 from agent_comms.team.rule_deal_audit import AuditDue
 from agent_comms.transport.native_tool_call import NativeToolCall
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 from agent_comms_hooks.skill import DeckReader, RulesOnly
 
 class RulesUnread(SelectedToolDenied):

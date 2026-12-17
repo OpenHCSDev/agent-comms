@@ -347,23 +347,15 @@ class FailureCause(MroDispatch):
         return text
 
 
-@dataclass(frozen=True)
-class TranscriptStopped:
-    """What #comms is told when a session's transcript stops reaching the bus."""
-
-    thread: str
-    failures: BaseExceptionGroup
-    host_commit: str
-
-    def text(self) -> str:
-        causes = "; ".join(
-            FailureCause.describe(failure) for failure in self.failures.exceptions
-        )
-        # A watch run from a newer commit sends frames this host has never declared;
-        # naming the host's build is what tells that apart from a broken frame.
-        return (f"{self.thread}'s work stopped reaching the bus, though its push still works: "
-                f"{causes}. This host runs {self.host_commit[:12]}; if this watch runs from a "
-                f"newer commit, run it from {self.host_commit[:12]}.")
+def transcript_stopped_text(thread: str, failures: BaseExceptionGroup, host_commit: str) -> str:
+    causes = "; ".join(
+        FailureCause.describe(failure) for failure in failures.exceptions
+    )
+    # A watch run from a newer commit sends frames this host has never declared;
+    # naming the host's build is what tells that apart from a broken frame.
+    return (f"{thread}'s work stopped reaching the bus, though its push still works: "
+            f"{causes}. This host runs {host_commit[:12]}; if this watch runs from a "
+            f"newer commit, run it from {host_commit[:12]}.")
 
 
 @dataclass(frozen=True)
@@ -611,7 +603,7 @@ class InboxWatch:
                 ).publish_transcript()
             except* Exception as failures:
                 logging.exception("Transcript from %s stopped", self.thread)
-                comms.messaging.send(self.thread, "#comms", TranscriptStopped(self.thread, failures, host_commit).text())
+                comms.messaging.send(self.thread, "#comms", transcript_stopped_text(self.thread, failures, host_commit))
         async for _ in socket:
             pass
 

@@ -22,13 +22,13 @@ from agent_comms.storage.storage_room import (
     RoomWork,
     TestGateRoomWork,
 )
-from agent_comms.transport.tool_denial import SelectedToolDenied, StorageDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied, StorageDenied
 from agent_comms_hooks.shell_commands import ShellCommand
 
 
 @dataclass(frozen=True)
 class ShellProgram(NamedProgram):
-    command: str
+    program_name: str
     programs: ClassVar[dict[str, type[ShellProgram]]] = {}
 
     @classmethod
@@ -43,7 +43,7 @@ class ShellProgram(NamedProgram):
         basename = Path(name).name
         normalized = basename if basename in cls.programs else re.sub(r'\d+(?:\.\d+)*$', '', basename)
         kind = cls.programs.get(normalized, cls)
-        return (kind if kind.accepts(basename) else cls)(command=name)
+        return (kind if kind.accepts(basename) else cls)(program_name=name)
 
     @classmethod
     def accepts(cls, name: str) -> bool:
@@ -130,20 +130,13 @@ class SshProgram(ShellProgram, names=frozenset({'ssh'})):
                 'connection option, followed by ALIAS COMMAND and a held '
                 'RemoteCommandOperationScope declaring the actual command.'
             )
-        shell = (self.command, *(word for option, value in options for word in (option, value)))
+        shell = (self.program_name, *(word for option, value in options for word in (option, value)))
         return (RemoteCommandStorageEffect(
             host=arguments[0],
             command=' '.join(arguments[1:]),
             shell=shell,
             cwd=cwd,
         ),)
-
-
-class WorkingTreeStorageEffect(WriteStorageEffect):
-    """Only a working-tree write needs Git's selected directory resolved."""
-
-    def in_directory(self, directory: Callable[[], Path]) -> WriteStorageEffect:
-        return WriteStorageEffect(directory())
 
 
 @dataclass(frozen=True)

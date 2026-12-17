@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Iterable
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
@@ -15,6 +16,7 @@ from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.acp_extension import LiveQueueScope, TranscriptChangedUpdate
 from agent_comms.execution.acp_failure import NativeTurnOutcome
 from agent_comms.execution.agent_event_updates import RoutedTurnEventConsumer, TurnEventConsumer
+from agent_comms.execution.agent_events import ProviderUsage, ToolEnd
 from agent_comms.execution.diagnostics import record_terminal_failure
 from agent_comms.execution.native_turn_context import ContextObserved
 from agent_comms.execution.publication_measurements import PublicationMeasurements
@@ -23,17 +25,54 @@ from agent_comms.execution.runtime_observations import AgentEventConsumer
 from agent_comms.execution.runtime_observations import AgentInfo
 from agent_comms.execution.selected.triage import SelectedTriage
 from agent_comms.execution.reported_turn import ReportedTurn
+from agent_comms.execution.transcript_sources import TranscriptCursor
 from agent_comms.execution.turn_failure import ModelRequestFailed, NoTurnFailure, TurnFailure
-from agent_comms.execution.turn_lease import TurnState
+from agent_comms.execution.turn_input_source import OriginalTurnInput
+from agent_comms.execution.turn_lease import TurnLeaseFence, TurnState
 from agent_comms.execution.turn_phase import NativePhaseChanged, PublishingPhase
-from agent_comms.execution.turn_progress_reads import ProgressGoalAccount, ProgressTurn
+from agent_comms.execution.turn_terminal import TurnTerminal
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import AlertKind, ConversationRole, Message, NoticeRole
+from agent_comms.messaging.routing import Routing, TurnRouting
 from agent_comms.messaging.send_result import SendResult
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.registry.thread_identity import ClaimedIdentity
+from agent_comms.registry.threads import Thread
 from agent_comms.transcript.transcript_updates import TurnTranscriptUpdate
+
+
+class ProgressTurn(ABC):
+    terminal: TurnTerminal
+    routing: TurnRouting
+    resumed_routing: Routing
+    original: OriginalTurnInput
+    checkpoint: TranscriptCursor
+
+    @property
+    @abstractmethod
+    def thread(self) -> Thread: ...
+
+    @property
+    @abstractmethod
+    def turn_lease(self) -> TurnLeaseFence: ...
+
+    @property
+    @abstractmethod
+    def reply_targets(self) -> tuple[str, ...]: ...
+
+    @abstractmethod
+    async def attach_native_session(self, session_file: str) -> None: ...
+
+
+class ProgressGoalAccount(ABC):
+    __slots__ = ()
+
+    @abstractmethod
+    def provider_usage(self, event: ProviderUsage) -> None: ...
+
+    @abstractmethod
+    def tool_ended(self, event: ToolEnd) -> None: ...
 
 
 @dataclass(kw_only=True)

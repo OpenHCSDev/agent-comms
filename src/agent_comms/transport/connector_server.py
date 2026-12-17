@@ -99,7 +99,10 @@ import codecs
 import errno
 from contextlib import AsyncExitStack
 from aiohttp import WSMsgType
-from agent_comms.execution.antigravity_acp_process import AntigravityAcpPool
+from agent_comms.execution.antigravity_acp_process import (
+    external_antigravity_pids,
+    retire_account,
+)
 from agent_comms.execution.login import LoginInvocation
 from agent_comms.execution.native_arguments import ModelProvider
 from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, LoginAction, SignInAction
@@ -212,9 +215,9 @@ class ProviderLoginSession(LoginTerminal):
         opening = FieldCodec.decode(OpenProviderLogin, await viewer.receive_json())
         action_cls = LoginAction.member_named(opening.action) if opening.action else SignInAction
         if opening.provider == "antigravity":
-            await AntigravityAcpPool.retire_account(opening.account)
+            await retire_account(opening.account)
             if opening.account == DEFAULT_PROVIDER_ACCOUNT:
-                external = AntigravityAcpPool.external_antigravity_pids()
+                external = external_antigravity_pids()
                 if external:
                     pids_text = ", ".join(str(pid) for pid in external)
                     notice = (

@@ -20,7 +20,7 @@ from agent_comms.coordination.errors import StaleRevision, TranscriptChanged
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.history_view import HistoryView
-from agent_comms.execution.transcript_cursor_reads import MarksSourceRead, TranscriptHistorySource
+from agent_comms.execution.input_root_authority import MarksSourceRead, TranscriptHistorySource
 from agent_comms.execution.transcript_record_base import (
     PublishedReplyRevision,
     RecordsCut,
@@ -33,7 +33,6 @@ from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
-from agent_comms.messaging.published_messages import ReadsPublishedMessages
 from agent_comms.messaging.sent_message import (
     AssignedSourceIdentity,
     PublishedSentMessage,
@@ -87,6 +86,7 @@ from agent_comms.transcript.external_transcript_rows import (
 from agent_comms.transcript.transcript_drafts import NoDraft, TranscriptDraft
 from agent_comms.transcript.transcript_events import (
     IncomingTranscript,
+    ReadsPublishedMessages,
     SentTranscript,
     TextTranscript,
     ToolStartTranscript,

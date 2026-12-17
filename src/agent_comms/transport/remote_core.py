@@ -12,12 +12,13 @@ import ssl
 import threading
 import time
 import urllib.error
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Coroutine
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from functools import cached_property
 from multiprocessing.connection import Connection
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import aiohttp
 from pydantic import JsonValue
@@ -49,7 +50,6 @@ from agent_comms.transport.request import (
     RequestPoster,
     ToolRequest,
 )
-from agent_comms.transport.sync_answer import AwaitsWork
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.observation_wire import (
     STREAM_CONNECT_TIMEOUT,
@@ -64,6 +64,24 @@ from agent_comms.ui_model.observation_wire import (
     relay_frames,
 )
 from agent_comms_hooks import CoreCallFailed
+
+
+class AwaitsWork:
+    """A synchronous entry point whose answer comes from a coroutine.
+
+    `asyncio.run` refuses when the calling thread already has a running loop, so a caller
+    that used it answered or raised depending on where it happened to run rather than on
+    what it was asked. That is how a declared read answered on the observer's delivery loop
+    crashed its child while the same request answered fine from a UI's own thread.
+
+    A thread of its own never has a loop, so the answer stops depending on the caller's
+    surroundings. Callers already made their own loop; this only removes the precondition
+    that nobody above them had one.
+    """
+
+    def run_awaited[T](self, work: Coroutine[Any, Any, T]) -> T:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            return pool.submit(asyncio.run, work).result()
 
 
 @dataclass(frozen=True)

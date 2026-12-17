@@ -19,7 +19,7 @@ from typing import Self
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution.context_provenance import Sha256Digest
-from agent_comms.transport.tool_denial import StorageDenied
+from agent_comms.transport.tool_declaration import StorageDenied
 
 
 @dataclass(frozen=True)

@@ -19,6 +19,7 @@ from agent_comms.cli_bridges.goal_semantics import CodexGoalHarness
 from agent_comms.cli_bridges.codex_protocol import (
     BusInput,
     CodexDraining,
+    ContextInputMonitor,
     DisplayOutput,
     InterruptTurn,
     ItemsList,
@@ -37,14 +38,12 @@ from agent_comms.cli_bridges.delivery_outcome import (
     UnconfirmedOutcome,
 )
 from agent_comms.cli_bridges.harness_delivery_states import SentInputMonitor
-from agent_comms.cli_bridges.context_input import ContextInputMonitor
 from agent_comms.context_segments.watcher import WatcherRole
 from agent_comms.execution.cli_turn import InterruptibleCliTurn
-from agent_comms.execution.context_receipts import RetainedInstructions
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.runtime_info import AgentRuntimeInfo
-from agent_comms.execution.runtime_info_projection import RuntimeInfoProjection
-from agent_comms.execution.turn_context import ContextSegment
+from agent_comms.execution.runtime_info_source import RuntimeInfoProjection
+from agent_comms.execution.turn_context import ContextSegment, RetainedInstructions
 from agent_comms.cli_bridges.harness_questions import QuestionsOnBus
 from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.transport.asked_questions import AskedQuestions

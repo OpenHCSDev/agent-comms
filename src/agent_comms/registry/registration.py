@@ -27,8 +27,8 @@ from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.cli_identity import CliIdentity, UnreportedCliIdentity
+from agent_comms.registry.presence_reads import ActivityRegistration
 from agent_comms.registry.registration_change import RegistrationChange
-from agent_comms.registry.registration_reads import ActivityRegistration
 from agent_comms.registry.registry_document import (
     FoundProjectThread,
     ProjectThreadSelection,

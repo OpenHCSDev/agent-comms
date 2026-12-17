@@ -29,7 +29,6 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.planning.delivery_evidence import TodoProblems
 from agent_comms.planning.order_story import OrderStory, TeamStory
 from agent_comms.planning.order_words import DeliveryReport, PlainText
-from agent_comms.planning.order_work import OrderWork
 from agent_comms.planning.orders import (
     AssignedClaimReviewer,
     ClaimOrder,
@@ -39,6 +38,7 @@ from agent_comms.planning.orders import (
     JudgedCall,
     NoHeadOrder,
     OrderClaim,
+    OrderWork,
     ResumeClaimOrder,
     ToolCallVerdict,
 )

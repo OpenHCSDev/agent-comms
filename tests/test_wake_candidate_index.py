@@ -18,7 +18,7 @@ from agent_comms.messaging.notification_progress import AnsweredResponse
 from agent_comms.messaging.read_basis import ChannelDisplayScope, ConversationCursor
 from agent_comms.messaging.read_ledger import ReadLedger
 from agent_comms.nominal.field_codec import GoalId, GoalWaitId
-from agent_comms.planning.goal_wait_target import GoalWaitTarget
+from agent_comms.planning.goal_waits import GoalWaitTarget
 from agent_comms.planning.goal_waits import RecordedGoalWait
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration

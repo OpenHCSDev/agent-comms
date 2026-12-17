@@ -8,7 +8,7 @@ from typing import Annotated, ClassVar, Generic, Self, TypeVar
 from pydantic import JsonValue
 
 from agent_comms.cli_support.cli_failures import CLI_FAILURES
-from agent_comms.cli_support.named import NamedCliCommand
+from agent_comms.cli_verbs.cli_verb import NamedCliCommand
 from agent_comms.cli_verbs.cli_result import (
     CliResult,
     ResultShower,

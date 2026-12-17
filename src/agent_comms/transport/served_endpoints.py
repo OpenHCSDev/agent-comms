@@ -14,6 +14,7 @@ reply without a tailnet.
 from __future__ import annotations
 
 import json
+import subprocess
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -22,7 +23,29 @@ from urllib.parse import urlparse
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.transport.probed_command import ProbedCommand
+
+
+class ProbedCommand:
+    """Something whose answers come from another program's output."""
+
+    timeout_seconds: ClassVar[float] = 10
+    """How long one call may take before the probe gives up; a member that asks across the
+    network declares its own."""
+
+    @classmethod
+    def run(cls, command: Sequence[str]) -> tuple[int, str]:
+        """Its status and answer; a failure retains both output and diagnostics.
+
+        A refusal comes back as a status and its own words, never as an exception: every
+        caller here has a member for "it would not answer" and needs the reason in it.
+        """
+        try:
+            done = subprocess.run(tuple(command), capture_output=True, text=True, errors="replace",
+                                  timeout=cls.timeout_seconds * 2, check=False)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return 1, str(error)
+        return done.returncode, (done.stdout if done.returncode == 0
+                                 else done.stdout + done.stderr)
 
 
 class HttpUrlScheme(DeclaredFamily, affix="Scheme"):

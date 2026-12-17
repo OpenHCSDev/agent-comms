@@ -16,7 +16,7 @@ from agent_comms.execution.questions import CancelledAnswer, PermissionQuestion
 from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.transport.owner_connection import NoControllerToken
 from conftest import installed_comms
 

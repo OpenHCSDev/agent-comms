@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import (
-    dataclass,
     fields,
     is_dataclass,
 )
@@ -46,7 +45,7 @@ class ServesDeclaration(FamilyMeta):
             namespace.setdefault(REPLACES_REGISTERED_ATTRIBUTE, declaration)
             namespace.setdefault("declared_name", declaration.selection_key())
             if is_dataclass(declaration):
-                namespace.setdefault("__eq__", DeclaredValue(declaration).equal)
+                namespace.setdefault("__eq__", declared_value_equal(declaration))
                 namespace.setdefault("__hash__", declaration.__hash__)
         cls = cast(ServesDeclaration, super().__new__(mcs, name, bases, namespace, **options))
         for declaration in declarations:
@@ -54,25 +53,16 @@ class ServesDeclaration(FamilyMeta):
         return cls
 
 
-@dataclass(frozen=True)
-class DeclaredValue:
-    """A served request is the value its declaration carries: once a process has served a
-    request, the requests it decodes are served members while the ones it builds are
-    declarations, and a reply must still find the request that asked for it."""
+def declared_value_equal(_wrapper_declaration: type) -> Callable[[object, object], bool]:
+    declaration = _wrapper_declaration
+    compared = tuple(field.name for field in fields(declaration) if field.compare)
 
-    declaration: type
+    def equal(served: object, other: object) -> bool:
+        return isinstance(other, declaration) and all(
+            bool(getattr(served, name) == getattr(other, name)) for name in compared
+        )
 
-    @property
-    def equal(self) -> Callable[[object, object], bool]:
-        declaration = self.declaration
-        compared = tuple(field.name for field in fields(declaration) if field.compare)
-
-        def equal(served: object, other: object) -> bool:
-            return isinstance(other, declaration) and all(
-                bool(getattr(served, name) == getattr(other, name)) for name in compared
-            )
-
-        return equal
+    return equal
 
 
 class DeclarationBases(MroDispatch):

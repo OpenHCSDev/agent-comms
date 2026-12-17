@@ -40,7 +40,7 @@ from agent_comms.team.meant_voice import BusVoice
 from agent_comms.team.deal_delivery import ReadSpan
 from agent_comms.team.rule_deal import DealtRuleGate, Mute, Owed, Voice
 from agent_comms_hooks import Bash, ClaudeToolHook, ClaudeTranscriptHook, HookRecord
-from agent_comms_hooks.shell_commands import ConnectCommand, EmergencyHookStop, ShellCommand
+from agent_comms_hooks.shell_commands import ConnectCommand, ShellCommand, is_whole_of, way_out
 
 
 @dataclass(frozen=True)
@@ -122,7 +122,7 @@ class BashTool(ToolMeaning, declared_name="Bash"):
     refuse the way out of itself. Any other command waits like the rest."""
 
     def judge(self, call: GatedCall) -> None:
-        if not EmergencyHookStop.is_whole_of(Bash.decode(call.tool_input).command):
+        if not is_whole_of(Bash.decode(call.tool_input).command):
             call.judge_tool(call.tool_name)
 
 
@@ -207,12 +207,12 @@ class GatedCall(ClaudeToolHook, BoundTranscriptWords, DealtRuleGate, BusVoice):
     def blocked(self, cause: Owed, tool: str) -> None:
         template = self.template_once(cause.record.due)
         with self.recorded_call() as call:
-            self.refuse(cause.explain_refusal(tool, self.count_refusal(), template))
+            self._refuse_owed(cause, tool, template)
             self.announce(call.refused(), call.number)
 
     def refuse(self, reason: str) -> None:
         self.respond(permissionDecision="deny",
-                     permissionDecisionReason=f"{reason}\n\n{EmergencyHookStop.way_out}")
+                     permissionDecisionReason=f"{reason}\n\n{way_out}")
 
     def voice(self) -> Voice:
         """The supplied resident bus and binding are already this call's speaking seat."""

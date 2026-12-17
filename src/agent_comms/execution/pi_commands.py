@@ -14,7 +14,7 @@ from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMemb
 from pydantic import JsonValue
 
 from agent_comms.execution import agent_events as events
-from agent_comms.execution.backend_query import BackendQuery
+from agent_comms.execution.agent_backend import BackendQuery
 from agent_comms.execution.child_process import BoundedRun
 from agent_comms.execution.failure_source import UnrecordedFailureSource
 from agent_comms.execution.image_input import ImageInput

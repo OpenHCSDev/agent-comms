@@ -5,15 +5,17 @@ from __future__ import annotations
 
 import asyncio
 import json
+from abc import abstractmethod
 from collections import deque
-from collections.abc import Iterable, Sequence
+from collections.abc import AsyncIterator, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from io import StringIO
 from pathlib import Path
 
+from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate
+from agent_comms.execution.agent_backend import HarnessSession
 from agent_comms.execution.claude_session_file import ClaudeSessionFile
-from agent_comms.execution.import_history_source import ImportHistorySource
 from agent_comms.execution.import_sink import ImportSink
 from agent_comms.execution.imported_conversation import ImportedConversation
 from agent_comms.execution.imported_messages import (
@@ -34,6 +36,14 @@ from agent_comms.installer.harness_install import Harness
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_text import NoThreadText, ThreadText
 from agent_comms.transcript.transcript_events import TranscriptEvent
+
+
+class ImportHistorySource(HarnessSession, declared_name=None):
+    """An original harness session that can supply its retained transcript updates."""
+
+    @abstractmethod
+    def history(self) -> AsyncIterator[RuntimeUpdate]:
+        """Read a session's past, oldest first."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -40,11 +40,11 @@ from agent_comms.execution.questions import (
     TextField,
 )
 from agent_comms.execution.failure_source import UnrecordedFailureSource
-from agent_comms.execution.native_failure_reads import (
+from agent_comms.execution.native_failures import (
     NativeOperationFailureRead,
+    NativePiUnavailable,
     NativeResponseFailureRead,
 )
-from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_input_proof import (
     NativeContextRecord,
     NativeInputCommit,

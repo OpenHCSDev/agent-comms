@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from types import MappingProxyType
-from typing import Annotated, ClassVar, Self
+from typing import Annotated, ClassVar, Generic, Self, TypeVar
 
 from metaclass_registry.declared_family import DeclaredFamily, DeclaredFirstMembers
 from pydantic import JsonValue
@@ -19,8 +19,6 @@ from agent_comms.execution.annotation_disclosure import (
     PublicInstructionDisclosure,
     WithheldDisclosure,
 )
-from agent_comms.execution.context_owner import ContextOwner
-from agent_comms.execution.context_receipts import RetainedInstructions
 from agent_comms.execution.context_provenance import (
     FileProvenance,
     OwnerProvenance,
@@ -30,7 +28,6 @@ from agent_comms.execution.context_provenance import (
     UnattributedProvenance,
     WireProvenance,
 )
-from agent_comms.execution.context_provenance_source import ContextProvenanceSource
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.turn_item import NativeItemId, PiRequestKey
 from agent_comms.instructions.instruction_bytes import InstructionBytes
@@ -49,12 +46,49 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.planning.goal_mutation import GoalContextSource
 from agent_comms.planning.goal_work import GoalWorkSource
 from agent_comms.planning.goals import Goal
+from agent_comms.planning.task_scope import TaskScope, TaskScopeOwner
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.peer_relation import PeerRelation
 from agent_comms.registry.peer_relevance import AlwaysListed, PeerRelevance
 from agent_comms.registry.thread_identity import ThreadIncarnation, TurnIdentity
+from agent_comms.registry.thread_identity_source import ThreadIdentitySource
+from agent_comms.registry.thread_text import ThreadParent
 from agent_comms.transport.tool_result import DeclaredReply, ToolResult
 from agent_comms.waking.wake_policy import WakePolicy
+
+
+Instruction = TypeVar("Instruction", bound=DeclaredFamily)
+
+
+class RetainedInstructions(Generic[Instruction]):
+    """Acknowledged instructions in one retained harness context."""
+
+    @cached_property
+    def received_instructions(self) -> dict[type[Instruction], tuple[Provenance, ...]]:
+        return {}
+
+    def remember_instruction(
+        self, kind: type[Instruction], provenance: tuple[Provenance, ...],
+    ) -> None:
+        self.received_instructions[kind] = provenance
+
+    def forget_context(self) -> None:
+        """Only a confirmed context replacement drops its acknowledged instructions."""
+        self.received_instructions.clear()
+
+
+class ContextOwner(TaskScopeOwner[TaskScope], ThreadIdentitySource):
+    parent: ThreadParent
+
+    @abstractmethod
+    def to_wire(self) -> dict[str, object]: ...
+
+
+class ContextProvenanceSource[Source](ABC):
+    __slots__ = ()
+
+    @abstractmethod
+    def context_provenance(self) -> Source: ...
 
 
 class Annotations:

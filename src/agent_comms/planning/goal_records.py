@@ -20,8 +20,7 @@ from agent_comms.planning.goal_wait_recovery import (
     GoalWaitReview,
     StandbyReview,
 )
-from agent_comms.planning.goal_wait_target import GoalWaitTarget
-from agent_comms.planning.goal_waits import GoalWaits, RecordedGoalWait
+from agent_comms.planning.goal_waits import GoalWaits, GoalWaitTarget, RecordedGoalWait
 from agent_comms.planning.goals import Goal
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.registration import Registration

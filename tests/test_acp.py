@@ -48,7 +48,7 @@ from agent_comms.registry.activity import Activity, ActivityState, ActivityStore
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_settings import ContextEditPolicy
 from agent_comms.registry.threads import NativeThread
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.ui_model.observation import ReadTranscript, SubscribeTranscript
 from conftest import installed_comms
 from delivery_owner_fixture import canonical_agent

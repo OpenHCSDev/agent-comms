@@ -10,11 +10,11 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.cli_bridges.delivery_outcome import Outcome
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.context_provenance_source import ContextProvenanceSource
 from agent_comms.execution.input_key import InputKey, InputKeyText, PublicInputKeyText
 import agent_comms.execution.input_origin as input_origin
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.reported_turn import ReportedTurnState
+from agent_comms.execution.turn_context import ContextProvenanceSource
 from agent_comms.messaging.notification_progress import (
     DeliveryProgress,
     ConsumptionEvidence,

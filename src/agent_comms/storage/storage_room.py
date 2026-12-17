@@ -36,7 +36,7 @@ from agent_comms.storage.typed_table import (
     TypedTable,
     WriterOwnedFile,
 )
-from agent_comms.transport.tool_denial import StorageDenied
+from agent_comms.transport.tool_declaration import StorageDenied
 
 
 class RoomWork(DeclaredFamily, affix="RoomWork"):

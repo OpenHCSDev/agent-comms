@@ -118,48 +118,44 @@ class ChannelRelationshipRows:
     outbound: dict[str, RelationshipEntry]
     unscored_recipient_history: tuple[MessageReference, ...]
     history_messages: int
-@dataclass(frozen=True, slots=True)
-class ChannelRelationshipHistory:
-    people: dict[ThreadLookup, ThreadView]
-
-    def entry(self, lookup: ThreadLookup, name: str, message: Message) -> RelationshipEntry:
-        detail = f"{message.sender} → {message.target}\n{message.body[:240]}"
-        if lookup in self.people:
-            person = self.people[lookup]
-            return FrozenPersonEntry(
-                person.thread.name, message.seq, message.timestamp, detail,
-                lookup=lookup, person=person,
-            )
-        return FrozenUnavailableEntry(
-            name, message.seq, message.timestamp, detail, lookup=lookup,
+def channel_relationship_history_entry(people: dict[ThreadLookup, ThreadView], lookup: ThreadLookup, name: str, message: Message) -> RelationshipEntry:
+    detail = f"{message.sender} → {message.target}\n{message.body[:240]}"
+    if lookup in people:
+        person = people[lookup]
+        return FrozenPersonEntry(
+            person.thread.name, message.seq, message.timestamp, detail,
+            lookup=lookup, person=person,
         )
+    return FrozenUnavailableEntry(
+        name, message.seq, message.timestamp, detail, lookup=lookup,
+    )
 
-    def read(self, history: RelationshipHistoryWindow,
-             scope: MessageDisplayScope) -> ChannelRelationshipRows:
-        inbound: dict[str, RelationshipEntry] = {}
-        outbound: dict[str, RelationshipEntry] = {}
-        unscored: list[MessageReference] = []
-        count = 0
-        for record in reversed(history.records()):
-            for message in record.messages():
-                if not scope.includes(message):
-                    continue
-                count += 1
-                frozen = record.deliveries()
-                if not frozen:
-                    # Public history supplies a sender name, never an audience or incarnation.
-                    entry = NamedEntry(message.sender, message.seq, message.timestamp,
-                                       f"{message.sender} → {message.target}\n{message.body[:240]}")
-                    inbound.setdefault(entry.identity, entry)
-                    unscored.append(message.reference)
-                for delivery in frozen:
-                    sender = self.entry(delivery.sender_lookup, message.sender, message)
-                    inbound.setdefault(sender.identity, sender)
-                    for recipient in delivery.recipients:
-                        entry = self.entry(recipient.recipient_lookup,
-                                           recipient.canonical_thread, message)
-                        outbound.setdefault(entry.identity, entry)
-        return ChannelRelationshipRows(inbound, outbound, tuple(unscored), count)
+
+def channel_relationship_history_read(people: dict[ThreadLookup, ThreadView], history: RelationshipHistoryWindow, scope: MessageDisplayScope) -> ChannelRelationshipRows:
+    inbound: dict[str, RelationshipEntry] = {}
+    outbound: dict[str, RelationshipEntry] = {}
+    unscored: list[MessageReference] = []
+    count = 0
+    for record in reversed(history.records()):
+        for message in record.messages():
+            if not scope.includes(message):
+                continue
+            count += 1
+            frozen = record.deliveries()
+            if not frozen:
+                # Public history supplies a sender name, never an audience or incarnation.
+                entry = NamedEntry(message.sender, message.seq, message.timestamp,
+                                   f"{message.sender} → {message.target}\n{message.body[:240]}")
+                inbound.setdefault(entry.identity, entry)
+                unscored.append(message.reference)
+            for delivery in frozen:
+                sender = channel_relationship_history_entry(people, delivery.sender_lookup, message.sender, message)
+                inbound.setdefault(sender.identity, sender)
+                for recipient in delivery.recipients:
+                    entry = channel_relationship_history_entry(people, recipient.recipient_lookup,
+                                       recipient.canonical_thread, message)
+                    outbound.setdefault(entry.identity, entry)
+    return ChannelRelationshipRows(inbound, outbound, tuple(unscored), count)
 
 
 
@@ -811,10 +807,10 @@ class ThreadRelationships(MroDispatch):
         }
         names = tuple(by_lookup[lookup] for lookup in lookups if lookup in by_lookup)
         people = self.views.thread_views_from(registry, RosterVisibility(archived=True), names=names)
-        history_reader = ChannelRelationshipHistory({
+        _history_reader_people: dict[ThreadLookup, ThreadView] = {
             view.thread.incarnation.require_recorded().lookup: view for view in people
-        })
-        rows = history_reader.read(history, scope)
+        }
+        rows = channel_relationship_history_read(_history_reader_people, history, scope)
         limited = history.limited
         return CommsRelationshipSnapshot(
             channel.name, str(self.views.root.resolve()),

@@ -111,7 +111,7 @@ from agent_comms.nominal.field_codec import (
     Id128,
 )
 from agent_comms.nominal.sealed import Sealed
-from agent_comms.closable import ClosableResource
+from agent_comms.storage.locked_store import ClosableResource
 
 
 

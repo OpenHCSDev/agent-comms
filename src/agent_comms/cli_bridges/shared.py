@@ -34,7 +34,8 @@ from typing import (
 
 from pydantic import Field, InstanceOf, PlainSerializer, PlainValidator, model_validator
 
-from agent_comms.cli_bridges.transcript_identity import TranscriptIdentity
+from agent_comms.execution.agent_backend import HarnessSession
+from agent_comms.execution.input_root_authority import DeliversInput
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.nominal.async_types import UnitTask
 from agent_comms.cli_bridges.cli_arguments import CliArguments
@@ -92,7 +93,6 @@ from agent_comms.errors import RelationViolationError, UnregisteredThreadError
 from agent_comms.execution.child_process import OutlivesLauncherLifetime, Platform, SpawnedProcess
 from agent_comms.execution.launch_runtime import LaunchRuntime, RunningSource
 from agent_comms.execution.turn_item import NoSourceTurn, SourceTurn
-from agent_comms.execution.harness_session import HarnessSession
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.messaging.message_files import MessageFile
 from agent_comms.messaging.bus import Bus
@@ -155,9 +155,16 @@ from agent_comms.coordination.errors import (
     CoordinationReadUnavailable,
     DeferredRead,
 )
-from agent_comms.execution.delivers_input import DeliversInput
 from collections.abc import AsyncIterator
 from agent_comms.execution.host_platform import HostPlatform
+
+class TranscriptIdentity(ABC):
+    @staticmethod
+    @abstractmethod
+    def conversation_id_of(source: Path) -> str:
+        """Decode the external harness's transcript path into its session ID."""
+        ...
+
 
 class WaitsOnBusyStore:
     """The one wait on a busy store: no write began and no snapshot was acquired, so the attempt

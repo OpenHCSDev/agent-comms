@@ -36,7 +36,7 @@ from agent_comms.storage.locked_store import DurableFile
 from agent_comms.storage.private_path import PrivateDirectoryRole
 from agent_comms.storage.storage_room import RoomAllocation
 from agent_comms.storage.store_files import ExclusiveAtomicFile
-from agent_comms.transport.tool_denial import StorageDenied
+from agent_comms.transport.tool_declaration import StorageDenied
 
 if TYPE_CHECKING:
     from agent_comms.planning.orders import Todo, TodoStore

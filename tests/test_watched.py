@@ -19,7 +19,7 @@ from agent_comms.storage.native_changes import FileLifetimeSource
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, GoalWaitId, WatchPaths
 from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_ledger import Generation, StorageUncertainError
-from agent_comms.planning.goal_wait_target import GoalWaitTarget
+from agent_comms.planning.goal_waits import GoalWaitTarget
 from agent_comms.planning.goal_waits import GoalWaits, RecordedGoalWait
 from agent_comms.presentation import WireRevision
 from agent_comms.projects.checkouts import Checkout

@@ -2,7 +2,6 @@ from copy import copy
 
 from agent_comms.cli_verbs.target_command_bindings import TargetCommandBindings
 from agent_comms.messaging.claim_registry_read import ClaimRegistryRead
-from agent_comms.registry.activity_registry_reads import ActivityRegistryRead
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Collection, Iterator, Mapping, MutableMapping, Set
 from dataclasses import dataclass
@@ -403,7 +402,7 @@ from agent_comms.projects.repo import Repo, RepositorySelection
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.team.config import KeptRepos
 from agent_comms.registry.activity import ActivityCapture, ObservedActivity
-from agent_comms.registry.agent_activity import AgentActivity
+from agent_comms.registry.agent_activity import ActivityRegistryRead, AgentActivity
 from agent_comms.registry.catalog_document import CatalogAccess
 from agent_comms.registry.presence import PresenceCapture, PresenceRowsSlice
 from agent_comms.registry.registration_change import (
@@ -1569,9 +1568,6 @@ class RegistrySnapshot(
         self, actor: str, since: float | None, recorded_delivery: bool,
     ) -> float | None:
         return self.require(actor).role.unread_since(since, recorded_delivery)
-
-    def displayed_recipient_effect(self, reads, message, thread: Thread, *, document=None) -> tuple[ThreadIncarnation, ...]:
-        return thread.role.displayed_recipient_effect(reads, message, thread, self, document)
 
     def recipient(
         self, recipient: FrozenRecipient, original: DeliveryRecipients

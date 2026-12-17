@@ -9,7 +9,7 @@ from agent_comms.projects.shell_effects import (
     WriteStorageEffect,
     shell_storage_effects,
 )
-from agent_comms.transport.tool_denial import StorageDenied
+from agent_comms.transport.tool_declaration import StorageDenied
 
 
 @pytest.mark.parametrize("command", [

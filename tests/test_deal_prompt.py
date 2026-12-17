@@ -29,7 +29,7 @@ from agent_comms.team.rule_deal_audit import (
     AuditDue,
     OpenedReads,
 )
-from agent_comms_hooks import LaunchedPrompt
+from agent_comms_hooks import carried, variable
 from agent_comms_hooks.skill import DeckReader, DeckStart
 
 
@@ -91,10 +91,10 @@ def test_a_session_the_launcher_started_is_told_its_prompt_holds_the_deal(
     prompt = DealPrompt.prepare(tmp_path / "SYSTEM_PROMPT.md")
     record = {"session_id": "s", "hook_event_name": "SessionStart",
               "transcript_path": str(tmp_path / "s.jsonl")}
-    monkeypatch.delenv(LaunchedPrompt.variable, raising=False)
-    assert DeckStart.decode(LaunchedPrompt.carried(record), comms=team_bus, binding=team_binding).delivery() != SystemPromptDelivery(prompt)
-    monkeypatch.setenv(LaunchedPrompt.variable, str(prompt))
-    delivery = DeckStart.decode(LaunchedPrompt.carried(record), comms=team_bus, binding=team_binding).delivery()
+    monkeypatch.delenv(variable, raising=False)
+    assert DeckStart.decode(carried(record), comms=team_bus, binding=team_binding).delivery() != SystemPromptDelivery(prompt)
+    monkeypatch.setenv(variable, str(prompt))
+    delivery = DeckStart.decode(carried(record), comms=team_bus, binding=team_binding).delivery()
     assert delivery == SystemPromptDelivery(prompt)
 
 
@@ -114,7 +114,7 @@ def test_the_claude_launcher_appends_the_prompt_and_never_execs_itself(monkeypat
     claude_launch.main()
     assert launched["path"] == real / "claude"
     assert launched["argv"][1:] == ["--append-system-prompt-file", str(prompt), "--resume", "abc"]
-    assert launched["env"][LaunchedPrompt.variable] == str(prompt)
+    assert launched["env"][variable] == str(prompt)
 
 
 def test_a_later_install_never_rewrites_the_deal_a_running_session_launched_with(monkeypatch, tmp_path):

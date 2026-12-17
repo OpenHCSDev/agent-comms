@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_support.named_thread import NamedThreadCliCommand
+from agent_comms.cli_support.command_mixins import NamedThreadCliCommand
 from agent_comms.cli_verbs.cli_command import MultipleTargets, TargetActionCommand
 from agent_comms.cli_verbs.cli_commands import ThreadArchivedResult
 from agent_comms.registry.threads import ArchiveOwnerControl

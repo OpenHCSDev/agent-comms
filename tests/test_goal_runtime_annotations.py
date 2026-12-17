@@ -23,9 +23,9 @@ from agent_comms.execution.acp_tool_action import AcpToolAction
 from agent_comms.execution.agent_event_updates import AcpEventConsumer
 from agent_comms.execution.channel_input_batch import InputBatch
 from agent_comms.execution.config_options import ConfigOption, ConfigOptions, SessionConfigOption
-from agent_comms.execution.context_owner import ContextOwner
-from agent_comms.execution.context_provenance_source import ContextProvenanceSource
-from agent_comms.execution.delivers_input import DeliversInput
+from agent_comms.execution.turn_context import ContextOwner
+from agent_comms.execution.turn_context import ContextProvenanceSource
+from agent_comms.execution.input_root_authority import DeliversInput
 from agent_comms.execution.following_inputs import FollowingInputs, OwnerFollowingInputs
 from agent_comms.execution.goal_scheduler import GoalScheduler
 from agent_comms.execution.goal_turn_permit import GoalTurnPermit
@@ -56,7 +56,7 @@ from agent_comms.execution.turn_origin import TurnOrigin
 from agent_comms.execution.turn_progress import TurnProgress
 from agent_comms.execution.turn_runner import TurnRunner
 from agent_comms.cli_bridges.delivery_outcome import Outcome
-from agent_comms.execution.harness_session import HarnessSession
+from agent_comms.execution.agent_backend import HarnessSession
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.input_origin import InputProvenance
 from agent_comms.messaging.messages import ClaimNoticeKind, Message, MessageInput
@@ -69,13 +69,13 @@ from agent_comms.planning.goal_attempt_phase import GoalAttemptPhase
 from agent_comms.planning.goal_attempts import LaunchPermit
 from agent_comms.planning.goal_control import GoalControlSource
 from agent_comms.planning.goal_failure_observation import NoFailedTurnEvidence
-from agent_comms.planning.goal_failure_owner import GoalFailureOwner
+from agent_comms.planning.goal_control import GoalFailureOwner
 from agent_comms.planning.goal_generation import GenerationState
 from agent_comms.planning.goal_ledger import FailedTurnEvidence, FailedTurnObservation, Generation
 from agent_comms.planning.goal_mutation import GoalTurnProjection
 from agent_comms.planning.goal_records import GoalRecords
 from agent_comms.planning.goal_states import GoalState
-from agent_comms.planning.goal_wait_target import GoalWaitTarget
+from agent_comms.planning.goal_waits import GoalWaitTarget
 from agent_comms.planning.goal_waits import GoalWait, GoalWaits, NoGoalWait, RecordedGoalWait
 from agent_comms.planning.goal_work import GoalWorkSource
 from agent_comms.planning.goals import (
@@ -355,13 +355,10 @@ def test_dependency_reply_reads_its_original_sender_identity() -> None:
     "agent_comms.planning.goal_waits",
     "agent_comms.transport.tools.goals",
     "agent_comms.execution.agent_events",
-    "agent_comms.execution.input_event_source",
     "agent_comms.execution.runtime_info_source",
-    "agent_comms.execution.turn_progress_reads",
     'agent_comms.execution.turn_progress',
     ActivityClient.__module__,
     "agent_comms.planning.task_scope",
-    "agent_comms.registry.task_scope_owner",
     ScopedTaskDeclaration.__module__,
     "agent_comms.execution.agent_event",
     "agent_comms.registry.registry_names",

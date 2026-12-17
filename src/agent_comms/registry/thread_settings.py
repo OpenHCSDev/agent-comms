@@ -10,7 +10,7 @@ from agent_comms.installer.cli_model_settings import ServiceTierPreference
 from agent_comms.nominal.configuration_record import ConfigurationRecord
 from agent_comms.nominal.field_codec import Catalog, Description, RegistrationPolicy
 from agent_comms.nominal.registration_inheritance import InheritApplied, InheritPrevious
-from agent_comms.registry.setting_roles import (
+from agent_comms.registry.agent_settings_wire import (
     ContextEditSetting,
     ModelSetting,
     ServiceTierSetting,

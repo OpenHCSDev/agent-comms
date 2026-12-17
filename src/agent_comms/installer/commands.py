@@ -34,8 +34,8 @@ from agent_comms.installer.refusals import InterpreterWorkerDied, UpgradeRefused
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.repo import Repo
+from agent_comms.storage.locked_store import ClosableResource
 from agent_comms.storage.maintenance_barrier import MaintenanceHolder
-from agent_comms.closable import ClosableResource
 
 
 @dataclass(frozen=True)

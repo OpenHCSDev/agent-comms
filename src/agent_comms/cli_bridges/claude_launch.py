@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 from agent_comms.installer.native_package import SYSTEM_PROMPT
-from agent_comms_hooks import LaunchedPrompt
+from agent_comms_hooks import variable
 
 
 def native_claude() -> Path:
@@ -32,6 +32,6 @@ def native_claude() -> Path:
 def main() -> None:
     prompt = SYSTEM_PROMPT.resolve(strict=True)
     native = native_claude()
-    environment = {**os.environ, LaunchedPrompt.variable: str(prompt)}
+    environment = {**os.environ, variable: str(prompt)}
     os.execve(native, [str(native), "--append-system-prompt-file", str(prompt), *sys.argv[1:]],
               environment)

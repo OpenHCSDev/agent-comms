@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from agent_comms.context_segments.response import SelectedResponseSegment
+from agent_comms.context_segments.wake_values import SelectedResponseSegment
 from agent_comms.coordination.errors import (
     CoordinationReadUnavailable,
     DeferredRead,

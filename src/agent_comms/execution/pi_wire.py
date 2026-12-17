@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Annotated, ClassVar, Literal, Never, Self
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from pydantic import JsonValue
 
-from agent_comms.execution.native_failure_reads import NativeResponseErrorRead
+from agent_comms.execution.native_failures import NativeResponseErrorRead
 from agent_comms.execution.pi_counts import NonnegativePiCount, TotalPiCount, UnreportedCount
 from agent_comms.execution.turn_failure_reads import ModelFailureDiagnostic
 from agent_comms.execution.turn_item import PiRequestKey, UsageChargeId

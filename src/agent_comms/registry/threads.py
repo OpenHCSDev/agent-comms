@@ -61,20 +61,25 @@ from agent_comms.nominal.registration_inheritance import (
     InheritPrevious,
     RegistrationInheritance,
 )
-from agent_comms.planning.goal_failure_owner import GoalFailureOwner
+from agent_comms.planning.goal_control import GoalFailureOwner
 from agent_comms.planning.goal_mutation import GoalFork
 from agent_comms.planning.goals import GoalConsentRequired, GoalDeclaration, NoGoal
 from agent_comms.planning.task_scope import TaskScope
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ObservedActivity
+from agent_comms.registry.agent_settings_wire import (
+    ContextEditSetting,
+    ModelSetting,
+    ServiceTierSetting,
+    ThinkingSetting,
+)
 from agent_comms.registry.cli_identity import CliIdentity, UnreportedCliIdentity
 from agent_comms.registry.model_access import UnsupportedCliModelAccess
 from agent_comms.registry.heartbeat_delivery import (
     HeartbeatDelivery,
     OffHeartbeatDelivery,
 )
-from agent_comms.registry.presence_reads import PresenceThread
-from agent_comms.registry.tagged_thread_source import TaggedThreadSource
+from agent_comms.registry.presence_reads import PresenceThread, TaggedThreadSource
 from agent_comms.registry.task_owner import TaskOwner
 from agent_comms.registry.thread_creation import (
     CreationSeconds,
@@ -114,12 +119,6 @@ from agent_comms.registry.thread_presentation import (
     UnavailableThreadOwnerBinding,
 )
 from agent_comms.registry.thread_reads import ThreadCheckoutSource, ThreadOwnerSource
-from agent_comms.registry.setting_roles import (
-    ContextEditSetting,
-    ModelSetting,
-    ServiceTierSetting,
-    ThinkingSetting,
-)
 from agent_comms.registry.thread_settings import (
     CliInboxSettings,
     ContextEditPolicy,
@@ -571,6 +570,11 @@ class ThreadProvenance(TaggedThreadSource):
         """Provenance alone grants no work authority or parent representation."""
         return self.incarnation
 
+    def displayed_recipient_effect(
+        self, reads, message, snapshot, document=None
+    ) -> tuple[ThreadIncarnation, ...]:
+        return reads.displayed_incarnation(message, self.incarnation, snapshot, document=document)
+
 
 class ThreadCatalogFile(DurableFile, PatternFile):
     """The catalog's path declaration, usable without importing the registry reader."""
@@ -697,6 +701,11 @@ class Thread(
     def contains_worktree(self, worktree: Checkout, rule: ThreadCheckoutSource[Thread]) -> bool:
         """A project this conversation ran in, or this unit's physical home and extra checkouts."""
         return self.ran_in(worktree) or worktree.resolved().path in rule.checkouts_of(self)
+
+    def displayed_recipient_effect(
+        self, reads, message, snapshot, document=None
+    ) -> tuple[ThreadIncarnation, ...]:
+        return self.role.displayed_recipient_effect(reads, message, self, snapshot, document)
 
     @cached_property
     def project_path(self) -> Path:

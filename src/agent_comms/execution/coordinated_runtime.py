@@ -27,7 +27,7 @@ from agent_comms.coordination.errors import (
 from agent_comms.coordination.snapshot import RecoverySnapshot
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.following_inputs import FollowingInputs
-from agent_comms.execution.native_execution import NativeExecution, PackagedNativeExecution
+from agent_comms.execution.native_execution import PackagedNativeExecution
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_pi import NativePiRpcLaunch
 from agent_comms.execution.native_session_files import NativeSessionFiles
@@ -46,20 +46,30 @@ from agent_comms.execution.selected.participant import (
 from agent_comms.execution.selected.result import CoordinatedTurn, publish_native_failure
 from agent_comms.execution.selected.session import SelectedSession
 from agent_comms.execution.selected.triage import TriageContinuation
-from agent_comms.execution.selected.turn import SelectedAttempt, SelectedConsideration
+from agent_comms.execution.selected.turn import SelectedAttempt
 from agent_comms.execution.turn_failure import RetryableModelRequestFailure
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.nominal.field_codec import InputId, RootId
 from agent_comms.team.pi_rule_gate import PiRuleGate
+from agent_comms.execution.coding_child import CodingChild
+from agent_comms.execution.native_pi import NativeTurnResult
+from agent_comms.execution.turn_phase import PreparingPhase
+from agent_comms.execution.turn_phase import PromptAcceptancePhase
+from agent_comms.execution.turn_phase import PublishingPhase
+from agent_comms.execution.selected.triage import RejectedTriageOutcome
+from agent_comms.execution.selected.turn import SelectedPrompt
+from agent_comms.execution.selected.turn import SelectedRequest
+from agent_comms.execution.selected.triage import SelectedTriageOutcome
+from agent_comms.execution.coding_child import ToollessMode
+from agent_comms.execution.selected.turn import TriageAnswer
+from agent_comms.execution.private_send_stage import TriageNativeSend
+from agent_comms.coordination.tables.executions import WireOrigin
+from agent_comms.coordination.owner_fence import prepare_fence_token
+from dataclasses import replace
 
 
 class SessionSetupFailed(ValueError):
     """Native session setup is invalid; stop without retrying its input."""
-
-
-class IndependentExecution(NativeExecution):
-    def tracked_launch(self, package: VerifiedNativePackage, **options) -> NativePiRpcLaunch:
-        return NativePiRpcLaunch.tracked(package, **options)
 
 
 @dataclass(kw_only=True)
@@ -200,4 +210,73 @@ class SelectedExecution(
             await participant.fail_before_send(self.max_attempts)
             raise SessionSetupFailed(f"Native session acquisition failed: {error}") from error
         async with session.files(self.root).accept_input():
-            return await SelectedConsideration(participant).run(self, session)
+            return await selected_consideration_run(participant, self, session)
+
+
+async def selected_consideration_run(_wrapper_participant: SelectedParticipant, execution, session):
+    participant = _wrapper_participant
+    if not participant.batch.requires_triage:
+        await participant.require_current()
+        created = participant.store.create(
+            participant.batch.execution_id, WireOrigin,
+            participant.lookup,
+            execution.max_attempts,
+            sources=participant.batch.sources,
+        ).value
+        return await execution.full(participant, session, created)
+    with participant.cursor_delivery.measurements.operation("triage_prompt"):
+        await participant.transition(
+            PreparingPhase(f"Preparing triage for {len(participant.batch.sources)} messages in {participant.batch.target}")
+        )
+        stage = TriageNativeSend(participant.batch.assignments)
+        prompt = SelectedPrompt(participant).triage()
+    request = await SelectedRequest.reserve(
+        participant,
+        session,
+        stage,
+        prepare_fence_token(),
+        prompt,
+    )
+    async def asked(request: SelectedRequest) -> tuple[NativeTurnResult, SelectedTriageOutcome]:
+        await participant.transition(PromptAcceptancePhase())
+        result = await request.claim_scope.execute(
+            execution,
+            model=participant.model,
+            # The ask runs on the child its answer will use, allowing it nothing.
+            selected_tool_mode=ToollessMode(
+                CodingChild(comms=participant.comms, thread=participant.owner.thread)),
+            observe_event=participant.observe_triage,
+        )
+        await participant.transition(PublishingPhase())
+        return result, SelectedTriageOutcome.acquire(result.text)
+
+    async with request.native_failures():
+        result, outcome = await asked(request)
+        first = TriageAnswer(outcome, request, result, outcome.close_ask(
+            participant, stage, request.claim_scope, result.context))
+
+    async def reask(rejected: RejectedTriageOutcome) -> TriageAnswer:
+        # Ask once more with the refusal and the decisions that would have been accepted.
+        # The replacement owns its claim revision and its failure boundary: settling it
+        # through the first stage or request would fence on the revision the burn and
+        # this reservation already moved past.
+        refreshed = stage.refreshed(participant.store)
+        replacement = await SelectedRequest.reserve(
+            participant, session.continued(first.result.context), refreshed,
+            prepare_fence_token(),
+            replace(request.claim_scope.prompt,
+                    text=f"{request.claim_scope.prompt.text}\n\n{rejected.reason()}"),
+            attempt=1,
+        )
+        async with replacement.native_failures():
+            result, outcome = await asked(replacement)
+            return TriageAnswer(outcome, replacement, result, outcome.settle(
+                participant, refreshed, replacement.claim_scope, result.context))
+
+    answer = await first.outcome.asked_again(first, reask)
+    continued = session.continued(answer.result.context)
+    # The FULL request owns its own failure boundary. Never report its
+    # failure through the already-completed triage request's error handler.
+    return await answer.outcome.continue_turn(
+        participant, continued, answer.request.claim_scope.input_id, execution, answer.settled
+    )

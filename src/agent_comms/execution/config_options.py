@@ -50,13 +50,13 @@ from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
-from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.setting_roles import (
+from agent_comms.registry.agent_settings_wire import (
     ContextEditSetting,
     ModelSetting,
     ServiceTierSetting,
     ThinkingSetting,
 )
+from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_model import CatalogSelection, CliInboxSelection
 from agent_comms.registry.thread_settings import ContextEditPolicy
 from agent_comms.registry.threads import (

@@ -9,9 +9,12 @@ from typing import Annotated, ClassVar
 from agent_comms.storage.typed_table import ImmutableGuardedWithoutRowid
 from agent_comms.coordination.contracts import POLICY_VERSION, RESOLVER_VERSION
 from agent_comms.coordination.errors import IdentityConflict, SchemaVersionError
-from agent_comms.coordination.private_runtime_schema import PrivateCoordinatorTable
 from agent_comms.coordination.response_acknowledgement import _canonical
-from agent_comms.coordination.schema import CoordinationFileTable, CoordinatorTable
+from agent_comms.coordination.schema import (
+    CoordinationFileTable,
+    CoordinatorTable,
+    PrivateCoordinatorTable,
+)
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.tables.assignments import ExecutionAssignmentLink, WakeAssignment
 from agent_comms.coordination.tables.executions import ExecutionRecord

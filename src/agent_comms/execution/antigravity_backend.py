@@ -31,14 +31,16 @@ from agent_comms.execution.agent_backend import (
     ServedAgentBackend,
     ServedRuntimeLocation,
     TurnInputAcknowledger,
+    TurnInputContent,
     TurnTranscriptSink,
 )
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.antigravity_acp_process import (
     AcpRpcError,
-    AntigravityAcpPool,
     AntigravityAcpProcess,
+    for_runner,
 )
+from agent_comms.execution.owned_turn import DirectTurnDelivery
 from agent_comms.execution.process_platform import ProcessState
 from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from agent_comms.installer.cli_model_settings import AntigravityModelSettings
@@ -53,14 +55,12 @@ from agent_comms.execution.backend_declarations import (
     AntigravityAcpBackendDeclaration,
     AntigravitySessionDeclaration,
 )
-from agent_comms.execution.backend_query import TurnInputContent
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.pi_counts import UnreportedCount
 from agent_comms.execution.runtime_observations import (
     AgentInfo,
     ReportedNativeSessionPath,
 )
-from agent_comms.execution.turn_delivery import DirectTurnDelivery
 from agent_comms.execution.turn_failure import BackendFailed
 from agent_comms.execution.turn_inbox import TurnInboxItem
 from agent_comms.execution.turn_phase import (
@@ -744,7 +744,7 @@ class AntigravityAcpBackend(
     def for_worker(cls, runner: AcpBackendRunner, session_id: AcpSessionId) -> Self:
         del session_id
         return cls(
-            AntigravityAcpPool.for_runner(runner, account=DEFAULT_PROVIDER_ACCOUNT),
+            for_runner(runner, account=DEFAULT_PROVIDER_ACCOUNT),
             comms=runner.comms,
             runner=runner,
             account=DEFAULT_PROVIDER_ACCOUNT,
@@ -803,7 +803,7 @@ class AntigravityAcpBackend(
             self._applied_model = ""
             self._applied_thinking = ""
             self._account = wanted_account
-            self._process = AntigravityAcpPool.for_runner(self._runner, account=wanted_account)
+            self._process = for_runner(self._runner, account=wanted_account)
         storage = AntigravitySessionStorage.from_db_path(Path(thread.writable_runtime.path))
         bound_sessions = self._bound_sessions()
         if bound_sessions and self._process.state.alive:

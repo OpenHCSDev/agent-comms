@@ -12,7 +12,7 @@ from agent_comms.projects.shell_effects import (
     WriteStorageEffect,
     shell_storage_effects,
 )
-from agent_comms.transport.tool_denial import StorageDenied
+from agent_comms.transport.tool_declaration import StorageDenied
 from agent_comms_hooks.bounded_waits import WaitCommand
 from agent_comms_hooks.shell_commands import HereDocument, ShellCommand, ShellText
 

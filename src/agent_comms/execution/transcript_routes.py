@@ -24,6 +24,7 @@ from agent_comms.nominal.field_codec import (
 )
 from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.storage.file_observation import FileObservation, FileRevision
+from agent_comms.storage.locked_store import ClosableResource
 from agent_comms.storage.typed_table import (
     Column,
     DurableStore,
@@ -32,7 +33,6 @@ from agent_comms.storage.typed_table import (
     WithoutRowid,
 )
 from agent_comms.transcript.transcript_events import ContextTranscript, TranscriptEvent
-from agent_comms.closable import ClosableResource
 
 
 

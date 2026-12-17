@@ -33,8 +33,26 @@ from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.coordination.tables.participants import OwnerGenerations, Participants
 from agent_comms.messaging.bus_publication import Delivered
+from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.nominal.field_codec import AssignmentId, MessageId, RootId, ThreadLookup, WireName
+from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_privacy import RegistryPrivacy
+
+@dataclass(frozen=True, kw_only=True)
+class DrainRecipient:
+    """Who one drain is for: the bus it reads, its private root and its registered thread.
+
+    Every step of a drain inherits these; none takes them as arguments. The thread's lookup
+    is read from the registry cut each step already holds, never carried in beside it.
+    """
+
+    bus: MessageBus
+    root_id: RootId
+    thread_name: str
+
+    def recorded_lookup(self, registry: RegistrySnapshot) -> ThreadLookup:
+        return registry.require(self.thread_name).incarnation.require_recorded().lookup
+
 
 _LOG = logging.getLogger(__name__)
 

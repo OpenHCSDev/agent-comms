@@ -42,7 +42,7 @@ from agent_comms.cli_bridges.claude_transcript import (
 from agent_comms.cli_bridges.runtime_updates import MessagingOutput, RuntimeUpdate, ThreadOutput
 from agent_comms.cli_bridges.shared import LineMonitorBridge, MonitorIncomingFrame
 from agent_comms.comms import Comms
-from agent_comms.execution.harness_session import HarnessSession
+from agent_comms.execution.agent_backend import HarnessSession
 from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.messaging.message_files import MessageFile
 from agent_comms.messaging.message_reference import BridgeBeginning
@@ -220,8 +220,7 @@ class FollowedSubagent(ParentSession, FollowsClaudeTranscript, ClaudeMonitorRout
 
     def _latest_progress(self):
         with self.written() as stream:
-            for offset, raw in self.reverse_lines(stream, stream.seek(0, 2)):
-                record = self.decode_line(raw, offset)
+            for record in self.reverse_records(stream, stream.seek(0, 2)):
                 if progress := record.subagent_progress():
                     return record, progress
         return None

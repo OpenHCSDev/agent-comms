@@ -14,10 +14,31 @@ import ast
 import re
 import sys
 from collections.abc import Sequence
+from functools import singledispatch
 from importlib import import_module
 from pathlib import Path
 
 CLI_DESCRIPTION = __doc__
+
+
+@singledispatch
+def _base_name(node: ast.expr) -> str | None:
+    return None
+
+
+@_base_name.register
+def _(node: ast.Name) -> str:
+    return node.id
+
+
+@_base_name.register
+def _(node: ast.Attribute) -> str:
+    return node.attr
+
+
+@_base_name.register
+def _(node: ast.Subscript) -> str | None:
+    return _base_name(node.value)
 
 
 def _snake_command_name(class_name: str) -> str:
@@ -41,17 +62,10 @@ def discover_cli_verbs() -> dict[str, str]:
                 bases: list[str] = []
                 is_abc = False
                 for base in node.bases:
-                    if isinstance(base, ast.Name):
-                        bases.append(base.id)
-                        if base.id == "ABC":
+                    if (base_name := _base_name(base)) is not None:
+                        bases.append(base_name)
+                        if isinstance(base, ast.Name) and base_name == "ABC":
                             is_abc = True
-                    elif isinstance(base, ast.Attribute):
-                        bases.append(base.attr)
-                    elif isinstance(base, ast.Subscript):
-                        if isinstance(base.value, ast.Name):
-                            bases.append(base.value.id)
-                        elif isinstance(base.value, ast.Attribute):
-                            bases.append(base.value.attr)
                 declared_name: str | None = None
                 declared_none = False
                 for kw in node.keywords:

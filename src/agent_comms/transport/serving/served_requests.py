@@ -21,8 +21,8 @@ from acp.schema import PromptResponse, SetSessionConfigOptionResponse
 from pydantic import BaseModel, JsonValue
 
 from agent_comms.cli_bridges.history import GivenAddress, TurnControl
+from agent_comms.cli_verbs.correct_annotation import CorrectsAnnotation
 from agent_comms.comms import Comms
-from agent_comms.coordination.annotation_correction import CorrectsAnnotation
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.coordination.errors import Refused
 from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
@@ -54,7 +54,6 @@ from agent_comms.planning.goals import GoalDeclaration, GoalReply, GoalRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import Thread
 from agent_comms.task_attachments.owner_notices import GoalWakeNotice
-from agent_comms.transport.acp_runtime_requests import PromptRuntimeRequest
 from agent_comms.transport.project_request import ProjectRuntimeRequest
 from agent_comms.transport.runtime_requests import (
     CancelRuntimeRequest,
@@ -75,6 +74,7 @@ from agent_comms.transport.runtime_requests import (
     GoalRevisionRuntimeRequest,
     GoalSnapshotResultRuntimeRequest,
     GoalTextRuntimeRequest,
+    PromptRuntimeRequest,
     RecordedContextRuntimeRequest,
     RetryGoalRuntimeRequest,
     SendNowRuntimeRequest,

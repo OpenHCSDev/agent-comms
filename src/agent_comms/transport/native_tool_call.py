@@ -22,7 +22,7 @@ from agent_comms.nominal.field_codec import InputId, SlotId, ToolCallId
 from agent_comms.nominal.lifecycle_capability import Complete, Executing, LifecycleCapability
 from agent_comms.projects.shell_effects import StorageEffect
 from agent_comms.storage.storage_room import NoRoomNeeded, RoomReservation
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 from agent_comms.nominal.text_digest import TextDigest
 
 if TYPE_CHECKING:

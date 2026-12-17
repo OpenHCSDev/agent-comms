@@ -15,7 +15,7 @@ from agent_comms.projects.storage_projection import StorageProjection
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.owner_connection import socket_path
 from agent_comms.transport.tool_caller import NoThreadCaller
-from agent_comms.transport.tool_denial import StorageDenied
+from agent_comms.transport.tool_declaration import StorageDenied
 from agent_comms.transport.served_tools.served import invoke_tool
 
 

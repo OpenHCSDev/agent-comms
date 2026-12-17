@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 
-from agent_comms.registry.claim_generation_read import ClaimGenerationRead
+from agent_comms.registry.presence_reads import ClaimGenerationRead
 from agent_comms.registry.threads import Thread
 
 

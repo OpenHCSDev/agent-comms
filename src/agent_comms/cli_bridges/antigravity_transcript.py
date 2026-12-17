@@ -22,8 +22,7 @@ from agent_comms.cli_bridges.history import (
     PositionedJsonLines,
 )
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, SessionFacts
-from agent_comms.cli_bridges.transcript_identity import TranscriptIdentity
-from agent_comms.nominal.field_codec import StoredSessionId
+from agent_comms.cli_bridges.shared import TranscriptIdentity
 from agent_comms.registry.thread_text import NamedSession
 
 
@@ -58,18 +57,15 @@ class AntigravityJsonLines(PositionedJsonLines[AntigravityRecord]):
 
     def latest_checkpoint(self, stream: BinaryIO, boundary: int) -> tuple[int, str] | None:
         """Return ``(step_index, created_at)`` for the newest ``CHECKPOINT`` record, if any."""
-        for offset, raw in self.reverse_lines(stream, boundary):
-            for checkpoint in self.decode_line(raw, offset).compacted_at():
+        for record in self.reverse_records(stream, boundary):
+            checkpoints: tuple[tuple[int, str], ...] = record.compacted_at()
+            for checkpoint in checkpoints:
                 return checkpoint
         return None
 
     def latest_usage_tokens(self, stream: BinaryIO, boundary: int) -> int:
         """Return ``input_tokens + cache_read_tokens`` from the newest token-reporting step."""
-        for offset, raw in self.reverse_lines(stream, boundary):
-            tokens = self.decode_line(raw, offset).context_tokens()
-            if tokens > 0:
-                return tokens
-        return 0
+        return next((tokens for record in self.reverse_records(stream, boundary) if (tokens := record.context_tokens()) > 0), 0)
 
 
 class AntigravityTranscriptIdentity(TranscriptIdentity):
@@ -96,7 +92,6 @@ class AntigravityTranscript(
     """Antigravity writes one JSONL transcript per conversation at
     `~/.gemini/<product>/brain/<conversation_id>/.system_generated/logs/transcript.jsonl`."""
 
-    suffixes = frozenset({".jsonl"})
     COMPACT_FILENAME: ClassVar[str] = "transcript.jsonl"
     FULL_FILENAME: ClassVar[str] = "transcript_full.jsonl"
 
@@ -112,9 +107,10 @@ class AntigravityTranscript(
 
     def facts(self, stream: BinaryIO, boundary: int) -> Iterator[RuntimeUpdate]:
         del stream, boundary
-        conversation_id = self.conversation_id_of(self.source)
-        if not self.session.holds(StoredSessionId(conversation_id)):
-            raise ValueError("The transcript belongs to a different Antigravity conversation.")
+        conversation_id = self.require_session(
+            self.conversation_id_of(self.source),
+            "The transcript belongs to a different Antigravity conversation.",
+        )
         yield SessionFacts(source_id=conversation_id)
 
 

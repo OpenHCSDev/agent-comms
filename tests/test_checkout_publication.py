@@ -19,7 +19,7 @@ from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.storage_projection import StorageProjection
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.tool_denial import StorageDenied
+from agent_comms.transport.tool_declaration import StorageDenied
 from source_revision_fixture import SourceRepository
 
 

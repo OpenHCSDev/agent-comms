@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from agent_comms.cli_support.conversation_limits import ConversationLimitsCliCommand
-from agent_comms.cli_support.named_thread import NamedThreadCliCommand
+from agent_comms.cli_support.command_mixins import ConversationLimitsCliCommand
+from agent_comms.cli_support.command_mixins import NamedThreadCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.execution.claude_session_file import ClaudeSessionFile
@@ -20,23 +20,16 @@ from agent_comms.execution.imported_messages import ImportLimits
 from agent_comms.execution.transcript_sources import LatestPage, PagePosition
 from agent_comms.transcript.transcripts import Transcripts
 
-@dataclass(frozen=True, slots=True)
-class BusTranscriptImport:
-    """The newest bus transcript pages that fit the limits, read backwards from the latest."""
-
-    transcripts: Transcripts
-    thread: str
-
-    def snapshot(self, harness: type[Harness], project: Path, limits: ImportLimits) -> ImportSnapshot:
-        buffer = ImportBuffer(limits)
-        position: PagePosition = LatestPage()
-        while True:
-            page = self.transcripts.capture_page_read(self.thread, position=position).read()
-            if not buffer.add_older(page.events) or not page.has_older:
-                break
-            position = page.before.earlier_page()
-        buffer.source_id, buffer.project = self.thread, str(project)
-        return buffer.snapshot(harness)
+def bus_transcript_import_snapshot(transcripts: Transcripts, thread: str, harness: type[Harness], project: Path, limits: ImportLimits) -> ImportSnapshot:
+    buffer = ImportBuffer(limits)
+    position: PagePosition = LatestPage()
+    while True:
+        page = transcripts.capture_page_read(thread, position=position).read()
+        if not buffer.add_older(page.events) or not page.has_older:
+            break
+        position = page.before.earlier_page()
+    buffer.source_id, buffer.project = thread, str(project)
+    return buffer.snapshot(harness)
 
 
 
@@ -64,7 +57,7 @@ class ClaudeCodeThreadCliCommand(
     def apply(self, ctx: CliBus) -> ClaudeCodeThreadMoved:
         thread = ctx.registry.require(self.name)
         worktree = Path(thread.worktree)
-        snapshot = BusTranscriptImport(ctx.transcripts, self.name).snapshot(
+        snapshot = bus_transcript_import_snapshot(ctx.transcripts, self.name, 
             self.harness, worktree, self.limits)
         session = ClaudeSessionFile.fresh(worktree)
         written = snapshot.claude_code_session(session)

@@ -11,7 +11,7 @@ from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
 from agent_comms.planning.goal_actions import OwnerInvocable, PausedGoalAction, SetGoalAction
 from agent_comms.planning.goal_execution import GoalExecution
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from delivery_owner_fixture import canonical_agent
 
 

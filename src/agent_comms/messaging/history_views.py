@@ -51,23 +51,24 @@ from agent_comms.messaging.notification_assignment import (
     NotificationAssignment,
     NotificationSelection,
 )
+from agent_comms.messaging.notification_contracts import NotificationSource
 from agent_comms.messaging.notification_evidence import (
     FirstRecipient,
     OutcomeViewer,
     RecipientCursor,
     RecipientLimit,
 )
-from agent_comms.messaging.notification_source import NotificationSource
 from agent_comms.messaging.retained_task_facts import RetainedTaskFacts
 from agent_comms.messaging.revision_views import ActivityView
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
 from agent_comms.nominal.field_codec import WireForm
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.presence_reads import ThreadSourceReader
+from agent_comms.registry.relationship_store import CollaborationLedger
 from agent_comms.registry.thread_views import CountedRead, InboxRead, ThreadRecord, ThreadView
 from agent_comms.transport.bus_context import BusViews, ThreadPresentationBatch
 from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.registry.history_read_source import HistoryReadSource
-from agent_comms.registry.notification_selection_read import ThreadSourceReader
 from agent_comms.registry.activity import ActivityCapture, ObservedActivity
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.catalog_store import ChannelCatalog
@@ -106,7 +107,6 @@ from agent_comms.presentation import (
     WireRevision,
 )
 from agent_comms.registry.catalog_document import CatalogDocument
-from agent_comms.registry.collaboration_ledger import CollaborationLedger
 from agent_comms.registry.thread_presentation import (
     NoThreadPresentation,
     ThreadPresentation,

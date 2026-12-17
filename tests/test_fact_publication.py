@@ -23,7 +23,7 @@ from agent_comms.execution.runtime_observations import (
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.text_route_update import TextRouteUpdate
 from agent_comms.nominal.field_codec import AcpSessionId
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 
 
 class Destination(AcpUpdateSink):

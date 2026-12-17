@@ -46,7 +46,7 @@ from agent_comms.registry.thread_identity import (
 )
 from agent_comms.team.pi_rule_gate import PiRedeal
 from agent_comms.team.rule_deal import OffDealMode
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from delivery_owner_fixture import canonical_agent
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX PTY acceptance")

@@ -5,7 +5,7 @@ from __future__ import annotations
 from itertools import islice
 
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_support.context_option import ContextOptionCliCommand
+from agent_comms.cli_support.command_mixins import ContextOptionCliCommand
 from agent_comms.execution.turn_context import ContextManifestChange
 
 

@@ -6,7 +6,7 @@ from typing import Annotated
 
 from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.cli_bridges.history import OfflineHistory
-from agent_comms.cli_support.importing import ImportingCliCommand
+from agent_comms.cli_support.command_mixins import ImportingCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.installer.harness_install import Harness
 from agent_comms.nominal.field_codec import Argument, PathText

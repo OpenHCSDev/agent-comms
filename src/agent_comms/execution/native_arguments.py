@@ -415,7 +415,7 @@ class ClmLocalProvider(ModelProvider, declared_name="clm-local"):
 
     @classmethod
     def native_tool_mode(cls, mode: NativeToolMode, owner: CodingToolOwner) -> NativeToolMode:
-        from agent_comms.execution.context_language_model import ContextLanguageModelMode
+        from agent_comms.execution.channel_coding_tools import ContextLanguageModelMode
 
         return ContextLanguageModelMode(owner)
 

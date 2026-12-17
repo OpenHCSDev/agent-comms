@@ -205,7 +205,8 @@ from agent_comms.projects.remote_transport import RemoteTransportAuthority, SshT
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.slop import DeclarationDerivation, Slop
-from agent_comms.transport.tool_denial import StorageDenied
+from agent_comms.transcript.transcript_events import OrderCall, TurnDigest
+from agent_comms.transport.tool_declaration import StorageDenied
 from agent_comms.projects.work_branches import (
     BranchComparison,
     BranchDifference,
@@ -245,6 +246,25 @@ from agent_comms.storage.typed_table import (
 from agent_comms.team.rule_file import RuleFile
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import ToolRefusedError
+
+
+@dataclass(frozen=True)
+class OrderWork(ToolResult):
+    problem: str
+    thread: ThreadIncarnation
+    since: float
+    calls: tuple[OrderCall, ...]
+
+    @classmethod
+    def read(
+        cls, problem: str, thread: ThreadIncarnation, since: float, turns: tuple[TurnDigest, ...]
+    ) -> OrderWork:
+        """Each call once by tool_call_id, newest first."""
+        calls: dict[ToolCallId, OrderCall] = {}
+        for turn in reversed(turns):
+            for event in turn.events:
+                event.record_call(calls, since)
+        return cls(problem, thread, since, tuple(reversed(calls.values())))
 
 
 class ProblemGoals(ABC):

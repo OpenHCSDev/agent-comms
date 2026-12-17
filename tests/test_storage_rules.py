@@ -59,7 +59,7 @@ from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.team.standing_rules import StorageHomeMissing
 from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.tool_denial import SelectedToolDenied, StorageDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied, StorageDenied
 from source_revision_fixture import SourceRepository
 from agent_comms.cli_verbs.repositories import RepositoriesCliCommand
 

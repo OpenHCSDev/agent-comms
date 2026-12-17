@@ -6,8 +6,7 @@ from dataclasses import (
 )
 from typing import Annotated
 
-from agent_comms.messaging.activity_clocks import ChannelActivity
-from agent_comms.messaging.activity_maximum import ActivityMaximum
+from agent_comms.messaging.activity_clocks import ActivityMaximum, ChannelActivity
 from agent_comms.storage.typed_table import Column
 
 

@@ -21,16 +21,11 @@ from agent_comms.coordination.optional_awareness_projection import OptionalAware
 from agent_comms.coordination.owner_fence import prepare_fence_token
 from agent_comms.coordination.snapshot import RecoverySnapshot
 from agent_comms.coordination.tables.assignments import WakeAssignment
-from agent_comms.coordination.tables.executions import WireOrigin
 from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.execution.channel_coding_tools import SelectedCodingToolOwner
-from agent_comms.execution.coding_child import CodingChild, ToollessMode
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_pi import NativeTurnResult
-from agent_comms.execution.private_send_stage import (
-    FullNativeSend,
-    TriageNativeSend,
-)
+from agent_comms.execution.private_send_stage import FullNativeSend
 from agent_comms.execution.selected.actions import (
     BatchSelectedAction,
     SelectedAction,
@@ -38,10 +33,7 @@ from agent_comms.execution.selected.actions import (
 from agent_comms.execution.selected.participant import SelectedParticipant
 from agent_comms.execution.selected.result import CoordinatedTurn
 from agent_comms.execution.selected.session import SelectedSession
-from agent_comms.execution.selected.triage import (
-    RejectedTriageOutcome,
-    SelectedTriageOutcome,
-)
+from agent_comms.execution.selected.triage import SelectedTriageOutcome
 from agent_comms.execution.turn_context import (
     RecordedContextTurn,
     RenderedInput,
@@ -60,8 +52,7 @@ from abc import ABC, abstractmethod
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 from agent_comms.execution.turn_context import InstructionSegment
 from agent_comms.messaging.channel_targets import ChannelTarget, CommandTarget, NamedTarget
-from agent_comms.messaging.channels import Channel
-from agent_comms.messaging.explicit_reply_channel import ExplicitReplyChannel
+from agent_comms.messaging.channels import Channel, ExplicitReplyChannel
 from agent_comms.messaging.message_bus import MessageBus
 from asyncio import CancelledError
 from contextlib import asynccontextmanager
@@ -467,74 +458,3 @@ class TriageAnswer:
     settled: tuple[WakeAssignment, ...]
 
 
-@dataclass(frozen=True)
-class SelectedConsideration:
-    participant: SelectedParticipant
-
-    async def run(self, execution, session):
-        participant = self.participant
-        if not participant.batch.requires_triage:
-            await participant.require_current()
-            created = participant.store.create(
-                participant.batch.execution_id, WireOrigin,
-                participant.lookup,
-                execution.max_attempts,
-                sources=participant.batch.sources,
-            ).value
-            return await execution.full(participant, session, created)
-        with participant.cursor_delivery.measurements.operation("triage_prompt"):
-            await participant.transition(
-                PreparingPhase(f"Preparing triage for {len(participant.batch.sources)} messages in {participant.batch.target}")
-            )
-            stage = TriageNativeSend(participant.batch.assignments)
-            prompt = SelectedPrompt(participant).triage()
-        request = await SelectedRequest.reserve(
-            participant,
-            session,
-            stage,
-            prepare_fence_token(),
-            prompt,
-        )
-        async def asked(request: SelectedRequest) -> tuple[NativeTurnResult, SelectedTriageOutcome]:
-            await participant.transition(PromptAcceptancePhase())
-            result = await request.claim_scope.execute(
-                execution,
-                model=participant.model,
-                # The ask runs on the child its answer will use, allowing it nothing.
-                selected_tool_mode=ToollessMode(
-                    CodingChild(comms=participant.comms, thread=participant.owner.thread)),
-                observe_event=participant.observe_triage,
-            )
-            await participant.transition(PublishingPhase())
-            return result, SelectedTriageOutcome.acquire(result.text)
-
-        async with request.native_failures():
-            result, outcome = await asked(request)
-            first = TriageAnswer(outcome, request, result, outcome.close_ask(
-                participant, stage, request.claim_scope, result.context))
-
-        async def reask(rejected: RejectedTriageOutcome) -> TriageAnswer:
-            # Ask once more with the refusal and the decisions that would have been accepted.
-            # The replacement owns its claim revision and its failure boundary: settling it
-            # through the first stage or request would fence on the revision the burn and
-            # this reservation already moved past.
-            refreshed = stage.refreshed(participant.store)
-            replacement = await SelectedRequest.reserve(
-                participant, session.continued(first.result.context), refreshed,
-                prepare_fence_token(),
-                replace(request.claim_scope.prompt,
-                        text=f"{request.claim_scope.prompt.text}\n\n{rejected.reason()}"),
-                attempt=1,
-            )
-            async with replacement.native_failures():
-                result, outcome = await asked(replacement)
-                return TriageAnswer(outcome, replacement, result, outcome.settle(
-                    participant, refreshed, replacement.claim_scope, result.context))
-
-        answer = await first.outcome.asked_again(first, reask)
-        continued = session.continued(answer.result.context)
-        # The FULL request owns its own failure boundary. Never report its
-        # failure through the already-completed triage request's error handler.
-        return await answer.outcome.continue_turn(
-            participant, continued, answer.request.claim_scope.input_id, execution, answer.settled
-        )

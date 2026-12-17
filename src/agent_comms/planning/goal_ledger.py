@@ -33,19 +33,22 @@ from agent_comms.planning.attempt_resolution import (
     NoResolution,
     WorkDecision,
 )
-from agent_comms.planning.goal_attempt_identity import FailureNotObserved, GoalAttemptIdentity
 from agent_comms.planning.goal_attempt_phase import (
     FailedAttempt,
     GoalAttemptPhase,
     GoalAttemptTransition,
     ResolvedAttempt,
 )
+from agent_comms.planning.goal_control import (
+    FailureNotObserved,
+    GoalAttemptIdentity,
+    GoalFailureOwner,
+)
 from agent_comms.planning.goal_failure_observation import (
     GenerationFailureSource,
     GoalFailureEvidence,
     NoFailedTurnEvidence,
 )
-from agent_comms.planning.goal_failure_owner import GoalFailureOwner
 from agent_comms.planning.goal_generation import (
     BlockedGeneration,
     GenerationState,

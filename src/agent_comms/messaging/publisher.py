@@ -15,6 +15,7 @@ import agent_comms.execution.input_attempt as input_attempt
 import agent_comms.execution.input_disposition as input_disposition
 import agent_comms.registry.registry_store as registry_store
 from agent_comms.execution.context_provenance import Provenance
+from agent_comms.messaging.message_files import Carried, CarriesNothing
 from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.execution.input_root_authority import InputRootAuthority
 from agent_comms.coordination.response_acknowledgement import canonical_publication_key
@@ -27,7 +28,6 @@ from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.audience_manifest import freeze_audience
 from agent_comms.messaging.bus import Bus, BusSnapshot, ClaimRecord, PrivateRecord
 from agent_comms.messaging.message_reads import RecordBuilder
-from agent_comms.messaging.carried import Carried, CarriesNothing
 from agent_comms.messaging.channel_targets import CommandTarget, NamedTarget
 from agent_comms.messaging.channels import Channel
 from agent_comms.messaging.envelope_claim_transitions import (

@@ -67,6 +67,19 @@ from agent_comms.storage.store_files import (
 )
 from agent_comms.nominal.text_digest import TextDigest
 
+class ClosableResource(ABC):
+    """A resource whose context-manager exit closes it."""
+
+    @abstractmethod
+    def close(self) -> None: ...
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        self.close()
+
+
 T = TypeVar("T")
 
 

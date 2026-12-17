@@ -6,8 +6,7 @@ from typing import Annotated, ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.execution.native_failure_reads import NativeResponseErrorRead
-from agent_comms.execution.native_failures import NativePiUnavailable
+from agent_comms.execution.native_failures import NativePiUnavailable, NativeResponseErrorRead
 from agent_comms.execution.pi_wire import (
     OpenPayload,
     PiField,
@@ -17,15 +16,14 @@ from agent_comms.execution.pi_wire import (
     RenderedPiValue,
     UnknownPayload,
 )
-from agent_comms.nominal.field_codec import PresentMember, ToolCallId, WireName
+from agent_comms.nominal.field_codec import PresentMember, WireName
 from agent_comms.transcript.transcript_events import (
     AssistantTranscript,
     ThinkingTranscript,
-    ToolStartTranscript,
+    ToolCallHeader,
     UserTranscript,
 )
-from agent_comms.transport.tool_declaration import ToolDeclaration
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied, ToolDeclaration
 
 
 @dataclass(frozen=True)
@@ -203,19 +201,16 @@ class ThinkingContent(ToolRoundAllowedContent):
 
 
 @dataclass(frozen=True)
-class ToolCallContent(ToolRoundAllowedContent, declared_name="toolCall"):
+class ToolCallContent(ToolRoundAllowedContent, ToolCallHeader, declared_name="toolCall"):
     def tool_calls(self) -> tuple[ToolCallContent, ...]:
         return (self,)
 
-    def assistant_transcript(self, position: int, timestamp: float):
-        return [
-            ToolStartTranscript(position=position, timestamp=timestamp, tool_call_id=self.id, tool_name=self.name, raw_input=self.arguments,
-                                tool=ToolDeclaration.record(self.name, self.arguments, call_id=self.id))
-        ]
+    @property
+    def tool_record(self):
+        return ToolDeclaration.record(self.name, self.arguments, call_id=self.id)
 
-    id: ToolCallId
-    name: str
-    arguments: object
+    def assistant_transcript(self, position: int, timestamp: float):
+        return [self.started(position, timestamp)]
 
 
 

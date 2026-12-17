@@ -15,7 +15,7 @@ from agent_comms.projects.remote_transport import (
     TransportFile,
     TransportSocket,
 )
-from agent_comms.transport.tool_denial import StorageDenied
+from agent_comms.transport.tool_declaration import StorageDenied
 
 
 @dataclass(frozen=True)

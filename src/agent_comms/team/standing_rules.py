@@ -574,11 +574,18 @@ class UndatedIndependentStandingRule(IndependentStandingRule, UndatedStandingRul
     """Composes IndependentStandingRule, UndatedStandingRule."""
 
 
-@dataclass(frozen=True)
-class StorageViolation(UndatedStandingRule, FamilyScan, declared_name=None):
-    """One family scan shares each held unit's storage snapshot between its violations."""
 
+
+@dataclass(frozen=True)
+class StorageHomeMissing(UndatedStandingRule, FamilyScan):
     storage: UnitStorage
+    @classmethod
+    def violated(cls, storage: UnitStorage) -> bool:
+        return storage.missing_home
+
+    def line(self) -> str:
+        return (f'{self.storage.unit.name} declared home {self.storage.home.path} is missing.'
+                f' who deleted it? -> restore the home checkout')
 
     @classmethod
     def scan_observed(cls, comms: BusContext,
@@ -604,20 +611,6 @@ class StorageViolation(UndatedStandingRule, FamilyScan, declared_name=None):
             storage = UnitStorage.read(registry.storage_rule, thread, reads)
             found.extend(member(storage) for member in members if member.violated(storage))
         return tuple(found)
-
-    @classmethod
-    @abstractmethod
-    def violated(cls, storage: UnitStorage) -> bool: ...
-
-
-class StorageHomeMissing(StorageViolation):
-    @classmethod
-    def violated(cls, storage: UnitStorage) -> bool:
-        return storage.missing_home
-
-    def line(self) -> str:
-        return (f'{self.storage.unit.name} declared home {self.storage.home.path} is missing.'
-                f' who deleted it? -> restore the home checkout')
 
 
 @dataclass(frozen=True)

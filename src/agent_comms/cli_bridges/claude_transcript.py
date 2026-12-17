@@ -40,7 +40,7 @@ from agent_comms.messaging.message_files import MessageFile, MessageFileContent
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.watched import ChangeSignal
-from agent_comms.nominal.field_codec import FieldCodec, StoredSessionId
+from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_text import NamedSession, NoThreadText, ThreadText
 from agent_comms.storage.native_changes import ChangeSource, FileSource
 
@@ -88,8 +88,7 @@ class ClaudeJsonLines(PositionedJsonLines[ClaudeRecord]):
     def opening_before(self, stream: BinaryIO, boundary: int) -> int:
         """Recover the actual opening, including every prompt folded into that occurrence."""
         opening = boundary
-        for offset, raw in self.reverse_lines(stream, boundary):
-            record = self.decode_line(raw, offset)
+        for record in self.reverse_records(stream, boundary):
             if record.ends_turn():
                 break
             opening = record.opening_position(opening)
@@ -107,12 +106,9 @@ class ClaudeTranscript(ClaudeJsonLines, JsonLinesFile[ClaudeRecord], ClaudeHisto
     """Claude Code writes one transcript file per session (`<id>.jsonl`) and per subagent
     (`<id>/subagents/agent-<id>.jsonl`), under ~/.claude/projects."""
 
-    suffixes = frozenset({'.jsonl'})
-
     def facts(self, stream: BinaryIO, boundary: int) -> Iterator[RuntimeUpdate]:
         """The file is named by its session; a subagent's task description is beside it, not in it."""
-        if not self.session.holds(StoredSessionId(self.source.stem)):
-            raise ValueError('The transcript belongs to a different Claude session.')
+        self.require_session(self.source.stem, 'The transcript belongs to a different Claude session.')
         meta = self.source.with_suffix('.meta.json')
         title = (ThreadText.external(SubagentMeta.model_validate_json(meta.read_bytes()).description)
                  if meta.is_file() else NoThreadText())
@@ -122,8 +118,8 @@ class ClaudeTranscript(ClaudeJsonLines, JsonLinesFile[ClaudeRecord], ClaudeHisto
         """Where the newest record that decides it says this agent stands, read newest first
         without the older prefix; a transcript with no such record is malformed and fails."""
         with self.source.open('rb') as stream:
-            return next(progress for offset, raw in self.reverse_lines(stream, stream.seek(0, 2))
-                        for progress in self.decode_line(raw, offset).subagent_progress())
+            return next(progress for record in self.reverse_records(stream, stream.seek(0, 2))
+                        for progress in record.subagent_progress())
 
     @staticmethod
     def subagents(session: Path) -> tuple[Path, ...]:

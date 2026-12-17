@@ -31,8 +31,8 @@ from agent_comms.execution.publication_measurements import (
     CoordinatorWait,
     WorkCpu,
 )
+from agent_comms.storage.locked_store import ClosableResource
 from agent_comms.storage.store_files import DEFAULT_STORE_CONTENTION, StoreContention
-from agent_comms.closable import ClosableResource
 from agent_comms.coordination.results import AlreadyApplied
 from agent_comms.coordination.results import Applied
 from agent_comms.coordination.tables.attempts import AttemptRecord
@@ -626,12 +626,6 @@ class Coordination(ClosableResource, CoordinationWork, CoordinationSessionOwner)
                 pointer.pointer_revision,
                 pointer.execution_id.otherwise(None) == execution_id,
             )
-
-
-class StandaloneCoordination(Coordination):
-    """SQL-only consumers explicitly select the standalone session capability."""
-
-    session_type = CoordinationSession
 
 
 class CoordinationWorker(CoordinationRoute):

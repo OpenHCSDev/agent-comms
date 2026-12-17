@@ -41,7 +41,7 @@ from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_waits import GoalWait
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.threads import Thread
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 
 
 @dataclass(frozen=True)

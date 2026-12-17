@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Self
 
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_support.named import NamedCliCommand
+from agent_comms.cli_verbs.cli_verb import NamedCliCommand
 from agent_comms.cli_verbs.cli_command import TargetActionCommand
 from agent_comms.cli_verbs.rule_gate import RuleGateCommand, ThreadRuleGateConfiguredResult
 from agent_comms.execution.native_arguments import NativeArguments

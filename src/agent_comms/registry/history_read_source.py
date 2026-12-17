@@ -1,13 +1,13 @@
 """The existing relationship and human-selection scopes a history reader needs."""
 
 from agent_comms.execution.input_ingress import InputIngressContext
+from agent_comms.registry.relationship_file import RelationshipCatalogSource
 from agent_comms.registry.threads import Thread
 from agent_comms.messaging.bus_reader import BusReader
 from collections.abc import Iterable
 from pathlib import Path
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.relationship_catalog_source import RelationshipCatalogSource
 from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.messaging.display_sources import SentHistorySource
 from agent_comms.registry.thread_views import ThreadView

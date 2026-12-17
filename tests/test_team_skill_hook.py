@@ -110,7 +110,7 @@ from agent_comms_hooks.board import (
     BoardEntry,
 )
 from agent_comms_hooks.reread import ReminderProgram
-from agent_comms_hooks.shell_commands import EmergencyHookStop
+from agent_comms_hooks.shell_commands import way_out
 from agent_comms_hooks.skill import (
     DealtDeck,
     DeckReader,
@@ -788,7 +788,7 @@ def test_core_gate_lets_the_emergency_hook_stop_through_and_names_it(
     assert refused(capsys, gated(transcript, "Bash", {"command": f"{stop}; ls"},
                                  comms=team_bus, binding=team_binding))
     gated(transcript, "Bash", {"command": "ls"}, comms=team_bus, binding=team_binding).judge()
-    assert EmergencyHookStop.way_out in json.loads(
+    assert way_out in json.loads(
         capsys.readouterr().out)["hookSpecificOutput"]["permissionDecisionReason"]
 
 

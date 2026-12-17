@@ -3,6 +3,13 @@
 from abc import ABC, abstractmethod
 
 
+class RuntimeInfoProjection[Info](ABC):
+    __slots__ = ()
+
+    @abstractmethod
+    def project_runtime_info(self, current: Info) -> Info: ...
+
+
 class RuntimeInfoWrites[Observation](ABC):
     __slots__ = ()
 

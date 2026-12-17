@@ -7,7 +7,7 @@ from agent_comms.coordination.errors import CoordinationBeginUnavailable
 from agent_comms.coordination.session import NativeCoordinationSession
 from agent_comms.execution.native_runtime_input import SelectedToolSlot
 from agent_comms.nominal.field_codec import SlotId, ToolCallId
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 
 
 def record_selected_terminal(

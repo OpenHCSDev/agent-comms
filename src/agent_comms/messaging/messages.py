@@ -22,10 +22,16 @@ from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.turn_origin import TurnOrigin
+from agent_comms.messaging.activity_clocks import MessageClockSource
 from agent_comms.messaging.bus_activity_index import BusActivityIndex
 from agent_comms.messaging.bus_display_index import BusDisplayIndex
 from agent_comms.messaging.bus_projection_tables import BusDerivedTables
 from agent_comms.messaging.channel_targets import CommandTarget, ThreadTarget
+from agent_comms.messaging.channels import (
+    MembershipTransition,
+    NoMembershipChange,
+    RoleActivitySource,
+)
 from agent_comms.messaging.display_references import NO_HISTORY_SOURCE, MessageHistory
 from agent_comms.messaging.envelope_claim_transitions import (
     ClaimOwner,
@@ -36,13 +42,7 @@ from agent_comms.messaging.envelope_claim_transitions import (
     ResourceClaim,
     UnclaimedResource,
 )
-from agent_comms.messaging.membership_transition import (
-    MembershipTransition,
-    NoMembershipChange,
-    RoleActivitySource,
-)
 from agent_comms.messaging.mentions import ThreadMention
-from agent_comms.messaging.message_clock_source import MessageClockSource
 from agent_comms.messaging.message_directions import MessageDirections
 from agent_comms.messaging.message_reads import (
     MessageDeliveryRead,

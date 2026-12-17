@@ -68,7 +68,7 @@ from agent_comms.transport.native_tool_transport import (
     ToolListener,
     UnboundToolTransport,
 )
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 
 # Stay well below the existing native RPC record cap (1 MiB, including JSON).
 _MAX_CONTENT = 128 * 1024

@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_support.thread_lifecycle import ThreadLifecycleCliCommand
+from agent_comms.cli_support.command_mixins import ThreadLifecycleCliCommand
 from agent_comms.cli_verbs.cli_command import TargetActionCommand
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.owner_lifecycle import OwnerRestartSelection

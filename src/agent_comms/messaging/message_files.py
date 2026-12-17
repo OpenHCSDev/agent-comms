@@ -12,13 +12,13 @@ from __future__ import annotations
 import base64
 import binascii
 import re
+from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import Annotated, ClassVar
 
 from agent_comms.execution.image_input import Base64Sized
-from agent_comms.messaging.carried import Carried
 from agent_comms.messaging.message_reference import MessageReference, MessageReferenceName
 from agent_comms.nominal.field_codec import FieldCodec, MessageId, WireName, WireOmitDefault
 from agent_comms.storage.typed_table import (
@@ -32,6 +32,17 @@ from agent_comms.transport.request import tool_field
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import ToolRefusedError
 from agent_comms.nominal.text_digest import TextDigest
+
+class Carried(ABC):
+    @abstractmethod
+    def named(self, message: MessageReference) -> None:
+        """The publication has its reference and has not committed."""
+
+
+class CarriesNothing(Carried):
+    def named(self, message: MessageReference) -> None:
+        pass
+
 
 MAX_MESSAGE_FILE_MIB = 32
 MAX_MESSAGE_FILE_BYTES = MAX_MESSAGE_FILE_MIB * 1024 * 1024

@@ -20,7 +20,7 @@ from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
 from agent_comms.execution.tool_results import ToolDiff
 from agent_comms.execution.turn_item import NativeItemId
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, ToolCallId
-from agent_comms.transcript.transcript_events import ToolEndTranscript, ToolStartTranscript
+from agent_comms.transcript.transcript_events import ToolCallHeader, ToolEndTranscript, ToolStartTranscript
 from agent_comms.transport.native_tools import (
     BashTool,
     EditTool,
@@ -39,21 +39,14 @@ from agent_comms.transport.tool_declaration import (
 
 
 @dataclass(frozen=True)
-class ToolCall:
+class ToolCall(ToolCallHeader):
     """A call as the runtime sent it, with the same preview and history as a native tool."""
 
-    id: ToolCallId
-    name: str
     arguments: dict[str, JsonValue]
 
     @property
     def title(self) -> str:
         return ToolDeclaration.for_name(self.name).label
-
-    def started(self, position: int | NativeItemId, timestamp: float) -> ToolStartTranscript:
-        return ToolStartTranscript(
-            position=position, timestamp=timestamp, tool_call_id=self.id, tool_name=self.name, raw_input=self.arguments
-        )
 
     def ended(
         self, text: str, ok: bool, position: int | NativeItemId, timestamp: float
@@ -89,8 +82,9 @@ class DecodedToolCall(ToolCall):
     def title(self) -> str:
         return ToolDeclaration.caption(self.name, self.tool)
 
-    def started(self, position: int | NativeItemId, timestamp: float) -> ToolStartTranscript:
-        return replace(super().started(position, timestamp), tool=self.tool)
+    @property
+    def tool_record(self) -> ToolDeclaration:
+        return self.tool
 
     def context_read_paths(self) -> tuple[str, ...]:
         return self.tool.context_read_paths()

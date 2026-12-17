@@ -3,10 +3,10 @@
 from abc import abstractmethod
 from collections.abc import Callable
 
-from agent_comms.execution.context_owner import ContextOwner
+from agent_comms.execution.turn_context import ContextOwner
 from agent_comms.nominal.field_codec import TurnId
+from agent_comms.registry.presence_reads import ThreadRoleSource
 from agent_comms.registry.thread_identity import TurnFence, TurnIdentity
-from agent_comms.registry.thread_role_source import ThreadRoleSource
 
 
 class TaskOwner(ContextOwner, ThreadRoleSource):

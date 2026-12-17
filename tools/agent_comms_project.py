@@ -41,8 +41,7 @@ from agent_comms.installer.runtime_resolution import StackSources
 from agent_comms.installer.target_tree import STEPS
 from agent_comms.nominal import field_codec
 from agent_comms.nominal.field_codec import boundary_decoder
-from agent_comms.planning.nominal_census import NominalCensus
-from agent_comms.planning.phase_evidence import MainTree
+from agent_comms.planning.phase_evidence import MainTree, NominalCensus
 from agent_comms.planning.plan_phase_base import PlanPhase
 from agent_comms.planning.plan_reading import PlanReading
 from agent_comms.projects.checkouts import Checkout

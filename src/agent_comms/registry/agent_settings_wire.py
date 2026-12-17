@@ -19,6 +19,28 @@ from agent_comms.nominal.field_codec import FieldCodec, WireValue, boundary_deco
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.team.prompt_reads import DealtSource
 
+class SettingRole:
+    """A role, by its category: ACP's name for a session option filling it."""
+
+    category: ClassVar[str]
+
+
+class ModelSetting(SettingRole):
+    category: ClassVar[str] = "model"
+
+
+class ThinkingSetting(SettingRole):
+    category: ClassVar[str] = "thought_level"
+
+
+class ServiceTierSetting(SettingRole):
+    category: ClassVar[str] = "model_config"
+
+
+class ContextEditSetting(SettingRole):
+    category: ClassVar[str] = "context_edit_policy"
+
+
 SCOPE_SEPARATOR = "::"
 
 

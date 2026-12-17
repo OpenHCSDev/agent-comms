@@ -66,8 +66,8 @@ from agent_comms.messaging.notification_assignment import (
     NotificationAssignmentRead,
     NotificationSelection,
 )
+from agent_comms.messaging.notification_contracts import NotificationSource
 from agent_comms.messaging.notification_evidence import OwnerOutcomes
-from agent_comms.messaging.notification_source import NotificationSource
 from agent_comms.messaging.page_traversal import HistorySourceKey
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.messaging.routing import TurnRouting

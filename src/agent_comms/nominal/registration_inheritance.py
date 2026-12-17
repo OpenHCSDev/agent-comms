@@ -22,12 +22,6 @@ class PredicateInheritance[T](RegistrationInheritance[T]):
     def inherits(cls, incoming: object) -> bool: ...
 
 
-class InheritMissing[T](PredicateInheritance[T]):
-    @classmethod
-    def inherits(cls, incoming: object) -> bool:
-        return incoming is None
-
-
 class InheritEmpty[T](PredicateInheritance[T]):
     @classmethod
     def inherits(cls, incoming: object) -> bool:

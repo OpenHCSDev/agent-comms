@@ -427,16 +427,6 @@ class WireRequired(FlagDirective):
     pass
 
 
-class NullPolicy(FieldDirective, ABC):
-    @abstractmethod
-    def rejects_null(self, declared: Field) -> bool: ...
-
-
-class WireNonNull(FlagDirective, NullPolicy):
-    def rejects_null(self, declared: Field) -> bool:
-        return self.value
-
-
 @boundary_decoder
 def default_holds_value(declared: Field) -> bool:
     """A dataclass spells a declared ``= None`` default as None; that, or a declared null
@@ -444,7 +434,7 @@ def default_holds_value(declared: Field) -> bool:
     return declared.default is not None and NullPresence.holds_value(declared.default)
 
 
-class DefaultNonNull(NullPolicy):
+class DefaultNonNull(FieldDirective):
     def rejects_null(self, declared: Field) -> bool:
         return default_holds_value(declared)
 
@@ -848,7 +838,7 @@ class FieldPlan(ViewColumn):
     @cached_property
     def reject_null(self) -> bool:
         return any(
-            policy.rejects_null(self.declared) for policy in NullPolicy.single(self.annotation)
+            policy.rejects_null(self.declared) for policy in DefaultNonNull.single(self.annotation)
         )
 
     @cached_property

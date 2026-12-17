@@ -27,7 +27,7 @@ from agent_comms.execution.native_arguments import GivenArguments
 from agent_comms.execution.process_platform import NativeBinding, ProcessIdentity
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.registry.notification_selection_read import ThreadSourceReader
+from agent_comms.registry.presence_reads import ThreadSourceReader
 from agent_comms.registry.thread_identity import OwnerIdentity
 from agent_comms.transport.tool_result import ToolResult
 

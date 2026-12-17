@@ -12,7 +12,6 @@ from abc import (
     abstractmethod,
 )
 from collections.abc import (
-    Callable,
     Mapping,
     Sequence,
 )
@@ -24,13 +23,7 @@ from dataclasses import (
 from pathlib import Path
 from typing import ClassVar, Protocol
 
-from agent_comms_hooks import (
-    ClaudeHook,
-    ClaudeHookProgram,
-    HookRecord,
-    LaunchedPrompt,
-    SessionFailure,
-)
+from agent_comms_hooks import ClaudeHook, ClaudeHookProgram, HookRecord, SessionFailure, carried
 from agent_comms_hooks.board import SessionWire
 from agent_comms_hooks.process_claim import ProcessSingleton
 from agent_comms_hooks.shell_commands import ConnectCommand
@@ -297,7 +290,7 @@ class SessionHookProgram(ClaudeHookProgram):
     @classmethod
     def main(cls) -> None:
         try:
-            record = LaunchedPrompt.carried(json.load(sys.stdin))
+            record = carried(json.load(sys.stdin))
             hook = ClaudeHook.decode(record)
             SessionEndpoint(hook.session_id).session().invoke(cls, record)
         except SessionFailure as error:

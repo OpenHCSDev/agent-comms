@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property, partial
@@ -11,13 +12,20 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_history import RepositoryReads
 from agent_comms.projects.remote_transport import RemoteTransportAuthority, RemoteWriteTarget
 from agent_comms.projects.repository_sources import RepositorySource
-from agent_comms.projects.repository_storage import RepositoryReader
 from agent_comms.projects.shell_effects import StorageEffect
 from agent_comms.projects.storage_admission import CheckoutDestination, StorageAdmission
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.threads import Thread
 from agent_comms.transport.native_tool_call import CodingCall
 from agent_comms.transport.tool_request import ServedRequest
+
+
+class RepositoryReader(ABC):
+    """A declared tool that can show its actual read-only repository call."""
+
+    @classmethod
+    @abstractmethod
+    def example(cls, root: Path) -> str: ...
 
 
 @dataclass

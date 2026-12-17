@@ -23,20 +23,71 @@ from agent_comms.messaging.channel_sources import (
 from agent_comms.messaging.channel_targets import ChannelTarget, PersonalChannelTarget, Tag
 from agent_comms.messaging.display_order import ChannelSort, CreatedThreadSort, ThreadSort
 from agent_comms.messaging.display_sources import ChannelSortView, SortedChannel
-from agent_comms.messaging.explicit_reply_channel import ExplicitReplyChannel
-from agent_comms.messaging.membership_transition import MembershipTransition
-from agent_comms.messaging.projection_source import ProjectionSource
-from agent_comms.nominal.field_codec import CatalogExclude
+from agent_comms.messaging.projection_source import AwaitingAnswerOutputs, ProjectionSource
+from agent_comms.nominal.field_codec import CatalogExclude, NullMember
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
     ChannelSettingsScope,
     GlobalSettingsScope,
     SavedViewSettingsScope,
 )
+from agent_comms.registry.presence_reads import TaggedThreadSource
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.roster_visibility import RosterVisibility
-from agent_comms.registry.tagged_thread_source import TaggedThreadSource
 from agent_comms.transport.tool_result import ToolResult
+
+
+class RoleActivitySource(ProjectionSource, AwaitingAnswerOutputs):
+    """A message's role and membership determine its awaited answers."""
+
+    __slots__ = ()
+
+
+class MembershipTransition(DeclaredFamily, RoleActivitySource, affix="Membership"):
+    @classmethod
+    def conversation_role[Role](
+        cls,
+        membership_role: Callable[[type[MembershipTransition]], Role],
+        ordinary_role: Callable[[], Role],
+    ) -> Role:
+        del ordinary_role
+        return membership_role(cls)
+
+    @classmethod
+    def between(cls, previous: bool, current: bool) -> tuple[type[MembershipTransition], ...]:
+        return tuple(member for member in cls.members_with(cls) if member.applies(previous, current))
+
+    @staticmethod
+    @abstractmethod
+    def applies(previous: bool, current: bool) -> bool: ...
+
+
+class JoinedMembership(MembershipTransition):
+    @staticmethod
+    def applies(previous: bool, current: bool) -> bool:
+        return not previous and current
+
+
+class LeftMembership(MembershipTransition):
+    @staticmethod
+    def applies(previous: bool, current: bool) -> bool:
+        return previous and not current
+
+
+@dataclass(frozen=True, slots=True)
+class NoMembershipChange(NullMember, RoleActivitySource):
+    def conversation_role[Role](
+        self,
+        membership_role: Callable[[type[MembershipTransition]], Role],
+        ordinary_role: Callable[[], Role],
+    ) -> Role:
+        del membership_role
+        return ordinary_role()
+
+
+class ExplicitReplyChannel:
+    def require_explicit_selected_reply(self) -> None:
+        """A reply here must be an explicit send, not automatic completion."""
 
 
 class ChannelMemberIndex[Member: ChannelMemberSource](dict[str, tuple[Member, ...]]):
@@ -98,7 +149,15 @@ class Channel(
     archived: bool = False
     any_mode: bool = False
 
-    includes_all_channels: ClassVar[bool] = False
+    def history_page[Page, Messages](
+        self,
+        channel: Callable[[str, Messages, bool], Page],
+        everything: Callable[[str, Messages, bool], Page],
+        messages: Messages,
+        has_older: bool,
+    ) -> Page:
+        del everything
+        return channel(self.name, messages, has_older)
 
     @property
     def settings_scope(self) -> AgentSettingsScope:
@@ -332,7 +391,15 @@ class NonRoutableChannel:
 
 
 class AnyChannel(NonRoutableChannel, BuiltinChannelView):
-    includes_all_channels: ClassVar[bool] = True
+    def history_page[Page, Messages](
+        self,
+        channel: Callable[[str, Messages, bool], Page],
+        everything: Callable[[str, Messages, bool], Page],
+        messages: Messages,
+        has_older: bool,
+    ) -> Page:
+        del channel
+        return everything(self.name, messages, has_older)
 
     @classmethod
     def history_scope[Scope](cls, scopes: type[ChannelScopeFactory[Scope]]) -> Scope:

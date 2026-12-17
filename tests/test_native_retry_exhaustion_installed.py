@@ -16,7 +16,7 @@ from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
 from agent_comms.execution.pi_native_backend import PiNativeBackend
 from agent_comms.execution.pi_payloads import NativeMessageFailureSource
 from agent_comms.execution.turn_input_source import NoTurnAcceptance
-from agent_comms.transport.acp_update_sink import AcpUpdateSink
+from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from delivery_owner_fixture import canonical_agent
 
 RATE_LIMIT = "Too many requests for this provider"

@@ -50,7 +50,7 @@ from agent_comms.execution.following_input_contracts import FollowingInputRetire
 from agent_comms.execution.image_input import ImageInput
 from agent_comms.execution.input_disposition import InputDispositions, InputDocument
 from agent_comms.execution.input_effects import InputEffects
-from agent_comms.execution.input_event_source import InputEventSource, InputEventState
+from agent_comms.execution.agent_events import InputEventSource, InputEventState
 from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.proven_source_coverage import SourcePrefix
@@ -89,8 +89,7 @@ from agent_comms.execution.turn_input_source import (
     NoTurnAcceptance,
     OriginalTurnInput,
 )
-from agent_comms.execution.turn_outcome import TurnOutcome
-from agent_comms.execution.turn_terminal import OwnerStop
+from agent_comms.execution.turn_terminal import OwnerStop, TurnOutcome
 from agent_comms.messaging.agent_inbox import (
     NewestTakenInput,
     TakenInputAfterSeq,

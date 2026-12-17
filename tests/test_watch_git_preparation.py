@@ -44,7 +44,7 @@ from agent_comms.installer.native_build_inputs import (
     GitAcquisitionCancelled,
     GitLaunch,
 )
-from agent_comms.planning.nominal_census import NominalCensus
+from agent_comms.planning.phase_evidence import NominalCensus
 from agent_comms.planning.orders import (
     CitedEvidence,
     DraftPullRequest,

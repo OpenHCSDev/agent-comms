@@ -21,7 +21,7 @@ from agent_comms.planning.goal_execution import (
 )
 from agent_comms.planning.goal_ledger import FailedTurnEvidence
 from agent_comms.planning.goal_states import PauseSource, StatedBlockReason
-from agent_comms.planning.goal_wait_target import GoalWaitTarget
+from agent_comms.planning.goal_waits import GoalWaitTarget
 from agent_comms.planning.goals import Goal, GoalCheckpoint, GoalDeclaration
 
 

@@ -6,7 +6,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution.cli_turn import CliTurn, InterruptibleCliTurn, NoCliTurn
 from agent_comms.execution.pi_counts import PiCount, UnreportedCount
-from agent_comms.execution.runtime_info_projection import RuntimeInfoProjection
+from agent_comms.execution.runtime_info_source import RuntimeInfoProjection
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 
 from abc import abstractmethod

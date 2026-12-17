@@ -663,22 +663,14 @@ class SidebarReading(ReadingObservation[ObserveSidebar]):
             yield result
 
 
-@dataclass(frozen=True)
-class RetainedTeamFrames:
-    """The heartbeat's retained atomic publication for one reader selection."""
-
-    selection: TeamBoardSelection
-
-    def observed(
-        self, comms: Comms, revision: WireRevision, reading: ReadingObservation,
-    ) -> Generator[ObservationStep]:
-        outcome = UnreadableHistory.outcome(
-            lambda: TeamHudObserved(
-                revision,
-                TeamBoardPublicationStore.read_cut(comms.root, self.selection),
-            ),
-        )
-        yield outcome.team_hud_step(revision, reading)
+def retained_team_frames_observed(selection: TeamBoardSelection, comms: Comms, revision: WireRevision, reading: ReadingObservation) -> Generator[ObservationStep]:
+    outcome = UnreadableHistory.outcome(
+        lambda: TeamHudObserved(
+            revision,
+            TeamBoardPublicationStore.read_cut(comms.root, selection),
+        ),
+    )
+    yield outcome.team_hud_step(revision, reading)
 
 
 class TeamHudReading(ReadingObservation[ObserveTeamHud]):
@@ -690,7 +682,7 @@ class TeamHudReading(ReadingObservation[ObserveTeamHud]):
         self, comms: Comms, revision: WireRevision,
     ) -> Generator[ObservationStep]:
         """Consume the root-owned atomic publication for this selection."""
-        return RetainedTeamFrames(self.request.selection).observed(comms, revision, self)
+        return retained_team_frames_observed(self.request.selection, comms, revision, self)
 
     def read(
         self, comms: Comms, revision: WireRevision,

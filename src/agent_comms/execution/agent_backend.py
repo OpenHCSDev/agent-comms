@@ -30,18 +30,17 @@ from metaclass_registry.declared_family import DeclaredFamily, FamilyMember
 from metaclass_registry.discovery import import_module_preserving_root_logging
 
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.input_root_authority import TranscriptHistorySource
 from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.process_platform import ProcessState
+from agent_comms.execution.turn_terminal import TurnOutcome
 from agent_comms_hooks import ToolRefusedError
 from agent_comms.execution.agent_event import AgentEvent
-from agent_comms.execution.backend_query import BackendQuery, BackendQueryResponse, TurnInputContent
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.history_view import OwnHistory
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import CompactionCap, ModelProvider
 from agent_comms.execution.session_revision import NoSessionObservation, SessionObservation
-from agent_comms.execution.transcript_cursor_reads import TranscriptHistorySource
-from agent_comms.execution.turn_outcome import TurnOutcome
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, TurnId
 from agent_comms.nominal.served_declaration import ServesDeclaration
@@ -57,6 +56,37 @@ if TYPE_CHECKING:
     from agent_comms.execution.owned_turn import TurnDelivery
     from agent_comms.execution.turn_runner import TurnRunner
     from agent_comms.registry.threads import Thread
+
+
+class BackendQuery(ABC):
+    """An inspection query handled by backends that support native inspection."""
+
+
+class BackendQueryResponse(ABC):
+    """The response payload returned by a backend inspection query."""
+
+
+class TurnInputContent(ABC):
+    """Prepared input payload handed to ThreadServingBackend.run_turn."""
+
+    text: str
+    images: tuple[object, ...]
+    contributions: tuple[object, ...]
+
+    @abstractmethod
+    def acp_prompt_blocks(self) -> list[dict[str, object]]:
+        """Render this input as ACP prompt content blocks."""
+
+
+class HarnessSession(DeclaredFamily, affix="History", discovery_package="agent_comms.cli_bridges"):
+    """A harness session's declared readers and bridges, selected by their capabilities.
+
+    The root sits below the coordinator tables so a coordinator row or input origin can name
+    the bridge that made a delivery attempt without importing harness installer or process
+    management machinery.
+    """
+
+    harness: ClassVar[type]
 
 
 class TurnPublicationRecorder[Lease, Cursor, Routing](ABC):

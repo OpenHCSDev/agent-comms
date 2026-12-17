@@ -29,7 +29,7 @@ from agent_comms.coordination.obligation_states import (
     FailedResponse,
     SilentResponse,
 )
-from agent_comms.coordination.tables.replay_fact import ReplayFact
+from agent_comms.coordination.results import ReplayFact
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
 from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Failed, Terminal

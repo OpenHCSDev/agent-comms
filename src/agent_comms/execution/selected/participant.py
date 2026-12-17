@@ -17,10 +17,10 @@ from metaclass_registry.mro_dispatch import (
 from agent_comms.comms import Comms
 from agent_comms.context_segments.wake import SelectedWakeSegment
 from agent_comms.coordination.cohort import (
+    DrainRecipient,
     _claim_record,
     pending_sealed_assignments,
 )
-from agent_comms.coordination.cohort_foreground import DrainRecipient
 from agent_comms.coordination.cohort_schema import CohortTable
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.errors import (

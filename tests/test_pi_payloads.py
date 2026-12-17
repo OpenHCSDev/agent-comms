@@ -53,7 +53,7 @@ from agent_comms.registry.thread_model import (
 )
 from agent_comms.transport.native_tool_call import RefusedCodingCall
 from agent_comms.transport.native_tools import NativeToolDeclaration
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 
 
 def decode(record):

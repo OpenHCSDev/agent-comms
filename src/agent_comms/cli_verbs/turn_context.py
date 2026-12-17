@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from itertools import takewhile
 
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.cli_support.context_option import SelectedContextCliCommand
+from agent_comms.cli_support.command_mixins import SelectedContextCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.execution.turn_context import ContextManifest
 

@@ -42,7 +42,7 @@ from agent_comms.storage.storage_room import NoRoomNeeded
 from agent_comms.transport.native_tool_call import RefusedCodingCall
 from agent_comms.transport.native_tools import CodingTool, McpToolCall, NativeToolDeclaration
 from agent_comms.transport.tool_declaration import NoToolRecord, ToolDeclaration
-from agent_comms.transport.tool_denial import SelectedToolDenied
+from agent_comms.transport.tool_declaration import SelectedToolDenied
 from coding_owner_fixture import OwnerDouble
 
 

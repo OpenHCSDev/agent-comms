@@ -14,6 +14,7 @@ from metaclass_registry.mro_dispatch import handles
 from agent_comms.execution.child_process import Platform, WorkerStart
 from agent_comms.execution.process_platform import ProcessName
 from agent_comms.execution.thread_launch import ThreadLaunch
+from agent_comms.storage.locked_store import ClosableResource
 from agent_comms.transport.remote_core import RemoteCoreAccess
 from agent_comms.transport.request import (
     DispatchedCoreAccess,
@@ -23,7 +24,6 @@ from agent_comms.transport.request import (
 )
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.observation_wire import EncodedConnection
-from agent_comms.closable import ClosableResource
 
 _remote: RemoteCoreAccess
 REMOTE_READ_PROCESS = ProcessName("ac-core-read")

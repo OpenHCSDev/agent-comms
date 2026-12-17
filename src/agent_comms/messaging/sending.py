@@ -17,7 +17,7 @@ from agent_comms.coordination.assignment_store import AssignmentStore
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.session import NativeCapture, NativeCoordinationSession
 from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
-from agent_comms.execution.harness_session import HarnessSession
+from agent_comms.execution.agent_backend import HarnessSession
 from agent_comms.errors import (
     RelationViolationError,
     TodoError,
@@ -52,12 +52,13 @@ from agent_comms.messaging.messages import (
     MessageRole,
     NoticeRole,
 )
-from agent_comms.messaging.mention_workload import MentionedWork, MentionWorkload
 from agent_comms.messaging.surface_provider import CommsSurfaceProvider
 from agent_comms.messaging.send_result import (
     CorrectionComplete,
     CorrectionFailed,
     CorrectionResult,
+    MentionedWork,
+    MentionWorkload,
     SendResult,
 )
 from agent_comms.nominal.field_codec import ThreadLookup

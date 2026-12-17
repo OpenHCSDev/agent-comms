@@ -18,8 +18,7 @@ from metaclass_registry.declared_family import DeclaredFamily, DeclaredFirstMemb
 from agent_comms.cli_bridges.delivery_outcome import Outcome
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.context_provenance import Provenance, WireProvenance
-from agent_comms.execution.delivers_input import DeliversInput
-from agent_comms.execution.input_lookup import InputLookup
+from agent_comms.execution.input_root_authority import DeliversInput, InputLookup
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_directions import MessageDirections
 from agent_comms.messaging.message_reads import MessageReferencesRead
