@@ -20,6 +20,7 @@ from agent_comms_hooks.process_claim import (
     ClaimHeldError,
     ProcessSingleton,
 )
+from agent_comms.storage.store_files import AtomicFile
 
 
 @dataclass(frozen=True)
@@ -153,7 +154,7 @@ class InstallLogs:
         marker = logs / self.cause_file
         if marker.exists():
             marker = logs / f"cause-{Id128.mint()}.json"
-        marker.write_text(json.dumps(FieldCodec.encode(InstallCause(repo, main))))
+        AtomicFile(marker).write_text(json.dumps(FieldCodec.encode(InstallCause(repo, main))))
 
     @property
     def prefix(self) -> str:

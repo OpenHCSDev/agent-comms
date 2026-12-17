@@ -59,6 +59,7 @@ from agent_comms.transport.branch_files import (
 from agent_comms.transport.bus_context import BusBackedStore, BusContext
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.storage.locked_store import RuntimePatternFile
+from agent_comms.storage.store_files import AtomicFile
 
 TAIL_BYTES = 2000
 KILL_GRACE = 30.0
@@ -484,8 +485,8 @@ class ToolCallRun(BackgroundRun):
     def applied(self, call: Callable[[], ToolResult]) -> RunOutcome:
         """The call's result, or its failure, is the run's output."""
         try:
-            self.log.write_text(json.dumps(
-                FieldCodec.encode(call().to_wire()), default=str), encoding="utf-8")
+            AtomicFile(self.log).write_text(json.dumps(
+                FieldCodec.encode(call().to_wire()), default=str))
         except (
             CommandFailure,
             ValueError,

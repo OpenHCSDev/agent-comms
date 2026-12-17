@@ -42,6 +42,7 @@ from agent_comms.resources.limit import (
     Verdict,
 )
 from agent_comms.resources.procfs import CPULoad, MemoryInfo, MemoryPressure
+from agent_comms.storage.store_files import AtomicFile
 
 GIB = 1024**3
 @dataclass(frozen=True)
@@ -601,7 +602,7 @@ def monitor_notify(level: str, reasons: tuple[str, ...]) -> None:
     if previous == level:
         return
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    STATE_FILE.write_text(json.dumps({"level": level, "reasons": list(reasons)}) + "\n")
+    AtomicFile(STATE_FILE).write_text(json.dumps({"level": level, "reasons": list(reasons)}) + "\n")
     if level != "healthy" and shutil.which("notify-send"):
         subprocess.run(
             ["notify-send", "-u", "critical" if level == "act" else "normal",

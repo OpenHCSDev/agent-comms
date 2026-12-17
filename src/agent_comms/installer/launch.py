@@ -28,6 +28,7 @@ from agent_comms.installer.request import InstallRequest
 from agent_comms.installer.target_tree import TargetTree
 from agent_comms.nominal.field_codec import FieldCodec, PathText
 from agent_comms.projects.checkout_allocations import StorageRule
+from agent_comms.storage.store_files import AtomicFile
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,7 @@ class InstallRun:
         """The install runs in its own unit and reads its request from a file beside the bus,
         so stopping the caller's unit, the connector's included, cannot cut it short."""
         tree = TargetTree(self.scratch, self.target, repo=self.command.checkout)
-        self.unit.request.write_text(json.dumps(FieldCodec.encode(self)))
+        AtomicFile(self.unit.request).write_text(json.dumps(FieldCodec.encode(self)))
         print(f"install: {self.unit.unit} runs {self.target[:12]}; "
               f"diagnostics {self.unit.errors}", file=sys.stderr, flush=True)
         self.unit.start(
