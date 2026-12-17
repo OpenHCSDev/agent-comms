@@ -23,6 +23,7 @@ from agent_comms.cli_bridges.antigravity_subagents import (
 )
 from agent_comms.cli_bridges.history import AntigravityAcpSession
 from agent_comms.comms import Comms
+from agent_comms.errors import RelationViolationError
 from agent_comms.execution.agent_backend import (
     CompactionOutcome,
     FailedCompaction,
@@ -827,6 +828,11 @@ class AntigravityAcpBackend(
         return descriptor.session_id, True, actual.db_path
 
     async def _sync_configuration(self, session_id: AcpSessionId, thread) -> None:
+        if thread.backend.served() is not AntigravityAcpBackend:
+            raise RelationViolationError(
+                f"Thread {thread.name!r} uses backend {thread.backend.declared_name!r}, "
+                "not antigravity_acp; restart owner on its configured backend."
+            )
         wanted_model = thread.model.set_model(_selected_model_name)
         if wanted_model and wanted_model != self._applied_model:
             await self._process.set_config_option(session_id, AcpConfigKey("model"), wanted_model)

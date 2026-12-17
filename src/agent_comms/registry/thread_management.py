@@ -405,7 +405,8 @@ class ThreadManagement(ThreadArchiver):
                 current.session_file
                 if prior.is_resumable()
                 else RegistrySessionLocation.from_path(
-                    prior.new_location(self.root, current.worktree.path).read_key, self.root,
+                    native_backend.new_location(self.root, current.worktree.path).read_key,
+                    self.root,
                 )
             )
             switched = current.without_turn().as_member(
@@ -671,7 +672,10 @@ class ThreadManagement(ThreadArchiver):
                 )
             return updated
 
-        return self._configure_member(original, NativeThread, configure)
+        updated = self._configure_member(original, NativeThread, configure)
+        if updated.backend is not original.backend:
+            self.stop_owner_for_switch(original.name)
+        return updated
 
     def set_cli_inbox_configuration(
         self, original: Thread, model: ThreadModel, configuration: NextTurnConfiguration,

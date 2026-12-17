@@ -20,9 +20,13 @@ class NativeThreadCliCommand(
     help = "Switch an independent CLI-inbox thread onto native Pi without changing its identity"
 
     def apply(self, ctx: CliBus) -> ThreadExecutionResult:
-        switched = ctx.threads.switch_to_native(self.name)
+        threads = ctx.threads
+        prior_session = threads.registry.require(self.name).session_file
+        switched = threads.switch_to_native(self.name)
         return ThreadExecutionResult(
             thread=switched.name,
             execution=FieldCodec.encode(type(switched)),
-            session_preserved=switched.runtime.is_resumable(),
+            session_preserved=(
+                switched.session_file == prior_session and switched.runtime.is_resumable()
+            ),
         )

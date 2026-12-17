@@ -1194,8 +1194,12 @@ class Thread(
             self.running_model(info.model, default), self.process_identity,
             status.display_label(), self.backend, owner=owner)
 
-    def left_native_runtime(self, options) -> None:
-        """After its owner's own pick: a thread still on its native runtime keeps it."""
+    def left_native_runtime(
+        self, options, previous_backend: type[AgentBackend] | None = None,
+    ) -> None:
+        """After its owner's own pick: retire if the pick moved the thread to another backend."""
+        if previous_backend is not None and self.backend is not previous_backend:
+            options.schedule_retire_after_switch()
 
     def apply_chosen_model(
         self, threads: ThreadConfigurationTarget, configuration: NextTurnConfiguration,
@@ -1343,8 +1347,11 @@ class ExternalThread(UnsupportedCliModelAccess, Thread):
             status.display_label(), self.cli_identity,
             info.cli_session, info.cli_directory, owner=owner)
 
-    def left_native_runtime(self, options) -> None:
+    def left_native_runtime(
+        self, options, previous_backend: type[AgentBackend] | None = None,
+    ) -> None:
         """A thread its owner just moved onto a CLI inbox no longer runs on that runtime."""
+        del previous_backend
         options.schedule_retire_after_switch()
 
     def can_stop_turn(self, runtime: RuntimeInfo) -> bool:
