@@ -126,6 +126,7 @@ from agent_comms.transport.tools.ui_grant import (
     RenewUiGrantTool,
     UiGrantRenewed,
 )
+from agent_comms.storage.store_files import AtomicFile
 
 """A JSON-RPC request id, as the client chose it."""
 
@@ -421,7 +422,7 @@ class ConnectorServeModelTool(ThreadsArea, ConnectorTool, declared_name="comms_s
             child = SpawnedProcess.launch(
                 command, stdio=DetachedChildStdio(stdout=output),
                 lifetime=OutlivesLauncherLifetime)
-        record.write_text(json.dumps(FieldCodec.encode(child.identity)), encoding="utf-8")
+        AtomicFile(record).write_text(json.dumps(FieldCodec.encode(child.identity)))
         return ModelServed(self.name, child.identity, str(log), self.endpoint, self.model,
                            started=True)
 
