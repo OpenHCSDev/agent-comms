@@ -499,7 +499,9 @@ class CatalogSelection(ModelPickAccess, ABC):
     thinking_level: type[ThinkingChoice]
     service_tier: ServiceTier
 
-    def preferred_backend_name(self, backend_for_provider: Callable[[type[ModelProvider]], str]) -> str:
+    def preferred_backend_name(
+        self, backend_for_provider: Callable[[type[ModelProvider]], str]
+    ) -> str:
         return self.model.catalog_backend_name(backend_for_provider)
 
     def cli_inbox_picks[Pick](self, picks: Iterable[Pick]) -> tuple[Pick, ...]:

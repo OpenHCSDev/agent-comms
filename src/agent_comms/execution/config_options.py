@@ -247,7 +247,8 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
         """The connection's admitted lists, configured by settings at the picker's scope,
         ordered with the selection's active backend first."""
         default_backend = NewThreadBackend.selected().declared_name
-        backend_for = lambda provider: AgentBackend.for_provider(provider).declared_name
+        def backend_for(provider):
+            return AgentBackend.for_provider(provider).declared_name
         instances = tuple(
             replace(
                 harness.catalogued(self.answered(listing), settings),
@@ -259,7 +260,11 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
         if extra:
             instances = (
                 *instances,
-                CliModels(name=CliInboxSelection.choice_label, listing=ListedModels(extra), login=()),
+                CliModels(
+                    name=CliInboxSelection.choice_label,
+                    listing=ListedModels(extra),
+                    login=(),
+                ),
             )
         preferred = thread.preferred_backend_name(backend_for)
         if not preferred:

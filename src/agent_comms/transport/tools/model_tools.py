@@ -38,10 +38,10 @@ class ModelChanged(ToolResult):
     model: ThreadModel
     thinking_level: ThinkingLevelField
     service_tier: ServiceTier
-    forked_from: Annotated[str | None, WireOmitDefault()] = None
+    forked_from: Annotated[str, WireOmitDefault()] = ""
 
     def summary(self) -> str:
-        if self.forked_from is not None:
+        if self.forked_from:
             return f"Forked {self.forked_from} → {self.thread} ({self.model})"
         return f"Model set to {self.model} on {self.thread}"
 

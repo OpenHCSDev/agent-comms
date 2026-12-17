@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
+from typing import cast
 
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
@@ -14,6 +15,8 @@ from agent_comms.execution.acp_extension import (
     TurnChangedUpdate,
     UpdateMetadata,
 )
+from agent_comms.execution.agent_backend import AgentBackend
+from agent_comms.execution.config_options import ModelConfigOption
 from agent_comms.execution.input_attempt import UNOBSERVED_DELIVERY_SCOPE
 from agent_comms.execution.input_disposition import DeliveryOverview
 from agent_comms.messaging.bus_identity import BusIdentityStore
@@ -42,7 +45,6 @@ from agent_comms.presentation import WireRevision
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
-    ModelSetting,
     ScopedSettingsProjection,
 )
 from agent_comms.registry.registry_document import (
@@ -71,11 +73,6 @@ from agent_comms.transport.tool_request import (
     ThreadsArea,
 )
 from agent_comms.transport.tool_result import ToolResult
-from typing import cast
-from agent_comms.execution.agent_backend import AgentBackend
-from agent_comms.execution.config_options import ModelConfigOption
-from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingChoice
-from agent_comms.registry.thread_model import CatalogSelection, ThreadModel
 from agent_comms.transport.tools.model_tools import (
     CommsModelCatalogTool,
     ModelCatalog,
@@ -269,7 +266,9 @@ class ServedCommsModelCatalogTool(SettingsScreenRead[ModelCatalog], CommsModelCa
             tuple(replace(instance, listing=instance.listing.preferred_by(selection.thread, ()))
                   for instance in option.catalogue(selection, settings, refresh=self.refresh)),
             selection.connection,
-            current_backend=selection.thread.backend.declared_name,
+            current_backend=selection.preferred_backend_name(
+                lambda provider: AgentBackend.for_provider(provider).declared_name
+            ),
         )
 
 

@@ -60,9 +60,6 @@ class CreateThreadCliCommand(
     def project_path(self) -> Path:
         return self.project.path
 
-    def cli_inbox_picks[Pick](self, picks: Iterable[Pick]) -> tuple[Pick, ...]:
-        return self.available_model_picks(picks)
-
     def apply(self, ctx: CliBus) -> ThreadCreatedResult:
         options = ConfigOptions.for_route(ctx.route)
         asyncio.run(options.validate(self))
@@ -82,6 +79,9 @@ class CreateThreadCliCommand(
 class NewThreadCliCommand(CreateThreadCliCommand, declared_name="new"):
     help = "Create a new thread"
     menu_label = "New thread"
+
+    def cli_inbox_picks[Pick](self, picks: Iterable[Pick]) -> tuple[Pick, ...]:
+        return self.available_model_picks(picks)
 
     @classmethod
     def project_bindings(cls, comms: CliBus, project: Checkout) -> tuple[Self, ...]:
