@@ -196,11 +196,6 @@ class NativeEntry(TaggedPayload, EvidenceBearingPiPayload, RecordedEntry, Declar
     def session_name(self, current: str | None) -> str | None:
         return current
 
-    def sync_session_name(
-        self, path: Path, name: str, following: Sequence[NativeEntry],
-    ) -> None:
-        """Non-header entries never own a session-name append."""
-
     @property
     def stop_reason(self):
         return PendingStopReason
@@ -651,32 +646,6 @@ class SessionEntry(NativeEntry):
             id=PiSessionId.fresh(), version=STRICT_SESSION_VERSION, cwd=ReportedText(str(cwd)),
             timestamp=RecordedTimestamp.written(at),
         )
-
-    def sync_session_name(
-        self, path: Path, name: str, following: Sequence[NativeEntry],
-    ) -> None:
-        """Append a Pi v3 ``session_info`` entry when this header is v3 and the name changed."""
-        if self.version != STRICT_SESSION_VERSION:
-            return
-        last_id: FreshNativeId | RootEntry = RootEntry()
-        last_name: str | None = None
-        for entry in following:
-            for entry_id in entry.id.present():
-                last_id = entry_id
-            last_name = entry.session_name(last_name)
-        if last_name == name:
-            return
-        record = SessionInfoEntry(
-            id=FreshNativeId.fresh(),
-            parent_id=last_id,
-            timestamp=RecordedTimestamp.written(datetime.now(UTC)),
-            name=ReportedText(name),
-        )
-        try:
-            with path.open("a", encoding="utf-8") as handle:
-                handle.write(FieldCodec.compact(record.to_wire()) + "\n")
-        except OSError:
-            return
 
     def require_reopen(self) -> PiSessionId:
         """Saved native execution supports v3; display may decode older headers."""

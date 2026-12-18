@@ -569,7 +569,6 @@ class ThreadManagement(ThreadArchiver):
                 thread.name,
                 claimed.name,
                 title=GivenThreadText(claimed.title),
-                sync_session=False,
             )
 
     def rename_managed_thread(
@@ -638,19 +637,13 @@ class ThreadManagement(ThreadArchiver):
         new_name: str,
         *,
         title: ThreadText,
-        sync_session: bool = True,
     ) -> RenameThreadResult:
         previous, current = edit.document.rename(name, new_name)
         self._write_title(edit, current, title)
         edit.commit()
-        thread = edit.document.require(current)
         changed = previous != current
         if changed:
             edit.released.append(partial(self._rename_stores, previous, current))
-        if sync_session:
-            edit.released.append(
-            partial(thread.session_file.sync_session_name, thread.backend, title.otherwise(""))
-        )
         return RenameThreadResult(previous, current, changed)
 
     def _write_title(self, edit: RegistryEdit, name: str, title: ThreadText) -> None:

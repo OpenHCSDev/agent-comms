@@ -39,10 +39,6 @@ class SessionFile(SubclassUnion, affix="SessionFile"):
         del conversation_id
         return False
 
-    def sync_session_name(self, backend: type[AgentBackend], name: str) -> None:
-        """Push a thread rename into the underlying native session file when supported."""
-        del backend, name
-
 
 @dataclass(frozen=True, slots=True, eq=False)
 class RegistrySessionLocation(RecordMember, SessionFile, declared_name=None):
@@ -114,9 +110,6 @@ class BoundSessionLocation(RegistrySessionLocation, declared_name=None):
 
     def writable_location(self, backend: type[AgentBackend]) -> RuntimeLocation:
         return self.located(backend, self.writable(self.root))
-
-    def sync_session_name(self, backend: type[AgentBackend], name: str) -> None:
-        self.location(backend).sync_session_name(name)
 
     @staticmethod
     def located(backend: type[AgentBackend], path: Path) -> RuntimeLocation:

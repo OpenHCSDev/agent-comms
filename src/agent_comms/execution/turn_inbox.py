@@ -211,16 +211,24 @@ class SendNow(TurnInboxItem):
 
 
 @dataclass(frozen=True)
-class UseSettings(TurnInboxItem):
-    """Ask the running turn to refresh its stored model settings.
+class UseSessionName(TurnInboxItem):
+    """The native writer applies the display name selected in Core."""
 
-    The backend applies them from its next model call; the call in flight
-    finishes on the settings it started with.
+    name: str
+
+
+@dataclass(frozen=True)
+class UseSettings(TurnInboxItem):
+    """Apply Core's stored controls through the native session's own writer.
+
+    Model changes take effect at the next model call. The session name is
+    journaled by that same writer, including while a tool call is running.
     """
 
     model: ThreadModel
     thinking_level: ThinkingLevelField
     context_window: PiCount
+    session_name: UseSessionName
 
 
 @dataclass(frozen=True)

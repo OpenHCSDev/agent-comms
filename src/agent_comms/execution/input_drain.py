@@ -1471,7 +1471,7 @@ class InputDrain(
     ) -> TurnInbox:
         """Open the live turn inbox and capture its configured settings."""
         inbox = self.state(session_id).open_inbox()
-        self.sessions.config.turn_started(session_id, owner)
+        inbox.put_nowait(self.sessions.config.turn_started(session_id, owner))
         return inbox
 
     async def send_now(self, session_id: AcpSessionId) -> None:

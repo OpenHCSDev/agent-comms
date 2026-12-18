@@ -46,7 +46,7 @@ from agent_comms.execution.fresh_private_session import create_fresh_private_ses
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import NativeArguments
 from agent_comms.execution.native_child import NativeChildState, PiSessionChild
-from agent_comms.execution.native_entries import ImportedSessionWriter, NativeEntry, NativeEvidenceScope
+from agent_comms.execution.native_entries import ImportedSessionWriter, NativeEvidenceScope
 from agent_comms.execution.imported_conversation import ImportedConversation
 from agent_comms.installer.harness_install import PiHarness
 from agent_comms.execution.native_failures import NativePiUnavailable
@@ -193,25 +193,6 @@ class PiHelper(DeclaredFamily, affix="Helper"):
 #   pi-agent-core dist/types.d.ts   AgentEvent union (agent_start .. tool_execution_end)
 #   dist/modes/rpc/rpc-mode.js      output(): response, extension_ui_request, extension_error
 #   stack/native/patch-native-steering.py  steering_interrupt_started / _completed
-def sync_pi_session_name(path: Path, name: str) -> None:
-    """Append a Pi v3 ``session_info`` entry when ``path`` is a Pi session file."""
-    if not name:
-        return
-    if path.suffix != ".jsonl" or not path.is_file():
-        return
-    try:
-        raw_lines = [line for line in path.read_bytes().splitlines() if line.strip()]
-    except OSError:
-        return
-    if not raw_lines:
-        return
-    try:
-        entries = [NativeEntry.read(raw) for raw in raw_lines]
-    except (MalformedRecord, ValueError):
-        return
-    entries[0].sync_session_name(path, name, entries[1:])
-
-
 @dataclass(frozen=True)
 class RuntimeForkRequest:
     package: str
@@ -391,9 +372,6 @@ class PiSessionFile(NativeTranscriptLocation, PiSessionFileDeclaration):
         return SessionRevision.observe(NativeSessionFiles.for_identity(
             NativeEvidenceScope.locate_session(self.path),
             root=root, owner=thread.incarnation.require_recorded()))
-
-    def sync_session_name(self, name: str) -> None:
-        sync_pi_session_name(Path(self.path), name)
 
     @property
     def saved_model(self) -> ThreadModel:

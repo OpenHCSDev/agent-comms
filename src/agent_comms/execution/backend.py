@@ -521,6 +521,10 @@ class NativeSession(
         """
         self.request_observer(progress, self.native.proc.identity)
 
+    @handles(pi.SessionInfoChanged)
+    async def session_named(self, event: pi.SessionInfoChanged) -> None:
+        self.native.session_name = event.name
+
     async def apply_native_event(self, event) -> tuple[events.AgentEvent, ...]:
         if await self.dispatch(event) is None:
             return ()
