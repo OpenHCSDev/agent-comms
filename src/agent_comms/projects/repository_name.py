@@ -24,6 +24,7 @@ READ_TIMEOUT_SECONDS = 60
 class RepositoryName(WireValue):
     owner: str
     name: str
+    metavar: ClassVar[str] = "OWNER/REPO"
     _part: ClassVar[re.Pattern[str]] = re.compile(r"(?!\.{1,2}$)[\w.-]+\Z")
 
     def __post_init__(self) -> None:

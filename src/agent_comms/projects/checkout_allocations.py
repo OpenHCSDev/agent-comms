@@ -271,6 +271,7 @@ class RepositoryCheckoutAllocation(ProblemCheckoutAllocation, RepositoryAllocati
 
 @dataclass(frozen=True)
 class GoalCheckoutAllocation(RepositoryAllocation, WorkCheckoutAllocation):
+    verb: ClassVar[str] = 'goal-checkout'
     goal: GoalId
     suffix: str
 
@@ -703,7 +704,7 @@ class StorageRule(
             'Clean your own completed disposable checkouts and runtime/cache output, after '
             'checking clean source, published commits and live borrowers. Reuse the existing '
             'checkout for this agent/repository; do not allocate a new tree for each goal. '
-            'Retire an exact owned historical tree with agent-comms goal-checkout '
+            f'Retire an exact owned historical tree with agent-comms {GoalCheckoutAllocation.verb} '
             '--from YOUR_THREAD --source EXACT_OWNED_PATH remove REPOSITORY. '
             "Do not delete other agents' work, sessions, uncertain inputs or paper evidence."
         )
@@ -732,9 +733,11 @@ class StorageRule(
             f'same problem: {checkout}{self.checkout_separator}<repository name>), '
             f'created with agent-comms {OrderCheckoutAllocation.verb} --from {thread.name} add PROBLEM '
             f'(another repository: agent-comms {RepositoryCheckoutAllocation.verb} '
-            f'--from {thread.name} add PROBLEM OWNER/REPO), '
+            f'--from {thread.name} add PROBLEM {RepositoryName.metavar}). '
+            f'For an independent goal, use agent-comms {GoalCheckoutAllocation.verb} '
+            f'--from {thread.name} add /path/to/checkout. Checkouts are '
             'reused for this agent/repository across goals and orders, '
-            f'retired only when obsolete and unused with agent-comms goal-checkout '
+            f'retired only when obsolete and unused with agent-comms {GoalCheckoutAllocation.verb} '
             f'--from {thread.name} --source EXACT_OWNED_PATH remove REPOSITORY; '
             'your only scratch dir is '
             f'{self.roots_of(thread).scratch}/. '
@@ -778,7 +781,7 @@ class RuleCheckoutReuse(CheckoutReuse):
                       f'{repository}: ' + ', '.join(map(str, candidates))
                       + '. Choose independently with agent-comms select-checkout '
                       f'--from {owner.name} {repository.to_wire()} EXACT_OWNED_PATH. '
-                      'Retire only completed disposable trees with goal-checkout --source.')
+                      f'Retire only completed disposable trees with {GoalCheckoutAllocation.verb} --source.')
         return next(iter(candidates), self.fresh)
 
 
