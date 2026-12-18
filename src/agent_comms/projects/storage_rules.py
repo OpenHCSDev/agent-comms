@@ -37,7 +37,7 @@ class HomeCheckoutAllocation(CheckoutAllocation):
     @classmethod
     def read(cls, owner: Thread, path: Path, problem: str,
              suffix: str) -> Iterator[CheckoutAllocation]:
-        if path == owner.project_path:
+        if path in owner.project_paths:
             yield cls()
 
     def owns_present(self, rule: StorageRule, owner: Thread, path: Path,

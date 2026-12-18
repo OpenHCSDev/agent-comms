@@ -50,6 +50,7 @@ from agent_comms.execution import agent_events as events
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution import pi_commands as commands
 from agent_comms.execution import pi_events as pi
+from agent_comms.registry.thread_identity import OfferedTools, UnobservedTools
 from agent_comms.execution.acp_failure import ProviderRetryResult
 from agent_comms.execution.cursor_publication import CursorDelivery
 from agent_comms.execution.finish_signal import NO_FINISH_SIGNAL, FinishSignal
@@ -887,6 +888,8 @@ class TurnSession(
     ):
         super().__init__(launch, **options)
         self.tool_mode = tool_mode
+        # No offer carries across turns, even when they share one retained child.
+        self.offered: OfferedTools = UnobservedTools()
         self.make_command = make_command
         self.cursor_delivery = cursor_delivery
         self.contexts: dict[InputId, TrackedInputContext] = {}

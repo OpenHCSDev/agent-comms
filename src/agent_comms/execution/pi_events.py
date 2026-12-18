@@ -511,6 +511,9 @@ class TurnContextObserved(NativePiEvent):
         observed = session.native.published.observed(self.context)
         for segment in observed.segments:
             segment.remember_received(session.native)
+        # The registry holds a restart comparison, not this request's live catalogue.
+        # Replace, never union: deferred registrations and withdrawals both matter.
+        session.offered = observed.context.offered_tools
         yield observed
 
 

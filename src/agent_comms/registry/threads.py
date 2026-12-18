@@ -718,11 +718,13 @@ class Thread(
         `agent-comms checkout add` from a plain directory such as its home holds none."""
         return Checkout.git_roots(self.project_path)
 
+    @cached_property
+    def project_paths(self) -> frozenset[Path]:
+        return frozenset({self.project_path, *(project.resolved().path for project in self.earlier_projects)})
+
     def ran_in(self, worktree: Checkout) -> bool:
         """The current project or one this conversation moved away from."""
-        selected = worktree.resolved()
-        return selected == self.worktree.resolved() or selected in {
-            project.resolved() for project in self.earlier_projects}
+        return worktree.resolved().path in self.project_paths
 
     def relocated_checkout(self, source: Checkout, destination: Checkout) -> Thread:
         """Replace only references to a physically relocated checkout; keep turn/history facts."""
