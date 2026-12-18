@@ -298,7 +298,12 @@ class ShellLexer(shlex.shlex, ShellText):
         self.continuations: list[int] = []
         self.documents: list[HereDocument] = []
         self.target: WordTarget = ArgumentTarget()
-        super().__init__(self, posix=True, punctuation_chars=';&|><()\n')
+        # shlex prefers wordchars in words, punctuation_chars in an operator
+        # run. A suffix-only character ('-' in '<<-') belongs to both.
+        punctuation = set(''.join(Operator.members))
+        starters = {spelling[0] for spelling in Operator.members}
+        super().__init__(self, posix=True, punctuation_chars=''.join(sorted(punctuation)))
+        self.wordchars += ''.join(sorted(punctuation - starters))
         self.whitespace = ' \t\r'
         self.whitespace_split = True
 
@@ -353,14 +358,6 @@ class ShellLexer(shlex.shlex, ShellText):
             start = continuation + 2
         yield from range(start, end)
 
-    def take_adjacent(self, character: str) -> bool:
-        position = self.position
-        self.resume_at_boundary(position)
-        if self.read(1) == character:
-            return True
-        self.resume_at_boundary(position)
-        return False
-
     def resume_at_boundary(self, position: int | None = None) -> None:
         self.seek(self.position if position is None else position)
         self._pushback_chars.clear()
@@ -393,6 +390,9 @@ class ShellLexer(shlex.shlex, ShellText):
 
 class Operator(ShellWord):
     """The grammar's declarations own operator membership and behavior."""
+
+    # Only punctuation tokens contribute to shlex's alphabet, not reserved words.
+    members: ClassVar[dict[str, type[ShellWord]]] = {}
 
     @classmethod
     def decoded(cls, value: str, lexer: ShellLexer, end: int) -> ShellWord:
@@ -513,21 +513,17 @@ class WriteDescriptorRedirect(NumberedRedirect, spellings=('>&',)):
         return OutputRedirection(word.value)
 
 
-
-
-class TabbedDocumentRedirect(NumberedRedirect):
+class DocumentRedirect(NumberedRedirect, spellings=('<<',)):
     def bind(self, word: ShellWord) -> Redirection:
-        return word.tabbed_document()
+        return word.document()
 
     def operand(self) -> HereDocumentTarget:
         return HereDocumentTarget(self)
 
-    def apply(self, parser: ShellParser) -> Iterator[ShellCommand]:
-        super().apply(parser)
-        if parser.lexer.take_adjacent('-'):
-            parser.target = TabbedDocumentRedirect(
-                '<<-', self.start, parser.lexer.position, '<<-').operand()
-        return iter(())
+
+class TabbedDocumentRedirect(DocumentRedirect, spellings=('<<-',)):
+    def bind(self, word: ShellWord) -> Redirection:
+        return word.tabbed_document()
 
 
 class WordTarget:
