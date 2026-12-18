@@ -10,6 +10,7 @@ from agent_comms.comms import Comms
 from agent_comms.projects.checkout_allocations import CheckoutAllocation, StorageRule, UnitStorage
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_history import RepositoryReads
+from agent_comms.projects.private_work_directories import PrivateWorkDirectory
 from agent_comms.projects.remote_transport import RemoteTransportAuthority, RemoteWriteTarget
 from agent_comms.projects.repository_sources import RepositorySource
 from agent_comms.projects.shell_effects import StorageEffect
@@ -53,12 +54,12 @@ class StorageProjection(StorageAdmission):
         (owner,) = owners
         resolved = path.resolve()
         sources = Checkout.git_roots(resolved, *resolved.parents)
-        scratch = self.rule.roots_of(owner).scratch.resolve()
-        # The registry's scratch allocation is more specific than an enclosing
-        # source tree. A repository rooted in that allocation is still source.
-        if resolved.is_relative_to(scratch) and not any(
-                root.is_relative_to(scratch) for root in sources):
+        private_work = PrivateWorkDirectory.allocated(
+            self.rule.roots_of(owner), self.rule.checkout_base,
+        )
+        if any(directory.permits_write(resolved, sources) for directory in private_work):
             return
+        scratch = self.rule.roots_of(owner).scratch.resolve()
         store = self.comms.goals.todos
         # Moving preserves the project declaration, not an unconditional write
         # grant. A previous Git main still needs its open problem. A repository
@@ -76,11 +77,12 @@ class StorageProjection(StorageAdmission):
             resolved.is_relative_to(root) for root in allowed
         ):
             self.rule.deny(
-                f"{path} is a read/launch source, not allocated editable work of {owner.name}: "
-                "editing it needs an open problem for that repository, so run "
-                f"`agent-comms-team request add --as {owner.name} \"...\"`, then "
-                "`agent-comms-team order problem ORDER.json`, then "
-                f"`agent-comms repository-checkout --from {owner.name} add P<n> OWNER/REPO`."
+                f"{path} is neither caller-owned private work nor allocated editable "
+                f"repository source of {owner.name}. "
+                "Private work directories: "
+                + "; ".join(directory.describe() for directory in private_work)
+                + ". Repository source still needs an allocated editable checkout; "
+                "use the existing goal/checkout allocation commands."
             )
 
     def remote_authority(
