@@ -193,9 +193,6 @@ class NativeEntry(TaggedPayload, EvidenceBearingPiPayload, RecordedEntry, Declar
     def require_failed_terminal(self, parent_id: str) -> None:
         raise ValueError("Native recovery requires an unambiguous failed terminal")
 
-    def session_name(self, current: str | None) -> str | None:
-        return current
-
     @property
     def stop_reason(self):
         return PendingStopReason
@@ -818,9 +815,6 @@ class SessionInfoEntry(RoutedNativeEntry, declared_name="session_info"):
     """A Pi v3 ``session_info`` entry naming the session."""
 
     name: PiField[ReportedText | PiOmitted] = PiOmitted()
-
-    def session_name(self, current: str | None) -> str | None:
-        return self.name.value_or(current)
 
 
 @dataclass(frozen=True)
