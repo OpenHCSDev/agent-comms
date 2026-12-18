@@ -105,7 +105,10 @@ class TeamVerb(ClearingVerb, affix="Verb", discovery_package="agent_comms.team")
         ForkCaller | NoThreadCaller,
         Normalize(FieldCodec.encode),
         Argument(
-            flags=("--fork",), options={"type": ForkCaller, "help": "the acting thread's name"}
+            flags=("--fork",), options={
+                "type": ForkCaller,
+                "help": "acting thread; only an in-turn child acts for its parent",
+            }
         ),
     ] = NoThreadCaller()
     acting_as: Annotated[
@@ -115,7 +118,7 @@ class TeamVerb(ClearingVerb, affix="Verb", discovery_package="agent_comms.team")
             flags=("--as",),
             options={
                 "type": PeerCaller,
-                "help": "another teammate in #teammates acting under its own name",
+                "help": "your own independent teammate name, regardless of channel tags",
             },
         ),
     ] = NoThreadCaller()

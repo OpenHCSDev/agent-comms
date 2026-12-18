@@ -250,13 +250,28 @@ class ForkRecordOwed(ToolRefusedError):
 
 
 @dataclass(frozen=True)
-class ForkCaller(SubagentCaller, ThreadCaller):
-    """Team verbs use a registered child without copying registry procedures."""
+class ForkCaller(SubagentCaller):
+    """The --fork route uses the execution the registry declared, not ancestry alone."""
 
     def rejoin(self, comms: TeamBusContext) -> None:
-        """A verb resumes the fork under the parent that spawned it, never under whichever
-        thread the bus records as teammate."""
-        self.join(comms, self.spawner(comms))
+        """Only in-turn children rejoin a spawner. An independent session can have
+        fork ancestry without borrowing the ancestor's authority."""
+        snapshot = comms.registry.snapshot()
+        if self.name in snapshot:
+            thread = snapshot.require(self.name)
+            if thread.independent_threads():
+                return
+            self.join(comms, ForkThread.stored(thread).teammate())
+            return
+        # Before the start hook declares a child, the spawning session owns its binding.
+        claim = SessionEndpoint(SessionEndpoint.environment_session())
+        bindings = claim.bindings()
+        if not bindings:
+            raise ToolRefusedError(
+                f"{self.name} has no registered parent and Claude session {claim.thread}"
+                " has no bus binding to name one.")
+        binding, = bindings
+        self.join(comms, binding.bus)
 
     def join(self, comms: TeamBusContext, parent: str) -> None:
         """The SubagentStart hook declares the fork under the session that spawned it, in its
@@ -279,21 +294,6 @@ class ForkCaller(SubagentCaller, ThreadCaller):
     def working(self, comms: TeamBusContext) -> bool:
         """Whether the fork is declared and not yet archived."""
         return self.name in comms.registry and not comms.registry.status(self.name).is_vacant()
-
-    def spawner(self, comms: TeamBusContext) -> str:
-        """The parent the hook registered; before it has, the bus thread the calling Claude
-        session is bound to, which is the session that spawned this fork."""
-        if self.name in comms.registry:
-            parent, = comms.registry.require(self.name).parent.names()
-            return parent
-        claim = SessionEndpoint(SessionEndpoint.environment_session())
-        bindings = claim.bindings()
-        if not bindings:
-            raise ToolRefusedError(
-                f"{self.name} has no registered parent and Claude session {claim.thread}"
-                " has no bus binding to name one.")
-        binding, = bindings
-        return binding.bus
 
     def authority(self, comms: TeamBusContext) -> Thread:
         return comms.registry.require(comms.registry.require(self.name).teammate())

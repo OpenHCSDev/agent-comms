@@ -640,7 +640,7 @@ class PromoteVerb(OkVerb, HeadOnlyVerb):
 
 @dataclass(frozen=True, kw_only=True)
 class ReviewingVerb(HeadOnlyVerb):
-    help = "a fork is reading this exact PR head; its delivery is not owed until ok or back"
+    help = "a reviewer is reading this exact PR head; its delivery is not owed until ok or back"
     verdict = UnderReviewHeadVerdict
 
     def head_operation(self) -> HeadVerdict:
