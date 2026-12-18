@@ -121,7 +121,7 @@ export class AllowedTools {
         return new this(value);
     }
     constructor(names) { this.names = names; }
-    allow(session) { session.allowTools(this.names); }
+    allow(session, includeMcp) { session.allowTools(this.names, includeMcp); }
 }
 
 class ContextSegment {

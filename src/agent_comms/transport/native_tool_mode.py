@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import ClassVar
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,8 @@ class ToolTransportEndpoint(ABC):
 
 class NativeToolMode(ABC):
     """Owner-bound native tool policy shared by selected and normal coding turns."""
+
+    include_mcp: ClassVar[bool] = False
 
     @abstractmethod
     def launch_arguments(self, package: Path) -> tuple[str, ...]:

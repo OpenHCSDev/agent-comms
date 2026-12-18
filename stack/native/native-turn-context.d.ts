@@ -40,7 +40,7 @@ export interface OwnerToolConnection {
 }
 export interface OwnerToolEndpoint { path: string; token: string; }
 export declare class AllowedTools {
-    static capture(value?: readonly string[]): {allow(session: {allowTools(names: readonly string[]): void}): void};
+    static capture(value?: readonly string[]): {allow(session: {allowTools(names: readonly string[], includeMcp?: boolean): void}, includeMcp?: boolean): void};
 }
 export declare class NativeInputClaim {
     readonly digest: string;

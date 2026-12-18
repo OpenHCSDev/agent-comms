@@ -240,15 +240,19 @@ class SelectedCodingToolOwner(CodingToolOwner):
 
 
 @dataclass(frozen=True)
-class CodingToolMode(CodingChildMode):
+class CodingSocketMode(CodingChildMode):
     owner: CodingToolOwner
-
-    def allowed_tools(self) -> tuple[str, ...]:
-        return NativeToolDeclaration.names()
 
     async def open_transport(self, turn, ownership) -> UnboundToolTransport:
         return await CodingToolSocket.open(
             turn, ownership, self.owner, PiRuleGate.of(self.owner.comms, self.owner.thread))
+
+
+class CodingToolMode(CodingSocketMode):
+    include_mcp = True
+
+    def allowed_tools(self) -> tuple[str, ...]:
+        return NativeToolDeclaration.names()
 
 
 class CodingToolOperation(DeclaredFamily):
@@ -344,7 +348,7 @@ class CodingToolSocket(GatedToolTransport[CodingCall]):
                     "details": StorageDenialToolDetails(str(denial)).to_wire()}
 
 
-class ContextLanguageModelMode(CodingToolMode):
+class ContextLanguageModelMode(CodingSocketMode):
     """A context language model acts through one bash tool, as it was trained to."""
 
     def allowed_tools(self) -> tuple[str, ...]:

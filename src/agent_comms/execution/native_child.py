@@ -453,13 +453,11 @@ class RetainedNative(ChildNative):
 
     def managed_launch(self, command: str, arguments: tuple[str, ...], *, package: VerifiedNativePackage, root: Path, owner: ParticipantIdentity, directory: Path, worktree: Path, delivery: DealDelivery, environment: dict[str, str] | None, session_file: str | None) -> NativePiRpcLaunch:
         if self.current and self.child.key[0].package == package:
-            original, authentication = self.child.key
+            original = self.child.key[0]
             candidate = original.retained_managed(command, arguments,
                 root=root, owner=owner, directory=directory, worktree=worktree, delivery=delivery,
                 environment=environment, session_file=session_file)
-            if candidate is not None and (candidate, candidate.configuration.auth_revision()) == (
-                original, authentication
-            ):
+            if candidate is not None and candidate.reuse_key == self.child.key:
                 return original
         return super().managed_launch(
             command, arguments, package=package, root=root, owner=owner, directory=directory,
