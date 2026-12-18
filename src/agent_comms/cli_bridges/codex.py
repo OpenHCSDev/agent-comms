@@ -42,6 +42,8 @@ from agent_comms.context_segments.watcher import WatcherRole
 from agent_comms.execution.cli_turn import InterruptibleCliTurn
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.runtime_info import AgentRuntimeInfo
+from agent_comms.execution.imported_messages import ImportLimits
+from agent_comms.execution.importing import ImportBuffer, ImportSnapshot
 from agent_comms.execution.runtime_info_source import RuntimeInfoProjection
 from agent_comms.execution.turn_context import ContextSegment, RetainedInstructions
 from agent_comms.cli_bridges.harness_questions import QuestionsOnBus
@@ -124,6 +126,32 @@ class CodexAppServer(CodexHistory, TurnControl):
         async with CodexConnection.open(self.socket) as codex:
             async for update in self.seen(codex):
                 yield update
+
+    def portable(self, limits: ImportLimits) -> ImportSnapshot:
+        """Read bounded source pages, including inputs hidden from the live bus view."""
+        async def collect() -> ImportSnapshot:
+            history = ImportBuffer(limits)
+            async with CodexConnection.open(self.socket) as codex:
+                resumed = ResumedThread.model_validate(await codex.call(ResumeThread(threadId=self.thread)))
+                SessionFacts(source_id=self.thread, project=resumed.thread.cwd).add_to(history)
+                pending = (ItemsList(threadId=self.thread),)
+                retaining = True
+                while pending:
+                    request, = pending
+                    source = ItemsPage.model_validate(await codex.call(request))
+                    page = source.publication()
+                    chunk = ImportBuffer(limits)
+                    source.import_to(chunk)
+                    if retaining:
+                        retaining = history.add_older_messages(tuple(chunk.messages))
+                    history.latest_request = history.latest_request or chunk.latest_request
+                    if not retaining and history.latest_request:
+                        break
+                    pending = tuple(ItemsList(threadId=self.thread, cursor=cursor)
+                                    for cursor in page.earlier.cursors())
+            return history.snapshot(self.harness)
+
+        return asyncio.run(collect())
 
     async def interrupt(self, turn_id: NativeTurnId) -> None:
         # The transcript socket already has a reader. A separate RPC keeps its

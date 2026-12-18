@@ -71,6 +71,10 @@ class History(ImportHistorySource, declared_name=None):
 
     def imported(self, limits: ImportLimits) -> ImportedConversation:
         """What importing this session writes: a bounded conversation rebuilt as a Pi session."""
+        return self.portable(limits)
+
+    def portable(self, limits: ImportLimits) -> ImportSnapshot:
+        """Rebuild this harness's actual context for a different session format."""
         return ImportSnapshot.read(self, limits)
 
 

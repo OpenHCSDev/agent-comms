@@ -15,7 +15,7 @@ from agent_comms.execution.process_platform import (
     ProcessState,
 )
 from agent_comms.registry.thread_archiver import ThreadArchiver
-from agent_comms.cli_bridges.history import History
+from agent_comms.cli_bridges.history import GivenAddress, History, OfflineHistory, OnlineHistory
 from agent_comms.cli_verbs.cli_commands import ThreadDeleted
 from agent_comms.coordination.errors import CoordinationError
 from agent_comms.errors import RelationViolationError
@@ -23,8 +23,6 @@ from agent_comms.execution.process_identity import NO_PROCESS
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend
 from agent_comms.execution.imported_messages import ImportLimits
 from agent_comms.execution.importing import ImportSnapshot
-from agent_comms.execution.thread_history_import import bus_transcript_import_snapshot
-from agent_comms.transcript.transcripts import Transcripts
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import ConfiguredBinary, ModelProvider, NativeArguments
 from agent_comms.execution.native_entries import ImportedSessionWriter
@@ -81,7 +79,7 @@ from agent_comms.registry.thread_results import (
 )
 from agent_comms.registry.thread_settings import ContextEditPolicy, ThreadSettings
 from agent_comms.registry.thread_status import NoBridgeThreadStatus, StoppedThreadStatus
-from agent_comms.registry.thread_text import ForkedParent, GivenThreadText, ThreadText
+from agent_comms.registry.thread_text import AnySession, ForkedParent, GivenThreadText, ThreadText
 from agent_comms.registry.thread_connection import ThreadConnection
 from agent_comms.registry.threads import (
     ExternalThread,
@@ -250,13 +248,25 @@ class ThreadManagement(ThreadArchiver):
     agents: AgentActivity
     owners: OwnerLifecycle
     ledger: CollaborationLedger
-    transcripts: Transcripts
 
-    def fork_history(self, parent: Thread) -> ImportSnapshot:
-        return bus_transcript_import_snapshot(
-            self.transcripts, parent.name, parent.history_harness(),
-            parent.project_path, ImportLimits(),
+    def fork_history(self, parent: Thread, limits: ImportLimits = ImportLimits()) -> ImportSnapshot:
+        return parent.fork_history(self, limits)
+
+    def native_fork_history(self, parent: Thread, limits: ImportLimits) -> ImportSnapshot:
+        history = OfflineHistory.stored(
+            parent.runtime.history_harness(), Path(parent.runtime.path), AnySession(),
         )
+        return history.portable(limits)
+
+    def external_fork_history(self, parent: ExternalThread, limits: ImportLimits) -> ImportSnapshot:
+        observation = self.agents.agent_info_of(parent.name)
+        if not observation.cli_session:
+            raise ValueError(f"{parent.name!r} has not reported its harness session to import")
+        history = OnlineHistory.running(
+            parent.cli_identity.require_harness(), observation.cli_session,
+            GivenAddress(observation.cli_turn.source_address()), parent.project_path,
+        )
+        return history.portable(limits)
 
     def imported_fork_location(self, snapshot: ImportSnapshot, child: Thread) -> RuntimeLocation:
         location = child.backend.new_location(self.root, child.project_path)
