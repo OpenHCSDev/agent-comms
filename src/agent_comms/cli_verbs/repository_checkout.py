@@ -18,7 +18,12 @@ from agent_comms.registry.threads import Thread
 class RepositoryCheckoutCliCommand(CheckoutCliCommand,
                                    declared_name=RepositoryCheckoutAllocation.verb):
     help = "Create, repair, transfer or remove an owned problem checkout of a registered OWNER/REPO"
-    repository: Annotated[RepositoryName, Argument(flags=("repository",))]
+    repository: Annotated[
+        RepositoryName,
+        Argument(flags=("repository",), options={
+            "metavar": RepositoryName.metavar, "help": "Registered GitHub repository.",
+        }),
+    ]
 
     def declared_destination(self, rule: StorageRule, thread: Thread) -> Path:
         return rule.repository_checkout(rule.roots_of(thread), self.problem, self.repository)

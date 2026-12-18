@@ -3,6 +3,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 from pydantic import JsonValue
 
@@ -14,21 +15,27 @@ from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.checkout_allocations import StorageRule
 
 
-
 class RepositorySource(WireValue):
-    """One CLI boundary: an existing local path or explicit github:OWNER/REPO."""
+    """An existing checkout or an explicit GitHub source."""
+
+    github_prefix: ClassVar[str] = "github:"
+    github_form: ClassVar[str] = github_prefix + RepositoryName.metavar
+    description: ClassVar[str] = (
+        f"Existing local checkout path or {github_form}. "
+        f"Bare {RepositoryName.metavar} is treated as a relative path."
+    )
 
     @classmethod
     def from_wire(cls, data: object) -> RepositorySource:
         value = FieldCodec.decode(str, data)
-        if value.startswith("github:"):
-            return GitHubRepositorySource(RepositoryName.from_wire(value.removeprefix("github:")))
+        if value.startswith(cls.github_prefix):
+            return GitHubRepositorySource(RepositoryName.from_wire(value.removeprefix(cls.github_prefix)))
         path = Checkout.path_from_input(value).expanduser().resolve()
         return LocalRepositorySource(Repo.from_origin(path))
 
     @classmethod
     def schema(cls) -> dict[str, JsonValue]:
-        return {"type": "string", "description": "Existing repository path or github:OWNER/REPO"}
+        return {"type": "string", "description": cls.description}
 
     @property
     @abstractmethod
@@ -82,7 +89,7 @@ class GitHubRepositorySource(RepositorySource):
         return self.repository
 
     def to_wire(self) -> str:
-        return f"github:{self.repository.to_wire()}"
+        return self.github_prefix + self.repository.to_wire()
 
     def allocations[Owner](self, rule: StorageRule[Owner], thread: Owner) -> tuple[Path, ...]:
         return (rule.repository_donor(thread, self.repository),)

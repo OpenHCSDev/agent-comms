@@ -11,15 +11,21 @@ from agent_comms.cli_support.checkout_grant import (
     PreparedCheckoutCliCommand,
 )
 from agent_comms.nominal.field_codec import Argument
-from agent_comms.projects.checkout_allocations import StorageRule
+from agent_comms.projects.checkout_allocations import GoalCheckoutAllocation, StorageRule
 from agent_comms.projects.repository_sources import RepositorySource
 from agent_comms.registry.threads import Thread
 
 
 @dataclass(frozen=True, kw_only=True)
-class GoalCheckoutCliCommand(PreparedCheckoutCliCommand, declared_name="goal-checkout"):
+class GoalCheckoutCliCommand(PreparedCheckoutCliCommand, declared_name=GoalCheckoutAllocation.verb):
     help = "Create, repair or remove an isolated repository checkout for your own goal"
-    repository: Annotated[RepositorySource, Argument(flags=("repository",))]
+    repository: Annotated[
+        RepositorySource,
+        Argument(flags=("repository",), options={
+            "metavar": f"PATH|{RepositorySource.github_form}",
+            "help": RepositorySource.description,
+        }),
+    ]
 
     def grant(self, ctx: CliBus, thread: Thread) -> CheckoutGrant:
         return GoalCheckoutGrant(thread, thread.goal.require())
