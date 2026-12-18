@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+import sys
 from abc import abstractmethod
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
@@ -301,6 +302,7 @@ class Checkout(SingleFieldValue, PresentMember):
     def prepare(self) -> None:
         """Initialize missing modules; preserve initialized HEADs and every local edit."""
         for module in self.submodules():
+            print(f"Preparing pinned module: {module.path}", file=sys.stderr, flush=True)
             module.prepare()
 
     def update_submodules(self) -> None:

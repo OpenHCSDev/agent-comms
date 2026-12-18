@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import sys
 from abc import abstractmethod
 from dataclasses import dataclass
 from functools import partial
@@ -148,6 +149,8 @@ class PreparedCheckoutCliCommand(CliCommand, declared_name=None):
     def source(self, ctx: CliBus, thread: Thread) -> RepositorySource: ...
 
     def apply(self, ctx: CliBus) -> CliResult:
+        print(f"Checkout {self.operation.declared_name}: resolving caller and allocation",
+              file=sys.stderr, flush=True)
         thread = ctx.registry.require(self.caller.own_thread())
         return self.operation.apply(self, ctx, thread)
 
@@ -171,6 +174,7 @@ class AddCheckoutOperation(CheckoutOperation):
         source = command.source(ctx, thread)
         rule = ctx.registry.storage_rule
         projection = StorageProjection(rule, thread, ctx)
+        print(f"Checking checkout storage: {destination}", file=sys.stderr, flush=True)
         cls.acquire_effect(destination, source).check(projection)
         if destination.exists():
             source.qualify(destination, rule, thread)
@@ -184,9 +188,11 @@ class AddCheckoutOperation(CheckoutOperation):
             grant.revalidate(ctx)
             start = CheckoutStart.of(repository.checkout, f"work/{destination.name}", f"origin/{branch}")
             cls.create_effect(destination, source, start).check(projection)
+            print(f"Preparing checkout: {destination}", file=sys.stderr, flush=True)
             Checkout.add(repository.checkout, destination, start)
         source.qualify(destination, rule, thread)
         grant.revalidate(ctx)
+        print(f"Checkout ready: {destination}", file=sys.stderr, flush=True)
         return CheckoutResult(destination)
 
 
