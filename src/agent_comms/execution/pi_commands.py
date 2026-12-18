@@ -201,7 +201,7 @@ class OwnerTools:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Prompt(OwnerTools, PiCommand):
+class PromptInput(OwnerTools, PiCommand, declared_name=None):
     input_id: Annotated[InputId, WireName("inputId")]
     message: Annotated[str, WireOmitDefault()] = None
     # Pi never receives an empty image list: no images and omission are one value.
@@ -211,25 +211,19 @@ class Prompt(OwnerTools, PiCommand):
         WireOmitDefault(),
         WireName("contextContributions"),
     ] = ()
-    tools: tuple[str, ...]
-    """The tools this prompt allows the model; Pi narrows its loaded tools to them."""
-    include_mcp: Annotated[bool, WireName("includeMcp"), WireOmitDefault()] = False
     streaming_behavior: Annotated[
         type[StreamingInputPolicy] | None,
         WireOmitDefault(),
         WireName("streamingBehavior"),
     ] = None
 
-    async def input_committed(self, session: TurnSession, event: NativeInputCommit) -> None:
-        await session.original_committed(event)
+    @abstractmethod
+    async def input_committed(self, session: TurnSession, event: NativeInputCommit) -> None: ...
 
+    @abstractmethod
     async def context_committed(
-        self,
-        session: TurnSession,
-        context: NativeContextProof,
-        source_reads: NativeEvidenceScope,
-    ) -> None:
-        await session.original_context_committed(context, source_reads)
+        self, session: TurnSession, context: NativeContextProof, source_reads: NativeEvidenceScope,
+    ) -> None: ...
 
     @classmethod
     def response_type(cls) -> type[PiCommand]:
@@ -245,6 +239,25 @@ class Prompt(OwnerTools, PiCommand):
         session.watchdog.progress()
         return super().on_response(response, session)
 
+
+@dataclass(frozen=True, kw_only=True)
+class Prompt(PromptInput):
+    """Only the opening input sets the turn's allowance. Even no tools is explicit."""
+
+    tools: tuple[str, ...]
+    include_mcp: Annotated[bool, WireName("includeMcp"), WireOmitDefault()] = False
+
+    async def input_committed(self, session: TurnSession, event: NativeInputCommit) -> None:
+        await session.original_committed(event)
+
+    async def context_committed(
+        self,
+        session: TurnSession,
+        context: NativeContextProof,
+        source_reads: NativeEvidenceScope,
+    ) -> None:
+        await session.original_context_committed(context, source_reads)
+
     def accepted(self, response: Response, session: TurnSession) -> Iterable[events.AgentEvent]:
         session.prompt_state = session.prompt_state.acknowledge(response)
         session.watchdog.accepted()
@@ -255,8 +268,8 @@ class Prompt(OwnerTools, PiCommand):
 
 
 @dataclass(frozen=True, kw_only=True)
-class FollowingPrompt(Prompt, declared_name=None):
-    """A following input shares Pi's prompt wire shape, not the original input's effects."""
+class FollowingPrompt(PromptInput, declared_name=None):
+    """Keep the turn's active tools, including those Pi discovered since it started."""
 
     input: Annotated[InputRequest, WireTransient()]
 
@@ -272,10 +285,6 @@ class FollowingPrompt(Prompt, declared_name=None):
         await session.input_start.following_context_committed(
             self.input.input_id, self.message, context
         )
-
-    def accepted(self, response: Response, session: TurnSession) -> Iterable[events.AgentEvent]:
-        # PendingRequest already records this acknowledgement.
-        return ()
 
     def rejected(self, response: Response, session: TurnSession) -> Iterable[events.AgentEvent]:
         return session.inputs.rejected(self.input_id, response, session)
