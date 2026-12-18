@@ -101,7 +101,7 @@ from agent_comms.execution.native_session_files import native_model_context_wind
 from agent_comms.execution.pi_commands import SetThinkingLevel
 from agent_comms.execution.pi_counts import UnreportedCount
 from agent_comms.execution.pi_vocabulary import ThinkingLevel
-from agent_comms.execution.turn_inbox import UseSettings
+from agent_comms.execution.turn_inbox import UseSessionName, UseSettings
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
 from agent_comms.registry.thread_model import CatalogSelection
@@ -256,17 +256,22 @@ class SessionConfigOptions(
                 configuration.launch.configuration.models_file, SelectedModel.decode(text),
             ) for text in model.texts()
         ), UnreportedCount())
-        return UseSettings(thread.model, thread.thinking_level, window)
+        return UseSettings(
+            thread.model, thread.thinking_level, window, UseSessionName(thread.display_title),
+        )
 
-    def turn_started(self, session_id: AcpSessionId, thread: Thread) -> None:
-        self.settings_in_use.setdefault(session_id, self.stored_settings(session_id, thread))
+    def turn_started(self, session_id: AcpSessionId, thread: Thread) -> UseSessionName:
+        """The opened writer applies Core's name, including an offline rename."""
+        settings = self.stored_settings(session_id, thread)
+        self.settings_in_use.setdefault(session_id, settings)
+        return settings.session_name
 
     async def use_stored_settings(self, session_id: AcpSessionId, name: str) -> None:
-        """A running turn switches at its next model call, whichever process stored the change."""
+        """Apply changed native controls, whichever process stored the change."""
         thread = await CoordinationWork.run_worker(partial(self.comms.registry.require, name))
         settings = self.stored_settings(session_id, thread)
         source = await self.effects.turns.active_backend_turn(session_id)
-        if self.settings_in_use.get(source.session_id, settings) == settings:
+        if self.settings_in_use.get(source.session_id) == settings:
             return
         for open_turn in source.turn.open_turns():
             self.settings_in_use[source.session_id] = settings

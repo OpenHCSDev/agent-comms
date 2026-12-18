@@ -28,7 +28,7 @@ from dataclasses import (
     replace,
 )
 from functools import partial
-from typing import NoReturn
+from typing import ClassVar, NoReturn
 
 from agent_comms.execution import agent_events as events
 from agent_comms.comms import Comms
@@ -220,6 +220,11 @@ class TurnDelivery(DirectTurnDelivery):
 class OwnedTurn(ProgressTurn):
     """One authorized owner turn; stable source facts and native callbacks live here."""
 
+    context_type: ClassVar[type[TurnContext]] = TurnContext
+    goals: TurnGoalAccount
+    registry_owner: RegistryOwner
+    prepared: InputBatch
+
     @property
     def thread(self):
         return self.registry_owner.thread
@@ -362,17 +367,16 @@ class OwnedTurn(ProgressTurn):
                 )
                 self.original_keys = tuple(dict.fromkeys((*self.original_keys, *(row.key for row in originals))))
                 self.runner.inputs.dispositions.record_originals(*originals)
-        document = self.runner.inputs.dispositions.read(self.original_keys)
-        batch = InputBatch.capture(
-            self.origins,
-            self.original_keys,
-            self.task,
-            self.thread,
-            document,
-        )
+        batch = self.capture_inputs()
         self.prepare_prompt(batch)
         self.prepared = batch
         return True
+
+    def capture_inputs(self) -> InputBatch:
+        document = self.runner.inputs.dispositions.read(self.original_keys)
+        return InputBatch.capture(
+            self.origins, self.original_keys, self.task, self.thread, document,
+        )
 
     def _prepare_goal_permit(self, goal: Goal, permits: ExitStack) -> bool:
         if self.original_owner_input or self.origins or self.resumed_routing.outgoing:
@@ -393,7 +397,7 @@ class OwnedTurn(ProgressTurn):
         )
 
         self.relations = self.runner.comms.relationships.context_relations_at(registry, owner)
-        self.context = TurnContext.for_owner(
+        self.context = self.context_type.for_owner(
             owner,
             RecordedContextTurn(self.turn_id, self.turn_lease.identity),
             self.task,

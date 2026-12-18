@@ -296,10 +296,6 @@ class RuntimeLocation(DeclaredFamily, affix='Runtime'):
         """A runtime without a saved session file selects no model."""
         return UndeclaredModel()
 
-    def sync_session_name(self, name: str) -> None:
-        """Push a thread rename into the underlying session file when this format supports it."""
-        del name
-
 
 # ---------------------------------------------------------------------------
 # Records Core owns. Every backend converts its runtime's values to these.

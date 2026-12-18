@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Annotated
@@ -20,6 +21,7 @@ from agent_comms.messaging.read_basis import (
 )
 from agent_comms.messaging.response_policy import NO_ALIASES
 from agent_comms.nominal.field_codec import (
+    AcpSessionId,
     FieldCodec,
     NullMember,
     PresentMember,
@@ -214,12 +216,30 @@ class PendingInstallResume(RecordMember, InstallResume):
         return self
 
 
+class ScheduledWorkRunner(ABC):
+    """One turn owner executes queued work through each work kind's declared route."""
+
+    @abstractmethod
+    async def run_scheduled_turns(
+        self, session_id: AcpSessionId, pending: tuple[ScheduledTurn, ...],
+    ) -> None: ...
+
+    @abstractmethod
+    async def run_background_task(self, session_id: AcpSessionId, run_id: str) -> None: ...
+
+
 @dataclass(frozen=True, slots=True)
 class ScheduledTurn:
     prompt: str
     origin: TurnOrigin[Message] = NO_TURN_ORIGIN
     goal_id: GoalScope = AllGoals()
     resumed_routing: Routing = NoTurnRouting()
+
+    async def run(
+        self, runner: ScheduledWorkRunner, session_id: AcpSessionId,
+        pending: tuple[ScheduledTurn, ...],
+    ) -> None:
+        await runner.run_scheduled_turns(session_id, pending)
 
     @property
     def separate_turn(self) -> bool:

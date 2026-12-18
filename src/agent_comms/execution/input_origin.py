@@ -25,7 +25,7 @@ from agent_comms.planning.goals import GoalCheckpoint
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.task_owner import TaskOwner
 from agent_comms.registry.task_registry import TaskRegistry
-from agent_comms.registry.thread_identity import ClaimedIdentity, ClaimScoped
+from agent_comms.registry.thread_identity import ClaimedIdentity, ClaimScoped, ThreadIncarnation
 from agent_comms.transport.tool_result import ToolResult
 
 
@@ -94,6 +94,19 @@ class InputProvenance(Provenance):
 @dataclass(frozen=True)
 class UnattributedInputOrigin(InputOrigin):
     """No recorded author proof; exact text remains neutral evidence."""
+
+
+@dataclass(frozen=True)
+class BackgroundTaskInputOrigin(InputOrigin):
+    """A native task event belongs to its original owner birth, never a human author."""
+
+    owner: ThreadIncarnation
+
+    def matches_owner(self, recorded_name: str, incarnation: ThreadIncarnation) -> bool:
+        return recorded_name == self.owner.name and incarnation == self.owner
+
+    def require_ingress(self, comms, snapshot, claim_scope, controller):
+        raise RelationViolationError("Background completion belongs to its original run record")
 
 
 @dataclass(frozen=True)

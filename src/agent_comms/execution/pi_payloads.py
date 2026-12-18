@@ -190,6 +190,7 @@ class AttestedChild(ABC):
     """The native child whose attestation a session snapshot updates."""
 
     attestation: SnapshotAttestation
+    session_name: ReportedText | PiOmitted
 
 
 class PayloadOutput(TerminalOutputRead):
@@ -1183,6 +1184,10 @@ class SessionStatsData(PiResponseData):
 
 @dataclass(frozen=True)
 class StateData(SessionStatsData):
+    session_name: Annotated[
+        PiField[ReportedText | PiOmitted], WireName("sessionName")
+    ] = PiOmitted()
+
     def require_state(self) -> StateData:
         return self
 
@@ -1214,6 +1219,7 @@ class StateData(SessionStatsData):
         self, session: PayloadSession[Native, Output]
     ) -> Iterable[AgentEvent]:
         session.native.attestation = session.native.attestation.observe(self)
+        session.native.session_name = self.session_name
         session.active_session_file = self.session_file.text_or(session.active_session_file)
         self.model.context_window.observe_size(session.usage)
         yield self.agent_info(session)

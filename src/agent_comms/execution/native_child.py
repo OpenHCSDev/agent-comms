@@ -30,6 +30,8 @@ from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.execution.pending_requests import PendingRequest
 from agent_comms.execution.pi_commands import ExtensionUiResponse, PiCommand
 from agent_comms.execution.pi_events import PiEvent
+from agent_comms.execution.pi_wire import PiOmitted
+from agent_comms.execution.provider_records import ReportedText
 from agent_comms.execution.pi_rpc import PiRpcChannel
 from agent_comms.execution.publication_measurements import PublicationMeasurements
 from agent_comms.execution.session_retention import NativeSessionRetention
@@ -296,6 +298,7 @@ class PiSessionChild(RetainedInstructions[ContextSegment], PiChild, AttestedChil
     key: tuple[NativePiRpcLaunch, tuple[tuple[int, int], ...]]
     attestation: NativeAttestation
     sensitive_diagnostics: bool = False
+    session_name: ReportedText | PiOmitted = field(default_factory=PiOmitted)
     published: PublishedContext = field(default_factory=PublishedContext, repr=False)
 
     @classmethod

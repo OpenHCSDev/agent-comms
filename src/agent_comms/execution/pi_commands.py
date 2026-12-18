@@ -450,6 +450,13 @@ class SetThinkingLevel(SettingCommand):
 
 
 @dataclass(frozen=True, kw_only=True)
+class SetSessionName(PiCommand):
+    """The native session writer applies its Core-owned display name."""
+
+    name: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class SetSteeringMode(PiCommand):
     """How many waiting steers Pi hands the model at one step: "all" or "one-at-a-time"."""
 

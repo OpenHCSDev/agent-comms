@@ -31,6 +31,7 @@ from agent_comms.execution.turn_inbox import (
     SendNow,
     TurnInbox,
     TurnInboxItem,
+    UseSessionName,
     UseSettings,
 )
 from agent_comms.nominal.field_codec import InputId
@@ -187,6 +188,14 @@ class InputForwarding(MroDispatch, SessionInputsCallbacks):
                 lambda level: SetThinkingLevel(level=level.wire_value())
             ),
         )
+        return await self.use_session_name(item.session_name, session)
+
+    @handles(UseSessionName)
+    async def use_session_name(self, item: UseSessionName, session: PromptSessionCallbacks) -> bool:
+        if session.native.session_name.value_or("") != item.name:
+            await self.write(session, commands.SetSessionName(name=item.name))
+        else:
+            self.release_current()
         return True
 
     @handles(SendNow)

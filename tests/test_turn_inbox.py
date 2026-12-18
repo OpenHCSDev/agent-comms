@@ -16,6 +16,7 @@ from agent_comms.execution.turn_inbox import (
     SendNow,
     TurnInbox,
     TurnInboxItem,
+    UseSessionName,
     UseSettings,
 )
 from agent_comms.execution.turn_inputs import InputForwarding
@@ -45,7 +46,7 @@ def test_inbox_owns_ready_work_and_retains_parked_input():
     ClearQueuedInputs((InputId.mint(),)),
     SendNow((InputId.mint(),)),
     UseSettings(model=UndeclaredModel(), thinking_level=OffThinkingLevel,
-                context_window=UnreportedCount()),
+                context_window=UnreportedCount(), session_name=UseSessionName("Inbox controls")),
 ))
 def test_returned_controls_are_not_undelivered_user_inputs(
     control: TurnInboxItem, native_response_session: NativeSessionPreparation,

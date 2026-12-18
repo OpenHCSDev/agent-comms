@@ -61,9 +61,6 @@ class PiSessionFileDeclaration(
     def session_observation(self, root: Path, thread) -> SessionObservation:
         return self._served().session_observation(root, thread)
 
-    def sync_session_name(self, name: str) -> None:
-        self._served().sync_session_name(name)
-
 
 class PiNativeBackendDeclaration(
     DeclaredForkingThreadBackend,
