@@ -5,6 +5,9 @@ consumers neither inspect JSON fields nor rediscover what kind of item it is.
 """
 from __future__ import annotations
 
+from agent_comms.execution.import_sink import ImportSink
+from agent_comms.execution.imported_messages import ImportedRequest
+
 import json
 import time
 from abc import ABC, abstractmethod
@@ -579,6 +582,11 @@ class Item(TaggedWire, affix=""):
     def accumulator(self, started_at: EventTime) -> DraftAccumulator:
         return DraftAccumulator(started_at)
 
+    def import_to(self, entry: ItemEntry, history: ImportSink) -> None:
+        """Partial generated output is not part of the saved conversation."""
+        if entry.completed:
+            entry.publication().add_to(history)
+
     def notice(self, text: str, timestamp: float) -> tuple[TranscriptEvent, ...]:
         return (NoticeTranscript(text, position=self.id, timestamp=timestamp),)
 
@@ -642,6 +650,10 @@ class UserItem(Item):
     @property
     def input_text(self) -> str:
         return '\n'.join(part.display for part in self.content)
+
+    def import_to(self, entry: ItemEntry, history: ImportSink) -> None:
+        """An accepted user input stays context while its generated turn is still running."""
+        history.append(ImportedRequest(self.input_text))
 
     def events(self, timestamp: float) -> tuple[TranscriptEvent, ...]:
         return (UserTranscript(self.input_text, position=self.id, timestamp=timestamp),)
@@ -1079,6 +1091,10 @@ class ItemEntry(TurnScopedItem):
 class ItemsPage(WireModel):
     data: list[ItemEntry]
     nextCursor: str | None = None
+
+    def import_to(self, history: ImportSink) -> None:
+        for entry in reversed(self.data):
+            entry.item.import_to(entry, history)
 
     def publication(self) -> PublishedPage:
         # Codex's nullable wire value is decoded here; no reader interprets it.

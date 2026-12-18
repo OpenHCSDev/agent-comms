@@ -103,6 +103,9 @@ class FinishedReplies(StoppedReplies):
 class ExternalPage(DeclaredFamily):
     """The continuation belonging to the oldest published item."""
 
+    def cursors(self) -> tuple[str, ...]:
+        return ()
+
     def has_older(self, offset: int, row) -> bool:
         return offset >= row.seq
 
@@ -121,6 +124,9 @@ class NoEarlierPage(ExternalPage):
 @dataclass(frozen=True)
 class EarlierPage(ExternalPage):
     cursor: str
+
+    def cursors(self) -> tuple[str, ...]:
+        return (self.cursor,)
 
     def has_older(self, offset: int, row) -> bool:
         return True

@@ -14,6 +14,9 @@ class CliTurn(ABC):
     def is_interruptible(self) -> bool:
         return False
 
+    def source_address(self) -> str:
+        raise ValueError("The CLI has not reported a connected history endpoint to import")
+
     @abstractmethod
     def require_current(self, owner: ThreadLookup, bridge: ProcessIdentity,
                         observed_at: float) -> InterruptibleCliTurn: ...
@@ -37,6 +40,9 @@ class InterruptibleCliTurn(CliTurn):
 
     def is_interruptible(self) -> bool:
         return True
+
+    def source_address(self) -> str:
+        return self.address
 
     def require_current(self, owner: ThreadLookup, bridge: ProcessIdentity,
                         observed_at: float) -> InterruptibleCliTurn:

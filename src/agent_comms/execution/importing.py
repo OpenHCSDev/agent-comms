@@ -165,17 +165,23 @@ class ImportBuffer(ImportSink):
         for event in reversed(events):
             produced: list[ImportedMessage] = []
             event.import_to(produced.append)
-            for message in reversed(produced):
-                message = message.bounded(self.limits)
-                if self._exceeds(len(self.messages) + 1, self.characters + len(message.body)):
-                    self.notices.add("Older history did not fit; read it with comms_transcript_page.")
-                    return False
-                self.seen += 1
-                self.truncated += int(message.truncated)
-                self.messages.appendleft(message)
-                self.characters += len(message.body)
-                for request in message.retained_request().present():
-                    self.latest_request = self.latest_request or request.body[: self.limits.per_message]
+            if not self.add_older_messages(produced):
+                return False
+        return True
+
+    def add_older_messages(self, messages: Sequence[ImportedMessage]) -> bool:
+        """Prepend a chronological harness page until the retained budget is full."""
+        for message in reversed(messages):
+            message = message.bounded(self.limits)
+            if self._exceeds(len(self.messages) + 1, self.characters + len(message.body)):
+                self.notices.add("Older history did not fit; read its source harness history.")
+                return False
+            self.seen += 1
+            self.truncated += int(message.truncated)
+            self.messages.appendleft(message)
+            self.characters += len(message.body)
+            for request in message.retained_request().present():
+                self.latest_request = self.latest_request or request.body[: self.limits.per_message]
         return True
 
     def summarize(self, text: str) -> None:

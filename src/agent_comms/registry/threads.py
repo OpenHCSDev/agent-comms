@@ -689,9 +689,9 @@ class Thread(
         return replace(self, offered=UnobservedTools(),
                        offered_before_restart=self.offered.restarted_over(self.offered_before_restart))
 
-    def history_harness(self):
-        """The format owning this conversation, independently of its selected model."""
-        return self.runtime.history_harness()
+    def fork_history(self, reader, limits):
+        """Read this source through the owner of its conversation format."""
+        return reader.native_fork_history(self, limits)
 
     def inherited_history(self, registry, visited):
         if self.name in visited:
@@ -1434,8 +1434,8 @@ class ExternalThread(UnsupportedCliModelAccess, Thread):
         which grant originally created it."""
         del join_child
 
-    def history_harness(self):
-        return self.cli_identity.require_harness()
+    def fork_history(self, reader, limits):
+        return reader.external_fork_history(self, limits)
 
     def require_external_cancel_harness(self):
         return self.cli_identity.require_harness()
