@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read auth and models from the owner's canonical Pi configuration.
+"""Read auth, models and MCP declarations from the owner's canonical Pi configuration.
 
 AGENT_COMMS_NATIVE_CONFIG_DIR names that directory when the writable agent
 directory (PI_CODING_AGENT_DIR) is a separate acquired resource. It is only a
@@ -24,16 +24,35 @@ def main(services: Path) -> None:
     if hashlib.sha256(services.read_bytes()).hexdigest() != SOURCE_SHA:
         raise SystemExit("Native model services source does not match pinned build")
     source = services.read_text()
+    dist = services.parent.parent
+    config = dist / "config.js"
+    config.write_text(config.read_text() + """
+// Managed Pi separates user declarations from writable per-session resources.
+export function getNativeConfigDir(agentDir = getAgentDir()) {
+    const directory = process.env.AGENT_COMMS_NATIVE_CONFIG_DIR;
+    return directory ? resolve(directory) : agentDir;
+}
+""")
+    source = replace_once(source, 'import { getAgentDir } from "../config.js";',
+                          'import { getAgentDir, getNativeConfigDir } from "../config.js";')
     anchor = "    const modelRuntime = options.modelRuntime ??\n"
     source = replace_once(
         source,
         anchor,
-        "    const modelDir = process.env.AGENT_COMMS_NATIVE_CONFIG_DIR\n"
-        "        ? resolvePath(process.env.AGENT_COMMS_NATIVE_CONFIG_DIR) : agentDir;\n" + anchor,
+        "    const modelDir = getNativeConfigDir(agentDir);\n" + anchor,
     )
     for name in ("auth.json", "models.json"):
         source = replace_once(source, f'join(agentDir, "{name}")', f'join(modelDir, "{name}")')
     services.write_text(source)
+    # Pi still owns the file format, project trust, exposure and connection lifecycle.
+    # Its log stays under the writable agent directory.
+    mcp = dist / "extensions/mcp/index.js"
+    code = replace_once(mcp.read_text(), 'import { getAgentDir } from "../../config.js";',
+                        'import { getAgentDir, getNativeConfigDir } from "../../config.js";')
+    code = replace_once(code, "loadMcpConfig({ agentDir: getAgentDir(),",
+                        "loadMcpConfig({ agentDir: getNativeConfigDir(),")
+    mcp.write_text(code.replace('resolve(getAgentDir(), "mcp.json")',
+                                'resolve(getNativeConfigDir(), "mcp.json")'))
 
 
 if __name__ == "__main__":

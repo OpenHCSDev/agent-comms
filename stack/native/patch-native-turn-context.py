@@ -41,7 +41,7 @@ def extend_input_claim(session, rpc, core):
     if source.count(before)!=3: raise ValueError('Native RPC input options closure changed')
     rpc.write_text(source.replace(before,before+', contextContributions: command.contextContributions, ownerTools: command.ownerTools'))
     replace_once(rpc,'                    source: "rpc",',
-                 '                    source: "rpc",\n                    tools: command.tools,')
+                 '                    source: "rpc",\n                    tools: command.tools, includeMcp: command.includeMcp,')
     allow_tools(session, core)
     replace_once(session,'        for (const record of records) {\n            const { inputId, sessionEntryId } = record;\n',
         '''        const contributors=[];
@@ -66,7 +66,7 @@ def extend_input_claim(session, rpc, core):
                           'options?: NativeInputOptions & {\n        source?: InputSource;')
     types.write_text(source)
     replace_once(types,'export interface PromptOptions {',
-                 'export interface NativeInputOptions {\n    inputId?: string;\n    ownerTools?: import("./turn-context.js").OwnerToolEndpoint;\n    contextContributions?: readonly import("./turn-context.js").InputContributionCoordinates[];\n}\nexport interface PromptOptions extends NativeInputOptions {\n    tools?: readonly string[];')
+                 'export interface NativeInputOptions {\n    inputId?: string;\n    ownerTools?: import("./turn-context.js").OwnerToolEndpoint;\n    contextContributions?: readonly import("./turn-context.js").InputContributionCoordinates[];\n}\nexport interface PromptOptions extends NativeInputOptions {\n    tools?: readonly string[];\n    includeMcp?: boolean;')
     types=core.parent/'modes/rpc/rpc-types.d.ts'
     source=types.read_text()
     before='    inputId?: string;'
@@ -113,20 +113,29 @@ def allow_tools(session, core):
     before any extension sees the run start, and never beyond what the child was launched with."""
     replace_once(session, '    _isAllowedTool(name) {',
                  '    _isAllowedTool(name) {\n        if (this._inputTools && !this._inputTools(name)) return false;')
-    replace_once(session, '    getToolDefinition(name) {', '''    allowTools(names) {
-        this._inputTools = createToolNameMatcher(names);
-        this._refreshToolRegistry({ activeToolNames: names });
+    session.write_text('import { CODEMODE_TOOL_NAME } from "../extensions/codemode/tool.js";\n'
+                       'import { TOOL_SEARCH_TOOL_NAME } from "../extensions/tool-search/tool.js";\n'
+                       + session.read_text())
+    replace_once(session, '    getToolDefinition(name) {', '''    allowTools(names, includeMcp) {
+        const named = createToolNameMatcher(names);
+        // Registration is not activation. Pi applies each server's exposure,
+        // and only its MCP extension chooses which discovery tool to activate.
+        this._inputTools = includeMcp
+            ? name => named(name) || isMcpToolName(name) ||
+                name === TOOL_SEARCH_TOOL_NAME || name === CODEMODE_TOOL_NAME
+            : named;
+        this._refreshToolRegistry({ activeToolNames: names, includeAllExtensionTools: includeMcp });
     }
     getToolDefinition(name) {''')
     before = '        // Emit input event for extension interception (before skill/template expansion)\n'
-    replace_once(session, before, '        AllowedTools.capture(options?.tools).allow(this);\n' + before)
+    replace_once(session, before, '        AllowedTools.capture(options?.tools).allow(this, options?.includeMcp === true);\n' + before)
     types = core/'agent-session.d.ts'
     replace_once(types, '    private _allowedTools?;', '    private _allowedTools?;\n    private _inputTools?;')
     replace_once(types, '    getToolDefinition(name: string): ToolDefinition | undefined;',
-                 '    allowTools(names: readonly string[]): void;\n    getToolDefinition(name: string): ToolDefinition | undefined;')
+                 '    allowTools(names: readonly string[], includeMcp?: boolean): void;\n    getToolDefinition(name: string): ToolDefinition | undefined;')
     types = core.parent/'modes/rpc/rpc-types.d.ts'
     before = '    type: "prompt";\n'
-    replace_once(types, before, before + '    tools?: readonly string[];\n')
+    replace_once(types, before, before + '    tools?: readonly string[];\n    includeMcp?: boolean;\n')
 
 
 def extend_system_sources(core):

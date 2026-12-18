@@ -34,7 +34,7 @@ class PersistentPiSession(
 
     async def open(self, launch, *, reuse, startup, watchdog) -> PiSessionChild:
 
-        key = (launch, launch.configuration.auth_revision())
+        key = launch.reuse_key
         child = self.child_state.reuse(key) if reuse else None
         if child is None:
             await self.close()

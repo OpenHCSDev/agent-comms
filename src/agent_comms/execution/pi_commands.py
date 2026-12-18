@@ -213,6 +213,7 @@ class Prompt(OwnerTools, PiCommand):
     ] = ()
     tools: tuple[str, ...]
     """The tools this prompt allows the model; Pi narrows its loaded tools to them."""
+    include_mcp: Annotated[bool, WireName("includeMcp"), WireOmitDefault()] = False
     streaming_behavior: Annotated[
         type[StreamingInputPolicy] | None,
         WireOmitDefault(),

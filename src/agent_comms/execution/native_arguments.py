@@ -690,6 +690,9 @@ class NativeArguments:
 
         return (
             "--no-extensions",
+            "-e", "builtin:codemode",
+            "-e", "builtin:tool-search",
+            "-e", "builtin:mcp",
             *NativeToolDeclaration.extension_arguments(package),
             *self.provider_type.extension_arguments(package),
             *self.rpc(),

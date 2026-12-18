@@ -150,6 +150,10 @@ class NativePiRpcLaunch:
     configuration: RestartEnvironment = field(kw_only=True)
     runtime: LaunchRuntime = field(kw_only=True)
 
+    @property
+    def reuse_key(self) -> tuple[NativePiRpcLaunch, tuple[tuple[int, int], ...]]:
+        return self, self.configuration.child_revision()
+
     @classmethod
     def bootstrap(
         cls, package: VerifiedNativePackage, arguments, cwd, environment, configuration: RestartEnvironment,

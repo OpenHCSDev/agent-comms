@@ -465,6 +465,10 @@ class RestartEnvironment(EnvironmentRecord):
         """No file yet is setup state, observed as a size no file has."""
         return tuple(self._file_revision(path) for path in self.catalog_files)
 
+    def child_revision(self) -> tuple[tuple[int, int], ...]:
+        """Server declarations affect a retained Pi child, not the model catalog."""
+        return (*self.auth_revision(), self._file_revision(self.native_config / "mcp.json"))
+
     def apply_runtime(self, source: Mapping[str, str]) -> dict[str, str]:
         """Preserve source credentials/settings; replace the declared runtime fields."""
         result = dict(source)
