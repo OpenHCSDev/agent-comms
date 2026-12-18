@@ -157,13 +157,19 @@ class Ping(FrozenRecordMember, TaggedRecordMember, DeclaredFamily, affix="Ping")
         """The teammate's to dispose of, and no recorded action has yet."""
         return self.team_disposes and not self.acted(history)
 
+    def names_thread(self, reader: str) -> bool:
+        return reader in self.threads
+
     def addresses(self, reader: str) -> bool:
         """Tristan's own rows address every teammate; any other row, the threads it names."""
-        return self.owner_flagged or reader in self.threads
+        return self.owner_flagged or self.names_thread(reader)
 
     def parked(self, stopped: frozenset[str]) -> bool:
         """It waits on a thread that reads nothing now, so it leaves the main view."""
         return not stopped.isdisjoint(self.threads)
+
+    def visible_to(self, reader: str, stopped: frozenset[str]) -> bool:
+        return self.addresses(reader) and not self.parked(stopped)
 
     @property
     @abstractmethod
@@ -482,7 +488,7 @@ class TeamUpdate(OwnerNotice, TeamObservation, PingLines, declared_name=None):
         stopped = self.stopped(history.snapshot)
         addressed = tuple(
             ping for ping in self.handled
-            if ping.addresses(reader) and not ping.parked(stopped)
+            if ping.visible_to(reader, stopped)
         )
         return tuple(ping.board_entry() for ping in self.open_selected(history, addressed))
 

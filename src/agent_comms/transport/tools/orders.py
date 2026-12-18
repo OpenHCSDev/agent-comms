@@ -51,7 +51,7 @@ from agent_comms.projects.head_review import (
 )
 from agent_comms.projects.work_branches import WorkBranchError
 from agent_comms.registry.thread_identity import ThreadIncarnation
-from agent_comms.team.team_hud import TeamBoardPublicationStore, TeamHud, TeamLoad
+from agent_comms.team.team_hud import RecipientHud, TeamBoardPublicationStore, TeamHud, TeamLoad
 from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.request import ToolRequest, tool_field
 from agent_comms.transport.tool_caller import ThreadCaller, ToolCaller
@@ -181,8 +181,8 @@ class CommsUnjudgedTool(WorkAreaThreadReadTool):
 
 @dataclass(frozen=True, kw_only=True)
 class CommsTeamLoadTool(BoardReadTool, declared_name="comms_team_load"):
-    label = "Measured teammate load"
-    description = "Read teammate load from the latest frame, or directly from live bus stores."
+    label = "Measured team load"
+    description = "Read team-wide load from the latest frame, or directly from live bus stores."
 
     def apply(self, comms: BusContext, caller: ToolCaller) -> TeamLoad:
         try:
@@ -250,19 +250,18 @@ class CommsBoardTool(ShortListed, BoardReadTool):
 
 @dataclass(frozen=True, kw_only=True)
 class CommsHudTool(WorkAreaThreadReadTool):
-    label = "Team HUD"
+    label = "Teammate HUD"
     description = (
-        "Read the teammate's latest HUD (orders, review timers, strikes, edits, PRs, plan "
-        "phases and load), falling back to a live snapshot from bus stores when no heartbeat "
-        "frame has been published for this caller."
+        "Read this teammate's orders, review timers, strikes, edits, PRs and named alerts "
+        "alongside team-wide load and a count of shared alerts. Falls back to live stores."
     )
+    full: Annotated[bool, *tool_field(
+        "Include the full team board, plan phases, requests and packet history (can be large)"
+    )] = False
 
-    def apply(self, comms: BusContext, caller: ToolCaller) -> TeamHud:
-        subject = caller.subject(self.thread)
-        try:
-            return TeamBoardPublicationStore.read_for(comms, subject)
-        except BoardUnavailable:
-            return TeamHud.live(comms, subject)
+    def apply(self, comms: BusContext, caller: ToolCaller) -> RecipientHud | TeamHud:
+        hud = TeamBoardPublicationStore.read_or_live(comms, caller.subject(self.thread))
+        return hud if self.full else RecipientHud.of(hud)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -293,13 +292,16 @@ class CommsCorrectWordingTool(WorkAreaThreadTool):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CommsStandingRulesTool(CommsHudTool):
+class CommsStandingRulesTool(WorkAreaThreadReadTool):
     label = "Read broken standing rules"
     description = (
         "Read the published Tristan board and HUD. Tristan owns "
         "enforcement; this read never repeats it. Recorded failures precede stale retained rows; "
-        "a missing frame remains explicitly unavailable."
+        "a missing frame falls back to live stores."
     )
+
+    def apply(self, comms: BusContext, caller: ToolCaller) -> TeamHud:
+        return TeamBoardPublicationStore.read_or_live(comms, caller.subject(self.thread))
 
 
 @dataclass(frozen=True, kw_only=True)

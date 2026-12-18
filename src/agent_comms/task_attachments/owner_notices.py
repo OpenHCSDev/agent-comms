@@ -8,7 +8,7 @@ from __future__ import annotations
 import time
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar, Self
 
 from agent_comms.context_segments.wake import MessageDelivery
 from agent_comms.errors import RelationViolationError
@@ -26,14 +26,12 @@ from agent_comms.messaging.messages import (
 from agent_comms.messaging.projection_source import ProducedRow
 from agent_comms.messaging.task_attachment import TaskAttachment
 from agent_comms.registry.registry_document import RegistrySnapshot
+from agent_comms.registry.service_sender import BusSystemSender
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.typed_table import TypedTable
-from agent_comms.transport.bus_contracts import BusMessaging
+from agent_comms.transport.bus_contracts import BusMessaging, TeamBusContext
 from agent_comms.ui_model.message_category import MessageCategory, OtherCategory
-
-if TYPE_CHECKING:
-    from agent_comms.comms import Comms
 
 
 @dataclass(frozen=True)
@@ -155,15 +153,30 @@ class TeamNotice(OwnerNotice, declared_name="fleet_notice"):
 
 
 @dataclass(frozen=True)
-class EscalationNotice(OwnerNotice, declared_name=None):
-    """One line of a burst to a teammate birth. Escalations arrive as a burst of short messages
-    a beat apart, so each lands as its own input: one wall of text is skimmed, a burst is not.
-    An answer naming any line covers every line of that burst sent before it."""
+class EscalationReplyTarget(ThreadTarget):
+    """A receipt-linked answer is recorded in the service conversation, not delivered
+    to a new inbox. Recheck the answering birth under the publisher's registry cut."""
+
+    teammate: ThreadIncarnation
+
+    def initial_delivery(self, sender: str, message: Message, snapshot: RegistrySnapshot,
+                         require_channel) -> tuple[NamedTarget, Message, list[str]]:
+        if snapshot.require(sender).incarnation != self.teammate:
+            raise RelationViolationError("Only the addressed teammate can answer this check.")
+        target = self.selected_name(snapshot)
+        role = snapshot.require(target).role
+        role.require_service_publication(
+            RelationViolationError("The check publisher is no longer a service."))
+        return ThreadTarget(target), *role.initial_delivery(message, target)
+
+
+@dataclass(frozen=True)
+class EscalationBurst(OwnerNotice, declared_name=None):
+    """One line of a burst to a teammate birth, deduplicated against its own kind."""
 
     teammate: ThreadIncarnation
     gap: ClassVar[float] = 2.0
     horizon: ClassVar[int] = 6 * 60 * 60
-    title: ClassVar[str]
 
     writes: ClassVar[tuple[type[ProducedRow], ...]] = (EscalationPosition,)
 
@@ -175,11 +188,11 @@ class EscalationNotice(OwnerNotice, declared_name=None):
             raise RelationViolationError("An escalation changed recipient incarnation")
 
     @classmethod
-    def of(cls, snapshot: RegistrySnapshot, teammate: str) -> EscalationNotice:
+    def of(cls, snapshot: RegistrySnapshot, teammate: str) -> Self:
         return cls(snapshot.require(teammate).incarnation)
 
     @classmethod
-    def burst(cls, comms: Comms, teammate: ThreadIncarnation, lines: Sequence[str]) -> None:
+    def burst(cls, comms: TeamBusContext, teammate: ThreadIncarnation, lines: Sequence[str]) -> None:
         """Every line is addressed to this birth; require_target refuses a replacement."""
         notice = cls(teammate)
         first, *rest = lines
@@ -189,7 +202,7 @@ class EscalationNotice(OwnerNotice, declared_name=None):
             notice.publish(comms.messaging, ThreadTarget(teammate.name), line)
 
     @classmethod
-    def burst_once(cls, comms: Comms, teammate: ThreadIncarnation, lines: Sequence[str],
+    def burst_once(cls, comms: TeamBusContext, teammate: ThreadIncarnation, lines: Sequence[str],
                    identity: str) -> None:
         """A burst is sent once per identity line: the bus, not a process's memory, says it
         went out, so a restarted heartbeat that sees the rule as new again does not resend it."""
@@ -212,6 +225,26 @@ class EscalationNotice(OwnerNotice, declared_name=None):
             sent = EscalationPosition.sent(
                 db, notice.teammate.require_recorded().lookup, cls.since(), before)
         return tuple(message for message in sent if message.task == notice)
+
+
+@dataclass(frozen=True)
+class ChokeholdStatusNotice(EscalationBurst, declared_name="chokehold_status"):
+    """Reporting a hold or release must not turn the answer into a new unanswered check."""
+
+
+@dataclass(frozen=True)
+class EscalationNotice(EscalationBurst, declared_name=None):
+    """An answer naming any line covers every line of that burst sent before it."""
+
+    title: ClassVar[str]
+    reply_route: ClassVar[str] = (
+        f"Use comms_send to '{BusSystemSender.sender}' with answers naming"
+    )
+
+    def answer_route(self, publisher: str, destination: NamedTarget) -> NamedTarget | None:
+        if publisher in destination.direct_names:
+            return EscalationReplyTarget(publisher, self.teammate)
+        return None
 
     @classmethod
     def newest_answer(cls, source: BusReader, snapshot: RegistrySnapshot, teammate: str,
