@@ -26,6 +26,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
 from agent_comms.comms import Comms
+from agent_comms.coordination.errors import ContendedRead
 from agent_comms.execution.child_process import HelperStart, SpawnedHelper
 from agent_comms.execution.launch_root import started
 from agent_comms.execution.process_platform import ProcessName
@@ -1113,8 +1114,8 @@ class ObservationService(ObservationHost, MroDispatch):
         if self.stepping or asyncio.get_running_loop().time() < self.settled_at + self.observe_gap:
             self.adoption_owed = True
             return
-        self.adoption_owed, self.unsettled = False, True
         revision = self.comms.views.revision()
+        self.adoption_owed, self.unsettled = False, True
         if self.revision.changed_since(StoresView(), revision):
             self.send(RevisionObserved(revision))
         self.revision = revision
@@ -1124,7 +1125,13 @@ class ObservationService(ObservationHost, MroDispatch):
         self.observe_again()
 
     async def observe(self, attempted: set[int]) -> None:
-        self.adopt_revision()
+        try:
+            self.adopt_revision()
+        except ContendedRead:
+            # Revision capture itself reads stores. Keep the last complete cut;
+            # a lock release need not change any file that would wake us.
+            self.mark_busy()
+            return
         await self.interest.observe(self, self.revision, attempted)
         self.stepping = self.observe_due
         if self.stepping:
