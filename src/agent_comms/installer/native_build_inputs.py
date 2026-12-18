@@ -8,12 +8,13 @@ import hashlib
 import json
 import os
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from contextvars import Context, ContextVar
 from dataclasses import dataclass
 from functools import cache
@@ -143,11 +144,33 @@ class GitOpening:
 
     @contextmanager
     def acquiring(self) -> Iterator[None]:
-        """Standalone construction has no connector shutdown to borrow."""
-        yield
+        """Standalone acquisition reports the command whose reply it awaits."""
+        with ReportingGitOpening().bound():
+            yield
 
     def enter_phase(self) -> None:
         """A standalone operation has no connector phase gate."""
+
+
+class ReportingGitOpening(GitOpening):
+    """Report acquisition I/O without changing its child owner or captured answers."""
+
+    @contextmanager
+    def opening(
+        self, command: tuple[str, ...], *, env: Mapping[str, str], stdio: ChildStdio,
+    ) -> Iterator[subprocess.Popen[bytes]]:
+        print(f"Starting {shlex.join(command)}", file=sys.stderr, flush=True)
+        with ExitStack() as report:
+            with super().opening(command, env=env, stdio=stdio) as process:
+                report.callback(self.report_return, process)
+                print(f"Waiting for Git process {process.pid}", file=sys.stderr, flush=True)
+                yield process
+
+    @staticmethod
+    def report_return(process: subprocess.Popen[bytes]) -> None:
+        """Observe the real result after the owning context has retired its child."""
+        print(f"Git process {process.pid} return code: {process.returncode}",
+              file=sys.stderr, flush=True)
 
 
 _git_opening: ContextVar[GitOpening] = ContextVar("git_opening", default=GitOpening())

@@ -16,6 +16,7 @@ from agent_comms.installer.native_build_inputs import (
     ChildStdio,
     GitAcquisitionCancelled,
     GitOpening,
+    ReportingGitOpening,
 )
 
 
@@ -132,5 +133,5 @@ class OwnedGitOpening(GitOpening):
         permission.completed()
 
 
-class AcquisitionGitOpening(OwnedGitOpening):
+class AcquisitionGitOpening(ReportingGitOpening, OwnedGitOpening):
     permission = CancellableGitChild
