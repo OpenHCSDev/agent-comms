@@ -28,7 +28,6 @@ from agent_comms.planning.goal_presentation import (
     GoalExecutionControls,
     GoalSnapshot,
     IdleGoalExecution,
-    PausedExecution,
     RetryableBlockExecution,
     RunnableExecution,
     RunningExecution,
@@ -98,7 +97,7 @@ class GoalExecutionSource(
         return StandbyExecution(self.goal.id, targets, inactive)
 
     def paused(self, source: PauseSource) -> GoalExecutionControls:
-        return PausedExecution(self.goal.id, source)
+        return self.generation_execution().while_paused(self.goal.id, source)
 
     def blocked(self, reason: str) -> GoalExecutionControls:
         return RetryableBlockExecution(self.goal.id, reason)

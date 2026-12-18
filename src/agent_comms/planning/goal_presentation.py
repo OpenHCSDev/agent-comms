@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, fields
 from typing import ClassVar, Self
 
-from agent_comms.nominal.field_codec import NullMember
+from agent_comms.nominal.field_codec import GoalId, NullMember
 from agent_comms.nominal.lifecycle_capability import Active
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
@@ -29,6 +29,9 @@ class GoalExecutionControls(GoalExecution, declared_name=None):
     """Control behavior for the observed execution, separate from its data contract."""
 
     toggle_label: ClassVar[str] = "Pause"
+
+    def while_paused(self, goal_id: GoalId, source: PauseSource) -> GoalExecutionControls:
+        return PausedExecution(goal_id, source)
 
     def can_toggle(self) -> bool:
         return False
@@ -79,6 +82,9 @@ class ActiveExecution(ControlledExecution, declared_name=None):
 class RetryableExecution(ControlledExecution, declared_name=None):
     toggle_label = "Retry"
 
+    def while_paused(self, goal_id: GoalId, source: PauseSource) -> GoalExecutionControls:
+        return RetryablePausedExecution(goal_id, source)
+
     @property
     def toggle(self) -> type[GoalAction]:
         return RetryGoalAction
@@ -103,14 +109,27 @@ class CompletedExecution(GoalExecutionControls, BoundGoalExecution):
 
 
 @dataclass(frozen=True)
-class PausedExecution(WaitingExecution, ControlledExecution):
+class PausedExecutionState(GoalExecutionControls, WaitingExecution, declared_name=None):
     source: PauseSource
     label = "Paused"
     toggle_label = "Resume"
 
+
+@dataclass(frozen=True)
+class PausedExecution(PausedExecutionState, ControlledExecution):
     @property
     def toggle(self) -> type[GoalAction]:
         return ActiveGoalAction
+
+
+@dataclass(frozen=True)
+class RetryablePausedExecution(RetryableExecution, PausedExecutionState):
+    """A known failed attempt needs explicit retry authorization before lifting its pause."""
+
+
+@dataclass(frozen=True)
+class UnresolvedPausedExecution(PausedExecutionState):
+    """The pause does not make an unknown attempt safe to resume or replay."""
 
 
 @dataclass(frozen=True)
@@ -147,6 +166,9 @@ class RetryableBlockExecution(StatedBlockReason, BlockedExecution, RetryableExec
 
 @dataclass(frozen=True)
 class AttemptUnresolvedExecution(GoalExecutionControls, BlockedExecution):
+    def while_paused(self, goal_id: GoalId, source: PauseSource) -> GoalExecutionControls:
+        return UnresolvedPausedExecution(goal_id, source)
+
     @property
     def reason(self) -> str:
         return "inspect the unknown attempt; never replay"
