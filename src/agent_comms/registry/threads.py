@@ -790,6 +790,10 @@ class Thread(
         requests. An independent session is its own."""
         return self.name
 
+    def claim_background_notice[T](self, claim: Callable[[], tuple[T, ...]]) -> tuple[T, ...]:
+        """External harnesses receive completion through their declared inbox transport."""
+        return claim()
+
     def prepare_conversation[T](self, preparation: ConversationPreparation[T]) -> T:
         return preparation.external()
 
@@ -1283,6 +1287,10 @@ class NativeThread(Thread):
         if self.process_identity.runs_here():
             return ()
         return status.restart_candidates(self)
+
+    def claim_background_notice[T](self, claim: Callable[[], tuple[T, ...]]) -> tuple[T, ...]:
+        """The native input owner consumes task records; no completion chat is published."""
+        return ()
 
     def prepare_conversation[T](self, preparation: ConversationPreparation[T]) -> T:
         return preparation.native()

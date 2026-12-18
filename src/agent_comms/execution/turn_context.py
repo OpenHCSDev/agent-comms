@@ -847,7 +847,12 @@ class WireSources(ContextSegment, declared_name=None):
 
 
 @dataclass(frozen=True, kw_only=True)
-class UserInputSegment(SuppliedSegment, WireSources):
+class SuppliedContextSegment(SuppliedSegment, ContextSegment, declared_name=None):
+    """Owned context content; its concrete kind identifies who supplied it."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class UserInputSegment(SuppliedContextSegment, WireSources):
     def contribution(self, offset: int, text: str, images=()) -> InputContributionCoordinates:
         return replace(super().contribution(offset, text), images=tuple(range(len(images))))
 
@@ -1354,6 +1359,8 @@ class RecordedContextManifest(RecordedContextIdentity):
 
 @dataclass(frozen=True)
 class TurnContext(SourceRequirement, DeclaredReply, GoalContextSource[ContextOwner, GoalWorkSource, "TurnContext"]):
+    input_segment: ClassVar[type[SuppliedContextSegment]] = UserInputSegment
+
     thread: ThreadIncarnation
     turn: ContextTurn
     segments: tuple[ContextSegment, ...]
@@ -1402,7 +1409,7 @@ class TurnContext(SourceRequirement, DeclaredReply, GoalContextSource[ContextOwn
             turn,
             (
                 CoordinationSegment.capture(owner, peer_owners, relations, goals),
-                UserInputSegment(provenance=source, content=task),
+                cls.input_segment(provenance=source, content=task),
             ),
         )
 

@@ -101,7 +101,7 @@ from agent_comms.messaging.messages import Message
 from agent_comms.messaging.read_basis import DisplayBasis
 from agent_comms.messaging.routing import ScheduledTurn
 from agent_comms.messaging.watched import ChangeSignal, FileSource
-from agent_comms.storage.native_changes import FileLifetimeSource
+from agent_comms.storage.native_changes import DirectorySource, FileLifetimeSource
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, RootId, ThreadLookup
 from agent_comms.nominal.lifecycle_capability import Executing
 from agent_comms.planning.goals import GoalDeclaration
@@ -116,6 +116,7 @@ from agent_comms.storage.maintenance_barrier import (
     MaintenancePhase,
     MaintenanceStatus,
 )
+from agent_comms.transport.branch_files import BackgroundRunFile
 from agent_comms.transport.owner_requests import OwnerRetiredReply, StopOwnerRuntimeRequest
 from agent_comms.transport.runtime_server import RuntimeServer
 
@@ -214,15 +215,7 @@ class WakeScheduleCheck(SchedulesWake, BackgroundWake):
                 if remaining:
                     state.pending_turns = remaining
                 async with inputs.state(session_id).own_turn_task():
-                    await inputs.effects.turns.run_agent_turn(
-                        session_id,
-                        inputs.sessions.require(session_id),
-                        "\n\n".join(turn.prompt for turn in pending),
-                        acceptance=NoTurnAcceptance(),
-                        origins=tuple(origin for turn in pending for origin in turn.origin.messages()),
-                        autonomous_goal=len(pending) == 1 and pending[0].autonomous_goal,
-                        resumed_routing=pending[0].resumed_routing,
-                    )
+                    await pending[0].run(inputs.effects.turns, session_id, tuple(pending))
         return WakeDue()
 
     @staticmethod
@@ -1563,16 +1556,6 @@ class InputDrain(
         if remaining:
             await self.emit_queue_state(session_id)
 
-    effects: InputEffects
-
-    auto_wake: bool
-
-    closing: bool
-
-    drained: dict[AcpSessionId, DrainedSession]
-
-    root_observer: BackgroundTask
-
     observed_registry: asyncio.Task[RegistryDocument]
 
     def turn_live(self, session_id: AcpSessionId) -> bool:
@@ -1675,6 +1658,7 @@ class InputDrain(
         observed: RegistryObservation = UnreadRegistry()
         sources = (
             *inbox_sources,
+            DirectorySource(BackgroundRunFile.watch_directory(self.comms.root)),
             *(FileSource(path) for path in GoalWakeFile.watched_paths_in(self.comms.root)),
         )
         entries: dict[AcpSessionId, RegistryEntry] = {}
@@ -1702,6 +1686,7 @@ class InputDrain(
                             state.receive(RowMoved())
                             state.observation_ready.set()
                     else:
+                        task_owners = await self.effects.turns.tasks.observe(watcher.observed)
                         self.effects.turns.goals.observe_root(
                             document, (owner for state in targets.values()
                                        for owner in state.executors()), watcher.observed.declared,
@@ -1715,8 +1700,11 @@ class InputDrain(
                             if entry is not None
                         }
                         for session_id, state in targets.items():
-                            if entries.get(session_id) != read_entries.get(session_id):
+                            entry = read_entries.get(session_id)
+                            if entries.get(session_id) != entry:
                                 state.receive(RowMoved())
+                            if entry is not None and entry.thread.incarnation in task_owners:
+                                state.receive(LocalChange())
                         entries = read_entries
                     self.observed_registry = read
                     inbox_changed = any(source.path in watcher.observed.declared for source in inbox_sources)
@@ -1817,6 +1805,7 @@ class InputDrain(
                         self.comms.goals.recover_goal_wait, thread,
                     ))
                 await self.state(session_id).inbox.drain(self, session_id)
+                self.effects.turns.tasks.schedule_for(self, session_id, entry.thread.incarnation)
                 await self.effects.turns.project_resume_check(session_id, self).schedule()
                 await self.effects.turns.goals.schedule_goal(attachment)
                 current = await Coordination.run_worker(partial(self.comms.registry.require, thread))

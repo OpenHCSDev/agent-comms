@@ -125,8 +125,8 @@ class ToolRequest[Result: ToolResult = ToolResult](
 
     description: ClassVar[str]
     background: Annotated[bool, *tool_field(
-        "Run detached: the tool answers immediately with a run handle, and its result "
-        "arrives as a message to this thread"
+        "Run detached: return a task handle immediately; output stays on its live surface "
+        "and completion enters the owning session through its task input transport"
     )] = field(default=False, kw_only=True)
     @classmethod
     def is_read_only(cls) -> bool:

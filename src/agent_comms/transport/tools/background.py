@@ -44,10 +44,11 @@ class CommsRunBackgroundTool(HostThreadTool, declared_name="run_background"):
     label = "Run in background"
     description = (
         "Start a shell command detached and return immediately: the turn keeps going while "
-        "the command runs. Its output streams to a log file this tool owns; when the command "
-        "exits (or its deadline passes and it is killed), a message with the outcome, its exit "
-        "code and the log tail is sent to this thread. A bridge restart does not lose the run. "
-        "Use background_status to poll or tail earlier."
+        "the command runs. Its output stays on the task's live output surface and owned log. "
+        "Completion enters a native session as a task event, not a chat message; external "
+        "harnesses receive it through their inbox transport. A bridge restart does not lose "
+        "the run or authorize replay of an uncertain completion input. Use background_status "
+        "to inspect its state and output."
     )
     thread: Annotated[str, *tool_field("Thread name")]
     command: Annotated[str, *tool_field("Shell command to run detached")]

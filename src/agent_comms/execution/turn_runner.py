@@ -15,6 +15,7 @@ from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.agent_backend import AgentBackend
+from agent_comms.execution.background_task_inputs import BackgroundTaskInputs, BackgroundTaskTurn
 from agent_comms.execution.agent_event_updates import AcpEventConsumer, TurnEventConsumer
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.coordinated_runtime import SelectedExecution
@@ -52,6 +53,7 @@ from agent_comms.execution.turn_context import SegmentManifest
 from agent_comms.execution.turn_effects import TurnEffects
 from agent_comms.execution.turn_input_source import (
     NoInputDependency,
+    NoTurnAcceptance,
     TurnAcceptance,
 )
 from agent_comms.execution.turn_lease import TurnLeaseFence, TurnState
@@ -59,7 +61,7 @@ from agent_comms.execution.turn_phase import CancellingPhase, TurnPhase
 from agent_comms.messaging.channel_targets import NamedTarget
 from agent_comms.messaging.channels import AllChannel
 from agent_comms.messaging.messages import Message
-from agent_comms.messaging.routing import NoTurnRouting, Routing, ScheduledTurn
+from agent_comms.messaging.routing import NoTurnRouting, Routing, ScheduledTurn, ScheduledWorkRunner
 from agent_comms.messaging.send_result import SendResult
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, TurnId
 from agent_comms.planning.goal_actions import GoalPrecondition, OwnerInvocable, PausedGoalAction
@@ -68,6 +70,7 @@ from agent_comms.registry.thread_identity import OwnerIdentity
 from agent_comms.registry.threads import Thread
 from agent_comms.team.pi_rule_gate import PiRedeal
 from agent_comms.transcript.transcript_updates import TurnTranscriptUpdate
+from agent_comms.transport.background_runs import BackgroundRunStore
 from agent_comms.transport.runtime_server import RuntimeServer, SubscriberClosed
 
 AGENT_PREFIX = "!agent "
@@ -142,7 +145,7 @@ class PendingTurnOwnerTurnRule(ReservationRule):
         return bool(check.inputs.state(check.session_id).pending_turns)
 
 
-class TurnRunner(OwnedTurnRunner, SessionControllerSeat):
+class TurnRunner(OwnedTurnRunner, ScheduledWorkRunner, SessionControllerSeat):
     """Own session turn locks/tasks and each session's agent backend."""
 
     @property
@@ -161,6 +164,7 @@ class TurnRunner(OwnedTurnRunner, SessionControllerSeat):
         # One backend per ACP session, of the bound thread's declared kind.
         self.persistent_backends: dict[AcpSessionId, AgentBackend] = {}
         self.goals = GoalScheduler(comms, effects)
+        self.tasks = BackgroundTaskInputs(comms)
 
     def bind(self, sessions: SessionLifecycle, inputs: InputDrain) -> None:
         self.sessions = sessions
@@ -503,6 +507,27 @@ class TurnRunner(OwnedTurnRunner, SessionControllerSeat):
                         await self.publish_turn_state(
                             AcpEventConsumer(self.effects, session_id, self.runtime)
                         )
+
+    async def run_scheduled_turns(
+        self, session_id: AcpSessionId, pending: tuple[ScheduledTurn, ...],
+    ) -> None:
+        await self.run_agent_turn(
+            session_id, self.sessions.require(session_id),
+            "\n\n".join(turn.prompt for turn in pending),
+            acceptance=NoTurnAcceptance(),
+            origins=tuple(origin for turn in pending for origin in turn.origin.messages()),
+            autonomous_goal=len(pending) == 1 and pending[0].autonomous_goal,
+            resumed_routing=pending[0].resumed_routing,
+        )
+
+    async def run_background_task(self, session_id: AcpSessionId, run_id: str) -> None:
+        stored = await CoordinationWork.run_worker(partial(
+            BackgroundRunStore.of(self.comms).run, run_id,
+        ))
+        for run in stored.present():
+            await BackgroundTaskTurn(
+                self, session_id, self.sessions.require(session_id), run,
+            ).run()
 
     async def run_agent_turn(
         self,

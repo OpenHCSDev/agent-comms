@@ -132,6 +132,19 @@ class TurnInputKey(InputKey):
         return self.turn_id
 
 
+@dataclass(frozen=True)
+class BackgroundInputKey(InputKey):
+    """One completion input per original run, across owner and bridge restarts."""
+
+    run_id: str
+    prefix = "background:"
+    body = r"([^/\x00]+)"
+    readers = (str,)
+
+    def text(self) -> str:
+        return self.run_id
+
+
 class InputKeyText(TextRepresentation[InputKey]):
     @classmethod
     def encode(cls, value: InputKey) -> str:

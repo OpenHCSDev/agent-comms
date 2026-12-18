@@ -18,6 +18,7 @@ import threading
 import time
 import uuid
 from abc import abstractmethod
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import partial
@@ -43,6 +44,7 @@ from agent_comms.nominal.lifecycle import LifecycleState
 from agent_comms.nominal.lifecycle_capability import Terminal
 from agent_comms.registry.activity import WakesThreadActivity
 from agent_comms.registry.agent_settings_wire import AgentSettingsAccess
+from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.file_append import AppendedBytes, FileAppendCursor
@@ -131,6 +133,14 @@ class RunState(DeclaredFamily, LifecycleState, affix="State"):
     def running_entries(self, run: BackgroundRun) -> tuple[BackgroundRun, ...]:
         return ()
 
+    def completion_entries(self, run: BackgroundRun) -> tuple[BackgroundRun, ...]:
+        """Completed work whose owning input transport has not consumed it."""
+        return ()
+
+    def completion_consumed(self, at: float) -> RunState:
+        """Only an ended native task can consume its original completion input."""
+        return self
+
     def watched(self, store: BackgroundRunStore, run: BackgroundRun) -> None:
         """Only a running run has an end to wait for."""
 
@@ -201,7 +211,13 @@ class EndedState(OutcomeState):
 
     @classmethod
     def successors(cls) -> tuple[type[LifecycleState], ...]:
-        return (TellingState,)
+        return (TellingState, ToldState)
+
+    def completion_entries(self, run: BackgroundRun) -> tuple[BackgroundRun, ...]:
+        return (run,)
+
+    def completion_consumed(self, at: float) -> RunState:
+        return ToldState(self.outcome, at)
 
     def claimed(self, teller: ProcessIdentity) -> RunState:
         return TellingState(self.outcome, teller)
@@ -211,6 +227,10 @@ class EndedState(OutcomeState):
 class UntoldState(EndedState):
     """A telling failed, or its teller died holding it: the thread is owed again. Its own
     member, so a second watcher's 'ended' can never reopen a telling in progress."""
+
+    def completion_entries(self, run: BackgroundRun) -> tuple[BackgroundRun, ...]:
+        """An uncertain inbox publication cannot become a fresh native completion input."""
+        return ()
 
 
 @dataclass(frozen=True)
@@ -333,6 +353,9 @@ class BackgroundRun(PresentMember, StoredBackgroundRun, declared_name=None):
     def alive(self) -> bool:
         return Platform.current().matches(self.process)
 
+    def completion_entries(self) -> tuple[BackgroundRun, ...]:
+        return self.state.completion_entries(self)
+
     def read_output(self, cursor: FileAppendCursor, limit: int) -> AppendedBytes:
         """Read this run's next bounded byte cut without acquiring its process lifetime."""
         return cursor.read(self.log, limit)
@@ -340,17 +363,29 @@ class BackgroundRun(PresentMember, StoredBackgroundRun, declared_name=None):
     def tail(self, limit: int = TAIL_BYTES) -> str:
         if limit < 0:
             raise ValueError("An output tail needs a nonnegative byte limit")
-        try:
-            with self.log.open("rb", buffering=0) as source:
-                source.seek(0, SEEK_END)
-                source.seek(max(0, source.tell() - limit))
-                return source.read(limit).decode(errors="replace")
-        except FileNotFoundError:
-            return "(no output)"
+        with self.log.open("rb", buffering=0) as source:
+            source.seek(0, SEEK_END)
+            source.seek(max(0, source.tell() - limit))
+            return source.read(limit).decode(errors="replace")
+
+    def completion_prompt(self) -> str:
+        """Native context references the run; its output stays in the owned stream."""
+        return (
+            "Native background task completed. This is a task event, not a user message.\n"
+            f"{FieldCodec.compact(FieldCodec.encode(self))}\n"
+            "Read its live output surface or background_status when output is needed. "
+            "Continue the work this task belongs to; no acknowledgement is required."
+        )
 
     def notice(self) -> str:
         return (f"Background run {self.run_id} {self.state.summary}.\n{self.work}\n"
                 f"last {TAIL_BYTES} bytes of output:\n{self.tail()}")
+
+    def claim_notice(
+        self, record: BackgroundRunRecord, teller: ProcessIdentity, snapshot: RegistrySnapshot,
+    ) -> tuple[BackgroundRun, ...]:
+        owner = snapshot.require(self.thread.resolved(snapshot).name)
+        return owner.claim_background_notice(partial(record.claim, teller))
 
     def deliver_notice(self, comms: BusContext, target_name: str) -> None:
         """Publish this run's completion notice on the bus (no-op for harness-notified runs)."""
@@ -468,6 +503,7 @@ class ToolCallRun(BackgroundRun):
     ) -> ToolCallRun:
         """A call this process will apply when the run is waited on."""
         run_id, log = cls.named(directory, thread.name, tool)
+        log.touch(mode=0o600, exist_ok=False)
         run = cls(run_id=run_id, thread=thread, log=log, tool=tool,
                   process=ProcessIdentity.current(), started_at=time.time())
         cls.hosted_here[run_id] = partial(run.applied, call)
@@ -517,6 +553,16 @@ class HarnessTaskRun(BackgroundRun):
     @property
     def work(self) -> str:
         return self.description or self.task_id
+
+    def completion_entries(self) -> tuple[BackgroundRun, ...]:
+        """The harness owns this task's input notification as well as its execution."""
+        return ()
+
+    def claim_notice(
+        self, record: BackgroundRunRecord, teller: ProcessIdentity, snapshot: RegistrySnapshot,
+    ) -> tuple[BackgroundRun, ...]:
+        """The harness already owns delivery, including for a Core-native owner."""
+        return record.claim(teller)
 
     def deliver_notice(self, comms: BusContext, target_name: str) -> None:
         """The owning harness delivers its own completion notification to the thread."""
@@ -673,7 +719,7 @@ class BackgroundRunStore(BusBackedStore):
         """Settle a harness-owned background task through the normal lifecycle without
         emitting a duplicate bus notice."""
         self.settle(run_id, EndedState(outcome))
-        self.tell()
+        self._tell_records((self.record(run_id),))
 
     def _recover_record(
         self, record: BackgroundRunRecord, watched_here: frozenset[str],
@@ -721,7 +767,7 @@ class BackgroundRunStore(BusBackedStore):
         def watched() -> None:
             try:
                 self.settle(run.run_id, EndedState(run.wait()))
-                self.tell()
+                self._tell_records((self.record(run.run_id),))
             finally:
                 with self.watching_lock:
                     self.watching.discard(run.run_id)
@@ -767,7 +813,7 @@ class BackgroundRunStore(BusBackedStore):
                 if now - entry.stat().st_mtime < grace_seconds:
                     continue
                 entry.unlink(missing_ok=True)
-            except OSError:
+            except FileNotFoundError:
                 continue
 
     def forget_told(
@@ -797,14 +843,8 @@ class BackgroundRunStore(BusBackedStore):
                 return
             self._last_told_sweep[self.root] = now
 
-        def sweep() -> None:
-            try:
-                self.forget_told()
-            except OSError:
-                pass
-
         threading.Thread(
-            target=sweep, daemon=True, name="background-forget-told",
+            target=self.forget_told, daemon=True, name="background-forget-told",
         ).start()
 
     def _tell_records(
@@ -815,18 +855,19 @@ class BackgroundRunStore(BusBackedStore):
             snapshot = self.comms.registry.snapshot()
             retention = self._retention_seconds()
             teller = ProcessIdentity.current()
-            telling: list[BackgroundRun] = []
+            claimed: list[BackgroundRun] = []
             for record in records:
                 if record.forget(now, snapshot, retention=retention):
                     continue
-                telling.extend(record.claim(teller))
-            telling.sort(key=lambda run: (run.started_at, run.run_id))
+                for run in record.read_shared().present():
+                    claimed.extend(run.claim_notice(record, teller, snapshot))
+            telling = deque(sorted(claimed, key=lambda run: (run.started_at, run.run_id)))
             try:
                 while telling:
                     run = telling[0]
                     run.deliver_notice(self.comms, run.thread.resolved(snapshot).name)
                     self.settle(run.run_id, run.state.delivered(time.time()))
-                    del telling[0]
+                    telling.popleft()
             finally:
                 for run in telling:
                     self.settle(run.run_id, run.state.undelivered())
