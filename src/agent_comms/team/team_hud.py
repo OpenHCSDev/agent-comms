@@ -90,6 +90,7 @@ from agent_comms.registry.threads import Thread
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.task_attachments.owner_notices import (
     ChokeholdNotice,
+    ChokeholdStatusNotice,
     EscalationNotice,
     VibeCheckNotice,
 )
@@ -117,8 +118,7 @@ class Escalation(OwedAnswer, declared_name=None):
                      cls.notice.unanswered(source, snapshot, debtor.name, time.time()))
 
     def clearing_action(self) -> str:
-        return (f"Answer the {self.notice.title} burst by its protocol, naming it with "
-                f"--answers {self.message.message_id}.")
+        return f"{self.notice.reply_route} {self.message.reference.name}."
 
     def source_valid_until(self) -> float:
         """When this line leaves the notice owner's bounded source window."""
@@ -138,6 +138,7 @@ class OverloadDegradation(Degradation, BlocksRelease, ToolResult):
     team once per round while it stays over."""
 
     ceiling: ClassVar[float] = 100.0
+    timer_weight: ClassVar[int] = 2
     round_seconds: ClassVar[int] = 30 * 60
 
     owed: int
@@ -159,7 +160,7 @@ class OverloadDegradation(Degradation, BlocksRelease, ToolResult):
 
     @projected(view=WireExclude)
     def total(self) -> float:
-        return self.owed + 2 * self.timers_up + self.unjudged
+        return self.owed + self.timer_weight * self.timers_up + self.unjudged
 
     @projected(view=WireExclude)
     def overloaded(self) -> bool:
@@ -167,8 +168,9 @@ class OverloadDegradation(Degradation, BlocksRelease, ToolResult):
 
     def __str__(self) -> str:
         return (
-            f"load {self.total:.0f} ({self.owed} open orders, "
-            f"{self.timers_up} review timers up, {self.unjudged} unjudged edits)"
+            f"Team load {self.total:.0f} ({self.owed} open orders, "
+            f"{self.timers_up} review timers up × {self.timer_weight}, "
+            f"{self.unjudged} unjudged edits)"
         )
 
     @classmethod
@@ -177,7 +179,7 @@ class OverloadDegradation(Degradation, BlocksRelease, ToolResult):
         if not load.overloaded:
             return ()
         return (Sign(cls, (int(time.time() // cls.round_seconds),),
-                     f"{load}, over {cls.ceiling:.0f}"),)
+                     f"{load}; overload starts at {cls.ceiling:.0f}."),)
 @dataclass(frozen=True)
 class VibeCheck(UndatedStandingRule):
     """Each degraded sign breaks it once: the heartbeat enforces a rule when it newly breaks, so a
@@ -185,12 +187,16 @@ class VibeCheck(UndatedStandingRule):
     doubled stall stops it again. Pings are decisions, each once."""
 
     sign: Sign
+    # The same occurrence survives a handoff; the holder at this observation does not.
+    assignments: Mapping[ThreadIncarnation, tuple[str, ...]] = field(compare=False, repr=False)
 
     @classmethod
     def scan_observed(cls, comms: BusContext,
                       observed: Sequence[TeammateState], frame: HeartbeatFrame) -> tuple[Self, ...]:
+        assignments = {who: tuple(todo.id for todo in orders if todo.pending)
+                       for who, orders in frame.holders.items()}
         return tuple(
-            cls(sign)
+            cls(sign, assignments)
             for member in Degradation.members_with(Degradation)
             for sign in member.found(comms, frame)
         )
@@ -198,16 +204,17 @@ class VibeCheck(UndatedStandingRule):
     def enforce(self, comms: BusContext) -> None:
         """The degraded team is everyone's: each running teammate gets the burst and owes its
         answer."""
-        burst = self.burst()
         for teammate in TeamService.running(comms.registry.snapshot()):
+            burst = self.burst(teammate.incarnation)
             VibeCheckNotice.burst_once(comms, teammate.incarnation, burst, burst[0])
 
-    def burst(self) -> tuple[str, ...]:
+    def burst(self, recipient: ThreadIncarnation) -> tuple[str, ...]:
+        held = ", ".join(self.assignments.get(recipient, ())) or "none"
         return (
             f"VIBE CHECK ({self.sign.mark}). Every live teammate gets this notice and answers for itself.",
-            self.sign.line,
-            "Answer with --answers naming this message: state who owns the degraded signal and "
-            "the concrete change you are making this turn. Unanswered checks pause your goal.",
+            f"{self.sign.line} Your pending orders at check time: {held}.",
+            f"{VibeCheckNotice.reply_route} this message (seq-message_id). State who owns the "
+            "signal and what you are changing this turn. Unanswered checks can pause active goals.",
         )
 
     def line(self) -> str:
@@ -261,20 +268,24 @@ class Chokehold(UndatedIndependentStandingRule):
         (current,) = births
         # The state's declared transition table decides whether work can be paused. The
         # ignored check still earns its notice when terminal or blocked work cannot be.
-        if any(goal.state.accepts_pause() and not goal.state.protected for goal in current.goal):
-            comms.goals.update_born_goal(self.teammate, ChokeholdPausedGoalAction())
-        ChokeholdNotice.burst_once(comms, self.teammate, self.burst(), self.ignored())
+        declaration = current.goal
+        if any(goal.state.accepts_pause() and not goal.state.protected for goal in declaration):
+            declaration = comms.goals.update_born_goal(self.teammate, ChokeholdPausedGoalAction())
+        ChokeholdNotice.burst_once(
+            comms, self.teammate, self.burst(declaration.held_for_compliance), self.ignored())
 
     def ignored(self) -> str:
         return f"Ignored: vibe check {self.check.seq}:{self.check.message_id}."
 
-    def burst(self) -> tuple[str, ...]:
+    def burst(self, held: bool) -> tuple[str, ...]:
         return (
-            "Your goal is paused because you ignored an open vibe check.",
+            ("Your goal is paused for an unanswered vibe check. After you answer, Core resumes "
+             "it once blocking overload clears." if held else
+             "A vibe check is unanswered. This check has not paused a goal."),
             self.ignored(),
-            "Answer with --answers naming this message (and the open vibe check): state each "
-            "degraded signal, who owns it, and what you changed this turn. Core resumes your "
-            "goal once blocking overload clears.",
+            f"{ChokeholdNotice.reply_route} this message (seq-message_id) and "
+            f"{self.check.reference.name}. State each "
+            "degraded signal, who owns it, and what you changed this turn.",
         )
 
     def line(self) -> str:
@@ -306,7 +317,7 @@ class ChokeholdAnswer(UndatedStandingRule, FamilyScan, declared_name=None):
                       observed: Sequence[TeammateState], frame: HeartbeatFrame) -> tuple[Self, ...]:
         held = tuple(teammate.incarnation
                      for teammate in TeamService.teammates(frame.snapshot, comms.goals)
-                     if cls.held(comms, teammate.name, snapshot=frame.snapshot))
+                     if teammate.goal.held_for_compliance)
         blocking = cls.blocking_signs(comms, frame) if held else ()
         return tuple(
             rule
@@ -341,12 +352,7 @@ class ChokeholdAnswer(UndatedStandingRule, FamilyScan, declared_name=None):
             for sign in member.found(comms, frame)
         )
 
-    @staticmethod
-    def held(comms: BusContext, teammate: str, *,
-             snapshot: RegistrySnapshot | None = None) -> bool:
-        """Only the teammate a chokehold paused is resumed by its own answer."""
-        snapshot = snapshot if snapshot is not None else comms.registry.snapshot()
-        return any(goal.state.lifts_on_compliance for goal in snapshot.require(teammate).goal)
+
 @dataclass(frozen=True)
 class ChokeholdReleased(ChokeholdAnswer):
     """Any substantive answer clears the chokehold once blocking overload is clear."""
@@ -360,7 +366,7 @@ class ChokeholdReleased(ChokeholdAnswer):
     def enforce(self, comms: BusContext) -> None:
         comms.goals.update_born_goal(
             self.teammate, CompliedGoalAction(witness=self.answer.message_id), actor=OwnerInvocable)
-        ChokeholdNotice.burst(
+        ChokeholdStatusNotice.burst(
             comms,
             self.teammate,
             ("Goal resumed. Follow through on the fix you named.",),
@@ -380,7 +386,7 @@ class ChokeholdHeld(ChokeholdAnswer):
 
     def enforce(self, comms: BusContext) -> None:
         verdict = f"Answered, and still degraded: {self.answer.seq}:{self.answer.message_id}."
-        ChokeholdNotice.burst_once(
+        ChokeholdStatusNotice.burst_once(
             comms,
             self.teammate,
             (
@@ -952,6 +958,45 @@ class LiveTeamHud(LiveBusReading, TeamHud):
 
 
 @dataclass(frozen=True)
+class RecipientHud(ToolResult):
+    """The named registration's obligations and the team's reading from the same frame."""
+
+    teammate: ThreadIncarnation
+    unit: Teammate | None
+    alerts: tuple[BoardEntry, ...]
+    shared_alert_count: int
+    team: TeamLoad
+
+    @classmethod
+    def of(cls, hud: TeamHud) -> Self:
+        reader = hud.teammate.name
+        visible = tuple(ping for ping in hud.open_pings if ping.visible_to(reader, hud.stopped))
+        alerts = tuple(ping.board_entry() for ping in visible if ping.names_thread(reader))
+        return cls(
+            hud.teammate,
+            next((row for row in hud.units if row.unit == hud.teammate), None),
+            alerts,
+            len(visible) - len(alerts),
+            hud.load_reading(),
+        )
+
+    def compact_text(self) -> str:
+        lines = [self.team.compact_text()]
+        if self.unit is None:
+            lines.append(f"{self.teammate.name}: no row in this snapshot")
+        else:
+            lines.append(f"{self.teammate.name}: {self.unit.clock.line(time.time())}, "
+                         f"{self.unit.strikes} strikes, {len(self.unit.ready_prs)} ready PRs, "
+                         f"{len(self.unit.draft_prs)} drafts")
+            lines.extend(f"{order.problem} {order.state}: timers up: {len(order.review_timers_up)}, "
+                         f"{order.unjudged_edits} unjudged edits" for order in self.unit.orders)
+        lines.extend(alert.text for alert in self.alerts)
+        if self.shared_alert_count:
+            lines.append(f"{self.shared_alert_count} shared alerts on the full board (full=true)")
+        return "\n".join(lines)
+
+
+@dataclass(frozen=True)
 class RetainedTeamBoard:
     """The decoded board and the exact publication that supplied it."""
 
@@ -1381,6 +1426,13 @@ class TeamBoardPublicationStore(
         selection: TeamBoardSelection = AllTeamBoards(),
     ) -> tuple[TeamHud, ...]:
         return cls.read_cut(root, selection).huds
+
+    @classmethod
+    def read_or_live(cls, comms: BusContext, recipient: str) -> TeamHud:
+        try:
+            return cls.read_for(comms, recipient)
+        except BoardUnavailable:
+            return TeamHud.live(comms, recipient)
 
     @classmethod
     def read_for(cls, comms: BusContext, recipient: str) -> TeamHud:

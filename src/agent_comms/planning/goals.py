@@ -429,6 +429,10 @@ class GoalDeclaration(
     @abstractmethod
     def __iter__(self) -> Iterator[Goal]: ...
 
+    @property
+    def held_for_compliance(self) -> bool:
+        return any(goal.state.lifts_on_compliance for goal in self)
+
     @abstractmethod
     def apply_action[Context, R: GoalDeclaration](
         self, action: GoalMutation[Goal, Context, R], ctx: Context,

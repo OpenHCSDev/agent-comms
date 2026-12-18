@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from pathlib import Path
+from agent_comms.coordination.session import CaptureBus
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.registration import Registration
 
@@ -36,12 +37,6 @@ class RegistryBus(BusRoot):
     def registry(self) -> Registration: ...
 
 
-
-
-class BusMessages(ABC):
-    """Message store owner contract, implemented by MessageBus."""
-
-    __slots__ = ()
 
 
 class BusGoals(ABC):
@@ -78,7 +73,7 @@ class TeamBusContext(RegistryBus):
 
     @property
     @abstractmethod
-    def bus(self) -> BusMessages: ...
+    def bus(self) -> CaptureBus: ...
 
     @property
     @abstractmethod

@@ -19,7 +19,7 @@ from agent_comms.cli_bridges.delivery_outcome import Outcome
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.context_provenance import Provenance, WireProvenance
 from agent_comms.execution.input_root_authority import DeliversInput, InputLookup
-from agent_comms.messaging.channel_targets import CommandTarget
+from agent_comms.messaging.channel_targets import CommandTarget, NamedTarget
 from agent_comms.messaging.message_directions import MessageDirections
 from agent_comms.messaging.message_reads import MessageReferencesRead
 from agent_comms.messaging.message_reference import MessageReference
@@ -51,6 +51,10 @@ class TaskAttachment(
 
     def automatic_reply_targets(self, message: messages.Message) -> tuple[str, ...]:
         return message.type_automatic_reply_targets()
+
+    def answer_route(self, publisher: str, destination: NamedTarget) -> NamedTarget | None:
+        """A received original may supply a return route for the selected conversation."""
+        return None
 
     def wake_guidance(self, default: str) -> str:
         """Delivery guidance shown when this attachment wakes a session."""

@@ -718,6 +718,10 @@ class NonExecutingThreadRole(ThreadRole, declared_name=None):
     """Authorship without an owner turn: human readers and service publishers."""
 
     @classmethod
+    def initial_delivery(cls, message: Message, target: str) -> tuple[Message, list[str]]:
+        return replace(message, role=message.role.as_notice()), []
+
+    @classmethod
     def require_executable(cls, refusal: Exception) -> None:
         raise refusal
 
@@ -835,10 +839,6 @@ class UserThreadRole(NonExecutingThreadRole):
     @classmethod
     def steered_guidance(cls, auto_guidance: str, explicit_guidance: str) -> str:
         return auto_guidance
-
-    @classmethod
-    def initial_delivery(cls, message: Message, target: str) -> tuple[Message, list[str]]:
-        return replace(message, role=message.role.as_notice()), []
 
     @classmethod
     def require_user(cls, refusal: Exception) -> None:

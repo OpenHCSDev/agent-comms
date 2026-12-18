@@ -174,7 +174,7 @@ class Messaging(BusMessaging, InputUserIdentity[Thread], PresenceMessageSender):
         todos = TodoStore(self.root)
         with todos.snapshot():
             pass  # The store validates its schema before any envelope is committed.
-        self.bus.bus.messages_for_references(answers)
+        originals = self.bus.bus.messages_for_references(answers)
         unreceived = self.bus.bus.unreceived(answerer.lookups(owner), answers)
         if unreceived:
             raise UnreceivedAnswerError(
@@ -191,8 +191,13 @@ class Messaging(BusMessaging, InputUserIdentity[Thread], PresenceMessageSender):
             answers=tuple(dict.fromkeys((*answers, *self._answered_by(owner, target, source_turn)))),
             surfaces=surfaces,
         )
+        destination = CommandTarget.named(target)
+        routes = {route for original in originals
+                  if (route := original.task.answer_route(original.sender, destination)) is not None}
+        if len(routes) > 1:
+            raise RelationViolationError("The named originals require different reply routes.")
         committed = self._publish(
-            message, origin, destination=CommandTarget.named(target), files=files)
+            message, origin, destination=next(iter(routes), destination), files=files)
         if answers:
             owner.settle_answered_remote_deliveries(answers, self, committed)
         correction: CorrectionResult
