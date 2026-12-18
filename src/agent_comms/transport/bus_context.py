@@ -12,6 +12,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from agent_comms.messaging.historical_views import HistoricalBusReader
 from agent_comms.messaging.message_notification import (
     CapturedNotificationEvidence,
     NotificationWindow,
@@ -85,6 +86,10 @@ class BusContext(
     transcripts: Transcripts
     views: BusViews
     channels: RelationshipCatalogSource
+
+    @property
+    @abstractmethod
+    def bus(self) -> HistoricalBusReader: ...
 
 
 @dataclass(frozen=True)
