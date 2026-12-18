@@ -130,12 +130,6 @@ class CodingToolOwner(CodingChild, ABC):
         return self.thread.name
 
     @property
-    def offered(self) -> OfferedTools:
-        """The tools this thread's runtime reported for its turn, read now: the turn's context
-        arrives after this owner captured its thread."""
-        return self.comms.registry.require(self.thread.name).offered
-
-    @property
     @abstractmethod
     def goal_permission(self) -> TurnGoalPermission: ...
 
@@ -298,7 +292,7 @@ class CodingToolSocket(GatedToolTransport[CodingCall]):
         self.completions = set()
 
     def decode_call(self, call_id: object, name: object, arguments: object) -> CodingCall:
-        return NativeToolDeclaration.decode(call_id, name, arguments, self.owner.offered)
+        return NativeToolDeclaration.decode(call_id, name, arguments, self.turn.offered)
 
     def request(self, record: object) -> CodingToolRequest:
         try:
@@ -308,7 +302,7 @@ class CodingToolSocket(GatedToolTransport[CodingCall]):
         return request
 
     def decode_request(self, record: object) -> CodingCall:
-        return self.request(record).authenticate(self.listener.token, self.owner.offered)
+        return self.request(record).authenticate(self.listener.token, self.turn.offered)
 
     async def allow(self, round_number: int, call: CodingCall) -> None:
         # The owner rechecks authority after its unlocked room wait. The
@@ -341,7 +335,7 @@ class CodingToolSocket(GatedToolTransport[CodingCall]):
     async def handle_tool_request(self, record: object) -> dict[str, object]:
         try:
             request = self.request(record)
-            call = self.calls.call_for(request.authenticate(self.listener.token, self.owner.offered))
+            call = self.calls.call_for(request.authenticate(self.listener.token, self.turn.offered))
             return await request.operation.reply(self, call)
         except StorageDenied as denial:
             return {"ok": False, "error": str(denial),
