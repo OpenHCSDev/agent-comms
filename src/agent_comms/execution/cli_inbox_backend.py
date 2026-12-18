@@ -46,10 +46,6 @@ class CliInboxRuntime(UnwrittenRuntimeLocation):
     def new_location(self, root, worktree) -> CliInboxRuntime:
         return CliInboxRuntime()
 
-    def fork_session_path(self, root: Path, worktree: Path) -> tuple[type[AgentBackend], str]:
-        native = NewThreadBackend.selected()
-        return (native, native.new_location(root, worktree).read_key)
-
     def storage_files(self):
         if not self.path:
             return ()

@@ -76,7 +76,7 @@ async def test_configure_form_keeps_its_thread_context_and_observer(comms, tmp_p
                 if not isinstance(field, ChoiceTargetField):
                     continue
                 assert field.choice_value(field.editor_default) is None
-                assert None in {choice.value for choice in field.offered()}
+                assert None in {choice.value for choice in field.options}
             viewer.send(ReadNotifications(str(comms.root), LiveNotificationRead(()), request_id=2))
             service.receive()
             await watched_pass(service)

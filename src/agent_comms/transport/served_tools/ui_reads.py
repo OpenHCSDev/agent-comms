@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
+from typing import cast
 
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
@@ -14,6 +15,8 @@ from agent_comms.execution.acp_extension import (
     TurnChangedUpdate,
     UpdateMetadata,
 )
+from agent_comms.execution.agent_backend import AgentBackend
+from agent_comms.execution.config_options import ModelConfigOption
 from agent_comms.execution.input_attempt import UNOBSERVED_DELIVERY_SCOPE
 from agent_comms.execution.input_disposition import DeliveryOverview
 from agent_comms.messaging.bus_identity import BusIdentityStore
@@ -42,7 +45,6 @@ from agent_comms.presentation import WireRevision
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
-    ModelSetting,
     ScopedSettingsProjection,
 )
 from agent_comms.registry.registry_document import (
@@ -60,7 +62,6 @@ from agent_comms.transport.runtime_server import AttachedRuntimeRequestContext
 from agent_comms.transport.serving.owned_read import OwnedRead, OwnerLiveRead
 from agent_comms.transport.tool_caller import ToolCaller
 from agent_comms.transport.tool_request import (
-    BusContext,
     ChannelsArea,
     CoreRead,
     GoalsArea,
@@ -72,16 +73,9 @@ from agent_comms.transport.tool_request import (
     ThreadsArea,
 )
 from agent_comms.transport.tool_result import ToolResult
-from typing import cast
-from agent_comms.execution.agent_backend import AgentBackend
-from agent_comms.execution.config_options import ModelConfigOption
-from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingChoice
-from agent_comms.registry.thread_model import CatalogSelection, ThreadModel
 from agent_comms.transport.tools.model_tools import (
     CommsModelCatalogTool,
-    CommsProjectModelCatalogTool,
     ModelCatalog,
-    ProjectModelCatalog,
 )
 from agent_comms.transport.tools.reads import InputDeliveryRead, OwnerGoalRead, TranscriptPageRead
 from agent_comms.transport.tools.settings_tools import CommsAgentSettingsTool
@@ -269,10 +263,9 @@ class ServedCommsModelCatalogTool(SettingsScreenRead[ModelCatalog], CommsModelCa
             selection.project_path, selection.thread.name)
         option = cast(ModelConfigOption, comms.configuration_catalogs.catalog_for(ModelConfigOption))
         return ModelCatalog(
-            tuple(replace(instance, listing=instance.listing.preferred_by(selection.thread, ()))
-                  for instance in option.catalogue(selection, settings, refresh=self.refresh)),
+            option.catalogue(selection, settings, refresh=self.refresh),
             selection.connection,
-            current_backend=selection.preferred_backend_name(),
+            current_backend=selection.preferred_backend_name(AgentBackend.name_for_provider),
         )
 
 
@@ -499,51 +492,3 @@ class ServedCommsMessageFileTool(
         (message,) = self.readable(comms, caller, (self.message,))
         files = comms.messaging.files
         return files.content(files.require(message, self.position))
-
-
-@dataclass(frozen=True, slots=True)
-class ProjectCatalogSelection(CatalogSelection):
-    """Pre-creation catalog selection anchored to a project checkout and target backend."""
-
-    _project_path: Path
-    model: ThreadModel
-    thinking_level: type[ThinkingChoice]
-    service_tier: ServiceTier
-    backend: str = ""
-
-    @property
-    def project_path(self) -> Path:
-        return self._project_path
-
-    def preferred_backend_name(self) -> str:
-        return self.backend
-
-
-class ServedCommsProjectModelCatalogTool(
-    SettingsScreenRead[ProjectModelCatalog], CommsProjectModelCatalogTool
-):
-    """Serving CommsProjectModelCatalogTool."""
-
-    def apply(self, comms: BusContext, caller: ToolCaller) -> ProjectModelCatalog:
-        """Backend-aware model picks for creating a new thread in a project checkout."""
-        project_path = Path(self.project) if self.project else comms.root
-        agent_settings = AgentSettings.at(comms.root)
-        defaults = agent_settings.thread_defaults_for(project_path)
-        preferred_backend = self.backend or defaults.model.catalog_backend_name(
-            lambda provider: AgentBackend.for_provider(provider).declared_name,
-        )
-        selection = ProjectCatalogSelection(
-            _project_path=project_path,
-            model=defaults.model,
-            thinking_level=defaults.thinking_level,
-            service_tier=defaults.service_tier,
-            backend=preferred_backend,
-        )
-        settings = agent_settings.model_settings_for_project(project_path)
-        option = cast(ModelConfigOption, cast(Comms, comms).configuration_catalogs.catalog_for(ModelConfigOption))
-        return ProjectModelCatalog(
-            tuple(replace(instance, listing=instance.listing.preferred_by(defaults, ()))
-                  for instance in option.catalogue(selection, settings, refresh=self.refresh)),
-            defaults.model.otherwise(""),
-            current_backend=preferred_backend,
-        )

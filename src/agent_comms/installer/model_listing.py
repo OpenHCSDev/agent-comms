@@ -114,12 +114,15 @@ class ModelOption(TaggedUnion, affix="Option"):
         """Options this CLI contributes on top of Pi's native model listing."""
         return ()
 
+    def applies_to(self, plan: FieldPlan) -> bool:
+        return isinstance(self, Catalog.read(plan.annotation, NotARole))
+
     def plans_in(self, record: type) -> tuple[FieldPlan, ...]:
         """The field of ``record`` that plays this option's role; none when it has none."""
         return tuple(
             plan
             for plan in FieldCodec.field_plans(record)
-            if isinstance(self, Catalog.read(plan.annotation, NotARole))
+            if self.applies_to(plan)
         )
 
     def preferred_by(self, settings: object) -> Self:

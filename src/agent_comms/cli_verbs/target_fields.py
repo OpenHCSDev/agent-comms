@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import cast
 
 from pydantic import JsonValue
 
-from agent_comms.execution.config_option import CatalogConfigOption, ConfigCatalogSource
+from agent_comms.execution.config_option import CatalogConfigOption, CatalogOffer, ConfigCatalogSource
 from agent_comms.installer.model_listing import CatalogChoice
 from agent_comms.nominal import field_codec
 from agent_comms.nominal.field_codec import FieldCodec
@@ -19,6 +19,7 @@ class TargetField:
 
     plan: field_codec.FieldPlan
     value: object
+    offer: CatalogOffer = field(default=CatalogOffer(), kw_only=True)
 
     @classmethod
     def of(cls, plan: field_codec.FieldPlan, value: object) -> TargetField:
@@ -56,14 +57,6 @@ class TargetField:
     async def prepare(self, catalogs: ConfigCatalogSource, selection: object) -> TargetField:
         return self
 
-    def offered(self) -> tuple[CatalogChoice, ...]:
-        """The choices preparation found; an unrestricted field offers none."""
-        return ()
-
-    def with_offered(self, options: tuple[CatalogChoice, ...]) -> TargetField:
-        """A field prepared elsewhere keeps the choices it was offered there."""
-        return self
-
     def value_schema(self) -> dict[str, JsonValue]:
         return FieldCodec.value_schema(self.plan.annotation)
 
@@ -75,7 +68,10 @@ class TargetField:
 @dataclass(frozen=True)
 class ChoiceTargetField(TargetField):
     """A prepared finite declaration, from its annotation or configuration catalog."""
-    options: tuple[CatalogChoice, ...] = ()
+
+    @property
+    def options(self) -> tuple[CatalogChoice, ...]:
+        return self.offer.options
 
     @property
     def editor_declarations(self) -> tuple[object, ...]:
@@ -93,19 +89,13 @@ class ChoiceTargetField(TargetField):
         """Read the selection represented by the form's editor value."""
         return FieldCodec.decode(str | None, value)
 
-    def offered(self) -> tuple[CatalogChoice, ...]:
-        return self.options
-
-    def with_offered(self, options: tuple[CatalogChoice, ...]) -> ChoiceTargetField:
-        return replace(self, options=options)
-
     async def prepare(self, catalogs: ConfigCatalogSource,
                       selection: object) -> ChoiceTargetField:
         decoder = field_codec.compile_decoder(self.plan.annotation)
         options = (CatalogChoice(
                        name=label, value=decoder.encode_editor(decoder.decode(value)))
                    for label, value in decoder.editor_choices())
-        return replace(self, options=tuple(options))
+        return replace(self, offer=CatalogOffer(tuple(options)))
 
     def editor_hints(self, choices: Callable[[ChoiceTargetField], object]) -> tuple[object, ...]:
         return (choices(self),)
@@ -137,9 +127,10 @@ class CatalogTargetField(ChoiceTargetField):
     async def prepare(self, catalogs: ConfigCatalogSource,
                       selection: object) -> CatalogTargetField:
         catalog = catalogs.catalog_for(self.catalog)
-        options = await catalog.display_choices(
-            cast(CatalogSelection, selection), current=self.choice_value(self.editor_default))
-        return replace(self, options=tuple(options))
+        selected = cast(CatalogSelection, selection)
+        offer = await catalog.field_offer(selected)
+        current = self.choice_value(self.editor_default)
+        return replace(self, offer=catalog.display_choices(offer, current=current))
 
     def value_schema(self) -> dict[str, JsonValue]:
         return {**FieldCodec.value_schema(self.plan.annotation),

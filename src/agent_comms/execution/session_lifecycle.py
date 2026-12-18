@@ -91,6 +91,7 @@ from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.execution.agent_backend import ThreadSettingApplier
 from agent_comms.execution.config_option import (
     CatalogConfigOption,
+    CatalogOffer,
     InvalidConfigChoice,
 )
 from agent_comms.execution.controller import SessionUpdateSink
@@ -131,7 +132,8 @@ class SessionConfigOptions(
 
     async def describe(self, option: CatalogConfigOption, thread: CatalogSelection) -> SessionConfigOptionSelect:
         configured = option.current_value(thread)
-        choices = await option.display_choices(thread, current=configured)
+        offer = CatalogOffer(tuple(await option.choices(thread)))
+        choices = option.display_choices(offer, current=configured).options
         return SessionConfigOptionSelect(
             id=FieldCodec.encode(type(option)), name=option.title,
             description=option.description, category=option.category, type="select",

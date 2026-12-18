@@ -46,7 +46,7 @@ async def test_rule_settings_prepare_both_choices_and_apply_through_the_command(
     action = TargetAction((command,), ("unit-x",), ThreadRuleGateCliCommand)
     prepared = await action.prepared(team_bus.configuration_catalogs)
     received = FieldCodec.decode(PreparedTargetAction, FieldCodec.encode(prepared))
-    choices = {field.name: {choice.name: choice.value for choice in field.offered()}
+    choices = {field.name: {choice.name: choice.value for choice in field.offer.options}
                for field in received.fields}
     assert set(choices["audit"]) == {"off", "required"}
     assert set(choices["confirmation"]) == {"off", "required"}

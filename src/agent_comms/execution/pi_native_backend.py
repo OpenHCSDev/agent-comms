@@ -264,14 +264,18 @@ class RuntimeForkHelper(PiHelper):
 
     @classmethod
     def launch(cls, request, environment):
-        return ((str(request.runtime.interpreter), "-I", "-c",
-                 "from agent_comms.execution.native_fork import main; main()", request.package),
+        # Resolve the same helper in the selected runtime, not in the caller's package.
+        entry = (
+            f"from {cls.__module__} import {cls.__name__} as helper; "
+            f"helper.{cls.main.__name__}()"
+        )
+        return ((str(request.runtime.interpreter), "-I", "-c", entry, request.package),
                 request.runtime.environment(environment))
 
-
-def main():
-    command, environment = RuntimeForkHelper.node_launch(Path(sys.argv[1]), dict(os.environ))
-    os.execvpe(command[0], command, environment)
+    @classmethod
+    def main(cls) -> None:
+        command, environment = cls.node_launch(Path(sys.argv[1]), dict(os.environ))
+        os.execvpe(command[0], command, environment)
 
 
 class NativeSessionPreparation(NativeSession):
