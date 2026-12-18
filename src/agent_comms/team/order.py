@@ -38,6 +38,7 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.execution.launch_root import LaunchRoot, started
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.active_route import ActiveRoute, resolve_comms_route
+from agent_comms.messaging.channel_targets import NamedTarget
 from agent_comms.messaging.message_notification import MessageNotification
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
@@ -446,8 +447,8 @@ class OrderFile(ProjectBoundOrder):
         replacement = '\nThis replaces my earlier order on it; drop that one.' if replacing else ''
         storage = context.comms.registry.storage_rule.order_text(
             context.comms.registry.require(unit),
-            [str(LaunchRuntime.at_prefix(Checkout(repo.checkout).test_environment).interpreter)
-             for repo in context.repos])
+            LaunchRuntime.at_prefix(Checkout(self.order.check.directory).test_environment).interpreter,
+        )
         return (instructions + replacement + reassign.note() + '\n' + storage
                 + '\nIf two lines of this order conflict, take the narrower reading, '
                 'say which one you took, and proceed; do not stop to ask.'
@@ -477,9 +478,6 @@ class OrderFile(ProjectBoundOrder):
         traced: FileLine | NoSourceReference, answers: tuple[MessageReference, ...],
         request: RequestSelection, group: Sequence[str], listed: Mapping[str, Todo],
     ) -> MessageId:
-        audience = VerdictAudience((unit,), self.conversation)
-        # Resolve the original and its destination before recording any assignment.
-        audience.deliveries(context.comms.goals, context.actor_identity, "")
         holder = context.comms.registry.require(unit).incarnation
         holders = sorted({assignment.owner for pid in group if pid in listed
                           for assignment in listed[pid].current_holder.current_assignments()
@@ -491,11 +489,16 @@ class OrderFile(ProjectBoundOrder):
         measured = MeasuredReview.read(context.comms.goals.todos)
         review_at = measured.review_at(self.order)
         message = self.message(context, unit, group, replacing, reassign)
+        # Reach includes mentions in the actual order. Resolve it before recording
+        # the assignment, then publish exactly those deliveries.
+        audience = VerdictAudience((unit,), self.conversation)
+        deliveries = audience.deliveries(context.comms.goals, context.actor_identity, message)
         request_id = request.for_order(
             context.comms.goals.todos, context.actor_identity,
             self.existing_requests(listed))
         target.record(context, self.order, unit, group, traced, request_id, review_at)
-        sent = self.publish(context, audience, group, message, answers)
+        sent = context.publish_deliveries(deliveries, answers).message_id
+        self.bind_message(context, group, sent)
         self.notify_replaced(context, unit, group, holders, listed, reassign)
         print(f'{measured.summary}; review timer {review_at.clock()}')
         print(self.order.id)
@@ -503,18 +506,13 @@ class OrderFile(ProjectBoundOrder):
             reassign.send_back(context, self, unit, group[0], struck_already)
         return sent
 
-    def publish(
-        self, context: Team, audience: VerdictAudience, group: Sequence[str], message: str,
-        answers: tuple[MessageReference, ...],
-    ) -> MessageId:
+    def bind_message(self, context: Team, group: Sequence[str], sent: MessageId) -> None:
         """Bind the one published message to every problem through its native command."""
-        sent = context.post(audience, message, answers)
         for pid in group:
             context.comms.goals.change_problem(pid, OrderMessage(
                 context.comms.goals.todos.get(pid).revision, context.actor_identity, sent,
                 at=EventTime.capture(time.time()),
             ), context.incarnation)
-        return sent
 
     def notify_replaced(
         self, context: Team, unit: str, group: Sequence[str], holders: Sequence[str],
@@ -610,9 +608,14 @@ class TeamContext(TeamExecutionContext, BaseModel):
 
     def published(self, audience: VerdictAudience, body: str,
                   answers: tuple[MessageReference, ...] = ()) -> Message:
+        return self.publish_deliveries(
+            audience.deliveries(self.comms.goals, self.actor_identity, body), answers)
+
+    def publish_deliveries(self, deliveries: Sequence[tuple[NamedTarget, str]],
+                           answers: tuple[MessageReference, ...]) -> Message:
         messages = tuple(self.comms.messaging.send(self.actor_name, target.name,
             text, answers=answers, answerer=self.receipts).message
-            for target, text in audience.deliveries(self.comms.goals, self.actor_identity, body))
+            for target, text in deliveries)
         return messages[0]
 
     @property

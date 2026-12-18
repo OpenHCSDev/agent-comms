@@ -141,7 +141,7 @@ def test_storage_family_renders_each_broken_fact(
             ["git", "-C", str(home), "symbolic-ref", "HEAD"], text=True, timeout=15
         ).strip()
         assert declared_ref in PresentCheckout(repository).references(comms.registry.storage_rule, worker)
-    text = comms.registry.storage_rule.order_text(worker, ("python",))
+    text = comms.registry.storage_rule.order_text(worker, Path("python"))
     assert str(home) in text
     rule = comms.registry.storage_rule
     assert str(rule.order_checkout(rule.initial_roots(worker.name), "P<n>")) in text
