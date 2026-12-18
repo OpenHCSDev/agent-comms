@@ -46,7 +46,9 @@ from agent_comms.execution.fresh_private_session import create_fresh_private_ses
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import NativeArguments
 from agent_comms.execution.native_child import NativeChildState, PiSessionChild
-from agent_comms.execution.native_entries import NativeEntry, NativeEvidenceScope
+from agent_comms.execution.native_entries import ImportedSessionWriter, NativeEntry, NativeEvidenceScope
+from agent_comms.execution.imported_conversation import ImportedConversation
+from agent_comms.installer.harness_install import PiHarness
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.native_session_files import (
     ForkedSession,
@@ -374,6 +376,13 @@ class PiSessionFile(NativeTranscriptLocation, PiSessionFileDeclaration):
 
     def imported_sources(self):
         return NativeTranscript(Path(self.path)).imported_sources()
+
+    def history_harness(self):
+        return PiHarness
+
+    def import_conversation(self, snapshot: ImportedConversation, project: Path) -> None:
+        with ImportedSessionWriter.preparing(Path(self.path), snapshot, project) as publish:
+            publish()
 
     def storage_files(self):
         return (NativeSessionLocks(Path(self.path)),)

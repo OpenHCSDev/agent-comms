@@ -9,7 +9,7 @@ from functools import partial
 from pathlib import Path
 from typing import Self
 
-from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend
+from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend, RuntimeLocation
 from agent_comms.execution.process_platform import (
     ProcessIdentity,
     ProcessState,
@@ -22,6 +22,9 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_identity import NO_PROCESS
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend
 from agent_comms.execution.imported_messages import ImportLimits
+from agent_comms.execution.importing import ImportSnapshot
+from agent_comms.execution.thread_history_import import bus_transcript_import_snapshot
+from agent_comms.transcript.transcripts import Transcripts
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.native_arguments import ConfiguredBinary, ModelProvider, NativeArguments
 from agent_comms.execution.native_entries import ImportedSessionWriter
@@ -199,12 +202,12 @@ class ForkSpec(NewThreadSpec):
                            tags=self.tags.for_child(DeclaredTag.for_child(current.tags)))
 
         threads.registry.require_declaration_available(inherited(parent))
-        # Only the same backend can clone its native session. As for a model
-        # switch, other backends inherit through ForkedParent in their own format.
+        # The parent link is display provenance, not model context. A different
+        # backend must load the retained conversation in its own session format.
         if child.backend.declared_name == parent.backend.declared_name:
             location = asyncio.run(parent.backend.fork(parent, pi_bin, runtime, threads.root))
         else:
-            location = child.backend.new_location(threads.root, self.project.path)
+            location = threads.imported_fork_location(threads.fork_history(parent), child)
         saved = RegistrySessionLocation.from_path(location.read_key, threads.root)
         return threads.registry.declare_child(
             parent, lambda current: replace(inherited(current), session_file=saved),
@@ -247,6 +250,18 @@ class ThreadManagement(ThreadArchiver):
     agents: AgentActivity
     owners: OwnerLifecycle
     ledger: CollaborationLedger
+    transcripts: Transcripts
+
+    def fork_history(self, parent: Thread) -> ImportSnapshot:
+        return bus_transcript_import_snapshot(
+            self.transcripts, parent.name, parent.history_harness(),
+            parent.project_path, ImportLimits(),
+        )
+
+    def imported_fork_location(self, snapshot: ImportSnapshot, child: Thread) -> RuntimeLocation:
+        location = child.backend.new_location(self.root, child.project_path)
+        location.import_conversation(snapshot, child.project_path)
+        return location
 
     @classmethod
     def captured_model_kind(cls) -> type[CapturedModelThreads]:
@@ -717,6 +732,7 @@ class ThreadManagement(ThreadArchiver):
             raise ValueError(
                 "Cross-provider model fork requires a provider-qualified model selection."
             )
+        snapshot = self.fork_history(original)
         base_slug = RegistryNames.thread_slug(f"{original.name}-{target_provider}")
         with self.registry.store.editing() as edit:
             self.require_model_owner(edit.original.snapshot, original.name)
@@ -741,7 +757,7 @@ class ThreadManagement(ThreadArchiver):
                 context_edit_policy=current.context_edit_policy,
             )
             configured = configuration.configured(seed)
-            fresh = configured.backend.new_location(self.root, configured.worktree.path)
+            fresh = self.imported_fork_location(snapshot, configured)
             saved = RegistrySessionLocation.from_path(fresh.read_key, self.root)
             child = replace(configured, session_file=saved)
             self.registry.require_declaration_available(child, StoppedThreadStatus())

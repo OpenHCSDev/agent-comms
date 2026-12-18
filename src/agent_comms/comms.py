@@ -310,6 +310,7 @@ class Comms(
         return ThreadManagement(
             self.root, self.registry, self.bus,
             ChannelCatalog.at(self.root), self.agents, self.owners, self.ledger,
+            self.transcripts,
         )
 
     @cached_property
