@@ -7,7 +7,7 @@ import math
 import shutil
 import time
 from abc import abstractmethod
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, ClassVar, Self
@@ -722,7 +722,7 @@ class StorageRule(
         if path.is_relative_to(self.scratch_base) and not path.is_relative_to(scratch):
             self.deny(f'foreign scratch destination {path}; registered scratch is {scratch}')
 
-    def order_text(self, thread: Thread, pythons: Sequence[str]) -> str:
+    def order_text(self, thread: Thread, interpreter: Path) -> str:
         """The rule uses the same declared paths as storage enforcement."""
         checkout = self.order_checkout(self.roots_of(thread), "P<n>")
         return (
@@ -738,7 +738,7 @@ class StorageRule(
             f'--from {thread.name} --source EXACT_OWNED_PATH remove REPOSITORY; '
             'your only scratch dir is '
             f'{self.roots_of(thread).scratch}/. '
-            f'Run tests with PYTHONPATH=src on the shared {" or ".join(pythons)}: '
+            f'Run tests for the checked repository with PYTHONPATH=src on the shared {interpreter}: '
             "install syncs agent-comms' from the lock it installs. "
             f'For another repository, use agent-comms {RepositoryEnvironment.sync_verb} '
             f'--from {thread.name} --project-thread PROJECT_THREAD '
