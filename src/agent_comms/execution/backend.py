@@ -804,7 +804,7 @@ class ObservedNativeCommit(NativeCommitObservation[T]):
 class TrackedInputContext:
     """One actually sent command owns its emitted join, bounded by this run's scope."""
 
-    command: commands.Prompt
+    command: commands.PromptInput
     input_commit: NativeCommitObservation[pi.InputCommitted] = field(
         default_factory=PendingNativeCommit
     )
