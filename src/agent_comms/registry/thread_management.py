@@ -9,7 +9,7 @@ from functools import partial
 from pathlib import Path
 from typing import Self
 
-from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend, RuntimeLocation
+from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend
 from agent_comms.execution.process_platform import (
     ProcessIdentity,
     ProcessState,
@@ -23,7 +23,7 @@ from agent_comms.execution.process_identity import NO_PROCESS
 from agent_comms.execution.cli_inbox_backend import CliInboxBackend
 from agent_comms.execution.imported_messages import ImportLimits
 from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.execution.native_arguments import ConfiguredBinary, NativeArguments
+from agent_comms.execution.native_arguments import ConfiguredBinary, ModelProvider, NativeArguments
 from agent_comms.execution.native_entries import ImportedSessionWriter
 from agent_comms.execution.native_session_reopen import PiSessionId
 from agent_comms.execution.owner_lifecycle import (
@@ -105,7 +105,13 @@ class RunningSelection(CatalogSelection):
     def admits_live_cli(self, harness: object) -> bool:
         return self.connection.admits_live_cli(harness)
 
-    def preferred_backend_name(self) -> str:
+    @property
+    def model_preferences(self) -> Thread:
+        return self.thread
+
+    def preferred_backend_name(
+        self, backend_for_provider: Callable[[type[ModelProvider]], str]
+    ) -> str:
         return self.thread.backend.declared_name
 
     def available_model_picks[Pick](self, picks: Iterable[Pick]) -> tuple[Pick, ...]:
@@ -184,24 +190,24 @@ class ForkSpec(NewThreadSpec):
         parent.backend.require_forkable(parent)
         return parent
 
-    def child(self, parent: Thread, runtime: RuntimeLocation, threads: ThreadManagement) -> Thread:
-        backend, session_path = runtime.fork_session_path(threads.root, self.project.path)
-        saved = RegistrySessionLocation.from_path(session_path, threads.root)
-        return replace(self.declaration(),
-                       parent=ForkedParent(parent.name), tags=self.tags.for_child(DeclaredTag.for_child(parent.tags)),
-                       backend=backend, session_file=saved)
-
     def declare(self, threads: ThreadManagement, pi_bin: str, runtime: LaunchRuntime) -> Thread:
-        # Copy saved history before locking the registry for its declaration.
         parent = self._parent(threads)
-        threads.registry.require_declaration_available(replace(
-            self.declaration(),
-            parent=ForkedParent(parent.name),
-            tags=self.tags.for_child(DeclaredTag.for_child(parent.tags)),
-        ))
-        location = asyncio.run(parent.backend.fork(parent, pi_bin, runtime, threads.root))
+        child = self.declaration()
+
+        def inherited(current: Thread) -> Thread:
+            return replace(child, parent=ForkedParent(current.name),
+                           tags=self.tags.for_child(DeclaredTag.for_child(current.tags)))
+
+        threads.registry.require_declaration_available(inherited(parent))
+        # Only the same backend can clone its native session. As for a model
+        # switch, other backends inherit through ForkedParent in their own format.
+        if child.backend.declared_name == parent.backend.declared_name:
+            location = asyncio.run(parent.backend.fork(parent, pi_bin, runtime, threads.root))
+        else:
+            location = child.backend.new_location(threads.root, self.project.path)
+        saved = RegistrySessionLocation.from_path(location.read_key, threads.root)
         return threads.registry.declare_child(
-            parent, lambda current: self.child(current, location, threads),
+            parent, lambda current: replace(inherited(current), session_file=saved),
         )
 
     def declare_cli_inbox(self, threads: ThreadManagement) -> ExternalThread:

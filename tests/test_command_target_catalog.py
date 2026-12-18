@@ -18,7 +18,6 @@ from agent_comms.cli_verbs.cli_command import (
     TargetCompleted,
     TargetFailed,
 )
-from agent_comms.cli_verbs.cli_verb import CliCommand
 from agent_comms.cli_verbs.cli_commands import ThreadStoppedResult
 from agent_comms.cli_verbs.cli_result import ResultShower
 from agent_comms.cli_verbs.fork import ForkCliCommand
@@ -158,7 +157,9 @@ def test_a_project_menu_offers_a_new_thread(comms, tmp_path):
                    if entry.name == ServiceTierConfigOption.declared_field().name)
     assert tier_field.catalog is ServiceTierConfigOption
     prepared = asyncio.run(tier_field.prepare(comms.configuration_catalogs, command))
-    assert tuple(choice.value for choice in prepared.offered()) == tuple(tier.value for tier in ServiceTier)
+    assert tuple(choice.value for choice in prepared.offer.options) == tuple(
+        tier.value for tier in ServiceTier
+    )
     for tier in ServiceTier:
         selected = replace(command, name=f"new-{tier.value}", service_tier=tier)
         spec = selected.spec_type.from_task(

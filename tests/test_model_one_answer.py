@@ -1,7 +1,7 @@
 """The model menu and the coordination footer give one answer for a running thread."""
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 import pytest
@@ -9,6 +9,7 @@ import pytest
 from agent_comms.cli_verbs.new import NewThreadCliCommand
 from agent_comms.cli_verbs.target_fields import TargetField
 from agent_comms.execution.acp import CommsAgent
+from agent_comms.execution.config_option import CatalogOffer
 from agent_comms.execution.config_options import ConfigOptions, ModelConfigOption
 from agent_comms.execution.native_arguments import NativeArguments
 from agent_comms.execution.runtime_observations import AgentInfo
@@ -41,9 +42,9 @@ def test_saved_models_and_requests_share_catalog_arguments_without_changing_wire
     offered = CatalogChoice(name='One', value='test/one')
 
     async def discovered(option, selection):
-        return [offered]
+        return CatalogOffer((offered,))
 
-    monkeypatch.setattr(ModelConfigOption, 'discover', discovered)
+    monkeypatch.setattr(ModelConfigOption, 'field_offer', discovered)
     comms = installed_comms(tmp_path / 'wire')
     command = NewThreadCliCommand(name='', project=Checkout(tmp_path),
                                 model=FieldCodec.decode(ThreadModel, wire))
@@ -55,9 +56,10 @@ def test_saved_models_and_requests_share_catalog_arguments_without_changing_wire
     assert (offered.name, editor_value) in prepared.choices
     assert prepared.plan.editor_payload(editor_value) == offered.value
     assert FieldCodec.decode(ThreadModel, prepared.plan.editor_payload(editor_value)) == DeclaredModel(offered.value)
-    transported = FieldCodec.decode(tuple[CatalogChoice, ...], FieldCodec.encode(prepared.offered()))
-    assert prepared.with_offered(transported).options == prepared.options
-    assert prepared.with_offered(transported).choices == prepared.choices
+    transported = FieldCodec.decode(CatalogOffer, FieldCodec.encode(prepared.offer))
+    received = replace(parameter, offer=transported)
+    assert received.options == prepared.options
+    assert received.choices == prepared.choices
 
     @dataclass
     class FiniteChoice:

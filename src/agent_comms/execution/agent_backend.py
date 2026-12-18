@@ -215,9 +215,6 @@ class RuntimeLocation(DeclaredFamily, affix='Runtime'):
     def new_location(self, root, worktree):
         return self
 
-    def fork_session_path(self, root: Path, worktree: Path) -> tuple[type[AgentBackend], str]:
-        return (self.backend, self.read_key)
-
     def arguments(self):
         return {"session_file": self.read_key}
 
@@ -430,6 +427,10 @@ class AgentBackend(DeclaredFamily, affix="Backend"):
             if member.provider_type is provider:
                 return member
         return NewThreadBackend.selected()
+
+    @classmethod
+    def name_for_provider(cls, provider: type[ModelProvider]) -> str:
+        return cls.for_provider(provider).declared_name
 
     @classmethod
     def configured_for(cls, provider: type[ModelProvider]) -> type[AgentBackend]:

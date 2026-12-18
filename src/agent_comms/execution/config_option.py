@@ -3,6 +3,7 @@
 import asyncio
 from abc import ABC, abstractmethod
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Self
 
@@ -10,13 +11,28 @@ from metaclass_registry.declared_family import DeclaredFamily
 from metaclass_registry.discovery import import_module_preserving_root_logging
 
 from agent_comms.installer.active_route import CommsRoute
-from agent_comms.installer.model_listing import CatalogChoice
+from agent_comms.installer.model_listing import CatalogChoice, CliModels
 from agent_comms.nominal.field_codec import Description, FieldCodec, FieldPlan
 from agent_comms.registry.thread_model import CatalogSelection
 from agent_comms.registry.thread_settings import (
     ConfigurationSlot,
     ThreadSettings,
 )
+
+
+@dataclass(frozen=True)
+class CatalogOffer:
+    """One discovery. Flat entries (including unavailable current values) and
+    grouped models are disjoint: the flat editor projects the latter on demand."""
+
+    entries: tuple[CatalogChoice, ...] = ()
+    groups: tuple[CliModels, ...] = ()
+
+    @property
+    def options(self) -> tuple[CatalogChoice, ...]:
+        return self.entries + tuple(
+            model for group in self.groups for model in group.listing.offered()
+        )
 
 
 class InvalidConfigChoice(ValueError):
@@ -135,13 +151,16 @@ class CatalogConfigOption(ConfigOption):
             if not self.waiters[catalog]:
                 del self.waiters[catalog]
 
-    async def display_choices(self, thread: CatalogSelection, *, current: str | None) -> list[CatalogChoice]:
+    async def field_offer(self, thread: CatalogSelection) -> CatalogOffer:
+        return CatalogOffer(tuple(await self.choices(thread)))
+
+    @staticmethod
+    def display_choices(offer: CatalogOffer, *, current: str | None) -> CatalogOffer:
         """Keep the editor's current value, distinct from its discovery context, reachable."""
-        choices = await self.choices(thread)
-        if current in {choice.value for choice in choices}:
-            return choices
+        if any(choice.value == current for choice in offer.options):
+            return offer
         name = "Not configured" if current is None else f"{current} (unavailable)"
-        return [CatalogChoice(name=name, value=current), *choices]
+        return CatalogOffer((CatalogChoice(name=name, value=current), *offer.entries), offer.groups)
 
     def require_value(self, value: str | None, choices: list[CatalogChoice]) -> None:
         if value not in {choice.value for choice in choices}:

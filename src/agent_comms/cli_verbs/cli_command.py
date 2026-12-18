@@ -19,8 +19,7 @@ from agent_comms.cli_verbs.cli_result import (
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.target_command_bindings import TargetCommandBindings
 from agent_comms.cli_verbs.target_fields import TargetField
-from agent_comms.execution.config_option import ConfigCatalogSource
-from agent_comms.installer.model_listing import CatalogChoice
+from agent_comms.execution.config_option import CatalogOffer, ConfigCatalogSource
 from agent_comms.installer.owner_starts import OwnerStart, RefusedOwner, StartedOwner
 from agent_comms.messaging.channel_targets import (
     ChannelSelection,
@@ -279,8 +278,10 @@ class TargetAction:
     async def prepared(self, catalogs: ConfigCatalogSource) -> PreparedTargetAction:
         """Core's host prepares the fields; a remote editor receives what it offered."""
         fields = await self.bound[0].prepare_fields(catalogs)
-        return PreparedTargetAction(self.bound, self.targets, self.declaration, self.channels,
-                                    offered=tuple(item.offered() for item in fields))
+        return PreparedTargetAction(
+            self.bound, self.targets, self.declaration, self.channels,
+            offered=tuple(item.offer for item in fields),
+        )
 
     @property
     def label(self) -> str:
@@ -314,14 +315,13 @@ class TargetAction:
 
 @dataclass(frozen=True)
 class PreparedTargetAction(TargetAction, ToolResult):
-    """An action whose fields were prepared where its configuration lives: one tuple of
-    offered choices per editable field, in their declared order."""
-    offered: tuple[tuple[CatalogChoice, ...], ...] = field(default=(), kw_only=True)
+    """One offer per editable field in declaration order, prepared at the source."""
+    offered: tuple[CatalogOffer, ...] = field(default=(), kw_only=True)
 
     @property
     def fields(self) -> tuple[TargetField, ...]:
-        return tuple(item.with_offered(options)
-                     for item, options in zip(self.editable_fields, self.offered, strict=True))
+        return tuple(replace(item, offer=offer)
+                     for item, offer in zip(self.editable_fields, self.offered, strict=True))
 
 
 class TargetOutcome(TargetReport, LifecycleCapability, ABC):

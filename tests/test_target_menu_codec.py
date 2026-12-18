@@ -12,6 +12,7 @@ from agent_comms.cli_verbs.cli_commands import (
 from agent_comms.cli_verbs.cli_result import TargetEditResult
 from agent_comms.cli_verbs.read_target import ReadTargetCliCommand
 from agent_comms.comms import wire
+from agent_comms.execution.config_option import CatalogOffer
 from agent_comms.execution.owner_lifecycle import OwnerStartResult
 from agent_comms.messaging.tag_edits import TagChangeResult
 from agent_comms.messaging.channels import Channel
@@ -33,7 +34,6 @@ from agent_comms.cli_verbs.cli_command import (
     TargetAction,
     TargetActionCommand,
     TargetBatchResult,
-    TargetCommand,
     TargetEdit,
     TargetSelection,
 )
@@ -74,7 +74,7 @@ def test_a_selection_and_its_edit_cross_as_themselves():
 def test_a_prepared_action_offers_the_choices_it_was_prepared_with():
     action = TargetAction((StopCliCommand(name="worker"),), ("worker",), StopCliCommand, OneChannel("ops"))
     assert FieldCodec.decode(TargetAction, FieldCodec.encode(action, TargetAction)) == action
-    offered = tuple((CatalogChoice("A", "a"),) for _ in action.editable_fields)
+    offered = tuple(CatalogOffer((CatalogChoice("A", "a"),)) for _ in action.editable_fields)
     prepared = PreparedTargetAction(action.bound, action.targets, action.declaration, action.channels,
                                     offered=offered)
     received = FieldCodec.decode(PreparedTargetAction, FieldCodec.encode(prepared, PreparedTargetAction))

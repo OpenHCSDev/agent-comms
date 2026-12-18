@@ -18,6 +18,7 @@ from agent_comms.coordination.errors import Refused
 from agent_comms.execution.agent_backend import AgentBackend, NewThreadBackend
 from agent_comms.execution.config_option import (
     CatalogConfigOption,
+    CatalogOffer,
     ConfigCatalogSource,
     ConfigOption,
     InvalidConfigChoice,
@@ -36,6 +37,7 @@ from agent_comms.execution.private_nk_entrypoint import RootLaunch
 from agent_comms.installer.active_route import CommsRoute, resolve_comms_route
 from agent_comms.installer.harness_install import Harness
 from agent_comms.installer.model_listing import (
+    ListedModels,
     CatalogChoice,
     CatalogModel,
     CliModels,
@@ -59,6 +61,7 @@ from agent_comms.registry.agent_settings_wire import (
 )
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_model import CatalogSelection, CliInboxSelection
+from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.thread_settings import ContextEditPolicy
 from agent_comms.registry.threads import (
     ChosenContextEdit,
@@ -234,7 +237,7 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
         return listing.result()
 
     # Plain CLI inbox: no harness's model, the thread's own inbox for any session to read.
-    # Configure and the command line pick it; a picker shows each CLI that drives one instead.
+    # The selection owns whether its picker also offers the inbox itself.
     cli_inbox: ClassVar[CatalogModel] = CatalogModel(
         CliInboxSelection.choice_label, CliInboxSelection.wire_value,
         CliInboxSelection.choice_description)
@@ -244,21 +247,43 @@ class ModelConfigOption(ModelSetting, SessionConfigOption):
     ) -> tuple[CliModels, ...]:
         """The connection's admitted lists, configured by settings at the picker's scope,
         ordered with the selection's active backend first."""
+        return self.grouped(thread, settings, self.listings_for(thread, refresh=refresh))
+
+    def grouped(
+        self, thread: CatalogSelection, settings: Mapping[type, object],
+        listings: tuple[tuple[type[Harness], Future[ModelListing]], ...],
+    ) -> tuple[CliModels, ...]:
         default_backend = NewThreadBackend.selected().declared_name
-        instances = tuple(
-            replace(
-                harness.catalogued(self.answered(listing), settings),
-                backend=harness.catalog_backend(
-                    default_backend,
-                    lambda provider: AgentBackend.for_provider(provider).declared_name,
-                ),
-            )
-            for harness, listing in self.listings_for(thread, refresh=refresh)
+        instances = []
+        for harness, listing in listings:
+            group = harness.catalogued(self.answered(listing), settings)
+            instances.append(replace(
+                group,
+                listing=group.listing.preferred_by(thread.model_preferences, ()),
+                backend=harness.catalog_backend(default_backend, AgentBackend.name_for_provider),
+            ))
+        extra: tuple[CatalogModel, ...] = thread.cli_inbox_picks((self.cli_inbox,))
+        if extra:
+            instances.append(CliModels(
+                name=CliInboxSelection.choice_label, listing=ListedModels(extra), login=(),
+            ))
+        preferred = thread.preferred_backend_name(AgentBackend.name_for_provider)
+        if preferred:
+            instances.sort(key=lambda item: item.backend != preferred)
+        return tuple(instances)
+
+    async def field_offer(self, thread: CatalogSelection) -> CatalogOffer:
+        listings = self.listings_for(thread)
+        # Await the very futures whose answers the picker will show. A failed
+        # listing is a group with a reason, not a failure of every other group.
+        await asyncio.gather(
+            *(asyncio.shield(asyncio.wrap_future(future)) for _, future in listings),
+            return_exceptions=True,
         )
-        preferred = thread.preferred_backend_name()
-        if not preferred:
-            return instances
-        return tuple(sorted(instances, key=lambda item: 0 if item.backend == preferred else 1))
+        settings = AgentSettings.at(self.owner.route.root).model_settings_for_project(
+            thread.project_path
+        )
+        return CatalogOffer(groups=self.grouped(thread, settings, listings))
 
     async def choices(self, thread: CatalogSelection) -> list[CatalogChoice]:
         """Read on every ask: the listings it is made from are the only cache."""
