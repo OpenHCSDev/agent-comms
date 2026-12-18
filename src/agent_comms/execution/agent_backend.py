@@ -271,6 +271,16 @@ class RuntimeLocation(DeclaredFamily, affix='Runtime'):
     def imported_sources(self):
         return ()
 
+    def history_harness(self):
+        """The harness whose conversation this saved location records."""
+        raise BackendDeclarationError(f"{type(self).__name__} has no importable harness")
+
+    def import_conversation(self, snapshot, project: Path) -> None:
+        """Seed a new session before publishing it as a cross-harness fork."""
+        raise BackendDeclarationError(
+            f"{type(self).__name__} cannot import a cross-harness conversation"
+        )
+
     @property
     def read_key(self) -> str:
         return self.path
@@ -692,6 +702,12 @@ class DeclaredRuntimeLocation(RuntimeLocation, declared_name=None):
 
     def history_source(self, root, incarnation) -> TranscriptHistorySource:
         return self._served().history_source(root, incarnation)
+
+    def history_harness(self):
+        return self._served().history_harness()
+
+    def import_conversation(self, snapshot, project: Path) -> None:
+        self._served().import_conversation(snapshot, project)
 
     def storage_files(self):
         return self._served().storage_files()

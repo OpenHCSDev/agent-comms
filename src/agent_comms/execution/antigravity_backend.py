@@ -45,6 +45,7 @@ from agent_comms.execution.owned_turn import DirectTurnDelivery
 from agent_comms.execution.process_platform import ProcessState
 from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
 from agent_comms.installer.cli_model_settings import AntigravityModelSettings
+from agent_comms.installer.harness_install import AntigravityHarness
 from agent_comms.execution.antigravity_acp_events import (
     ANTIGRAVITY_ACP_EVENT_KINDS,
     AcpPromptFrame,
@@ -651,6 +652,9 @@ class AntigravitySession(ServedRuntimeLocation, AntigravitySessionDeclaration):
 
     def last_written(self) -> float:
         return self.storage.last_written()
+
+    def history_harness(self):
+        return AntigravityHarness
 
     def storage_files(self) -> tuple[AntigravitySessionFiles, ...]:
         return (AntigravitySessionFiles.for_storage(self.storage),)
