@@ -434,6 +434,7 @@ class ShellRun(BackgroundRun):
     @classmethod
     def launched(
         cls, directory: Path, thread: ThreadIncarnation, command: str, seconds: int,
+        *, cwd: Path,
     ) -> ShellRun:
         """The one detached-shell launch: a session leader writing to the owned log, in its
         own scope under the host's resident manager, because a bridge that is a systemd unit
@@ -446,6 +447,7 @@ class ShellRun(BackgroundRun):
             child = SpawnedProcess.launch(
                 ("/bin/bash", "-c", 'bash -c "$1"; echo $? > "$2"', "background-run",
                  command, str(cls.exit_file_of(log))),
+                cwd=cwd,
                 stdio=DetachedChildStdio(stdout=output),
                 env=runtime.interactive_environment(os.environ),
                 runtime=runtime,

@@ -7,6 +7,7 @@ tool's background=true shares them through ServedRequest.started_in_background.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated
 
 from agent_comms.registry.agent_settings import AgentSettings
@@ -52,6 +53,13 @@ class CommsRunBackgroundTool(HostThreadTool, declared_name="run_background"):
     )
     thread: Annotated[str, *tool_field("Thread name")]
     command: Annotated[str, *tool_field("Shell command to run detached")]
+    cwd: Annotated[
+        Path,
+        *tool_field(
+            "Working directory; relative paths start at the calling thread's launch directory "
+            "(default: that directory)"
+        ),
+    ] = Path()
     seconds: Annotated[
         int,
         *tool_field("Kill the command after this many seconds (0 uses ExecutionSettings default)"),
@@ -61,16 +69,17 @@ class CommsRunBackgroundTool(HostThreadTool, declared_name="run_background"):
         if not self.command.strip():
             raise ToolRefusedError("A background command cannot be empty.")
         incarnation = caller.own_incarnation(comms)
+        thread, = comms.registry.snapshot().threads_for(incarnation)
+        cwd = (thread.worktree.path / self.cwd).resolve()
         timeout = self.seconds
         if timeout <= 0:
-            thread = comms.registry.require(incarnation.name)
             timeout = AgentSettings.at(comms.root).execution_for(
                 ThreadSettingsScope(thread.project_path.name, thread.name)
             ).resolved_background_run_timeout()
         store = BackgroundRunStore.of(comms)
         store.recover()
         return store.start(ShellRun.launched(
-            store.log_directory, incarnation, self.command, timeout))
+            store.log_directory, incarnation, self.command, timeout, cwd=cwd))
 
 
 @dataclass(frozen=True, kw_only=True)

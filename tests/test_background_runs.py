@@ -102,7 +102,8 @@ def left_by_dead_bridge[R: BackgroundRun](comms: Comms, run: R) -> R:
 
 def launched(comms: Comms, command: str, seconds: int = 60) -> ShellRun:
     return ShellRun.launched(
-        store_of(comms).log_directory, thread_of(comms), command, seconds)
+        store_of(comms).log_directory, thread_of(comms), command, seconds,
+        cwd=comms.root)
 
 
 def ended(comms: Comms, command: str = "true") -> ShellRun:
