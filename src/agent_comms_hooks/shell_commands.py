@@ -145,6 +145,12 @@ class ShellWord:
     def argument(self, parser: ShellParser) -> None:
         parser.words.append(self)
 
+    def test_operand_target(self) -> WordTarget:
+        return ArgumentTarget()
+
+    def substitutions(self) -> Iterator[ShellCommand]:
+        return iter(())
+
     descriptor_syntax: ClassVar[re.Pattern[str]] = re.compile(r'[0-9]+\Z')
 
     def descriptor_before(self, position: int) -> bool:
@@ -178,6 +184,57 @@ class QuotedWord(ShellWord):
 
     def tabbed_document(self) -> HereDocument:
         return TabStrippedHereDocument(self.value)
+
+
+class TestProgramWord(ShellWord, spellings=('test', '[')):
+    def command_type(self) -> type[ShellCommand]:
+        return TestCommand
+
+    def argument(self, parser: ShellParser) -> None:
+        super().argument(parser)
+        if len(parser.words) == 1:
+            parser.target = TestOptionTarget()
+
+
+class GitProgramWord(ShellWord, spellings=('git',)):
+    def command_type(self) -> type[ShellCommand]:
+        return GitCommand
+
+
+class TestUnaryWord(ShellWord, spellings=('-z', '-n')):
+    def test_operand_target(self) -> WordTarget:
+        return TestOperandTarget()
+
+
+@dataclass(frozen=True)
+class SubstitutedWord(QuotedWord):
+    body: tuple[ShellCommand, ...] = field(kw_only=True)
+
+    def substitutions(self) -> Iterator[ShellCommand]:
+        return iter(self.body)
+
+
+class WordCapture:
+    def require_substitution(self) -> None:
+        pass
+
+    def decoded(self, value: str, lexer: ShellLexer, end: int) -> ShellWord:
+        return lexer.word_type.decoded(value, lexer, end)
+
+
+@dataclass(frozen=True)
+class SubstitutionCapture(WordCapture):
+    source: str
+    body: tuple[ShellCommand, ...]
+
+    def require_substitution(self) -> None:
+        raise NotStandalone('A test operand admits only one whole quoted command substitution')
+
+    def decoded(self, value: str, lexer: ShellLexer, end: int) -> ShellWord:
+        spelling = lexer.read_at(lexer.word_start, end - lexer.word_start)
+        if spelling != f'"{self.source}"':
+            raise NotStandalone('A test substitution must be its entire double-quoted operand')
+        return SubstitutedWord(self.source, lexer.word_start, end, spelling, body=self.body)
 
 
 class _LexerState:
@@ -295,6 +352,8 @@ class ShellLexer(shlex.shlex, ShellText):
         self._lexer_state: _LexerState = _LexerState.for_token(None)
         self.word_start = 0
         self.word_type: type[ShellWord] = ShellWord
+        self.capture: WordCapture = WordCapture()
+        self.substitution_depth = 0
         self.continuations: list[int] = []
         self.documents: list[HereDocument] = []
         self.target: WordTarget = ArgumentTarget()
@@ -328,7 +387,30 @@ class ShellLexer(shlex.shlex, ShellText):
         if character == '`':
             self.target.require_expansion()
         elif character == '$' and self.read_at(self.continuation_end(following), 1) == '(':
-            self.target.require_expansion()
+            self.target.command_substitution(self, following)
+
+    def read_substitution(self, following: int) -> None:
+        """Parse an isolated test operand on the same source; never evaluate its output."""
+        if self.state != '"' or self.substitution_depth:
+            raise NotStandalone('Only a non-nested, double-quoted test substitution is admitted')
+        self.capture.require_substitution()
+        frame = LexerWordFrame.of(self)
+        self.substitution_depth += 1
+        self.resume_at_boundary(self.continuation_end(following) + 1)
+        self.token = ''
+        self.continuations = []
+        self.documents = []
+        self.capture = WordCapture()
+        try:
+            body = tuple(GroupParser(self).commands())
+            if len(body) != 1 or self.documents:
+                raise NotStandalone('A test substitution requires one complete read-only command')
+            body[0].require_test_substitution()
+            end = self.position
+        finally:
+            self.substitution_depth -= 1
+            frame.restore(self)
+        self.capture = SubstitutionCapture(self.read_at(following - 1, end - following + 1), body)
 
     @property
     def state(self) -> str | None:
@@ -374,6 +456,7 @@ class ShellLexer(shlex.shlex, ShellText):
     def next_word(self, target: WordTarget) -> ShellWord | None:
         self.target = target
         self.word_type = ShellWord
+        self.capture = WordCapture()
         self.continuations.clear()
         try:
             value = super().read_token()
@@ -385,7 +468,38 @@ class ShellLexer(shlex.shlex, ShellText):
         end = self.position
         if self.state == ' ' and self.read_at(end - 1, 1) in self.whitespace:
             end -= 1
-        return self.word_type.decoded(value, self, end)
+        return self.capture.decoded(value, self, end)
+
+
+@dataclass(frozen=True)
+class LexerWordFrame:
+    """The parent word resumes after a child parser consumes its closing delimiter."""
+
+    state: str | None
+    lexer_state: _LexerState
+    word_start: int
+    word_type: type[ShellWord]
+    token: str
+    continuations: list[int]
+    documents: list[HereDocument]
+    target: WordTarget
+    capture: WordCapture
+
+    @classmethod
+    def of(cls, lexer: ShellLexer) -> Self:
+        return cls(lexer.state, lexer._lexer_state, lexer.word_start, lexer.word_type,
+                   lexer.token, lexer.continuations, lexer.documents, lexer.target, lexer.capture)
+
+    def restore(self, lexer: ShellLexer) -> None:
+        lexer._state = self.state
+        lexer._lexer_state = self.lexer_state
+        lexer.word_start = self.word_start
+        lexer.word_type = self.word_type
+        lexer.token = self.token
+        lexer.continuations = self.continuations
+        lexer.documents = self.documents
+        lexer.target = self.target
+        lexer.capture = self.capture
 
 
 class Operator(ShellWord):
@@ -530,6 +644,9 @@ class WordTarget:
     def require_expansion(self) -> None:
         """Reject command substitution on targets that expand their operand word."""
 
+    def command_substitution(self, lexer: ShellLexer, following: int) -> None:
+        self.require_expansion()
+
     def take(self, parser: ShellParser, word: ShellWord) -> None:
         word.argument(parser)
 
@@ -544,6 +661,21 @@ class ExpandingWordTarget(WordTarget):
 
 class ArgumentTarget(ExpandingWordTarget):
     pass
+
+
+class TestOptionTarget(ArgumentTarget):
+    def take(self, parser: ShellParser, word: ShellWord) -> None:
+        super().take(parser, word)
+        parser.target = word.test_operand_target()
+
+
+class TestOperandTarget(ArgumentTarget):
+    def command_substitution(self, lexer: ShellLexer, following: int) -> None:
+        lexer.read_substitution(following)
+
+    def take(self, parser: ShellParser, word: ShellWord) -> None:
+        super().take(parser, word)
+        parser.target = ArgumentTarget()
 
 
 @dataclass(frozen=True)
@@ -761,10 +893,17 @@ class ShellCommand:
     def source_words(self) -> tuple[str, ...]:
         return tuple(word for command in self.source_commands() for word in command.words)
 
+    @classmethod
+    def from_words(cls, words: tuple[ShellWord, ...], redirections: tuple[Redirection, ...]) -> Self:
+        return cls(tuple(word.value for word in words), redirections=redirections)
+
     def completed(self, words: tuple[ShellWord, ...], redirections: tuple[Redirection, ...]) -> Iterator[ShellCommand]:
         if words or redirections:
             command_type = words[0].command_type() if words else ShellCommand
-            yield command_type(tuple(word.value for word in words), redirections=redirections)
+            yield command_type.from_words(words, redirections)
+
+    def require_test_substitution(self) -> None:
+        raise NotStandalone('A test substitution admits only literal git [-C PATH] status --porcelain')
 
     def require_group_boundary(self) -> None:
         pass
@@ -783,6 +922,33 @@ class ShellCommand:
 class SourceCommand(ShellCommand):
     def source_commands(self) -> Iterator[ShellCommand]:
         return iter((self,))
+
+
+class GitCommand(SourceCommand):
+    def require_test_substitution(self) -> None:
+        if self.redirections:
+            raise NotStandalone('A Git status substitution cannot redirect input or output')
+        match self.words:
+            case ('git', 'status', '--porcelain'):
+                return
+            case ('git', '-C', directory, 'status', '--porcelain'):
+                if not set(directory) & set('$`*?[]{}'):
+                    return
+        super().require_test_substitution()
+
+
+@dataclass(frozen=True)
+class TestCommand(SourceCommand):
+    body: tuple[ShellCommand, ...] = field(default=(), kw_only=True)
+
+    @classmethod
+    def from_words(cls, words: tuple[ShellWord, ...], redirections: tuple[Redirection, ...]) -> Self:
+        return replace(super().from_words(words, redirections),
+                       body=tuple(command for word in words for command in word.substitutions()))
+
+    def nested(self) -> Iterator[ShellCommand]:
+        yield from self.body
+        yield from super().nested()
 
 
 @dataclass(frozen=True)
