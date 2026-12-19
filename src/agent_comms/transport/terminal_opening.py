@@ -9,7 +9,6 @@ from typing import Annotated
 
 from aiohttp import web
 
-from agent_comms.execution.antigravity_acp_process import external_antigravity_pids, retire_account
 from agent_comms.execution.config_options import ConfigOptions
 from agent_comms.execution.login import LoginInvocation
 from agent_comms.execution.native_arguments import ModelProvider
@@ -51,19 +50,10 @@ class ProviderLoginOpening(TaggedRecordMember, TerminalOpening):
 
     async def launch(self, viewer: web.WebSocketResponse, configuration: ConfigOptions) -> None:
         action = LoginAction.member_named(self.action) if self.action else SignInAction
-        if self.provider == "antigravity":
-            await retire_account(self.account)
-            if self.account == DEFAULT_PROVIDER_ACCOUNT:
-                external = external_antigravity_pids()
-                if external:
-                    pids = ", ".join(str(pid) for pid in external)
-                    notice = (
-                        f"[agent-comms] Note: another Antigravity (agy) process is running outside Comms "
-                        f"(PIDs: {pids}). Close it before signing into 'default' so it cannot overwrite "
-                        f"the refreshed OAuth token, or sign into a named account instead.\r\n"
-                    )
-                    await viewer.send_json(FieldCodec.encode(TextTerminalOutput(notice)))
         storage = ModelProvider.configured(self.provider).account_storage
+        notice = await storage.prepare_login(self.account)
+        if notice:
+            await viewer.send_json(FieldCodec.encode(TextTerminalOutput(notice)))
         had_credentials = action.preserves_existing_credentials() and storage.has_credentials(self.account)
         try:
             invocation = LoginInvocation.for_config(
