@@ -27,12 +27,16 @@ class Command(TerminalInvocation):
     """Original launch shell; catalog scripts explicitly select /bin/sh."""
 
     @classmethod
-    def for_script(cls, script: str, *, env: Mapping[str, str] = MappingProxyType({}), cwd: str = "") -> Command:
+    def for_script(
+        cls, script: str, *, env: Mapping[str, str] = MappingProxyType({}), cwd: str = ""
+    ) -> Command:
         """Catalog shell scripts use the standard shell and terminal environment."""
         return cls(script, for_child(os.environ) | dict(env), cwd, shell="/bin/sh")
 
     @classmethod
-    def for_argv(cls, command: str, args: list[str], *, env: Mapping[str, str], cwd: str) -> Command:
+    def for_argv(
+        cls, command: str, args: list[str], *, env: Mapping[str, str], cwd: str
+    ) -> Command:
         """Compile ACP executable/arguments exactly once at its typed boundary."""
         return cls(shlex.join([command, *args]), env, cwd)
 

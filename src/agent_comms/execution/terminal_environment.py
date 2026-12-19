@@ -3,7 +3,6 @@
 from collections.abc import Mapping
 from types import MappingProxyType
 
-
 variables: Mapping[str, str] = MappingProxyType(
     {
         "FORCE_COLOR": "1",
@@ -17,8 +16,10 @@ variables: Mapping[str, str] = MappingProxyType(
 
 default_shell: str = "sh"
 
+
 def for_child(base: Mapping[str, str]) -> dict[str, str]:
     return {**base, **variables}
+
 
 def login_shell(base: Mapping[str, str]) -> str:
     return base.get("SHELL") or default_shell

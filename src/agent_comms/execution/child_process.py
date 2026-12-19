@@ -384,8 +384,8 @@ class StatusPopen(subprocess.Popen[bytes]):
     def _handle_exitstatus(
         self, sts: int,
         # Pinned CPython's POSIX hook exists at runtime but is omitted by typeshed.
-        _del_safe=subprocess._del_safe,  # type: ignore[attr-defined]
-        _original=subprocess.Popen._handle_exitstatus,  # type: ignore[attr-defined]
+        _del_safe: object = subprocess._del_safe,  # type: ignore[attr-defined]
+        _original: Callable[[subprocess.Popen[bytes], int, object], None] = subprocess.Popen._handle_exitstatus,  # type: ignore[attr-defined]
     ) -> None:
         # Popen calls this under its waitpid lock, including during finalization.
         self.wait_status = sts
@@ -1259,7 +1259,10 @@ class SynchronousProcess(ChildProcess):
         return tuple(collected)
 
     @staticmethod
-    def _stop_together(stops, *, deadline=math.inf) -> tuple[ChildOutcome, ...]:
+    def _stop_together(
+        stops: Iterable[tuple[SynchronousProcess, Callable[[], AbstractContextManager[None]]]],
+        *, deadline: float = math.inf,
+    ) -> tuple[ChildOutcome, ...]:
         """Step every member's stop plan together: one signal pass, one shared grace, one force pass.
 
         Each member still runs the sole stop plan under its own guard. Expected

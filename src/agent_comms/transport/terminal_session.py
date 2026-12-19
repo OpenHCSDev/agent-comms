@@ -30,7 +30,9 @@ class TerminalSession(TerminalInputTarget):
 
     @classmethod
     async def launch(
-        cls, viewer: web.WebSocketResponse, invocation: TerminalInvocation,
+        cls,
+        viewer: web.WebSocketResponse,
+        invocation: TerminalInvocation,
         geometry: TerminalGeometry,
     ) -> None:
         async with AsyncExitStack() as cleanup:
@@ -49,7 +51,8 @@ class TerminalSession(TerminalInputTarget):
                 exited = tasks.create_task(process.child.wait())
                 try:
                     done, _ = await asyncio.wait(
-                        (inputs, exited), return_when=asyncio.FIRST_COMPLETED,
+                        (inputs, exited),
+                        return_when=asyncio.FIRST_COMPLETED,
                     )
                     if inputs in done:
                         inputs.result()

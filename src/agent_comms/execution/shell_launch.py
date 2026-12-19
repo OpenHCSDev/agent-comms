@@ -17,7 +17,9 @@ class ShellLaunch(TerminalLaunch):
         environment = for_child(cls.clean_environment())
         shell = login_shell(environment)
         return cls(
-            (shell, "-c", f"exec {shlex.quote(shell)} -i"), environment, directory,
+            (shell, "-c", f"exec {shlex.quote(shell)} -i"),
+            environment,
+            directory,
         )
 
     def working_directory(self) -> Path:

@@ -19,7 +19,12 @@ from agent_comms.execution.provider_account import (
     SignInAction,
 )
 from agent_comms.execution.shell_launch import ShellLaunch
-from agent_comms.nominal.field_codec import AbsolutePathText, FieldCodec, TaggedRecordMember, TaggedUnion
+from agent_comms.nominal.field_codec import (
+    AbsolutePathText,
+    FieldCodec,
+    TaggedRecordMember,
+    TaggedUnion,
+)
 from agent_comms.transport.terminal_session import TerminalSession
 from agent_comms.transport.terminal_wire import TerminalGeometry, TextTerminalOutput
 
@@ -39,7 +44,9 @@ class ShellOpening(TaggedRecordMember, TerminalOpening):
     directory: Annotated[Path, AbsolutePathText]
 
     async def launch(self, viewer: web.WebSocketResponse, configuration: ConfigOptions) -> None:
-        await TerminalSession.launch(viewer, ShellLaunch.for_directory(self.directory), self.geometry)
+        await TerminalSession.launch(
+            viewer, ShellLaunch.for_directory(self.directory), self.geometry
+        )
 
 
 @dataclass(frozen=True)
@@ -54,10 +61,15 @@ class ProviderLoginOpening(TaggedRecordMember, TerminalOpening):
         notice = await storage.prepare_login(self.account)
         if notice:
             await viewer.send_json(FieldCodec.encode(TextTerminalOutput(notice)))
-        had_credentials = action.preserves_existing_credentials() and storage.has_credentials(self.account)
+        had_credentials = action.preserves_existing_credentials() and storage.has_credentials(
+            self.account
+        )
         try:
             invocation = LoginInvocation.for_config(
-                configuration, self.provider, account=self.account, action=action,
+                configuration,
+                self.provider,
+                account=self.account,
+                action=action,
             )
             await TerminalSession.launch(viewer, invocation, self.geometry)
         finally:

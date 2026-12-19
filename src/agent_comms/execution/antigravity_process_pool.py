@@ -17,6 +17,7 @@ class AntigravityAccountProcess(ABC):
     @abstractmethod
     async def shutdown(self) -> None: ...
 
+
 _by_runner: WeakKeyDictionary[object, dict[Hashable, AntigravityAccountProcess]] = (
     WeakKeyDictionary()
 )
@@ -45,7 +46,7 @@ def external_antigravity_pids() -> tuple[int, ...]:
             continue
         try:
             raw = (entry / "cmdline").read_bytes()
-        except (FileNotFoundError, ProcessLookupError, PermissionError):
+        except FileNotFoundError, ProcessLookupError, PermissionError:
             continue
         parts = [part for part in raw.decode("utf-8", errors="ignore").split("\x00") if part]
         if not parts:
@@ -60,9 +61,8 @@ async def retire_account(account: Hashable) -> int:
     """Stop every pooled ``agy acp`` process for ``account`` before re-auth/logout."""
     processes: list[AntigravityAccountProcess] = []
     for by_account in list(_by_runner.values()):
-        proc = by_account.pop(account, None)
-        if proc is not None:
-            processes.append(proc)
+        if account in by_account:
+            processes.append(by_account.pop(account))
     for proc in processes:
         await proc.shutdown()
     return len(processes)
