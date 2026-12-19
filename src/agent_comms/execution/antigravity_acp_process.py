@@ -13,8 +13,7 @@ from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar, Self
-from weakref import WeakKeyDictionary
+from typing import ClassVar, Self, cast
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import Field, JsonValue, ValidationError
@@ -25,6 +24,7 @@ from agent_comms.execution.antigravity_acp_events import (
     AcpPromptFrame,
     AcpResultFrame,
 )
+from agent_comms.execution.antigravity_process_pool import AntigravityAccountProcess, _by_runner
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessIdentity, ProcessState
 from agent_comms.execution.provider_account import (
@@ -171,8 +171,8 @@ class AcpSubprocessState(ABC):
     def alive(self) -> bool:
         return False
 
-    def live_pid(self) -> int | None:
-        return None
+    def live_pids(self) -> tuple[int, ...]:
+        return ()
 
     @property
     @abstractmethod
@@ -251,8 +251,8 @@ class RunningAcpSubprocess(AcpSubprocessState):
     def alive(self) -> bool:
         return self._running and not self._has_exited
 
-    def live_pid(self) -> int | None:
-        return self._pid if self.alive else None
+    def live_pids(self) -> tuple[int, ...]:
+        return (self._pid,) if self.alive else ()
 
     @property
     def identity(self) -> ProcessState:
@@ -406,7 +406,7 @@ class AcpLivePrompt:
         self._process._session_queues.pop(self._session_id, None)
 
 
-class AntigravityAcpProcess:
+class AntigravityAcpProcess(AntigravityAccountProcess):
     """One shared ``agy acp`` process multiplexing arbitrary concurrent sessions over stdio."""
 
     RPC_TIMEOUT_SECONDS: ClassVar[float] = 60.0
@@ -664,14 +664,9 @@ class AntigravityAcpProcess:
             await self._stop_locked()
 
 
-    def live_pid(self) -> int | None:
+    def live_pids(self) -> tuple[int, ...]:
         """Return the live child PID if this ACP process is still running."""
-        return self.state.live_pid()
-
-
-_by_runner: WeakKeyDictionary[object, dict[ProviderAccount, AntigravityAcpProcess]] = (
-    WeakKeyDictionary()
-)
+        return self.state.live_pids()
 
 def command_for_account(account: ProviderAccount) -> tuple[str, ...]:
     scope = AntigravityAccountStorage.prepare(account)
@@ -698,49 +693,5 @@ def for_runner(
     if account not in by_account:
         resolved_command = tuple(command) if command else command_for_account(account)
         by_account[account] = AntigravityAcpProcess(command=resolved_command)
-    return by_account[account]
-
-def managed_pids() -> set[int]:
-    pids: set[int] = set()
-    for by_account in list(_by_runner.values()):
-        for proc in list(by_account.values()):
-            pid = proc.live_pid()
-            if pid is not None:
-                pids.add(pid)
-    return pids
-
-def external_antigravity_pids() -> tuple[int, ...]:
-    """Return PIDs of running ``agy`` processes not managed by this pool."""
-    proc_root = Path("/proc")
-    if not proc_root.is_dir():
-        return ()
-    managed = managed_pids()
-    external: list[int] = []
-    for entry in proc_root.iterdir():
-        if not entry.name.isdigit():
-            continue
-        pid = int(entry.name)
-        if pid in managed:
-            continue
-        try:
-            raw = (entry / "cmdline").read_bytes()
-        except OSError:
-            continue
-        parts = [part for part in raw.decode("utf-8", errors="ignore").split("\x00") if part]
-        if not parts:
-            continue
-        exe = Path(parts[0]).name
-        if exe == "agy" or any(Path(arg).name == "agy" for arg in parts[:2]):
-            external.append(pid)
-    return tuple(sorted(external))
-
-async def retire_account(account: ProviderAccount) -> int:
-    """Stop every pooled ``agy acp`` process for ``account`` before re-auth/logout."""
-    processes: list[AntigravityAcpProcess] = []
-    for by_account in list(_by_runner.values()):
-        proc = by_account.pop(account, None)
-        if proc is not None:
-            processes.append(proc)
-    for proc in processes:
-        await proc.shutdown()
-    return len(processes)
+    # This factory is the pool's only insertion path and always constructs this member.
+    return cast(AntigravityAcpProcess, by_account[account])

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 import subprocess
 from dataclasses import dataclass
@@ -15,11 +14,11 @@ from agent_comms.execution.provider_account import (
     ProviderAccount,
     SignInAction,
 )
-from agent_comms.execution.thread_launch import ThreadLaunch
+from agent_comms.execution.terminal_launch import TerminalLaunch
 
 
 @dataclass(frozen=True)
-class LoginInvocation:
+class LoginInvocation(TerminalLaunch):
     """Validated package, command and environment for a provider-account login.
 
     Construction validates the provider and account, resolves the installed
@@ -28,8 +27,6 @@ class LoginInvocation:
     this invocation without copying provider flags.
     """
 
-    command: tuple[str, ...]
-    env: dict[str, str]
     provider: str = ""
     account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT
 
@@ -56,10 +53,7 @@ class LoginInvocation:
         if provider and not re.fullmatch(r"[a-zA-Z0-9_-]+", provider):
             raise ValueError("Invalid provider identifier")
         package = configuration.package
-        base_env = os.environ.copy()
-        ThreadLaunch.strip(base_env)
-        base_env.pop("AGENT_COMMS_PROJECT_SOCKET", None)
-        base_env.pop("AGENT_COMMS_PROJECT_REQUEST", None)
+        base_env = cls.clean_environment()
         command, env = ModelProvider.configured(provider).login_process(
             package,
             base_env,

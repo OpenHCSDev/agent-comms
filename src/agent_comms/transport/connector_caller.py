@@ -61,9 +61,9 @@ class ConnectorCaller(ToolCaller):
         """Only a UI grant observes the owner's UI; a thread grant calls tools."""
         raise GrantRefusedError("This grant cannot observe the UI; observation needs a UI grant.")
 
-    def require_provider_login(self) -> None:
-        """Provider credentials may change only through the owner's writable UI."""
-        raise GrantRefusedError("Provider login needs a writable UI grant.")
+    def require_native_terminal(self) -> None:
+        """Interactive processes may start only through the owner's writable UI."""
+        raise GrantRefusedError("Opening a native terminal needs a writable UI grant.")
 
     def prepare_call(self, comms: BusContext, acting: ToolCaller) -> None:
         """A thread-free, unscoped caller has no membership to publish."""
@@ -154,8 +154,8 @@ class UiReadCaller(ScopedUiCaller, ReadOnlyConnectorCaller):
 class UiCaller(ScopedUiCaller, HumanCaller):
     """The owner's writable UI, without an executable colleague's identity."""
 
-    def require_provider_login(self) -> None:
-        """The scoped writable UI may operate Core's native provider-login terminal."""
+    def require_native_terminal(self) -> None:
+        """The owner's writable UI may operate native terminals on Core."""
 
 
 @dataclass(frozen=True)

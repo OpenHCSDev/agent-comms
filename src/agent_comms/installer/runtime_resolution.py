@@ -16,7 +16,7 @@ from functools import cached_property
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Annotated, ClassVar, Self
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 from zipfile import ZipFile
 
 from metaclass_registry.declared_family import DeclaredFamily
@@ -738,6 +738,12 @@ class LockSource(BaseModel):
     def tracked(self, name: str) -> tuple[str, ...]:
         return ()
 
+    def tracked_requirements(self, name: str) -> tuple[str, ...]:
+        return ()
+
+    @abstractmethod
+    def pin(self, version: str, core: str) -> PackagePin: ...
+
     def project_source(self) -> UvSourceOptions:
         raise ValueError("Local/virtual sources have no external retention projection")
 
@@ -788,6 +794,16 @@ class GitSource(LockSource):
         branches = self.location.selector.branches()
         self.require_branches(name, branches)
         return (name,) if branches else ()
+
+    def tracked_requirements(self, name: str) -> tuple[str, ...]:
+        repository = urlsplit(self.location.repository)
+        source = repository._replace(
+            path=f"{repository.path}@{WorkBranches.main}",
+            fragment=urlencode(self.location.package.fields()),
+        ).geturl()
+        return tuple(
+            str(Requirement(f"{tracked} @ git+{source}")) for tracked in self.tracked(name)
+        )
 
     @staticmethod
     def require_branches(name: str, branches: tuple[str, ...]) -> None:
@@ -881,6 +897,15 @@ class ResolvedLock(BaseModel):
         """Every package whose recorded source follows a branch, each named once."""
         return tuple(dict.fromkeys(
             name for entry in self.package for name in entry.source.tracked(entry.name)))
+
+    def tracked_requirements(self, excluded: frozenset[str]) -> tuple[str, ...]:
+        """Install active branch sources at their head, preserving package subdirectories."""
+        return tuple(dict.fromkeys(
+            requirement
+            for entry in self.package
+            if entry.active() and canonicalize_name(entry.name) not in excluded
+            for requirement in entry.source.tracked_requirements(entry.name)
+        ))
 
     def refresh_arguments(self) -> tuple[str, ...]:
         """``uv lock`` arguments moving every branch-tracking package to its branch head while

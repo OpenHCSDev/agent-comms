@@ -704,7 +704,12 @@ class BackgroundRunStore(BusBackedStore):
         )
 
     def for_thread(self, thread: ThreadIncarnation) -> tuple[BackgroundRun, ...]:
-        return tuple(run for run in self.runs() if run.thread == thread)
+        """Read current outcomes without settling or telling the original records."""
+        return tuple(
+            run.settled(run.state.recovered(run)).require_present()
+            for run in self.runs()
+            if run.thread == thread
+        )
 
     def start(self, run: BackgroundRun) -> BackgroundRunStarted:
         """Record a run in its own file and watch it to its end."""
