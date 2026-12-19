@@ -149,12 +149,21 @@ class CheckoutAllocation(DeclaredFamily, affix="CheckoutAllocation"):
                       store: TodoStore, reads: RepositoryReads) -> frozenset[Path]:
         return frozenset()
 
-    def owns_reserved_checkout(self, caller: StorageRule, owner: Thread, path: Path, reads: RepositoryReads):
-        """Report whether a boundary-reserving allocation owns this present checkout."""
+    def owns_reusable_checkout(self, caller: StorageRule, owner: Thread, path: Path,
+                               reads: RepositoryReads) -> tuple[bool, ...]:
+        """Report ownership when this allocation permits existing-checkout reuse."""
         return ()
 
 
-class EditableCheckoutAllocation(CheckoutAllocation):
+class ReusableCheckoutAllocation(CheckoutAllocation, declared_name=None):
+    """Reuse an owned linked tree independently of boundary-reservation policy."""
+
+    def owns_reusable_checkout(self, caller: StorageRule, owner: Thread, path: Path,
+                               reads: RepositoryReads) -> tuple[bool, ...]:
+        return (self.owns_present(caller, owner, path, reads),)
+
+
+class EditableCheckoutAllocation(ReusableCheckoutAllocation):
     """Declared editable members acquire Git identity once at the source-write boundary."""
 
     def reserves_boundary(self) -> bool:
@@ -170,9 +179,6 @@ class EditableCheckoutAllocation(CheckoutAllocation):
                              if root == path)
         except (GitCommandError, TodoError) as error:
             raise StorageDenied(f'Cannot authorize source write in {path}: {error}') from error
-
-    def owns_reserved_checkout(self, caller: StorageRule, owner: Thread, path: Path, reads: RepositoryReads):
-        return (self.owns_present(caller, owner, path, reads),)
 
 
 class WorkCheckoutAllocation(EditableCheckoutAllocation, declared_name=None):
@@ -431,7 +437,7 @@ class StorageRule(
                                repository: RepositoryName, reads: RepositoryReads) -> bool:
         """Qualify this exact reuse target, without inventorying unrelated history."""
         return ((path / '.git').is_file() and not path.is_symlink()
-                and any(_item for allocation in CheckoutAllocation.for_path(self, owner, path) for _item in allocation.owns_reserved_checkout(self, owner, path, reads))
+                and any(_item for allocation in CheckoutAllocation.for_path(self, owner, path) for _item in allocation.owns_reusable_checkout(self, owner, path, reads))
                 and reads.repository(path).github == repository)
 
     def owned_checkouts(self, owner: Thread, repository: RepositoryName,
