@@ -5,7 +5,7 @@ from __future__ import annotations
 import shlex
 from pathlib import Path
 
-from agent_comms.cli_support.checkout_grant import CheckoutGrant
+from agent_comms.cli_support.checkout_grant import RegisteredThreadGrant
 from agent_comms.cli_verbs.tool import InvokeCliCommand
 from agent_comms.comms import Comms
 from agent_comms.projects.repository_name import RepositoryName
@@ -18,13 +18,6 @@ from agent_comms.transport.tools.repositories import (
     CommsRepositoryReadTool,
     RepositoryReadResult,
 )
-
-
-class RepositoryReadGrant(CheckoutGrant):
-    """A registered caller can read a source without holding an editable allocation."""
-
-    def require(self) -> None:
-        self.thread.incarnation.require_recorded()
 
 
 class ServedCommsRepositoryReadTool(
@@ -41,7 +34,7 @@ class ServedCommsRepositoryReadTool(
         return shlex.join(command.argv(root))
 
     def apply(self, comms: Comms, caller: ThreadCaller) -> RepositoryReadResult:
-        grant = RepositoryReadGrant(caller.authority(comms))
+        grant = RegisteredThreadGrant(caller.authority(comms))
         grant.revalidate(comms)
         rule = comms.registry.storage_rule
         projection = StorageProjection(rule, grant.thread, comms)
