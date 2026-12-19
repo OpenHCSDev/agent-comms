@@ -69,6 +69,13 @@ class CheckoutGrant(DeclaredFamily, affix="CheckoutGrant"):
         raise ValueError('Checkout transfer requires a current held problem')
 
 
+class RegisteredThreadGrant(CheckoutGrant):
+    """A registered caller's read/private-work authority, without an editable allocation."""
+
+    def require(self) -> None:
+        self.thread.incarnation.require_recorded()
+
+
 @dataclass(frozen=True)
 class OrderCheckoutGrant(CheckoutGrant):
     todo: Todo

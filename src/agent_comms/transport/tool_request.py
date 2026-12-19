@@ -461,8 +461,11 @@ class ThreadsThreadTool(ThreadsArea, ThreadToolRequest, declared_name=None):
     """A threads-area thread-scoped native tool."""
 
 
-class HostThreadTool(HostArea, ThreadToolRequest, declared_name=None):
-    """A host-area thread-scoped native tool."""
+class HostThreadTool[
+    Result: ToolResult = ToolResult,
+    Context: TeamBusContext = BusContext,
+](HostArea, ThreadToolRequest[Result, Context], declared_name=None):
+    """A host-area thread-scoped native tool with its declared result and context."""
 
 
 class ThreadContextAction[Caller: ToolCaller = ToolCaller](
