@@ -3430,11 +3430,26 @@ class FieldCodec(MroDispatch, Sealed):
             tag = member.family_discriminator
             selector: dict[str, JsonValue] = {
                 tag: {"type": "string", "const": member.declared_name}}
-            alternatives.append(
+            schema = (
                 cls._record_schema((member,), selector, [tag]) if is_dataclass(member)
                 # A model member (a Pydantic wire model) describes its own fields.
                 else cls._tagged_model_schema(member, selector, tag))
+            doc = cls._declared_doc(member)
+            if doc and "description" not in schema:
+                schema = {"description": doc, **schema}
+            alternatives.append(schema)
         return cls.alternatives_schema("oneOf", alternatives)
+
+    @staticmethod
+    def _declared_doc(member: type) -> str | None:
+        """Own class docstring, skipping dataclass-synthesized signatures."""
+        raw = member.__dict__.get("__doc__")
+        if raw is None:
+            return None
+        doc = inspect.cleandoc(raw)
+        if not doc or (is_dataclass(member) and doc.startswith(f"{member.__name__}(")):
+            return None
+        return doc
 
     @classmethod
     def _tagged_model_schema(
