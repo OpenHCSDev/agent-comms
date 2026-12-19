@@ -3,7 +3,6 @@
 import os
 from collections.abc import Callable
 from concurrent.futures import Future
-from dataclasses import replace
 from functools import cached_property
 from multiprocessing.connection import Connection
 from threading import BoundedSemaphore, Lock
@@ -14,6 +13,7 @@ from metaclass_registry.mro_dispatch import handles
 from agent_comms.execution.child_process import Platform, WorkerStart
 from agent_comms.execution.process_platform import ProcessName
 from agent_comms.execution.thread_launch import ThreadLaunch
+from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.storage.locked_store import ClosableResource
 from agent_comms.transport.remote_core import RemoteCoreAccess
 from agent_comms.transport.request import (
@@ -110,9 +110,9 @@ class ProcessRemoteCoreAccess(DispatchedCoreAccess, RemoteCoreAccess):
 
     @cached_property
     def _read_process(self) -> RemoteReadProcess:
-        # Only declared profile fields cross spawn, never cached sockets, locks
-        # or the live executor. A worker keeps this fresh profile between reads.
-        return RemoteReadProcess(replace(self), self.helper_start)
+        # A client subclass would make spawned readers import its UI controllers.
+        profile = FieldCodec.decode(RemoteCoreAccess, FieldCodec.encode(self))
+        return RemoteReadProcess(profile, self.helper_start)
 
     @handles(ExternalReadRequest)
     def call_external_read[R: ToolResult](self, request: ExternalReadRequest[R]) -> R:
