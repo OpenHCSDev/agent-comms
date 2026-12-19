@@ -403,14 +403,37 @@ class ProcessIdentity(RecordMember, ProcessState):
     def members(self, platform: ProcessOperations) -> tuple[ProcessIdentity, ...]:
         return ()  # A stored, exited identity cannot grant group ownership.
 
+    def live_members(self, current: ProcessIdentity, platform: ProcessOperations) -> tuple[ProcessIdentity, ...]:
+        return current.members(platform)
+
 
 class GroupLeader(ProcessIdentity, declared_name=None):
+    def cohort(self, platform: ProcessOperations) -> tuple[ProcessIdentity, ...]:
+        return platform.members_of_group(self.pid)
+
     def members(self, platform: ProcessOperations) -> tuple[ProcessIdentity, ...]:
         return tuple(
             member
-            for member in platform.members_of_group(self.pid)
+            for member in self.cohort(platform)
             if member.start_time >= self.start_time
         )
+
+
+class SessionLeader(GroupLeader, declared_name=None):
+    """A terminal launch owns its session, including later job-control groups."""
+
+    @classmethod
+    def owned(cls, identity: ProcessIdentity, platform: ProcessOperations) -> Self:
+        if platform.session_of(identity) != identity.pid:
+            raise RelationViolationError('A terminal child must lead its newly created session')
+        return cls(identity.pid, identity.start_time)
+
+    def cohort(self, platform: ProcessOperations) -> tuple[ProcessIdentity, ...]:
+        return platform.members_of_session(self.pid)
+
+    def live_members(self, current: ProcessIdentity, platform: ProcessOperations) -> tuple[ProcessIdentity, ...]:
+        # Refreshing the same birth must not erase the launch's session ownership.
+        return self.members(platform)
 
 
 class GroupMember(ProcessIdentity, declared_name=None):
@@ -453,6 +476,12 @@ class ProcessOperations(HostFilesystem, ABC):
     def parent_identity(self, pid: int) -> ProcessIdentity:
         raise NotImplementedError("This platform does not expose exact parent identities")
 
+    def session_of(self, identity: ProcessIdentity) -> int:
+        self.require(identity)
+        session = os.getsid(identity.pid)
+        self.require(identity)
+        return session
+
     async def wait_exited(self, identity: ProcessIdentity) -> None:
         """Wait for one incarnation's exit; members with a loop-readable handle override this."""
         await asyncio.to_thread(self.wait_any_exited, (identity,), math.inf)
@@ -489,7 +518,7 @@ class ProcessOperations(HostFilesystem, ABC):
             return leader.members(self)
         if current != leader:
             raise IdentityMismatchError(f"Process incarnation changed: {leader.pid}")
-        return current.members(self)
+        return leader.live_members(current, self)
 
     def signal_group(self, leader: ProcessIdentity, signum: int) -> None:
         # Snapshot identities, then signal each exact member. Never signal a
@@ -511,12 +540,16 @@ class ProcessOperations(HostFilesystem, ABC):
     @abstractmethod
     def members_of_group(self, pgid: int) -> tuple[ProcessIdentity, ...]: ...
 
+    @abstractmethod
+    def members_of_session(self, session: int) -> tuple[ProcessIdentity, ...]: ...
+
 
 @dataclass(frozen=True)
 class LinuxProcessRecord:
     identity: ProcessIdentity
     group: int
     parent: int
+    session: int
     flags: int = 0
 
 
@@ -546,6 +579,7 @@ class LinuxProcessOperations(LinuxHostFilesystem, ProcessOperations):
             ProcessIdentity.in_group(pid, int(fields[19]), group),
             group,
             int(fields[1]),
+            session=int(fields[3]),
             flags=int(fields[6]),
         )
 
@@ -647,12 +681,18 @@ class LinuxProcessOperations(LinuxHostFilesystem, ProcessOperations):
             return ()
         except PermissionError:
             pass
+        return self.members_matching(lambda record: record.group == pgid)
+
+    def members_of_session(self, session: int) -> tuple[ProcessIdentity, ...]:
+        return self.members_matching(lambda record: record.session == session)
+
+    def members_matching(self, accepts: Callable[[LinuxProcessRecord], bool]) -> tuple[ProcessIdentity, ...]:
         members = []
         for entry in Path("/proc").iterdir():
             if entry.name.isdecimal():
                 with suppress(ProcessLookupError):
                     record = self._stat(int(entry.name))
-                    if record.group == pgid:
+                    if accepts(record):
                         members.append(record.identity)
         return tuple(members)
 
@@ -777,24 +817,37 @@ class DarwinProcessOperations(ProcessOperations):
     def process_name(self, pid: int) -> str:
         raise NotImplementedError(f"{type(self).__name__} does not read process names")
 
-    def members_of_group(self, pgid: int) -> tuple[ProcessIdentity, ...]:
+    def process_ids(self, kind: int, argument: int) -> tuple[int, ...]:
         # proc_listpids returns bytes. Grow until one query fits; never mistake
-        # a full buffer for a complete process-group observation.
+        # a full buffer for a complete process observation.
         capacity = 16
         while True:
             buffer = (ctypes.c_int * capacity)()
-            size = self.libproc.proc_listpids(2, pgid, buffer, ctypes.sizeof(buffer))
+            size = self.libproc.proc_listpids(kind, argument, buffer, ctypes.sizeof(buffer))
             if size < 0:
                 code = ctypes.get_errno()
                 raise OSError(code, os.strerror(code))
             if size < ctypes.sizeof(buffer):
                 break
             capacity *= 2
+        return tuple(pid for pid in buffer[: size // ctypes.sizeof(ctypes.c_int)] if pid > 0)
+
+    def members_of_group(self, pgid: int) -> tuple[ProcessIdentity, ...]:
         members = []
-        for pid in buffer[: size // ctypes.sizeof(ctypes.c_int)]:
-            if pid > 0:
-                with suppress(ProcessLookupError):
-                    members.append(self.identity(pid))
+        for pid in self.process_ids(2, pgid):  # PROC_PGRP_ONLY
+            with suppress(ProcessLookupError):
+                members.append(self.identity(pid))
+        return tuple(members)
+
+    def members_of_session(self, session: int) -> tuple[ProcessIdentity, ...]:
+        members = []
+        for pid in self.process_ids(1, 0):  # PROC_ALL_PIDS: jobs may change credentials.
+            with suppress(ProcessLookupError):
+                if os.getsid(pid) == session:
+                    identity = self.identity(pid)
+                    # The first SID is only a filter; bind and recheck this birth.
+                    if self.session_of(identity) == session:
+                        members.append(identity)
         return tuple(members)
 
     def wait_any_exited(

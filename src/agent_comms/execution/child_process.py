@@ -96,6 +96,7 @@ from agent_comms.execution.process_platform import (
     ProcessIdentity,
     ProcessName,
     ProcessOperations,
+    SessionLeader,
 )
 from agent_comms.execution.systemd_unit import AgentsSlice, SystemdUnit
 from agent_comms.installer.native_build_inputs import (
@@ -392,12 +393,16 @@ class ChildLifetime(DeclaredFamily, affix="Lifetime"):
         return command
 
     @classmethod
+    def capture_identity(cls, pid: int) -> ProcessIdentity:
+        return Platform.current().identity(pid)
+
+    @classmethod
     def spawned(cls, process: subprocess.Popen[bytes], descriptor: int) -> SpawnedProcess:
-        return SpawnedProcess(process, Platform.current().identity(process.pid))
+        return SpawnedProcess(process, cls.capture_identity(process.pid))
 
     @classmethod
     async def spawned_async(cls, process: asyncio.subprocess.Process, descriptor: int) -> AttachedChild:
-        return AttachedChild(process, Platform.current().identity(process.pid))
+        return AttachedChild(process, cls.capture_identity(process.pid))
 
     @classmethod
     @abstractmethod
@@ -415,6 +420,14 @@ class DiesWithLauncherLifetime(ChildLifetime):
     @classmethod
     def launcher(cls, platform: Platform) -> int:
         return platform.parent_death_binding()
+
+
+class TerminalLifetime(DiesWithLauncherLifetime):
+    """A terminal's jobs may change process group but still belong to its session."""
+
+    @classmethod
+    def capture_identity(cls, pid: int) -> ProcessIdentity:
+        return SessionLeader.owned(super().capture_identity(pid), Platform.current())
 
 
 class OutlivesLauncherLifetime(ChildLifetime):

@@ -9,7 +9,7 @@ from contextlib import AsyncExitStack, suppress
 from dataclasses import dataclass
 from io import FileIO
 
-from agent_comms.execution.child_process import AttachedChild, TerminalChildStdio, join_retirement
+from agent_comms.execution.child_process import AttachedChild, TerminalChildStdio, TerminalLifetime, join_retirement
 
 
 @dataclass(frozen=True)
@@ -52,6 +52,7 @@ class PtyProcess:
             child = await AttachedChild.start(
                 command,
                 stdio=TerminalChildStdio(slave_file),
+                lifetime=TerminalLifetime,
                 env=env,
                 cwd=cwd,
             )
