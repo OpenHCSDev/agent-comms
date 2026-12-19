@@ -12,7 +12,7 @@ class AntigravityAccountProcess(ABC):
     """The two operations account retirement needs from its pooled process."""
 
     @abstractmethod
-    def live_pid(self) -> int | None: ...
+    def live_pids(self) -> tuple[int, ...]: ...
 
     @abstractmethod
     async def shutdown(self) -> None: ...
@@ -26,9 +26,7 @@ def managed_pids() -> set[int]:
     pids: set[int] = set()
     for by_account in list(_by_runner.values()):
         for proc in list(by_account.values()):
-            pid = proc.live_pid()
-            if pid is not None:
-                pids.add(pid)
+            pids.update(proc.live_pids())
     return pids
 
 
@@ -52,8 +50,8 @@ def external_antigravity_pids() -> tuple[int, ...]:
         parts = [part for part in raw.decode("utf-8", errors="ignore").split("\x00") if part]
         if not parts:
             continue
-        exe = Path(parts[0]).name
-        if exe == "agy" or any(Path(arg).name == "agy" for arg in parts[:2]):
+        target = Path("agy")
+        if any(Path(Path(arg).name) == target for arg in parts[:2]):
             external.append(pid)
     return tuple(sorted(external))
 

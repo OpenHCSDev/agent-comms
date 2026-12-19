@@ -171,8 +171,8 @@ class AcpSubprocessState(ABC):
     def alive(self) -> bool:
         return False
 
-    def live_pid(self) -> int | None:
-        return None
+    def live_pids(self) -> tuple[int, ...]:
+        return ()
 
     @property
     @abstractmethod
@@ -251,8 +251,8 @@ class RunningAcpSubprocess(AcpSubprocessState):
     def alive(self) -> bool:
         return self._running and not self._has_exited
 
-    def live_pid(self) -> int | None:
-        return self._pid if self.alive else None
+    def live_pids(self) -> tuple[int, ...]:
+        return (self._pid,) if self.alive else ()
 
     @property
     def identity(self) -> ProcessState:
@@ -664,9 +664,9 @@ class AntigravityAcpProcess(AntigravityAccountProcess):
             await self._stop_locked()
 
 
-    def live_pid(self) -> int | None:
+    def live_pids(self) -> tuple[int, ...]:
         """Return the live child PID if this ACP process is still running."""
-        return self.state.live_pid()
+        return self.state.live_pids()
 
 def command_for_account(account: ProviderAccount) -> tuple[str, ...]:
     scope = AntigravityAccountStorage.prepare(account)

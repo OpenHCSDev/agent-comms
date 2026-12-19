@@ -379,7 +379,7 @@ class SystemdUserManager(ResidentManager):
 class StatusPopen(subprocess.Popen[bytes]):
     """Keep the OS wait status at Popen's sole reaping boundary."""
 
-    wait_status: int | None = None
+    wait_status: int = -1
 
     def _handle_exitstatus(
         self, sts: int,

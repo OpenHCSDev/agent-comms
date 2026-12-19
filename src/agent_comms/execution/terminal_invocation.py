@@ -8,9 +8,9 @@ from pathlib import Path
 class TerminalInvocation(ABC):
     env: Mapping[str, str]
 
-    def working_directory(self) -> Path | None:
+    def working_directory(self) -> Path:
         """An invocation without its own directory keeps the Core's current directory."""
-        return None
+        return Path.cwd()
 
     @property
     @abstractmethod
