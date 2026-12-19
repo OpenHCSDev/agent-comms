@@ -821,9 +821,20 @@ class CodexHarness(NativeProviderHarness):
         """A pick runs on Pi's `openai-codex` provider, so it needs Pi signed in to it."""
         return PiHarness.provider_login(cls.native_provider.declared_name)
 
+    def register_nra_mcp(self) -> Path:
+        """Ensure `[mcp_servers.nra]` points to `nra-mcp` in `~/.codex/config.toml`."""
+        config_path = self.home / ".codex" / "config.toml"
+        config_path.parent.mkdir(parents=True, exist_ok=True)
+        existing = config_path.read_text(encoding="utf-8") if config_path.exists() else ""
+        if "[mcp_servers.nra]" not in existing:
+            cmd = self.installed_command(ConnectorClientHarness.nra_mcp_command)
+            block = f'\n[mcp_servers.nra]\ncommand = "{cmd}"\n'
+            config_path.write_text(existing.rstrip() + "\n" + block, encoding="utf-8")
+        return config_path
+
     def configure(self) -> tuple[Path, ...]:
         ResidentManager.current().install(CodexInboxService, home=self.home)
-        return (CodexInboxService.unit_file(self.home),)
+        return (CodexInboxService.unit_file(self.home), self.register_nra_mcp())
 
     @classmethod
     def retire_session(cls, session: str) -> CodexInboxService:
