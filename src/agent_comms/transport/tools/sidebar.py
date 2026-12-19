@@ -139,6 +139,22 @@ class BackgroundRuns(BranchGroup[BackgroundRun]):
     label = "Background runs"
 
 
+@dataclass(frozen=True)
+class BackgroundRunCatalog(ToolResult):
+    """Original retained runs, including completed and already announced runs."""
+
+    runs: tuple[BackgroundRun, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class CommsThreadRunsTool(ReadRequest[BackgroundRunCatalog]):
+    """Read one thread incarnation's task history without acknowledging completion."""
+
+    label = "Thread tasks"
+    description = "All retained tasks for one thread, including completed and announced tasks."
+    owner: Annotated[ThreadIncarnation, *tool_field("Original thread incarnation")]
+
+
 @dataclass(frozen=True, kw_only=True)
 class ThreadBranch(ToolResult):
     """What one thread heads in the conversation tree, below its own row, beyond its own

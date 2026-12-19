@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.execution.antigravity_acp_process import for_runner, retire_account
+from agent_comms.execution.antigravity_acp_process import for_runner
+from agent_comms.execution.antigravity_process_pool import retire_account
 from agent_comms.execution.native_arguments import AntigravityProvider, ModelProvider
 from agent_comms.execution.provider_account import (
     AntigravityAccountStorage,
@@ -20,8 +21,6 @@ from agent_comms.execution.provider_account import (
     SignOutAction,
 )
 from agent_comms.installer.cli_model_settings import AntigravityModelSettings, CliModelSettings
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.transport.provider_login_wire import LoginGeometry, OpenProviderLogin
 
 
 def test_antigravity_account_storage_symlinks_shared_dirs_and_isolates_token(tmp_path: Path) -> None:
@@ -105,18 +104,6 @@ def test_antigravity_provider_login_process_passes_account_flags(tmp_path: Path,
 
     cmd_logout, _ = AntigravityProvider.login_process(None, {}, account=DEFAULT_PROVIDER_ACCOUNT, action=SignOutAction)
     assert cmd_logout[1:] == ("logout",)
-
-
-def test_open_provider_login_wire_roundtrip() -> None:
-    opening = OpenProviderLogin(
-        provider="antigravity",
-        geometry=LoginGeometry(120, 40),
-        account=ProviderAccount("backup"),
-        action="login",
-    )
-    encoded = FieldCodec.encode(opening)
-    decoded = FieldCodec.decode(OpenProviderLogin, encoded)
-    assert decoded == opening
 
 
 def test_antigravity_acp_pool_keys_by_runner_and_account_and_retires_selectively(

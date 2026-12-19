@@ -20,6 +20,7 @@ from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 
+from agent_comms.execution.antigravity_process_pool import external_antigravity_pids, retire_account
 from agent_comms.nominal.field_codec import NominalSpelling, NominalText
 
 
@@ -124,12 +125,17 @@ def _ensure_shared_symlinks(
 
 
 class ProviderAccountStorage(ABC):
-    """Single owner of on-disk credential-profile isolation for one provider family."""
+    """Credential-profile preparation and lifecycle for one provider family."""
 
     accounts_subdir: ClassVar[Path]
     default_dir: ClassVar[Path]
     shared_entries: ClassVar[tuple[str, ...]] = ()
     credential_files: ClassVar[tuple[str, ...]] = ()
+
+    @classmethod
+    async def prepare_login(cls, account: ProviderAccount) -> str:
+        """Prepare the profile for login and return any notice for the terminal."""
+        return ""
 
     @classmethod
     def resolved_home(cls, home: Path | None = None) -> Path:
@@ -267,6 +273,20 @@ class AntigravityAccountStorage(ProviderAccountStorage):
         "mcp_config.json",
     )
     credential_files: ClassVar[tuple[str, ...]] = ("antigravity-oauth-token",)
+
+    @classmethod
+    async def prepare_login(cls, account: ProviderAccount) -> str:
+        await retire_account(account)
+        if account.is_default:
+            external = external_antigravity_pids()
+            if external:
+                pids = ", ".join(str(pid) for pid in external)
+                return (
+                    f"[agent-comms] Note: another Antigravity (agy) process is running outside Comms "
+                    f"(PIDs: {pids}). Close it before signing into 'default' so it cannot overwrite "
+                    f"the refreshed OAuth token, or sign into a named account instead.\r\n"
+                )
+        return ""
 
     @classmethod
     def account_label(
