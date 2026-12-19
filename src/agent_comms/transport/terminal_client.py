@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import aclosing
 from dataclasses import dataclass
 
 from aiohttp import ClientWebSocketResponse, WSMsgType
@@ -31,11 +32,18 @@ class TerminalClient:
         await self.send(ResizeTerminalInput(geometry))
 
     async def outputs(self) -> AsyncIterator[TerminalOutputFrame]:
+        async with aclosing(self._received()) as frames:
+            try:
+                output = await anext(frames)
+                while True:
+                    yield output
+                    output = await output.following(frames)
+            except StopAsyncIteration:
+                return
+
+    async def _received(self) -> AsyncGenerator[TerminalOutputFrame, None]:
         async for frame in self.socket:
             if frame.type is not WSMsgType.TEXT:
                 raise ValueError("Core returned an undeclared terminal frame")
-            output = FieldCodec.decode(TerminalOutputFrame, frame.json())
-            yield output
-            if output.finished:
-                return
+            yield FieldCodec.decode(TerminalOutputFrame, frame.json())
         raise ConnectionError("Core closed the terminal before reporting its child outcome")

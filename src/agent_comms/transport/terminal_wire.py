@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from typing import ClassVar
 
 from agent_comms.execution.child_outcome import ChildOutcome
 from agent_comms.nominal.field_codec import TaggedRecordMember, TaggedUnion
@@ -50,7 +50,9 @@ class ResizeTerminalInput(TaggedRecordMember, TerminalInputFrame):
 class TerminalOutputFrame(TaggedUnion, affix="TerminalOutput"):
     """Terminal output and the original child outcome, never credential records."""
 
-    finished: ClassVar[bool] = False
+    async def following(self, frames: AsyncIterator[TerminalOutputFrame]) -> TerminalOutputFrame:
+        """Read the next frame while this output keeps the stream open."""
+        return await anext(frames)
 
 
 @dataclass(frozen=True)
@@ -60,5 +62,7 @@ class TextTerminalOutput(TaggedRecordMember, TerminalOutputFrame):
 
 @dataclass(frozen=True)
 class ExitedTerminalOutput(TaggedRecordMember, TerminalOutputFrame):
-    finished = True
     outcome: ChildOutcome
+
+    async def following(self, frames: AsyncIterator[TerminalOutputFrame]) -> TerminalOutputFrame:
+        raise StopAsyncIteration
