@@ -41,8 +41,6 @@ from agent_comms.transport.mcp_wire import (
     ToolsListReply,
 )
 from agent_comms.transport.progress import WireExportCancelled
-from agent_comms.transport.provider_login_client import ProviderLoginClient
-from agent_comms.transport.provider_login_wire import PROVIDER_LOGIN_PATH, OpenProviderLogin
 from agent_comms.transport.request import (
     ConnectionDropped,
     CoreAccess,
@@ -50,6 +48,8 @@ from agent_comms.transport.request import (
     RequestPoster,
     ToolRequest,
 )
+from agent_comms.transport.terminal_client import TerminalClient
+from agent_comms.transport.terminal_opening import TERMINAL_PATH, TerminalOpening
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms.ui_model.observation_wire import (
     STREAM_CONNECT_TIMEOUT,
@@ -229,13 +229,13 @@ class ConnectorClient(UiConnectionProfile, ObservationSource):
             yield remote
 
     @asynccontextmanager
-    async def provider_login(
-        self, opening: OpenProviderLogin,
-    ) -> AsyncIterator[ProviderLoginClient]:
-        """Operate Core's login UI without changing this client's own credentials."""
-        async with self.socket(PROVIDER_LOGIN_PATH, heartbeat=None) as remote:
+    async def native_terminal(
+        self, opening: TerminalOpening,
+    ) -> AsyncIterator[TerminalClient]:
+        """Open the requested terminal on Core, never on the UI's own host."""
+        async with self.socket(TERMINAL_PATH, heartbeat=None) as remote:
             await remote.send_json(FieldCodec.encode(opening))
-            yield ProviderLoginClient(remote)
+            yield TerminalClient(remote)
 
     def reset_connections(self) -> None:
         """Drop kept transport connections so the next request dials fresh."""

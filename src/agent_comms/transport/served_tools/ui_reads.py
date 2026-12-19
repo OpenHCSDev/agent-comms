@@ -66,7 +66,7 @@ from agent_comms.transport.tool_request import (
     CoreRead,
     GoalsArea,
     MessagesArea,
-    NativeToolRequest,
+    NativeReadTool,
     ScreenCoreRead,
     ShortListed,
     ThreadReadTool,
@@ -80,6 +80,7 @@ from agent_comms.transport.tools.model_tools import (
 from agent_comms.transport.tools.reads import InputDeliveryRead, OwnerGoalRead, TranscriptPageRead
 from agent_comms.transport.tools.settings_tools import CommsAgentSettingsTool
 from agent_comms.transport.tools.sidebar import (
+    BackgroundRunCatalog,
     BackgroundRuns,
     CommsChannelTool,
     CommsConversationPageTool,
@@ -97,6 +98,7 @@ from agent_comms.transport.tools.sidebar import (
     CommsServedRootTool,
     CommsSessionThreadTool,
     CommsThreadBranchTool,
+    CommsThreadRunsTool,
     CommsThreadConfigurationTool,
     CommsThreadPresentationTool,
     CommsThreadRelationshipsTool,
@@ -223,6 +225,14 @@ class ServedCommsWireRevisionTool(ConversationScreenRead[WireRevision], CommsWir
 
     def apply(self, comms: Comms, caller: ToolCaller) -> WireRevision:
         return comms.views.revision()
+
+
+class ServedCommsThreadRunsTool(ScreenCoreRead[BackgroundRunCatalog], CommsThreadRunsTool):
+    """Read retained execution records without taking their completion notifications."""
+
+    def apply(self, comms: Comms, caller: ToolCaller) -> BackgroundRunCatalog:
+        self.owner.require_current(comms.registry.snapshot())
+        return BackgroundRunCatalog(BackgroundRunStore.of(comms).for_thread(self.owner))
 
 
 class ServedCommsThreadBranchTool(ThreadScreenRead[ThreadBranch], CommsThreadBranchTool):
@@ -436,7 +446,7 @@ class ServedCommsReferenceNamesTool(
 
 
 class ServedMessageFileRead[Result: ToolResult = ToolResult](
-    MessagesArea, MessageFileRead, CoreRead[Result], NativeToolRequest, declared_name=None,
+    MessagesArea, MessageFileRead, NativeReadTool[Result, Comms], declared_name=None,
 ):
     """Files are read through their messages, by the rule that reads the messages: the
     conversation's display scope, captured for this caller, must include every one."""

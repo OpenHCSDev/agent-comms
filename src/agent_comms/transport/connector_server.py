@@ -84,7 +84,7 @@ from agent_comms.transport.mcp import (
 )
 from agent_comms.transport.mcp_wire import AnsweredCall, JsonRpcId, ServerInfo, declared
 from agent_comms.transport.progress import CancellableWireExport, WireExportObserver
-from agent_comms.transport.provider_login_wire import PROVIDER_LOGIN_PATH
+from agent_comms.transport.terminal_opening import TERMINAL_PATH, TerminalOpening
 from agent_comms.transport.tool_request import ConnectorService, ServedRequest
 from agent_comms.transport.tools.ui_grant import UiGrantRenewed
 from agent_comms.transport.watch_url import InboxWatchUrl
@@ -94,27 +94,6 @@ from agent_comms.ui_model.observation_wire import (
     WEBSOCKET_MAX_MESSAGE_BYTES,
     RelayConnection,
     relay_frames,
-)
-import codecs
-import errno
-from contextlib import AsyncExitStack
-from aiohttp import WSMsgType
-from agent_comms.execution.antigravity_acp_process import (
-    external_antigravity_pids,
-    retire_account,
-)
-from agent_comms.execution.login import LoginInvocation
-from agent_comms.execution.native_arguments import ModelProvider
-from agent_comms.execution.provider_account import DEFAULT_PROVIDER_ACCOUNT, LoginAction, SignInAction
-from agent_comms.execution.pty_process import PtyProcess
-from agent_comms.transport.provider_login_wire import (
-    ExitedLoginOutput,
-    LoginGeometry,
-    LoginTerminal,
-    OpenProviderLogin,
-    ProviderLoginInput,
-    ProviderLoginOutput,
-    TextLoginOutput,
 )
 from abc import ABC
 from contextlib import AbstractAsyncContextManager, nullcontext
@@ -166,7 +145,7 @@ class LongLivedRoute(RouteBound):
         return nullcontext()
 BOUNDED_ROUTE = BoundedRoute()
 LONG_LIVED_ROUTES: Mapping[str, RouteBound] = MappingProxyType(
-    {OBSERVE_PATH: LongLivedRoute(), PROVIDER_LOGIN_PATH: LongLivedRoute(),
+    {OBSERVE_PATH: LongLivedRoute(), TERMINAL_PATH: LongLivedRoute(),
      "/watch/{ticket}": LongLivedRoute()})
 class RequestWait(ABC):
     """How long a running task's request has been unanswered.
@@ -203,113 +182,6 @@ class RunningRequest(RequestWait):
         elapsed = now - self.started
         overdue = " OVERDUE" if self.bound.overdue(elapsed) else ""
         return f"{overdue} {elapsed:.3f}s into {self.method} {self.template},"
-
-
-@dataclass(frozen=True)
-class ProviderLoginSession(LoginTerminal):
-    process: PtyProcess
-    viewer: web.WebSocketResponse
-
-    @classmethod
-    async def carry(cls, viewer: web.WebSocketResponse, configuration: ConfigOptions) -> None:
-        opening = FieldCodec.decode(OpenProviderLogin, await viewer.receive_json())
-        action_cls = LoginAction.member_named(opening.action) if opening.action else SignInAction
-        if opening.provider == "antigravity":
-            await retire_account(opening.account)
-            if opening.account == DEFAULT_PROVIDER_ACCOUNT:
-                external = external_antigravity_pids()
-                if external:
-                    pids_text = ", ".join(str(pid) for pid in external)
-                    notice = (
-                        f"[agent-comms] Note: another Antigravity (agy) process is running outside Comms "
-                        f"(PIDs: {pids_text}). Close it before signing into 'default' so it cannot overwrite "
-                        f"the refreshed OAuth token, or sign into a named account instead.\r\n"
-                    )
-                    await viewer.send_json(FieldCodec.encode(TextLoginOutput(notice)))
-        storage = ModelProvider.configured(opening.provider).account_storage
-        had_credentials = (
-            action_cls.preserves_existing_credentials()
-            and storage.has_credentials(opening.account)
-        )
-        try:
-            invocation = LoginInvocation.for_config(
-                configuration,
-                opening.provider,
-                account=opening.account,
-                action=action_cls,
-            )
-            async with AsyncExitStack() as cleanup:
-                process = await PtyProcess.acquire(
-                    invocation.command,
-                    env=invocation.env,
-                    cwd=None,
-                    width=opening.geometry.width,
-                    height=opening.geometry.height,
-                    cleanup=cleanup,
-                )
-                session = cls(process, viewer)
-                async with asyncio.TaskGroup() as tasks:
-                    inputs = tasks.create_task(session.read_inputs())
-                    output = tasks.create_task(session.read_output())
-                    exited = tasks.create_task(process.child.wait())
-                    try:
-                        done, _ = await asyncio.wait(
-                            (inputs, exited), return_when=asyncio.FIRST_COMPLETED,
-                        )
-                        if inputs in done:
-                            inputs.result()
-                        else:
-                            outcome = exited.result()
-                            # An exited leader's descendants must not hold its slave
-                            # open and keep either the terminal or credentials alive.
-                            await process.child.stop()
-                            await output
-                            await session.send(ExitedLoginOutput(outcome))
-                    finally:
-                        inputs.cancel()
-                        output.cancel()
-                        exited.cancel()
-        finally:
-            storage.cleanup_unauthenticated(opening.account, had_credentials=had_credentials)
-
-    async def send(self, output: ProviderLoginOutput) -> None:
-        await self.viewer.send_json(FieldCodec.encode(output))
-
-    async def read_inputs(self) -> None:
-        async for frame in self.viewer:
-            if frame.type is not WSMsgType.TEXT:
-                raise ValueError("Provider login accepts declared JSON terminal records")
-            await FieldCodec.decode(ProviderLoginInput, frame.json()).apply(self)
-
-    async def read_output(self) -> None:
-        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-        while True:
-            try:
-                chunk = await self.process.reader.read(65536)
-            except OSError as error:
-                if error.errno != errno.EIO:
-                    raise
-                # Linux reports PTY slave closure as EIO rather than EOF.
-                chunk = b""
-            if not chunk:
-                if text := decoder.decode(b"", final=True):
-                    await self.send(TextLoginOutput(text))
-                return
-            if text := decoder.decode(chunk):
-                await self.send(TextLoginOutput(text))
-
-    async def write(self, text: str) -> None:
-        encoded = memoryview(text.encode("utf-8"))
-        offset = 0
-        while offset < len(encoded):
-            written = await self.process.write(encoded[offset:])
-            if not written:
-                raise BrokenPipeError("The provider-login terminal stopped accepting input")
-            offset += written
-
-    def resize(self, geometry: LoginGeometry) -> None:
-        self.process.resize(geometry.width, geometry.height)
-
 
 
 class _ForkServerState(Protocol):
@@ -682,7 +554,7 @@ class Connector(ConnectorService, McpServer):
                 web.post(SHORT_MCP_PATH, self.short_mcp),
                 web.get(SHORT_MCP_PATH, self.short_sign_in_first),
                 web.get(OBSERVE_PATH, self.observe),
-                web.get(PROVIDER_LOGIN_PATH, self.provider_login),
+                web.get(TERMINAL_PATH, self.serve_native_terminal),
                 web.get("/watch/{ticket}", self.inbox_watch),
             ]
         )
@@ -1011,18 +883,17 @@ class Connector(ConnectorService, McpServer):
         finally:
             self.open_viewers.remove(opened)
 
-    async def provider_login(self, request: web.Request) -> web.WebSocketResponse:
-        """Only a writable, root-scoped UI may open Core's native login terminal."""
+    async def serve_native_terminal(self, request: web.Request) -> web.WebSocketResponse:
+        """Only the owner's writable UI may open a native terminal."""
         caller = await self.bearer_caller(request)
         try:
-            caller.require_provider_login()
+            caller.require_native_terminal()
         except GrantRefusedError as error:
             raise web.HTTPForbidden(text=str(error)) from error
         async with self.serving_viewer(request, OpenViewer, heartbeat=None) as viewer:
             try:
-                await ProviderLoginSession.carry(
-                    viewer, ConfigOptions.for_route(resolve_comms_route(self.root)),
-                )
+                opening = FieldCodec.decode(TerminalOpening, await viewer.receive_json())
+                await opening.launch(viewer, ConfigOptions.for_route(resolve_comms_route(self.root)))
             except* ClientConnectionResetError:
                 # A peer can close between an output read and its socket write.
                 # The session's exit stack has already joined child retirement;

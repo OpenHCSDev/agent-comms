@@ -376,6 +376,22 @@ class SystemdUserManager(ResidentManager):
         )
 
 
+class StatusPopen(subprocess.Popen[bytes]):
+    """Keep the OS wait status at Popen's sole reaping boundary."""
+
+    wait_status: int | None = None
+
+    def _handle_exitstatus(
+        self, sts: int,
+        # Pinned CPython's POSIX hook exists at runtime but is omitted by typeshed.
+        _del_safe=subprocess._del_safe,  # type: ignore[attr-defined]
+        _original=subprocess.Popen._handle_exitstatus,  # type: ignore[attr-defined]
+    ) -> None:
+        # Popen calls this under its waitpid lock, including during finalization.
+        self.wait_status = sts
+        _original(self, sts, _del_safe)
+
+
 class ChildLifetime(DeclaredFamily, affix="Lifetime"):
     """Whether a launched child may outlive the process that launched it."""
 
@@ -397,12 +413,20 @@ class ChildLifetime(DeclaredFamily, affix="Lifetime"):
         return Platform.current().identity(pid)
 
     @classmethod
-    def spawned(cls, process: subprocess.Popen[bytes], descriptor: int) -> SpawnedProcess:
-        return SpawnedProcess(process, cls.capture_identity(process.pid))
+    def spawned_type(cls) -> type[SpawnedProcess]:
+        return SpawnedProcess
+
+    @classmethod
+    def attached_type(cls) -> type[AttachedChild]:
+        return AttachedChild
+
+    @classmethod
+    def spawned(cls, process: StatusPopen, descriptor: int) -> SpawnedProcess:
+        return cls.spawned_type()(process, cls.capture_identity(process.pid))
 
     @classmethod
     async def spawned_async(cls, process: asyncio.subprocess.Process, descriptor: int) -> AttachedChild:
-        return AttachedChild(process, cls.capture_identity(process.pid))
+        return cls.attached_type()(process, cls.capture_identity(process.pid))
 
     @classmethod
     @abstractmethod
@@ -430,6 +454,18 @@ class TerminalLifetime(DiesWithLauncherLifetime):
         return SessionLeader.owned(super().capture_identity(pid), Platform.current())
 
 
+class HangupLifetime(TerminalLifetime):
+    """Hang up a terminal and give its program time to end its own helpers."""
+
+    @classmethod
+    def spawned_type(cls) -> type[SpawnedProcess]:
+        return HangupSpawnedProcess
+
+    @classmethod
+    def attached_type(cls) -> type[AttachedChild]:
+        return HangupAttachedChild
+
+
 class OutlivesLauncherLifetime(ChildLifetime):
     """A resident the launcher hands off, such as a worker, a watcher or a bridge."""
 
@@ -455,7 +491,7 @@ class OutlivesLauncherLifetime(ChildLifetime):
         return Platform.current().identity(int(encoded))
 
     @classmethod
-    def spawned(cls, process: subprocess.Popen[bytes], descriptor: int) -> SpawnedProcess:
+    def spawned(cls, process: StatusPopen, descriptor: int) -> SpawnedProcess:
         try:
             identity = cls.resident(descriptor)
         finally:
@@ -515,7 +551,7 @@ class ChildLaunch(ClosableResource):
                          self.identity_writer.fileno(), *self.pass_fds),
         }
 
-    def spawned(self, process: subprocess.Popen[bytes]) -> SpawnedProcess:
+    def spawned(self, process: StatusPopen) -> SpawnedProcess:
         self.identity_writer.close()
         return self.lifetime.spawned(process, self.identity_r)
 
@@ -531,7 +567,7 @@ class ChildLaunch(ClosableResource):
         stdio: ChildStdio,
     ) -> SpawnedProcess:
         """Hand back the launch handle before the platform allows exec."""
-        process = subprocess.Popen(
+        process = StatusPopen(
             self.argv(stdio), cwd=cwd,
             env=self.lifetime.environment(self.runtime.child_environment(env)),
             **stdio.streams, **self.options,
@@ -813,6 +849,8 @@ class ForkedStart(WorkerStart):
 class ChildProcess(Sealed, ABC):
     """The sole stop algorithm; cancellation retains the cleanup task."""
 
+    stop_grace_seconds: ClassVar[float] = STOP_GRACE_SECONDS
+
     def __init__(self, identity: ProcessIdentity):
         self.identity = identity
         self.platform = Platform.current()
@@ -837,12 +875,15 @@ class ChildProcess(Sealed, ABC):
     @abstractmethod
     async def wait(self) -> ChildOutcome: ...
 
+    def begin_stop(self) -> None:
+        self.platform.terminate_group(self.identity)
+
     def _stop_plan(
         self, guard: Callable[[], AbstractContextManager[None]], deadline: float = math.inf,
     ) -> Generator[tuple[tuple[ProcessIdentity, ...], float], None, Callable[[ChildOutcome], ChildOutcome]]:
         with guard():
-            self.platform.terminate_group(self.identity)
-        grace_deadline = min(time.monotonic() + STOP_GRACE_SECONDS, deadline)
+            self.begin_stop()
+        grace_deadline = min(time.monotonic() + self.stop_grace_seconds, deadline)
         stage: _StopStage = _GRACEFUL_STOP
         while members := self.platform.group_members(self.identity):
             now = time.monotonic()
@@ -890,6 +931,15 @@ class ChildProcess(Sealed, ABC):
             raise
         except (OSError, RuntimeError) as error:
             raise ChildRetirementFailed("Child retirement was not attested") from error
+
+
+class HangupChild(ChildProcess):
+    """Terminal programs get their original hangup signal and five-second cleanup grace."""
+
+    stop_grace_seconds = 5.0
+
+    def begin_stop(self) -> None:
+        self.platform.signal_group(self.identity, signal.SIGHUP)
 
 
 @dataclass(frozen=True)
@@ -1045,6 +1095,10 @@ class AttachedChild(ChildProcess):
     def exit_code_diagnostic(self):
         """Return the exit-code diagnostic mapping when the child has exited."""
         return {'exit_code': self.returncode} if self.returncode is not None else {}
+
+
+class HangupAttachedChild(HangupChild, AttachedChild):
+    """An asynchronous terminal using the shared hangup stop plan."""
 
 
 class HandedOffAttachedChild(AttachedChild):
@@ -1259,7 +1313,7 @@ class ObservedProcess(SynchronousProcess):
 class SpawnedProcess(ClosableResource, SynchronousProcess):
     """A launched process handle; surviving the launcher does not preserve its parent."""
 
-    def __init__(self, process: subprocess.Popen[bytes], identity: ProcessIdentity):
+    def __init__(self, process: StatusPopen, identity: ProcessIdentity):
         super().__init__(identity)
         self.process = process
 
@@ -1351,6 +1405,10 @@ class SpawnedProcess(ClosableResource, SynchronousProcess):
             self.stop_sync()
         finally:
             self.close_streams()
+
+
+class HangupSpawnedProcess(HangupChild, SpawnedProcess):
+    """A synchronous terminal using the shared hangup stop plan."""
 
 
 class HandedOffProcess(ObservedProcess, SpawnedProcess):

@@ -21,7 +21,8 @@ from agent_comms.execution.provider_account import (
 )
 from agent_comms.installer.cli_model_settings import AntigravityModelSettings, CliModelSettings
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.transport.provider_login_wire import LoginGeometry, OpenProviderLogin
+from agent_comms.transport.terminal_opening import ProviderLoginOpening
+from agent_comms.transport.terminal_wire import TerminalGeometry
 
 
 def test_antigravity_account_storage_symlinks_shared_dirs_and_isolates_token(tmp_path: Path) -> None:
@@ -108,14 +109,14 @@ def test_antigravity_provider_login_process_passes_account_flags(tmp_path: Path,
 
 
 def test_open_provider_login_wire_roundtrip() -> None:
-    opening = OpenProviderLogin(
+    opening = ProviderLoginOpening(
         provider="antigravity",
-        geometry=LoginGeometry(120, 40),
+        geometry=TerminalGeometry(120, 40),
         account=ProviderAccount("backup"),
         action="login",
     )
     encoded = FieldCodec.encode(opening)
-    decoded = FieldCodec.decode(OpenProviderLogin, encoded)
+    decoded = FieldCodec.decode(ProviderLoginOpening, encoded)
     assert decoded == opening
 
 

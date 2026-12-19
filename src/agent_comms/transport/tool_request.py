@@ -388,8 +388,13 @@ class ScreenCoreRead[Result: ToolResult = ToolResult](
     """A Core read owned by the Screens area."""
 
 
-class NativeReadTool(ReadTool, NativeToolRequest, declared_name=None):
-    """A native tool request serving a read-only query."""
+class NativeReadTool[
+    Result: ToolResult = ToolResult,
+    Context: TeamBusContext = BusContext,
+](
+    ReadTool[Result], NativeToolRequest[ToolCaller, Result, Context], declared_name=None,
+):
+    """A native read with its result and required bus capabilities declared once."""
 
 
 class WorkReadTool(WorkArea, NativeReadTool, declared_name=None):
