@@ -741,6 +741,9 @@ class LockSource(BaseModel):
     def tracked_requirements(self, name: str) -> tuple[str, ...]:
         return ()
 
+    @abstractmethod
+    def pin(self, version: str, core: str) -> PackagePin: ...
+
     def project_source(self) -> UvSourceOptions:
         raise ValueError("Local/virtual sources have no external retention projection")
 
