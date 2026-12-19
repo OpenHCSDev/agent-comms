@@ -36,7 +36,8 @@ def test_a_threads_own_channel_is_a_channel_row_listed_only_under_it(wired: Comm
     wired.registry.register_child("helper", "PR111", SubagentThread, wired.goals)
     store = BackgroundRunStore.of(wired)
     run = ShellRun.launched(
-        store.log_directory, wired.registry.require("PR111").incarnation, "true", 60)
+        store.log_directory, wired.registry.require("PR111").incarnation, "true", 60,
+        cwd=wired.root)
     store.record(run.run_id).replace(run)
 
     branch = ServedCommsThreadBranchTool(thread="PR111").apply(wired, None)
@@ -86,7 +87,7 @@ def test_a_threads_own_channel_holds_it_and_its_subagents_and_goes_with_it(wired
 def test_a_threads_branch_lists_its_running_runs_and_none_that_ended(wired: Comms) -> None:
     store = BackgroundRunStore.of(wired)
     owner = wired.registry.require("PR111").incarnation
-    running = ShellRun.launched(store.log_directory, owner, "true", 60)
+    running = ShellRun.launched(store.log_directory, owner, "true", 60, cwd=wired.root)
     ended = replace(running, run_id=f"{running.run_id}-ended",
                     state=EndedState(ExitedOutcome(at=running.started_at, code=0)))
     for run in (running, ended):
