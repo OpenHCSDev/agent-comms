@@ -9,6 +9,7 @@ from agent_comms.errors import TodoError
 from agent_comms.projects.checkout_allocations import (
     CheckoutAllocation,
     EditableCheckoutAllocation,
+    ReusableCheckoutAllocation,
     StorageRule,
 )
 from agent_comms.planning.orders import TodoStore
@@ -21,7 +22,7 @@ from agent_comms.registry.threads import Thread
 
 
 @dataclass(frozen=True)
-class HomeCheckoutAllocation(CheckoutAllocation):
+class HomeCheckoutAllocation(ReusableCheckoutAllocation):
     """The thread's own declared project: a launch source, or the work it was made for.
 
     A linked worktree (its `.git` is a file) is a checkout created for this thread, so
