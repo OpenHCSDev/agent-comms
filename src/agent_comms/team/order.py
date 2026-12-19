@@ -1421,10 +1421,11 @@ class PullRequestVerb(ProblemIdVerb, declared_name="pr"):
         todo.require_actor(ctx.incarnation, todo.held().generation)
         source = Repo.of(Path.cwd())
         holder = ctx.comms.registry.require(todo.held().owner)
-        actor = ctx.comms.registry.snapshot().threads.get(ctx.actor_name)
+        threads = ctx.comms.registry.snapshot().threads
         storage = ctx.comms.registry.storage_rule
         reads = RepositoryReads()
-        if actor is None or not storage.owns_checkout(actor, source.checkout, source.github, reads):
+        if ctx.actor_name not in threads or not storage.owns_checkout(
+                threads[ctx.actor_name], source.checkout, source.github, reads):
             storage.require_owned_checkout(holder, source.checkout, source.github, reads)
         link = self.existing.run(ctx, todo, source, self.title, self.body_file)
         print(link.url)

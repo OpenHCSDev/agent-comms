@@ -3441,14 +3441,12 @@ class FieldCodec(MroDispatch, Sealed):
         return cls.alternatives_schema("oneOf", alternatives)
 
     @staticmethod
-    def _declared_doc(member: type) -> str | None:
+    def _declared_doc(member: type) -> str:
         """Own class docstring, skipping dataclass-synthesized signatures."""
-        raw = member.__dict__.get("__doc__")
-        if raw is None:
-            return None
-        doc = inspect.cleandoc(raw)
+        raw = member.__dict__.get("__doc__") or ""
+        doc = inspect.cleandoc(raw) if raw else ""
         if not doc or (is_dataclass(member) and doc.startswith(f"{member.__name__}(")):
-            return None
+            return ""
         return doc
 
     @classmethod
