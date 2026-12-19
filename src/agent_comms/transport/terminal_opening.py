@@ -46,10 +46,10 @@ class ShellOpening(TaggedRecordMember, TerminalOpening):
 class ProviderLoginOpening(TaggedRecordMember, TerminalOpening):
     provider: str
     account: ProviderAccount = DEFAULT_PROVIDER_ACCOUNT
-    action: str = "login"
+    action: str = SignInAction.declared_name
 
     async def launch(self, viewer: web.WebSocketResponse, configuration: ConfigOptions) -> None:
-        action = LoginAction.member_named(self.action) if self.action else SignInAction
+        action = LoginAction.member_named(self.action)
         storage = ModelProvider.configured(self.provider).account_storage
         notice = await storage.prepare_login(self.account)
         if notice:
