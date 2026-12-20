@@ -6,7 +6,7 @@ from pathlib import Path
 
 from agent_comms.execution.input_attempt import ReservedInput, StoredInput, UnresolvedInput
 from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.input_key import BackgroundInputKey, InputKey
+from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.reported_turn import ReportedTurnState
 from agent_comms.messaging.live_bus import LivePublishedBus
 from agent_comms.messaging.messages import Message
@@ -22,7 +22,6 @@ from agent_comms.planning.goal_wait_recovery import (
 )
 from agent_comms.planning.goal_waits import (
     AwaitingProducerWaitReadiness,
-    AwaitingTaskWaitReadiness,
     GoalWaits,
     GoalWaitTarget,
     RecordedGoalWait,
@@ -197,18 +196,6 @@ class GoalRecords(GoalWaitRecovery, GoalWorkSource):
 
     def clear_goal_wait(self, goal_id: GoalId) -> bool:
         return self.waits.clear(goal_id)
-
-    def record_task_wait(
-        self, owner: Thread, goal_id: GoalId, task: BackgroundInputKey,
-    ) -> None:
-        """Hold this same active goal on the native task validated at its tool boundary."""
-        after_seq = self.bus_revision()
-        with self.registry.store.editing() as edit:
-            current, = edit.original.snapshot.threads_for(owner.incarnation.require_recorded())
-            goal = current.goal.require().require_id(goal_id).require_active()
-            self.waits.record(RecordedGoalWait.capture(
-                goal, current, after_seq, readiness=AwaitingTaskWaitReadiness(task),
-            ))
 
     def prepare_standby_review(
         self, thread: Thread, goal_id: GoalId, wait_for: Sequence[str]

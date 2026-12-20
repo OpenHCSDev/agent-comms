@@ -129,15 +129,18 @@ class BackgroundTaskTurn(OwnedTurn):
         return SingleInputBatch(document.originals(self.original_keys))
 
     def consume_completion(self) -> None:
+        """Finish handling without calling an uncertain original consumed."""
         original = self.runner.inputs.dispositions.lookup(self.completion_key)
-        if not original.model_contexts():
-            return
-        if not original.matches_owner(self.completed_run.thread):
-            raise RelationViolationError("Native completion receipt belongs to another owner incarnation")
+        if original.stored_items() and not original.matches_owner(self.completed_run.thread):
+            raise RelationViolationError("Native completion original belongs to another owner incarnation")
         current = self.run_store.run(self.completed_run.run_id).require_present()
         if not current.same_execution(self.completed_run):
-            raise RelationViolationError("Native completion receipt belongs to a different run")
-        self.run_store.settle(current.run_id, current.state.completion_consumed(time.time()))
+            raise RelationViolationError("Native completion belongs to a different run")
+        if original.model_contexts():
+            state = current.state.completion_consumed(time.time())
+        else:
+            state = current.state.completion_handling_finished()
+        self.run_store.settle(current.run_id, state)
 
     async def run(self) -> None:
         try:

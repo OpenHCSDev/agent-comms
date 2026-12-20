@@ -141,6 +141,10 @@ class RunState(DeclaredFamily, LifecycleState, affix="State"):
         """Only an ended native task can consume its original completion input."""
         return self
 
+    def completion_handling_finished(self) -> RunState:
+        """A finished handler never invents model-context evidence."""
+        return self
+
     def watched(self, store: BackgroundRunStore, run: BackgroundRun) -> None:
         """Only a running run has an end to wait for."""
 
@@ -211,7 +215,7 @@ class EndedState(OutcomeState):
 
     @classmethod
     def successors(cls) -> tuple[type[LifecycleState], ...]:
-        return (TellingState, ToldState)
+        return (TellingState, ToldState, UntoldState)
 
     def completion_entries(self, run: BackgroundRun) -> tuple[BackgroundRun, ...]:
         return (run,)
@@ -219,18 +223,27 @@ class EndedState(OutcomeState):
     def completion_consumed(self, at: float) -> RunState:
         return ToldState(self.outcome, at)
 
+    def completion_handling_finished(self) -> RunState:
+        return UntoldState(self.outcome)
+
     def claimed(self, teller: ProcessIdentity) -> RunState:
         return TellingState(self.outcome, teller)
 
 
 @dataclass(frozen=True)
 class UntoldState(EndedState):
-    """A telling failed, or its teller died holding it: the thread is owed again. Its own
-    member, so a second watcher's 'ended' can never reopen a telling in progress."""
+    """A telling or native handler finished without confirmed delivery.
+
+    Keep uncertainty distinct from Ended so another watcher cannot publish a fresh
+    native input. The saved original and result remain available for inspection.
+    """
 
     def completion_entries(self, run: BackgroundRun) -> tuple[BackgroundRun, ...]:
-        """An uncertain inbox publication cannot become a fresh native completion input."""
+        """An uncertain publication or handler cannot become a fresh native input."""
         return ()
+
+    def completion_handling_finished(self) -> RunState:
+        return self
 
 
 @dataclass(frozen=True)
@@ -404,6 +417,8 @@ class BackgroundRun(PresentMember, StoredBackgroundRun, declared_name=None):
         return (self.log,)
 
     def settled(self, state: RunState) -> StoredBackgroundRun:
+        if state == self.state:
+            return self
         return replace(self, state=state) if self.state.may_become(state) else self
 
     def claimable(self, teller: ProcessIdentity) -> bool:

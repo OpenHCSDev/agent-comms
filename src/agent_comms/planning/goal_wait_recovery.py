@@ -188,14 +188,12 @@ class GoalWaitRecovery(GoalStoreAccess):
         self, owner: RecordedThreadIncarnation, task: BackgroundInputKey,
     ) -> bool:
         """Return control after this original task's native handling, never replay its input."""
-        try:
-            review = GoalWaitReview.capture(self, owner)
-        except UnregisteredThreadError:
-            return False
-        if not review._current_goal(review.owner):
-            return False
         with self.registry.store.editing() as edit:
-            if not review.current_for(self):
+            try:
+                review = GoalWaitReview.capture(self, owner)
+            except UnregisteredThreadError:
+                return False
+            if not review._current_goal(review.owner) or not review.current_for(self):
                 return False
             returned = review.wait.after_task(task, self.wait_wake_generation(review.goal_id))
             return self._release_reviewed_wait(edit, review, returned.notice(), returned)
