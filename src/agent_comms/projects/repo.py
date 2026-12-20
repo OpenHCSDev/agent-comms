@@ -291,6 +291,12 @@ class Repo(GitLaunch, BaseModel, PydanticWireValue):
         return Repo.common_dir_of(checkout)
 
     @staticmethod
+    def git_directories(checkout: Path) -> tuple[Path, Path]:
+        """The worktree's own Git directory and its shared ref/object directory."""
+        git_dir = Repo.git(checkout, "rev-parse", "--absolute-git-dir").removesuffix("\n")
+        return Path(git_dir).resolve(), Repo.common_dir_of(checkout)
+
+    @staticmethod
     def common_dir_of(checkout: Path) -> Path:
         """Git's shared ref and object owner, independent of this worktree's HEAD."""
         return Path(Repo.git(checkout, "rev-parse", "--path-format=absolute",
