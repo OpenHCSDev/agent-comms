@@ -15,7 +15,7 @@ from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.errors import UnregisteredThreadError
 from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.turn_lease import TurnCompletion, TurnLease
-from agent_comms.execution.input_key import BusInputKey, InputKey, InputKeyText
+from agent_comms.execution.input_key import BackgroundInputKey, BusInputKey, InputKey, InputKeyText
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.live_bus import LivePublishedBus
 from agent_comms.nominal.field_codec import GoalId, NullMember
@@ -183,6 +183,20 @@ class GoalWaitRecovery(GoalStoreAccess):
         except UnregisteredThreadError:
             return False
         return wait.recover_if_blocked(name, self)
+
+    def finish_task_wait(
+        self, owner: RecordedThreadIncarnation, task: BackgroundInputKey,
+    ) -> bool:
+        """Return control after this original task's native handling, never replay its input."""
+        with self.registry.store.editing() as edit:
+            try:
+                review = GoalWaitReview.capture(self, owner)
+            except UnregisteredThreadError:
+                return False
+            if not review._current_goal(review.owner) or not review.current_for(self):
+                return False
+            returned = review.wait.after_task(task, self.wait_wake_generation(review.goal_id))
+            return self._release_reviewed_wait(edit, review, returned.notice(), returned)
 
     def recover_replied_goal_wait(self, name: str) -> bool:
         """Release a standby whose declared target sent a qualifying direct reply."""

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from functools import cached_property
 
 from agent_comms.execution.turn_lease import ActiveTurn, StoredTurnRecord, TurnDeclaration, TurnRecord
+from agent_comms.execution.input_key import BackgroundInputKey
 from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_failure_observation import GoalFailureEvidence
 from agent_comms.planning.goal_ledger import FailedTurnEvidence, Generation, GoalGenerationObservation
@@ -32,6 +33,7 @@ from agent_comms.planning.goal_presentation import (
     RunnableExecution,
     RunningExecution,
     StandbyExecution,
+    TaskStandbyExecution,
 )
 from agent_comms.planning.goal_states import PauseSource
 from agent_comms.planning.goal_store_access import GoalStoreAccess
@@ -95,6 +97,9 @@ class GoalExecutionSource(
             if not self.agents.is_working(target.incarnation, self.snapshot)
         )
         return StandbyExecution(self.goal.id, targets, inactive)
+
+    def task_wait_execution(self, task: BackgroundInputKey) -> GoalExecutionControls:
+        return TaskStandbyExecution(self.goal.id, task)
 
     def paused(self, source: PauseSource) -> GoalExecutionControls:
         return self.generation_execution().while_paused(self.goal.id, source)

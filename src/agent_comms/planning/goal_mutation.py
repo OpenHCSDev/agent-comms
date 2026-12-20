@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 
 from agent_comms.execution.goal_turn_permit import GoalTurnPermit
+from agent_comms.execution.input_key import BackgroundInputKey
 from agent_comms.nominal.field_codec import AttemptId, GoalId
 from agent_comms.planning.attempt_resolution import WorkDecision
 from agent_comms.planning.goal_control import GoalAttemptIdentity
@@ -59,6 +60,9 @@ class GoalWaitProjection[Execution](ABC):
 
     @abstractmethod
     def standby_execution(self) -> Execution: ...
+
+    @abstractmethod
+    def task_wait_execution(self, task: BackgroundInputKey) -> Execution: ...
 
 
 class GoalTurnProjection[Execution, Turn](ABC):

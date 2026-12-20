@@ -10,7 +10,7 @@ from agent_comms.execution.input_key import InputKey
 from agent_comms.execution.reported_turn import ReportedTurnState
 from agent_comms.messaging.live_bus import LivePublishedBus
 from agent_comms.messaging.messages import Message
-from agent_comms.nominal.field_codec import GoalId, GoalWaitId
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.nominal.lifecycle_capability import Settled
 from agent_comms.planning.attempt_resolution import ComplianceDecision, RetryDecision
 from agent_comms.planning.goal_wait_recovery import (
@@ -20,7 +20,12 @@ from agent_comms.planning.goal_wait_recovery import (
     GoalWaitReview,
     StandbyReview,
 )
-from agent_comms.planning.goal_waits import GoalWaits, GoalWaitTarget, RecordedGoalWait
+from agent_comms.planning.goal_waits import (
+    AwaitingProducerWaitReadiness,
+    GoalWaits,
+    GoalWaitTarget,
+    RecordedGoalWait,
+)
 from agent_comms.planning.goals import Goal
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.registration import Registration
@@ -154,20 +159,12 @@ class RecordedGoalInputReview(GoalWaitReview):
         )
         # Commit scheduling authority first. A crash before the registry
         # progress update must leave this same goal waiting, not runnable.
-        reporting_lease = thread.turn_lease
         self.goals.waits.record(
-            RecordedGoalWait(
-                goal.id,
-                GoalWaitId.mint(),
-                goal.revision,
-                self.through_seq,
-                wait_targets,
-                owner=thread.incarnation.require_recorded(),
-                report_turn_id=reporting_lease.stored_turn_id(),
-                report_turn_generation=reporting_lease.stored_generation(),
-                target_turn_generations=tuple(
+            RecordedGoalWait.capture(
+                goal, thread, self.through_seq,
+                readiness=AwaitingProducerWaitReadiness(),
+                target_threads=tuple(
                     snapshot.threads[snapshot.canonical_name(target.incarnation.name)]
-                    .turn_lease.stored_generation()
                     for target in wait_targets
                 ),
             )
