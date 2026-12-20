@@ -1592,8 +1592,12 @@ class InputDrain(
             if state.wake_task is not completed:
                 return
             state.wake_task = None
-            if completed.cancelled() or completed.exception() is not None:
+            if completed.cancelled():
                 state.receive(WakeUnfinished())
+                return
+            if completed.exception() is not None:
+                # Keep the settled observation note so a failing wake cannot
+                # spin on the same unchanged inbox when another session writes.
                 return
             completed.result().settle(self, session_id)
 

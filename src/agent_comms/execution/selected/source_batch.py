@@ -61,20 +61,29 @@ class SelectedSourceBatch:
 
     @classmethod
     def first_route(cls, sources: tuple[SelectedSource, ...]) -> SelectedSourceBatch:
-        """One selected turn answers originals of one reply route.
+        """One selected turn answers originals of one reply route and execution cohort.
 
         The answer is one shared text, so a batch mixing a direct and a channel
-        request would post the direct answer into the channel. The captured
-        sources run in wire order, so the earliest route turns first and the
-        later routes stay pending for their own turns.
+        request would post the direct answer into the channel. An assignment
+        already bound to a deferred execution must retry only with that
+        execution's own members, never coalesced with newer unengaged arrivals.
+        The captured sources run in wire order, so the earliest route and cohort
+        turns first and later ones stay pending for their own turns.
         """
+        if not sources:
+            return cls(sources)
         routes: dict[str | None, list[SelectedSource]] = {}
         for source in sources:
             routes.setdefault(source.delivery.message.exact_reply_target, []).append(source)
         if None in routes:
             # The original refusal covers the whole wave; no source is answered.
             return cls(sources)
-        return cls(tuple(routes[next(iter(routes))]))
+        first = routes[next(iter(routes))]
+        with first[0].store.session.read():
+            cohorts: dict[str | None, list[SelectedSource]] = {}
+            for source in first:
+                cohorts.setdefault(source.assignment.lifecycle.execution_id, []).append(source)
+        return cls(tuple(cohorts[next(iter(cohorts))]))
 
     @property
     def assignments(self) -> tuple[WakeAssignment, ...]:
