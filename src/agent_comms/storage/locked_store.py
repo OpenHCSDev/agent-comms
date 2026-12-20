@@ -1032,6 +1032,9 @@ class OpenSQLiteReadConnection(SQLiteReadConnection):
         # Answers read through this handle, each with the data_version it was read at.
         self.remembered: dict[str, tuple[int, object]] = {}
         self.retire = finalize(self, self.db.close)
+        # A daemon can still own an outer read during interpreter exit. Retire on
+        # owner death or explicit idle-handle release, never over that live read.
+        self.retire.atexit = False
         if FileRevision.capture(source.path).file_identity() != self.identity:
             self.retire()
             raise RelationViolationError(f"SQLite file replaced while opening {source.path}")
