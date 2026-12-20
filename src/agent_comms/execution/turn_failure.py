@@ -221,14 +221,13 @@ class ProviderRetryExhausted(RetryableModelRequestFailure):
 
 
 class ProviderBurstLimited(RetryableModelRequestFailure):
-    """A known provider limit; durable output facts still decide retry safety."""
+    """A transient provider burst/rate limit; account usage exhaustion is not retryable."""
 
     @classmethod
     def matches_provider_error(cls, text: str) -> bool:
         return re.fullmatch(
             r"(?:(?:Codex|OpenAI|Anthropic) error: )?"
-            r"(?:The usage limit has been reached|"
-            r"(?:429(?::\s*|\s+))?rate limit(?: exceeded| reached)?)\.?",
+            r"(?:429(?::\s*|\s+))?rate limit(?: exceeded| reached)?\.?",
             text.strip(),
             flags=re.IGNORECASE,
         ) is not None
