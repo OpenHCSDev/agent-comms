@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from agent_comms.comms import Comms
-from agent_comms.execution.input_key import BackgroundInputKey, InputKeyText
+from agent_comms.execution.input_key import BackgroundInputKey
 from agent_comms.nominal.field_codec import BackgroundRunId, GoalId
 from agent_comms.planning.goal_waits import AwaitingTaskWaitReadiness, RecordedGoalWait
 from agent_comms.registry.threads import NativeThread
@@ -35,9 +35,7 @@ class CommsWaitForTaskTool(GoalsArea, ThreadToolRequest[GoalProgress, Comms]):
         snapshot = comms.registry.snapshot()
         owner = snapshot.require_member(caller.name, NativeThread)
         owner.goal.require().require_id(self.goal_id).require_active()
-        task = InputKeyText.from_text(BackgroundInputKey.prefix + str(self.run_id))
-        if not isinstance(task, BackgroundInputKey):
-            raise ValueError("Expected a retained background-task identity")
+        task = BackgroundInputKey(run_id=str(self.run_id))
         after_seq = comms.bus.bus.revision()
         runs = BackgroundRunStore.of(comms)
         with comms.registry.store.editing() as edit:

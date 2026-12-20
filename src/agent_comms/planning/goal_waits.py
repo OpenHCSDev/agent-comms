@@ -7,7 +7,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from sqlite3 import Connection
-from typing import TYPE_CHECKING, Annotated, ClassVar, Self
+from typing import Annotated, ClassVar, Protocol, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 
@@ -17,8 +17,10 @@ from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.nominal.field_codec import GoalId, GoalWaitId, ThreadLookup, TurnId, WireValue
 from agent_comms.planning.goal_mutation import GoalWaitProjection
 
-if TYPE_CHECKING:
-    from agent_comms.planning.goal_wait_recovery import GoalWaitRecovery
+class GoalWaitRecoverer(Protocol):
+    def recover_replied_goal_wait(self, name: str) -> bool: ...
+    def recover_unavailable_goal_wait(self, name: str) -> bool: ...
+    def recover_closed_goal_wait(self, name: str) -> bool: ...
 from agent_comms.planning.goals import Goal, GoalDeclaration
 from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.registry_document import RegistrySnapshot
@@ -96,7 +98,7 @@ class WaitReadiness(WaitAvailability, DeclaredFamily, affix="WaitReadiness"):
     def reply_sequence(self) -> int:
         return 0
 
-    def recover(self, name: str, recovery: GoalWaitRecovery) -> bool:
+    def recover(self, name: str, recovery: GoalWaitRecoverer) -> bool:
         return (recovery.recover_replied_goal_wait(name)
                 or recovery.recover_unavailable_goal_wait(name)
                 or recovery.recover_closed_goal_wait(name))
@@ -139,7 +141,7 @@ class AwakeWaitReadiness(NoSilentWake, WaitReadiness, declared_name=None):
     def lost_producers(self) -> tuple[GoalWaitTarget, ...]:
         return self.unavailable
 
-    def recover(self, name: str, recovery: GoalWaitRecovery) -> bool:
+    def recover(self, name: str, recovery: GoalWaitRecoverer) -> bool:
         return (recovery.recover_replied_goal_wait(name)
                 or recovery.recover_unavailable_goal_wait(name))
 
@@ -184,7 +186,7 @@ class AwaitingTaskWaitReadiness(NoSilentWake, WaitReadiness):
             return self
         return TaskHandledWaitReadiness(wake_generation=generation, task=self.task)
 
-    def recover(self, name: str, recovery: GoalWaitRecovery) -> bool:
+    def recover(self, name: str, recovery: GoalWaitRecoverer) -> bool:
         return False
 
 
@@ -259,7 +261,7 @@ class GoalWait(WaitAvailability, ABC):
     @abstractmethod
     def execution[Execution](self, source: GoalWaitProjection[Execution]) -> Execution: ...
 
-    def recover_if_blocked(self, name: str, recovery: GoalWaitRecovery) -> bool:
+    def recover_if_blocked(self, name: str, recovery: GoalWaitRecoverer) -> bool:
         """Report whether recovery released this wait's scheduling hold."""
         return False
 
@@ -279,7 +281,7 @@ class NoGoalWait(GoalWait):
     ) -> bool:
         return agents.answers_later(peer.incarnation, snapshot)
 
-    def recover_for_routed_input(self, goals: GoalWaitRecovery, canonical: str) -> None:
+    def recover_for_routed_input(self, goals: GoalWaitRecoverer, canonical: str) -> None:
         pass
 
     def allows_goal_continuation(self, generation: int) -> bool:
@@ -358,7 +360,7 @@ class RecordedGoalWait(GoalWait):
     def after_task(self, task: BackgroundInputKey, generation: int) -> RecordedGoalWait:
         return replace(self, readiness=self.readiness.after_task(task, generation))
 
-    def recover_for_routed_input(self, goals: GoalWaitRecovery, canonical: str) -> None:
+    def recover_for_routed_input(self, goals: GoalWaitRecoverer, canonical: str) -> None:
         goals.recover_replied_goal_wait(canonical)
 
     def owner_matches(self, owner: RecordedThreadIncarnation) -> bool:
@@ -428,7 +430,9 @@ class RecordedGoalWait(GoalWait):
             and any(target.sent(original.sender_lookup) for target in self.targets)
         )
 
-    def review_after_seq(self, goal: Goal, owner: RecordedThreadIncarnation, targets: tuple[GoalWaitTarget, ...]) -> int:
+    def review_after_seq(
+        self, goal: Goal, owner: RecordedThreadIncarnation, targets: tuple[GoalWaitTarget, ...]
+    ) -> int:
         if self.owner_matches(owner) and {
             target.incarnation.lookup for target in targets
         } == {target.incarnation.lookup for target in self.targets}:
@@ -449,7 +453,7 @@ class RecordedGoalWait(GoalWait):
             ) if self.matches(original, owner)
         )
 
-    def recover_if_blocked(self, name: str, recovery: GoalWaitRecovery) -> bool:
+    def recover_if_blocked(self, name: str, recovery: GoalWaitRecoverer) -> bool:
         return self.readiness.recover(name, recovery)
 
 
