@@ -143,7 +143,13 @@ class BackgroundTaskTurn(OwnedTurn):
         try:
             await super().run()
         finally:
-            await CoordinationWork.run_worker(self.consume_completion)
+            try:
+                await CoordinationWork.run_worker(self.consume_completion)
+            finally:
+                await CoordinationWork.run_worker(partial(
+                    self.runner.comms.goals.finish_task_wait,
+                    self.completed_run.thread.require_recorded(), self.completion_key,
+                ))
 
 
 class BackgroundTaskInputs:

@@ -7,10 +7,11 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from sqlite3 import Connection
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 
+from agent_comms.execution.input_key import BackgroundInputKey
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.nominal.field_codec import GoalId, GoalWaitId, ThreadLookup, TurnId, WireValue
@@ -72,6 +73,17 @@ class WaitAvailability:
 class WaitReadiness(WaitAvailability, DeclaredFamily, affix="WaitReadiness"):
     """Whether the original dependency record still holds the waiter asleep."""
 
+    def retains_independent_work(
+        self, wait: RecordedGoalWait, peer: Thread, snapshot: RegistrySnapshot,
+        agents: AgentActivity,
+    ) -> bool:
+        return agents.is_working(peer.incarnation, snapshot) and not peer.turn_lease.reports(
+            wait.report_turn_id, wait.report_turn_generation,
+        )
+
+    def after_task(self, task: BackgroundInputKey, generation: int) -> WaitReadiness:
+        return self
+
     def after_silence(self, generation: int) -> WaitReadiness:
         return CoordinationRequiredWaitReadiness(wake_generation=generation)
 
@@ -95,8 +107,15 @@ class AwaitingProducerWaitReadiness(WaitReadiness):
         return False
 
 
+class NoSilentWake:
+    """Quiet turn finishes do not release this wait."""
+
+    def after_silence(self, generation: int) -> Self:
+        return self
+
+
 @dataclass(frozen=True)
-class AwakeWaitReadiness(WaitReadiness, declared_name=None):
+class AwakeWaitReadiness(NoSilentWake, WaitReadiness, declared_name=None):
     """A wake returns control without claiming that any result was supplied."""
 
     wake_generation: int = field(kw_only=True)
@@ -105,10 +124,6 @@ class AwakeWaitReadiness(WaitReadiness, declared_name=None):
 
     def allows_goal_continuation(self, generation: int) -> bool:
         return generation == self.wake_generation
-
-    def after_silence(self, generation: int) -> WaitReadiness:
-        """An already-returned wait cannot turn another quiet finish into a fresh grant."""
-        return self
 
     def execution[Execution](self, source: GoalWaitProjection[Execution]) -> Execution:
         if self.allows_goal_continuation(source.wait_generation()):
@@ -146,6 +161,38 @@ class ProducerUnavailableWaitReadiness(AwakeWaitReadiness):
         return f"{stopped} Who can get you that result?"
 
 
+@dataclass(frozen=True)
+class AwaitingTaskWaitReadiness(NoSilentWake, WaitReadiness):
+    """An explicitly selected native task still owns the next completion input."""
+
+    task: BackgroundInputKey
+
+    def execution[Execution](self, source: GoalWaitProjection[Execution]) -> Execution:
+        return source.task_wait_execution(self.task)
+
+    def retains_independent_work(
+        self, wait: RecordedGoalWait, peer: Thread, snapshot: RegistrySnapshot,
+        agents: AgentActivity,
+    ) -> bool:
+        return True
+
+    def after_task(self, task: BackgroundInputKey, generation: int) -> WaitReadiness:
+        if task != self.task:
+            return self
+        return TaskHandledWaitReadiness(wake_generation=generation, task=self.task)
+
+    def recover(self, name: str, recovery) -> bool:
+        return False
+
+
+@dataclass(frozen=True)
+class TaskHandledWaitReadiness(AwakeWaitReadiness):
+    task: BackgroundInputKey = field(kw_only=True)
+
+    def notice(self) -> str:
+        return f"Task {self.task.run_id} is no longer holding this goal. Inspect its saved result."
+
+
 class GoalWait(WaitAvailability, ABC):
     """A resolved dependency state; only RecordedGoalWait is persisted."""
 
@@ -160,6 +207,14 @@ class GoalWait(WaitAvailability, ABC):
     ) -> bool:
         """Report an independent peer, otherwise enqueue its own wait."""
         ...
+
+    def retains_independent_work(
+        self, peer: Thread, snapshot: RegistrySnapshot, agents: AgentActivity,
+    ) -> bool:
+        return False
+
+    def after_task(self, task: BackgroundInputKey, generation: int) -> GoalWait:
+        return self
 
     def owner_matches(self, owner: RecordedThreadIncarnation) -> bool:
         return False
@@ -261,17 +316,38 @@ class RecordedGoalWait(GoalWait):
         ):
             raise ValueError("A reporting turn requires both its ID and generation.")
 
+    @classmethod
+    def capture(
+        cls, goal: Goal, owner: Thread, after_seq: int, *, readiness: WaitReadiness,
+        targets: tuple[GoalWaitTarget, ...] = (),
+        target_turn_generations: tuple[int | None, ...] = (),
+    ) -> RecordedGoalWait:
+        lease = owner.turn_lease
+        return cls(
+            goal_id=goal.id, wait_id=GoalWaitId.mint(), revision=goal.revision,
+            after_seq=after_seq, targets=targets,
+            owner=owner.incarnation.require_recorded(),
+            report_turn_id=lease.stored_turn_id(),
+            report_turn_generation=lease.stored_generation(),
+            target_turn_generations=target_turn_generations, readiness=readiness,
+        )
+
+    def retains_independent_work(
+        self, peer: Thread, snapshot: RegistrySnapshot, agents: AgentActivity,
+    ) -> bool:
+        return self.readiness.retains_independent_work(self, peer, snapshot, agents)
+
     def visit_group(
         self, peer: Thread, snapshot: RegistrySnapshot, agents: AgentActivity,
         pending: list[str],
     ) -> bool:
-        # Only a busy turn that did not report this wait is independent.
-        if agents.is_working(peer.incarnation, snapshot) and not peer.turn_lease.reports(
-            self.report_turn_id, self.report_turn_generation,
-        ):
+        if self.retains_independent_work(peer, snapshot, agents):
             return True
         pending.append(peer.name)
         return False
+
+    def after_task(self, task: BackgroundInputKey, generation: int) -> RecordedGoalWait:
+        return replace(self, readiness=self.readiness.after_task(task, generation))
 
     def recover_for_routed_input(self, goals, canonical: str) -> None:
         goals.recover_replied_goal_wait(canonical)

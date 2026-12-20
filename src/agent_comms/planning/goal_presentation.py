@@ -13,6 +13,7 @@ from agent_comms.planning.goal_actions import (
     PausedGoalAction,
     RetryGoalAction,
 )
+from agent_comms.execution.input_key import BackgroundInputKey
 from agent_comms.planning.goal_execution import (
     BlockedExecution,
     BoundGoalExecution,
@@ -132,19 +133,11 @@ class UnresolvedPausedExecution(PausedExecutionState):
     """The pause does not make an unknown attempt safe to resume or replay."""
 
 
-@dataclass(frozen=True)
-class StandbyExecution(ActiveExecution, WaitingExecution):
-    wait_for: tuple[GoalWaitTarget, ...]
-    inactive_wait_for: tuple[GoalWaitTarget, ...]
+class StandbyExecutionMethods(ActiveExecution, WaitingExecution, declared_name=None):
+    """Shared scheduling and display behavior of an explicit goal wait."""
+
     label = "Standby"
     glyph = "◌"
-
-    @property
-    def summary(self) -> str:
-        names = ", ".join(f"@{target.incarnation.name}" for target in self.wait_for)
-        idle = ", ".join(f"@{target.incarnation.name}" for target in self.inactive_wait_for)
-        suffix = f"; no active turn: {idle}" if idle else ""
-        return f"Standby · waiting for {names}{suffix}"
 
     def details_heading(self, heading: str) -> str:
         return f"{heading} · {self.summary}"
@@ -157,6 +150,28 @@ class StandbyExecution(ActiveExecution, WaitingExecution):
 
     def waiting_for(self, goal: Goal) -> bool:
         return goal.id == self.goal_id and bool(goal.state.items_with(Active, goal))
+
+
+@dataclass(frozen=True)
+class StandbyExecution(StandbyExecutionMethods):
+    wait_for: tuple[GoalWaitTarget, ...]
+    inactive_wait_for: tuple[GoalWaitTarget, ...]
+
+    @property
+    def summary(self) -> str:
+        names = ", ".join(f"@{target.incarnation.name}" for target in self.wait_for)
+        idle = ", ".join(f"@{target.incarnation.name}" for target in self.inactive_wait_for)
+        suffix = f"; no active turn: {idle}" if idle else ""
+        return f"Standby · waiting for {names}{suffix}"
+
+
+@dataclass(frozen=True)
+class TaskStandbyExecution(StandbyExecutionMethods):
+    task: BackgroundInputKey
+
+    @property
+    def summary(self) -> str:
+        return f"Standby · task {self.task.run_id}"
 
 
 @dataclass(frozen=True)

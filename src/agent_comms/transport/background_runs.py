@@ -356,6 +356,15 @@ class BackgroundRun(PresentMember, StoredBackgroundRun, declared_name=None):
     def completion_entries(self) -> tuple[BackgroundRun, ...]:
         return self.state.completion_entries(self)
 
+    def require_native_goal_wait(self) -> None:
+        """Only running work or an original pending native input can hold a goal."""
+        if self.state.running_entries(self) or self.completion_entries():
+            return
+        raise ValueError(
+            f"Task {self.run_id} {self.state.summary}; no original native completion is pending. "
+            "Inspect its saved result without replaying it."
+        )
+
     def read_output(self, cursor: FileAppendCursor, limit: int) -> AppendedBytes:
         """Read this run's next bounded byte cut without acquiring its process lifetime."""
         return cursor.read(self.log, limit)
