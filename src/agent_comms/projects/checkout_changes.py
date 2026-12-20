@@ -444,10 +444,42 @@ class _NewThreadWorktreePreparer:
     def use_current(self) -> LaunchCheckout:
         return LaunchCheckout.checked(self.project)
 
+    def _reusable_worktree(self, candidate: Path, common_dir: Path) -> bool:
+        if not (candidate / ".git").is_file() or candidate.is_symlink():
+            return False
+        try:
+            if Repo.common_dir_of(candidate) != common_dir:
+                return False
+        except GitCommandError:
+            return False
+        resolved = candidate.resolve()
+        for name, thread in self.ctx.registry.active_threads().items():
+            if name != self.thread_name and thread.project_path.resolve() == resolved:
+                return False
+        return True
+
+    def _branch_checked_out(self, top: Path, branch: str) -> bool:
+        ref = f"branch refs/heads/{branch}"
+        return any(
+            line == ref
+            for line in Repo.git(top, "worktree", "list", "--porcelain").splitlines()
+        )
+
+    def _free_branch(self, top: Path, raw_slug: str) -> str:
+        branch = f"wt/{raw_slug}"
+        suffix = 2
+        while Repo.answers(
+            top, "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"
+        ):
+            branch = f"wt/{raw_slug}-{suffix}"
+            suffix += 1
+        return branch
+
     def create_worktree(self) -> LaunchCheckout:
         resolved = self.project.expanduser().resolve()
         try:
             top = Path(Repo.git(resolved, "rev-parse", "--show-toplevel").strip()).resolve()
+            common_dir = Repo.common_dir_of(top)
         except GitCommandError as error:
             raise ValueError(f"Isolated worktree requires a git repository: {resolved}") from error
         rule = self.ctx.registry.storage_rule
@@ -455,16 +487,32 @@ class _NewThreadWorktreePreparer:
         base.mkdir(parents=True, exist_ok=True)
         raw_slug = _SLUG_RE.sub("-", (self.thread_name or "thread").strip()).strip("-") or "thread"
         sep = rule.checkout_separator
-        candidate = base / f"{raw_slug}{sep}{top.name}"
-        branch = f"wt/{raw_slug}"
+        canonical = base / f"{raw_slug}{sep}{top.name}"
+        if canonical.exists() and self._reusable_worktree(canonical, common_dir):
+            return LaunchCheckout.checked(canonical)
+        candidate = canonical
         suffix = 2
-        while candidate.exists() or Repo.answers(
+        while candidate.exists():
+            candidate = base / f"{raw_slug}-{suffix}{sep}{top.name}"
+            suffix += 1
+        branch = f"wt/{raw_slug}"
+        if not Repo.answers(
             top, "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"
         ):
-            candidate = base / f"{raw_slug}-{suffix}{sep}{top.name}"
-            branch = f"wt/{raw_slug}-{suffix}"
-            suffix += 1
-        Repo.git(top, "worktree", "add", "-b", branch, str(candidate), "HEAD", timeout=60)
+            Repo.git(top, "worktree", "add", "-b", branch, str(candidate), "HEAD", timeout=60)
+        elif not self._branch_checked_out(top, branch):
+            Repo.git(top, "worktree", "add", str(candidate), branch, timeout=60)
+        else:
+            Repo.git(
+                top,
+                "worktree",
+                "add",
+                "-b",
+                self._free_branch(top, raw_slug),
+                str(candidate),
+                "HEAD",
+                timeout=60,
+            )
         return LaunchCheckout.checked(candidate)
 
 

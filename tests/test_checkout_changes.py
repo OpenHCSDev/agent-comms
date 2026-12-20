@@ -117,6 +117,9 @@ def test_checkout_commit_action_and_branch_diff_and_isolated_worktree(comms, tmp
     assert (isolated.path / ".git").is_file()
     wt_info = read_checkout_changes(isolated.path)
     assert wt_info.is_worktree is True and wt_info.branch == "wt/worker-a"
+    # Re-requesting an isolated worktree for the same thread+repo reuses the canonical tree
+    reused = prepare_thread_checkout(comms, repo, "worker-a", IsolatedWorktreeMode)
+    assert reused.path == isolated.path
 
     # Non-invasive working-tree snapshots: save, mutate, restore cleanly (with automatic backup)
     (isolated.path / "README.md").write_text("v1 state\n", encoding="utf-8")
