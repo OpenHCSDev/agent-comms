@@ -511,29 +511,6 @@ class GoalWaits(ThreadOwnedState, DurableStore, GoalWakeFile):
         return (wait,) if wait is not None and wait.current_for(goal, owner) else ()
 
     @classmethod
-    def closed_upstream_wait_group(
-        cls,
-        owner: str,
-        targets: tuple[GoalWaitTarget, ...],
-        rows: dict[str, RecordedGoalWait],
-        snapshot: RegistrySnapshot,
-        agents: AgentActivity,
-    ) -> tuple[str, ...]:
-        """Idle producers may still await independent work through their retained waits.
-
-        Start beyond the immediate producers: one that finished with no upstream
-        wait still owes coordination. Walk the combined upstream graph once.
-        """
-        upstream = tuple(dict.fromkeys(
-            dependency
-            for target in targets
-            for peer in snapshot.threads_for(target.incarnation)
-            for wait in cls.current_waits(peer.goal, rows, target.incarnation)
-            for dependency in wait.targets
-        ))
-        return cls.closed_wait_group(owner, upstream, rows, snapshot, agents)
-
-    @classmethod
     def closed_wait_group(
         cls,
         owner: str,

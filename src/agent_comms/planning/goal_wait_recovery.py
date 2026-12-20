@@ -283,7 +283,7 @@ class GoalWaitRecovery(GoalStoreAccess):
         return review.publish_unanswered(self, release)
 
     def release_waits_after_terminal_turn(self, fence: TurnCompletion) -> None:
-        """A completed turn may release silence observed outside the registry lock."""
+        """Recover real dependency changes; an idle producer alone supplies no result."""
         snapshot = self.registry.snapshot()
         sources = fence.idle_sources(snapshot.idle_after)
         if not sources:
@@ -296,41 +296,8 @@ class GoalWaitRecovery(GoalStoreAccess):
                 except UnregisteredThreadError:
                     continue
                 if review.wait == wait:
-                    self._release_finished_wait(review, fence)
+                    self.recover_goal_wait(owner.name)
 
-    def _release_finished_wait(
-        self, review: GoalWaitReview, fence: TurnCompletion,
-    ) -> bool:
-        wait, owner = review.wait, review.owner
-        if not any(wait.current_for(goal, owner.incarnation.require_recorded())
-                   for goal in owner.goal.active()):
-            return False
-        if any(self.agents.is_working(target.incarnation, review.snapshot)
-               for target in wait.targets):
-            return False
-        def release(edit: RegistryEdit) -> bool:
-            current = edit.original.snapshot
-            sources = fence.idle_sources(current.idle_after)
-            if not sources or any(self.agents.is_working(target.incarnation, current)
-                                  for target in wait.targets):
-                return False
-            actual_source, = sources
-            waiter, = current.threads_for(review.owner.incarnation.require_recorded())
-            if not GoalWaits.closed_upstream_wait_group(
-                waiter.name, wait.targets, self.waits.read(), current, self.agents,
-            ):
-                return False
-            note = (
-                f"Declared dependency @{actual_source.name} finished without a qualifying direct "
-                "reply, and no declared dependency has an active turn. "
-                "Standby was released; inspect messages and UNKNOWN inputs, then "
-                "continue independent work or coordinate the next step with its context owner. "
-                "No input was replayed."
-            )
-            returned = wait.after_silence(self.wait_wake_generation(review.goal_id))
-            return self._release_reviewed_wait(edit, review, note, returned)
-
-        return review.publish_unanswered(self, release)
 
     def _release_reviewed_wait(
         self, edit: RegistryEdit, review: GoalWaitReview, note: str,
