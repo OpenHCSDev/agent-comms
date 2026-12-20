@@ -16,6 +16,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.projects.repo import Repo
 from agent_comms.registry.thread_storage import StorageRoots
 from agent_comms.storage.private_path import PrivateDirectoryRole
 from agent_comms.storage.store_files import ExclusiveDirectoryAtomicFile
@@ -23,7 +24,7 @@ from agent_comms.storage.store_files import ExclusiveDirectoryAtomicFile
 
 @dataclass(frozen=True)
 class PrivateWorkDirectory(DeclaredFamily, affix="WorkDirectory"):
-    """A registered caller's private directory, without a Git-source grant."""
+    """A registered caller's private directory, including self-contained Git fixtures."""
 
     path: Path
 
@@ -41,15 +42,19 @@ class PrivateWorkDirectory(DeclaredFamily, affix="WorkDirectory"):
         )
 
     def permits_write(self, resolved: Path, sources: Sequence[Path]) -> bool:
-        """Accept canonical private work, but never a repository nested within it.
+        """Private Git fixtures keep both Git directories within this allocation.
 
         StorageProjection resolves the requested destination at its boundary.
-        An occupied directory symlink cannot redirect this allocation elsewhere.
+        Neither a directory symlink nor linked Git metadata grants another tree.
         """
         return (
             self.path == self.path.resolve()
             and resolved.is_relative_to(self.path)
-            and not any(root.is_relative_to(self.path) for root in sources)
+            and all(
+                metadata.is_relative_to(self.path)
+                for root in sources if root.is_relative_to(self.path)
+                for metadata in Repo.git_directories(root)
+            )
         )
 
     def describe(self) -> str:
