@@ -162,10 +162,9 @@ class RecordedGoalInputReview(GoalWaitReview):
         self.goals.waits.record(
             RecordedGoalWait.capture(
                 goal, thread, self.through_seq,
-                readiness=AwaitingProducerWaitReadiness(), targets=wait_targets,
-                target_turn_generations=tuple(
+                readiness=AwaitingProducerWaitReadiness(),
+                target_threads=tuple(
                     snapshot.threads[snapshot.canonical_name(target.incarnation.name)]
-                    .turn_lease.stored_generation()
                     for target in wait_targets
                 ),
             )

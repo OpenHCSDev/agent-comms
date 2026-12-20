@@ -2800,6 +2800,14 @@ class ToolCallIdText(NominalSpelling[ToolCallId]):
     spelling = re.compile(r"\S{1,256}")
 
 
+class BackgroundRunId(NominalText):
+    """A retained background run identity returned by run_background."""
+
+
+class BackgroundRunIdText(NominalSpelling[BackgroundRunId]):
+    spelling = re.compile(r"[^/\x00]+")
+
+
 class InputId(Id128):
     pass
 
