@@ -88,7 +88,7 @@ class CommsBackgroundStatusTool(HostThreadTool, declared_name="background_status
     description = (
         "Report where one background run stands (running, ended and how, or told) and the "
         "tail of its log; without run_id, list "
-        "every background run this thread owns, shell commands and background=true tool calls "
+        "every background run the requested thread owns, shell commands and background=true tool calls "
         "alike. This also picks up runs a bridge restart left behind."
     )
     thread: Annotated[str, *tool_field("Thread name")]
@@ -97,7 +97,7 @@ class CommsBackgroundStatusTool(HostThreadTool, declared_name="background_status
 
     def apply(self, comms, caller) -> BackgroundStatusRead:
         store = BackgroundRunStore.of(comms)
-        owner = caller.own_incarnation(comms)
+        owner = comms.registry.require(self.thread).incarnation
         if self.run_id:
             runs = store.status_for_run(owner, self.run_id)
         else:
