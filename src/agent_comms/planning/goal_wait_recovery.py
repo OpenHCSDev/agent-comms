@@ -315,6 +315,11 @@ class GoalWaitRecovery(GoalStoreAccess):
                                   for target in wait.targets):
                 return False
             actual_source, = sources
+            waiter, = current.threads_for(review.owner.incarnation.require_recorded())
+            if not GoalWaits.closed_upstream_wait_group(
+                waiter.name, wait.targets, self.waits.read(), current, self.agents,
+            ):
+                return False
             note = (
                 f"Declared dependency @{actual_source.name} finished without a qualifying direct "
                 "reply, and no declared dependency has an active turn. "
