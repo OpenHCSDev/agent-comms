@@ -146,7 +146,7 @@ class PriorProbe(Probe):
     prior: str
     """The corrected claim, in one plain sentence about the work."""
     refuted_by: str
-    """The paper's result, e.g. "Corollary 4.12"."""
+    """The paper's result, e.g. "Corollary 4.13"."""
 
     @classmethod
     def applies(cls, owner_words: tuple[str, ...]) -> bool:
@@ -158,7 +158,7 @@ class PriorProbe(Probe):
             return "its words are not copied exactly from one of the owner's recorded prompts"
         if not set(ProbeContext.RESULT.findall(self.refuted_by)) & context.results:
             return ("its refuted_by names no numbered result the dealt papers state"
-                    " (e.g. \"Corollary 4.12\")")
+                    " (e.g. \"Corollary 4.13\")")
         return context.copied(self.prior)
 
     def text(self) -> str:

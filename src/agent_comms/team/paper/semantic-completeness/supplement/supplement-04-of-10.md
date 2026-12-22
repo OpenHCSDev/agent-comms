@@ -40,11 +40,11 @@ Result and boundary
 
 Python provider gap
 
-preserves the observed provider-bundle map; source-closed classes with unique concrete excludes external bases, descriptors, ambiguproviders ous providers, custom MROs, and runtime mutation
+preserves the observed provider-to-class taclasses whose parents live inside the package, ble; excludes external bases, descriptors, amwith unique concrete providers biguous providers, custom MROs, and runtime mutation
 
 Python sensitivities
 
-pair costs do not equal source declarations; same extracted map, with method roles, pair method-level and removal sensitivities retain removal, or tolerated over-reach their stated solver intervals
+pair costs do not equal source declarations; same extracted map, with separate methods, method-level and removal sensitivities retain pair removal, or tolerated extra classes their stated solver intervals
 
 its 71 conflict sites and 139-pair exact gap SQLAlchemy Closedfully local 92-provider, 183-consumer subare independently certified; bases outside the C3 component with 1,173 pairs parsed wheel remain excluded measures recurrence under that policy; the SQLAlchemy longitudisix pinned releases under the source-declared source nodes can change, while the growth nal workaround map first-parent policy theorem fixes its nodes History screen
 
