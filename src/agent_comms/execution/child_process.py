@@ -116,12 +116,31 @@ from agent_comms.storage.locked_store import ClosableResource
 
 
 
+@dataclass(frozen=True)
+class ResidentScope:
+    """Default resident daemon scope: survives launcher exit and sibling OOMs."""
+
+    def wrap(self, manager: ResidentManager, command: tuple[str, ...]) -> tuple[str, ...]:
+        return manager.command(command)
+
+
+@dataclass(frozen=True)
+class BoundedScope(ResidentScope):
+    """Named ephemeral scope with kernel-enforced deadline, OOM kill, and memory ceiling."""
+
+    unit: str
+    seconds: float
+
+    def wrap(self, manager: ResidentManager, command: tuple[str, ...]) -> tuple[str, ...]:
+        return manager.bounded_command(self.unit, command, seconds=self.seconds)
+
+
 class Platform(CurrentPlatform, ProcessOperations, DeclaredFamily, affix="Platform"):
     def launch(
         self, command: tuple[str, ...], pass_fds: tuple[int, ...], runtime: LaunchRuntime,
-        lifetime: type[ChildLifetime],
+        lifetime: type[ChildLifetime], scope: ResidentScope = ResidentScope(),
     ) -> ChildLaunch:
-        return ChildLaunch(self, command, pass_fds, runtime, lifetime)
+        return ChildLaunch(self, command, pass_fds, runtime, lifetime, scope=scope)
 
     def worker_start(self) -> WorkerStart:
         """The platform's way to get worker processes: fresh interpreters."""
@@ -229,6 +248,15 @@ class ResidentManager(DeclaredFamily, affix="Manager"):
         """A host with no manager owns the resident only through its process tree."""
         return command
 
+    def bounded_command(
+        self, unit: str, command: tuple[str, ...], *, seconds: float,
+    ) -> tuple[str, ...]:
+        """A host with no manager places a bounded run the same way as any resident."""
+        return self.command(command)
+
+    def stop_scope(self, unit: str) -> None:
+        """Teardown of a named scope is a no-op when no user manager owns it."""
+
     def handoff_environment(self, environment: Mapping[str, str]) -> dict[str, str]:
         """Keep the environment required to reach the selected resident manager."""
         return dict(environment)
@@ -317,8 +345,34 @@ class SystemdUserManager(ResidentManager):
     runtime_directory: Path
 
     def command(self, command: tuple[str, ...]) -> tuple[str, ...]:
-        return (*AgentsSlice.run_prefix(), "--scope",
-                f"--unit=agent-comms-resident-{Id128.mint()}", "--", *command)
+        return (
+            *AgentsSlice.run_prefix(), "--scope",
+            f"--unit=agent-comms-resident-{Id128.mint()}",
+            "--property=OOMPolicy=continue",
+            "--", *command,
+        )
+
+    def bounded_command(
+        self, unit: str, command: tuple[str, ...], *, seconds: float,
+    ) -> tuple[str, ...]:
+        runtime_seconds = max(1, math.ceil(seconds))
+        return (
+            *AgentsSlice.run_prefix(), "--scope",
+            f"--unit={unit}",
+            "--property=OOMPolicy=kill",
+            f"--property=RuntimeMaxSec={runtime_seconds}",
+            f"--property=MemoryMax={AgentsSlice.background_run_memory_max}",
+            "--", *command,
+        )
+
+    def stop_scope(self, unit: str) -> None:
+        subprocess.run(
+            ("systemctl", "--user", "stop", "--no-block", unit),
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            env=self.handoff_environment(os.environ),
+        )
 
     def handoff_environment(self, environment: Mapping[str, str]) -> dict[str, str]:
         return {**environment, "XDG_RUNTIME_DIR": str(self.runtime_directory),
@@ -404,7 +458,9 @@ class ChildLifetime(DeclaredFamily, affix="Lifetime"):
         return environment
 
     @classmethod
-    def command(cls, command: tuple[str, ...]) -> tuple[str, ...]:
+    def command(
+        cls, command: tuple[str, ...], scope: ResidentScope = ResidentScope(),
+    ) -> tuple[str, ...]:
         """The command the exec gate executes; a child bound to its launcher runs it as given."""
         return command
 
@@ -454,18 +510,6 @@ class TerminalLifetime(DiesWithLauncherLifetime):
         return SessionLeader.owned(super().capture_identity(pid), Platform.current())
 
 
-class HangupLifetime(TerminalLifetime):
-    """Hang up a terminal and give its program time to end its own helpers."""
-
-    @classmethod
-    def spawned_type(cls) -> type[SpawnedProcess]:
-        return HangupSpawnedProcess
-
-    @classmethod
-    def attached_type(cls) -> type[AttachedChild]:
-        return HangupAttachedChild
-
-
 class OutlivesLauncherLifetime(ChildLifetime):
     """A resident the launcher hands off, such as a worker, a watcher or a bridge."""
 
@@ -478,10 +522,12 @@ class OutlivesLauncherLifetime(ChildLifetime):
         return ResidentManager.current().handoff_environment(environment)
 
     @classmethod
-    def command(cls, command: tuple[str, ...]) -> tuple[str, ...]:
+    def command(
+        cls, command: tuple[str, ...], scope: ResidentScope = ResidentScope(),
+    ) -> tuple[str, ...]:
         manager = ResidentManager.current()
         manager.prepare_units(home=Path.home())
-        return manager.command(command)
+        return scope.wrap(manager, command)
 
     @staticmethod
     def resident(descriptor: int) -> ProcessIdentity:
@@ -518,12 +564,13 @@ class OutlivesLauncherLifetime(ChildLifetime):
 class ChildLaunch(ClosableResource):
     def __init__(self, platform: Platform, command: tuple[str, ...],
                  pass_fds: tuple[int, ...], runtime: LaunchRuntime,
-                 lifetime: type[ChildLifetime]):
+                 lifetime: type[ChildLifetime], scope: ResidentScope = ResidentScope()):
         self.runtime = runtime
         self.platform = platform
         self.command = command
         self.pass_fds = pass_fds
         self.lifetime = lifetime
+        self.scope = scope
         self.read_fd, self.write_fd = os.pipe()
         self.error_r, error_w = os.pipe()
         self.error_writer = os.fdopen(error_w, "wb", buffering=0)
@@ -540,7 +587,7 @@ class ChildLaunch(ClosableResource):
             str(int(self.lifetime.is_handoff())),
             str(self.identity_writer.fileno()),
             str(stdio.controlling_terminal_fd),
-            *self.lifetime.command(self.command),
+            *self.lifetime.command(self.command, self.scope),
         )
 
     @property
@@ -933,15 +980,6 @@ class ChildProcess(Sealed, ABC):
             raise ChildRetirementFailed("Child retirement was not attested") from error
 
 
-class HangupChild(ChildProcess):
-    """Terminal programs get their original hangup signal and five-second cleanup grace."""
-
-    stop_grace_seconds = 5.0
-
-    def begin_stop(self) -> None:
-        self.platform.signal_group(self.identity, signal.SIGHUP)
-
-
 @dataclass(frozen=True)
 class StreamingChildStdio(ChildStdio):
     input_enabled: bool = True
@@ -1095,10 +1133,6 @@ class AttachedChild(ChildProcess):
     def exit_code_diagnostic(self):
         """Return the exit-code diagnostic mapping when the child has exited."""
         return {'exit_code': self.returncode} if self.returncode is not None else {}
-
-
-class HangupAttachedChild(HangupChild, AttachedChild):
-    """An asynchronous terminal using the shared hangup stop plan."""
 
 
 class HandedOffAttachedChild(AttachedChild):
@@ -1332,11 +1366,12 @@ class SpawnedProcess(ClosableResource, SynchronousProcess):
         pass_fds: tuple[int, ...] = (),
         runtime: LaunchRuntime = LaunchRuntime.running(),
         lifetime: type[ChildLifetime] = DiesWithLauncherLifetime,
+        scope: ResidentScope = ResidentScope(),
     ) -> Generator[SpawnedProcess]:
         """Yield the child before it executes; leaving the body releases it, raising reaps it."""
         if not command:
             raise ValueError("A child command is required")
-        with Platform.current().launch(command, pass_fds, runtime, lifetime) as launch:
+        with Platform.current().launch(command, pass_fds, runtime, lifetime, scope=scope) as launch:
             child = launch.spawn(cwd=cwd, env=env, stdio=stdio)
             try:
                 yield child
@@ -1408,10 +1443,6 @@ class SpawnedProcess(ClosableResource, SynchronousProcess):
             self.stop_sync()
         finally:
             self.close_streams()
-
-
-class HangupSpawnedProcess(HangupChild, SpawnedProcess):
-    """A synchronous terminal using the shared hangup stop plan."""
 
 
 class HandedOffProcess(ObservedProcess, SpawnedProcess):
