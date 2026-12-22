@@ -187,7 +187,7 @@ class RunningState(RunState):
         return self if run.alive() else EndedState(run.left_behind())
 
     def watched(self, store: BackgroundRunStore, run: BackgroundRun) -> None:
-        store.watch(run)
+        run.watch_in(store)
 
     def forgotten(self, now: float, *, has_reader: bool, retention: float = RETENTION) -> bool:
         """A running run is kept, so its deadline still ends it."""
@@ -416,6 +416,10 @@ class BackgroundRun(PresentMember, StoredBackgroundRun, declared_name=None):
     def files(self) -> tuple[Path, ...]:
         return (self.log,)
 
+    def watch_in(self, store: BackgroundRunStore) -> None:
+        """Start watching this run to its end in `store`."""
+        store.watch(self)
+
     def settled(self, state: RunState) -> StoredBackgroundRun:
         if state == self.state:
             return self
@@ -597,6 +601,10 @@ class HarnessTaskRun(BackgroundRun):
     def files(self) -> tuple[Path, ...]:
         return ()
 
+    def watch_in(self, store: BackgroundRunStore) -> None:
+        """Share one host-process exit watcher per harness PID instead of one thread per task."""
+        store.watch_host_process(self.process)
+
     def wait(self) -> RunOutcome:
         Platform.current().wait_any_exited((self.process,), math.inf)
         return self.left_behind()
@@ -670,6 +678,7 @@ class BackgroundRunStore(BusBackedStore):
     that settles them and tells their threads."""
 
     watching: ClassVar[set[str]] = set()
+    watched_hosts: ClassVar[set[tuple[Path, ProcessIdentity]]] = set()
     watching_lock: ClassVar[threading.Lock] = threading.Lock()
     _last_told_sweep: ClassVar[dict[Path, float]] = {}
     told_sweep_seconds: ClassVar[float] = 300.0
@@ -744,7 +753,7 @@ class BackgroundRunStore(BusBackedStore):
     def observe_running(self, run: HarnessTaskRun) -> None:
         """Record a harness-owned background task as running and watch its host process."""
         self.record(run.run_id).replace(run)
-        self.watch(run)
+        run.watch_in(self)
 
     def finish_observed(self, run_id: str, outcome: RunOutcome) -> None:
         """Settle a harness-owned background task through the normal lifecycle without
@@ -804,6 +813,26 @@ class BackgroundRunStore(BusBackedStore):
                     self.watching.discard(run.run_id)
 
         threading.Thread(target=watched, daemon=True, name=f"background-{run.run_id}").start()
+
+    def watch_host_process(self, process: ProcessIdentity) -> None:
+        """Watch one long-lived harness host PID once, not once per task it emits."""
+        key = (self.root, process)
+        with self.watching_lock:
+            if key in self.watched_hosts:
+                return
+            self.watched_hosts.add(key)
+
+        def watched_host() -> None:
+            try:
+                Platform.current().wait_any_exited((process,), math.inf)
+                self.recover()
+            finally:
+                with self.watching_lock:
+                    self.watched_hosts.discard(key)
+
+        threading.Thread(
+            target=watched_host, daemon=True, name=f"background-host-{process.pid}",
+        ).start()
 
     def settle(self, run_id: str, state: RunState) -> None:
         """A run takes a state only its own state allows next, so two watchers of one run
