@@ -27,17 +27,29 @@ class SystemdUnit(ABC):
 
 
 class AgentsSlice(SystemdUnit):
-    """Cap aggregate agent CPU time, leaving a desktop CPU-time budget."""
+    """Cap aggregate agent CPU and memory, leaving a desktop resource budget."""
 
     unit = "agents.slice"
     reserved: ClassVar[int] = 2
+    memory_high: ClassVar[str] = "75%"
+    memory_max: ClassVar[str] = "85%"
+    memory_swap_max: ClassVar[str] = "4G"
+    background_run_memory_max: ClassVar[str] = "60%"
 
     owner_initialization_capacity: ClassVar[int] = 2
 
     @classmethod
     def unit_text(cls, arguments: tuple[str, ...] = ()) -> str:
         count = multiprocessing.cpu_count()
-        return f"[Slice]\nCPUQuota={(count - cls.reserved) * 100}%\nCPUWeight=50\n"
+        return (
+            f"[Slice]\n"
+            f"CPUQuota={(count - cls.reserved) * 100}%\n"
+            f"CPUWeight=50\n"
+            f"MemoryAccounting=yes\n"
+            f"MemoryHigh={cls.memory_high}\n"
+            f"MemoryMax={cls.memory_max}\n"
+            f"MemorySwapMax={cls.memory_swap_max}\n"
+        )
 
     @classmethod
     def require_current(cls) -> None:

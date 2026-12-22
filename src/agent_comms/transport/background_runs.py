@@ -31,7 +31,9 @@ from metaclass_registry.declared_family import DeclaredFamily
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.execution.child_outcome import ExitCodeSummary
 from agent_comms.execution.child_process import (
+    BoundedScope,
     OutlivesLauncherLifetime,
+    ResidentManager,
     Platform,
     SpawnedProcess,
 )
@@ -480,6 +482,7 @@ class ShellRun(BackgroundRun):
                 env=runtime.interactive_environment(os.environ),
                 runtime=runtime,
                 lifetime=OutlivesLauncherLifetime,
+                scope=BoundedScope(unit=cls.scope_unit_of(run_id), seconds=seconds),
             )
         return cls(run_id=run_id, thread=thread, log=log, command=command, seconds=seconds,
                    process=child.identity, started_at=time.time())
@@ -488,9 +491,17 @@ class ShellRun(BackgroundRun):
     def exit_file_of(log: Path) -> Path:
         return log.with_suffix(".exit")
 
+    @staticmethod
+    def scope_unit_of(run_id: str) -> str:
+        return f"agent-comms-run-{run_id}.scope"
+
     @property
     def exit_file(self) -> Path:
         return self.exit_file_of(self.log)
+
+    @property
+    def scope_unit(self) -> str:
+        return self.scope_unit_of(self.run_id)
 
     @property
     def work(self) -> str:
@@ -502,14 +513,17 @@ class ShellRun(BackgroundRun):
     def wait(self) -> RunOutcome:
         platform = Platform.current()
         deadline = self.started_at + self.seconds
-        platform.wait_any_exited((self.process,), deadline - time.time())
-        if time.time() < deadline or not self.alive():
-            return self.left_behind()
-        platform.terminate_group(self.process)
-        platform.wait_any_exited((self.process,), KILL_GRACE)
-        if self.alive():
-            platform.force_group(self.process)
-        return KilledOutcome(time.time())
+        try:
+            platform.wait_any_exited((self.process,), deadline - time.time())
+            if time.time() < deadline or not self.alive():
+                return self.left_behind()
+            platform.terminate_group(self.process)
+            platform.wait_any_exited((self.process,), KILL_GRACE)
+            if self.alive():
+                platform.force_group(self.process)
+            return KilledOutcome(time.time())
+        finally:
+            ResidentManager.current().stop_scope(self.scope_unit)
 
     def left_behind(self) -> RunOutcome:
         try:
