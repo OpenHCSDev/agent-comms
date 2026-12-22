@@ -22,11 +22,11 @@ def probe(**answer: str) -> Probe:
 
 
 def test_a_prior_must_quote_him_and_cite_a_result_the_papers_state(context):
-    good = probe(probe="prior", words="rather than a flag", refuted_by="Corollary 4.12",
+    good = probe(probe="prior", words="rather than a flag", refuted_by="Corollary 4.13",
                  prior="a boolean felt lighter than one more base in the list")
     assert good.fault(context) == ""
     assert "Tristan's recorded prompts" in probe(
-        probe="prior", words="use a flag", refuted_by="Corollary 4.12",
+        probe="prior", words="use a flag", refuted_by="Corollary 4.13",
         prior="a boolean felt lighter than one more base in the list").fault(context)
     assert "numbered result" in probe(
         probe="prior", words="rather than a flag", refuted_by="Theorem 9.99",
@@ -131,7 +131,7 @@ def test_every_failing_probe_is_named_in_one_refusal():
 
     due = Due(owner_words=HIS)
     audit = SimpleNamespace(probes=(
-        probe(probe="prior", words="use a flag", refuted_by="Corollary 4.12",
+        probe(probe="prior", words="use a flag", refuted_by="Corollary 4.13",
               prior="a boolean felt lighter than one more base in the list"),
         probe(probe="hunt", pattern="IMPL-12", fact="a boolean flag restates the base class",
               at="no/such/file.py:1", derive="base-method", by="no/such/file.py:2"),

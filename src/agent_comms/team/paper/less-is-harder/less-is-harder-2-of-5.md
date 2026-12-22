@@ -2,263 +2,257 @@
 
 Paper4 (JAIR submission), converted to text: part 2 of 5. Read the parts in order. Figures and tables are PNG files in `figures/`.
 
-Symmetry makes Opt constant on each orbit.14 For a complete representative family, the certificate is polynomial in the number of inputs 𝑑 when the alphabet size 𝑘 is fixed. On a full product, symmetry also carries any single-coordinate relevance witness to every coordinate. By Proposition 2.11, the least sufficient interface is therefore empty when Opt is constant and full otherwise. Testing the empty interface with the histogram test below distinguishes these cases. Proposition 4.3 (When order doesn’t matter, count histograms) 15 . Let R contain one representative of every orbit type occurring in the finite state family. Two representatives are compatible on 𝐼 when their orbits contain states in the family that agree on 𝐼 . Under symmetric utility, 𝐼 is sufficient if and only if every compatible representative pair has equal optimizer sets. On an explicitly listed state family, exact compatibility is computed by hashing each state by its 𝐼 -projection and recording the orbit types in each bucket. Constructing the buckets takes 𝑂 (|𝑆 |𝑑) time, and recording all compatible type pairs takes at most 𝑂 (|𝑆 | 2 ) additional time. The following histogram test is a directly checkable sufficient condition on an arbitrary listed family: for every 𝑟, 𝑟 ′ ∈ R, |𝐼 | ≤ cm(𝑟, 𝑟 ′ ) =⇒ Opt(𝑟 ) = Opt(𝑟 ′ ). Then 𝐼 is sufficient. The checker performs one optimizer comparison per ordered representative pair. If R contains one representative for each occurring orbit type, then    2 𝑑 +𝑘 −1 𝑑 +𝑘 −1 |R| ≤ , |R| ≤ . 𝑘 −1 𝑘 −1 On the full product 𝑆 = {0, . . . , 𝑘 −1}𝑑 , the histogram implication is also necessary: two orbit types have representatives agreeing on 𝐼 if and only if |𝐼 | ≤ cm(𝑟, 𝑟 ′ ). The histogram test is therefore exact on the full product and merely sufficient on an arbitrary listed subfamily. Proof. States in one orbit have equal optimizer sets. A pair agreeing on 𝐼 maps to a compatible representative pair; compatibility supplies the converse witness. This proves the exact representative test. For the histogram certificate, if states 𝑠, 𝑠 ′ agree on 𝐼 , the multiset of their values on 𝐼 is a submultiset of both state histograms. Therefore |𝐼 | ≤ cm(𝑠, 𝑠 ′ ). Choose representatives 𝑟, 𝑟 ′ of their orbit types. Symmetry transfers Opt(𝑠) and Opt(𝑠 ′ ) to the representative optimizer sets, while orbit invariance transfers common multiplicity. The certificate hypothesis gives Opt(𝑟 ) = Opt(𝑟 ′ ), hence Opt(𝑠) = Opt(𝑠 ′ ).
+Think of d identical redundant alarm sensors where the controller only cares how many are tripped, not which ones. Whenever permuting coordinates leaves every utility unchanged, states with the same count of each reading (their histogram) have the same optimal actions. We can therefore compare histograms instead of all states when checking a proposed input set. Let S be a finite family of d-tuples over {0, . . . , k − 1}. Here permutation invariance means that for every coordinate permutation σ and every s ∈ S with σs ∈ S, U (a, σs) = U (a, s) for every action a. On the full product this is the usual action of the complete symmetric group; on a listed state family it is only required for pairs that both belong to the declaration. The orbit type of a state is its coordinate
+
+histogram hs . Equal histograms are equivalent to membership in the same permutation orbit. For two states define their common multiplicity by ′
+
+cm(s, s ) :=
+
+k−1 X
+
+min{hs (v), hs′ (v)}.
+
+v=0
+
+In the redundant-alarm picture, cm(s, s′ ) is the largest number of sensors on which two alarm counts can match, so retaining |I| sensors can collapse two orbit types whenever |I| ≤ cm(s, s′ ). Symmetry makes Opt constant on each orbit.16 For a complete representative family, the certificate is polynomial in the number of inputs d when the alphabet size k is fixed. On a full product, symmetry also carries any single-coordinate relevance witness to every coordinate. By Proposition 2.12, the least sufficient interface is therefore empty when Opt is constant and full otherwise. Testing the empty interface with the histogram test below distinguishes these cases. Proposition 4.3 (When order doesn’t matter, count histograms) 17 . Let R contain one representative of every orbit type occurring in the finite state family. Two representatives are compatible on I when their orbits contain states in the family that agree on I. Under symmetric utility, I is sufficient if and only if every compatible representative pair has equal optimizer sets. On an explicitly listed state family, exact compatibility is computed by hashing each state by its I-projection and recording the orbit types in each bucket. Constructing the buckets takes O(|S|d) time, and recording all compatible type pairs takes at most O(|S|2 ) additional time. The following histogram test is a directly checkable sufficient condition on an arbitrary listed family: for every r, r′ ∈ R, |I| ≤ cm(r, r′ ) =⇒ Opt(r) = Opt(r′ ). Then I is sufficient. The checker performs one optimizer comparison per ordered representative pair. If R contains one representative for each occurring orbit type, then  |R| ≤
+
+ 2 d+k−1 |R| ≤ . k−1
+
+ d+k−1 , k−1
+
+On the full product S = {0, . . . , k − 1}d , the histogram implication is also necessary: two orbit types have representatives agreeing on I if and only if |I| ≤ cm(r, r′ ). The histogram test is therefore exact on the full product, and sufficient (though not always necessary) on an arbitrary listed subset of states. Proof. States in the same symmetry orbit have the same optimal actions. Any two states agreeing on I map to a pair of orbit representatives that can match on I, and in the other direction any such representative pair gives a concrete pair of states agreeing on I. That proves the exact representative test. For the histogram certificate, if s and s′ agree on I, their shared values on I must appear in both value-count histograms, so |I| ≤ cm(s, s′ ). Pick representatives r, r′ for their orbits: symmetry preserves both the optimal actions and the shared value counts, so Opt(r) = Opt(r′ ) implies Opt(s) = Opt(s′ ). On the full product, the converse compatibility statement follows by choosing any shared counts
 
 DQ82
 
 DQ83-85, SYM1-7
 
-•
-
-Simas
-
-On the full product, the converse compatibility statement follows by choosing any common submultiset of size |𝐼 | from the two histograms, placing it on the coordinates of 𝐼 in both states, and arranging the remaining symbols on the other coordinates. Thus |𝐼 | ≤ cm(𝑟, 𝑟 ′ ) is exactly the compatibility condition there. Orbit types are multisets of 𝑑 values from a 𝑘-element alphabet. The stars-and-bars count bounds a family −1 with one representative per orbit type by 𝑑+𝑘 𝑘 −1 . Its square gives the comparison count, which is polynomial in 𝑑 for fixed 𝑘.16 ■ Single-action, bounded-state, strict-dominance, and constant-optimizer instances give further elementary boundary cases.
+totaling |I| from the two histograms, placing those values on the coordinates of I in both states, and arranging the remaining symbols on the other coordinates. Thus |I| ≤ cm(r, r′ ) is exactly the compatibility condition there. Orbit types are multisets of d values from a k-element alphabet. The stars-and-bars count bounds  a family with one representative per orbit type by d+k−1 . Its square gives the comparison count, k−1 which is polynomial in d for fixed k. ■ For an arbitrary compact utility, this check is a promise-class result. A directly checkable sufficient contract is a coefficient or factor representation unchanged by coordinate permutations (for example, all unary coordinate coefficients in each action score are equal and all pairwise coefficients are equal); alternatively, the model may supply an independently checked symmetry proof. Once invariance is established, the histogram certificate above is polynomial in the supplied representative family.
 
 4.4
 
 An Audit Procedure
 
-Figure 5 turns these certificates into a preservation audit with three possible outcomes.
-
-Fix the retained inputs I and the admitted states. Required response: the complete original optimal-action set.
+Figure 5 turns these certificates into a preservation audit with three possible outcomes. Fix the retained inputs I and the admitted states. Required response: the complete original optimal-action set.
 
 yes
 
-Verified utility factorization through I?
+Verified utility factorization through I? no such proof available
 
-no such proof available
-
-Audit I on the declared domain
-
-Explicit table: scan agreeing state pairs. Otherwise: use an applicable, validated structural check (cancellation, rank factors, bounded width, or symmetry).
-
-preservation certificate
-
-conflicting pair
-
-no conclusive result
+Audit I on the declared domain Explicit table: scan agreeing state pairs. Otherwise: use an applicable, validated structural check (cancellation, rank factors, bounded width, or symmetry). preservation certificate
 
 Deletion proved safe Every required answer survives.
 
+conflicting pair
+
 Deletion refuted Two agreeing states need different answers.
+
+no conclusive result
 
 Unresolved No verdict from the checks performed.
 
-*Fig. 5. A preservation audit has three outcomes: a certificate, a conflicting pair, or no verdict. Minimality, support coverage,*
+Figure 5: A preservation audit has three outcomes: a certificate, a conflicting pair, or no verdict. Minimality, support coverage, and decisiveness require their own checks.
 
-and decisiveness require their own checks.
+4.4.1
 
-#### 4.4.1 Contract and Checks. Record the response, declared states and observations, supplied encoding, and
+Contract and Checks
 
-candidate 𝐼 . A listed audit covers its rows; a product audit covers all combinations. Absence from a sample does not establish zero probability. For stochastic or sequential audits also record normalized probabilities, support obligations, horizon, and any alternation promise. A verified factorization 𝑈 (𝑎, 𝑠) = 𝑈b (𝑎, 𝑠𝐼 ) certifies sufficiency by Theorem 2.6. Without one, scan agreeing pairs if the table is explicit; otherwise try the applicable decomposition, bounded-width, or symmetry checks above. Validate their prerequisites: the compiled CSP must encode the conflicting pairs, and symmetry needs a
+Record the response, declared states and observations, supplied encoding, and candidate I. A listed audit covers its rows; a product audit covers all combinations. Absence from a sample does not
 
 DQ82-85, SYM1-7
 
-Proving Unnecessary Complexity
+establish zero probability. For stochastic or sequential audits also record normalized probabilities, support obligations, horizon, and any bound on controller–environment move alternations. b (a, sI ) certifies sufficiency by Theorem 2.6. Without one, scan A verified factorization U (a, s) = U agreeing pairs if the table is explicit; otherwise try the applicable decomposition, bounded-width, or symmetry checks above. Validate their prerequisites: the compiled CSP must encode the conflicting pairs, and symmetry needs a checked representation, proof, or trusted contract. A failed sufficient check is not a refutation; unequal histogram labels refute deletion only if their orbits contain agreeing states. The preceding proofs establish correctness and Table 1 gives the costs, excluding certificate discovery and validation. Explicit value lists are required where values are compared; a binary domain-size declaration does not supply them. To certify inclusion-minimality (confirming no proper subset is enough), test every single-input deletion I \ {i} and require each to fail preservation. Coverage and decisiveness require their separate contracts (Section 5.2). 4.4.2
 
-•
+Auditing the Same Classifier on Two State Domains
 
-checked presentation, proof, or trusted contract. A failed sufficient check is not a refutation; unequal histogram labels refute deletion only if their orbits contain agreeing states. The preceding proofs establish correctness and Table 1 gives the costs, excluding certificate discovery and validation. Explicit value lists are required where values are compared; a binary domain-size declaration does not supply them. To certify inclusion-minimality, test every single-input deletion 𝐼 \ {𝑖} and require each to fail preservation. Coverage and decisiveness require their separate contracts (Section 6.2).
+We audited one frozen decision tree on two declared domains, using the UCI digits data distributed by scikit-learn (Alpaydin and Kaynak 1998; Pedregosa et al 2011). Each 8 × 8 image was pooled into sixteen 2 × 2 block sums and quantized to four values at cut points 8, 24, 40: intervals [0, 8), [8, 24), [24, 40), and [40, 64]. A stratified 70/30 split with seed 1729 gave 1,257 training and 540 held-out images. The tree used Gini splitting, maximum depth ten, and a three-sample leaf floor. The fitted tree had depth ten, 121 leaves, and accuracy 414/540 = 76.7%. The preservation target is its frozen prediction, not the data label. The listed domain contains 510 distinct held-out inputs. Each differently predicted pair contributes the blocks distinguishing it. The 21,203 distinct sets reduce to nineteen constraints after removing those implied by smaller sets. Exhausting all 216 interfaces gives a minimum size of eleven: five interfaces tie at size eleven, and nine in total (those five plus four larger ones) are inclusion-minimal, meaning none can drop a single block without failing. Greedy selection, which repeatedly adds the block covering the most remaining constraints, also returns eleven with deterministic tie-breaking. The product domain admits all 416 ≈ 4.29 × 109 quantized inputs. Comparing the tree’s leaf boxes (the regions of block values reaching each leaf) finds fifteen relevant blocks, which form the unique smallest sufficient interface by Proposition 2.12. It retains every block except block 13. Blocks are numbered from one to sixteen in row-major order, as in Figure 2. Four blocks absent from the selected eleven-block minimum become necessary: blocks 1, 4, 5, and 14. For each, the artifact supplies a pair differing only in that block with different predictions. Figure 2 shows one such pair; the four pairs refute the listed certificate on the product. The symbolic audit checks overlaps between differently labelled leaf boxes, covering all 416 product inputs without enumerating them. Some product inputs are implausible handwriting; restricting the declaration to independently justified plausible inputs defines a non-product domain that requires its own audit and, without explicit domain structure, moves within-budget certification up from coNP to ΣP2 -complete (Theorem 5.7). Same frozen tree, two declared domains: eleven blocks are enough on the held-out rows, fifteen are necessary across the full product, and four conflicting pairs refute the smaller
 
-#### 4.4.2 Auditing the Same Classifier on Two State Domains. We audited one frozen decision tree on two declared
+interface. The archive records the standard interfaces, tree configuration and hash, rows, witnesses, and replay command. Greedy’s general guarantee comes from the hitting-set theorem (Proposition 5.41), not its success on this instance. Data and Code Availability locates the archive. 4.4.3
 
-domains, using the UCI digits data distributed by scikit-learn (Alpaydin and Kaynak 1998; Pedregosa et al 2011). Each 8 × 8 image was pooled into sixteen 2 × 2 block sums and quantized to four values at cut points 8, 24, 40: intervals [0, 8), [8, 24), [24, 40), and [40, 64]. A stratified 70/30 split with seed 1729 gave 1,257 training and 540 held-out images. The tree used Gini splitting, maximum depth ten, and a three-sample leaf floor. The fitted tree had depth ten, 121 leaves, and accuracy 414/540 = 76.7%. The preservation target is its frozen prediction, not the data label. The listed domain contains 510 distinct held-out inputs. Each differently predicted pair contributes the blocks distinguishing it. The 21,203 distinct sets reduce to nineteen constraints after removing those implied by smaller sets. Exhausting all 216 interfaces gives minimum eleven, with five smallest and nine inclusion-minimal interfaces. Greedy selection, which repeatedly adds the block covering the most remaining constraints, also returns eleven with deterministic tie-breaking. The product domain admits all 416 quantized inputs. Comparing the tree’s leaf boxes—the regions of block values reaching each leaf—finds fifteen relevant blocks, which form the unique smallest sufficient interface by Proposition 2.11. It retains every block except block 13. Blocks are numbered from one to sixteen in row-major order, as in Figure 2. Four blocks absent from the selected eleven-block minimum become necessary: blocks 1, 4, 5, and 14. For each, the artifact supplies a pair differing only in that block with different predictions. Figure 2 shows one such pair; the four pairs refute the listed certificate on the product. The symbolic audit checks overlaps between differently labelled leaf boxes, covering all 416 product inputs without enumerating them. Some product inputs are implausible handwriting; restricting the declaration to independently justified plausible inputs defines a different domain and requires its own audit. Same frozen tree, two declared domains: eleven blocks suffice on the held-out rows, fifteen are necessary across the full product, and four conflicting pairs refute the smaller interface. The archive records the canonical interfaces, tree configuration and hash, rows, witnesses, and replay command. Greedy’s general guarantee comes from the hitting-set theorem (Proposition 6.42), not its success on this instance. Data and Code Availability locates the archive. 4.4.3
+Running the Audit on the Sensor Controller
 
-Running the Audit on the Sensor Controller.
+Example 4.4 (End-to-end pre-flight audit of the sensor controller). For the opening controller, I = {1} is decisive but not preserving: (0, 0, 06 ) and (0, 1, 06 ) agree on I and require brake and steer. The additive decomposition check cannot certify I: a state term shared by all actions cannot change which wins. Write the scores as 4(1 − x1 )(1 − x2 ) for brake, 2(1 − x1 )x2 for steer, and 4x1 for continue. The six unused sensors have constant factors in this expression, whereas x2 varies. The invariant-factor check certifies J = {1, 2} but fails for I. The two-copy CSP finds the same conflicting pair for I. After removing the isolated diagnostic pairs, one variable group (bag) contains x1 , x2 , x′1 , x′2 , giving width at most three. For J the CSP is unsatisfiable because every agreeing state pair has the same utility. Full coordinate-permutation symmetry is absent: x1 and x2 play different roles, so the histogram check is inapplicable, not inconclusive. Recovering the controller’s original actions therefore needs both hazard sensors, J. If the contract only asks for a unique winner after averaging hidden states, retaining x1 alone, I, is enough.
 
-Example 4.4 (End-to-end pre-flight audit of the sensor controller). For the opening controller, 𝐼 = {1} is decisive but not preserving: (0, 0, 06 ) and (0, 1, 06 ) agree on 𝐼 and require brake and steer. The additive decomposition check cannot certify 𝐼 : a state term shared by all actions cannot change which wins. Write the scores as 4(1 − 𝑥 1 ) (1 − 𝑥 2 ) for brake, 2(1 − 𝑥 1 )𝑥 2 for steer, and 4𝑥 1 for continue. The six unused sensors have constant factors in this expression, whereas 𝑥 2 varies. The invariant-factor check certifies 𝐽 = {1, 2} but fails for 𝐼 . The two-copy CSP finds the same conflicting pair for 𝐼 . After removing the isolated diagnostic pairs, one bag contains 𝑥 1, 𝑥 2, 𝑥 1′ , 𝑥 2′ , giving width at most three. For 𝐽 the CSP is unsatisfiable because every agreeing state pair has the same utility. Full coordinate-permutation symmetry is absent: 𝑥 1 and 𝑥 2 play different roles, so the histogram check is inapplicable, not inconclusive. Recovering the controller’s original actions therefore needs both hazard sensors, 𝐽 . If the contract only asks for a unique winner after averaging hidden states, retaining 𝑥 1 alone, 𝐼 , suffices.
+Without Structure, “It Doesn’t Matter” Climbs the Hierarchy
 
-•
+Once explicit decompositions and symmetry certificates are gone, every shortcut people use to claim an input doesn’t matter hits a complexity wall. Proving even one input doesn’t matter requires ruling out every conflicting pair of admitted states. On a complete product, the smallest sufficient set is unique and keeps exactly the inputs that matter, so auditing a deletion is coNP-complete. On the agreement-only hazard controller, either hazard sensor is enough; in general, missing combinations force an auditor to choose among alternative preserving sets within a budget k and then check every admitted pair that agrees on the choice: ∃I (|I| ≤ k) ∀s, t ∈ S :
 
-Simas
+sI = tI =⇒ Opt(s) = Opt(t).
 
-## 5 What You Have to Prove to Say “It Doesn’t Matter”
+Choose inputs, then check every pair: that existential–universal pattern is what places the audit in ΣP2 . A completeness result establishes both an upper bound and matching hardness: the audit can be solved within the named class, and a solver for it would solve every problem in that class through a polynomial-time reduction. These completeness bounds prove that fast evaluation alone never explains why a deletion audit is tractable: whenever simplification is checkable in practice, explicit structure is doing the work. Three complications push the coNP single-deletion baseline (where one conflicting pair refutes a deletion) higher: missing combinations turn the audit into a two-move choose-then-check game (ΣP2 ); observation coverage flips the quantifiers, letting an adversary pick any declared reading and demanding a reachable state behind it (ΠP2 ); and conditional averaging forces an exponential tally across hidden PP states (PP for a majority threshold and coC= P for avoiding an exact tie, rising to NP(NP ) when
 
-### 5.1 Choosing Inputs and Checking States
-
-The agreement-only controller leaves a choice: keep either hazard sensor. With missing combinations, an auditor may likewise have to choose among different sufficient input sets. Once a set is chosen, every admitted pair that looks the same through it must require the same complete optimal-action set. Formally, when circuits specify the states and utility and 𝑘 is the budget,
-
-∃𝐼 (|𝐼 | ≤ 𝑘)
-
-𝑠𝐼 = 𝑡𝐼 =⇒ Opt(𝑠) = Opt(𝑡).
-
-Choose inputs, then check every pair: that existential–universal pattern is what places the audit in Σ𝑃2 . A completeness result establishes both an upper bound and matching hardness: the audit can be solved within the named class, and a solver for it would solve every problem in that class through a polynomial-time reduction. On a complete product, the smallest sufficient set is unique and keeps exactly the inputs that matter. Each omitted input must still be proved not to matter. The classification below shows that this audit is coNP-complete, while missing combinations retain the harder choice between alternative sufficient sets. Table 2 separates the four central questions. For deletion, one conflicting pair witnesses failure (coNP). Support coverage asks whether every reading admitted by the interface can actually arise: each needs a positive-probability state behind it (Π𝑃2 ). A unique conditional winner instead requires adding the scores of hidden states and comparing the totals (PP). The budget query must choose inputs that give every observation one winner. The nested class in the last row records those operations in order: choose the inputs, search for an observation that fails the requirement, and compare its weighted scores. Question
+choosing inputs within budget so that no reading ties). Table 2 puts these four questions side by side. Question
 
 Model supplied to the auditor
 
-Complexity
-
 Can this input be deleted?
 
-Boolean product; circuit utility; two actions and at most two optimal-action sets
-
-coNP-complete
+Boolean product; circuit utility; two actions and coNP-complete at most two optimal-action sets
 
 Can preserving inputs fit a budget?
 
 Circuits specify allowed Boolean states and utility; combinations may be missing
 
-Σ𝑃2 -complete
+Circuit representation; probabilities sum to one Does the interface preserve, with and have power-of-two denominators (dyadic) support for every declared observation? Can inputs within budget make every observation decisive?
 
-Circuit presentation; probabilities sum to one and have power-of-two denominators (dyadic)
+Complexity
 
-Π𝑃2 -complete
+ΣP2 -complete ΠP2 -complete
 
-∀𝑠, 𝑡 ∈ 𝑆 :
+Full product of fields of size at most four; PP circuit representation; two actions; independent NP(NP ) -complete uniform inputs
 
-Does the interface preserve, with support for every declared observation?
+Table 2: Four input-removal questions. The first is the baseline; the other three expose coordinate choice, support coverage, and weighted comparison. These are decision problems under the stated compact models, not runtime predictions for individual instances. The full classifications appear in
 
-PP Full product of fields of size at most four; circuit Can inputs within budget make every NP (NP ) -complete presentation; two actions; independent uniform inputs observation decisive?
+*Table 6.*
 
-*Table 2. Four input-removal questions. The first is the baseline; the other three expose coordinate choice, support coverage,*
+Theorem 5.7 classifies missing combinations (ΣP2 -complete), Theorem 5.28 classifies observation PP coverage (ΠP2 -complete), and Theorem 5.34 classifies two-action within-budget decisiveness (NP(NP ) complete even on independent uniform inputs). Theorems 5.38 and 5.40 prove compact inapproximability against greedy hitting set on explicit tables, and Corollary 5.48 lifts preservation up the sequential move-alternation ladder. The supplement’s Fixed-block normalization, Within-Budget Decisiveness Under Conditional Scores, and Product completion sections give the complete transcript, selector and completion derivations.
 
-and weighted comparison. These are decision problems under the stated succinct models, not runtime predictions for individual instances. The full classifications appear in Table 5.
+5.1
 
-5.2
+Checking an Input Subset: All Combinations vs. Missing Ones
 
-Relation to Existing Complexity Results
+Deleting the second hazard sensor merges a brake state with a steer state. One such pair proves the sensor matters; proving it doesn’t matter must exclude every such pair. On all input combinations, the budget query asks how many inputs matter individually. Missing combinations can instead permit different sufficient choices. The formal queries use the encodings in Remark 3.2. 5.1.1
 
-We keep the decision rule fixed and ask which inputs recover all its best actions. How the states are supplied changes the difficulty: choosing preserving columns within a budget on listed rows is NP-complete, while a full product has one least sufficient set (Bassan et al 2024; Wong and Ziarko 1985). Theorem 6.7 classifies the missing-combinations case with ordinary Boolean bit budgets. Bassan et al. study a local reason for one MLP prediction. Selecting an internal neural subcircuit that remains faithful globally is the task of Adolfi et al., while
+Product Closure Removes the Coordinate Choice
 
-Proving Unnecessary Complexity
+Think of the three query shapes on the hazard controller’s sensor panel. A proposed-input query asks: can we unplug sensor x2 and keep the rest? A within-budget query asks: we can afford at most k sensors on the board, so does any k-sensor layout work? A some-observation query asks: at least when the dash reads “all clear,” do all hidden states behind that reading want the same move? Problem 5.1 (SUFFICIENCY-CHECK). Given a finite coordinate representation D and I, is I sufficient?
 
-•
+Problem 5.2 (WITHIN-BUDGET-SUFFICIENCY). Given a product-coordinate problem D and budget k, is some |I| ≤ k sufficient? Problem 5.3 (RESTRICTED-WITHIN-BUDGET-SUFFICIENCY). The same budget query on a finite coordinate representation, without product closure. Problem 5.4 (SOME-OBSERVATION-SUFFICIENCY). Given a finite coordinate representation and I, is Opt constant on some realized bucket {s : sI = (s0 )I }? Product closure reduces the budget query to |R| ≤ k for the relevant set R (Proposition 2.12). For Boolean responses, R is the set of variables the response depends on, studied in junta theory (Fischer et al 2004). These coNP classifications (Bassan et al 2024) establish the cost of checking a compactly supplied response (Balcázar et al 1992; Papadimitriou and Yannakakis 1986). Restricted domains, coverage, and conditional scores introduce the additional quantifiers. Theorem 5.5 (Proving one input doesn’t matter is coNP-complete) 19 . Under the compact Boolean-product encoding of Section 3, Sufficiency-Check is coNP-complete. Hardness already holds with two actions, at most two optimizer-set values, and a proposed interface obtained from the full interface by deleting one coordinate. Proof. For membership, whenever I fails, two states s, s′ agree on I while having different optimal actions (Opt(s) ̸= Opt(s′ )). That pair is a short, checkable witness of failure, placing the complement in NP. For hardness, reduce Tautology on n variables to the Boolean product {0, 1}n+1 . Write a state as (x0 , x), propose the interface containing all x-coordinates but not x0 , and use the actions accept and reject. Set U (accept, (0, x)) = 1,
 
-Umans minimizes the size of an equivalent Boolean formula. These problems differ in what the auditor is allowed to select (Adolfi et al 2025; Bassan et al 2024; Umans 2001). Preserving columns are reducts in an optimizer-labelled table; a backdoor to constant-optimizer problems asks for the same constancy. The supplement’s Input Preservation in Existing AI Models gives the exact identifications and separates this target from selecting one action or preserving numerical values. Wäldchen et al. choose variables that determine one supplied binary prediction with a prescribed probability; their within-budget query is NPPP -complete (Wäldchen et al 2021). Probabilistic decision-tree explanations also concern one supplied input (Arenas et al 2025). Here the retained inputs must give every observation a unique conditional winner. Choosing those inputs therefore leaves a universal observation audit, giving the nested PP NP (NP ) classification. Compact finite-horizon POMDP planning is already PSPACE-complete (Mundhenk et al 2000). Theorem 7.7 instead compares the full and projected complete optimizer sets at roots or histories and selects one fixed coordinate interface within a budget. Krause and Guestrin optimize scalar value of information and prove NPPP -hardness even for polytrees (Krause and Guestrin 2009). Same-decision probability asks whether hidden information would change a threshold decision and supports stopping and feature selection (Chen et al 2014; A. Choi et al 2012; Y. Choi et al 2017). Decisiveness here requires a unique conditional winner at every observation; preservation instead recovers the complete, possibly tied optimal-action set.
+U (accept, (1, x)) = 1[φ(x)],
 
-Once explicit decompositions and symmetry certificates are gone, every shortcut people use to claim an input doesn’t matter hits a complexity wall. Proving even one input doesn’t matter requires ruling out every conflicting pair of admitted states. Three natural complications push that baseline higher: choosing among alternative preserving sets when input combinations are missing, proving every declared observation can actually occur, and comparing weighted scores to guarantee one conditional winner. Table 2 lists the four questions side by side. Five results carry this section, closing each dodge in turn. Theorem 6.7 proves that missing state combinations keep the input-selection layer alive (Σ𝑃2 -complete), while Theorem 6.29 proves that requiring every declared observation to occur lifts certification to Π𝑃2 -complete. Theorem 6.35 proves that asking for one conditional winner PP within budget is NP (NP ) -complete even with two actions and independent uniform inputs. Theorems 6.39 and 6.41 close the approximation escape route on succinct Boolean products against greedy hitting set on explicit tables, and Corollary 6.49 lifts preservation up the sequential move-alternation ladder. The supplement’s Fixedblock normalization, Within-Budget Decisiveness Under Conditional Scores, and Product completion sections give the complete transcript, selector and completion derivations.
+U (reject, (x0 , x)) = 0.
 
-Without Structure, “It Doesn’t Matter” Climbs the Hierarchy
-
-6.1
-
-Input Sufficiency: Product Closure Versus Missing Combinations
-
-Deleting the second hazard sensor merges a brake state with a steer state. One such pair proves the sensor matters; proving it doesn’t matter must exclude every such pair. On all input combinations, the budget query asks how many inputs matter individually. Missing combinations can instead permit different sufficient choices. The formal queries use the encodings in Remark 3.2. 6.1.1
-
-Product Closure Removes the Coordinate Choice.
-
-Problem 6.1 (SUFFICIENCY-CHECK). Given a finite coordinate presentation D and 𝐼 , is 𝐼 sufficient? Problem 6.2 (WITHIN-BUDGET-SUFFICIENCY). Given a product-coordinate problem D and budget 𝑘, is some |𝐼 | ≤ 𝑘 sufficient?
-
-•
-
-Simas
-
-Problem 6.3 (RESTRICTED-WITHIN-BUDGET-SUFFICIENCY). The same budget query on a finite coordinate presentation, without product closure. Problem 6.4 (SOME-OBSERVATION-SUFFICIENCY). Given a finite coordinate presentation and 𝐼 , is Opt constant on some realized fiber {𝑠 : 𝑠𝐼 = (𝑠 0 )𝐼 }? Product closure reduces the budget query to |𝑅| ≤ 𝑘 for the relevant set 𝑅 (Proposition 2.11). For Boolean responses, 𝑅 is the set of variables the response depends on, studied in junta theory (Fischer et al 2004). These coNP classifications (Bassan et al 2024) establish the cost of checking a compactly supplied response (Balcázar et al 1992; Papadimitriou and Yannakakis 1986). Restricted domains, coverage, and conditional scores introduce the additional quantifiers. Theorem 6.5 (Proving one input doesn’t matter is coNP-complete) 17 . Under the succinct Boolean-product encoding of Section 3, Sufficiency-Check is coNP-complete. Hardness already holds with two actions, at most two optimizer-set values, and a proposed interface obtained from the full interface by deleting one coordinate. Proof. For membership, negating Definition 2.7 gives a polynomial witness (𝑠, 𝑠 ′ ) with 𝑠𝐼 = 𝑠𝐼′ and Opt(𝑠) ≠ Opt(𝑠 ′ ) whenever 𝐼 is not sufficient, so the complement is in NP. For hardness, reduce Tautology on 𝑛 variables to the Boolean product {0, 1}𝑛+1 . Write a state as (𝑥 0, 𝑥), propose the interface containing all 𝑥-coordinates but not 𝑥 0 , and use the actions accept and reject. Set
-
-𝑈 (accept, (0, 𝑥)) = 1,
-
-𝑈 (accept, (1, 𝑥)) = 1[𝜑 (𝑥)],
-
-𝑈 (reject, (𝑥 0, 𝑥)) = 0.
-
-Every 𝑥 0 = 0 state has optimizer {accept}. An 𝑥 0 = 1 state has the same optimizer when 𝜑 (𝑥) holds and the tied optimizer {accept, reject} otherwise. Each proposed-interface fiber consists of (0, 𝑥) and (1, 𝑥), so the interface is sufficient exactly when 𝜑 is a tautology. The validity, projection, and utility circuits have size polynomial in |𝜑 |. ■ Small action sets do not rescue the audit. The hardness persists with just two actions and at most two optimizerquotient classes. Parameterizing by action count or optimizer-quotient size alone is therefore para-coNP-hard (hard even when that parameter is fixed at two). On a full product, choosing which inputs to keep might look harder than checking one deletion. Because product closure forces one unique smallest set, the extra choice collapses back to coNP. Theorem 6.6 (Full products remove the choice, not the proof) 18 . Under the succinct Boolean-product encoding of Section 3, the apparent existential layer in Within-Budget-Sufficiency collapses to relevance containment. Consequently, Within-Budget-Sufficiency is coNP-complete. Proof. Proposition 2.11 identifies sufficient sets on a product space with the supersets of the relevantcoordinate set 𝑅. The within-budget query therefore asks whether |𝑅| ≤ 𝑘. Its complement has a polynomial certificate: list 𝑘 + 1 distinct coordinates and, for each one, a state pair witnessing relevance. This certificate places the problem in coNP. For hardness, reuse the Boolean-product construction in the proof of Theorem 6.5 and set 𝑘 = 0. A sufficient set of size zero exists exactly when its optimizer map is constant, which holds exactly when 𝜑 is a tautology. Thus the 𝑘 = 0 slice is coNP-hard, but its optimum may be zero. The Boolean paired family in Proposition 6.38 replaces that degenerate gap by optimum one versus all 𝑝 coordinates. ■
-
-#### 6.1.2 Missing Combinations Restore the Coordinate Choice. On the agreement-only hazard states 00 and 11,
-
-either sensor suffices. Neither sensor can flip alone, so neither is mandatory by itself, yet dropping both still loses what matters. In larger circuit-defined domains, choosing a sufficient set within budget must be followed by an
+Every x0 = 0 state has optimizer {accept}. An x0 = 1 state has the same optimizer when φ(x) holds and the tied optimizer {accept, reject} otherwise. Each bucket under the proposed interface consists of (0, x) and (1, x), so the interface is sufficient exactly when φ is a tautology. The validity, projection, and utility circuits have size polynomial in |φ|. ■ Small action sets do not rescue the audit. The hardness persists with just two actions and at most two optimizer-quotient classes. Parameterizing by action count or optimizer-quotient size alone is therefore para-coNP-hard (hard even when that parameter is fixed at two). On a full product, choosing which inputs to keep might look harder than checking one deletion. Because product closure forces one unique smallest set, the extra choice collapses back to coNP. Theorem 5.6 (Full products remove the choice, not the proof ) 20 . Under the compact Booleanproduct encoding of Section 3, the apparent existential layer in Within-Budget-Sufficiency collapses to relevance containment. Consequently, Within-Budget-Sufficiency is coNP-complete.
 
 DQ40
 
 DQ36, SK4-8
 
-Proving Unnecessary Complexity
+Proof. On a product space, an input set works if and only if it includes every relevant input R (Proposition 2.12), so the budget question is simply whether |R| ≤ k. Whenever |R| > k, a short witness lists k + 1 distinct inputs together with a conflicting state pair for each one proving it matters. This places the problem in coNP. For hardness, reuse the Boolean-product construction in the proof of Theorem 5.5 and set k = 0. A sufficient set of size zero exists exactly when its optimizer map is constant, which holds exactly when φ is a tautology. Thus the k = 0 slice is coNP-hard, but its optimum may be zero. The Boolean paired family in Proposition 5.37 replaces that degenerate gap by optimum one versus all p coordinates. ■ 5.1.2
 
-•
+Missing Combinations Restore the Coordinate Choice
 
-audit of every state pair that choice merges. The next theorem proves that this choose-then-check structure has the full Σ𝑃2 worst-case complexity, even when each selectable input is one bit. The hardness construction makes a bit budget enforce whole-block choices. For each choice it provides two blocks of input bits. Omitting a bit from each block hides a conflicting state pair that differs only at those two bits. Keeping one whole block prevents this failure; after retaining the mandatory identifier bits, the budget leaves room for exactly one block per choice. Those choices encode a candidate assignment. The remaining state pairs test whether that assignment works for every setting of the other variables. Theorem 6.7 (Missing combinations keep the choice alive) 19 . Restricted-Within-Budget-Sufficiency is Σ𝑃2 -complete under the circuit-defined restricted-state encoding. Hardness already holds when every coordinate is Boolean and the budget counts individual bits. Proof. For membership, first replace 𝑘 by min{𝑘, 𝑛}, which does not change the set of feasible coordinate subsets. Then guess 𝐼 and use a pair of agreeing states with different optimizer sets as the NP witness for failure. The within-budget query is therefore in Σ𝑃2 . For hardness, reduce ∃𝑧 ∀𝑥 𝜑 (𝑧, 𝑥) directly to individually selectable bits. Pad so 𝑑 = |𝑧| ≥ 1 and 𝑢 = |𝑥 | ≥ 1. The main states are 𝑚(𝑧 ′, 𝑥, 𝑟 ) for 𝑟 ∈ {0, 1}, with two actions and ( 0, 𝜑 (𝑧 ′, 𝑥), ′ 𝑈 (0, 𝑚) = 1, 𝑈 (1, 𝑚(𝑧 , 𝑥, 𝑟 )) = 2𝑟, ¬𝜑 (𝑧 ′, 𝑥), Put 𝑇 = 𝑑 + 𝑢 + 1 and 𝐿 = 𝑇 + 1. Each existential bit has two 𝐿-bit candidate blocks 𝑄 𝑗,0, 𝑄 𝑗,1 . Set ( 0 𝑥 0𝑑+1, 𝑧 ′𝑗 = 𝑏, 𝑄 𝑗,𝑏 (𝑚) = 1 𝑧 ′ 𝑥 𝑟, 𝑧 ′𝑗 ≠ 𝑏. Selecting block 𝑄 𝑗,𝑧 𝑗 for every 𝑗 will group the two 𝑟 -states for each matching (𝑧, 𝑥) and expose every offassignment state. Let 𝐹 = 𝑑𝐿 2 , choose ℎ = max{3, ⌈log2 (𝐹 + 1)⌉}, and prepend two marker bits and ℎ public identifier bits. Main states have public word 00 0ℎ . For every ( 𝑗, 𝑖, ℓ) ∈ [𝑑] × [𝐿] × [𝐿], choose a distinct nonzero 𝑐 𝑗,𝑖,ℓ ∈ {0, 1}ℎ and add a forcing pair with public word 00 𝑐 𝑗,𝑖,ℓ . Its first state has all candidate bits zero; its second has ones exactly at 𝑄 𝑗,0 [𝑖] and 𝑄 𝑗,1 [ℓ]. Give the two endpoints opposite unique optimizers. The public bits are forced by vertex-disjoint calibration edges whose candidate bits are all zero. For every payload position 𝑘, use the edge 10 𝑒𝑘+1 ←→ 10 (𝑒𝑘+1 ⊕ 𝑒𝑘 ), with subscripts modulo ℎ. Add 10 1ℎ ↔ 11 1ℎ and 01 0ℎ ↔ 11 0ℎ for the two marker positions, again with opposite unique optimizers at the endpoints. Because ℎ ≥ 3, these calibration endpoints are distinct from one another; their nonzero markers separate them from main and forcing states. The nonzero forcing identifiers separate the forcing pairs from one another and from the main states. Set the bit budget to 𝑞 + 𝑑𝐿, 𝑞 = ℎ + 2. Omitting a public bit merges its calibration pair, so all 𝑞 public bits are mandatory. For each 𝑗, the retained candidate bits must cover every edge of the complete bipartite graph between 𝑄 𝑗,0 and 𝑄 𝑗,1 . Every vertex cover of 𝐾𝐿,𝐿 has size at least 𝐿; a cover of size 𝐿 is one whole side, since omitting a vertex on each side leaves their edge uncovered. The remaining budget therefore selects exactly one complete block per 𝑗 and no other candidate bits. Decode those sides as 𝑧.
+On the agreement-only hazard states 00 and 11, either sensor is enough. Neither sensor can flip alone, so neither is mandatory by itself, yet dropping both still loses what matters. In larger circuit-defined domains, choosing a sufficient set within budget must be followed by an audit of every state pair that choice merges. The next theorem proves that this choose-then-check structure has the full ΣP2 worst-case complexity, even when each selectable input is one bit. The hardness construction makes a bit budget enforce whole-block choices. For each choice it provides two blocks of input bits. Omitting a bit from each block hides a conflicting state pair that differs only at those two bits. Keeping one whole block prevents this failure; after retaining the mandatory identifier bits, the budget leaves room for exactly one block per choice. Those choices encode a candidate assignment. The remaining state pairs test whether that assignment works for every setting of the other variables. Theorem 5.7 (Missing combinations keep the choice alive) 21 . Restricted-Within-BudgetSufficiency is ΣP2 -complete under the circuit-defined restricted-state encoding. Hardness already holds when every coordinate is Boolean and the budget counts individual bits. Proof. For membership, first replace k by min{k, n}, which does not change the set of valid coordinate subsets. Then guess I and use a pair of agreeing states with different optimizer sets as the NP witness for failure. The within-budget query is therefore in ΣP2 . For hardness, reduce ∃z ∀x φ(z, x) directly to individually selectable bits. Pad so d = |z| ≥ 1 and u = |x| ≥ 1. The construction uses three disjoint state families, separated by a two-bit marker and h public identifier bits: State family
+
+Public prefix
+
+Calibration edges
+
+nonzero marker (10, 01, 11)
+
+Forcing pairs
+
+00 cj,i,ℓ (cj,i,ℓ
+
+Main states m(z ′ , x, r)
+
+00 0h
+
+Role in the reduction
+
+̸= 0h )
+
+Force all q = h + 2 public bits Force one block Qj,zj per bit (∃z) Pair r ∈ {0, 1} at z ′ = z to test ∀x φ(z, x)
+
+The first two families spend the bit budget to lock in an existential assignment z; the remaining main-state buckets then check ∀x φ(z, x).
 
 LMS1-2
 
-•
+The main states are m(z ′ , x, r) for r ∈ {0, 1}, with two actions and  0, φ(z ′ , x), U (0, m) = 1, U (1, m(z ′ , x, r)) = 2r, ¬φ(z ′ , x), Put T = d + u + 1 and L = T + 1. Each existential bit has two L-bit candidate blocks Qj,0 , Qj,1 . Set  0 x 0d+1 , z ′ = b, j Qj,b (m) = 1 z ′ x r, z ′ ̸= b. j
 
-Simas
+Selecting block Qj,zj for every j will group the two r-states for each matching (z, x) and expose every off-assignment state. Let F = dL2 , choose h = max{3, ⌈log2 (F +1)⌉}, and prepend two marker bits and h public identifier bits. Main states have public word 00 0h . For every (j, i, ℓ) ∈ [d] × [L] × [L], choose a distinct nonzero cj,i,ℓ ∈ {0, 1}h and add a forcing pair with public word 00 cj,i,ℓ . Its first state has all candidate bits zero; its second has ones exactly at Qj,0 [i] and Qj,1 [ℓ]. Give the two endpoints opposite unique optimizers. The public bits are forced by vertex-disjoint calibration edges whose candidate bits are all zero. For every payload position k, use the edge 10 ek+1 ←→ 10 (ek+1 ⊕ ek ), with subscripts modulo h, where ek is the k-th standard unit bit-vector and ⊕ is bitwise XOR. Add 10 1h ↔ 11 1h and 01 0h ↔ 11 0h for the two marker positions, again with opposite unique optimizers at the endpoints. Because h ≥ 3, these calibration endpoints are distinct from one another; their nonzero markers separate them from main and forcing states. The nonzero forcing identifiers separate the forcing pairs from one another and from the main states. Set the bit budget to q + dL, q = h + 2. Omitting a public bit merges its calibration pair, so all q public bits are mandatory. For each j, the retained candidate bits must cover every edge of the complete bipartite graph between Qj,0 and Qj,1 . Every vertex cover of KL,L has size at least L; a cover of size L is one whole side, since omitting a vertex on each side leaves their edge uncovered. The remaining budget therefore selects exactly one complete block per j and no other candidate bits. Decode those sides as z. For this standard mask, every forcing and calibration state is isolated. The main states with z ′ = z form exactly the two-state buckets indexed by x; if z ′ ̸= z, one retained block contains the exposed identifier 1z ′ xr, so that main state is a singleton. The two matched states both prefer action zero when φ(z, x) holds; otherwise r = 0 prefers zero and r = 1 prefers one. Thus this mask is sufficient exactly when ∀x φ(z, x). A validity circuit recognizes the three disjoint state families by their public words, decodes the exposed main identifier or forcing index, and checks the displayed bit patterns. The number of coordinates, state-name length, utilities, and all circuits are polynomial in the source size. Thus the construction is a polynomial many-one reduction with Boolean coordinates and an
 
-For this canonical mask, every forcing and calibration state is isolated. The main states with 𝑧 ′ = 𝑧 form exactly the two-state fibers indexed by 𝑥; if 𝑧 ′ ≠ 𝑧, one retained block contains the exposed identifier 1𝑧 ′𝑥𝑟 , so that main state is a singleton. The two matched states both prefer action zero when 𝜑 (𝑧, 𝑥) holds; otherwise 𝑟 = 0 prefers zero and 𝑟 = 1 prefers one. Thus this mask is sufficient exactly when ∀𝑥 𝜑 (𝑧, 𝑥). A validity circuit recognizes the three disjoint state families by their public words, decodes the exposed main identifier or forcing index, and checks the displayed bit patterns. The number of coordinates, state-name length, utilities, and all circuits are polynomial in the source size. Thus the construction is a polynomial many-one reduction with Boolean coordinates and an ordinary bit budget. The executable audit exhausts all source predicates and all budget-feasible masks for one existential and one universal bit. Supplement S1.1 also records the preliminary token-field construction. ■ Missing combinations keep the coordinate choice alive: choose which inputs to retain, then check all allowed state pairs that agree on them. The neighboring logic-minimization precedent is Umans’s Σ𝑃2 -completeness result for minimum equivalent DNF and shortest implicants (Umans 2001). The same hardness with a positive tolerance. The utility gaps in the preceding two hardness constructions are integral: every positive pointwise regret is at least one. Accepting actions within a tolerance 0 ≤ 𝜀 < 1 of the best score therefore changes neither construction’s required responses. Corollary 2.15 transfers the coNP proposed-input lower bound and the Σ𝑃2 restricted-domain classification to Adm𝜀 . The later approximation construction separating a one-input optimum from an all-input optimum also has integral gaps (Definition 6.37), so its lower bound survives the same tolerance. Remark 6.8 (Rough-Set Search versus Product-Closed Certification). On listed rows, the auditor may still have to choose between different preserving input sets. A full product fixes the smallest set to the relevant coordinates. The next query leaves the inputs fixed and asks the auditor to choose one reading instead.
+ordinary bit budget. The executable audit exhausts all source predicates and all within-budget masks for one existential and one universal bit. Supplement S1.1 also records the preliminary token-field construction. ■ Missing combinations keep the coordinate choice alive: choose which inputs to retain, then check all allowed state pairs that agree on them. The neighboring logic-minimization precedent is Umans’s ΣP2 -completeness result for minimum equivalent disjunctive normal form (DNF) and shortest implicants (Umans 2001). In practice, claiming that an undocumented subset of plausible combinations makes an input redundant trades one unproved assumption for a strictly harder ΣP2 search problem. The same hardness with a positive tolerance. The utility gaps in the preceding two hardness constructions are integral: every positive single-state regret is at least one. Accepting actions within a tolerance 0 ≤ ε < 1 of the best score therefore changes neither construction’s required responses. Corollary 2.16 transfers the coNP proposed-input lower bound and the ΣP2 restricted-domain classification to Admε . The later approximation construction separating a one-input optimum from an all-input optimum also has integral gaps (Definition 5.36), so its lower bound survives the same tolerance. 5.1.3
 
-#### 6.1.3 One Observation and an Existential–Universal Check. For a fixed retained input set, choose one observation
+One Observation and an Existential–Universal Check
 
-realized by an allowed state. Check that all states giving that observation have the same complete optimal-action set. The resulting existential–universal pattern yields Σ𝑃2 . In the reduction, existential variables choose the observation and universal variables range over the states that produce it. The algorithm chooses the observation to certify. Anchor and abductive explanations make a related local choice (Darwiche and Hirth 2023; Ignatiev et al 2019; Marques-Silva and Ignatiev 2022; Ribeiro et al 2018). The predecessor comparisons are in Section 5.2. Theorem 6.9 (One safe reading is no shortcut) 20 . Under the succinct Boolean-product encoding of Section 3, Some-Observation-Sufficiency is Σ𝑃2 -complete. Proof. For membership, guess a representative state 𝑠 0 and verify
+Instead of choosing which inputs to retain, leave the input set fixed and ask whether at least one realized reading is safe: choose one observation realized by an allowed state and check that all states giving that observation share the same complete optimal-action set. That existential–universal pattern again yields ΣP2 , with existential variables choosing the observation and universal variables ranging over the states that produce it (Section 8 compares this query with local explanations for a supplied instance). Theorem 5.8 (One safe reading is no shortcut) 22 . Under the compact Boolean-product encoding of Section 3, Some-Observation-Sufficiency is ΣP2 -complete. Proof. For membership, guess a representative state s0 and verify ∀s ∈ S :
 
-∀𝑠 ∈ 𝑆 :
+(sI = (s0 )I ) ⇒ Opt(s) = Opt(s0 ).
 
-(𝑠𝐼 = (𝑠 0 )𝐼 ) ⇒ Opt(𝑠) = Opt(𝑠 0 ).
-
-The action list is polynomial, so both optimizer sets can be computed and compared in polynomial time. The existential guess followed by the universal state check places the problem in Σ𝑃2 .
+The action list is polynomial, so both optimizer sets can be computed and compared in polynomial time. The existential guess followed by the universal state check places the problem in ΣP2 . For hardness, reduce from an instance ∃z ∀x ψ(z, x) of ∃∀-SAT. Pad the universal block so that |x| ≥ 1, use the Boolean product state space on (z, x), and retain exactly the z coordinates. Take
 
 DQ98, CC4
 
-Proving Unnecessary Complexity
+actions yes and no, and define  2, ψ(z, x) is true, U (yes, (z, x)) = 0, ψ(z, x) is false,  1, x = 0|x| , U (no, (z, x)) = 0, x ̸= 0|x| . If ψ(z, x) is true for every x, action yes is uniquely optimal throughout the z-bucket. In the other direction, suppose ψ(z, x⋆ ) is false. When x⋆ ̸= 0|x| , the optimizer at (z, x⋆ ) is {yes, no}, while the optimizer at (z, 0|x| ) is a singleton. When x⋆ = 0|x| , the optimizer there is {no}. Choose any nonzero x b, which exists after padding. At (z, x b) the optimizer is either {yes} or {yes, no}, so it again differs. Thus a z-bucket is optimizer-constant exactly when ∀x ψ(z, x), and some realized observation has a constant bucket exactly when the source formula is true. The retained projection and both utilities are computed by circuits of size polynomial in |ψ|. The construction is therefore a polynomial-time many-one reduction. ■
 
-•
+5.2
 
-For hardness, reduce from an instance ∃𝑧 ∀𝑥 𝜓 (𝑧, 𝑥) of ∃∀-SAT. Pad the universal block so that |𝑥 | ≥ 1, use the Boolean product state space on (𝑧, 𝑥), and retain exactly the 𝑧 coordinates. Take actions yes and no, and define ( 2, 𝜓 (𝑧, 𝑥) is true, 𝑈 (yes, (𝑧, 𝑥)) = 0, 𝜓 (𝑧, 𝑥) is false, ( 1, 𝑥 = 0 |𝑥 | , 𝑈 (no, (𝑧, 𝑥)) = 0, 𝑥 ≠ 0 |𝑥 | . If 𝜓 (𝑧, 𝑥) is true for every 𝑥, action yes is uniquely optimal throughout the 𝑧-fiber. Conversely, suppose 𝜓 (𝑧, 𝑥 ★) is false. When 𝑥 ★ ≠ 0 |𝑥 | , the optimizer at (𝑧, 𝑥 ★) is {yes, no}, while the optimizer at (𝑧, 0 |𝑥 | ) is a singleton. When 𝑥 ★ = 0 |𝑥 | , the optimizer there is {no}. Choose any nonzero 𝑥b, which exists after padding. At (𝑧, 𝑥b) the optimizer is either {yes} or {yes, no}, so it again differs. Thus a 𝑧-fiber is optimizer-constant exactly when ∀𝑥 𝜓 (𝑧, 𝑥), and some realized observation has a constant fiber exactly when the source formula is true. The retained projection and both utilities are computed by circuits of size polynomial in |𝜓 |. The construction is therefore a polynomial-time many-one reduction. ■
+Requirements at Unreachable Observations
 
-6.2
+Suppose two inputs report a commanded mode and its confirmed mode. An interlock keeps them in agreement, although the interface schema admits disagreement too. Does knowing what matters require preserving the response only during interlocked operation, or also at the extra settings admitted by the schema? And must every retained reading be able to occur? Example 5.13 will give this situation explicit scores. The first question chooses which states must keep their responses: only those with positive probability (supported states, written supp(P )), or every state the schema admits (declared states). The second asks for observation coverage: every retained reading must have at least one positive-probability state behind it. Removing inputs groups states into buckets, each with one retained reading. A bucket can mix supported and unsupported states or contain no reachable state at all. The definitions distinguish these two requirements. Definition 5.9 (Stochastic Decision Problem). A stochastic decision problem is a tuple DS = (A, X1 , . . . , Xn , U, P ), where P is a probability distribution on S = X1 × · · · × Xn . For a retained coordinate set I, define the unnormalized score and its complete optimizer by FI (s, a) :=
 
-Suppose two inputs report a commanded mode and its confirmed mode. An interlock keeps them in agreement, although the interface schema admits disagreement too. Does deletion have to preserve the response only during interlocked operation, or also at the extra settings admitted by the schema? And must every retained reading be able to occur? Example 6.14 will give this situation explicit scores. The first question chooses which states must keep their responses: only those with positive probability (supported states), or every state the schema admits (declared states). The second asks for observation coverage: every retained reading must have at least one positive-probability state behind it. Removing inputs groups states into fibers, each with one retained reading. A fiber can mix supported and unsupported states or contain no supported state at all. The definitions distinguish these two requirements.
+X
 
-What to Require at Unreachable Observations
+Optstoch (s) := arg max FI (s, a). I
 
-Definition 6.10 (Stochastic Decision Problem). A stochastic decision problem is a tuple
+P (t)U (a, t),
 
-D𝑆 = (𝐴, 𝑋 1, . . . , 𝑋𝑛 , 𝑈 , 𝑃), where 𝑃 ∈ Δ(𝑆) is a distribution on 𝑆 = 𝑋 1 × · · · × 𝑋𝑛 . For a retained coordinate set 𝐼 , define the unnormalized score and its complete optimizer by ∑︁ 𝐹𝐼 (𝑠, 𝑎) := 𝑃 (𝑡)𝑈 (𝑎, 𝑡), Opt𝐼stoch (𝑠) := arg max 𝐹𝐼 (𝑠, 𝑎). 𝑡 :𝑡𝐼 =𝑠𝐼
+a∈A
 
-𝑎∈𝐴
+t:tI =sI
 
-On a positive-mass fiber, normalization scales every action score by the same positive number, so this is the ordinary conditional optimizer. On a zero-mass fiber, every action has score zero and Opt𝐼stoch (𝑠) = 𝐴. Definition 6.11 (Preservation on Supported and Declared States). A coordinate set 𝐼 preserves on supported states if ∀𝑠 ∈ supp(𝑃), Opt𝐼stoch (𝑠) = Opt(𝑠). It preserves on every declared state if ∀𝑠 ∈ 𝑆,
+On a nonzero-probability bucket, normalization scales every action score by the same positive number, so this is the ordinary conditional optimizer. On a zero-probability bucket, every action has score zero
 
-Opt𝐼stoch (𝑠) = Opt(𝑠).
+and Optstoch (s) = A. I Definition 5.10 (Preservation on Supported and Declared States). A coordinate set I preserves on reachable states if ∀s ∈ supp(P ), Optstoch (s) = Opt(s). I It preserves on every declared state if ∀s ∈ S,
 
-The first requirement ignores unreachable states. The second tests every state, including unreachable states in positive-mass fibers. On zero-mass fibers, it compares the pointwise optimizer with the full action set 𝐴.
+Optstoch (s) = Opt(s). I
 
-•
+The first requirement ignores unreachable states. The second tests every state, including unreachable states in nonzero-probability buckets. On zero-probability buckets, it compares the single-state optimizer with the full action set A. For any finite observation map ϕ : S → Y , the same definitions use the bucket ϕ−1 (ϕ(s)) in place of agreement on I. The complexity classifications below use coordinate projections; they do not transfer automatically to arbitrary succinctly represented maps. The zero-probability score rule does not manufacture the complexity jump below: observation coverage (Definition 5.11) avoids null-event conditioning altogether and still hits the same ΠP2 -completeness (Theorem 5.28). Definition 5.11 (Input Sufficiency with Observation Coverage). Write FI (s) = {t : tI = sI }. A coordinate set I is sufficient with observation coverage if 1. I is sufficient, so Opt is constant on every bucket under I; and 2. every declared bucket under I has a nonzero-probability realization: ∀s ∈ S ∃t ∈ FI (s) : P (t) > 0. For the some-observation query, a bucket under I qualifies if it contains a nonzero-probability state and Opt is constant on that bucket. This requirement never evaluates a conditional expectation on a null event. It requires every observation declared by the interface to occur and to recover the complete single-state optimizer set. Definition 5.12 (One Conditional Winner). A coordinate set I is decisive if every declared bucket under I, including zero-probability buckets, has one conditionally optimal action: ∀s ∈ S ∃a ∈ A,
 
-Simas
+Optstoch (s) = {a}. I
 
-For any finite observation map 𝜙 : 𝑆 → 𝑌 , the same definitions use the fiber 𝜙 −1 (𝜙 (𝑠)) in place of agreement on 𝐼 . The complexity classifications below use coordinate projections; they do not transfer automatically to arbitrary succinctly represented maps. Definition 6.12 (Input Sufficiency with Observation Coverage). Write F𝐼 (𝑠) = {𝑡 : 𝑡𝐼 = 𝑠𝐼 }. A coordinate set 𝐼 is sufficient with observation coverage if (1) 𝐼 is sufficient, so Opt is constant on every 𝐼 -fiber; and (2) every declared 𝐼 -fiber has a positive-mass realization:
+For the some-observation version, this singleton condition need hold on only one declared bucket under I (including zero-probability buckets). Five contracts as rules for a bucket. Dropping a sensor merges states that differed only on that sensor into a single bucket. Each contract in Table 3 specifies what is permitted inside a bucket: • Preservation: every state in a bucket shares the same optimal-action set.
 
-∀𝑠 ∈ 𝑆 ∃𝑡 ∈ F𝐼 (𝑠) : 𝑃 (𝑡) > 0.
-
-For the some-observation query, an 𝐼 -fiber qualifies if it contains a positive-mass state and Opt is constant on that fiber. This requirement never evaluates a conditional expectation on a null event. It requires every observation declared by the interface to occur and to recover the complete pointwise optimizer set.
-
-Definition 6.13 (One Conditional Winner). A coordinate set 𝐼 is decisive if every combinatorial fiber has one conditionally optimal action: ∀𝑠 ∈ 𝑆 ∃𝑎 ∈ 𝐴, Opt𝐼stoch (𝑠) = {𝑎}. For the some-observation version, this singleton condition need hold on only one combinatorial 𝐼 -fiber. Requirement
+• Coverage: no bucket is empty (no “dead” buckets): every reading allowed by the schema contains at least one reachable state. • Decisiveness: states in a bucket may disagree, provided that averaging their weighted scores yields a single winning action. Table 3 compares all five requirements side by side. Requirement
 
 Question for the retained inputs
+
+Failure mode
 
 Input sufficiency
 
 Do the retained inputs determine the complete optimal-action set at every declared state?
 
-Preservation on supported states
+Any two declared states agreeing on I that disagree on Opt
 
-Do conditional and pointwise optimal-action sets agree at every state of positive probability?
+Preservation on reachable states
 
-Preservation on every declared Do those sets agree at every declared state, including zero-probability states under the state stated score rule? Input sufficiency with observation coverage
+Do conditional and single-state optimal-action sets agree at every state of positive probability?
+
+Any two reachable states agreeing on I that disagree on Opt
+
+Preservation on every declared state
+
+Do those sets agree at every declared state, Any disagreeing pair, or any dead including zero-probability states under the reading whose states are not a full tie (Opt = A) stated score rule?
+
+Input sufficiency with observation coverage
 
 Are the inputs sufficient, and does every declared observation have positive probability?
 
 One conditional winner
 
-Does every declared observation have exactly one optimal action under the stated score rule?
+Only a weighted tie (silently flipping Does every declared observation have exactly one optimal action under the stated minority states inside a reading is allowed) score rule?
 
-*Table 3. What each requirement asks. Under full support the four preservation rows coincide; one conditional winner still*
+Any disagreeing pair, or any declared reading that can never occur
 
-asks a different question. On a zero-mass fiber the score rule gives every action score zero.
+Table 3: What each requirement asks and what breaks it. Under full support (when every declared state has positive probability), the four preservation rows coincide, while one conditional winner still asks a different question. On a zero-probability bucket the score rule gives every action score zero. Example 5.13 (Supported and Declared-State Sensor Retention). Let x1 , x2 ∈ {0, 1} record a commanded mode and its confirmed mode, and let A = {H, C} be two control actions. An interlock excludes disagreement during observation, although the interface schema declares all four states. Give the two matched states equal probability: P (0, 0) = P (1, 1) = 12 ,
 
-Example 6.14 (Supported and Declared-State Sensor Retention). Let 𝑥 1, 𝑥 2 ∈ {0, 1} record a commanded mode and its confirmed mode, and let 𝐴 = {𝐻, 𝐶} be two control actions. An interlock excludes disagreement during observation, although the interface schema declares all four states. Give the two matched states equal probability: 𝑃 (0, 0) = 𝑃 (1, 1) = 12 , 𝑃 (0, 1) = 𝑃 (1, 0) = 0. The utility table is (𝑥 1, 𝑥 2 ) 𝑈 (𝐻, 𝑥) 𝑈 (𝐶, 𝑥) (0, 0) (0, 1) (1, 0) (1, 1)
+P (0, 1) = P (1, 0) = 0.
 
-Proving Unnecessary Complexity
+The utility table is (x1 , x2 ) (0, 0) (0, 1) (1, 0) (1, 1)
 
-•
+U (H, x) U (C, x)
 
-so the unmatched states represent a tie under the system’s fallback rule. Retain 𝐼 = {1}. The two fiber-score vectors are (1, 0) and (0, 1). They reproduce the pointwise optimizer at both supported states. Figure 6 compares 𝐼 with the full interface 𝐽 = {1, 2}. Each 𝐼 -fiber mixes a supported singleton optimizer with an unmatched tie, so 𝐼 is not sufficient and does not preserve on every declared state. With 𝐽 , each state stands alone. It preserves on every declared state because the zero-mass states have both pointwise and fiber optimizer equal to 𝐴; it lacks observation coverage because those observations cannot occur. The empty interface and {2} also mix pointwise labels. Thus no interface is both sufficient and observation-covering on this product.
+so the unmatched states represent a tie under the system’s fallback rule. Retain I = {1}. The two bucket-score vectors are (1, 0) and (0, 1). They reproduce the single-state optimizer at both reachable
+
+states. Figure 6 compares I with the full interface J = {1, 2}. Each bucket under I mixes a supported singleton optimizer with an unmatched tie, so I is not sufficient and does not preserve on every declared state. With J, each state stands alone. It preserves on every declared state because the zero-probability states have both single-state and group optimizer equal to A; it lacks observation coverage because those observations cannot occur. The empty interface and {2} also mix single-state labels. Thus no interface is both sufficient and observation-covering on this product.
 
 Keep I = {1}: two observations
 
-Filled states have mass 1/2; hollow states have mass zero. Labels show pointwise optimal actions.
-
 Keep J = {1, 2}: four observations
+
+Filled states have mass 1/2; hollow states have mass zero. Labels show pointwise optimal actions.
 
 00: {H}
 
@@ -288,23 +282,13 @@ Conditional and pointwise sets agree. The two hollow observations cannot occur.
 
 Supported states: yes Every declared state: yes (null scores give {H, C}) Sufficient + covered: no (two observations lack support)
 
-*Fig. 6. The same interlock gives different preservation verdicts. Boxes group states that look the same through the retained*
+Figure 6: The same interlock gives different preservation verdicts. Boxes group states that look the same through the retained inputs. Keeping one sensor recovers the actions on the support; keeping both recovers them at every declared state under the zero-score convention. Neither interface is both sufficient and observation-covering: the first mixes single-state labels, and the second declares unsupported observations. If an application declares its observation space to be exactly the image of supp(P ), coverage is automatic. If the interface schema instead declares the full coordinate product, observation coverage audits the extra observations as well. When each state has one best action and every declared observation is reachable, preservation on every declared state coincides with input sufficiency plus observation coverage. Theorem 5.23 proves the exact general relationship. For a unique conditional winner, restricting the declaration to reachable observations means testing only nonzero-probability buckets. The conditional-winner lower bounds use uniform or strictly positive dyadic distributions. Their upper-bound tests can also check that a state producing the observation has positive probability, so these classifications do not depend on the zero-probability convention. Applying the structural certificates. The earlier input-sufficiency checks also prove decisiveness when every observation has positive probability and all states behind it have the same unique best action (Proposition 5.25). Otherwise conditional uniqueness requires its own bucket-score check.
 
-inputs. Keeping one sensor recovers the actions on the support; keeping both recovers them at every declared state under the zero-score convention. Neither interface is both sufficient and observation-covering: the first mixes pointwise labels, and the second declares unsupported observations.
+5.3
 
-If an application declares its observation space to be exactly the image of supp(𝑃), coverage is automatic. If the interface schema instead declares the full coordinate product, observation coverage audits the extra observations as well. When each state has one best action and every declared observation is reachable, preservation on every declared state coincides with input sufficiency plus observation coverage; the exact general relationship is proved in Theorem 6.24. For a unique conditional winner, restricting the declaration to reachable observations means testing only positive-mass fibers. The conditional-winner lower bounds use uniform or strictly positive dyadic distributions. Their upper-bound tests can also check that a state producing the observation has positive probability, so these classifications do not depend on the zero-mass convention. Applying the structural certificates. The earlier input-sufficiency checks also prove decisiveness when every observation has positive probability and all states behind it have the same unique best action (Proposition 6.26). Otherwise conditional uniqueness requires its own fiber-score check.
+Markov Blankets and Preservation on Reachable States
 
-6.3
-
-Markov Blankets and Preservation on Supported States
-
-Set 𝑌 (𝑠) = Opt(𝑠) and let 𝑆 −𝐼 denote the omitted coordinates. A Markov blanket requires that they give no further information about 𝑌 .
-
-•
-
-Simas
-
-Theorem 6.15 (On-support preservation is a Markov blanket) 21 . Assume a finite nonempty action set and nonnegative state probabilities. For every coordinate set 𝐼 , the following are equivalent: (1) 𝑌 is conditionally independent of 𝑆 −𝐼 given 𝑆𝐼 under 𝑃; (2) Opt is constant on 𝐹 ∩ supp(𝑃) for every 𝐼 -fiber 𝐹 ; and (3) 𝐼 is preserving on supported states in the sense of Definition 6.11. Proof. Given a positive-mass (𝑣, 𝑤), the law of 𝑌 is the point mass at 𝑌 (𝑣, 𝑤). Conditional independence holds iff this depends only on 𝑣, proving 1⇔2. Averaging a common optimizer set with positive weights preserves exactly that set, giving 2⇒3. Conversely, a single fiber optimizer cannot equal two different supported pointwise sets. ■ Corollary 6.16 (Full support turns blankets into sufficiency) 22 . Under full support, the conditions of Theorem 6.15 coincide with input sufficiency and its coNP row in Table 5. Without that promise, preservation on every declared state can be stronger and is Π𝑃2 -complete. The coNP classification does not include recognizing full support. Proof. Full support turns item 2 into sufficiency. Otherwise all-state preservation also tests unsupported states within positive fibers and imposes the null-fiber condition of Theorem 6.24; Proposition 6.25 supplies a separation. ■ Corollary 6.17 (Sparse support breaks blanket uniqueness) 23 . Under full support on a product space, the unique minimal Markov blanket for 𝑌 = Opt is the relevant-coordinate set. Without support closure, incomparable minimal optimizer Markov blankets can occur. Proof. Full support reduces the claim to Proposition 2.11. For the separation, take 𝑆 = {0, 1}2 , put mass 1/2 on 00 and 11, and set 𝑈 (𝑎, (𝑥 1, 𝑥 2 )) = 1[𝑎 = 𝑥 1 ]. On the support, either coordinate alone determines Opt = {𝑥 1 }, while the empty set does not. Thus {1} and {2} are incomparable minimal blankets. ■ Koller and Sahami use Markov blankets for sequential feature elimination (Koller and Sahami 1996).
+On the positive-probability states, asking which inputs capture everything that matters for Y (s) = Opt(s) is the same question as asking for a Markov blanket: the omitted coordinates S−I must give no further information about Y , a notion Koller and Sahami introduced for sequential feature elimination (Koller and Sahami 1996). Theorem 5.14 (On-support preservation is a Markov blanket) 23 . Assume a finite nonempty action set and nonnegative state probabilities. For every coordinate set I, the following are equivalent: 1. Y is conditionally independent of S−I given SI under P ; 2. Opt is constant on F ∩ supp(P ) for every bucket F under I; and 3. I is preserving on reachable states in the sense of Definition 5.10. Proof. At any positive-probability state (v, w), Y (v, w) is deterministic, so conditioning on (v, w) puts probability 1 on that single value. That distribution depends only on v if and only if Y is constant across every positive-probability state sharing v, proving 1⇔2. Averaging states that share the same optimal set with positive weights keeps that exact optimal set, giving 2⇒3. In the other direction, one averaged group optimizer cannot simultaneously equal two different single-state optimal sets. ■ Corollary 5.15 (Full support turns blankets into sufficiency) 24 . Under full support, the conditions of Theorem 5.14 coincide with input sufficiency and its coNP row in Table 6. Without that promise, preservation on every declared state can be stronger and is ΠP2 -complete. The coNP classification does not include recognizing full support. Proof. Full support turns item 2 into sufficiency. Otherwise all-state preservation also tests unsupported states within positive buckets and imposes the null-group condition of Theorem 5.23; Proposition 5.24 supplies a separation. ■ Corollary 5.16 (Sparse support breaks blanket uniqueness) 25 . Under full support on a product space, the unique minimal Markov blanket for Y = Opt is the relevant-coordinate set. When the positive-probability states do not form a product (without support closure), incomparable minimal optimizer Markov blankets can occur. Proof. Full support reduces the claim to Proposition 2.12. For the separation, take S = {0, 1}2 , put mass 1/2 on 00 and 11, and set U (a, (x1 , x2 )) = 1[a = x1 ]. On the support, either coordinate alone determines Opt = {x1 }, while the empty set does not. Thus {1} and {2} are incomparable minimal blankets. ■
 
 UB15
 
@@ -312,12 +296,6 @@ UB16
 
 UB17-19
 
-Proving Unnecessary Complexity
-
-•
-
-6.4
-
-If two sensor selections each preserve the original actions, can we keep only the sensors they share? On a full product, yes: both must contain every individually necessary sensor (Proposition 2.11). The two-row domain in Figure 3 permits alternatives. Requiring a definite conditional choice permits alternatives even on a full product: either sensor can break a tie that returns when both are hidden. The proposition records when keeping only the shared sensors preserves the guarantee.
+5.4
 
 Shared Inputs Preserve Actions, Not Conditional Winners

@@ -475,30 +475,31 @@ class HallucinatedTheoremVerifier(SlopVerifier):
     """
 
     # Catalog extracted from paper/semantic-completeness/*.md and paper/less-is-harder/*.md
-    # 2026-11-17. Regenerate with:
+    # 2026-12-22. Regenerate with:
     #   cd src/agent_comms/team/paper && \
     #     grep -ohE '(Theorem|Corollary|Proposition|Lemma) [0-9]+\.[0-9]+' \
     #     semantic-completeness/*.md less-is-harder/*.md | sort -u
     KNOWN: ClassVar[frozenset[str]] = frozenset({
-        "Corollary 2.12", "Corollary 2.15", "Corollary 3.1", "Corollary 4.10",
-        "Corollary 4.12", "Corollary 4.15", "Corollary 4.19", "Corollary 6.16",
-        "Corollary 6.17", "Corollary 6.2", "Corollary 6.27", "Corollary 6.3",
-        "Corollary 6.30", "Corollary 6.40", "Corollary 6.49", "Corollary 6.50",
-        "Corollary 8.5",
-        "Lemma 1.1", "Lemma 2.9", "Lemma 6.33", "Lemma 6.34",
-        "Lemma 7.5", "Lemma 7.6",
-        "Proposition 2.11", "Proposition 2.14", "Proposition 3.1", "Proposition 3.3",
-        "Proposition 4.1", "Proposition 4.16", "Proposition 4.18", "Proposition 4.2",
-        "Proposition 4.3", "Proposition 4.9", "Proposition 5.1", "Proposition 6.18",
-        "Proposition 6.25", "Proposition 6.26", "Proposition 6.28", "Proposition 6.38",
-        "Proposition 6.42", "Proposition 6.45", "Proposition 6.48", "Proposition 7.8",
-        "Theorem 2.2", "Theorem 2.6", "Theorem 3.2", "Theorem 4.11", "Theorem 4.13",
-        "Theorem 4.14", "Theorem 4.17", "Theorem 4.2", "Theorem 4.20", "Theorem 4.27",
-        "Theorem 4.3", "Theorem 4.4", "Theorem 4.5", "Theorem 4.6", "Theorem 4.7",
-        "Theorem 4.8", "Theorem 5.1", "Theorem 6.1", "Theorem 6.15", "Theorem 6.22",
-        "Theorem 6.23", "Theorem 6.24", "Theorem 6.29", "Theorem 6.32", "Theorem 6.35",
-        "Theorem 6.39", "Theorem 6.41", "Theorem 6.43", "Theorem 6.5", "Theorem 6.6",
-        "Theorem 6.7", "Theorem 6.9", "Theorem 7.7", "Theorem 8.1",
+        "Corollary 2.13", "Corollary 2.16", "Corollary 3.1", "Corollary 4.10",
+        "Corollary 4.11", "Corollary 4.13", "Corollary 4.16", "Corollary 4.20",
+        "Corollary 5.15", "Corollary 5.16", "Corollary 5.26", "Corollary 5.29",
+        "Corollary 5.39", "Corollary 5.48", "Corollary 5.49", "Corollary 6.2",
+        "Corollary 6.3", "Lemma 2.1", "Lemma 2.10", "Lemma 5.32",
+        "Lemma 5.33", "Lemma 6.5", "Lemma 6.6", "Proposition 2.12",
+        "Proposition 2.15", "Proposition 3.1", "Proposition 3.3", "Proposition 4.1",
+        "Proposition 4.17", "Proposition 4.18", "Proposition 4.19", "Proposition 4.2",
+        "Proposition 4.22", "Proposition 4.3", "Proposition 4.9", "Proposition 5.1",
+        "Proposition 5.17", "Proposition 5.24", "Proposition 5.25", "Proposition 5.27",
+        "Proposition 5.37", "Proposition 5.41", "Proposition 5.44", "Proposition 5.47",
+        "Proposition 6.8", "Theorem 2.2", "Theorem 2.6", "Theorem 3.2",
+        "Theorem 4.12", "Theorem 4.14", "Theorem 4.15", "Theorem 4.17",
+        "Theorem 4.18", "Theorem 4.21", "Theorem 4.27", "Theorem 4.3",
+        "Theorem 4.4", "Theorem 4.5", "Theorem 4.6", "Theorem 4.7",
+        "Theorem 4.8", "Theorem 5.1", "Theorem 5.14", "Theorem 5.21",
+        "Theorem 5.22", "Theorem 5.23", "Theorem 5.28", "Theorem 5.31",
+        "Theorem 5.34", "Theorem 5.38", "Theorem 5.40", "Theorem 5.42",
+        "Theorem 5.5", "Theorem 5.6", "Theorem 5.7", "Theorem 5.8",
+        "Theorem 6.1", "Theorem 6.7",
     })
 
     # "Thm 4.6" and "Theorem 4.6" are the same citation.
