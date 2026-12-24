@@ -218,15 +218,13 @@ def test_the_rules_come_back_once_at_each_declared_share_of_context_left(peer_de
     assert [refresh.remaining for refresh in peer_deal.refreshes] == [0.66, 0.33]
     events.CompactionEnd().deal_rules(peer_deal)
     peer_deal.configure(RuleGateSettings(mode=FullDealMode, audit=RequiredRuleCheckPolicy))
-    assert peer_deal.current().dealt[:len(TeamPackage.paper())] == tuple(
-        path.resolve() for path in TeamPackage.paper())
+    assert peer_deal.current().dealt[0] == TeamPackage.counter_dogma().resolve()
     answer_deal(peer_deal)
     for used, closes in ((30, False), (35, True), (40, False), (70, True), (95, False)):
         peer_deal.observe_context(ContextUsage(used, 100))
         assert refused(peer_deal) is closes, used
         if closes:
-            assert not set(peer_deal.current().dealt) & {
-                path.resolve() for path in TeamPackage.paper()}
+            assert TeamPackage.counter_dogma().resolve() not in set(peer_deal.current().dealt)
         answer_deal(peer_deal)
     events.CompactionEnd().deal_rules(peer_deal)
     answer_deal(peer_deal)

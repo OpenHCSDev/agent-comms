@@ -40,8 +40,9 @@ class DealPrompt:
 
     preamble: str = (
         "# Your deal\n\n"
-        "Below is everything the rule gate deals you, in its order: the two papers every rule is"
-        " a consequence of, then the rules, the voice, the recorded failures and the pattern catalog."
+        "Below is everything the rule gate deals you, in its order: the counter-dogma theorem brief"
+        " (with full papers on disk under team/paper/ when needed), the standing rules, and the"
+        " pattern table."
         " You have read them by reading this prompt. Before your first tool call you answer every"
         " rule in your audit, and then Tristan asks whether you meant it: the gate refuses every"
         " other tool until both are done, and its refusal names the audit file and its template."

@@ -131,8 +131,12 @@ class DeckReader(BundledDealtSources):
 
 
 class RulesOnly(DeckReader):
-    """A refresh dealt before any compaction: the papers are still in the context word for word,
-    so it deals the rules, the voice and the failures again, never the papers a second time."""
+    """A refresh dealt before any compaction: the counter-dogma brief and any dealt papers are
+    still in context, so it deals the rules and patterns again without repeating the proofs."""
+
+    @classmethod
+    def counter_dogma(cls) -> tuple[Path, ...]:
+        return ()
 
     @classmethod
     def proofs(cls) -> tuple[Path, ...]:

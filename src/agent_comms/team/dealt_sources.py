@@ -19,26 +19,34 @@ _CUSTOM_DIR_SUFFIXES = frozenset({".md", ".txt"})
 class DealtSourceSelection(ConfigurationRecord):
     """Which bundled decks and custom local files/directories a rule deal supplies."""
 
+    include_counter_dogma: Annotated[
+        bool,
+        Description("Deal the compact Counter-Dogma Brief (key theorems and counterexamples from TOSEM and JAIR)"),
+    ] = True
     include_papers: Annotated[
         bool,
-        Description("Deal the bundled foundational papers (TOSEM and JAIR)"),
-    ] = True
+        Description("Deal the full bundled foundational papers (TOSEM and JAIR; ~410 KB, opt-in)"),
+    ] = False
     include_rules: Annotated[
         bool,
         Description("Deal the bundled standing rule files"),
     ] = True
     include_voice: Annotated[
         bool,
-        Description("Deal the bundled voice guide and recorded failure catalog"),
-    ] = True
+        Description("Deal the bundled voice guide and recorded failure catalog (opt-in)"),
+    ] = False
     include_patterns: Annotated[
         bool,
-        Description("Deal the bundled refactoring pattern catalog and worked examples"),
+        Description("Deal the bundled refactoring pattern table and worked examples (patterns.md)"),
     ] = True
+    include_catalog_rungs: Annotated[
+        bool,
+        Description("Deal the full NRA pattern catalog rung files (~76 KB; read on demand when a verdict cites a pattern ID)"),
+    ] = False
     include_team_skill: Annotated[
         bool,
-        Description("Deal the bundled multi-agent team collaboration skill"),
-    ] = True
+        Description("Deal the bundled multi-agent team collaboration skill (opt-in)"),
+    ] = False
     custom_sources: Annotated[
         tuple[str, ...],
         Description(
@@ -72,13 +80,18 @@ class BundledDealtSources:
     """The common bundled decks and configured additional sources, shared by Settings and prompts."""
 
     @classmethod
+    def counter_dogma(cls) -> tuple[Path, ...]:
+        """The compact theorem and counterexample brief dealt ahead of every rule."""
+        return (TeamPackage.counter_dogma(),)
+
+    @classmethod
     def proofs(cls) -> tuple[Path, ...]:
-        """The papers every rule is a consequence of, read before any rule."""
+        """The full papers every rule is a consequence of (opt-in via include_papers)."""
         return TeamPackage.paper()
 
     @classmethod
     def patterns(cls) -> tuple[Path, ...]:
-        """The worked examples dealt with the shared pattern catalog."""
+        """The worked examples dealt with the shared pattern table."""
         return (TeamPackage.patterns(),)
 
     @classmethod
@@ -99,6 +112,8 @@ class BundledDealtSources:
     def sources_for(cls, selection: DealtSourceSelection) -> tuple[Path, ...]:
         """Compose only the enabled bundled decks plus user-configured local sources."""
         items: list[Path] = []
+        if selection.include_counter_dogma:
+            items.extend(cls.counter_dogma())
         if selection.include_papers:
             items.extend(cls.proofs())
         if selection.include_rules:
@@ -108,9 +123,10 @@ class BundledDealtSources:
             items.append(Path(inspect.getfile(PostmortemFailure)))
         if selection.include_team_skill:
             items.append(TeamPackage.skill())
-        if selection.include_patterns:
+        if selection.include_catalog_rungs:
             items.append(Slop.catalog() / "README.md")
             items.extend(cls.catalog_rungs())
+        if selection.include_patterns:
             items.extend(cls.patterns())
         items.extend(selection.expand_custom_sources())
         return tuple(dict.fromkeys(items))
