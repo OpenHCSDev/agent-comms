@@ -85,6 +85,10 @@ class TeamPackage:
         return f"## {title}\n\n{cue}"
 
     @classmethod
+    def counter_dogma(cls) -> Path:
+        return Path(str(files(__package__) / "counter_dogma.md"))
+
+    @classmethod
     def patterns(cls) -> Path:
         return Path(str(files(__package__) / "patterns.md"))
 

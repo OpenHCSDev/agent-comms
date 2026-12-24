@@ -660,23 +660,27 @@ def test_the_reading_order_names_exactly_the_packaged_rules_and_the_spine_leads(
     assert TeamPackage.reading_order[0] == "spine"
 
 
-def test_every_full_deal_reads_the_paper_before_any_rule():
+def test_every_full_deal_reads_the_counter_dogma_brief_before_any_rule():
     sources = DeckReader.sources()
-    paper = TeamPackage.paper()
-    assert paper and sources[:len(paper)] == paper
-    assert sources[len(paper)] == RuleFile.packaged()[0].path
+    brief = TeamPackage.counter_dogma()
+    assert sources[0] == brief
+    assert sources[1] == RuleFile.packaged()[0].path
+    assert not (set(TeamPackage.paper()) & set(sources))
+    from agent_comms.team.dealt_sources import DealtSourceSelection
+    with_papers = DeckReader.sources_for(DealtSourceSelection(include_papers=True))
+    assert set(TeamPackage.paper()) <= set(with_papers)
 
 
 def test_the_prime_variants_cover_papers_and_patterns_once_each_with_the_patterns_last():
-    """/prime deals a selection of the one reader list: each variant keeps or drops the papers
-    and the pattern catalog, every rule stays, and a kept catalog stays last."""
-    paper = set(TeamPackage.paper())
+    """/prime deals a selection of the one reader list: each variant keeps or drops the proof
+    brief and the pattern catalog, every rule stays, and a kept catalog stays last."""
+    brief = TeamPackage.counter_dogma()
     patterns = TeamPackage.patterns()
     kept = set()
     for prime in Prime.members_with(Prime):
         sources = prime.reader.sources()
         assert all(rule.path in sources for rule in DeckReader.rules())
-        kept.add((paper <= set(sources), patterns in sources))
+        kept.add((brief in sources, patterns in sources))
         if patterns in sources:
             assert prime.reader.sources()[-1] == patterns
         assert prime.reader.slices()

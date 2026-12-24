@@ -107,7 +107,7 @@ class Reading:
         from the checkout beside this script: its TeamPackage imports with no dependencies."""
         sys.path.insert(0, str(team_directory().parent.parent))
         from agent_comms.team.package import TeamPackage
-        dealt = (*TeamPackage.paper(), *TeamPackage.rules_files(), TeamPackage.patterns(), ASKS)
+        dealt = (TeamPackage.counter_dogma(), *TeamPackage.rules_files(), TeamPackage.patterns(), ASKS)
         carried = CarriedDeal().digests()
         files = [path.resolve() for path in dealt
                  if path.is_file() and not CarriedDeal.holds(carried, path.resolve())]
@@ -133,7 +133,7 @@ class Reading:
     def told(self, source: str) -> str:
         return (
             f"Session {source}: Tristan's standing order. Before ANY other tool call, read "
-            "both papers, then every rule, in this order, and engage with them seriously. After a "
+            "the counter-dogma brief, then every rule, in this order, and engage with them seriously. After a "
             "compaction, calibrate against what you did before it; the summary is not to be "
             "trusted. A gate refuses every other tool until every line of these is read (parallel "
             "Reads are fine):\n" + "\n".join(map(str, self.files)))
@@ -148,7 +148,7 @@ class CarriedReading(Reading):
 
     def told(self, source: str) -> str:
         return (
-            f"Session {source}: Tristan's standing order. Both papers and every rule are in your "
+            f"Session {source}: Tristan's standing order. The counter-dogma brief and every rule are in your "
             "system prompt, whole and current, so nothing needs reading with a tool. Engage with "
             "them seriously before you act. After a compaction, calibrate against what you did "
             "before it; the summary is not to be trusted.")
