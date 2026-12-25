@@ -43,7 +43,6 @@ from agent_comms.transport.mcp_wire import (
     ProgressNotice,
     ServerInfo,
     StreamedEvent,
-    ToolAnnotations,
     ToolDescription,
     ToolsCallFields,
     ToolsCallReply,
@@ -150,7 +149,7 @@ def tool_description_of(
         tool.label,
         tool.listed_description(caller),
         caller.input_schema(tool),
-        ToolAnnotations(tool.is_read_only()),
+        caller.tool_annotations(tool),
     )
 
 

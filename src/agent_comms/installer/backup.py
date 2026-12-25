@@ -43,6 +43,7 @@ from agent_comms.storage.locked_store import (
     FilesRequest,
     InstallationFiles,
     LiveFilesRequest,
+    LockedStore,
     RollbackRetained,
     RuntimeFile,
     UndeclaredFile,
@@ -357,6 +358,43 @@ class StoreBackup:
 
     def route_original(self) -> bool:
         return SavedRoute.read(self.path / RouteFile.filename).matches(self.route)
+
+    @classmethod
+    def copy_tree(
+        cls, source: Path, target: Path, *, excluded: Collection[Path] = ()
+    ) -> None:
+        """Copy committed files; their owners declare transient names before any stat."""
+
+        paths = tuple(path for path in source.rglob("*")
+                      if path.is_file() and not path.is_symlink())
+        owners = {resource.live(source): resource.owner
+                  for resource in InstallationFiles(LiveFilesRequest(source)).owned_files(paths)}
+        omitted = set(paths) - owners.keys() | set(excluded)
+        omitted.update(member for path, owner in owners.items()
+                       for member in owner.files(path) if member != path)
+
+        def passes(path: Path) -> bool:
+            """Directories and links pass through; a file passes only with its owner, so one
+            written after the owners were read, or a socket, is never copied."""
+            if path in omitted:
+                return False
+            if path in owners:
+                return True
+            try:
+                mode = path.lstat().st_mode
+            except FileNotFoundError:
+                # This entry was never captured; no retained file is being skipped.
+                return False
+            return stat.S_ISDIR(mode) or stat.S_ISLNK(mode)
+
+        def transient(directory: str, names: list[str]) -> set[str]:
+            return {path.name for path in (Path(directory) / name for name in names)
+                    if LockedStore.is_staging(path) or not passes(path)}
+
+        def copy_file(original: str, destination: str) -> Path:
+            return owners[Path(original)].copy_file(original, destination)
+
+        shutil.copytree(source, target, symlinks=True, ignore=transient, copy_function=copy_file)
 
     @classmethod
     def take(cls, root: Path, route: Path, files: tuple[Path, ...], spill_dir: Path) -> StoreBackup:

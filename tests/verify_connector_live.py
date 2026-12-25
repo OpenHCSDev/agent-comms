@@ -74,7 +74,7 @@ def main(scratch: Path):
                 assert messages[0].body == "Fix the candidate now"
                 assert messages[0].seq > before
                 read_command = [
-                    shutil.which("agent-comms"), "--root", str(root), "tool",
+                    shutil.which("agent-comms"), "--json", "--root", str(root), "tool",
                     "--tool", "comms_send_refusals", "--arguments",
                     json.dumps({"sender": "claude-ai"}),
                 ]

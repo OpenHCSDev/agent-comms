@@ -109,6 +109,9 @@ class InitializeResult(McpResult):
 @dataclass(frozen=True)
 class ToolAnnotations:
     read_only_hint: Annotated[bool, WireName("readOnlyHint")]
+    destructive_hint: Annotated[bool, WireName("destructiveHint")] = False
+    idempotent_hint: Annotated[bool, WireName("idempotentHint")] = False
+    open_world_hint: Annotated[bool, WireName("openWorldHint")] = False
 
 
 @dataclass(frozen=True)

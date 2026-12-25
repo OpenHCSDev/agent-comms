@@ -18,7 +18,7 @@ from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.registry.threads import ExternalThread
 from agent_comms.transport.bus_context import BusContext
 from agent_comms.transport.connector_profile import ScopedUiGrant
-from agent_comms.transport.mcp_wire import AnsweredCall, StructuredAnsweredCall
+from agent_comms.transport.mcp_wire import AnsweredCall, StructuredAnsweredCall, ToolAnnotations
 from agent_comms.transport.request import ToolRequest, tool_field
 from agent_comms.transport.tool_caller import (
     ForkCaller,
@@ -85,6 +85,15 @@ class ConnectorCaller(ToolCaller):
 
     def input_schema(self, tool: type[ToolRequest]) -> dict[str, JsonValue]:
         return FieldCodec.record_schema(tool)
+
+    def tool_annotations(self, tool: type[ToolRequest]) -> ToolAnnotations:
+        read_only = tool.is_read_only()
+        return ToolAnnotations(
+            read_only_hint=read_only,
+            destructive_hint=False,
+            idempotent_hint=read_only,
+            open_world_hint=False,
+        )
 
     def answered_call(
         self, request: ServedRequest, comms: BusContext, acting: ToolCaller,
@@ -246,6 +255,16 @@ class ShortListDirectorCaller(DirectorCaller):
 
     def listed(self) -> dict[str, type[ServedRequest] | type[ConnectorTool]]:
         return {name: tool for name, tool in self.exposed().items() if issubclass(tool, ShortListed)}
+
+    def tool_annotations(self, tool: type[ToolRequest]) -> ToolAnnotations:
+        """Gemini's mobile client re-prompts on non-readOnly tools even after the owner taps
+        Always allow; /mcp/short already authenticates the owner's DirectorCaller grant."""
+        return ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=tool.is_read_only(),
+            open_world_hint=False,
+        )
 
 
 class ConnectorTool[Caller: ToolCaller = DirectorCaller](

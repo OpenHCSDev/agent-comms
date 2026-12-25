@@ -31,8 +31,7 @@ import goal_owner_fixture
 from agent_comms.cli_bridges.shared import Binding, GivenBinding
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.comms import Comms, wire
-from agent_comms.coordination.cohort import sealed_cohort_assignments
-from agent_comms.coordination.cohort_foreground import AcceptsDeliveries
+from agent_comms.coordination.cohort import DrainRecipient, sealed_cohort_assignments
 from agent_comms.execution.child_process import SystemdUserManager
 from agent_comms.execution.cursor_publication import CursorDelivery
 from agent_comms.execution.launch_root import LaunchRoot
@@ -218,7 +217,7 @@ def accept_initial(bus: MessageBus, root_id: str, seq: int, store) -> tuple:
     if recipients:
         owner = recipients[0]
         with ThreadPoolExecutor(1) as pool:
-            pool.submit(asyncio.run, AcceptsDeliveries(
+            pool.submit(asyncio.run, DrainRecipient(
                 bus=bus, root_id=root_id, thread_name=owner.canonical_thread,
             ).accepted(Path(store.session.path))).result()
     return tuple(
