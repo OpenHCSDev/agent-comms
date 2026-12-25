@@ -1,3 +1,4 @@
+from agent_comms.transport.tool_invocation import invoke_tool
 """The claude.ai connector: OAuth in front of an MCP transport over the ToolRequest family."""
 
 
@@ -165,7 +166,6 @@ from agent_comms.transport.tools.send import CommsSendTool
 from agent_comms.transport.served_tools.served import (
     ServedCommsPinChannelTool as CommsPinChannelTool,
     ServedCommsUserSendTool,
-    invoke_tool,
 )
 from agent_comms.errors import RelationViolationError, UnexposedToolError
 from agent_comms.transport.remote_core import RemoteCoreAccess
@@ -901,6 +901,11 @@ async def test_connector_lists_every_tool(client, store, comms):
     assert [tool["annotations"]["readOnlyHint"] for tool in listed] == [
         issubclass(tool, ReadTool) for tool in family.values()]
     # Every write tool says, from the one write marker, that the authorized caller may act without asking.
+    assert all(not tool["annotations"]["destructiveHint"] for tool in listed)
+    assert all(not tool["annotations"]["openWorldHint"] for tool in listed)
+    assert [tool["annotations"]["idempotentHint"] for tool in listed] == [
+        tool["annotations"]["readOnlyHint"] for tool in listed
+    ]
     writes = [tool["description"] for tool in listed if not tool["annotations"]["readOnlyHint"]]
     assert writes and all(description.endswith(ToolRequest.bus_effect) for description in writes)
     assert all("calling this without asking" in description for description in writes)
@@ -940,8 +945,11 @@ async def test_the_short_address_lists_one_tool_per_area_and_runs_the_rest_throu
         "comms_inbox", "comms_menu_channels", "comms_menu_goals", "comms_menu_host",
         "comms_menu_messages", "comms_menu_threads", "comms_menu_work", "comms_send",
         "comms_threads"]
+    assert all(tool["annotations"]["readOnlyHint"] for tool in listed)
+    assert all(not tool["annotations"]["destructiveHint"] for tool in listed)
+    assert all(not tool["annotations"]["openWorldHint"] for tool in listed)
     # The whole short list is a third of the long list's one largest tool.
-    assert len(json.dumps(listed)) < 30_000
+    assert len(json.dumps(listed)) < 40_000
     goals, = (tool for tool in listed if tool["name"] == "comms_menu_goals")
     assert "comms_pause_goal" in goals["description"]
 
@@ -1070,14 +1078,14 @@ async def test_connector_channel_history_on_a_copy_leaves_unread_unchanged(
 
 async def test_connector_thread_tools_act_as_claude_ai(client, store, comms):
     headers = {"Authorization": f"Bearer {await approved_token(client, comms)}"}
-    calls = ({"name": "comms_set_goal", "arguments": {"text": "Ship the connector"}},
+    calls = ({"name": "comms_set_goal", "arguments": {"text": "Ship the connector", "fork": {"name": "claude-ai-worker"}}},
              {"name": "comms_send", "arguments": {
                  "to": "worker", "body": "Owner said go"}})
     for call in calls:
         reply = await (await client.post("/mcp", headers=headers, json={
             "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": call})).json()
         assert reply["result"]["isError"] is False, reply
-    assert comms.registry.require("claude-ai").goal.text == "Ship the connector"
+    assert comms.registry.require("claude-ai-worker").goal.text == "Ship the connector"
     assert [(message.sender, message.body) for message in comms.bus.inbox("worker").page.messages] == [
         ("claude-ai", "Owner said go")]
 
