@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
-      - run: true
+      - run: "true"
         shell: bash
 
   # The native event/source reader owns both the comparison base and combined-job selection.
@@ -70,7 +70,7 @@ jobs:
       - name: Verify immutable GitHub Action SHA pins via release-ops
         shell: bash
         run: |
-          python -m pip install --quiet "git+https://github.com/OpenHCSDev/release-ops@e651ee5ac1f5bec8edbf024370113663ce2844e9"
+          python -m pip install --quiet "git+https://github.com/OpenHCSDev/release-ops@4105aa9993670dbf84d03fafd3d01e39028570a1"
           release-ops check-action-pins
       - name: Install the native source-input reader
         uses: ./.github/actions/install-core
