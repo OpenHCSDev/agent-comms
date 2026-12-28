@@ -60,13 +60,18 @@ jobs:
       tested: ${{ steps.sources.outputs.tested }}
       reused: ${{ steps.reuse.outputs.reused }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: pyproject.toml
+      - name: Verify immutable GitHub Action SHA pins via release-ops
+        shell: bash
+        run: |
+          python -m pip install --quiet "git+https://github.com/OpenHCSDev/release-ops@e651ee5ac1f5bec8edbf024370113663ce2844e9"
+          release-ops check-action-pins
       - name: Install the native source-input reader
         uses: ./.github/actions/install-core
         with:
@@ -119,14 +124,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: pyproject.toml
       - name: Restore the common checker environment
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/checker-venv
           key: checker-venv-${{ runner.os }}-${{ hashFiles('uv.lock', 'stack/uv.lock', 'pyproject.toml') }}
@@ -190,9 +195,9 @@ jobs:
       - if: needs.base.outputs.reused == 'true'
         shell: bash
         run: echo "Already tested green on this head's pull request; nothing to re-run."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.base.outputs.reused != 'true'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: needs.base.outputs.reused != 'true'
         with:
           python-version-file: pyproject.toml
@@ -228,7 +233,7 @@ jobs:
         tests/test_native_input_bus_path.py
         tests/test_install.py::test_install_routes_a_new_bus_and_replaces_only_a_route_that_selects_none
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       # The rehearsal installs the package and runs its own tests; a change to neither
@@ -242,7 +247,7 @@ jobs:
           git diff --quiet "$BASE" HEAD -- src pyproject.toml uv.lock "${rehearsals[@]%%::*}" \
             && echo "reaches=false" >> "$GITHUB_OUTPUT" || echo "reaches=true" >> "$GITHUB_OUTPUT"
       - if: steps.reach.outputs.reaches == 'true'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: pyproject.toml
       - name: Install non-editable Core and test dependencies
@@ -271,7 +276,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Whether the change reaches the installed Core, its stack or this check
@@ -282,12 +287,12 @@ jobs:
           git diff --quiet "$BASE" HEAD -- src pyproject.toml stack .github/workflows/nra-gate.yml \
             && echo "reaches=false" >> "$GITHUB_OUTPUT" || echo "reaches=true" >> "$GITHUB_OUTPUT"
       - if: steps.reach.outputs.reaches == 'true'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: pyproject.toml
       - name: Cache uv downloads and wheel builds
         if: steps.reach.outputs.reaches == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/uv
           key: uv-stack-${{ runner.os }}-${{ hashFiles('stack/uv.lock', 'pyproject.toml') }}
@@ -330,11 +335,11 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: pyproject.toml
       - name: Install the native source-input reader
@@ -384,7 +389,7 @@ jobs:
           - kind: tools
             reaches: tools src pyproject.toml uv.lock
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -406,7 +411,7 @@ jobs:
           fi
 
       - if: steps.reach.outputs.reaches == 'true'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: pyproject.toml
 
@@ -415,7 +420,7 @@ jobs:
       # steps below still run and still check the pins, so a stale entry only costs time, never truth.
       - name: Restore the common checker environment
         if: steps.reach.outputs.reaches == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/checker-venv
           key: checker-venv-${{ runner.os }}-${{ hashFiles('uv.lock', 'stack/uv.lock', 'pyproject.toml') }}
@@ -444,7 +449,7 @@ jobs:
       # Saved by nra-gate-cache.yml on main; entries are keyed by content, so any
       # older main's cache only misses where the code differs.
       - if: steps.reach.outputs.reaches == 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/agent-comms
