@@ -36,17 +36,17 @@ jobs:
       matrix:
         kind: [src, tools]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: pyproject.toml
 
       - name: Cache the common checker environment
         if: matrix.kind == 'src'
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/checker-venv
           key: checker-venv-${{ runner.os }}-${{ hashFiles('uv.lock', 'stack/uv.lock', 'pyproject.toml') }}
@@ -55,7 +55,7 @@ jobs:
 
       - name: Restore the common checker environment
         if: matrix.kind != 'src'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/checker-venv
           key: checker-venv-${{ runner.os }}-${{ hashFiles('uv.lock', 'stack/uv.lock', 'pyproject.toml') }}
@@ -78,7 +78,7 @@ jobs:
       - name: Build the one common checker environment
         run: PYTHONPATH=src:tools python tools/checker_stack.py --ci-inputs "$RUNNER_TEMP/paired-sources" --runner-root "$RUNNER_TEMP"
 
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/agent-comms
@@ -123,7 +123,7 @@ jobs:
             ~/.cache/nominal-refactor-advisor/heavy-run-server.log
 
       - if: steps.measure.outputs.populated == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/agent-comms
