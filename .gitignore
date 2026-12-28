@@ -1,0 +1,62 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.test-tmp/
+.artifacts/
+.baseline-native-custody.py
+.p118-changes.diff
+
+# Packaged Node host dependencies are installed from package-lock.json
+node_modules
+
+# venvs
+.venv/
+.venv_juno/
+
+# Runtime state (never commit coordination data)
+/registry.json
+/bus.jsonl
+/bus_meta.json
+/read_markers.json
+/ledger.json
+/state.json
+/tool-output/
+/*.lock
+
+# Editors / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
+/activity.jsonl
+/runtime_info.json
+/runtime/
+/transcript_reply_index.sqlite3*
+/bus_activity_latest.json
+/bus_route_counts.sqlite3*
+/activity_latest.json
+/.native-init-fixtures/
+/.phase-fixtures/
+/.catalog-fixtures/
+/.configuration-fixtures/
+/.proof-runtime/
+/.focused-tests/
+/.orphan-cleanup-receipt.json
+/.bridge-home-*
+
+# The deal prompt is generated per install beside stack/SYSTEM_PROMPT.md: one
+# content-named file per deal, its reads manifest, and the link the launcher resolves.
+# Committing one pins a deck that the next install supersedes.
+/stack/SYSTEM_PROMPT-*.md
+/stack/SYSTEM_PROMPT-*.md.reads.json
+/stack/.SYSTEM_PROMPT.md.link

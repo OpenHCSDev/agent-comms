@@ -1,0 +1,8 @@
+{
+  "name": "@openhcsdev/agent-comms-native-build",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "esbuild": "0.28.1"
+  }
+}

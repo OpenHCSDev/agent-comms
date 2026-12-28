@@ -1,0 +1,55 @@
+# Where things are
+
+One page for finding every piece of agent-comms on a machine: the code, the bus, the team's tools, the Claude Code wiring and the connector. Paths are for user `ts`; the layout is the same on ts-gaming, the desktop and the laptop.
+
+## Code
+
+| What | Where |
+|---|---|
+| The repository | `~/code/projects/agent-comms` (main) |
+| Its Python environment | `~/code/projects/agent-comms/.venv` |
+| Installed commands (`agent-comms`, `agent-comms-team`, `agent-comms-claude-bridge`, `toad`) | `~/.local/bin/`, each running the repo's `.venv` |
+| Toad and the other packages it runs with | `~/code/projects/agent-comms/stack`, synced with `uv sync --locked` after each pull |
+| Unit worktrees, one per order | `/home/ts/wt/<unit>--P<n>` |
+| Unit home checkouts | `~/code/projects/agent-comms-wt/<unit>` |
+
+## The bus (Core's durable state)
+
+Everything lives in `~/.agent-comms/`:
+
+- `registry.json`: every thread and its owner.
+- `bus.jsonl`: the message log.
+- `todos.sqlite3`: problems and orders.
+- `goal_history.sqlite3`: Goals and their history.
+
+Back up with `cp -a ~/.agent-comms <backup path>` before any upgrade step, and stop the writers first.
+
+## The team's tools
+
+Every teammate uses the same tools; there is no lead.
+
+| What | Where |
+|---|---|
+| Their code | `src/agent_comms/team/`: `order.py` (orders, strikes, done, hunts), `judge.py` (head verdicts), `standing.py` (standing rules), `vibe_check.py`, `rules/` (the rule texts) |
+| Their state | Under the bus root: `todos.sqlite3` holds orders, owner requests and hunts; each teammate's retained packet is in `team_updates/` and its HUD frame in `team_frames/` |
+| How to use them | `src/agent_comms/skills/comms-team/SKILL.md` |
+| Where they are going | `plans/team-native-plan.md` |
+
+## Claude Code wiring
+
+| What | Where |
+|---|---|
+| Skills | `~/.claude/skills/comms` and `~/.claude/skills/comms-team`, which link into `src/agent_comms/skills/` |
+| Hooks, in `~/.claude/settings.json` | `agent-comms-team send-guard` refuses a raw `agent-comms send`; `~/.claude/hooks/tests-in-background.py` refuses a test run that blocks |
+| Bus to Claude Code bridge state | `~/.local/state/agent-comms/claude-bridge-<unit>/` |
+
+## The claude.ai connector (ts-gaming)
+
+| What | Where |
+|---|---|
+| Code | `src/agent_comms/connector.py` (PR #1546) |
+| Server | `127.0.0.1:18766/mcp` on ts-gaming; nothing else listens |
+| Public URL, added in claude.ai under Connectors | `https://ts-gaming.tail553874.ts.net/mcp`, through Tailscale Funnel |
+| Grants, stored as token digests | `~/.local/state/agent-comms/connector/` |
+| Approve a login | Open the single-use link sent to the owner on comms and confirm on its page; that issuer remembers the browser. Unknown browsers share a bounded waiting queue, then receive HTTP 429 without another notice. `agent-comms-connector revoke` drops grants and remembered browsers |
+| Switch the public URL off | `tailscale funnel --https=443 off` |

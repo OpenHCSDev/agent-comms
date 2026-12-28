@@ -1,0 +1,514 @@
+from __future__ import annotations
+
+from abc import (
+    ABC,
+    abstractmethod,
+)
+from collections.abc import Callable, Iterable, Sequence
+from pathlib import Path
+from typing import Annotated, ClassVar, Self
+
+from metaclass_registry.mro_dispatch import MroDispatch, handles
+from pydantic import JsonValue
+from python_introspect.choices import AnnotationChoices
+
+from agent_comms.execution.native_arguments import (
+    ModelProvider,
+    NativeArguments,
+    ProviderChoice,
+    SelectedModel,
+)
+from agent_comms.execution.native_failures import NativePiUnavailable
+from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingChoice
+from agent_comms.installer.harness_install import Harness, TmuxStartedHarness
+from agent_comms.nominal.field_codec import (
+    Argument,
+    ExternalWireValue,
+    FieldCodec,
+    StrWireStructure,
+    SubclassUnion,
+    TextWireValue,
+    boundary_decoder,
+    compile_decoder,
+)
+from agent_comms.registry.model_access import ModelPickAccess
+from agent_comms.registry.thread_text import AbsentText, RequiredTextChoice, TextChoice
+
+
+class ModelSelection(TextChoice):
+    """A model's spelling and native arguments, shared by saved values and requests."""
+
+    __slots__ = ()
+
+    def __copy__(self) -> Self:
+        return self
+
+    def __deepcopy__(self, memo: object) -> Self:
+        del memo
+        return self
+
+    def native(self, arguments: NativeArguments) -> NativeArguments:
+        return arguments
+
+    def catalog_backend_name(self, for_provider: Callable[[type[ModelProvider]], str]) -> str:
+        return for_provider(self.native(NativeArguments(())).provider_type)
+
+    def provider_name(self) -> str | None:
+        """Normalized provider identifier for a provider-qualified model, or ``None``."""
+        return None
+
+    def crosses_provider_from(self, current: ModelSelection) -> bool:
+        """Whether picking this for a thread on ``current`` forks it: both name a provider and
+        the providers differ. Core's pick and every picker's fork badge ask this one rule."""
+        current_provider = current.provider_name()
+        target_provider = self.provider_name()
+        return (
+            current_provider is not None
+            and target_provider is not None
+            and current_provider != target_provider
+        )
+
+
+class TypeIdentitySingleton:
+    """Stateless value object whose equality, hash, and repr are determined by its concrete type."""
+
+    __slots__ = ()
+
+    def __eq__(self, other: object) -> bool:
+        return type(self) is type(other)
+
+    def __hash__(self) -> int:
+        return hash(type(self))
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}()"
+
+
+class CliInboxSelection(TypeIdentitySingleton, StrWireStructure, ExternalWireValue, ModelSelection):
+    """Selects external CLI-inbox execution instead of a native Pi provider/model."""
+
+    __slots__ = ()
+    wire_value: ClassVar[str] = "cli-inbox"
+    choice_label: ClassVar[str] = "CLI inbox"
+    choice_description: ClassVar[str] = "External CLI or MCP session on this thread's inbox"
+
+    def provider_name(self) -> str | None:
+        return self.wire_value
+
+    def otherwise[Default](self, default: Default) -> str:
+        return self.wire_value
+
+    def require(self, missing: str) -> str:
+        return self.wire_value
+
+    def texts(self) -> tuple[str, ...]:
+        return (self.wire_value,)
+
+    @classmethod
+    def schema(cls) -> dict[str, JsonValue]:
+        return {"const": cls.wire_value}
+
+    def to_wire(self) -> str:
+        return self.wire_value
+
+    @classmethod
+    def from_wire(cls, data: object) -> Self:
+        if data == cls.wire_value:
+            return cls()
+        raise ValueError(f"Expected {cls.wire_value!r}")
+
+
+    def __str__(self) -> str:
+        return self.wire_value
+
+
+class NamedModel(RequiredTextChoice, StrWireStructure, ExternalWireValue, TextWireValue, ModelSelection):
+    """Atomic model name value object (not a nested config dataclass for ObjectState)."""
+
+    __slots__ = ("text",)
+
+    def __init__(self, text: str) -> None:
+        if type(text) is not str or not text.strip():
+            raise ValueError("Thread model cannot be empty.")
+        object.__setattr__(self, "text", text)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        raise AttributeError(f"{type(self).__name__} is immutable")
+
+    def __reduce__(self) -> tuple[type[Self], tuple[str]]:
+        # Default slot-state unpickling restores ``text`` through ``__setattr__``,
+        # which this immutable value refuses; rebuild through ``__init__`` instead.
+        return (type(self), (self.text,))
+
+    def __eq__(self, other: object) -> bool:
+        return type(self) is type(other) and self.text == other.text
+
+    def __hash__(self) -> int:
+        return hash((type(self), self.text))
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self.text!r})"
+
+    def __str__(self) -> str:
+        return self.text
+
+    def provider_name(self) -> str | None:
+        if "/" not in self.text:
+            return None
+        return SelectedModel.decode(self.text).provider
+
+    @classmethod
+    def argument_options(cls, argument: Argument) -> dict[str, object]:
+        return compile_decoder(str).argument_options(argument)
+
+    @classmethod
+    def from_wire(cls, data: object) -> Self:
+        return cls(FieldCodec.decode(str, data))
+
+
+class HarnessSelection(NamedModel):
+    """A model a CLI harness runs, spelled `harness:model`. The selection names its harness, so
+    a thread on it records which harness drives it, and picking it starts that harness."""
+
+    __slots__ = ()
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        if not self.names_harness(text):
+            raise ValueError(f"{text!r} names no harness that runs a picked model.")
+
+    @staticmethod
+    def started_harnesses() -> tuple[type[TmuxStartedHarness], ...]:
+        return tuple(Harness.members_with(TmuxStartedHarness))
+
+    @classmethod
+    def names_harness(cls, text: str) -> bool:
+        name, separator, model = text.partition(TmuxStartedHarness.pick_separator)
+        return bool(separator and model) and any(
+            harness.declared_name == name for harness in cls.started_harnesses())
+
+    @classmethod
+    def of(cls, harness: type[TmuxStartedHarness], model: str) -> Self:
+        return cls(harness.pick_text(model))
+
+    @property
+    def harness(self) -> type[TmuxStartedHarness]:
+        return Harness.member_named(self.text.partition(TmuxStartedHarness.pick_separator)[0])
+
+    @property
+    def model_id(self) -> str:
+        return self.text.partition(TmuxStartedHarness.pick_separator)[2]
+
+    def provider_name(self) -> str | None:
+        """The harness is the provider: a pick within it switches its session, and a pick
+        across to another harness or a native provider forks, as any native pick does."""
+        return self.harness.declared_name
+
+
+class UnselectedModel(TypeIdentitySingleton, AbsentText, ModelSelection):
+    __slots__ = ()
+
+    def __str__(self) -> str:
+        return ""
+
+
+class ThreadModel(SubclassUnion, ModelSelection, affix="Model"):
+    """A thread's declared model; an undeclared one is observed from its runtime."""
+
+    def thinking_level_models(self) -> tuple[ModelSelection, ...]:
+        return (self,)
+
+    @staticmethod
+    @boundary_decoder
+    def reported(name: str | None) -> ThreadModel:
+        """The model an external producer reports by name, or none."""
+        return ThreadModel.from_wire(name)
+
+    @staticmethod
+    @boundary_decoder
+    def reported_by(harness: type[TmuxStartedHarness], name: str) -> ThreadModel:
+        """The model a CLI's bridge reports by name: that CLI's harness running it, or none."""
+        return HarnessThreadModel.of(harness, name) if name else UndeclaredModel()
+
+    @staticmethod
+    @boundary_decoder
+    def selected_by(arguments: NativeArguments) -> ThreadModel:
+        """The model a launch's native arguments select, or none."""
+        selected = arguments.last(lambda entry: entry.apply_model)(UndeclaredModel())
+        return selected.qualified_by(arguments.provider)
+
+    def declared(self, text: str) -> DeclaredModel:
+        """The model a launch argument names, replacing this one."""
+        return DeclaredModel(text)
+
+    def applied(self, previous: ThreadModel) -> ThreadModel:
+        """An undeclared model takes the previous or observed one; a declared one keeps itself."""
+        return self
+
+    def set_model[Command](self, command: Callable[..., Command]) -> Command:
+        return command()
+
+    @abstractmethod
+    def require_reported(self) -> DeclaredModel:
+        """A native runtime's configuration report must name its model."""
+
+    def qualified_by(self, provider: ProviderChoice) -> ThreadModel:
+        return self
+
+    def create_thread[Spec, Management, Created](
+        self, spec: Spec, management: Management,
+        native_create: Callable[[Spec], Created],
+        cli_inbox_create: Callable[[Spec], Created],
+    ) -> Created:
+        return native_create(spec)
+
+    def on_cli_inbox(self) -> ThreadModel:
+        """This model on a thread that a CLI inbox runs: a native model does not carry over."""
+        return CliInboxThreadModel()
+
+    def leaves_for(self, following: ThreadModel, thread: str) -> None:
+        """``thread`` moves from this model to ``following``: a model whose harness session
+        runs stops it, unless the thread stays on that same model."""
+
+    def on_plain_cli_inbox(self) -> ThreadModel:
+        """The model a thread keeps when the owner picks plain CLI inbox: the one it has, which
+        a native model keeps for switching back."""
+        return self
+
+    def picker_label(self) -> str:
+        """How a picker shows this model when no catalog row names it."""
+        return str(self) or "Default (no override)"
+
+    def holds_session(self, thread: str, pid: int, read: bool) -> bool:
+        """Whether a harness session enrolled to ``thread`` stays ``thread``'s when it is opened
+        in process ``pid`` (``read``: a live reader already holds ``thread``'s inbox): a session
+        attached by hand is its thread's wherever it reopens."""
+        return True
+
+    def takes_session(self, thread: str, pid: int, read: bool) -> bool:
+        """Whether a session with no thread, opened in process ``pid``, is ``thread``'s; only a
+        picked harness model takes one."""
+        return False
+
+
+class NativeModelText(NamedModel):
+    """A model native Pi runs: never the CLI-inbox or a harness spelling, which their own
+    members decode."""
+
+    __slots__ = ()
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        if self.text == CliInboxSelection.wire_value:
+            raise ValueError(f"{CliInboxSelection.wire_value!r} selects CLI inbox, not a native model.")
+        if HarnessSelection.names_harness(self.text):
+            raise ValueError(f"{self.text!r} selects a CLI harness, not a native model.")
+
+    def native(self, arguments: NativeArguments) -> NativeArguments:
+        return arguments.with_model(self.text)
+
+
+class DeclaredModel(NativeModelText, ThreadModel):
+    __slots__ = ()
+
+    def set_model[Command](self, command: Callable[..., Command]) -> Command:
+        selected = SelectedModel.decode(self.text)
+        return command(provider=selected.provider, model_id=selected.model)
+
+    def require_reported(self) -> DeclaredModel:
+        return self
+
+    def qualified_by(self, provider: ProviderChoice) -> DeclaredModel:
+        return DeclaredModel(provider.qualified(self.text))
+
+
+class CliInboxExecution(ThreadModel, declared_name=None):
+    def catalog_backend_name(self, for_provider: Callable[[type[ModelProvider]], str]) -> str:
+        del for_provider
+        return ""
+
+    """CLI inbox execution shared by plain inbox and named harness models."""
+
+    def thinking_level_models(self) -> tuple[ModelSelection, ...]:
+        return ()
+
+    __slots__ = ()
+
+    def require_reported(self) -> DeclaredModel:
+        raise NativePiUnavailable("CLI inbox thread has no native Pi model")
+
+    def on_cli_inbox(self) -> ThreadModel:
+        return self
+
+    def create_thread[Spec, Management, Created](
+        self, spec: Spec, management: Management,
+        native_create: Callable[[Spec], Created],
+        cli_inbox_create: Callable[[Spec], Created],
+    ) -> Created:
+        return cli_inbox_create(spec)
+
+
+class CliInboxThreadModel(CliInboxSelection, CliInboxExecution):
+    """Explicit CLI-inbox selection in a thread model slot."""
+
+    __slots__ = ()
+
+
+class HarnessThreadModel(HarnessSelection, CliInboxExecution):
+    """A CLI-inbox thread whose harness was picked with its model: the thread knows what drives
+    it, and leaving the model stops the session the pick started."""
+
+    __slots__ = ()
+
+    def create_thread[Spec, Management, Created](
+        self, spec: Spec, management: Management,
+        native_create: Callable[[Spec], Created],
+        cli_inbox_create: Callable[[Spec], Created],
+    ) -> Created:
+        """Threads are created from a command line, which never stands for the owner; a
+        harness session starts only from the owner's pick on a thread in the app."""
+        raise ValueError(
+            f"Create the thread, then pick {self.text} for it in the app; a command line never "
+            "starts a CLI harness session.")
+
+    def leaves_for(self, following: ThreadModel, thread: str) -> None:
+        if following != self:
+            self.harness.stop(thread)
+
+    def on_plain_cli_inbox(self) -> ThreadModel:
+        """Plain CLI inbox leaves the harness, so its model goes and its session stops."""
+        return CliInboxThreadModel()
+
+    def picker_label(self) -> str:
+        return f"{self.model_id} ({self.harness.title})"
+
+    def holds_session(self, thread: str, pid: int, read: bool) -> bool:
+        """A session enrolled to a picked thread is that thread's only inside its tmux session."""
+        return self.takes_session(thread, pid, read)
+
+    def takes_session(self, thread: str, pid: int, read: bool) -> bool:
+        """The first process in ``thread``'s tmux session to attach while nothing reads its
+        inbox: a second OpenCode in a split, or one the agent starts from its own shell, keeps
+        its own thread rather than make two live sessions of one."""
+        return not read and self.harness.runs_process(thread, pid)
+
+
+class UndeclaredModel(UnselectedModel, ThreadModel):
+    __slots__ = ()
+
+    def applied(self, previous: ThreadModel) -> ThreadModel:
+        return previous
+
+    def require_reported(self) -> DeclaredModel:
+        raise NativePiUnavailable("Native configuration did not report a model")
+
+
+class _AcceptsThreadModel(MroDispatch):
+    """MRO membership check admitting any runtime-discovered ``ThreadModel``."""
+
+    def admits(self, value: object) -> bool:
+        return self.handler_for(type(value))(self, value)
+
+    @handles(ThreadModel)
+    def _model(self, value: ThreadModel) -> bool:
+        del value
+        return True
+
+    @handles(object)
+    def _other(self, value: object) -> bool:
+        del value
+        return False
+
+
+_ACCEPTS_THREAD_MODEL = _AcceptsThreadModel()
+
+
+class _ThreadModelChoiceSequence(Sequence[object]):
+    """Declared model choices that still admit any valid runtime-discovered ``ThreadModel``."""
+
+    __slots__ = ("_items",)
+
+    def __init__(self, items: tuple[ThreadModel, ...]) -> None:
+        self._items = items
+
+    def __contains__(self, value: object) -> bool:
+        return _ACCEPTS_THREAD_MODEL.admits(value)
+
+    def __getitem__(self, index):
+        return self._items[index]
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+
+class ThreadModelChoices(TypeIdentitySingleton, AnnotationChoices):
+    """Provider-driven choice set for ``ThreadModel`` fields in ``ConfigWindow`` and forms."""
+
+    _sources: ClassVar[list[Callable[[], Sequence[tuple[str, ThreadModel]]]]] = []
+
+    @classmethod
+    def register_source(
+        cls,
+        source: Callable[[], Sequence[tuple[str, ThreadModel]]],
+    ) -> None:
+        if source not in cls._sources:
+            cls._sources.append(source)
+
+    @classmethod
+    def catalog(cls) -> tuple[tuple[str, ThreadModel, str | None], ...]:
+        """The picks a form offers without asking any CLI, as (label, model, description):
+        registered sources and plain CLI inbox. The installed CLIs' models are the model
+        catalogue's (`ModelConfigOption.catalogue`), read when a picker opens."""
+        seen: dict[ThreadModel, tuple[str, str | None]] = {
+            UndeclaredModel(): ("Default (no override)", None)}
+        for source in cls._sources:
+            for label, model in source():
+                seen.setdefault(model, (label, None))
+        seen.setdefault(CliInboxThreadModel(), (CliInboxSelection.choice_label,
+                                                CliInboxSelection.choice_description))
+        return tuple((label, model, description) for model, (label, description) in seen.items())
+
+    def labelled_choices(self) -> tuple[tuple[str, ThreadModel], ...]:
+        return tuple((label, model) for label, model, _description in self.catalog())
+
+    def choices(self) -> Sequence[object]:
+        return _ThreadModelChoiceSequence(tuple(model for _, model in self.labelled_choices()))
+
+    def label(self, choice: ThreadModel) -> str:
+        """A catalog model keeps its catalog label; any other model labels itself, so a
+        harness's live list is never asked for to label one row."""
+        for display_label, model in self.labelled_choices():
+            if model == choice:
+                return display_label
+        return choice.picker_label()
+
+
+ThreadModelField = Annotated[ThreadModel, ThreadModelChoices()]
+
+
+class CatalogSelection(ModelPickAccess, ABC):
+    """The settings and project supplied by the selection's actual owner."""
+
+    __slots__ = ()
+
+    @property
+    @abstractmethod
+    def project_path(self) -> Path: ...
+
+    model: ThreadModel
+    thinking_level: type[ThinkingChoice]
+    service_tier: ServiceTier
+
+    @property
+    def model_preferences(self) -> CatalogSelection:
+        """The record whose declared option roles supply picker defaults."""
+        return self
+
+    def preferred_backend_name(
+        self, backend_for_provider: Callable[[type[ModelProvider]], str]
+    ) -> str:
+        return self.model.catalog_backend_name(backend_for_provider)
+
+    def cli_inbox_picks[Pick](self, picks: Iterable[Pick]) -> tuple[Pick, ...]:
+        """Extra non-native CLI inbox picks offered alongside native catalogs."""
+        return ()

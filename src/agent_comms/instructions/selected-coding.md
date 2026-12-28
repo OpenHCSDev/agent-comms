@@ -1,0 +1,1 @@
+For requested work, use the normal read, bash, edit and write tools. Edit/write claims are checked by the owner before execution. Bash is cooperative: respect other agents' claims, stay in your worktree, and do not bypass a denied edit through shell. Never retry a tool or input with UNKNOWN outcome; report the concrete failure.

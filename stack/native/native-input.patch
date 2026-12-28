@@ -1,0 +1,1171 @@
+diff --git a/dist/cli/args.d.ts b/dist/cli/args.d.ts
+--- a/dist/cli/args.d.ts
++++ b/dist/cli/args.d.ts
+@@ -20,6 +20,7 @@
+     name?: string;
+     noSession?: boolean;
+     session?: string;
++    nativeInputProof?: string;
+     sessionId?: string;
+     fork?: string;
+     sessionDir?: string;
+diff --git a/dist/cli/args.js b/dist/cli/args.js
+--- a/dist/cli/args.js
++++ b/dist/cli/args.js
+@@ -127,6 +127,10 @@
+         else if (arg === "--session" && i + 1 < args.length) {
+             result.session = args[++i];
+         }
++        else if (arg === "--native-input-proof") {
++            if (i + 1 >= args.length) throw new Error("--native-input-proof requires Core's exact path");
++            result.nativeInputProof = args[++i];
++        }
+         else if (arg === "--session-id" && i + 1 < args.length) {
+             result.sessionId = args[++i];
+         }
+diff --git a/dist/core/agent-session-services.d.ts b/dist/core/agent-session-services.d.ts
+--- a/dist/core/agent-session-services.d.ts
++++ b/dist/core/agent-session-services.d.ts
+@@ -1,6 +1,3 @@
+-import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
+-import type { Model } from "@earendil-works/pi-ai";
+-import type { SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
+ import { ModelRuntime } from "./model-runtime.ts";
+ import { type DefaultResourceLoaderOptions, type ResourceLoader, type ResourceLoaderReloadOptions } from "./resource-loader.ts";
+ import { type CreateAgentSessionOptions, type CreateAgentSessionResult } from "./sdk.ts";
+@@ -40,20 +37,9 @@
+  * Use this after services exist and any cwd-bound model/tool/session options
+  * have been resolved against those services.
+  */
+-export interface CreateAgentSessionFromServicesOptions {
++export interface CreateAgentSessionFromServicesOptions extends Omit<CreateAgentSessionOptions, keyof AgentSessionServices> {
+     services: AgentSessionServices;
+     sessionManager: SessionManager;
+-    sessionStartEvent?: SessionStartEvent;
+-    model?: Model<any>;
+-    thinkingLevel?: ThinkingLevel;
+-    scopedModels?: Array<{
+-        model: Model<any>;
+-        thinkingLevel?: ThinkingLevel;
+-    }>;
+-    tools?: string[];
+-    excludeTools?: CreateAgentSessionOptions["excludeTools"];
+-    noTools?: CreateAgentSessionOptions["noTools"];
+-    customTools?: ToolDefinition[];
+ }
+ /**
+  * Coherent cwd-bound runtime services for one effective session cwd.
+diff --git a/dist/core/agent-session-services.js b/dist/core/agent-session-services.js
+--- a/dist/core/agent-session-services.js
++++ b/dist/core/agent-session-services.js
+@@ -133,21 +133,14 @@
+  * cwd before constructing the session.
+  */
+ export async function createAgentSessionFromServices(options) {
++    const { services, ...sessionOptions } = options;
+     return createAgentSession({
+-        cwd: options.services.cwd,
+-        agentDir: options.services.agentDir,
+-        modelRuntime: options.services.modelRuntime,
+-        settingsManager: options.services.settingsManager,
+-        resourceLoader: options.services.resourceLoader,
+-        sessionManager: options.sessionManager,
+-        model: options.model,
+-        thinkingLevel: options.thinkingLevel,
+-        scopedModels: options.scopedModels,
+-        tools: options.tools,
+-        excludeTools: options.excludeTools,
+-        noTools: options.noTools,
+-        customTools: options.customTools,
+-        sessionStartEvent: options.sessionStartEvent,
++        ...sessionOptions,
++        cwd: services.cwd,
++        agentDir: services.agentDir,
++        modelRuntime: services.modelRuntime,
++        settingsManager: services.settingsManager,
++        resourceLoader: services.resourceLoader,
+     });
+ }
+ //# sourceMappingURL=agent-session-services.js.map
+\ No newline at end of file
+diff --git a/dist/core/agent-session.d.ts b/dist/core/agent-session.d.ts
+--- a/dist/core/agent-session.d.ts
++++ b/dist/core/agent-session.d.ts
+@@ -20,6 +20,7 @@
+ import { type ContextUsage, type ExtensionCommandContextActions, type ExtensionErrorListener, type ExtensionMode, ExtensionRunner, type ExtensionUIContext, type InputSource, type ReplacedSessionContext, type SessionStartEvent, type ShutdownHandler, type ToolDefinition, type ToolInfo } from "./extensions/index.ts";
+ import { type CustomMessage } from "./messages.ts";
+ import type { ModelRuntime } from "./model-runtime.ts";
++import type { NativeProofConfiguration } from "./native-proof-journal.js";
+ import { type PromptTemplate } from "./prompt-templates.ts";
+ import type { ResourceLoader } from "./resource-loader.ts";
+ import { type BranchSummaryEntry, type SessionEntry, SessionManager } from "./session-manager.ts";
+@@ -56,6 +57,19 @@
+     type: "agent_settled";
+     aborted: boolean;
+ } | {
++    type: "input_committed";
++    sessionId: string;
++    inputId: string;
++    sessionEntryId: string;
++} | {
++    type: "context_committed";
++    sessionId: string;
++    inputId: string;
++    sessionEntryId: string;
++    requestGeneration: number;
++    llmContextDigest: string;
++    committedAtMs: number;
++} | {
+     type: "queue_update";
+     steering: readonly string[];
+     followUp: readonly string[];
+@@ -111,7 +125,7 @@
+ };
+ /** Listener function for agent session events */
+ export type AgentSessionEventListener = (event: AgentSessionEvent) => void;
+-export interface AgentSessionConfig {
++export interface AgentSessionConfig extends NativeProofConfiguration {
+     agent: Agent;
+     sessionManager: SessionManager;
+     settingsManager: SettingsManager;
+@@ -185,6 +199,8 @@
+     streamingBehavior?: "steer" | "followUp";
+     /** Source of input for extension input event handlers. Defaults to "interactive". */
+     source?: InputSource;
++    /** Separate native attempt identity, not the RPC command id. */
++    inputId?: string;
+     /** Internal hook used by RPC mode to observe how an accepted prompt was dispatched. Not called if the prompt is rejected. */
+     preflightResult?: (disposition: PromptDisposition) => void;
+ }
+@@ -231,6 +247,7 @@
+  * moves the leaf to its parent and returns its text for the editor; any other entry becomes the leaf.
+  */
+ export declare function resolveTreeNavigationTarget(entry: SessionEntry): TreeNavigationTarget;
++export interface AgentSession extends Required<NativeProofConfiguration> {}
+ export declare class AgentSession {
+     readonly agent: Agent;
+     readonly sessionManager: SessionManager;
+@@ -617,6 +634,7 @@
+      */
+     steer(text: string, images?: ImageContent[], options?: {
+         source?: InputSource;
++        inputId?: string;
+     }): Promise<QueuedInputDisposition>;
+     /**
+      * Queue a follow-up message to be processed after the agent finishes.
+@@ -628,6 +646,7 @@
+      */
+     followUp(text: string, images?: ImageContent[], options?: {
+         source?: InputSource;
++        inputId?: string;
+     }): Promise<QueuedInputDisposition>;
+     /**
+      * Internal: Queue a steering message (already expanded, no extension command check).
+diff --git a/dist/core/agent-session.js b/dist/core/agent-session.js
+--- a/dist/core/agent-session.js
++++ b/dist/core/agent-session.js
+@@ -13,6 +13,9 @@
+  * Modes use this class and add their own I/O layer on top.
+  */
+ import { readFileSync } from "node:fs";
++import { NativeProof } from "./native-proof-journal.js";
++import { createHash } from "node:crypto";
++import { inspect } from "node:util";
+ import { basename, dirname } from "node:path";
+ import { runToolCall, } from "@earendil-works/pi-agent-core";
+ import { contentText, getCurrentSystemMessage, getCurrentTools, retryDelayMs } from "@earendil-works/pi-ai";
+@@ -133,6 +136,10 @@
+     _steeringMessages = [];
+     /** Tracks pending follow-up messages for UI display. Removed when delivered. */
+     _followUpMessages = [];
++    nativeInputProof;
++    _nativeInputClaims = new Map();
++    _awaitingNativeInputIds = new Set();
++    _nativeRunHadTrackedInput = false;
+     /** Queued user messages whose images are normalized when they are delivered. */
+     _queuedMessagesWithImages = new WeakSet();
+     /** Messages queued to be included with the next user prompt as context ("asides"). */
+@@ -219,6 +226,7 @@
+     constructor(config) {
+         this.agent = config.agent;
+         this.sessionManager = config.sessionManager;
++        this.nativeInputProof = config.nativeInputProof ?? NativeProof.fromPath(undefined, this.sessionId);
+         this.settingsManager = config.settingsManager;
+         this._scopedModels = config.scopedModels ?? [];
+         this._resourceLoader = config.resourceLoader;
+@@ -244,6 +252,8 @@
+         // Always subscribe to agent events for internal handling
+         // (session persistence, extensions, auto-compaction, retry logic)
+         this._unsubscribeAgent = this.agent.subscribe(this._handleAgentEvent);
++        this._loadNativeInputState();
++        this.agent.onContextReady = async (context) => await this._commitNativeContext(context);
+         this._installAgentToolHooks();
+         this._installAgentNextTurnRefresh();
+         this._installAgentRequestProjection();
+@@ -256,6 +266,77 @@
+         });
+         if (this._usesDefaultTools)
+             this._restoreToolsFromTranscript(this._defaultToolModifiers);
++    }
++    _loadNativeInputState() {
++        // Recovery corroborates stored rows; it never emits or replays an input.
++        this.nativeInputProof.recover(this.sessionManager);
++    }
++    _claimNativeInput(inputId, request) {
++        if (inputId === undefined) return false;
++        if (typeof inputId !== "string" || !/^[a-f0-9]{32}$/.test(inputId)) {
++            throw new Error("Native input ID must be 128-bit lowercase hex");
++        }
++        this.nativeInputProof.require(this.sessionManager);
++        const digest = createHash("sha256").update(`pi-input-request-v1\n${JSON.stringify(request)}`).digest("hex");
++        const previous = this.sessionManager.entryStore.trackedInputMetadata(inputId)?.inputDigest
++            ?? this._nativeInputClaims.get(inputId);
++        if (previous !== undefined) {
++            if (previous !== digest) throw new Error("Conflicting replay of native input ID");
++            return true; // exact replay: never create a second queue or user entry
++        }
++        this._nativeInputClaims.set(inputId, digest);
++        return false;
++    }
++    _releaseUnqueuedNativeInput(inputId) {
++        if (!inputId || this.sessionManager.getTrackedInput(inputId) ||
++            this._awaitingNativeInputIds.has(inputId) ||
++            this._steeringMessages.some((item) => item.inputId === inputId) ||
++            this._followUpMessages.some((item) => item.inputId === inputId)) return;
++        // The pinned core queue is the delivery authority. If its state cannot
++        // be inspected, retain the claim rather than risk a duplicate input.
++        const steering = this.agent.steeringQueue?.messages;
++        const followUp = this.agent.followUpQueue?.messages;
++        if (!Array.isArray(steering) || !Array.isArray(followUp) ||
++            steering.some((message) => message.inputId === inputId) ||
++            followUp.some((message) => message.inputId === inputId)) return;
++        this._nativeInputClaims.delete(inputId);
++    }
++    async _commitNativeContext(llmContext) {
++        const tracked = [];
++        const seen = new Set();
++        for (const message of llmContext.messages) {
++            if (message.role !== "user" || message.inputId === undefined) continue;
++            const inputId = message.inputId;
++            if (typeof inputId !== "string" || !/^[a-f0-9]{32}$/.test(inputId) || seen.has(inputId)) {
++                throw new Error("Invalid or duplicate native input in assembled Pi context");
++            }
++            seen.add(inputId);
++            const entry = this.sessionManager.getTrackedInput(inputId);
++            const claimedDigest = this._nativeInputClaims.get(inputId) ?? entry?.message.inputDigest;
++            if (typeof claimedDigest !== "string" || !/^[a-f0-9]{64}$/.test(claimedDigest) ||
++                !entry || entry.message.inputDigest !== claimedDigest ||
++                message.inputDigest !== claimedDigest) {
++                throw new Error("Model context contains an unbound native input ID");
++            }
++            if (this.sessionManager.flushInputDurably(inputId) !== entry.id) {
++                throw new Error("Native input durability check failed");
++            }
++            tracked.push({ inputId, sessionEntryId: entry.id });
++        }
++        for (const inputId of this._awaitingNativeInputIds) {
++            if (!seen.has(inputId)) throw new Error("Pending native input was removed from model context");
++        }
++        if (tracked.length === 0) return;
++        const digest = createHash("sha256")
++            .update(`pi-assembled-context-v1\n${JSON.stringify(llmContext)}`).digest("hex");
++        const records = this.nativeInputProof.require(this.sessionManager).commit(tracked, digest);
++        const generation = records[0].requestGeneration;
++        for (const record of records) {
++            const { inputId, sessionEntryId } = record;
++            this._nativeInputClaims.delete(inputId);
++            this._awaitingNativeInputIds.delete(inputId);
++            this._emit(record);
++        }
+     }
+     get modelRuntime() {
+         return this._modelRuntime;
+@@ -723,12 +804,22 @@
+             l(event);
+         }
+     }
+-    _emitQueueUpdate() {
+-        this._emit({
++    _emitQueueUpdate(bestEffort = false) {
++        const update = {
+             type: "queue_update",
+-            steering: [...this._steeringMessages],
+-            followUp: [...this._followUpMessages],
+-        });
++            steering: this._steeringMessages.map((item) => item.text),
++            followUp: this._followUpMessages.map((item) => item.text),
++        };
++        if (bestEffort) this._emitNativePresentation(update);
++        else this._emit(update);
++    }
++    _emitNativePresentation(event) {
++        // External SDK listeners are observers, not delivery or persistence
++        // authorities. Once core dequeues a tracked input, their exception
++        // cannot prevent its user message from reaching durable storage.
++        for (const listener of this._eventListeners) {
++            try { listener(event); } catch { /* No observer owns native input delivery. */ }
++        }
+     }
+     async _emitSessionCompactFailed(event) {
+         if (this._extensionRunner.hasHandlers("session_compact_failed")) {
+@@ -801,20 +892,25 @@
+         // When a user message starts, check if it's from either queue and remove it BEFORE emitting
+         // This ensures the UI sees the updated queue state
+         if (event.type === "message_start" && event.message.role === "user") {
++            this._nativeRunHadTrackedInput = this._nativeInputClaims.has(event.message.inputId);
+             this._overflowRecoveryAttempted = false;
+             const messageText = contentText(event.message.content, "");
+             // Check steering queue first
+-            const steeringIndex = this._steeringMessages.indexOf(messageText);
++            const steeringIndex = this._steeringMessages.findIndex((item) => event.message.inputId
++                ? item.inputId === event.message.inputId
++                : !item.inputId && item.text === messageText);
+             if (steeringIndex !== -1) {
+                 this._steeringMessages.splice(steeringIndex, 1);
+-                this._emitQueueUpdate();
++                this._emitQueueUpdate(event.message.inputId && this._nativeInputClaims.has(event.message.inputId));
+             }
+             else {
+                 // Check follow-up queue
+-                const followUpIndex = this._followUpMessages.indexOf(messageText);
++                const followUpIndex = this._followUpMessages.findIndex((item) => event.message.inputId
++                ? item.inputId === event.message.inputId
++                : !item.inputId && item.text === messageText);
+                 if (followUpIndex !== -1) {
+                     this._followUpMessages.splice(followUpIndex, 1);
+-                    this._emitQueueUpdate();
++                    this._emitQueueUpdate(event.message.inputId && this._nativeInputClaims.has(event.message.inputId));
+                 }
+             }
+             // Normalize queued images at delivery, before events and persistence see the message,
+@@ -826,7 +922,13 @@
+         }
+         // Emit to extensions first, then notify public listeners.
+         await this._emitExtensionEvent(event);
+-        this._emit(event.type === "agent_end" ? { ...event, willRetry: this._willRetryAfterAgentEnd(event) } : event);
++        if ((event.type === "message_start" || event.type === "message_end") &&
++            event.message?.role === "user" && this._nativeInputClaims.has(event.message.inputId)) {
++            this._emitNativePresentation(event);
++        }
++        else {
++            this._emit(event.type === "agent_end" ? { ...event, willRetry: this._willRetryAfterAgentEnd(event) } : event);
++        }
+         // Handle session persistence
+         if (event.type === "message_end") {
+             let entryId;
+@@ -840,7 +942,23 @@
+                 event.message.role === "assistant" ||
+                 event.message.role === "toolResult") {
+                 // Regular LLM message - persist as SessionMessageEntry
++                if (event.message.role === "user" && event.message.inputId !== undefined) {
++                    const claimedDigest = this._nativeInputClaims.get(event.message.inputId);
++                    if (typeof claimedDigest !== "string" || !/^[a-f0-9]{64}$/.test(claimedDigest) ||
++                        event.message.inputDigest !== claimedDigest) {
++                        throw new Error("Unclaimed or modified native user input");
++                    }
++                }
+                 entryId = this.sessionManager.appendMessage(event.message);
++                if (event.message.role === "user" && event.message.inputId !== undefined) {
++                    const durableId = this.sessionManager.flushInputDurably(event.message.inputId);
++                    if (entryId !== durableId) {
++                        throw new Error("Native input entry changed during durable append");
++                    }
++                    this._awaitingNativeInputIds.add(event.message.inputId);
++                    this._emit({ type: "input_committed", sessionId: this.sessionId,
++                        inputId: event.message.inputId, sessionEntryId: entryId });
++                }
+             }
+             if (entryId)
+                 this._entryIdsByMessage.set(event.message, entryId);
+@@ -873,6 +991,7 @@
+         }
+     };
+     _willRetryAfterAgentEnd(event) {
++        if (this._nativeRunHadTrackedInput) return false;
+         if (this._agentRunAbortRequested)
+             return false;
+         const settings = this.settingsManager.getRetrySettings();
+@@ -1024,6 +1143,10 @@
+                     replacement.content == null
+                     ? { ...replacement, content: [] }
+                     : replacement;
++                if (event.message.role === "user" && event.message.inputId &&
++                    (normalized.inputId !== event.message.inputId || normalized.inputDigest !== event.message.inputDigest)) {
++                    throw new Error("An extension removed or changed a tracked user input identity");
++                }
+                 this._replaceMessageInPlace(event.message, normalized);
+             }
+         }
+@@ -1536,14 +1659,26 @@
+         // have while idle. No run exists yet, so they cannot split a tool call from its result.
+         this._flushPendingBashMessages();
+         this._flushPendingCustomMessages();
+-        onStarted?.();
+         // Compaction before the prompt may have scheduled a retry; the new prompt replaces it.
+         this._failedResponse = undefined;
+         this._recordSelection();
+         // The run records the loadout in the transcript; restored tools that did not register by now
+         // are dropped, so a tool that never registers does not stay pending.
+         this._pendingToolNames.clear();
++        this._nativeRunHadTrackedInput = messages.some((message) => message.role === "user" &&
++            this._nativeInputClaims.has(message.inputId));
++        const originalStream = this.agent.streamFunction;
++        const originalFinishTurn = this.agent.finishTurn;
++        const boundedStream = (model, context, options) => originalStream(model, context,
++            this._nativeRunHadTrackedInput ? { ...options, maxRetries: 0 } : options);
++        const finishTurn = async (turn, signal) => {
++            if (this._nativeRunHadTrackedInput && turn.message?.stopReason === "length") return { action: "end" };
++            return originalFinishTurn ? await originalFinishTurn(turn, signal) : undefined;
++        };
++        this.agent.streamFunction = boundedStream;
++        this.agent.finishTurn = finishTurn;
+         try {
++            onStarted?.();
+             await this.agent.prompt(messages);
+             while (!this._agentRunAbortRequested) {
+                 if (await this._handlePostAgentRun()) {
+@@ -1559,7 +1694,14 @@
+                 await this.agent.continue();
+             }
+         }
++        catch (error) {
++            this._emit({ type: "native_operation_error", error: inspect(error) });
++            throw error;
++        }
+         finally {
++            if (this.agent.streamFunction === boundedStream) this.agent.streamFunction = originalStream;
++            if (this.agent.finishTurn === finishTurn) this.agent.finishTurn = originalFinishTurn;
++            this._nativeRunHadTrackedInput = false;
+             if (this._agentRunAbortRequested)
+                 this._finishCancelledRetry();
+             this._failedResponse = undefined;
+@@ -1604,6 +1746,7 @@
+                 role: "user",
+                 content: [{ type: "text", text }, ...normalized.images],
+                 timestamp: Date.now(),
++                ...(trigger.inputId ? { inputId: trigger.inputId, inputDigest: this._nativeInputClaims.get(trigger.inputId) } : {}),
+             });
+         }
+         // Inject any pending "nextTurn" messages as context alongside the starting message
+@@ -1635,6 +1778,14 @@
+         }
+         if (!message)
+             return this.agent.hasQueuedMessages();
++        if (this._nativeRunHadTrackedInput) {
++            const overflow = message.stopReason === "error" &&
++                isContextOverflow(message, this.model?.contextWindow ?? 0);
++            if (message.stopReason !== "stop" && !overflow) return false;
++            if (await this._checkCompaction(message)) return !this._agentRunAbortRequested;
++            this._nativeRunHadTrackedInput = false;
++            return message.stopReason === "stop" && this.agent.hasQueuedMessages();
++        }
+         if (this._isRetryableError(message) && (await this._prepareRetry(message))) {
+             if (this._agentRunAbortRequested)
+                 this._finishCancelledRetry();
+@@ -1662,6 +1813,7 @@
+         return !this._agentRunAbortRequested && this.agent.hasQueuedMessages();
+     }
+     async _runBeforeSettleBoundary() {
++        if (this._nativeRunHadTrackedInput) return false;
+         if (!this._extensionRunner.hasHandlers("agent_before_settle"))
+             return this.agent.hasQueuedMessages();
+         this._isBeforeSettle = true;
+@@ -1732,48 +1884,65 @@
+             this._deferredSettledActions.push(async () => await this.prompt(text, options));
+             return;
+         }
+-        const expandPromptTemplates = options?.expandPromptTemplates ?? true;
+-        const preflightResult = options?.preflightResult;
+-        // Handle extension commands first (execute immediately, even during streaming)
+-        // Extension commands manage their own LLM interaction via pi.sendMessage()
+-        if (expandPromptTemplates && text.startsWith("/")) {
+-            const handled = await this._tryExecuteExtensionCommand(text);
+-            if (handled) {
+-                // Extension command executed, no prompt to send
+-                preflightResult?.("handled");
+-                return;
+-            }
+-        }
+-        if (this._compactionAbortController !== undefined || this._branchSummaryAbortController !== undefined) {
+-            throw new Error("Cannot submit a prompt while compaction is in progress. Wait for compaction to finish and retry.");
+-        }
+-        // Reserve the context through async input hooks and auth checks so tree navigation cannot
+-        // start meanwhile (#9154).
+-        this._promptPreflightCount++;
+-        let prepared;
++        if (options?.inputId && (options.expandPromptTemplates ?? true) && text.startsWith("/")) {
++            this._throwIfExtensionCommand(text);
++        }
++        if (this._claimNativeInput(options?.inputId, {
++            kind: "prompt", text, images: options?.images ?? null,
++            streamingBehavior: options?.streamingBehavior ?? null,
++            expandPromptTemplates: options?.expandPromptTemplates ?? true, source: options?.source ?? "interactive",
++        })) {
++            options?.preflightResult?.("handled");
++            return;
++        }
+         try {
+-            prepared = await this._preparePrompt(text, options);
+-            if (!prepared)
+-                return;
+-            // A prompt sent while a run streams is queued into it, without requiring a model and auth.
++            const expandPromptTemplates = options?.expandPromptTemplates ?? true;
++            const preflightResult = options?.preflightResult;
++            // Handle extension commands first (execute immediately, even during streaming)
++            // Extension commands manage their own LLM interaction via pi.sendMessage()
++            if (expandPromptTemplates && text.startsWith("/")) {
++                const handled = await this._tryExecuteExtensionCommand(text);
++                if (handled) {
++                    // Extension command executed, no prompt to send
++                    preflightResult?.("handled");
++                    return;
++                }
++            }
++            if (this._compactionAbortController !== undefined || this._branchSummaryAbortController !== undefined) {
++                throw new Error("Cannot submit a prompt while compaction is in progress. Wait for compaction to finish and retry.");
++            }
++            // Reserve the context through async input hooks and auth checks so tree navigation cannot
++            // start meanwhile (#9154).
++            this._promptPreflightCount++;
++            let prepared;
++            try {
++                prepared = await this._preparePrompt(text, options);
++                if (!prepared)
++                    return;
++                // A prompt sent while a run streams is queued into it, without requiring a model and auth.
++                if (this.isStreaming) {
++                    await this._queuePrompt(prepared.text, prepared.images, options);
++                    return;
++                }
++                await this._validateModelAndAuth();
++            }
++            finally {
++                this._promptPreflightCount--;
++            }
++            // Check again: validating auth and returning from the awaits above yield, so a prompt sent in
++            // the same tick may have started a run meanwhile (#12186). Starting a second run would fail in
++            // agent.prompt() after before_agent_start ran and nextTurn messages were consumed. No await
++            // separates this check from _startRun marking the run active, so only one prompt can start.
+             if (this.isStreaming) {
+                 await this._queuePrompt(prepared.text, prepared.images, options);
+                 return;
+             }
+-            await this._validateModelAndAuth();
+-        }
+-        finally {
+-            this._promptPreflightCount--;
+-        }
+-        // Check again: validating auth and returning from the awaits above yield, so a prompt sent in
+-        // the same tick may have started a run meanwhile (#12186). Starting a second run would fail in
+-        // agent.prompt() after before_agent_start ran and nextTurn messages were consumed. No await
+-        // separates this check from _startRun marking the run active, so only one prompt can start.
+-        if (this.isStreaming) {
+-            await this._queuePrompt(prepared.text, prepared.images, options);
+-            return;
+-        }
+-        await this._startRun({ messageType: "user", prompt: prepared.text, images: prepared.images }, () => preflightResult?.("started"));
++            await this._startRun({ messageType: "user", prompt: prepared.text, images: prepared.images, inputId: options?.inputId }, () => preflightResult?.("started"));
++        }
++        catch (error) {
++            this._releaseUnqueuedNativeInput(options?.inputId);
++            throw error;
++        }
+     }
+     /**
+      * Run input hooks and expand skills and templates.
+@@ -1785,6 +1954,7 @@
+         // Emit input event for extension interception (before skill/template expansion)
+         const processedInput = await this._runInputHandlers(text, options?.images, options?.source ?? "interactive", this.isStreaming ? options?.streamingBehavior : undefined);
+         if (!processedInput) {
++            if (options?.inputId) throw new Error("Tracked input handled without an LLM context");
+             preflightResult?.("handled");
+             return undefined;
+         }
+@@ -1820,10 +1990,10 @@
+             throw new Error("Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.");
+         }
+         if (options.streamingBehavior === "followUp") {
+-            await this._queueFollowUp(text, images);
++            await this._queueFollowUp(text, images, options?.inputId);
+         }
+         else {
+-            await this._queueSteer(text, images);
++            await this._queueSteer(text, images, options?.inputId);
+         }
+         options.preflightResult?.("queued");
+     }
+@@ -1884,22 +2054,33 @@
+             return text; // Return original on error
+         }
+     }
+-    async _queueUserInput(text, images, behavior, source) {
++    async _queueUserInput(text, images, behavior, options) {
++        const source = options?.source ?? "interactive";
++        const inputId = options?.inputId;
+         if (text.startsWith("/")) {
+             this._throwIfExtensionCommand(text);
+         }
++        if (this._claimNativeInput(inputId, { kind: behavior === "steer" ? "steer" : "follow_up", text, images: images ?? null, source })) return "handled";
++        try {
+         const processedInput = await this._runInputHandlers(text, images, source, this.isStreaming ? behavior : undefined);
+-        if (!processedInput)
++        if (!processedInput) {
++            if (inputId) throw new Error("Tracked input handled without an LLM context");
+             return "handled";
++        }
+         let expandedText = this._expandSkillCommand(processedInput.text);
+         expandedText = expandPromptTemplate(expandedText, [...this.promptTemplates]);
+         if (behavior === "steer") {
+-            await this._queueSteer(expandedText, processedInput.images);
++            await this._queueSteer(expandedText, processedInput.images, inputId);
+         }
+         else {
+-            await this._queueFollowUp(expandedText, processedInput.images);
++            await this._queueFollowUp(expandedText, processedInput.images, inputId);
+         }
+         return "queued";
++        }
++        catch (error) {
++            this._releaseUnqueuedNativeInput(inputId);
++            throw error;
++        }
+     }
+     /**
+      * Queue a steering message while the agent is running.
+@@ -1911,7 +2092,7 @@
+      * @throws Error if text is an extension command
+      */
+     async steer(text, images, options) {
+-        return this._queueUserInput(text, images, "steer", options?.source ?? "interactive");
++        return this._queueUserInput(text, images, "steer", options);
+     }
+     /**
+      * Queue a follow-up message to be processed after the agent finishes.
+@@ -1922,37 +2103,54 @@
+      * @throws Error if text is an extension command
+      */
+     async followUp(text, images, options) {
+-        return this._queueUserInput(text, images, "followUp", options?.source ?? "interactive");
++        return this._queueUserInput(text, images, "followUp", options);
+     }
+     /**
+      * Internal: Queue a steering message (already expanded, no extension command check).
+      */
+-    async _queueSteer(text, images) {
+-        this._steeringMessages.push(text);
+-        this._emitQueueUpdate();
++    async _queueSteer(text, images, inputId) {
+         const content = [{ type: "text", text }];
+         if (images) {
+             content.push(...images);
+         }
+-        const message = { role: "user", content, timestamp: Date.now() };
+-        if (images?.length)
+-            this._queuedMessagesWithImages.add(message);
+-        this.agent.steer(message);
++        // The core queue owns delivery; an observer exception must not leave a
++        // display-only phantom with an inert exact-ID replay. Preserve the
++        // display identity even if an overridden core enqueue throws afterwards.
++        const message = { role: "user", content, timestamp: Date.now(),
++            ...(inputId ? { inputId, inputDigest: this._nativeInputClaims.get(inputId) } : {}) };
++        if (images?.length) this._queuedMessagesWithImages.add(message);
++        let coreQueued = false;
++        try {
++            this.agent.steer(message);
++        }
++        finally {
++            coreQueued = this.agent.steeringQueue?.messages?.includes(message) === true;
++            if (coreQueued) this._steeringMessages.push({ text, inputId });
++        }
++        if (!coreQueued) throw new Error("Pi core did not queue steering input");
++        this._emitQueueUpdate();
+     }
+     /**
+      * Internal: Queue a follow-up message (already expanded, no extension command check).
+      */
+-    async _queueFollowUp(text, images) {
+-        this._followUpMessages.push(text);
+-        this._emitQueueUpdate();
++    async _queueFollowUp(text, images, inputId) {
+         const content = [{ type: "text", text }];
+         if (images) {
+             content.push(...images);
+         }
+-        const message = { role: "user", content, timestamp: Date.now() };
+-        if (images?.length)
+-            this._queuedMessagesWithImages.add(message);
+-        this.agent.followUp(message);
++        const message = { role: "user", content, timestamp: Date.now(),
++            ...(inputId ? { inputId, inputDigest: this._nativeInputClaims.get(inputId) } : {}) };
++        if (images?.length) this._queuedMessagesWithImages.add(message);
++        let coreQueued = false;
++        try {
++            this.agent.followUp(message);
++        }
++        finally {
++            coreQueued = this.agent.followUpQueue?.messages?.includes(message) === true;
++            if (coreQueued) this._followUpMessages.push({ text, inputId });
++        }
++        if (!coreQueued) throw new Error("Pi core did not queue follow-up input");
++        this._emitQueueUpdate();
+     }
+     /** Replace a queued user message's images in place with normalized ones, appending hints to its text. */
+     async _normalizeQueuedMessageImages(message) {
+@@ -2095,11 +2293,19 @@
+      * @returns Object with steering and followUp arrays
+      */
+     clearQueue() {
+-        const steering = [...this._steeringMessages];
+-        const followUp = [...this._followUpMessages];
++        const steering = this._steeringMessages.map((item) => item.text);
++        const followUp = this._followUpMessages.map((item) => item.text);
++        const removed = this.agent.clearAllQueues();
++        const removedIds = new Set([...removed.steering, ...removed.followUp]
++            .map((message) => message.inputId).filter(Boolean));
++        for (const item of [...this._steeringMessages, ...this._followUpMessages]) {
++            if (item.inputId && removedIds.has(item.inputId) &&
++                !this.sessionManager.getTrackedInput(item.inputId)) {
++                this._nativeInputClaims.delete(item.inputId);
++            }
++        }
+         this._steeringMessages = [];
+         this._followUpMessages = [];
+-        this.agent.clearAllQueues();
+         this._emitQueueUpdate();
+         return { steering, followUp };
+     }
+@@ -2109,11 +2315,11 @@
+     }
+     /** Get pending steering messages (read-only) */
+     getSteeringMessages() {
+-        return this._steeringMessages;
++        return this._steeringMessages.map((item) => item.text);
+     }
+     /** Get pending follow-up messages (read-only) */
+     getFollowUpMessages() {
+-        return this._followUpMessages;
++        return this._followUpMessages.map((item) => item.text);
+     }
+     get resourceLoader() {
+         return this._resourceLoader;
+diff --git a/dist/core/sdk.d.ts b/dist/core/sdk.d.ts
+--- a/dist/core/sdk.d.ts
++++ b/dist/core/sdk.d.ts
+@@ -1,13 +1,14 @@
+ import { type ThinkingLevel } from "@earendil-works/pi-agent-core";
+ import { type Model } from "@earendil-works/pi-ai/compat";
+ import { AgentSession } from "./agent-session.ts";
++import type { NativeProofConfiguration } from "./native-proof-journal.js";
+ import type { LoadExtensionsResult, SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
+ import { ModelRuntime } from "./model-runtime.ts";
+ import type { ResourceLoader } from "./resource-loader.ts";
+ import { SessionManager } from "./session-manager.ts";
+ import { SettingsManager } from "./settings-manager.ts";
+ import { createBashTool, createCodingTools, createEditTool, createFindTool, createGrepTool, createLsTool, createPowerShellTool, createReadOnlyTools, createReadTool, createWriteTool, withFileMutationQueue } from "./tools/index.ts";
+-export interface CreateAgentSessionOptions {
++export interface CreateAgentSessionOptions extends NativeProofConfiguration {
+     /** Working directory for project-local discovery. Default: process.cwd() */
+     cwd?: string;
+     /** Global config directory. Default: ~/.pi/agent */
+diff --git a/dist/core/sdk.js b/dist/core/sdk.js
+--- a/dist/core/sdk.js
++++ b/dist/core/sdk.js
+@@ -318,6 +318,7 @@
+         excludedToolNames,
+         extensionRunnerRef,
+         sessionStartEvent: options.sessionStartEvent,
++        nativeInputProof: options.nativeInputProof,
+     });
+     const extensionsResult = resourceLoader.getExtensions();
+     return {
+diff --git a/dist/core/session-manager.d.ts b/dist/core/session-manager.d.ts
+--- a/dist/core/session-manager.d.ts
++++ b/dist/core/session-manager.d.ts
+@@ -276,6 +276,9 @@
+      * so it is easier to find them.
+      * These need to be appended via appendCompaction() and appendBranchSummary() methods.
+      */
++    assertNativeInputSafe(): boolean;
++    getTrackedInput(inputId: string): SessionMessageEntry | undefined;
++    flushInputDurably(inputId?: string): string;
+     appendMessage(message: Message | CustomMessage | BashExecutionMessage): string;
+     /** Append a thinking level change as child of current leaf, then advance leaf. Returns entry id. */
+     appendThinkingLevelChange(thinkingLevel: string): string;
+diff --git a/dist/core/session-manager.js b/dist/core/session-manager.js
+--- a/dist/core/session-manager.js
++++ b/dist/core/session-manager.js
+@@ -1,6 +1,7 @@
+ import { getCurrentSystemMessage, uuidv7, } from "@earendil-works/pi-ai";
++import { NativeFileUnavailable, PrivateNativeFile } from "./native-private-file.js";
+ import { randomUUID } from "crypto";
+-import { appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, readSync, statSync, writeFileSync, } from "fs";
++import { appendFileSync, closeSync, createReadStream, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, statSync, writeFileSync, } from "fs";
+ import { readdir, stat } from "fs/promises";
+ import { basename, dirname, join } from "path";
+ import { createInterface } from "readline";
+@@ -299,7 +300,7 @@
+ export function getDefaultSessionDir(cwd, agentDir = getDefaultAgentDir()) {
+     const sessionDir = getDefaultSessionDirPath(cwd, agentDir);
+     if (!existsSync(sessionDir)) {
+-        mkdirSync(sessionDir, { recursive: true });
++        mkdirSync(sessionDir, { recursive: true, mode: 0o700 });
+     }
+     return sessionDir;
+ }
+@@ -643,7 +644,7 @@
+  * Use buildSessionContext() to get the resolved message list for the LLM, which
+  * handles compaction summaries and follows the path from root to current leaf.
+  */
+-export class SessionManager {
++export class SessionManager extends PrivateNativeFile(Object) {
+     sessionId = "";
+     sessionFile;
+     sessionDir;
+@@ -661,6 +662,7 @@
+      *   The directory is created when the first session file is written.
+      */
+     constructor(cwd, customSessionDir, sessionFile, persist, newSessionOptions, preloadedFileEntries) {
++        super();
+         this.cwd = resolvePath(cwd);
+         const defaultSessionDir = getDefaultSessionDirPath(this.cwd);
+         // The cwd's own default directory counts as default storage, as in list() and continueRecent().
+@@ -776,8 +778,8 @@
+     _rewriteFile() {
+         if (!this.persist || !this.sessionFile)
+             return;
+-        mkdirSync(dirname(this.sessionFile), { recursive: true });
+-        const fd = openSync(this.sessionFile, "w");
++        mkdirSync(dirname(this.sessionFile), { recursive: true, mode: 0o700 });
++        const fd = openSync(this.sessionFile, "w", 0o600);
+         try {
+             for (const entry of this.fileEntries) {
+                 writeFileSync(fd, `${JSON.stringify(entry)}\n`);
+@@ -826,8 +828,8 @@
+         if (!this.flushed) {
+             if (!this._hasConversation())
+                 return;
+-            mkdirSync(dirname(this.sessionFile), { recursive: true });
+-            const fd = openSync(this.sessionFile, "wx");
++            mkdirSync(dirname(this.sessionFile), { recursive: true, mode: 0o700 });
++            const fd = openSync(this.sessionFile, "wx", 0o600);
+             try {
+                 for (const e of this.fileEntries) {
+                     writeFileSync(fd, `${JSON.stringify(e)}\n`);
+@@ -859,6 +861,72 @@
+             throw error;
+         }
+     }
++    get file() { return this.sessionFile; }
++    /** A proof and its transcript share privacy policy, not physical placement. */
++    assertNativeInputSafe() {
++        if (!this.persist || !this.sessionFile)
++            throw new NativeFileUnavailable("Native input requires a persisted owner-controlled session");
++        return this.requirePrivateNativeFile();
++    }
++    /** Find exactly one durable or pending native tracked input, including old branches. */
++    getTrackedInput(inputId) {
++        const rows = this.fileEntries.filter((entry) => entry.type === "message" &&
++            entry.message?.role === "user" && entry.message.inputId === inputId);
++        if (rows.length > 1) {
++            throw new Error("Duplicate native input ID in session");
++        }
++        return rows[0];
++    }
++    /**
++     * Tracked input durability is explicit: ordinary session autosave behavior is unchanged.
++     * A caller must use the returned entry ID only after file+new-parent fsync succeed.
++     */
++    flushInputDurably(inputId) {
++        this.assertNativeInputSafe();
++        if (inputId === undefined) {
++            const tracked = this.fileEntries.filter((entry) => entry.type === "message" &&
++                entry.message?.role === "user" && entry.message.inputId);
++            if (tracked.length !== 1) throw new Error("Explicit native input ID required");
++            inputId = tracked[0].message.inputId;
++        }
++        if (!/^[a-f0-9]{32}$/.test(inputId)) {
++            throw new Error("Invalid native input ID");
++        }
++        const entry = this.getTrackedInput(inputId);
++        if (!entry) {
++            throw new Error("Tracked input has not entered this session");
++        }
++        if (!this.flushed) {
++            const fd = openSync(this.sessionFile, "wx", 0o600);
++            try {
++                for (const item of this.fileEntries) {
++                    writeFileSync(fd, `${JSON.stringify(item)}\n`);
++                }
++                fsyncSync(fd);
++            }
++            finally {
++                closeSync(fd);
++            }
++            const parentFd = openSync(dirname(this.sessionFile), "r");
++            try {
++                fsyncSync(parentFd);
++            }
++            finally {
++                closeSync(parentFd);
++            }
++            this.flushed = true;
++        }
++        else {
++            const fd = openSync(this.sessionFile, "r");
++            try {
++                fsyncSync(fd);
++            }
++            finally {
++                closeSync(fd);
++            }
++        }
++        return entry.id;
++    }
+     /** Append a message as child of current leaf, then advance leaf. Returns entry id.
+      * Does not allow writing CompactionSummaryMessage and BranchSummaryMessage directly.
+      * Reason: we want these to be top-level entries in the session, not message session entries,
+@@ -866,6 +934,9 @@
+      * These need to be appended via appendCompaction() and appendBranchSummary() methods.
+      */
+     appendMessage(message) {
++        if (message?.role === "user" && message.inputId && this.getTrackedInput(message.inputId)) {
++            throw new Error("Native input ID is already present in this session");
++        }
+         const entry = {
+             type: "message",
+             id: generateId(this.byId),
+@@ -1423,7 +1494,7 @@
+         }
+         const dir = sessionDir ? normalizePath(sessionDir) : getDefaultSessionDir(resolvedTargetCwd);
+         if (!existsSync(dir)) {
+-            mkdirSync(dir, { recursive: true });
++            mkdirSync(dir, { recursive: true, mode: 0o700 });
+         }
+         // Create new session file with new ID but forked content
+         if (options?.id !== undefined) {
+@@ -1444,7 +1515,7 @@
+         };
+         // Write the header and all non-header entries through one fd. Reopening the file per entry
+         // is slow where open/close is expensive (e.g. filesystem security monitors).
+-        const fd = openSync(newSessionFile, "wx");
++        const fd = openSync(newSessionFile, "wx", 0o600);
+         try {
+             writeFileSync(fd, `${JSON.stringify(newHeader)}\n`);
+             for (const entry of sourceEntries) {
+diff --git a/dist/main.js b/dist/main.js
+--- a/dist/main.js
++++ b/dist/main.js
+@@ -31,6 +31,7 @@
+ import { applyHttpProxySettings, configureHttpDispatcher } from "./core/http-dispatcher.js";
+ import { resolveCliModel, resolveModelScopeWithDiagnostics } from "./core/model-resolver.js";
+ import { ModelRuntime } from "./core/model-runtime.js";
++import { NativeProof } from "./core/native-proof-journal.js";
+ import { restoreStdout, takeOverStdout } from "./core/output-guard.js";
+ import { resolveProjectTrusted } from "./core/project-trust.js";
+ import { formatMissingSessionCwdPrompt, getMissingSessionCwdIssue, getMissingSessionCwdOptions, MissingSessionCwdError, } from "./core/session-cwd.js";
+@@ -639,6 +640,8 @@
+         sessionManager.appendSessionInfo(name);
+     }
+     time("createSessionManager");
++    // Hold Core's exact file with the initially selected identity across runtime replacements.
++    const nativeInputProof = NativeProof.fromPath(parsed.nativeInputProof, sessionManager.getSessionId());
+     const trustStore = new ProjectTrustStore(agentDir);
+     const sessionCwd = sessionManager.getCwd();
+     const autoTrustOnReloadCwd = parsed.projectTrustOverride === undefined && !hasTrustRequiringProjectResources(sessionCwd)
+@@ -764,6 +767,7 @@
+             excludeTools: sessionOptions.excludeTools,
+             noTools: sessionOptions.noTools,
+             customTools: sessionOptions.customTools,
++            nativeInputProof,
+         });
+         const cliThinkingOverride = parsed.thinking !== undefined || cliThinkingFromModel;
+         if (created.session.model && cliThinkingOverride) {
+diff --git a/dist/modes/rpc/rpc-mode.js b/dist/modes/rpc/rpc-mode.js
+--- a/dist/modes/rpc/rpc-mode.js
++++ b/dist/modes/rpc/rpc-mode.js
+@@ -323,6 +323,7 @@
+                     images: command.images,
+                     streamingBehavior: command.streamingBehavior,
+                     source: "rpc",
++                    inputId: command.inputId,
+                     preflightResult: (disposition) => {
+                         preflightSucceeded = true;
+                         output(success(id, "prompt", { disposition }));
+@@ -340,11 +341,11 @@
+                 return undefined;
+             }
+             case "steer": {
+-                const disposition = await session.steer(command.message, command.images, { source: "rpc" });
++                const disposition = await session.steer(command.message, command.images, { source: "rpc", inputId: command.inputId });
+                 return success(id, "steer", { disposition });
+             }
+             case "follow_up": {
+-                const disposition = await session.followUp(command.message, command.images, { source: "rpc" });
++                const disposition = await session.followUp(command.message, command.images, { source: "rpc", inputId: command.inputId });
+                 return success(id, "follow_up", { disposition });
+             }
+             case "abort": {
+@@ -376,6 +377,8 @@
+                     autoCompactionEnabled: session.autoCompactionEnabled,
+                     messageCount: session.messages.length,
+                     pendingMessageCount: session.pendingMessageCount,
++                    nativeInputProofCapability: session.nativeInputProof.available(session.sessionManager) ? "pi-native-input-v1-live-only" : null,
++                    contextUsage: session.getContextUsage(),
+                 };
+                 return success(id, "get_state", state);
+             }
+diff --git a/dist/modes/rpc/rpc-types.d.ts b/dist/modes/rpc/rpc-types.d.ts
+--- a/dist/modes/rpc/rpc-types.d.ts
++++ b/dist/modes/rpc/rpc-types.d.ts
+@@ -14,17 +14,20 @@
+ export type RpcCommand = {
+     id?: string;
+     type: "prompt";
++    inputId?: string;
+     message: string;
+     images?: ImageContent[];
+     streamingBehavior?: "steer" | "followUp";
+ } | {
+     id?: string;
+     type: "steer";
++    inputId?: string;
+     message: string;
+     images?: ImageContent[];
+ } | {
+     id?: string;
+     type: "follow_up";
++    inputId?: string;
+     message: string;
+     images?: ImageContent[];
+ } | {
+@@ -154,6 +157,8 @@
+     followUpMode: "all" | "one-at-a-time";
+     sessionFile?: string;
+     sessionId: string;
++    nativeInputProofCapability?: "pi-native-input-v1-live-only" | null;
++    contextUsage?: SessionStats["contextUsage"];
+     sessionName?: string;
+     autoCompactionEnabled: boolean;
+     messageCount: number;
+diff --git a/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js b/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js
+--- a/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js
++++ b/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js
+@@ -271,6 +271,7 @@
+     // Convert to LLM-compatible messages (AgentMessage[] → Message[])
+     const llmMessages = await config.convertToLlm(messages);
+     const llmContext = normalizeContext({ messages: llmMessages });
++    await config.onContextReady?.(llmContext);
+     // Resolve API key (important for expiring tokens)
+     const resolvedApiKey = (config.getApiKey ? await config.getApiKey(config.model.provider) : undefined) || config.apiKey;
+     const response = await streamFunction(config.model, llmContext, {
+diff --git a/node_modules/@earendil-works/pi-agent-core/dist/agent.d.ts b/node_modules/@earendil-works/pi-agent-core/dist/agent.d.ts
+--- a/node_modules/@earendil-works/pi-agent-core/dist/agent.d.ts
++++ b/node_modules/@earendil-works/pi-agent-core/dist/agent.d.ts
+@@ -13,6 +13,7 @@
+     onPayload?: SimpleStreamOptions["onPayload"];
+     onResponse?: SimpleStreamOptions["onResponse"];
+     onProviderStreamEvent?: SimpleStreamOptions["onProviderStreamEvent"];
++    onContextReady?: (assembledContext: import("@earendil-works/pi-ai").Context) => Promise<void>;
+     beforeToolCall?: (context: BeforeToolCallContext, signal?: AbortSignal) => Promise<BeforeToolCallResult | undefined>;
+     afterToolCall?: (context: AfterToolCallContext, signal?: AbortSignal) => Promise<AfterToolCallResult | undefined>;
+     finishTurn?: FinishTurn;
+@@ -56,6 +57,7 @@
+     prepareRequest?: PrepareRequest;
+     prepareNextTurn?: (signal?: AbortSignal) => Promise<AgentLoopTurnUpdate | undefined> | AgentLoopTurnUpdate | undefined;
+     prepareNextTurnWithContext?: (context: PrepareNextTurnContext, signal?: AbortSignal) => Promise<AgentLoopTurnUpdate | undefined> | AgentLoopTurnUpdate | undefined;
++    onContextReady?: (assembledContext: import("@earendil-works/pi-ai").Context) => Promise<void>;
+     private activeRun?;
+     /** Session identifier forwarded to providers for cache-aware backends. */
+     sessionId?: string;
+diff --git a/node_modules/@earendil-works/pi-agent-core/dist/agent.js b/node_modules/@earendil-works/pi-agent-core/dist/agent.js
+--- a/node_modules/@earendil-works/pi-agent-core/dist/agent.js
++++ b/node_modules/@earendil-works/pi-agent-core/dist/agent.js
+@@ -81,7 +81,9 @@
+         return drained;
+     }
+     clear() {
++        const removed = this.messages;
+         this.messages = [];
++        return removed;
+     }
+ }
+ /**
+@@ -102,6 +104,7 @@
+     onPayload;
+     onResponse;
+     onProviderStreamEvent;
++    onContextReady;
+     beforeToolCall;
+     afterToolCall;
+     finishTurn;
+@@ -132,6 +135,7 @@
+         this.onPayload = runtimeOptions.onPayload;
+         this.onResponse = runtimeOptions.onResponse;
+         this.onProviderStreamEvent = runtimeOptions.onProviderStreamEvent;
++        this.onContextReady = runtimeOptions.onContextReady;
+         this.beforeToolCall = runtimeOptions.beforeToolCall;
+         this.afterToolCall = runtimeOptions.afterToolCall;
+         this.finishTurn = runtimeOptions.finishTurn;
+@@ -193,16 +197,15 @@
+     }
+     /** Remove all queued steering messages. */
+     clearSteeringQueue() {
+-        this.steeringQueue.clear();
++        return this.steeringQueue.clear();
+     }
+     /** Remove all queued follow-up messages. */
+     clearFollowUpQueue() {
+-        this.followUpQueue.clear();
++        return this.followUpQueue.clear();
+     }
+     /** Remove all queued steering and follow-up messages. */
+     clearAllQueues() {
+-        this.clearSteeringQueue();
+-        this.clearFollowUpQueue();
++        return { steering: this.clearSteeringQueue(), followUp: this.clearFollowUpQueue() };
+     }
+     /** Returns true when either queue still contains pending messages. */
+     hasQueuedMessages() {
+@@ -312,6 +315,7 @@
+             onPayload: this.onPayload,
+             onResponse: this.onResponse,
+             onProviderStreamEvent: this.onProviderStreamEvent,
++            onContextReady: this.onContextReady,
+             transport: this.transport,
+             thinkingBudgets: this.thinkingBudgets,
+             maxRetryDelayMs: this.maxRetryDelayMs,
+diff --git a/node_modules/@earendil-works/pi-agent-core/dist/types.d.ts b/node_modules/@earendil-works/pi-agent-core/dist/types.d.ts
+--- a/node_modules/@earendil-works/pi-agent-core/dist/types.d.ts
++++ b/node_modules/@earendil-works/pi-agent-core/dist/types.d.ts
+@@ -184,6 +184,8 @@
+      * ```
+      */
+     convertToLlm: (messages: AgentMessage[]) => Message[] | Promise<Message[]>;
++    /** Awaited native post-transform context boundary; errors prevent provider invocation. */
++    onContextReady?: (assembledContext: import("@earendil-works/pi-ai").Context) => Promise<void>;
+     /**
+      * Optional transform applied to the context before `convertToLlm`.
+      *
+diff --git a/node_modules/@earendil-works/pi-ai/dist/types.d.ts b/node_modules/@earendil-works/pi-ai/dist/types.d.ts
+--- a/node_modules/@earendil-works/pi-ai/dist/types.d.ts
++++ b/node_modules/@earendil-works/pi-ai/dist/types.d.ts
+@@ -397,6 +397,10 @@
+     role: "user";
+     content: string | (TextContent | ImageContent)[];
+     timestamp: number;
++    /** Native input identity; never infer from prompt text or the RPC command id. */
++    inputId?: string;
++    /** SHA-256 of the raw request, used only for exact replay checks. */
++    inputDigest?: string;
+ }
+ export interface AssistantMessage {
+     role: "assistant";
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -10 +10 @@
+-		"pi": "dist/bundle/cli.js"
++		"pi": "dist/cli.js"
+@@ -20 +20 @@
+-			"import": "./dist/bundle/rpc-entry.js"
++			"import": "./dist/rpc-entry.js"

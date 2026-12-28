@@ -1,0 +1,84 @@
+"""Declared policy at the existing all-stopped owner batch boundary."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from contextlib import nullcontext
+from typing import TYPE_CHECKING, NoReturn
+
+from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.restart_refusals import OwnerMaintenancePendingRefusal
+from agent_comms.registry.registry_document import RegistrySnapshot
+from agent_comms.registry.threads import Thread
+
+if TYPE_CHECKING:
+    from agent_comms.execution.owner_lifecycle import (
+        OwnerLifecycle,
+        OwnerRestartResult,
+        OwnerRestartSelection,
+    )
+    from agent_comms.execution.owner_restart import (
+        OwnerRestartRequest,
+        StoppedOwnerBatch,
+        StoppedOwnerFailure,
+    )
+
+
+class PreserveOwnerRuntime:
+    """An operation owns its audience and retained maintenance proof; normal restart needs no installation."""
+
+    def restart(self, lifecycle: OwnerLifecycle, request: OwnerRestartRequest) -> tuple[OwnerRestartResult, ...]:
+        """The cutover member owns which runtime may decode original records."""
+        from agent_comms.execution.owner_restart import ClaimedOwnerBatch
+
+        return ClaimedOwnerBatch.restart(lifecycle, request, self)
+
+    def owner_selection(
+        self, snapshot: RegistrySnapshot, owner: Thread, request: OwnerRestartRequest,
+    ) -> OwnerRestartSelection:
+        return request.owner_selection(snapshot, owner)
+
+    def require_restart_phase(self, lifecycle: OwnerLifecycle) -> None:
+        """Ordinary restarts require READY; maintained cutovers bind their hold."""
+        if lifecycle.maintenance.current_unlocked().turn_pending:
+            raise OwnerMaintenancePendingRefusal()
+
+    def stopped_resources(self, lifecycle: OwnerLifecycle):
+        """Acquire installation resources after the selected readers exit."""
+        return nullcontext()
+
+    def failed(self, failure: StoppedOwnerFailure) -> NoReturn:
+        """Release the operation's resources before reporting its failure.
+
+        Call restore_unchanged instead when the same processes can safely be
+        restored. Restoring them does not retry installation or input, and
+        either path still reports the exception that caused the failure.
+        """
+        self.leave_stopped(failure)
+
+    def leave_stopped(self, failure: StoppedOwnerFailure) -> NoReturn:
+        """A one-shot operation explicitly releases its failed-launch resources."""
+        failure.abandon()
+        raise failure
+
+    def launch_runtime(self, stopped: StoppedOwnerBatch) -> LaunchRuntime:
+        return stopped.handoff.launch_runtime
+
+    def require_selection(self, snapshot: RegistrySnapshot, owners: Sequence[Thread]) -> None:
+        pass
+
+    def require_launch(self, lifecycle: OwnerLifecycle) -> None:
+        # This operation installs nothing and cannot repair missing authority.
+        lifecycle.require_launch_authority()
+
+    def after_stopped(self, lifecycle: OwnerLifecycle) -> None:
+        pass
+
+    def recover(self, stopped: StoppedOwnerBatch) -> tuple[OwnerRestartResult, ...]:
+        # This member installs nothing. The shared handoff revalidates EVERY
+        # captured thread identity, input generation and process before any launch.
+        return stopped.handoff.restore(stopped.lifecycle)
+
+    def complete(self, stopped: StoppedOwnerBatch) -> tuple[OwnerRestartResult, ...]:
+        self.after_stopped(stopped.lifecycle)
+        return stopped.launch(self.launch_runtime(stopped))

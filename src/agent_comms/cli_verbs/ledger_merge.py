@@ -1,0 +1,21 @@
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Annotated
+
+from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
+from agent_comms.cli_verbs.cli_commands import LedgerMergedResult
+from agent_comms.nominal.field_codec import Argument
+
+
+@dataclass(frozen=True, kw_only=True)
+class LedgerMergeCliCommand(CliCommand, declared_name="ledger-merge"):
+    help = "Merge ledger updates from a JSON file"
+    merge_from: Annotated[str, Argument(flags=("--merge-from",))]
+    author: Annotated[str, Argument(flags=("--author",))]
+
+    def apply(self, ctx: CliBus) -> LedgerMergedResult:
+        ctx.ledger.merge(json.loads(Path(self.merge_from).read_text()), self.author)
+        return LedgerMergedResult()
