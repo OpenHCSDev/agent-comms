@@ -53,6 +53,18 @@ export function getNativeConfigDir(agentDir = getAgentDir()) {
                         "loadMcpConfig({ agentDir: getNativeConfigDir(),")
     mcp.write_text(code.replace('resolve(getAgentDir(), "mcp.json")',
                                 'resolve(getNativeConfigDir(), "mcp.json")'))
+    main_js = dist / "main.js"
+    main_code = replace_once(
+        main_js.read_text(),
+        'import { APP_NAME, ENV_SESSION_DIR, expandTildePath, getAgentDir, getPackageDir, VERSION } from "./config.js";',
+        'import { APP_NAME, ENV_SESSION_DIR, expandTildePath, getAgentDir, getNativeConfigDir, getPackageDir, VERSION } from "./config.js";',
+    )
+    main_code = replace_once(
+        main_code,
+        "const trustStore = new ProjectTrustStore(agentDir);",
+        "const trustStore = new ProjectTrustStore(getNativeConfigDir(agentDir));",
+    )
+    main_js.write_text(main_code)
 
 
 if __name__ == "__main__":
