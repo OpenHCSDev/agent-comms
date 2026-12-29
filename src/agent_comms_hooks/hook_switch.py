@@ -143,7 +143,7 @@ class StartVerb(HooksVerb, declared_name="start"):
     def run(self, home: Path) -> str:
         merge_json(home / ".claude/settings.json", self.switched)
         merge_antigravity(home, self.switched_antigravity)
-        AgentSettings.at(default_bus_root(home)).clear_global_rule_gate_off()
+        AgentSettings.at(default_bus_root(home)).clear_global_rule_gate_mode()
         if HookFamily.start_every(home):
             # Only a family stop removed entries; install writes them back.
             ClaudeCodeHarness(home).configure()

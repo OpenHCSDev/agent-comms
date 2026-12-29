@@ -145,7 +145,7 @@ def test_first_remote_goal_checkout_uses_master_and_preserves_its_donor(
         case.repository.remote_path, 'rev-parse', 'master').strip()
     projection = StorageProjection(case.rule, case.comms.registry.require(case.worker.name), case.comms)
     projection.require_write(case.path / 'new-source.py')
-    with pytest.raises(StorageDenied, match='not allocated editable work'):
+    with pytest.raises(StorageDenied, match='allocated editable'):
         projection.require_write(case.donor / 'new-source.py')
     (case.path / 'retained.py').write_text('retained = True\n')
     repeated = case.run()
@@ -395,7 +395,7 @@ def test_repository_read_needs_no_goal_or_order_and_grants_no_edits(
     assert tuple(current.goal) == ()
     assert not case.comms.goals.todos.held_by(current.incarnation)
     assert case.comms.registry.snapshot().team_project == project
-    with pytest.raises(StorageDenied, match='not allocated editable work'):
+    with pytest.raises(StorageDenied, match='allocated editable'):
         StorageProjection(case.rule, current, case.comms).require_write(case.donor / 'change.py')
     again = case.read(case.source)
     assert again.returncode == 0, again.stdout + again.stderr

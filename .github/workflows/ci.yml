@@ -121,9 +121,10 @@ jobs:
               print(path)
           EOF
           )
-          pytest -n auto --maxprocesses=8 --dist=worksteal --cov=agent_comms -v "${SHARD_FILES[@]}"
+          pytest -n auto --maxprocesses=8 --dist=worksteal --cov=agent_comms --cov-context=test -v "${SHARD_FILES[@]}"
 
       - name: Upload shard coverage data
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-shard-${{ matrix.shard }}

@@ -32,6 +32,7 @@ from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_reads import CheckoutSelectionRule, ThreadCheckoutSource
 from agent_comms.registry.thread_storage import CheckoutReuse, StoragePath, StorageRoots
 from agent_comms.registry.threads import Thread
+from agent_comms.registry.workspace_settings import WorkspaceSettings
 from agent_comms.storage.locked_store import DurableFile
 from agent_comms.storage.private_path import PrivateDirectoryRole
 from agent_comms.storage.storage_room import RoomAllocation
@@ -370,9 +371,18 @@ class StorageRule(
         path = cls.path_in(root)
         rule = FieldCodec.decode(cls, json.loads(path.read_text()) if path.exists() else {})
         if root.is_dir():
+            defaults = WorkspaceSettings()
             workspace = AgentSettings.at(root).workspace_for()
-            checkout = workspace.resolved_checkout_base(rule.checkout_base)
-            scratch = workspace.resolved_scratch_base(rule.scratch_base)
+            checkout = (
+                workspace.resolved_checkout_base(rule.checkout_base)
+                if workspace.checkout_root != defaults.checkout_root or not path.exists()
+                else rule.checkout_base
+            )
+            scratch = (
+                workspace.resolved_scratch_base(rule.scratch_base)
+                if workspace.scratch_root != defaults.scratch_root or not path.exists()
+                else rule.scratch_base
+            )
             if checkout != rule.checkout_base or scratch != rule.scratch_base:
                 rule = replace(rule, checkout_base=checkout, scratch_base=scratch)
         return rule

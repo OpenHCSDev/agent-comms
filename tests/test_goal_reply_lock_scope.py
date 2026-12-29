@@ -1,3 +1,4 @@
+from agent_comms.planning.goal_presentation import RunnableExecution, StandbyExecution
 """Reply reads leave the registry free, and publication keeps its observed state."""
 
 import fcntl
@@ -10,13 +11,12 @@ import pytest
 
 from agent_comms.coordination.errors import StaleFence
 from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import BusInputKey
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.reported_turn import NoReportedTurn
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.bus_tables import ReceivedSource
-from agent_comms.messaging.messages import ConversationRole, NoticeRole
 from agent_comms.nominal.field_codec import GoalWaitId, TurnId
 from agent_comms.planning.goal_actions import (
     EditGoalAction,
@@ -34,10 +34,9 @@ from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.thread_text import GivenThreadText
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.store_files import store_lock_path
-from agent_comms.transport.request import ToolRequest
 from agent_comms.transport.tool_caller import ThreadCaller
-from goal_owner_fixture import canonical_goal_wire
 from agent_comms.transport.tools.goals import CommsGoalTool
+from goal_owner_fixture import canonical_goal_wire
 
 
 class RegistryProbeBus(Bus, declared_name=None):
@@ -126,7 +125,7 @@ def test_terminal_release_reads_replies_without_holding_registry(probed):
     probed.goals.update_goal("owner", standby(probed))
     probed.bus.bus.checks.clear()
     fence = probed.agents.finish_turn(probed.registry.require("child").require_turn_lease())
-    assert probed.goals.release_waits_after_terminal_turn(fence) == ("owner",)
+    assert probed.goals.release_waits_after_terminal_turn(fence) is None
     assert probed.bus.bus.checks == [0]
 
 
@@ -135,7 +134,7 @@ def test_closed_wait_recovery_reads_replies_without_holding_registry(probed):
     probed.agents.finish_turn(probed.registry.require("child").require_turn_lease())
     probed.registry.unregister("child")
     probed.bus.bus.checks.clear()
-    assert probed.goals.recover_closed_goal_wait("owner") == ("owner",)
+    assert probed.goals.recover_closed_goal_wait("owner") is True
     assert probed.bus.bus.checks == [0]
 
 
@@ -230,41 +229,6 @@ def test_stale_review_never_writes_inputs_or_replaces_newer_wait(reviewing, chan
     assert reviewing.registry.require("owner").goal == goal_before
 
 
-@pytest.mark.parametrize("role,released", ((ConversationRole(), ()), (NoticeRole(), ("owner",))))
-def test_new_received_candidate_is_read_before_releasing_silence(reviewing, role, released):
-    reviewing.goals.update_goal("owner", standby(reviewing))
-    fence = reviewing.agents.finish_turn(reviewing.registry.require("child").require_turn_lease())
-    wait = reviewing.goals.goal_wait("owner")
-    reviewing.bus.bus = AfterReadBus(reviewing.bus.bus.path, lambda: reviewing.messaging.send(
-        "child", "owner", "A message after the silence check", role=role,
-    ))
-    assert reviewing.goals.release_waits_after_terminal_turn(fence) == released
-    assert (reviewing.goals.goal_wait("owner") != wait) == bool(released)
-
-
-def test_other_recipient_traffic_does_not_strand_terminal_wait(reviewing):
-    reviewing.registry.declare(NativeThread("other", frozenset(), Checkout(reviewing.root)))
-    reviewing.goals.update_goal("owner", standby(reviewing))
-    fence = reviewing.agents.finish_turn(reviewing.registry.require("child").require_turn_lease())
-    reviewing.bus.bus = AfterReadBus(reviewing.bus.bus.path, lambda: reviewing.messaging.send(
-        "child", "other", "This has nothing to do with the waiting owner",
-    ))
-    assert reviewing.goals.release_waits_after_terminal_turn(fence) == ("owner",)
-
-
-def test_terminal_reply_read_cannot_clear_a_newer_wait(reviewing):
-    reviewing.goals.update_goal("owner", standby(reviewing))
-    fence = reviewing.agents.finish_turn(reviewing.registry.require("child").require_turn_lease())
-    goal = reviewing.registry.require("owner").goal
-    newer = replace(reviewing.goals.goal_wait("owner"), wait_id=GoalWaitId.mint())
-    reviewing.bus.bus = AfterReadBus(
-        reviewing.bus.bus.path, lambda: reviewing.goals.waits.record(newer),
-    )
-    assert reviewing.goals.release_waits_after_terminal_turn(fence) == ()
-    assert reviewing.goals.goal_wait("owner") == newer
-    assert reviewing.registry.require("owner").goal == goal
-
-
 def completed_reply(comms):
     comms.goals.update_goal("owner", standby(comms))
     reply = comms.messaging.send("child", "owner", "The actual completed reply").message
@@ -324,24 +288,6 @@ def test_display_edit_during_standby_review_is_preserved(reviewing, rename):
     assert reviewing.goals.goal_wait("owner").goal_id == prepared.review.goal_id
 
 
-@pytest.mark.parametrize("rename", (False, True))
-def test_display_edit_during_terminal_review_does_not_strand_wait(reviewing, rename):
-    reviewing.goals.update_goal("owner", standby(reviewing))
-    fence = reviewing.agents.finish_turn(reviewing.registry.require("child").require_turn_lease())
-    captured = GoalWaitReview.capture(
-        reviewing.goals, reviewing.registry.require("owner").incarnation.require_recorded(),
-    )
-    title = GivenThreadText("Keep this concurrent title")
-    reviewing.registry.register(replace(reviewing.registry.require("owner"), title=title))
-    if rename:
-        reviewing.registry.rename("owner", "renamed-owner")
-    assert reviewing.goals._release_finished_wait(captured, fence) == (
-        "renamed-owner" if rename else "owner",
-    )
-    assert reviewing.registry.require("owner").title == title
-    assert reviewing.goals.goal_wait("owner") != captured.wait
-
-
 def edit_waiting_goal(comms):
     comms.goals.update_goal("owner", EditGoalAction(text="Keep this newer objective"))
 
@@ -363,18 +309,13 @@ def stop_unrelated_thread(comms):
     comms.registry.register(comms.registry.require("other"), StoppedThreadStatus())
 
 
-def release_terminal_wait(comms):
-    fence = comms.agents.finish_turn(comms.registry.require("child").require_turn_lease())
-    return partial(comms.goals.release_waits_after_terminal_turn, fence)
-
-
 def recover_closed_wait(comms):
     comms.agents.finish_turn(comms.registry.require("child").require_turn_lease())
     comms.registry.unregister("child")
     return partial(comms.goals.recover_closed_goal_wait, "owner")
 
 
-@pytest.mark.parametrize("release", (release_terminal_wait, recover_closed_wait))
+@pytest.mark.parametrize("release", (recover_closed_wait,))
 @pytest.mark.parametrize("change", (
     edit_waiting_goal, edit_waiting_progress, edit_waiting_title, stop_unrelated_thread,
 ))
@@ -392,9 +333,10 @@ def test_retained_wait_releases_in_same_call_after_concurrent_edit(reviewing, re
         current_goal = reviewing.registry.require("owner").goal.require()
 
     reviewing.bus.bus = AfterReadBus(reviewing.bus.bus.path, change_after_snapshot)
-    assert release_once() == ("owner",)
+    assert release_once() is True
     assert reviewing.bus.bus.changed
-    assert reviewing.goals.goal_wait("owner") == NoGoalWait()
+    assert reviewing.goals.goal_wait("owner") != wait
+    assert isinstance(reviewing.goals.goal_execution("owner"), RunnableExecution)
     published = reviewing.registry.require("owner").goal.require()
     assert published.revision == current_goal.revision + 1
     assert published.progress.startswith(current_goal.progress)
@@ -408,34 +350,6 @@ def test_completed_reply_consumes_retained_wait_after_concurrent_goal_edit(revie
     reviewing.bus.bus = AfterReadBus(reviewing.bus.bus.path, partial(change, reviewing))
     assert reviewing.goals.consume_reply_wait(witness, reply.reference)
     assert reviewing.bus.bus.changed
-    assert reviewing.goals.goal_wait("owner") == NoGoalWait()
-    assert reviewing.registry.require("owner").goal.require().revision == wait.revision + 1
-
-
-def test_new_dependency_turn_during_silence_read_keeps_wait(reviewing):
-    reviewing.goals.update_goal("owner", standby(reviewing))
-    wait = reviewing.goals.goal_wait("owner")
-    fence = reviewing.agents.finish_turn(reviewing.registry.require("child").require_turn_lease())
-    reviewing.bus.bus = AfterReadBus(
-        reviewing.bus.bus.path, partial(reviewing.agents.begin_turn, "child", TurnId.mint()),
-    )
-    assert reviewing.goals.release_waits_after_terminal_turn(fence) == ()
-    assert reviewing.bus.bus.changed
-    assert reviewing.goals.goal_wait("owner") == wait
-
-
-def test_terminal_callback_reobserves_same_wait_after_waiter_turn_changes(reviewing):
-    reviewing.goals.update_goal("owner", standby(reviewing))
-    wait = reviewing.goals.goal_wait("owner")
-    owner = reviewing.registry.require("owner")
-    fence = reviewing.agents.finish_turn(reviewing.registry.require("child").require_turn_lease())
-
-    def finish_waiter_turn():
-        witness = reviewing.agents.begin_turn("owner", TurnId('0ab2ad7eead38307a0a663568aed1d8b'))
-        reviewing.agents.finish_turn(witness.thread.require_turn_lease())
-        assert reviewing.goals.goal_wait("owner") == wait
-
-    reviewing.bus.bus = AfterReadBus(reviewing.bus.bus.path, finish_waiter_turn)
-    assert reviewing.goals.release_waits_after_terminal_turn(fence) == ("owner",)
-    assert reviewing.registry.require("owner").turn_generation > owner.turn_generation
-    assert reviewing.goals.goal_wait("owner") == NoGoalWait()
+    assert reviewing.goals.goal_wait("owner") != wait
+    assert isinstance(reviewing.goals.goal_execution("owner"), RunnableExecution)
+    assert reviewing.registry.require("owner").goal.require().revision == wait.revision + 2

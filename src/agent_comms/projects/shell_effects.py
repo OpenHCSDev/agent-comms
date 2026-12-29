@@ -461,7 +461,8 @@ class GitProgram(GitLaunch, ForbidsCommands):
 
     def effects(self, args: list[str], cwd: Path) -> tuple[StorageEffect, ...]:
         invocation = self.git_invocation(args, cwd)
-        effects = super().effects(invocation.args, cwd)
+        selected = (WriteStorageEffect(invocation.directory()),) if self.matches(invocation.args, self.verbs) else ()
+        effects = super().effects(invocation.args, cwd) + selected
         return tuple(effect.in_directory(invocation.directory) for effect in effects)
 
     verbs: ClassVar[tuple[tuple[str, ...], ...]] = (
