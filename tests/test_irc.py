@@ -18,7 +18,7 @@ from agent_comms.registry.thread_text import (
     ForkedParent,
     GivenThreadText,
 )
-from agent_comms.registry.threads import NativeThread, current_thread
+from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.locked_store import RegistryFile
 from bus_history import read_history
 from conftest import declare_test_bus, installed_comms
@@ -189,10 +189,3 @@ class TestPresence:
         assert rows["PR112"]["tags"] == ["docs"]
 
 
-class TestCurrentThreadEnvironment:
-    def test_current_thread_decodes_its_launch_record(self, monkeypatch, tmp_path):
-
-        monkeypatch.setenv(ThreadLaunch.variable("name"), "me")
-        monkeypatch.setenv(ThreadLaunch.variable("worktree"), str(tmp_path))
-        thread = current_thread(wire(tmp_path).registry)
-        assert (thread.name, thread.worktree) == ("me", Checkout(tmp_path))

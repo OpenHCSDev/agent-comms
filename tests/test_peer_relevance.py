@@ -51,11 +51,16 @@ def _wire(tmp_path, *threads):
     return comms
 
 
+def _context_relations(comms, name: str):
+    registry = comms.registry.snapshot()
+    return comms.relationships.context_relations_at(registry, registry.require(name))
+
+
 def _peers(comms, name):
     owner = comms.registry.require(name)
     context = TurnContext.for_owner(
         owner, NextContextTurn(), "", tuple(view.thread for view in comms.views.thread_views()),
-        comms.relationships.context_relations(name), comms.goals,
+        _context_relations(comms, name), comms.goals,
     )
     return next(s for s in context.segments if isinstance(s, CoordinationSegment)).peers
 
@@ -124,7 +129,7 @@ def test_peer_list_keeps_every_related_peer_whatever_its_name_or_the_thread_coun
 def _coordination_text(comms, name):
     owner = comms.registry.require(name)
     return CoordinationSegment.capture(
-        owner, tuple(view.thread for view in comms.views.thread_views()), comms.relationships.context_relations(name), comms.goals
+        owner, tuple(view.thread for view in comms.views.thread_views()), _context_relations(comms, name), comms.goals
     ).text()
 
 
@@ -224,18 +229,18 @@ def test_recent_direct_work_stays_addressable_without_bare_peer_inventory(tmp_pa
 
     comms = context_comms(tmp_path)
     original = publish_initial(comms, "Bob", "Alice", "Current work")
-    assert [r.peer.name for r in comms.relationships.context_relations("Alice")] == ["Bob"]
+    assert [r.peer.name for r in _context_relations(comms, "Alice")] == ["Bob"]
     assert _peers(comms, "Alice") == ()
     # context_comms records the test process as each thread's process, and no owner host
     # serves it: Bob's process has exited before the stop, which then retires a dead owner.
     comms.registry.register(replace(comms.registry.require("Bob"), process_identity=NoProcess()),
                             comms.registry.snapshot().status("Bob"))
     comms.owners.stop("Bob")
-    assert [r.peer.name for r in comms.relationships.context_relations("Alice")] == ["Bob"]
+    assert [r.peer.name for r in _context_relations(comms, "Alice")] == ["Bob"]
     comms.registry.remove("Bob")
     comms.registry.declare(NativeThread('Bob', frozenset(), Checkout(tmp_path), created_at=original.timestamp + 1))
     assert _peers(comms, "Alice") == ()
-    assert comms.relationships.context_relations("Alice") == ()
+    assert _context_relations(comms, "Alice") == ()
 
 
 def test_parent_binding_remains_without_bare_parent_inventory(tmp_path):

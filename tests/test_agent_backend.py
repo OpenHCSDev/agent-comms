@@ -41,7 +41,7 @@ from agent_comms.registry.threads import (
     NativeThread,
     Thread,
 )
-from agent_comms.transport.served_tools.served import ServedReadNativeChildProcessRuntimeRequest
+from agent_comms.transport.serving.owner_launch import ServedReadNativeChildProcessRuntimeRequest
 
 # -- registry ---------------------------------------------------------------
 

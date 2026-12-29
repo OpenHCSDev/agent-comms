@@ -89,7 +89,7 @@ from agent_comms.team.team_hud import OverloadDegradation
 from agent_comms.transcript.transcript_events import IncomingTranscript
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tools.team_reads import TeammateRead
-from agent_comms.transport.served_tools.served import invoke_tool
+from agent_comms.transport.tool_invocation import invoke_tool
 from agent_comms.ui_model import observation
 from agent_comms.ui_model.hud_groups import IdleGroup, PhasesDoneByPlanGroup
 from agent_comms.ui_model.message_category import HeartbeatCategory, InboundCategory, all_categories

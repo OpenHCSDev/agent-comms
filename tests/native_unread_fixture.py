@@ -22,10 +22,20 @@ def completed_counts(state, viewer):
     raise AssertionError("Native preparation did not cover the fixture")
 
 
+def has_indexing_unread(snapshot) -> bool:
+    return any(
+        value.waiting
+        for values in (
+            snapshot.unread.values(), snapshot.channel_unread.values(), snapshot.thread_unread.values()
+        )
+        for value in values
+    )
+
+
 def completed_snapshot(comms, worktree, **options):
     for _ in range(50):
         snapshot = comms.views.viewer_snapshot(worktree, **options)
-        if not snapshot.has_indexing_unread() and comms.views.transcript_reads.preparation is comms.views.transcript_reads._idle:
+        if not has_indexing_unread(snapshot) and comms.views.transcript_reads.preparation is comms.views.transcript_reads._idle:
             return snapshot
         futures = comms.views.transcript_reads.watch(frozenset(), lambda _: None)
         assert futures, "Snapshot is pending without native preparation"

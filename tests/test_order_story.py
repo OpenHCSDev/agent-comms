@@ -1,4 +1,5 @@
 """Native stories retain their append-only events across a copied bus and resend."""
+from conftest import copy_committed_tree
 
 
 import time
@@ -112,7 +113,7 @@ def test_order_story_copied_bus_strike_and_send_back_once(comms, tmp_path):
         current = comms.goals.todos.get(current.id)
         assert current.latest_message.message_id == message_id
     copied_root = tmp_path / "copy"
-    StoreBackup.copy_tree(comms.root, copied_root)
+    copy_committed_tree(comms.root, copied_root)
     copied = wire(copied_root)
     saved = copied.goals.todos.get("P1")
     stored_at = copied.goals.todos.path.stat().st_mtime_ns

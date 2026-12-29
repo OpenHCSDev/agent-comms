@@ -17,7 +17,7 @@ from agent_comms.coordination.assignment_states import (
     TriagePendingAssignment,
 )
 from agent_comms.coordination.attempt_start import AttemptStart
-from agent_comms.coordination.coordinator import StandaloneCoordination
+from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.coordination.owner_fence import prepare_fence_token
@@ -72,7 +72,7 @@ def retaining_coordinator(
 class RetainedSource:
     """A retained source: the standalone store a rebuild copies, the claims it holds and its path."""
 
-    store: StandaloneCoordination
+    store: Coordination
     claims: tuple[WakeAssignment, ...]
 
     @property
@@ -89,7 +89,7 @@ class HarnessSource(RetainedSource):
 @pytest.fixture
 def harness_source(tmp_path: Path) -> Iterator[HarnessSource]:
     path = tmp_path / 'source' / 'coordination.sqlite3'
-    with StandaloneCoordination(str(path), clock_ms=lambda: 1000) as store:
+    with Coordination(str(path), clock_ms=lambda: 1000) as store:
         store.participants.register(RECIPIENT_LOOKUP, committed=True)
         claim = WakeAssignment(
             assignment_id=AssignmentId.cohort(b'original-retained-claim'),
@@ -139,7 +139,7 @@ def test_retained_harness_group_keeps_exact_parts_and_existing_claims(
             'bridge': selected.bridge, 'recipient_lookup': selected.recipient_lookup,
             'message_id': selected.message_id,
         },))
-    with StandaloneCoordination(str(destination)) as retained:
+    with Coordination(str(destination)) as retained:
         with retained.session.read():
             db = retained.session._connection
             assert tuple(HarnessDelivery.select(db)) == (selected,)
@@ -195,7 +195,7 @@ class NativeGroupSource(RetainedSource):
 @pytest.fixture
 def native_group_source(tmp_path: Path) -> Iterator[NativeGroupSource]:
     comms = prepare_native_comms(wire(tmp_path / 'native-source'))
-    with StandaloneCoordination(str(comms.root / 'coordination.sqlite3'),
+    with Coordination(str(comms.root / 'coordination.sqlite3'),
                                 clock_ms=lambda: 1000) as store:
         store.participants.register(RECIPIENT_LOOKUP, committed=True)
         claims = tuple(WakeAssignment(
@@ -366,7 +366,7 @@ def test_selected_store_keeps_sqlite_high_water_without_rowid_mixin(
     destination = tmp_path / 'sequence-retained' / 'coordination.sqlite3'
     with retaining_coordinator(source.path, destination) as original:
         original.retain_keys(ExecutionRecord, keys)
-    with StandaloneCoordination(str(destination), clock_ms=lambda: 1000) as retained:
+    with Coordination(str(destination), clock_ms=lambda: 1000) as retained:
         with retained.session.read():
             assert tuple(RecoveryAudit.select(retained.session._connection, order_by=('audit_id',))) == audits[:selected_count]
         fresh_owner = ThreadLookup('5' * 32)

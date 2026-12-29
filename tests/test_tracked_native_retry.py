@@ -24,7 +24,7 @@ from agent_comms.execution.turn_failure import (
     NoTurnFailure,
     RetryableModelRequestFailure,
 )
-from agent_comms.execution.turn_goal_permission import InactiveGoalPermission, TurnGoalPermission
+from agent_comms.execution.turn_goal_permission import OwnerGoalPermission, TurnGoalPermission
 from agent_comms.execution.turn_inbox import SteerInputPolicy
 from agent_comms.execution.turn_input_source import AcceptedFollowingInput, DeliveredFollowingInput
 from agent_comms.execution.backend import TurnOutput
@@ -102,7 +102,7 @@ def test_failed_native_retry_end_requires_final_error_at_decode():
 
 def following(kind):
     values = dict(keys=(), acceptance=AcceptedTurn(InputId.mint()),
-                  goal_permission=TurnGoalPermission(InactiveGoalPermission()))
+                  goal_permission=TurnGoalPermission(OwnerGoalPermission(NoGoalAuthority())))
     return kind(**values, origins=()) if kind is DeliveredFollowingInput else kind(**values)
 
 

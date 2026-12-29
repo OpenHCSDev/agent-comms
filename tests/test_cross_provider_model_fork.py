@@ -49,7 +49,7 @@ from agent_comms.registry.threads import (
     ModelChoice,
     NativeThread,
 )
-from agent_comms.transport.served_tools.served import invoke_tool
+from agent_comms.transport.tool_invocation import invoke_tool
 from agent_comms.transport.tool_caller import HumanCaller, ThreadCaller
 from conftest import installed_comms
 

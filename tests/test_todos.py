@@ -1,6 +1,7 @@
 """Todo creation and assignment retain exact owners, revisions and request links."""
 
 from __future__ import annotations
+from conftest import team_on_root
 
 import argparse
 import asyncio
@@ -493,7 +494,7 @@ def pr_team(tmp_path, monkeypatch, proof_build_checkouts, durable_home, github_c
     # The source carries the copied plans; a second checkout of its repository would
     # be compared against the source's installed commit, which it never holds.
     # Verbs act as the teammate running them; no colleague stands in for an actor-less context.
-    team = Team.on_root('colleague', (source,), tmp_path)
+    team = team_on_root('colleague', (source,), tmp_path)
     team.comms.goals.todos.add_request(colleague.incarnation, "Repair the copied order workflow")
     return team
 
@@ -538,7 +539,7 @@ def test_order_pr_adopts_a_registered_companion_once(pr_team, proof_build_checko
     toad, textual = (next(graph.repository for graph in proof_build_checkouts
                           if graph.repository.github == package.repository)
                      for package in (ToadPackage, TextualPackage))
-    ctx = Team.on_root('colleague', (core, toad), pr_team.root)
+    ctx = team_on_root('colleague', (core, toad), pr_team.root)
     # Core already has PR 1: the companion link must name Toad's 1, never the order's repo.
     for repository in (toad, textual):
         github_cli.configure(repository.github)

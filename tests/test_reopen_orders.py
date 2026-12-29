@@ -1,4 +1,5 @@
 """Correct mistaken completion through the public problem operation, retaining its work."""
+from conftest import team_on_root
 import os
 from dataclasses import replace
 
@@ -39,7 +40,7 @@ def completed_draft(pr_team, request):
     declared = replace(order(source), check=OrderCheck(source.checkout, "printf 1", CountCheckResult(1)))
     if request.param:
         declared = replace(declared, scope=TriageScope())
-    ctx = type(ctx).on_root(owner.name, ctx.repos, ctx.root)
+    ctx = team_on_root(owner.name, ctx.repos, ctx.root, team_type=type(ctx))
     creator = owner
     owner_request = comms.goals.todos.add_request(creator.incarnation, "Finish every required phase").id
     original = comms.goals.todos.create(
@@ -140,7 +141,7 @@ def test_prepared_shared_maintenance_restores_only_the_recorded_holder(completed
     command = reopen(ctx, original, closed)
     with pytest.raises(TodoError, match="Prepare the corrected order check"):
         command.apply(closed)
-    peer = type(ctx).on_root("colleague", ctx.repos, ctx.root)
+    peer = team_on_root("colleague", ctx.repos, ctx.root, team_type=type(ctx))
     peer.call(CommsChangeProblemTool(problem=closed.id, operation=command))
     restored = ctx.comms.goals.todos.get(closed.id)
     assert restored.assignment == original.assignment

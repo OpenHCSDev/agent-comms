@@ -30,7 +30,6 @@ from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.team.standing_rules import (
     StorageHomeMissing,
-    StorageViolation,
 )
 from agent_comms.ui_model.teammate_state import TeammateState
 from order_scope_fixture import FIX_SCOPE
@@ -51,7 +50,7 @@ def test_storage_family_renders_each_broken_fact(
     configured_repository,
     has_home: bool,
     extra_count: int,
-    expected: set[type[StorageViolation]],
+    expected: set[type[StorageHomeMissing]],
 ) -> None:
     storage_case_goal_id = GoalId.mint()
     repository = tmp_path / "repository"
@@ -125,7 +124,7 @@ def test_storage_family_renders_each_broken_fact(
         ),
     )
     frame = capture_frame(comms, ProgressRead())
-    found = StorageViolation.broken(
+    found = StorageHomeMissing.broken(
         comms, observed=TeammateState.current(comms, frame), frame=frame)
     storage = UnitStorage.read(comms.registry.storage_rule, worker, RepositoryReads())
     assert {type(violation) for violation in found} == expected

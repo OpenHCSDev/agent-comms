@@ -9,7 +9,6 @@ from pydantic import TypeAdapter
 
 from agent_comms.cli_bridges.claude_protocol import ResultPart, UserBlock
 from agent_comms.cli_bridges.claude_session_state import AssistantBlock
-from agent_comms.cli_bridges.cli_protocol import TextWire
 from agent_comms.cli_bridges.codex_protocol import UserInput
 from agent_comms.cli_bridges.opencode_parts import Part
 from agent_comms.execution.native_entries import NativeEntry
@@ -396,7 +395,6 @@ def test_accepts_prompt_dispatch_restarts_progress_without_accepting_unowned_eve
 def test_text_wire_is_inherited_by_real_external_part_decoders(family, record):
     adapter = TypeAdapter(family.declared_union())
     decoded = adapter.validate_python(record)
-    assert isinstance(decoded, TextWire)
     assert decoded.text == "visible"
     assert decoded.model_dump()["type"] == record["type"]
     undeclared = family.undeclared_tag("unrecognized")

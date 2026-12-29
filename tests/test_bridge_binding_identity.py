@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.cli_bridges.bridge_binding import (
+from agent_comms.cli_bridges.shared import (
     Binding,
     BindingAddress,
     Options,

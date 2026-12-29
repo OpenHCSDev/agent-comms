@@ -1,4 +1,5 @@
 """Team replies select metadata, not message bodies or every registry row."""
+from conftest import copy_committed_tree
 
 import os
 import subprocess
@@ -78,7 +79,7 @@ def test_team_verb_answers_under_five_seconds(
     )
     Bus.install(Bus.path_in(comms.root), history=recorded_history(rows, snapshot))
     copied_root = tmp_path / "copied-bus"
-    StoreBackup.copy_tree(comms.root, copied_root)
+    copy_committed_tree(comms.root, copied_root)
     copied = wire(copied_root)
     assert set(copied.registry.snapshot().threads) == {*names, "colleague"}
     assert copied.bus.bus.revision() == 20000

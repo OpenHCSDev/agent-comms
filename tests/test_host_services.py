@@ -1,6 +1,7 @@
 """Restart success includes the connector's actual served read, not only its interpreter."""
 
 from __future__ import annotations
+from conftest import copy_committed_tree
 
 import asyncio
 import os
@@ -301,7 +302,7 @@ def connector_service(comms, tmp_path, monkeypatch, pinned_native, user_manager)
     for name in ("claude-ai", "worker"):
         comms.registry.declare(NativeThread(name, frozenset(), Checkout(comms.root)))
     copied = tmp_path / "copied-bus"
-    StoreBackup.copy_tree(comms.root, copied)
+    copy_committed_tree(comms.root, copied)
     with client_wire(copied) as copied_comms:
         copied_comms.registry.store.prepare_native_root()
     home = tmp_path / "home"
@@ -455,7 +456,7 @@ def test_failure_restores_stopped_services_once(
 def test_connector_refuses_a_different_published_bus(connector_service, tmp_path):
     service = connector_service
     other = tmp_path / "other-published-bus"
-    StoreBackup.copy_tree(service.launch.path, other)
+    copy_committed_tree(service.launch.path, other)
     route = ActiveRoute(other, RecordedBusIdentity.capture(Bus.path_in(other)))
     path = active_route_path()
     ActiveRoutePublisher(path).publish(
@@ -470,7 +471,7 @@ def test_connector_refuses_a_different_published_bus(connector_service, tmp_path
 def test_round_trip_refuses_a_different_requested_bus(connector_service, tmp_path, monkeypatch):
     service = connector_service
     other = tmp_path / "other-requested-bus"
-    StoreBackup.copy_tree(service.launch.path, other)
+    copy_committed_tree(service.launch.path, other)
     refused = RoundTripVerb(root=other, port=service.port).apply(service.store)
     assert isinstance(refused, str)
     assert str(Bus.path_in(service.launch.path)) in refused

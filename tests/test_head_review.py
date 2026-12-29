@@ -238,7 +238,7 @@ def test_qualification_records_each_open_order_cut_without_promoting_or_finishin
         assert not record.verdict.allows_integration()
         assert not HeadReview.accepted(request.repo, request.head)
         with pytest.raises(TodoError, match="no recorded ok verdict"):
-            MergeHeadReview.require_verdict_merge(record.verdict, request, context.repos)
+            _require_verdict_merge(record.verdict, request, context.repos)
 
     qualify_unchanged()  # Pending: the order still requires every unfinished clause.
     claim_order("P2", pull_request=request.pr, head=request.head)
@@ -479,7 +479,7 @@ def test_qualification_withdraws_acceptance_without_claiming_to_disarm_the_reque
     arms = tuple(call for call in github.calls() if call[:2] == ("pr", "merge"))
     assert arms == () and HeadReview.accepted(request.repo, request.head)
     with pytest.raises(ToolRefusedError, match="captured combined carrier"):
-        MergeHeadReview.require_verdict_merge(ReviewedHeadVerdict, request, team_as(comms.root, "colleague").repos)
+        _require_verdict_merge(ReviewedHeadVerdict, request, team_as(comms.root, "colleague").repos)
     invoke(comms, request, QualifiedHeadVerdict(QUALIFIED))
     assert StoredHeadReview.current_verdict(comms.goals.todos, request) is QualifiedHeadVerdict
     assert not HeadReview.accepted(request.repo, request.head)
@@ -906,14 +906,14 @@ def test_only_explicit_combined_promotion_arms_the_reviewed_head_and_reports_for
         assert f"#{request.pr} is a draft, so not armed" in capsys.readouterr().out
     assert StoredHeadReview.current_verdict(comms.goals.todos, request) is ReviewedHeadVerdict
     assert PromotedHeadReview.accepted(request.repo, request.head)
-    MergeHeadReview.require_verdict_merge(ReviewedHeadVerdict, request, context.repos)
+    _require_verdict_merge(ReviewedHeadVerdict, request, context.repos)
     # A stale pair of green carrier statuses cannot bypass current member decisions.
     member = inputs.source(pair.client.github).heads[0]
     QualifiedHeadVerdict(QUALIFIED).post(member.repo, member.head, "colleague", "withdraw member")
     assert HeadReview.accepted(request.repo, request.head)
     assert MergeHeadReview.accepted(request.repo, request.head)
     with pytest.raises(ToolRefusedError, match="no accepted exact-head source review"):
-        MergeHeadReview.require_verdict_merge(ReviewedHeadVerdict, request, context.repos)
+        _require_verdict_merge(ReviewedHeadVerdict, request, context.repos)
 
 
 @pytest.mark.parametrize("verdict", (UnderReviewHeadVerdict(), RejectedHeadVerdict(REASON)))
@@ -1546,7 +1546,7 @@ def test_a_request_no_order_links_reaches_the_thread_working_on_its_branch(
     assert stuck.line().endswith(" -> fix debt-src at its owner at armer")
 
     snapshot = comms.registry.snapshot()
-    assert snapshot.statuses["author"].is_stopped() and not snapshot.statuses["author"].is_archived()
+    assert snapshot.statuses["author"].stopped_items(True) and not snapshot.statuses["author"].is_archived()
     reader = WorkBranches(reviewed_source.checkout)
     worktrees = reader.worktrees()
     path = str(snapshot.require("author").worktree.path)
@@ -1660,3 +1660,8 @@ def test_a_request_still_red_a_day_after_it_opened_churns_however_often_it_moved
     assert "required check NRA gate failed" in churning.line()
     assert replace(churning, opened=now - 3600).began() > now
     assert replace(churning, blocks=()).began() == math.inf
+
+
+def _require_verdict_merge(verdict, request, repositories):
+    verdict.require_ok(request)
+    return MergeHeadReview.require_merge(request, repositories)

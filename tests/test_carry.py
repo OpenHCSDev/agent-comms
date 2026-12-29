@@ -447,7 +447,7 @@ def test_owner_stop_batch_reports_refusal_after_stopping_available_owners(comms,
         for outcome in stack.owners(comms.root, StopCliCommand, names):
             outcome.require_success(UpgradeRefused)
     saved = comms.registry.snapshot()
-    assert all(saved.status(name).is_stopped() for name in names[1:])
+    assert all(saved.status(name).stopped_items(True) for name in names[1:])
 
 
 async def test_the_install_start_stops_owners_under_its_hold(

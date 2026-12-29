@@ -11,13 +11,13 @@ from agent_comms.nominal.field_codec import (
     FrozenRecordMember,
     MalformedRecord,
     RecordMember,
-    SharedRecordMember,
+    FrozenRecordMember,
     SharedValueDecoding,
 )
 
 
 @dataclass
-class SharedSample(SharedRecordMember):
+class SharedSample(FrozenRecordMember):
     values: list[int]
     calls: ClassVar[int] = 0
 

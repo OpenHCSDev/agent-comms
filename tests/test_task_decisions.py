@@ -38,7 +38,7 @@ from agent_comms.task_attachments.task_sources import (
     UserTaskSupersession,
 )
 from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.served_tools.served import invoke_tool
+from agent_comms.transport.tool_invocation import invoke_tool
 from bus_history import read_history
 from conftest import declare_test_bus
 

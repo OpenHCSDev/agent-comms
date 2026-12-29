@@ -475,7 +475,8 @@ def private_comms(private_directory: Path) -> Iterator[Comms]:
         with LaunchRoot.from_path(root).selected():
             yield comms
     finally:
-        InstallLogs(root).stop_running()
+        for unit in InstallLogs(root).running():
+            unit.stop()
 
 
 @pytest.fixture
@@ -491,7 +492,7 @@ def configured_repository(durable_home: Path, github_cli) -> Callable[[Comms, *t
 
     def configure(bus: Comms, *check_repositories: Repo) -> Team:
         github_cli.configure(*(repo.github for repo in (*check_repositories, repository)))
-        return Team.on_root(
+        return team_on_root(
             'colleague', (*check_repositories, repository), bus.root,
         )
 
@@ -764,3 +765,58 @@ def admitted_binding(comms: Comms, actor: str = "claude-code", session: str = "s
 @pytest.fixture
 def team_binding(team_bus: Comms) -> Binding:
     return admitted_binding(team_bus)
+
+
+def team_on_root(actor: str, repos: tuple[Repo, ...], root: Path, *, team_type: type[Team] = Team) -> Team:
+    from agent_comms.registry.registry_document import RegisteredTeamProject
+    from agent_comms.transport.tool_caller import PeerCaller
+    context = team_type.read_root(root)
+    context.comms.registry.require(actor)
+    context.comms.registry.set_team_project(RegisteredTeamProject(repos))
+    return context.model_copy(update={"actor": PeerCaller(actor)})
+
+
+def copy_committed_tree(source: Path, target: Path, *, excluded: tuple[Path, ...] = ()) -> None:
+    import shutil
+    import stat
+    from agent_comms.storage.locked_store import InstallationFiles
+    from agent_comms.storage.locked_store import LiveFilesRequest, LockedStore
+
+    paths = tuple(path for path in source.rglob("*") if path.is_file() and not path.is_symlink())
+    owners = {
+        resource.live(source): resource.owner
+        for resource in InstallationFiles(LiveFilesRequest(source)).owned_files(paths)
+    }
+    omitted = set(paths) - owners.keys() | set(excluded)
+    omitted.update(
+        member for path, owner in owners.items() for member in owner.files(path) if member != path
+    )
+
+    def passes(path: Path) -> bool:
+        if path in omitted:
+            return False
+        if path in owners:
+            return True
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            return False
+        return stat.S_ISDIR(mode) or stat.S_ISLNK(mode)
+
+    def transient(directory: str, names: list[str]) -> set[str]:
+        return {
+            path.name
+            for path in (Path(directory) / name for name in names)
+            if LockedStore.is_staging(path) or not passes(path)
+        }
+
+    def copy_file(original: str, destination: str) -> Path:
+        return owners[Path(original)].copy_file(original, destination)
+
+    shutil.copytree(source, target, symlinks=True, ignore=transient, copy_function=copy_file)
+
+
+def latest_addressed(bus, senders: frozenset[str], targets: frozenset[str]):
+    from agent_comms.messaging.bus import AddressedRow
+    with bus.observing() as db:
+        return AddressedRow.latest(db, senders, targets)

@@ -19,7 +19,6 @@ from agent_comms.execution.acp import SdkSessionConnection
 from agent_comms.cli_bridges.history import History
 from agent_comms.comms import Comms
 from agent_comms.execution.acp_extension import LiveQueueScope, PromptRequest, QueueScope
-from agent_comms.execution.acp_tool_action import AcpToolAction
 from agent_comms.execution.agent_event_updates import AcpEventConsumer
 from agent_comms.execution.channel_input_batch import InputBatch
 from agent_comms.execution.config_options import ConfigOption, ConfigOptions, SessionConfigOption
@@ -91,7 +90,7 @@ from agent_comms.registry.registry_document import (
     RegistrySnapshot,
 )
 from agent_comms.registry.registry_names import RegistryNames
-from agent_comms.registry.relationship_source import RelationshipSource
+from agent_comms.registry.history_read_source import HistoryReadSource
 from agent_comms.registry.task_owner import TaskOwner
 from agent_comms.registry.task_registry import TaskRegistry
 from agent_comms.registry.thread_creation import ThreadCreationSource
@@ -187,8 +186,8 @@ def test_display_choice_runtime_contracts_resolve(order: type[ThreadSort] | type
 
 
 def test_relationship_projection_contract_resolves() -> None:
-    assert get_type_hints(ThreadRelationships.__init__)["views"] is RelationshipSource
-    assert get_type_hints(RelationshipSource.thread_views)["return"]
+    assert get_type_hints(ThreadRelationships.__init__)["views"] is HistoryReadSource
+    assert get_type_hints(HistoryReadSource.thread_views)["return"]
 
 
 @pytest.mark.parametrize("state", GoalState.members_with(GoalState))
@@ -222,7 +221,7 @@ def test_generation_failure_read_names_its_stored_row() -> None:
 
 @pytest.mark.parametrize(
     "state",
-    (AcpEventConsumer, AcpToolAction, AgentCommsUpdate, LiveQueueScope, PromptRequest, QueueScope,
+    (AcpEventConsumer, AgentCommsUpdate, LiveQueueScope, PromptRequest, QueueScope,
      GoalScheduler, ConfigOption, ConfigOptions, SessionConfigOption, SessionConfigOptions,
      InputDrain, FollowingInputs, OwnerFollowingInputs, TrackedTurnSession, PrivateSendClaim,
      SessionLifecycle, AttachedSessionLifecycle, TurnRunner, AcpSelectedWriteAuthority,

@@ -36,7 +36,9 @@ from agent_comms.execution.owner_protocol import (
     OwnerResult,
     OwnerUpdate,
 )
-from agent_comms.execution.runtime import RuntimeConnection, present_session
+from types import SimpleNamespace
+from agent_comms.nominal.field_codec import AcpSessionId
+from agent_comms.execution.runtime import RuntimeProxy, present_session
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.messaging.owner_scoped_read import OwnerReadRuntimeRequest
@@ -69,8 +71,7 @@ async def test_dispatched_request_without_a_reply_remains_unknown_and_is_not_rep
     process = ProcessIdentity.capture(os.getpid())
     owner = declare_owner(comms, "reply-loss", process)
     async with silent_socket(comms, process) as received:
-        connection = RuntimeConnection(
-            comms, owner.incarnation, socket_path(comms.root, process.pid),
+        connection = RuntimeProxy(SimpleNamespace(_comms=comms), owner.incarnation, AcpSessionId("probe"), socket_path(comms.root, process.pid),
         )
         try:
             with pytest.raises(OwnerReplyLostError) as lost:

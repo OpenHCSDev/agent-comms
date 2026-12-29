@@ -152,7 +152,7 @@ def test_live_owner_cannot_retire_frozen_reply_and_partial_publication_is_not_un
             resolve_retained_response_dispatches(case.store, case.bus, boundary,
                                                 owner_lookup=case.owner_lookup)
         with pytest.raises(RecoveryBlocked):
-            with VerifiedOwnerLoss.observe_native_release(case.store, "exec"):
+            with _observe_native_release(case.store, "exec"):
                 pytest.fail("a live owner is not a released owner")
         publish_fenced_response(case.store, case.bus, case.fence,
                                 exact_target=routes[0], owner_witness=case.witness)
@@ -161,3 +161,11 @@ def test_live_owner_cannot_retire_frozen_reply_and_partial_publication_is_not_un
         assert case.store.get("exec").is_current
     finally:
         case.close()
+
+
+from contextlib import contextmanager as _cm
+@_cm
+def _observe_native_release(store, execution_id: str):
+    with VerifiedOwnerLoss._observing(store) as (releases, boundary):
+        with VerifiedOwnerLoss.observe_acquired_release(store, execution_id, boundary, releases) as proof:
+            yield proof

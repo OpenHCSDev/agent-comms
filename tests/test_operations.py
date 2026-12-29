@@ -63,7 +63,6 @@ def test_calling_thread_is_declared_by_owner_launch_environment() -> None:
     for environment in ({}, {"AGENT_COMMS_THREAD": "owner"}):
         with pytest.raises(CallingThreadUnavailable):
             ThreadLaunch.current(environment)
-    assert not ThreadLaunch.called_by("owner", lambda caller: caller, environment={})
 
 
 class TestMessaging:

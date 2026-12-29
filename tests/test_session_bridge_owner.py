@@ -1,4 +1,5 @@
 """The real SessionStart program must leave an installable serve after hook exit."""
+from agent_comms.cli_bridges.bridge_pause import SessionBridge
 
 import asyncio
 import json
@@ -112,7 +113,7 @@ def test_session_start_hook_exit_preserves_the_recorded_owner_for_install_pause(
             with pytest.raises(RuntimeError, match='older watch'):
                 Serve.launch(claim, lambda: ProcessIdentity.capture(os.getpid()), transcript)
             assert observed.process.alive()
-            (bridge,) = Serve.running(home)
+            (bridge,) = SessionBridge.running(home)
             with ExitStack() as resources:
                 paused = bridge.pause(resources)
                 assert paused.bridge.observed.owner == expected

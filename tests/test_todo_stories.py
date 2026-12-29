@@ -1,4 +1,5 @@
 """History is durable, append-only, and never decoded for a board read."""
+from conftest import team_on_root
 import sqlite3
 import sys
 import time
@@ -167,7 +168,7 @@ def test_team_unstrike_selects_the_newest_live_record(recorded_problem, source_r
     second = replace(first, expected_revision=struck.revision,
         reason="The worker omitted the installed application check for its changed owner.")
     store.apply("P1", second)
-    colleague = Team.on_root("colleague", (source_repository,), comms.root)
+    colleague = team_on_root("colleague", (source_repository,), comms.root)
     colleague.unstrike("P1", "The second strike was issued in error after the required owner was repaired.")
     assert store.get("P1").live_strikes() == (first,)
 

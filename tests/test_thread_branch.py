@@ -25,7 +25,7 @@ from agent_comms.transport.background_runs import (
     ShellRun,
 )
 from agent_comms.transport.served_tools.ui_reads import ServedCommsThreadBranchTool
-from agent_comms.transport.tool_caller import ActsForTeam
+from agent_comms.transport.tool_caller import ForkCaller
 from agent_comms.transport.tools.background import CommsRunBackgroundTool
 from agent_comms.transport.tools.sidebar import ThreadBranch
 from agent_comms.ui_model.sidebar import ObservedSidebar, SidebarModel
@@ -98,7 +98,7 @@ def test_a_threads_branch_lists_its_running_runs_and_none_that_ended(wired: Comm
     assert [run.run_id for run in runs.members()] == [running.run_id]
 
 
-class ConnectorCaller(ActsForTeam):
+class ConnectorCaller(ForkCaller):
     """A connector client acting for PR111, with no transcript bridge of its own."""
 
     def authority(self, comms: Comms):

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.transport.connector_caller import ThreadConnectorCaller
+from agent_comms.transport.connector_caller import ForkingCaller
 from agent_comms.transport.host_logs import (
     ConnectorHostLog,
     HostLog,
@@ -106,5 +106,5 @@ def test_processes_are_named_by_program_and_never_by_their_arguments(tmp_path):
 
 
 def test_a_session_on_a_grant_can_read_it():
-    assert "comms_host_log" in ThreadConnectorCaller.exposed(object.__new__(ThreadConnectorCaller))
+    assert "comms_host_log" in ForkingCaller.exposed(object.__new__(ForkingCaller))
     assert CommsHostLogTool.read_only_hint

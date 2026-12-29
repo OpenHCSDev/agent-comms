@@ -1,3 +1,4 @@
+from conftest import copy_committed_tree
 from agent_comms.transport.tool_invocation import invoke_tool
 """The claude.ai connector: OAuth in front of an MCP transport over the ToolRequest family."""
 
@@ -275,7 +276,7 @@ def connector(store: ConnectorStore, root: Path, comms: Comms):
 def copied_connector(connector, tmp_path):
     async def copy():
         copied_root = tmp_path / ".agent-comms"
-        await asyncio.to_thread(StoreBackup.copy_tree, connector.root, copied_root)
+        await asyncio.to_thread(copy_committed_tree, connector.root, copied_root)
         return Connector(ConnectorStore.at(tmp_path / "copied-auth"), connector.issuer, copied_root)
     return copy
 

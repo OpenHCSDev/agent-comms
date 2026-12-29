@@ -91,7 +91,7 @@ class FollowingContext:
             streaming_behavior=SteerInputPolicy,
             # This command-data control never starts a tool transport or connects here.
             owner_tools=OwnerToolConnection(str(self.claim.session.identity.path) + '.unused', 'unused'),
-            tools=(),
+           
         )
 
     async def verify(self, event: ContextCommitted | None = None) -> NativeContextProof:

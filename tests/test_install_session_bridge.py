@@ -1,4 +1,5 @@
 """Real session endpoint retirement; no live home, provider, or package mutation."""
+from agent_comms.cli_bridges.bridge_pause import SessionBridge
 
 
 
@@ -189,7 +190,7 @@ def test_real_monitor_survives_bridge_retirement_and_requires_a_fresh_probe(tmp_
         )
         cleanup.callback(stop, monitor)
         first = probe(monitor)
-        (bridge,) = Serve.running(home)
+        (bridge,) = SessionBridge.running(home)
         with ExitStack() as resources:
             bridge.pause(resources)
             assert monitor.poll() is None
@@ -335,7 +336,7 @@ def test_installer_pause_closes_the_real_bridge_and_eof_never_replays_or_relaunc
         with Binding.open(directory / 'claude-bridge-historical-copy') as db:
             binding.bind(db)
         # Historical journals can name the same canonical live claim.
-        (bridge,) = Serve.running(home)
+        (bridge,) = SessionBridge.running(home)
         assert bridge.observed.process == observed.process
         with ExitStack() as resources:
             paused = bridge.pause(resources)
@@ -359,7 +360,7 @@ def test_installer_discovers_the_live_claim_independent_of_state_directory(
     with session_bridge(tmp_path, bridge_home,
                         state_directory=bridge_home / state_directory) as (
             home, claim, observed, child, log, _):
-        (bridge,) = Serve.running(home)
+        (bridge,) = SessionBridge.running(home)
         assert bridge.claim == claim
         assert bridge.observed.process == observed.process
         with ExitStack() as resources:
@@ -417,7 +418,7 @@ def test_install_swap_keeps_the_claim_and_resumes_the_same_process_on_the_new_ru
         assert observed.runtime.prefix == old.prefix.resolve()
         packet = json.dumps(dict(session_id=claim.thread, hook_event_name='SessionStart',
                                  transcript_path=str(observed.transcript)))
-        (bridge,) = Serve.running(home)
+        (bridge,) = SessionBridge.running(home)
         bridges = SessionBridgeResumes()
         with ExitStack() as cleanup:
             with bridges.holding((bridge,)):

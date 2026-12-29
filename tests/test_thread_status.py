@@ -1,3 +1,4 @@
+from agent_comms.transport.tool_invocation import invoke_tool
 """Presence behavior across persisted lifecycle changes and current UI consumers."""
 
 import json
@@ -45,7 +46,6 @@ from agent_comms.transport.request import ToolRequest
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.served_tools.served import (
     ServedCommsStartTool as CommsStartTool,
-    invoke_tool,
 )
 from agent_comms.ui_model.status import ThreadStatusModel
 from conftest import installed_comms

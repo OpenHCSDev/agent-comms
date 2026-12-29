@@ -9,7 +9,7 @@ import pytest
 
 from agent_comms.coordination.assignment_states import DeferredAssignment, FullPendingAssignment
 from agent_comms.coordination.cohort import pending_sealed_assignments
-from agent_comms.coordination.cohort_foreground import AcceptsDeliveries
+from agent_comms.coordination.cohort import DrainRecipient
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.execution.input_attempt import NotSentInput
@@ -31,7 +31,7 @@ async def reserve_one(comms, agent, root_id, owner, body):
     message = publish_initial(comms, "sender", owner.name, body)
     store_path = comms.root / "coordination.sqlite3"
     lookup = owner.incarnation.lookup
-    await AcceptsDeliveries(
+    await DrainRecipient(
         bus=comms.bus, root_id=root_id, thread_name=owner.name,
     ).accepted(store_path)
     with Coordination(str(store_path)) as store:

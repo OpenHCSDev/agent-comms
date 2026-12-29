@@ -1,3 +1,4 @@
+from agent_comms.messaging.channels import JoinedMembership
 """Shadow-only wake and exact-route decisions; live compatibility stays unchanged."""
 
 from dataclasses import replace
@@ -13,7 +14,6 @@ from agent_comms.messaging.messages import (
     AckKind,
     HandoffKind,
     InfoKind,
-    JoinedMembership,
     MembershipConversationRole,
     Message,
     MessageKind,
@@ -28,7 +28,6 @@ from agent_comms.messaging.wake import (
     MessageControl,
     OrdinaryControl,
     SystemControl,
-    resolve_wake,
     resolve_wake_cohort,
 )
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, ThreadLookup
@@ -87,6 +86,18 @@ def audience(message: Message, members: tuple[FrozenRecipient, ...] = MEMBERS) -
     )
 
 
+def resolve_member(
+    manifest: AudiencedMessage,
+    *,
+    recipient: FrozenRecipient,
+    control: type[MessageControl],
+) -> RecipientDecision | None:
+    cohort = resolve_wake_cohort(manifest, control=control)
+    if recipient not in manifest.recipients:
+        return None
+    return cohort[manifest.recipients.index(recipient)]
+
+
 def decide(
     message: Message,
     lookup: ThreadLookup = SENDER_LOOKUP,
@@ -97,7 +108,7 @@ def decide(
         (member for member in members if member.recipient_lookup == lookup),
         FrozenRecipient(lookup, "outsider"),
     )
-    return resolve_wake(
+    return resolve_member(
         audience(message, members), recipient=recipient, control=control
     )
 
@@ -261,7 +272,7 @@ def test_excluded_recipient_and_bad_identity_fail_closed() -> None:
     message = stored()
     manifest = audience(message)
     assert (
-        resolve_wake(
+        resolve_member(
             manifest,
             recipient=FrozenRecipient(SENDER_LOOKUP, "someone_else"),
             control=OrdinaryControl,
@@ -273,7 +284,7 @@ def test_excluded_recipient_and_bad_identity_fail_closed() -> None:
     with pytest.raises(ValueError):
         decide(stored("alpha"), RECIPIENT_LOOKUP, members=(MEMBERS[1],))
     with pytest.raises(ValueError):
-        resolve_wake(
+        resolve_member(
             replace(manifest, seq=0),
             recipient=MEMBERS[0],
             control=OrdinaryControl,

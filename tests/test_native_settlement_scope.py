@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from agent_comms.coordination.attempt_states import SucceededAttempt
-from agent_comms.coordination.coordinator import StandaloneCoordination
+from agent_comms.coordination.coordinator import Coordination
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.selected.claim import publish_selected_resource_claim
 from agent_comms.messaging.bus import Bus
@@ -32,7 +32,7 @@ def test_recovery_does_not_release_a_claim_from_a_dead_owner(selected_turn):
 
 def test_standalone_session_never_guesses_native_resources_from_bus_file(tmp_path):
     Bus.path_in(tmp_path).write_text("not a native bus\n")
-    with StandaloneCoordination(tmp_path / "coordination.sqlite3") as store:
+    with Coordination(tmp_path / "coordination.sqlite3") as store:
         with store.session.settlement():
             pass
         assert Bus.path_in(tmp_path).read_text() == "not a native bus\n"

@@ -29,7 +29,7 @@ from agent_comms.execution.antigravity_backend import (
     AntigravitySessionStorage,
 )
 from agent_comms.execution.antigravity_acp_process import for_runner as acp_for_runner
-from agent_comms.execution.antigravity_backend_events import (
+from agent_comms.execution.antigravity_acp_events import (
     ANTIGRAVITY_ACP_EVENT_KINDS,
     AcpTurnStreamState,
     AntigravityAcpUpdate,
@@ -271,8 +271,8 @@ async def test_shared_acp_process_multiplexes_two_backends_and_streams_events(tm
             inbox=TurnInbox(),
         )
 
-    loc_a = AntigravitySession.fresh_in(tmp_path)
-    loc_b = AntigravitySession.fresh_in(tmp_path)
+    loc_a = _fresh_antigravity_session(tmp_path)
+    loc_b = _fresh_antigravity_session(tmp_path)
     thread_a = NativeThread(
         "agy-a", frozenset(), Checkout(tmp_path),
         backend=AntigravityAcpBackend,
@@ -1794,7 +1794,7 @@ for raw in sys.stdin:
             inbox=TurnInbox(),
         )
 
-    loc = AntigravitySession.fresh_in(tmp_path)
+    loc = _fresh_antigravity_session(tmp_path)
     thread = NativeThread(
         "agy-bg-wait", frozenset(), Checkout(tmp_path),
         backend=AntigravityAcpBackend,
@@ -1882,7 +1882,7 @@ def test_a_quota_banner_ends_the_turn_as_a_failure_not_a_reply(text: str, ok: bo
     three agents posted it as their answer to Tristan's message (seq 12843-12845). Only a
     text that is the banner fails; a reply that mentions the quota is posted."""
     from agent_comms.execution import agent_events as events
-    from agent_comms.execution.antigravity_backend_events import AcpReply
+    from agent_comms.execution.antigravity_acp_events import AcpReply
     from agent_comms.execution.turn_failure import ModelRequestFailed
 
     ending = AcpReply.read(text).done()
@@ -2096,3 +2096,10 @@ for raw in sys.stdin:
     finally:
         await agent.shutdown()
 
+
+
+def _fresh_antigravity_session(home: Path) -> AntigravitySession:
+    import uuid as _uuid
+    from agent_comms.execution.antigravity_backend import AntigravityConversationId, AntigravitySessionStorage
+    storage = AntigravitySessionStorage.for_home(AntigravityConversationId(str(_uuid.uuid4())), home)
+    return AntigravitySession(str(storage.db_path))

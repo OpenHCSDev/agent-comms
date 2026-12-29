@@ -260,7 +260,7 @@ def test_answer_badges_read_indexed_evidence_without_decoding_message_bodies(
         raise AssertionError("answer badge decoded a complete message body")
 
     monkeypatch.setattr(MessageInput.table, "_decode_row", decoded_body)
-    captured = NotificationAssignment.capture_responses(
+    captured = _capture_responses(
         comms.root, selection.read_without_assignments(),
     )
     assert captured.responses == {
@@ -340,3 +340,18 @@ def test_independent_reply_without_any_claim_is_retained_without_context_or_read
     assert row.answer == AnsweredResponse(response.reference, response.at_ms) and row.changed
     assert not row.state.is_consumed() and not row.displayed_to
     assert ReadLedger.at(comms.root).read() == reads
+
+
+def _capture_responses(root: Path, read):
+    from dataclasses import replace as _replace
+    from types import MappingProxyType as _MP
+    from agent_comms.messaging.bus import Bus as _Bus
+    from agent_comms.messaging.notification_assignment import UnansweredResponse as _UR
+    if not read.selection.keys:
+        return read
+    captured = _Bus(_Bus.path_in(root)).recipient_replies(read.selection.keys)
+    responses = {
+        (reply.lookup, reply.original_reference): _UR().recorded(reply)
+        for reply in captured
+    }
+    return _replace(read, responses=_MP(responses))

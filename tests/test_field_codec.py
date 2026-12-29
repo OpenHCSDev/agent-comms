@@ -1,3 +1,4 @@
+from agent_comms.messaging.channels import JoinedMembership, LeftMembership
 
 import importlib
 import json
@@ -16,8 +17,6 @@ from agent_comms.messaging.bus_source_page import CoveragePage, SourcePage
 from agent_comms.messaging.messages import (
     ConversationRole,
     InfoKind,
-    JoinedMembership,
-    LeftMembership,
     MembershipConversationRole,
     MembershipNoticeRole,
     Message,
@@ -36,7 +35,9 @@ from agent_comms.nominal.field_codec import (
     HexDigits,
     Id128,
     Id128Text,
-    InlineRecord,
+    ExternalJsonShape,
+    InlineFieldPlan,
+    _member_decoders,
     InputId,
     JsonShapeFamily,
     JsonShapeMember,
@@ -66,7 +67,7 @@ from agent_comms.nominal.field_codec import (
     WireExclude,
     WireInline,
     WireName,
-    WireNonNull,
+    DefaultNonNull,
     WireTransient,
     WireValue,
     compile_decoder,
@@ -761,12 +762,12 @@ def test_request_schema_preserves_nullable_fields_and_owned_nonnull_constraint()
     @dataclass(frozen=True)
     class Request:
         nullable: str | None = None
-        nonnull: Annotated[str | None, WireNonNull(True)] = None
+        nonnull: Annotated[str | None, DefaultNonNull()] = "default"
 
     properties = FieldCodec.record_schema(Request)["properties"]
     assert isinstance(properties, dict)
     assert properties["nullable"] == {"anyOf": [{"type": "string"}, {"type": "null"}]}
-    assert properties["nonnull"] == {"type": "string"}
+    assert properties["nonnull"] == {"type": "string", "default": "default"}
 
 
 def test_family_instance_schema_tracks_decode_members_and_custom_discriminator() -> None:
@@ -887,9 +888,26 @@ def test_uninhabited_family_schema_rejects_every_value_without_a_manual_roster()
 
 
 @dataclass(frozen=True)
-class InlinePair(InlineRecord):
+class InlinePair(WireValue, ExternalJsonShape):
+    field_plan: ClassVar[type[FieldPlan]] = InlineFieldPlan
     number: int
     text: str
+
+    @classmethod
+    def wire_record(cls):
+        return cls
+
+    @classmethod
+    def wire_structure(cls, structural):
+        return _member_decoders[cls.wire_record()]
+
+    @classmethod
+    def schema(cls):
+        return FieldCodec.record_schema(cls.wire_record())
+
+    @classmethod
+    def inlined_wire_type(cls) -> bool:
+        return True
 
     def to_wire(self) -> dict[str, JsonValue]:
         return FieldCodec.encode_record(self)

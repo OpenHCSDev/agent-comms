@@ -16,7 +16,7 @@ from agent_comms.execution.acp import CommsAgent
 from agent_comms.comms import wire
 from agent_comms.coordination.assignment_states import TriagePendingAssignment
 from agent_comms.coordination.cohort import sealed_cohort_assignments
-from agent_comms.coordination.cohort_foreground import AcceptsDeliveries
+from agent_comms.coordination.cohort import DrainRecipient
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.execution.acp_extension import (
     SelectedWriteAcceptedUpdate,
@@ -27,7 +27,7 @@ from agent_comms.execution.acp_extension import (
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
-from agent_comms.messaging.bus_tables import ClaimOperations
+from agent_comms.messaging.messages import ClaimOperations
 from agent_comms.messaging.envelope_claim_transitions import UnclaimedResource
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import DeclaredModel
@@ -118,7 +118,7 @@ async def test_second_pid_public_acp_owner_ipc_preplan(tmp_path, native_runtime_
             message = comms.messaging.send("sender", "#team", "@beta inspect module.py").message
             bus = responder(root, comms.registry)
             with Coordination(str(root / "coordination.sqlite3")) as store:
-                await AcceptsDeliveries(
+                await DrainRecipient(
                     bus=bus, root_id=root_id, thread_name="beta"
                 ).accepted(store.session.path)
                 alpha_before = sealed_cohort_assignments(store, alpha.incarnation.lookup)
