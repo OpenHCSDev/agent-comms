@@ -22,6 +22,7 @@ What counts is the interpreter a process was actually invoked with, which is wha
 
 from __future__ import annotations
 
+import logging
 from abc import abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
@@ -181,6 +182,7 @@ class RuntimeRetention:
             try:
                 BuildingRuntime.discard(prefix)
             except OSError as error:
+                logging.getLogger(__name__).debug("Retire %s failed: %s", prefix.name, error)
                 failures.append(f"{prefix.name}: {error}")
                 continue
             taken.append(prefix)

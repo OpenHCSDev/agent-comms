@@ -147,7 +147,7 @@ def _read_untracked_diff(top: Path, rel_path: str) -> str:
         return ""
     try:
         raw = target.read_bytes()
-    except OSError:
+    except (FileNotFoundError, PermissionError, IsADirectoryError):
         return ""
     if b"\x00" in raw[:4096]:
         return f"Binary untracked file: {rel_path}\n"

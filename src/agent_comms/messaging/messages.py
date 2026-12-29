@@ -64,7 +64,24 @@ from agent_comms.messaging.surface_provider import SurfaceReferences
 from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment
 from agent_comms.messaging.task_fact_base import ExactTaskFact, SingleSourceTaskFact
 from agent_comms.nominal.compact_text import CompactText
-from agent_comms.nominal.field_codec import ClaimId, FieldCodec, MessageId, PublicationExclude, ThreadLookup, WireExclude, WireName, WireOmitDefault, WireOrder, compile_decoder, projected
+from agent_comms.nominal.field_codec import (
+    ClaimId,
+    ExternalJsonShape,
+    FieldCodec,
+    InlineFieldPlan,
+    MessageId,
+    PublicationExclude,
+    ThreadLookup,
+    ValueDecoder,
+    WireExclude,
+    WireName,
+    WireOmitDefault,
+    WireOrder,
+    WireValue,
+    _member_decoders,
+    compile_decoder,
+    projected,
+)
 from agent_comms.projects.change_report import NoChangeReport, ReportEvidence, SourceRoots
 from agent_comms.registry.thread_creation import ThreadCreationSource
 from agent_comms.registry.thread_identity import AgentThreadRole, ThreadRole
@@ -86,11 +103,6 @@ from agent_comms.storage.typed_table import (
 from agent_comms.transport.progress import InterruptibleRead
 from agent_comms.ui_model.message_category import InboundCategory, MessageCategory, OtherCategory
 from agent_comms.waking.wake_policy import BoundedTriageWake, PassiveWake
-from agent_comms.nominal.field_codec import ValueDecoder
-from agent_comms.nominal.field_codec import ExternalJsonShape
-from agent_comms.nominal.field_codec import InlineFieldPlan
-from agent_comms.nominal.field_codec import WireValue
-from agent_comms.nominal.field_codec import _member_decoders
 
 
 class BusTables(TypedTable, ImmutableRows, SharedFileTables, DurableTables, declared_name=None):
@@ -1158,12 +1170,11 @@ class Message(
 
     @projected(view=WireExclude, name="id")
     def message_id(self) -> MessageId:
-        try:
+        if "_message_id" in self.__dict__:
             return self.__dict__["_message_id"]
-        except KeyError:
-            minted = MessageId.mint(f"{self.sender}:{self.target}:{self.timestamp}:{self.body}")
-            self.__dict__["_message_id"] = minted
-            return minted
+        minted = MessageId.mint(f"{self.sender}:{self.target}:{self.timestamp}:{self.body}")
+        self.__dict__["_message_id"] = minted
+        return minted
 
     @property
     def history_source(self) -> MessageHistory:

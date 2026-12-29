@@ -2,20 +2,18 @@
 
 from __future__ import annotations
 
-from metaclass_registry.declared_family import DeclaredFamily
-
-from agent_comms.execution.cli_turn import CliTurn, InterruptibleCliTurn, NoCliTurn
-from agent_comms.execution.pi_counts import PiCount, UnreportedCount
-from agent_comms.execution.runtime_info_source import RuntimeInfoProjection
-from agent_comms.registry.thread_identity_source import ThreadIdentitySource
-
 from abc import abstractmethod
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Annotated, ClassVar
 
+from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.cli_turn import CliTurn, InterruptibleCliTurn, NoCliTurn
 from agent_comms.execution.context_reading import ContextReading, UnmeasuredContext
+from agent_comms.execution.pi_counts import PiCount, UnreportedCount
+from agent_comms.execution.runtime_info_source import RuntimeInfoProjection
 from agent_comms.nominal.field_codec import (
     FieldCodec,
     SingleFieldValue,
@@ -23,14 +21,13 @@ from agent_comms.nominal.field_codec import (
     WireOmitDefault,
     WireRequired,
 )
+from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.registry.thread_owned_state import RenamesThreadState
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.maintenance_barrier import (
     DependentCarriedSingleFileStore,
 )
-
-
 
 
 class RuntimeInfo(DeclaredFamily, affix="RuntimeInfo"):
@@ -112,9 +109,9 @@ class RuntimeInfoStore(DependentCarriedSingleFileStore[RuntimeInfoDocument], Ren
         values = self.read_shared().observations
         resolved = {}
         for name in names:
-            try:
+            if name in values:
                 resolved[name] = values[name]
-            except KeyError:
+            else:
                 resolved[name] = UnobservedRuntimeInfo()
         return resolved
 

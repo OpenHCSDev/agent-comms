@@ -21,7 +21,7 @@ for (const previous of [undefined, 'EARLIER_DECISION: preserve the original data
         role:'assistant', content:[{type:'text', text:(`Progress ${i} `).repeat(90)}],
         api:model.api, provider:model.provider, model:model.id, stopReason:'stop', timestamp:i+2,
     });
-    const preparation = prepareCompaction(manager.entryStore,
+    const preparation = prepareCompaction(manager.getBranch(),
         {...DEFAULT_COMPACTION_SETTINGS, keepRecentTokens:100});
     assert.equal(preparation.isSplitTurn, true);
     assert.equal(preparation.messagesToSummarize.length, 0);
@@ -32,7 +32,8 @@ for (const previous of [undefined, 'EARLIER_DECISION: preserve the original data
     const prompts = [];
     const streamFn = (_model, context) => {
         requests++;
-        const prompt = context.messages[0].content[0].text;
+        const rawContent = context.messages.at(-1).content;
+        const prompt = typeof rawContent === 'string' ? rawContent : rawContent[0].text;
         prompts.push(prompt);
         const text = prompt.includes("<previous-summary>") ? previous : "FRESH_PREFIX_SUMMARY";
         const response = {role:'assistant', content:[{type:'text', text}],
@@ -51,7 +52,7 @@ for (const previous of [undefined, 'EARLIER_DECISION: preserve the original data
     manager.appendCompaction(result.summary, result.firstKeptEntryId,
         result.tokensBefore, result.details);
     const context = JSON.stringify(manager.buildContextEntries()
-        .flatMap(sessionEntryToContextMessages).toArray());
+        .flatMap(sessionEntryToContextMessages));
     assert.ok(context.includes(expectedHistory), 'next model context lost prior history');
     assert.ok(context.includes('FRESH_PREFIX_SUMMARY'), 'next context lost the new prefix');
     assert.ok(context.includes('Progress 2'), 'next context lost the retained suffix');

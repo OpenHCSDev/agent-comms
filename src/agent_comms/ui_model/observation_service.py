@@ -8,6 +8,7 @@ NotificationAssignment, or TeamBoardPublicationStore.
 from __future__ import annotations
 
 import asyncio
+import logging
 import math
 import socket
 import time
@@ -61,18 +62,19 @@ from agent_comms.presentation import (
     ReadState,
     WireRevision,
 )
-from agent_comms.registry.reply_preparation import ReplyIndexResult
-from agent_comms.registry.thread_views import ThreadView
 from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.registry_document import RegistrySnapshot, UnreadRegistry
 from agent_comms.registry.registry_names import DeletedThread
+from agent_comms.registry.reply_preparation import ReplyIndexResult
 from agent_comms.registry.thread_presentation import ThreadPresentation
+from agent_comms.registry.thread_views import ThreadView
 from agent_comms.storage.file_append import AppendedBytes, FileAppendCursor, FileAppendStart
 from agent_comms.storage.locked_store import LockedStore
 from agent_comms.storage.native_changes import ChangeSource, FileSource
 from agent_comms.storage.typed_table import TypedTable
 from agent_comms.team.team_board_selection import TeamBoardSelection
 from agent_comms.team.team_hud import TeamBoardPublicationStore
+from agent_comms.transport.background_runs import AbsentRun, BackgroundRunStore, StoredBackgroundRun
 from agent_comms.ui_model.observation import (
     CancelRead,
     ConcurrentRead,
@@ -110,15 +112,6 @@ from agent_comms.ui_model.observation import (
     ViewerEnd,
     ViewsRetired,
 )
-from agent_comms.transport.background_runs import AbsentRun, BackgroundRunStore, StoredBackgroundRun
-from agent_comms.ui_model.surface_observation import (
-    ObserveRunOutputs,
-    RunOutputInterest,
-    RunOutputObserved,
-    RunOutputUnreadable,
-    StopRunOutputs,
-    TeamHudObserved,
-)
 from agent_comms.ui_model.observation_wire import (
     EncodedConnection,
     ObservationPeer,
@@ -126,6 +119,14 @@ from agent_comms.ui_model.observation_wire import (
     ObserverDied,
     ObserverProcessDied,
     RelayConnection,
+)
+from agent_comms.ui_model.surface_observation import (
+    ObserveRunOutputs,
+    RunOutputInterest,
+    RunOutputObserved,
+    RunOutputUnreadable,
+    StopRunOutputs,
+    TeamHudObserved,
 )
 
 
@@ -1234,8 +1235,8 @@ def serve(route: CommsRoute, connection: Connection) -> None:
     except BaseException:
         try:
             connection.send(ObservationFailed(traceback.format_exc()))
-        except OSError:
-            pass  # The reader has gone or stopped reading; preserve the original service failure.
+        except OSError as send_error:
+            logging.getLogger(__name__).debug("Observation failure send skipped: %s", send_error)
         raise
     finally:
         connection.close()

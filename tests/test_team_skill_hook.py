@@ -1116,7 +1116,7 @@ def test_rows_waiting_on_a_stopped_thread_leave_the_main_view():
     assert groups[NewAlarms].display.pings == (live,)
     assert groups[ParkedAlarms].display.pings == (parked,)
     assert groups[ParkedAlarms].text_lines(2.0) == ()
-    assert not ParkedAlarms.needs_disposal()
+    assert ParkedAlarms.disposal_sections(groups[ParkedAlarms]) == ()
     assert parked.parked(frozenset({"pi-stopped"})) and not live.parked(frozenset({"pi-stopped"}))
 
 

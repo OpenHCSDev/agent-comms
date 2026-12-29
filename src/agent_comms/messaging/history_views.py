@@ -13,10 +13,13 @@ from pathlib import Path
 from typing import Annotated
 
 from agent_comms.cli_verbs.cli_result import PresenceExcludedReply
+from agent_comms.cli_verbs.poll import PollTarget
 from agent_comms.coordination.errors import DeferredRead, StaleRevision
 from agent_comms.errors import UnknownChannelError
+from agent_comms.execution.context_provenance import OwnerProvenance, WireProvenance
 from agent_comms.execution.input_disposition import InputDispositions, ScopedInputDispositions
 from agent_comms.execution.transcript_sources import TranscriptCursor
+from agent_comms.execution.turn_context import ContextSegment
 from agent_comms.messaging.activity_clocks import ChannelActivity
 from agent_comms.messaging.channel_management import ChannelManagement
 from agent_comms.messaging.channel_targets import (
@@ -26,6 +29,8 @@ from agent_comms.messaging.channel_targets import (
 )
 from agent_comms.messaging.channels import Channels
 from agent_comms.messaging.exporting import (
+    AuthoredSourceScope,
+    FullLimit,
     WireExportBoundary,
     WireExportFormat,
     WireExportLimit,
@@ -58,35 +63,6 @@ from agent_comms.messaging.notification_evidence import (
     RecipientCursor,
     RecipientLimit,
 )
-from agent_comms.messaging.retained_task_facts import RetainedTaskFacts
-from agent_comms.messaging.revision_views import ActivityView
-from agent_comms.messaging.sent_message import AssignedSourceIdentity
-from agent_comms.nominal.field_codec import WireForm
-from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.presence_reads import ThreadSourceReader
-from agent_comms.registry.relationship_store import CollaborationLedger
-from agent_comms.registry.thread_views import CountedRead, InboxRead, ThreadRecord, ThreadView
-from agent_comms.transport.bus_context import BusViews, ThreadPresentationBatch
-from agent_comms.ui_model.retired_views import RetiredViews
-from agent_comms.registry.history_read_source import HistoryReadSource
-from agent_comms.registry.activity import ActivityCapture, ObservedActivity
-from agent_comms.registry.agent_activity import AgentActivity
-from agent_comms.registry.catalog_store import ChannelCatalog
-from agent_comms.registry.registration import Registration
-from agent_comms.registry.registry_document import (
-    DEFAULT_ROSTER,
-    RegistrySnapshot,
-    RosterVisibility,
-)
-from agent_comms.registry.shared_ledger import LedgerDocument
-from agent_comms.registry.thread_identity import ThreadIncarnation
-from agent_comms.cli_verbs.poll import PollTarget
-from agent_comms.registry.threads import ConversationPreparation, Thread
-from agent_comms.registry.view_unread import transcript_read_state
-from agent_comms.storage.file_observation import FileRevision
-from agent_comms.transcript.transcripts import TranscriptSourceWindow, Transcripts
-
-from agent_comms.registry.registry_names import DeletedThread
 from agent_comms.messaging.page_traversal import LiveCursor
 from agent_comms.messaging.read_basis import (
     AnonymousViewer,
@@ -96,7 +72,11 @@ from agent_comms.messaging.read_basis import (
 )
 from agent_comms.messaging.read_ledger import ReadNotice
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
+from agent_comms.messaging.retained_task_facts import RetainedTaskFacts
+from agent_comms.messaging.revision_views import ActivityView
 from agent_comms.messaging.sending import Messaging
+from agent_comms.messaging.sent_message import AssignedSourceIdentity
+from agent_comms.nominal.field_codec import FieldCodec, WireForm
 from agent_comms.planning.goal_management import Goals
 from agent_comms.presentation import (
     BusPresentation,
@@ -106,20 +86,37 @@ from agent_comms.presentation import (
     ReadState,
     WireRevision,
 )
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.activity import ActivityCapture, ObservedActivity
+from agent_comms.registry.agent_activity import AgentActivity
 from agent_comms.registry.catalog_document import CatalogDocument
+from agent_comms.registry.catalog_store import ChannelCatalog
+from agent_comms.registry.history_read_source import HistoryReadSource
+from agent_comms.registry.presence_reads import ThreadSourceReader
+from agent_comms.registry.registration import Registration
+from agent_comms.registry.registry_document import (
+    DEFAULT_ROSTER,
+    RegistrySnapshot,
+    RosterVisibility,
+)
+from agent_comms.registry.registry_names import DeletedThread
+from agent_comms.registry.relationship_store import CollaborationLedger
+from agent_comms.registry.shared_ledger import LedgerDocument
+from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_presentation import (
     NoThreadPresentation,
     ThreadPresentation,
 )
+from agent_comms.registry.thread_views import CountedRead, InboxRead, ThreadRecord, ThreadView
+from agent_comms.registry.threads import ConversationPreparation, Thread
+from agent_comms.registry.view_unread import transcript_read_state
+from agent_comms.storage.file_observation import FileRevision
+from agent_comms.transcript.transcripts import Transcripts, TranscriptSourceWindow
+from agent_comms.transport.bus_context import BusViews, ThreadPresentationBatch
 from agent_comms.transport.progress import WireExportObserver
+from agent_comms.ui_model.retired_views import RetiredViews
 from agent_comms.ui_model.unread import UnreadPresentation
-from agent_comms.execution.context_provenance import OwnerProvenance, WireProvenance
-from agent_comms.execution.turn_context import ContextSegment
-from agent_comms.messaging.exporting import (
-    AuthoredSourceScope,
-    FullLimit,
-)
-from agent_comms.nominal.field_codec import FieldCodec
+
 
 @dataclass(frozen=True, kw_only=True)
 class RetainedSegment(ContextSegment):
@@ -267,14 +264,14 @@ class ThreadPresentations(
                     raise StaleRevision("Thread source incarnation changed during presentation")
                 prepared[name] = ordinary, captured, captured.notification_selection()
             except (OSError, sqlite3.Error, ValueError, RuntimeError, KeyError, DeferredRead) as error:
-                reads[name] = partial(self.failed_read, error)
+                reads[name] = FailedViewRead(self.failed_read, error)
         if not prepared:
             return reads
         try:
             held = self.prepare(selection
                                 for _ordinary, _captured, selection in prepared.values())
         except (OSError, sqlite3.Error, ValueError, RuntimeError, KeyError, DeferredRead) as error:
-            reads.update((name, partial(self.failed_read, error)) for name in prepared)
+            reads.update((name, FailedViewRead(self.failed_read, error)) for name in prepared)
         else:
             reads.update((
                 name,
@@ -353,6 +350,15 @@ class SidebarCut:
             visibility=self.visibility, read_marker_notice=self.notice,
         )
         return replace(snapshot, thread_unread={**snapshot.thread_unread, **self.thread_unread})
+
+
+@dataclass(frozen=True, slots=True)
+class FailedViewRead:
+    delegate: Callable[[Exception], ThreadPresentation]
+    error: Exception
+
+    def __call__(self) -> ThreadPresentation:
+        return self.delegate(self.error)
 
 
 class HistoryViews(HistoryReadSource, BusViews):

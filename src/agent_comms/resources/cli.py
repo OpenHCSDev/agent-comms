@@ -15,36 +15,48 @@ is one subclass under ``agent_comms.resources.limits``, not an edit here.
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
-import shutil
-import subprocess
-from functools import partial
-from pathlib import Path
-
-from agent_comms.resources.limit import ResourceLimit, Scan, scan
+import logging
 import os
 import re
 import shlex
+import shutil
+import subprocess
 import sys
 from abc import abstractmethod
 from dataclasses import asdict, dataclass, field
-from typing import TextIO
+from functools import partial
+from pathlib import Path
+from typing import ClassVar, TextIO
+
 from metaclass_registry.declared_family import DeclaredFamily
+
 from agent_comms.execution.process_identity import LinuxProcessPlatform
-import datetime
-from typing import ClassVar
 from agent_comms.projects.storage_floor import StorageFloor
 from agent_comms.resources.limit import (
     Act,
     Attention,
     Healthy,
     Observation,
+    ResourceLimit,
+    Scan,
     Verdict,
+    scan,
 )
 from agent_comms.resources.procfs import CPULoad, MemoryInfo, MemoryPressure
 from agent_comms.storage.store_files import AtomicFile
 
 GIB = 1024**3
+
+@dataclass(frozen=True, slots=True)
+class StatReadFailure:
+    error: Exception
+
+    def message(self) -> str:
+        return str(self.error)
+
+
 @dataclass(frozen=True)
 class DiskObservation(Observation):
     path: str = ""
@@ -245,7 +257,8 @@ class BranchLimit(ResourceLimit):
                 continue
             try:
                 parsed = datetime.datetime.fromisoformat(when)
-            except ValueError:
+            except ValueError as error:
+                logging.getLogger(__name__).debug("Unparsed branch timestamp skipped: %s", error)
                 continue
             if parsed < cutoff:
                 stale.append(name)
@@ -417,7 +430,8 @@ class ProcessPathWalk:
         while pid:
             try:
                 record = self.platform._stat(pid)
-            except (ProcessLookupError, OSError, ValueError, IndexError):
+            except (ProcessLookupError, OSError, ValueError, IndexError) as error:
+                logging.getLogger(__name__).debug("Ancestor walk stopped: %s", error)
                 break
             key = (record.identity.pid, record.identity.start_time)
             if key in self.ancestors:
@@ -458,7 +472,8 @@ class ProcessPathWalk:
                 lexer.whitespace_split = True
                 lexer.commenters = ""
                 tokens = [os.fsencode(token) for token in lexer]
-            except ValueError:
+            except ValueError as error:
+                logging.getLogger(__name__).debug("Unparsed process arguments retained: %s", error)
                 continue  # Unparsed arguments remain visible, never clear.
             arguments[index] = b" ".join(self._without_query(tokens))
         return b"\x00".join(self._without_query(arguments))
@@ -476,7 +491,7 @@ class ProcessPathWalk:
         except (FileNotFoundError, ProcessLookupError):
             return False
         except (PermissionError, OSError, ValueError, IndexError) as error:
-            result.unreadable["stat"] = str(error)
+            result.unreadable["stat"] = StatReadFailure(error).message()
             return True
         after_key = (record.identity.pid, record.identity.start_time)
         if after_key != before_key:
@@ -509,7 +524,7 @@ class ProcessPathWalk:
         except (FileNotFoundError, ProcessLookupError):
             return None
         except (PermissionError, OSError, ValueError, IndexError) as error:
-            result.unreadable["stat"] = str(error)
+            result.unreadable["stat"] = StatReadFailure(error).message()
             return result
         if record.flags & PF_KTHREAD:
             return None  # kernel thread; no userspace handles
@@ -597,7 +612,7 @@ def monitor_notify(level: str, reasons: tuple[str, ...]) -> None:
     """Keep the old ``--monitor`` behaviour: notify-send on a level change."""
     try:
         previous = json.loads(STATE_FILE.read_text()).get("level")
-    except (FileNotFoundError, PermissionError, ValueError):
+    except (FileNotFoundError, PermissionError, json.JSONDecodeError):
         previous = None
     if previous == level:
         return

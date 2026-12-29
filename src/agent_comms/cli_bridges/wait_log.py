@@ -23,9 +23,11 @@ def _log_cursor_path(target: Path) -> Path:
 
 
 def _read_log_cursor(cursor_path: Path) -> tuple[int, int] | None:
+    if not cursor_path.is_file():
+        return None
     try:
         raw = json.loads(cursor_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (FileNotFoundError, PermissionError, json.JSONDecodeError):
         return None
     if not isinstance(raw, dict):
         return None

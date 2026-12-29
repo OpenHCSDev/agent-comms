@@ -19,9 +19,9 @@ from agent_comms.coordination.database import CoordinationStore, ReadableStore
 from agent_comms.coordination.errors import StaleFence
 from agent_comms.coordination.schema import PrivateCoordinatorTable
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.input_ingress import InputAuthorityCut, InputRegistryStore
 from agent_comms.execution.native_input_owner import RegistryOwner
+from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessPlatform
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.turn_lease import (
@@ -93,11 +93,9 @@ class RegistryTurnRead(Mapping[StoredTurnRecord, TurnDeclaration]):
         if record not in self._decoded:
             current = self.snapshot.current_turn(record)
             if current == record and record.identity in self.rows:
-                try:
-                    value = self.decoded_turns[record.identity]
-                except KeyError:
-                    value = current.read_held(record, self.rows)
-                    self.decoded_turns[record.identity] = value
+                if record.identity not in self.decoded_turns:
+                    self.decoded_turns[record.identity] = current.read_held(record, self.rows)
+                value = self.decoded_turns[record.identity]
                 self._decoded[record] = value
             else:
                 self._decoded[record] = current.read_held(record, self.rows)

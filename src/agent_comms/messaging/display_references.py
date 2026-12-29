@@ -327,15 +327,14 @@ class DisplayReferences(RootedReferences):
         return DisplayReferences(str(root), targets)
 
     def for_history(self, source: HistoryReferenceSource) -> DisplayReferences:
-        try:
+        if source.snapshot_identity in self.sourced:
             return self.sourced[source.snapshot_identity]
-        except KeyError:
-            recorded = self.recorded(self.root, source)
-            return self.sourced.setdefault(source.snapshot_identity, DisplayReferences(self.root, {
-                **{name: entry for name, reference in self.targets.items()
-                   if (entry := reference.historical_entry(recorded.targets.get(name))) is not None},
-                **recorded.targets,
-            }))
+        recorded = self.recorded(self.root, source)
+        return self.sourced.setdefault(source.snapshot_identity, DisplayReferences(self.root, {
+            **{name: entry for name, reference in self.targets.items()
+               if (entry := reference.historical_entry(recorded.targets.get(name))) is not None},
+            **recorded.targets,
+        }))
 
     @cached_property
     def sourced(self) -> dict[object, DisplayReferences]:

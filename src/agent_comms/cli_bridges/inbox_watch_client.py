@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import logging
 import os
 import re
 import secrets
@@ -35,7 +36,7 @@ from aiohttp import (
 from aiohttp.helpers import get_env_proxy_for_url
 from yarl import URL
 
-from agent_comms.nominal.async_types import UnitTask
+from agent_comms.cli_bridges.antigravity_cloud import CloudAntigravityJournal
 from agent_comms.cli_bridges.antigravity_live import AntigravitySessionSupervisor
 from agent_comms.cli_bridges.antigravity_transcript import (
     AntigravityTranscript,
@@ -56,17 +57,20 @@ from agent_comms.cli_bridges.claude_transcript import (
     ReconnectsAlone,
     ReconnectUrl,
     RunningClaude,
-    TranscriptAbsent as TranscriptAbsentReport,
     WatchedDelivery,
     WatchedFilePart,
 )
-from agent_comms.cli_bridges.antigravity_cloud import CloudAntigravityJournal
+from agent_comms.cli_bridges.claude_transcript import (
+    TranscriptAbsent as TranscriptAbsentReport,
+)
 from agent_comms.cli_bridges.harness_delivery_states import PrintLedgerId
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.execution.launch_runtime import RunningSource
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.watched import FileSource
+from agent_comms.nominal.async_types import UnitTask
+from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.storage.native_changes import WrittenFilesSource
 from agent_comms.ui_model.observation_wire import (
     WEBSOCKET_CLIENT_TIMEOUT,
@@ -74,7 +78,6 @@ from agent_comms.ui_model.observation_wire import (
     WEBSOCKET_HEARTBEAT_SECONDS,
 )
 from agent_comms_hooks.inbox_watch import main as dispatch_inbox_watch
-from agent_comms.nominal.text_digest import TextDigest
 
 
 class PrintLedger:
@@ -240,7 +243,7 @@ class AntigravityFollowedTranscript(LocalFileTranscriptRoute, RecentAntigravityW
                         continue
                     try:
                         text = path.read_text(encoding="utf-8", errors="replace")
-                    except OSError:
+                    except (FileNotFoundError, PermissionError):
                         continue
                     if not text.strip():
                         continue
@@ -715,6 +718,7 @@ class InboxSocket:
         try:
             await self.transcript.sent(socket)
         except (ClientError, OSError, ConnectionError) as failure:
+            logging.getLogger(__name__).debug("Claude monitor stream stopped: %s", failure)
             print(f"{ClaudeMonitorFrame.WORK_STOPPED_PREFIX}{type(failure).__name__}: {failure}", flush=True)
 
     @property

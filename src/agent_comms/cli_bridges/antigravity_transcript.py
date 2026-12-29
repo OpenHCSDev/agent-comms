@@ -1,9 +1,9 @@
 """Antigravity transcript files, read whether stored or still being written."""
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Iterator
-from contextlib import suppress
 from pathlib import Path
 from typing import BinaryIO, ClassVar, Self
 
@@ -41,8 +41,10 @@ class AntigravityJsonLines(PositionedJsonLines[AntigravityRecord]):
             if end <= offset_start:
                 return offset_start, records
             for offset, raw in self.complete_lines(stream, offset_start, end):
-                with suppress(ValueError, KeyError):
+                try:
                     records.append(self.decode_line(raw, offset))
+                except (ValueError, KeyError) as error:
+                    logging.getLogger(__name__).debug("Bad transcript line: %s", error)
             return stream.tell(), records
 
     records = ANTIGRAVITY_RECORD

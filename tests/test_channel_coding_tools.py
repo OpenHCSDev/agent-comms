@@ -8,7 +8,6 @@ import secrets
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 
 import pytest
 
@@ -43,7 +42,7 @@ from agent_comms.transport.native_tool_call import RefusedCodingCall
 from agent_comms.transport.native_tools import CodingTool, McpToolCall, NativeToolDeclaration
 from agent_comms.transport.tool_declaration import NoToolRecord, ToolDeclaration
 from agent_comms.transport.tool_declaration import SelectedToolDenied
-from coding_owner_fixture import OwnerDouble
+from coding_owner_fixture import OwnerDouble, TurnDouble
 
 
 def acquire(comms, name, turn_id, resource, work):
@@ -242,7 +241,7 @@ async def test_conflicting_edit_returns_holder_refusal_over_owner_socket(
     tmp_path.chmod(0o700)
     socket = CodingToolSocket(
         tool_listener(tmp_path, secrets.token_hex(32)), Owner(), undealt_gate, pid=os.getpid())
-    socket.turn = SimpleNamespace(launch=SimpleNamespace(root=comms.root))
+    socket.turn = TurnDouble.at(comms.root)
     arguments = {"path": str(target), "edits": [{"oldText": "original", "newText": "changed"}]}
     socket.announce(AssistantMessage(content=ReportedParts((
         ToolCallContent(id="conflict", name="edit", arguments=arguments),
@@ -285,7 +284,7 @@ async def test_tool_error_while_check_waits_cannot_receive_late_permission(
     owner = Owner()
     socket = CodingToolSocket(
         tool_listener(tmp_path, secrets.token_hex(32)), owner, undealt_gate, pid=os.getpid())
-    socket.turn = SimpleNamespace(launch=SimpleNamespace(root=tmp_path))
+    socket.turn = TurnDouble.at(tmp_path)
     socket.announce(AssistantMessage(content=ReportedParts((
         ToolCallContent(id="late", name="read", arguments={"path": "a"}),
     ))))
@@ -324,7 +323,7 @@ async def test_child_that_stopped_waiting_is_logged_not_raised(
     tmp_path.chmod(0o700)
     socket = CodingToolSocket(
         tool_listener(tmp_path, secrets.token_hex(32)), Owner(), undealt_gate, pid=os.getpid())
-    socket.turn = object()
+    socket.turn = TurnDouble.at(tmp_path)
     await socket.start()
     try:
         call = ("slow", "read", {"path": "a"})
@@ -367,7 +366,7 @@ async def test_tool_call_pi_never_started_is_cancelled_by_transport_retirement(
     tmp_path.chmod(0o700)
     socket = CodingToolSocket(
         tool_listener(tmp_path, secrets.token_hex(32)), Owner(), undealt_gate, pid=os.getpid())
-    socket.turn = object()
+    socket.turn = TurnDouble.at(tmp_path)
     call = ("never", "read", {"path": "a"})
     socket.announce(AssistantMessage(content=ReportedParts((
         ToolCallContent(id=call[0], name=call[1], arguments=call[2]),

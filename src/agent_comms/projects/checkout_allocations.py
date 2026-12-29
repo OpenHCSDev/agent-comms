@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import shutil
 import time
@@ -63,7 +64,11 @@ class MemoryUse:
     processes: tuple[MemoryHolder, ...]
 
 
-class CheckoutAllocation(DeclaredFamily, affix="CheckoutAllocation"):
+class CheckoutAllocation(
+    DeclaredFamily,
+    affix="CheckoutAllocation",
+    discovery_package="agent_comms.projects.storage_rules",
+):
     """A path's declared allocation; each member owns its interpretation and Git needs."""
 
     @classmethod
@@ -665,9 +670,10 @@ class StorageRule(
             try:
                 if path.is_dir() and path.stat().st_mtime < older_than:
                     yield MemoryHolder(str(path), self.tree_gib(path))
-            except OSError:
+            except OSError as error:
                 # Volatile foreign test mounts may disappear or become disconnected while
                 # inspected.  They supply no measured size and therefore no MemoryHolder.
+                logging.getLogger(__name__).debug("Skipped disappearing temp mount: %s", error)
                 continue
 
     def memory_available_bytes(self):

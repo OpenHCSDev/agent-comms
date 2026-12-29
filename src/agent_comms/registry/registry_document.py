@@ -1,14 +1,15 @@
-from copy import copy
-
-from agent_comms.cli_verbs.target_command_bindings import TargetCommandBindings
-from agent_comms.messaging.claim_registry_read import ClaimRegistryRead
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Collection, Iterator, Mapping, MutableMapping, Set
+from copy import copy
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Self
+
 from pydantic import JsonValue
+
+from agent_comms.cli_verbs.target_command_bindings import TargetCommandBindings
 from agent_comms.errors import RelationViolationError
+from agent_comms.messaging.claim_registry_read import ClaimRegistryRead
 from agent_comms.messaging.snapshot_slices import OwnRow
 from agent_comms.nominal.field_codec import (
     ExternalJsonShape,
@@ -22,6 +23,7 @@ from agent_comms.registry.thread_identity import ThreadIncarnation, ThreadIncarn
 from agent_comms.registry.thread_text import ForkedParent
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.row_mapping import ReadOnlyRows, RowKeys, RowMapping
+
 
 class InvalidRegistryDocument(RelationViolationError):
     def __init__(self, error: Exception) -> None:
@@ -355,11 +357,11 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Annotated, Literal
 
+from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.errors import OutsideRegistrySlice, RelationViolationError, UnregisteredThreadError
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_ingress import InputRegistry
-from agent_comms.registry.native_owner_registry import NativeOwnerRegistry
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.restart_refusals import (
     OwnerBusyRefusal,
     OwnerChangedBeforeFenceRefusal,
@@ -387,7 +389,6 @@ from agent_comms.messaging.snapshot_slices import (
     ThreadSlice,
     WholeDocumentValue,
 )
-from metaclass_registry.declared_family import DeclaredFamily
 from agent_comms.nominal.field_codec import (
     SlicePolicy,
     TaggedRecordMember,
@@ -400,10 +401,10 @@ from agent_comms.projects.change_report import CitationProject
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo, RepositorySelection
 from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.team.config import KeptRepos
 from agent_comms.registry.activity import ActivityCapture, ObservedActivity
 from agent_comms.registry.agent_activity import ActivityRegistryRead, AgentActivity
 from agent_comms.registry.catalog_document import CatalogAccess
+from agent_comms.registry.native_owner_registry import NativeOwnerRegistry
 from agent_comms.registry.presence import PresenceCapture, PresenceRowsSlice
 from agent_comms.registry.registration_change import (
     InitialRegistration,
@@ -439,6 +440,7 @@ from agent_comms.registry.thread_status import (
 from agent_comms.registry.thread_text import NoParent
 from agent_comms.registry.threads import Thread, ThreadWorkState
 from agent_comms.registry.user_thread_lookup import FoundUserThread, NoUserThread, UserThreadLookup
+from agent_comms.team.config import KeptRepos
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import ToolRefusedError
 
@@ -1388,17 +1390,14 @@ class RegistrySnapshot(
     def status(self, name: str) -> ThreadStatus:
         owner, observed = _OBSERVED_STATUSES.get()
         if owner is self:
-            try:
+            if name in observed:
                 return observed[name]
-            except KeyError:
-                canonical = self.canonical_name(name)
-                try:
-                    result = observed[canonical]
-                except KeyError:
-                    result = super().status(canonical)
-                    observed[canonical] = result
-                observed[name] = result
-                return result
+            canonical = self.canonical_name(name)
+            if canonical not in observed:
+                observed[canonical] = super().status(canonical)
+            result = observed[canonical]
+            observed[name] = result
+            return result
         return super().status(name)
 
     def names_for(self, name: str) -> frozenset[str]:

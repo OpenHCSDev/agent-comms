@@ -15,13 +15,13 @@ from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.team.team_comms import TeamComms
 from agent_comms.messaging.sending import Messaging
-from agent_comms.nominal.field_codec import FieldCodec, GoalId
+from agent_comms.nominal.field_codec import FieldCodec, GoalId, MalformedRecord
 from agent_comms.planning.goal_states import GoalState
 from agent_comms.registry.threads import Thread
 from agent_comms.storage.store_files import AtomicFile
 from agent_comms.task_attachments.owner_notices import GoalWakeNotice
+from agent_comms.team.team_comms import TeamComms
 
 
 class GoalCursorState(DeclaredFamily, affix="GoalCursor"):
@@ -29,9 +29,11 @@ class GoalCursorState(DeclaredFamily, affix="GoalCursor"):
 
     @classmethod
     def read(cls, path: Path) -> GoalCursorState:
+        if not path.is_file():
+            return EmptyGoalCursor()
         try:
             return FieldCodec.decode(cls, FieldCodec.parse(path.read_text(encoding="utf-8")))
-        except (OSError, ValueError, TypeError):
+        except (FileNotFoundError, PermissionError, json.JSONDecodeError, MalformedRecord):
             return EmptyGoalCursor()
 
     def write(self, path: Path) -> None:

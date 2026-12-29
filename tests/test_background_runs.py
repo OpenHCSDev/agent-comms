@@ -48,6 +48,23 @@ from agent_comms.transport.tools.background import (
 THREAD = "PR111"
 
 
+@pytest.fixture
+def wired(comms: Comms, tmp_path: Path) -> Comms:
+    """Bridge background-run bus notices target external/shared-grant threads."""
+    from agent_comms.projects.checkouts import Checkout
+    from agent_comms.registry.thread_text import ForkedParent, GivenThreadText
+    from agent_comms.registry.threads import ExternalThread
+    from conftest import declare_test_bus
+
+    wt1 = tmp_path / "wt1"
+    wt1.mkdir(exist_ok=True)
+    return declare_test_bus(comms, channels=("base", "auth"), threads=(
+        ExternalThread(name="PR111", tags=frozenset({"base"}), worktree=Checkout(wt1)),
+        ExternalThread(name="fixer", tags=frozenset({"auth"}), worktree=Checkout(wt1),
+                       parent=ForkedParent("PR111"), task=GivenThreadText("fix auth")),
+    ))
+
+
 class ActingForFixer(ForkCaller):
     """A session under a shared grant: its own thread, another thread's authority."""
 

@@ -602,7 +602,7 @@ class InboxWatch:
                     comms, self.thread, socket, self.offer, reported,
                 ).publish_transcript()
             except* Exception as failures:
-                logging.exception("Transcript from %s stopped", self.thread)
+                logging.exception("Transcript from %s stopped: %s", self.thread, failures)
                 comms.messaging.send(self.thread, "#comms", transcript_stopped_text(self.thread, failures, host_commit))
         async for _ in socket:
             pass

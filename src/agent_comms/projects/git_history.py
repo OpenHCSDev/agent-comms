@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
-
 
 from agent_comms.projects.checkout_status import CheckoutStatus, GitHead
 from agent_comms.projects.checkouts import Checkout
@@ -120,7 +120,8 @@ class RepositoryReads:
             if common not in self._histories:
                 try:
                     self._histories[common] = CheckoutHistory.capture(checkout)
-                except (GitCommandError, OSError):
+                except (GitCommandError, OSError) as error:
+                    logging.getLogger(__name__).debug("Git history deferred: %s", error)
                     # Keep acquisition lazy so the requested answer reports its own
                     # unreadable ref, policy or boundary source, as before retention.
                     self._histories[common] = CheckoutHistory(checkout)

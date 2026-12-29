@@ -18,18 +18,17 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import time
-from contextlib import aclosing, suppress
 from collections.abc import Iterator
+from contextlib import aclosing, suppress
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import ClassVar
 from urllib.parse import unquote, urlparse
 
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.nominal.async_types import UnitTask
 from agent_comms.cli_bridges.antigravity_protocol import (
     AntigravityRecord,
 )
@@ -42,9 +41,11 @@ from agent_comms.cli_bridges.antigravity_transcript import (
 from agent_comms.cli_bridges.claude_session_state import TimedWords
 from agent_comms.cli_bridges.claude_subagents import SubagentOutput
 from agent_comms.comms import Comms
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.messaging.watched import ChangeSignal, Watched
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_status import HeartbeatThreadStatus
 from agent_comms.storage.native_changes import FileSource
@@ -263,8 +264,8 @@ def resolve_parent_transcript(
     """Locate the parent conversation's `transcript.jsonl`, even before the first write."""
     try:
         return RunningAntigravity(conversation_id, home=home).source
-    except ValueError:
-        pass
+    except ValueError as error:
+        logging.getLogger(__name__).debug("Parent transcript lookup fell back to disk: %s", error)
     base = home or Path.home()
     return (
         base
@@ -309,8 +310,12 @@ class FollowedAntigravitySubagent(AntigravityJsonLines):
             return
         with path.open("rb") as stream:
             for offset, raw in self.reverse_lines(stream, stream.seek(0, 2)):
-                with suppress(ValueError, KeyError):
-                    yield self.decode_line(raw, offset)
+                try:
+                    decoded = self.decode_line(raw, offset)
+                except (ValueError, KeyError) as error:
+                    logging.getLogger(__name__).debug("Bad subagent record: %s", error)
+                    continue
+                yield decoded
 
     def is_finished_on_disk(self) -> bool:
         """True if the subagent's transcript already ends on a completed reply with no open tools."""

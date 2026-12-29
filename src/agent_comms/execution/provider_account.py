@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import re
+import shutil
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -21,7 +21,12 @@ from typing import ClassVar
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution.antigravity_process_pool import external_antigravity_pids, retire_account
-from agent_comms.nominal.field_codec import NominalSpelling, NominalText
+from agent_comms.nominal.field_codec import (
+    FieldCodec,
+    MalformedRecord,
+    NominalSpelling,
+    NominalText,
+)
 
 
 class ProviderAccount(NominalText):
@@ -174,7 +179,7 @@ class ProviderAccountStorage(ABC):
             try:
                 if candidate.is_file() and candidate.stat().st_size > 0:
                     return True
-            except OSError:
+            except (FileNotFoundError, PermissionError):
                 continue
         return False
 
@@ -296,12 +301,16 @@ class AntigravityAccountStorage(ProviderAccountStorage):
         home: Path | None = None,
     ) -> str:
         token_path = cls.account_dir(account, home=home) / "antigravity-oauth-token"
-        try:
-            payload = json.loads(token_path.read_text(encoding="utf-8"))
-            email = payload.get("id_token_email", "")
-            return email.strip()
-        except (OSError, ValueError, AttributeError):
+        if not token_path.is_file():
             return ""
+        try:
+            parsed = FieldCodec.decode(
+                _IdTokenEmailPayload,
+                FieldCodec.parse(token_path.read_text(encoding="utf-8")),
+            )
+        except (FileNotFoundError, PermissionError, json.JSONDecodeError, MalformedRecord):
+            return ""
+        return parsed.id_token_email.strip()
 
     @classmethod
     def _scope_for(
@@ -382,3 +391,8 @@ class OpenCodeAccountStorage(EnvDirectoryAccountStorage):
     accounts_subdir: ClassVar[Path] = Path(".config/opencode-accounts")
     default_dir: ClassVar[Path] = Path(".config/opencode")
     credential_files: ClassVar[tuple[str, ...]] = ("auth.json",)
+
+
+@dataclass(frozen=True, slots=True)
+class _IdTokenEmailPayload:
+    id_token_email: str = ""

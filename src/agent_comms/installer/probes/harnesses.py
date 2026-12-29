@@ -57,9 +57,10 @@ class HarnessInstallation:
         """The install's last step, on the bus it carried or created, run by that bus's
         runtime (HarnessesProbe)."""
         home = Path.home()
-        project = ctx.registry.configure_team_project(
-            self.repos, initial=GivenRepos((self.project,))
+        initial: RepoChoice = (
+            GivenRepos((self.project,)) if Checkout.git_roots(self.project) else KeptRepos()
         )
+        project = ctx.registry.configure_team_project(self.repos, initial=initial)
         return InstallResult(
             project,
             {

@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, is_dataclass, make_dataclass, replace
 from functools import cache
 from pathlib import Path
-from typing import cast, Annotated
+from typing import Annotated, cast
 
 from objectstate import (
     GlobalConfigBase,
@@ -471,14 +471,10 @@ class AgentSettings:
         saved: AgentSettingsDocument = self.store.read_shared() if document is None else document
         context = self.catalog.read_shared().settings_context(channel)
         cache_key = (self.store.path, scope, channel)
-        if use_cache:
-            try:
-                cached_saved, cached_context, cached_resolved = _RESOLVED_SETTINGS_CACHE[cache_key]
-            except KeyError:
-                pass
-            else:
-                if (cached_saved is saved or cached_saved == saved) and cached_context == context:
-                    return cached_resolved
+        if use_cache and cache_key in _RESOLVED_SETTINGS_CACHE:
+            cached_saved, cached_context, cached_resolved = _RESOLVED_SETTINGS_CACHE[cache_key]
+            if (cached_saved is saved or cached_saved == saved) and cached_context == context:
+                return cached_resolved
         groups = setting_groups()
 
         def record(objects: tuple[object, ...]) -> AgentSettingsConfig:

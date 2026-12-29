@@ -264,10 +264,9 @@ class ClaudeSession:
     def tool_result(
         self, tool_id: str, text: str, ok: bool, record: TimedRecord,
     ) -> tuple[RuntimeUpdate, ...]:
-        try:
-            tool = self.tools.pop(tool_id)
-        except KeyError:
+        if tool_id not in self.tools:
             return self.phase.missing_tool(self.turn, tool_id)
+        tool = self.tools.pop(tool_id)
         return (*self.finished(tool_id, tool.completed(record, text, ok)),
                 *self.turn.active(tool_id, self.phase, ModelWaitPhase()),
                 *tool.read_results(record, text, ok, frozenset(

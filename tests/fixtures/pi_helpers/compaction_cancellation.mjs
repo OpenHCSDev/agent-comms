@@ -9,6 +9,7 @@ const abortReplacement = mode === 'send-now-replacement-abort-overflow';
 const betweenTurns = mode === 'send-now-between-turns';
 const load = name => import(pathToFileURL(`${root}/dist/core/${name}.js`));
 const {createAgentSession} = await load('sdk');
+const {markRuntimeStreamFunction} = await load('agent-session');
 const {SessionManager} = await load('session-manager');
 const {SettingsManager} = await load('settings-manager');
 const {DefaultResourceLoader} = await load('resource-loader');
@@ -54,7 +55,7 @@ const replacement = new Promise(resolve => replacementResolve = resolve);
 const requests = [];
 let hold = true;
 session.agent.streamFunction = (_model, context, options) => {
-    const summary = context.systemPrompt.includes('context summarization assistant');
+    const summary = JSON.stringify(context.systemPrompt ?? context.system ?? context.messages).includes('context summarization assistant');
     requests.push({summary, context});
     let release;
     const gate = new Promise(resolve => release = resolve);
@@ -84,12 +85,13 @@ session.agent.streamFunction = (_model, context, options) => {
     stream.result = async () => { await gate; return response; };
     return stream;
 };
+markRuntimeStreamFunction(session.agent.streamFunction, runtime);
 const original = '1'.repeat(32), queued = '2'.repeat(32), fresh = '3'.repeat(32);
 const operation = mode === 'manual' ? session.compact() :
     session.prompt('ORIGINAL_PENDING_INPUT', {inputId:original, expandPromptTemplates:false});
 const completed = operation.then(() => ({ok:true}), error => ({error}));
 await entered;
-await session.steer('ACCEPTED_QUEUED_CORRECTION', undefined, queued);
+await session.steer('ACCEPTED_QUEUED_CORRECTION', undefined, {inputId:queued});
 assert.equal(manager.getTrackedInput(queued), undefined, 'queue is not model consumption');
 if (abortReplacement) {
     assert.equal(session.interruptSteering([queued]), true);
@@ -116,7 +118,7 @@ else if (sendNow) {
     assert.ok(!JSON.stringify(context).includes('ABANDONED_SUMMARY'));
     assert.ok(JSON.stringify(context).includes('VALID_SUMMARY'));
     assert.ok(manager.getTrackedInput(queued));
-    assert.equal([...manager.entryStore.entries()].filter(entry =>
+    assert.equal(manager.getEntries().filter(entry =>
         entry.type === 'message' && entry.message.inputId === original).length, 1);
     assert.equal(session.agent.steeringQueue.messages.length, 0);
     session.dispose();
@@ -130,7 +132,7 @@ assert.ok(performance.now() - start < 1000, 'abort waited for summary completion
 assert.ok((await completed).error, 'cancelled operation continued');
 assert.equal(session.isIdle, true);
 assert.equal(requests.length, abortReplacement ? 3 : overflowMode ? 2 : 1, 'cancelled summary triggered another request');
-assert.equal(manager.entryStore.latest(manager.getLeafId(), 'compaction'), undefined);
+assert.equal(manager.getBranch().findLast(entry => entry.type === 'compaction'), undefined);
 if (overflowMode) assert.ok(manager.getTrackedInput(original));
 else assert.equal(manager.getTrackedInput(original), undefined);
 assert.equal(manager.getTrackedInput(queued), undefined);

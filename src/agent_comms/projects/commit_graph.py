@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import base64
 import heapq
+import logging
+import os
 import re
 import string
 import struct
@@ -22,16 +24,15 @@ from typing import Annotated, ClassVar, Final, Self
 from immutables import Map, MapMutation
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.storage.store_files import AtomicFile
 from agent_comms.nominal.field_codec import FieldCodec, GitCommitText, PathText
 from agent_comms.projects.checkout_status import GitHead
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_errors import GitCommandError, UnavailableCommitError
 from agent_comms.projects.repo import Repo
-from agent_comms.storage.file_observation import DocumentBytes, FileObservation
+from agent_comms.storage.file_observation import DocumentBytes, FileObservation, FileRevision
 from agent_comms.storage.native_changes import ChangedSources
-import os
-from agent_comms.storage.file_observation import FileRevision
+from agent_comms.storage.store_files import AtomicFile
+
 
 @dataclass(frozen=True)
 class GitSourceRevision:
@@ -176,7 +177,7 @@ class UnpushedHead:
 
 
 @dataclass(frozen=True)
-class BranchUpstream(DeclaredFamily):
+class BranchUpstream(DeclaredFamily, discovery_package="agent_comms.projects.git_history"):
     """Git's upstream decoded once; each member owns acquisition and publication answers."""
 
     branch: str
@@ -989,7 +990,8 @@ class GitHistoryCache:
             decoded = GitHistorySnapshot.from_bytes(
                 self.path.read_bytes(), expected_source=source,
             )
-        except (OSError, TypeError, ValueError, UnicodeError, struct.error):
+        except (OSError, TypeError, ValueError, UnicodeError, struct.error) as error:
+            logging.getLogger(__name__).debug("Commit-graph cache read skipped: %s", error)
             return None
         if decoded is None:
             return None
@@ -1009,8 +1011,9 @@ class GitHistoryCache:
             if len(encoded) > self.maximum_bytes:
                 return
             AtomicFile(self.path).write_bytes(encoded)
-        except OSError:
+        except OSError as error:
             # This derived acceleration never owns whether the source can be answered.
+            logging.getLogger(__name__).debug("Commit-graph cache write skipped: %s", error)
             return
         self._retained = cut
 
@@ -1310,5 +1313,6 @@ class CheckoutHistory:
             successor = self if self.sources_current() else self.following(CheckoutHistory.capture(self.checkout, self))
             retained[common_dir] = successor
             successors[id(self)] = successor
-        except (GitCommandError, OSError):
+        except (GitCommandError, OSError) as error:
+            logging.getLogger(__name__).debug("Commit-graph refresh skipped: %s", error)
             return

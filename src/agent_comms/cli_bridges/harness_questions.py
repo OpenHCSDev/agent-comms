@@ -4,6 +4,7 @@ answered back to the harness: one owner for every harness that asks, whatever ca
 from __future__ import annotations
 
 import asyncio
+import logging
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -11,9 +12,8 @@ from typing import ClassVar, Self
 
 from aiohttp import ClientError, ClientResponseError
 
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.nominal.async_types import UnitTask
 from agent_comms.coordination.errors import CommandFailure
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.questions import (
     ChoiceRequest,
     PermissionOptionId,
@@ -21,6 +21,7 @@ from agent_comms.execution.questions import (
     Question,
     QuestionOption,
 )
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.asked_questions import AskedQuestions, AskingCall
 
@@ -160,5 +161,6 @@ class QuestionsOnBus[Reply](HarnessQuestions[Reply]):
             RuntimeError,
             LookupError,
         ) as error:
+            logging.getLogger(__name__).debug("Harness question %s failed: %s", request.key, error)
             reason = repr(error)
         await self.failed(f"Could not complete {request.kind} request {request.key}: {reason}")

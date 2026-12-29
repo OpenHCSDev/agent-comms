@@ -59,7 +59,7 @@ def _read_json_mapping(path: Path) -> dict[str, object]:
         return {}
     try:
         parsed = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (FileNotFoundError, PermissionError, json.JSONDecodeError):
         return {}
     return parsed if isinstance(parsed, dict) else {}
 
