@@ -271,16 +271,16 @@ wheels = [
 
 [[package]]
 name = "arraybridge"
-version = "0.5.2"
+version = "0.5.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "metaclass-registry" },
     { name = "numpy" },
     { name = "python-introspect" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d3/5a/92fdff49c158aa2c6a10f1f3602055b344be148f5ba88716d81927f02f29/arraybridge-0.5.2.tar.gz", hash = "sha256:7e2bcbab06c92f6fd0e1b9a50eeb91f8473533439e2b2c277122174ea285b6e7", size = 136330, upload-time = "2026-10-12T22:36:37.607Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/17/ea/a64dd11fda6e47f965c4cd2d4e43468b9011af8e9d21b0c60afeedd1c080/arraybridge-0.5.3.tar.gz", hash = "sha256:d24ecac78ad0b0b17e3e5f4314dc0e7b5fcdcaa2cbbc05747c9525013a615e95", size = 136986, upload-time = "2026-12-26T17:48:25.875Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/be/f9/b0a46ed80fba4f3f90ab669a3bf1530c8ac00f62e3d84e74eae9420c12ed/arraybridge-0.5.2-py3-none-any.whl", hash = "sha256:d20af040a4d31a1350cddafb339f1743932c30d65f8659b12200250c1b4d2da3", size = 43510, upload-time = "2026-10-12T22:36:36.135Z" },
+    { url = "https://files.pythonhosted.org/packages/c8/cf/4ec62e20bc2defd605703d2fb54107f955a33c04f19a942ec781dfba3378/arraybridge-0.5.3-py3-none-any.whl", hash = "sha256:9747eedf81ecf49aa75ca951101d494164bea4fe58993f6af6e11020348dc6a0", size = 43981, upload-time = "2026-12-26T17:48:24.812Z" },
 ]
 
 [[package]]
@@ -376,7 +376,7 @@ wheels = [
 [[package]]
 name = "batrachian-toad"
 version = "0.6.20"
-source = { git = "https://github.com/OpenHCSDev/toad?branch=main#0a264a8e9aad38fabe95c380d697ac5d6f4a3ee9" }
+source = { git = "https://github.com/OpenHCSDev/toad?branch=main#c372822a824f1f7f3d7540bf51a1cc2b7a742f1f" }
 dependencies = [
     { name = "agent-client-protocol" },
     { name = "agent-comms", extra = ["dev"] },
@@ -810,8 +810,8 @@ wheels = [
 
 [[package]]
 name = "formbridge"
-version = "0.2.4"
-source = { git = "https://github.com/OpenHCSDev/formbridge?branch=main#eb4d17f499199d1040182743b785ca31a2e9afb9" }
+version = "0.2.6"
+source = { git = "https://github.com/OpenHCSDev/formbridge?branch=main#e672893590f387240211fb52c5f83fd0c7581f5e" }
 dependencies = [
     { name = "annotated-types" },
     { name = "docutils" },
@@ -1316,7 +1316,7 @@ wheels = [
 [[package]]
 name = "live-surfaces"
 version = "0.1.0"
-source = { git = "https://github.com/OpenHCSDev/live-surfaces?branch=main#9ccff29f09024e40e91b86d183c4e55d7989515d" }
+source = { git = "https://github.com/OpenHCSDev/live-surfaces?branch=main#dc5fcc9ab5b4059f509998a3922e50538cf8cab2" }
 dependencies = [
     { name = "metaclass-registry" },
     { name = "rich" },
@@ -1455,8 +1455,8 @@ wheels = [
 
 [[package]]
 name = "metaclass-registry"
-version = "0.5.2"
-source = { git = "https://github.com/OpenHCSDev/metaclass-registry?branch=main#34f4ec7d8530a71d5b91b00275da3d92e80284eb" }
+version = "0.5.4"
+source = { git = "https://github.com/OpenHCSDev/metaclass-registry?branch=main#057d167c2ac3643409d6dd67cca358428b220128" }
 
 [[package]]
 name = "more-itertools"
@@ -1645,7 +1645,7 @@ wheels = [
 [[package]]
 name = "nominal-refactor-advisor"
 version = "0.1.0"
-source = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main#853cbfb66d98254e37c87fea2985e9c7dd2b6955" }
+source = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main#6c24930caaa80f3253cfbdea8364139fe4552099" }
 dependencies = [
     { name = "metaclass-registry" },
     { name = "mypy" },
@@ -1734,8 +1734,8 @@ wheels = [
 
 [[package]]
 name = "objectstate"
-version = "5.0.4"
-source = { git = "https://github.com/OpenHCSDev/objectstate?branch=main#6178d425101f1461ea40127a4b053f4e15603a2e" }
+version = "5.0.7"
+source = { git = "https://github.com/OpenHCSDev/objectstate?branch=main#dca9e74e55dd874a50bcc7afa740db21a9b096e3" }
 dependencies = [
     { name = "dill" },
     { name = "pycodify" },
@@ -1881,8 +1881,8 @@ wheels = [
 
 [[package]]
 name = "polystore"
-version = "0.6.9"
-source = { git = "https://github.com/OpenHCSDev/polystore?branch=main#94786b1540c505102fc4bd3410b2f1b933bafffc" }
+version = "0.6.18"
+source = { git = "https://github.com/OpenHCSDev/polystore?branch=main#d16f70c3df0dd903bb59162a0f2ca7a08332f16f" }
 dependencies = [
     { name = "arraybridge" },
     { name = "imageio" },
@@ -2038,7 +2038,7 @@ wheels = [
 [[package]]
 name = "pycodify"
 version = "0.2.1"
-source = { git = "https://github.com/OpenHCSDev/pycodify?branch=main#4495224c06fdd80fd410c28acb287027101f9fb2" }
+source = { git = "https://github.com/OpenHCSDev/pycodify?branch=main#7759b4fb4615c1fed3afabf2edb43f206ec1acca" }
 
 [[package]]
 name = "pyconify"
@@ -2151,8 +2151,8 @@ wheels = [
 
 [[package]]
 name = "pyqt-reactive"
-version = "0.10.6"
-source = { git = "https://github.com/OpenHCSDev/PyQT-reactive?branch=main#290bb14beb60d1f50144b89bc6c88c7be53191ed" }
+version = "0.10.8"
+source = { git = "https://github.com/OpenHCSDev/PyQT-reactive?branch=main#3e06beb6be9380b37c0844c7b9b15ea556562ac5" }
 dependencies = [
     { name = "annotated-types" },
     { name = "formbridge" },
@@ -2263,11 +2263,12 @@ wheels = [
 
 [[package]]
 name = "python-introspect"
-version = "0.4.5"
-source = { git = "https://github.com/OpenHCSDev/python-introspect?branch=main#573120af8c22e35f7b0580e14bbf0a98adc1a577" }
+version = "0.4.8"
+source = { git = "https://github.com/OpenHCSDev/python-introspect?branch=main#ec4222e79b5ae704f79d5842dff3cf3d38c0ac71" }
 dependencies = [
     { name = "annotated-types" },
     { name = "metaclass-registry" },
+    { name = "typing-extensions" },
 ]
 
 [[package]]
@@ -2699,7 +2700,7 @@ wheels = [
 [[package]]
 name = "textual"
 version = "8.2.8"
-source = { git = "https://github.com/OpenHCSDev/textual?branch=main#c51cabc8759587f8f64d9b8d21efdd4d7324a87c" }
+source = { git = "https://github.com/OpenHCSDev/textual?branch=main#a020f243bd204c0d4bc1faab48a87a87a0f776a3" }
 dependencies = [
     { name = "formbridge" },
     { name = "markdown-it-py", extra = ["linkify"] },
@@ -2734,7 +2735,7 @@ syntax = [
 [[package]]
 name = "textual-diff-view"
 version = "0.1.5"
-source = { git = "https://github.com/OpenHCSDev/textual-diff-view?branch=main#b9d14d8ac45b225e1a07d19bbf2e0ac68e1050f1" }
+source = { git = "https://github.com/OpenHCSDev/textual-diff-view?branch=main#d6b327707b0f7ebd1a7010546d73124b59a60be6" }
 dependencies = [
     { name = "textual", extra = ["syntax"] },
 ]
@@ -2742,7 +2743,7 @@ dependencies = [
 [[package]]
 name = "textual-image"
 version = "0.14.1"
-source = { git = "https://github.com/OpenHCSDev/textual-image?branch=main#5086f63674d6bbf17fb3e96e8d6c253527da710c" }
+source = { git = "https://github.com/OpenHCSDev/textual-image?branch=main#0ce8d56e5831746e42506f8c6f5f0ddd3ca662ff" }
 dependencies = [
     { name = "pillow" },
     { name = "rich" },
@@ -3200,7 +3201,7 @@ wheels = [
 [[package]]
 name = "ui-theme"
 version = "0.2.0"
-source = { git = "https://github.com/OpenHCSDev/ui-theme?branch=main#f2a26e946b12d9cdff5a4a9ea7e996559b54e88f" }
+source = { git = "https://github.com/OpenHCSDev/ui-theme?branch=main#fd47187e16553ec2306d7425eed8055d6df5b4bb" }
 dependencies = [
     { name = "metaclass-registry" },
     { name = "terminaltexteffects" },
@@ -3413,8 +3414,8 @@ wheels = [
 
 [[package]]
 name = "zmqruntime"
-version = "0.6.8"
-source = { git = "https://github.com/OpenHCSDev/ZMQRuntime?branch=main#963946af412538e4f982ec3a3bce784cdcb95021" }
+version = "0.6.10"
+source = { git = "https://github.com/OpenHCSDev/ZMQRuntime?branch=main#194cc49feed4bfb4419978240d42181641363a68" }
 dependencies = [
     { name = "annotated-types" },
     { name = "metaclass-registry" },
