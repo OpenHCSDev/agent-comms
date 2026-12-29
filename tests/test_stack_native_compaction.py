@@ -25,7 +25,16 @@ from agent_comms.execution.launch_runtime import RestartEnvironment
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
 from agent_comms.execution.pi_vocabulary import OverflowCompactionReason, ThresholdCompactionReason
 from agent_comms.execution.queued_input import InitialInput
-from agent_comms.nominal.field_codec import InputId
+from dataclasses import replace
+from agent_comms.execution.native_session_files import NativeAgentSettings
+from agent_comms.execution.coding_child import CodingChild, ToollessMode
+from agent_comms.nominal.field_codec import FieldCodec, InputId
+from agent_comms.projects.checkouts import Checkout
+from agent_comms.projects.storage_rules import StorageRule
+from agent_comms.registry.thread_catalog import ThreadCatalog
+from agent_comms.registry.thread_text import ThreadText
+from agent_comms.registry.threads import NativeThread
+from agent_comms.execution.coding_child import CodingChild, ToollessMode
 from agent_comms.nominal.lifecycle_capability import Unresolved
 from agent_comms.execution.persistent_pi_session import PersistentPiSession
 from agent_comms.registry.activity import ActivityState
@@ -115,12 +124,16 @@ async def test_pi_engine_compacts_inside_a_core_turn(
         if case == "post_compaction_tool_rounds":
             for index in range(3):
                 (project / f"read-{index}.txt").write_text(f"TOOL_ROUND_{index}\n")
-        agent = root / "agent"
-        agent.mkdir(mode=0o700)
-        (agent / "settings.json").write_text(json.dumps({
+        settings_text = json.dumps({
             "retry": {"enabled": False, "maxRetries": 0, "provider": {"maxRetries": 0}},
             "compaction": {"enabled": case != "disabled"},
-        }))
+        })
+        agent = root / "agent"
+        agent.mkdir(mode=0o700)
+        (agent / "settings.json").write_text(settings_text)
+        session_agent = root / NativeAgentSettings.directory_name
+        session_agent.mkdir(mode=0o700)
+        (session_agent / "settings.json").write_text(settings_text)
         summaries: list[dict] = []
         prompts: list[dict] = []
         summary_entered = threading.Event()
@@ -222,19 +235,31 @@ async def test_pi_engine_compacts_inside_a_core_turn(
                     for n in range(index):
                         assert f"TOOL_ROUND_{n}" in serialized
                 return
+            wire_root = private_directory / "wire"
+            StorageRule().prepare_isolated(wire_root)
+            comms = prepare_native_comms(wire(wire_root))
+            claimed = comms.threads.claim_thread("direct-native", tags=frozenset(), worktree=Checkout(project))
+            with comms.registry.store.editing() as edit:
+                direct_thread = comms.registry.commit_member(
+                    edit,
+                    claimed.name,
+                    NativeThread,
+                    lambda t: replace(t, task=FieldCodec.decode(ThreadText, "TASK_BRIEF_SENTINEL")),
+                )
+                ThreadCatalog.publish(direct_thread, comms.root)
             pi_session = PersistentPiSession()
             try:
                 async with asyncio.timeout(30):
                     async for event in backend.stream_agent_events(
                         native_bin, native_args, "Reply OK.", str(project),
-                        root=project, owner=NativeBackendFixture.participant_at(project, project),
+                        root=comms.root, owner=direct_thread.incarnation.require_recorded(),
                         env_extra=child_env, session_file=str(session),
                         input_start=AnnouncedInputStart(),
                         cursor_delivery=cursor_delivery,
                         deal_delivery=EmptyDealDelivery(),
                         persistent_session=pi_session,
                         package=native_runtime_package,
-                        tool_mode=NativeBackendFixture.toolless(project, project),
+                        tool_mode=ToollessMode(CodingChild(comms=comms, thread=direct_thread)),
                         session_directory=root,
                     ):
                         events.append(event)
@@ -321,6 +346,14 @@ async def _acp_threshold(comms, project, session, native_bin, native_args, child
     session_id = await NativeBackendFixture.attach_saved_owner(
         owner, project=project, session=session,
     )
+    with comms.registry.store.editing() as edit:
+        updated_project = comms.registry.commit_member(
+            edit,
+            "project",
+            NativeThread,
+            lambda t: replace(t, task=FieldCodec.decode(ThreadText, "TASK_BRIEF_SENTINEL")),
+        )
+        ThreadCatalog.publish(updated_project, comms.root)
     turn = asyncio.create_task(
         InitialInput.run(owner.inputs, session_id, "project", "Reply OK.", input_id=InputId.mint())
     )
@@ -356,4 +389,5 @@ async def _acp_threshold(comms, project, session, native_bin, native_args, child
     assert any("OK_REPLY" in text for text in texts)
     assert not any("[agent error]" in text for text in texts)
     saved = [json.loads(line) for line in session.read_text().splitlines()]
-    assert [row["summary"] for row in saved if row.get("type") == "compaction"] == [SUMMARY]
+    summaries_saved = [row["summary"] for row in saved if row.get("type") == "compaction"]
+    assert len(summaries_saved) == 1 and summaries_saved[0].endswith(f"\n\n{SUMMARY}")
