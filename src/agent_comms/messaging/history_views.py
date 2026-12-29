@@ -168,9 +168,6 @@ class RetainedFormat(WireExportFormat):
 
     segment: RetainedSegment
 
-    def header_payload(self, header: Mapping[str, object]) -> Mapping[str, object]:
-        return header
-
     def format_header(self, encoded_metadata: str, header: Mapping[str, object]) -> str:
         del header
         return (

@@ -121,7 +121,7 @@ def allow_tools(session, core):
         // Registration is not activation. Pi applies each server's exposure,
         // and only its MCP extension chooses which discovery tool to activate.
         this._inputTools = includeMcp
-            ? name => named(name) || isMcpToolName(name) ||
+            ? name => named(name) || isMcpToolName(name) || name.startsWith("mcp_") ||
                 name === TOOL_SEARCH_TOOL_NAME || name === CODEMODE_TOOL_NAME
             : named;
         this._refreshToolRegistry({ activeToolNames: names, includeAllExtensionTools: includeMcp });

@@ -121,7 +121,7 @@ jobs:
               print(path)
           EOF
           )
-          pytest -n auto --maxprocesses=8 --dist=worksteal --cov=agent_comms --cov-context=test -v "${SHARD_FILES[@]}"
+          pytest -n auto --maxprocesses=8 --dist=worksteal --cov=agent_comms -v "${SHARD_FILES[@]}"
 
       - name: Upload shard coverage data
         if: always()
