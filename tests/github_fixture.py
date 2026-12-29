@@ -11,7 +11,7 @@ import pytest
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.planning.orders import (
     ListedPullRequest,
-    UnmergedListedPullRequest,
+    OpenListedPullRequest,
 )
 from agent_comms.projects.repository_name import RepositoryName
 from github_cli_stub import hold, store
@@ -48,7 +48,7 @@ class GitHubFixture:
             for repository in repositories:
                 data.setdefault(repository.to_wire(), {
                     "open_kinds": [kind.declared_name for kind in
-                                   UnmergedListedPullRequest.members_with(UnmergedListedPullRequest)],
+                                   ListedPullRequest.members_with(OpenListedPullRequest)],
                     "requests": {},
                 })
         return self

@@ -724,7 +724,7 @@ def test_shared_delivery_is_filtered_once_and_individual_questions_keep_their_de
     assert {answer.debtor.name for answer in questions} == {'colleague', 'outsider'}
     assert all(answer.unit.name == 'worker' for answer in questions)
     # The individual gate uses the same source with one selected debtor.
-    own = OwedAnswer.opened(held_bus, held_bus.registry.require('colleague').incarnation)
+    own = OwedAnswer.read_scan(held_bus, (held_bus.registry.require('colleague').incarnation,), held_bus.goals.held_orders())
     assert len(tuple(answer for answer in own
                      if isinstance(answer, DeliveryAwaitingJudgement))) == 1
     assert {answer.debtor.name for answer in own if isinstance(answer, UnitAskUnanswered)
@@ -969,8 +969,7 @@ def test_peer_verbs_owe_own_mail_not_the_selected_storage_leads_mail(held_bus, t
     SayVerb(acting_as=peer, units="#comms", body_file=str(reply)).apply(ctx)
     posted = held_bus.bus.bus.lookup(held_bus.bus.bus.revision())
     assert posted.sender == "outsider" and posted.answers == ()
-    assert foreign.reference in {rule.message.reference for rule in OwedAnswer.opened(
-        held_bus, held_bus.registry.require("colleague").incarnation)}
+    assert foreign.reference in {rule.message.reference for rule in OwedAnswer.read_scan(held_bus, (held_bus.registry.require("colleague").incarnation,), held_bus.goals.held_orders())}
     with pytest.raises(RecordProblems, match="not an open ask owed by outsider"):
         SayVerb(acting_as=peer, units="worker", body_file=str(reply),
                 answers=(foreign.message_id,)).apply(ctx)
@@ -980,8 +979,7 @@ def test_peer_verbs_owe_own_mail_not_the_selected_storage_leads_mail(held_bus, t
     SayVerb(acting_as=peer, units="worker", body_file=str(reply),
             answers=(own.message_id,)).apply(ctx)
     assert held_bus.bus.bus.lookup(held_bus.bus.bus.revision()).answers == (own.reference,)
-    assert foreign.reference in {rule.message.reference for rule in OwedAnswer.opened(
-        held_bus, held_bus.registry.require("colleague").incarnation)}
+    assert foreign.reference in {rule.message.reference for rule in OwedAnswer.read_scan(held_bus, (held_bus.registry.require("colleague").incarnation,), held_bus.goals.held_orders())}
 
 
 def test_bound_child_owes_actual_parents_directive_not_the_storage_leads_mail(held_bus, tmp_path):
@@ -1008,16 +1006,14 @@ def test_bound_child_owes_actual_parents_directive_not_the_storage_leads_mail(he
             answers=(directive.message_id,)).apply(ctx)
     posted = held_bus.bus.bus.lookup(held_bus.bus.bus.revision())
     assert posted.sender == child.name and posted.answers == (directive.reference,)
-    assert foreign.reference in {rule.message.reference for rule in OwedAnswer.opened(
-        held_bus, held_bus.registry.require("colleague").incarnation)}
+    assert foreign.reference in {rule.message.reference for rule in OwedAnswer.read_scan(held_bus, (held_bus.registry.require("colleague").incarnation,), held_bus.goals.held_orders())}
     assert not any(rule.message.reference == directive.reference
-                   for rule in OwedAnswer.opened(held_bus, held_bus.registry.require("worker").incarnation))
+                   for rule in OwedAnswer.read_scan(held_bus, (held_bus.registry.require("worker").incarnation,), held_bus.goals.held_orders()))
     held_bus.registry.unregister(child.name)
     held_bus.registry.remove(child.name)
     assert not any(rule.message.reference == directive.reference
-                   for rule in OwedAnswer.opened(held_bus, held_bus.registry.require("worker").incarnation))
-    assert foreign.reference in {rule.message.reference for rule in OwedAnswer.opened(
-        held_bus, held_bus.registry.require("colleague").incarnation)}
+                   for rule in OwedAnswer.read_scan(held_bus, (held_bus.registry.require("worker").incarnation,), held_bus.goals.held_orders()))
+    assert foreign.reference in {rule.message.reference for rule in OwedAnswer.read_scan(held_bus, (held_bus.registry.require("colleague").incarnation,), held_bus.goals.held_orders())}
 
 
 @pytest.mark.parametrize('answered_owner', ('worker', 'nobody'))
@@ -1063,8 +1059,8 @@ def test_shared_request_directive_is_owed_only_by_its_frozen_recipient(held_bus)
     directive, = recorded.directives
     worker = held_bus.registry.require("worker").incarnation
     colleague = held_bus.registry.require("colleague").incarnation
-    assert {rule.message.seq for rule in OwedAnswer.opened(held_bus, worker)} == {directive.seq}
-    assert directive.seq not in {rule.message.seq for rule in OwedAnswer.opened(held_bus, colleague)}
+    assert {rule.message.seq for rule in OwedAnswer.read_scan(held_bus, (worker,), held_bus.goals.held_orders())} == {directive.seq}
+    assert directive.seq not in {rule.message.seq for rule in OwedAnswer.read_scan(held_bus, (colleague,), held_bus.goals.held_orders())}
     assert recorded.teammate == colleague
 
 
@@ -1086,11 +1082,11 @@ def test_answer_reader_refuses_a_reborn_parent_between_actual_registry_cuts(held
     request = store.add_request(replacement.incarnation, "The replacement's private request.")
     store.record_directive(request.id, RequestDirective(directive.seq, time.time() - 1))
     assert not represented[0].represents(replacement.incarnation)
-    assert OwedAnswer.opened(held_bus, represented[0]) == ()
+    assert OwedAnswer.read_scan(held_bus, (represented[0],), held_bus.goals.held_orders()) == ()
     with pytest.raises(RelationViolationError, match="Answer owner worker changed incarnation"):
-        OwedAnswer.opened(held_bus, represented[1])
+        OwedAnswer.read_scan(held_bus, (represented[1],), held_bus.goals.held_orders())
     assert directive.reference in {
-        rule.message.reference for rule in OwedAnswer.opened(held_bus, replacement.incarnation)}
+        rule.message.reference for rule in OwedAnswer.read_scan(held_bus, (replacement.incarnation,), held_bus.goals.held_orders())}
 
 
 def test_an_overdue_owner_directive_gates_until_answered(held_bus, tmp_path):
@@ -1131,7 +1127,7 @@ def test_an_overdue_owner_directive_names_its_answerer_and_parks_when_stopped(he
     selected = NewestOpenRequest().select(store, colleague)
     store.record_directive(selected[0].id, RequestDirective(
         directive_msg.seq, directive_msg.timestamp + RequestDirective.window))
-    owed, = (rule for rule in OwedAnswer.opened(held_bus, colleague)
+    owed, = (rule for rule in OwedAnswer.read_scan(held_bus, (colleague,), held_bus.goals.held_orders())
              if isinstance(rule, DirectiveUnacted) and rule.message.reference == directive_msg.reference)
     assert colleague in owed.named_threads()
     ping = RulePing.capture(owed)
