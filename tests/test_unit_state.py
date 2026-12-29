@@ -10,8 +10,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.launch_runtime import LaunchRoot
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.execution.turn_digests import OrderEditCountReadings
@@ -444,4 +444,4 @@ def test_heartbeat_keeps_every_teammate_when_one_checkout_is_unreadable(
         packets = TeamUpdate.latest(held_bus, colleague.incarnation)
         assert tuple(ping for packet in packets for ping in packet.handled
                      if isinstance(ping, TeammatePing)) == tuple(
-            TeammatePing.capture(card) for card in cards if card.attention())
+            TeammatePing.capture(card) for card in cards if card.attention_items())

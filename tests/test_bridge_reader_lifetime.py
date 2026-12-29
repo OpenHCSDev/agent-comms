@@ -32,7 +32,7 @@ def test_inbox_lifetime_follows_the_reader_not_the_shared_server(tmp_path):
             assert process.stdout.readline().strip() == 'ready'
             reader = ProcessIdentity.capture(process.pid)
             assert comms.registry.require('cli').process_identity == reader
-            assert comms.registry.snapshot().status('cli').is_receiving()
+            assert comms.registry.snapshot().status('cli').receiving_items(True)
             process.kill()
             process.wait(timeout=5)
             assert server.alive()

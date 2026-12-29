@@ -18,6 +18,7 @@ from agent_comms.cli_verbs.declared_verb import DeclaredVerb
 from agent_comms.installer.harness_install import ClaudeCodeHarness, merge_json
 from agent_comms.nominal.field_codec import Argument, SubclassUnion
 from agent_comms.registry.agent_settings import AgentSettings, default_bus_root
+from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
 from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice
 from agent_comms.team.rule_deal import OffDealMode
 from agent_comms_hooks import HookFamily
@@ -36,7 +37,9 @@ class HostHookSwitch:
     home: Path
 
     def stop_gate(self) -> None:
-        AgentSettings.at(default_bus_root(self.home)).set_global_rule_gate_mode(OffDealMode)
+        AgentSettings.at(default_bus_root(self.home)).update_scope(
+            GlobalSettingsScope(), {"rule_gate.mode": OffDealMode.declared_name}
+        )
 
     def stop_family(self, family: type[HookFamily]) -> None:
         family.stop(self.home)

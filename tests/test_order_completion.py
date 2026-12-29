@@ -125,7 +125,7 @@ class TestOrderCompletion:
         check.at(original.check_commit, check.directory,
                  ctx.comms.registry.storage_rule.checkout_base)
         merged = replace(original, check=check)
-        for order in (merged, merged.installed('Copied application proof', str(ctx.root))):
+        for order in (merged, merged.installed('Copied application proof', str(ctx.root), RecordedBuildIdentity.installed())):
             with pytest.raises((TodoError, OrderCheckFailedError)):
                 order.require_checked(passed_merged_order.id)
 
@@ -141,7 +141,7 @@ class TestOrderCompletion:
     ) -> None:
         merged = unrecorded(passed_merged_order.order)
         before = CheckedCommit.stored(merged.check.directory, merged.check_commit)
-        for order in (merged, merged.installed('Copied application proof', str(held_team.root))):
+        for order in (merged, merged.installed('Copied application proof', str(held_team.root), RecordedBuildIdentity.installed())):
             with pytest.raises(TodoError, match='its order has none'):
                 order.require_checked(passed_merged_order.id)
         assert CheckedCommit.stored(merged.check.directory, merged.check_commit) == before

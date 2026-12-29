@@ -1,7 +1,6 @@
 """A channel message reaches a running turn at its next tool call, like a DM."""
 
-from agent_comms.coordination.cohort import pending_sealed_assignments
-from agent_comms.coordination.cohort import DrainRecipient
+from agent_comms.coordination.cohort import DrainRecipient, pending_sealed_assignments
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.execution.queued_input import DeliveredInput
 from agent_comms.execution.turn_goal_permission import (
@@ -11,6 +10,7 @@ from agent_comms.execution.turn_goal_permission import (
 from agent_comms.execution.turn_input_source import SelectedOriginalInput
 from agent_comms.nominal.field_codec import TurnId
 from agent_comms.nominal.lifecycle_capability import Active
+from agent_comms.planning.goal_authority import NoGoalAuthority
 from agent_comms.waking.wake_policy import MessageAudience
 from conftest import publish_initial
 from test_acp_private_nk_delivery import _session

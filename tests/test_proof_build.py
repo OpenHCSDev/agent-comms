@@ -1,7 +1,4 @@
 """Build-bound close uses real repositories and a retained-history bus copy."""
-from conftest import team_on_root
-
-
 import subprocess
 import time
 from dataclasses import dataclass, replace
@@ -10,8 +7,8 @@ from pathlib import Path
 import pytest
 
 import fixture_git
-from agent_comms.comms import wire
 from agent_comms.cli_verbs.check_root import CheckRoot
+from agent_comms.comms import wire
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.build_identity import (
     DeliveredCommitNotInstalledError,
@@ -32,8 +29,8 @@ from agent_comms.installer.runtime_record import CorePackage, RuntimePackage
 from agent_comms.installer.runtime_resolution import RuntimeResolution
 from agent_comms.nominal.field_codec import FieldCodec, GoalId
 from agent_comms.planning.delivery_evidence import FileDeliveryEvidence
-from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
 from agent_comms.planning.order_checks import CountCheckResult, OrderCheck
+from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
 from agent_comms.planning.order_runs import ApplicationOrderRun, MechanicalOrderRun
 from agent_comms.planning.orders import (
     CheckedCommitDelivery,
@@ -70,7 +67,7 @@ from agent_comms.transport.tools.order_commands import (
     CommsProblemCloseTool,
     CommsTodoCreateTool,
 )
-from conftest import record_installed_runtime
+from conftest import record_installed_runtime, team_on_root
 from github_fixture import GitHubFixture
 from order_scope_fixture import FIX_SCOPE
 from source_revision_fixture import SourceRepository
@@ -287,6 +284,7 @@ def test_installed_proof_closes_and_older_build_is_refused_on_copied_bus(
                 name, frozenset({"comms"}), Checkout(tmp_path), created_at=float(number)
             )
         )
+        source.registry.heartbeat(name)
     installed = RecordedBuildIdentity.installed()
     selected = installed.for_repository(graph.repository)
     older = replace(
@@ -376,7 +374,7 @@ def test_installed_proof_closes_and_older_build_is_refused_on_copied_bus(
             if expected_error is None:
                 caller.invoke(close, copied)
                 saved = copied.goals.todos.get(problem)
-                assert saved.order.accepted and not saved.state.is_open()
+                assert saved.order.accepted and not saved.state.open_entries(saved)
             else:
                 with pytest.raises(expected_error) as refusal:
                     caller.invoke(close, copied)
@@ -413,6 +411,7 @@ def test_install_due_compares_fetched_main_to_installed_build(
     before = Repo.git(checkout, "rev-parse", "HEAD")
     bus = wire(tmp_path / "bus")
     bus.registry.declare(NativeThread("colleague", frozenset(), Checkout(checkout)))
+    bus.registry.heartbeat("colleague")
     extras = tuple(SourceRepository.create(
         tmp_path / "qualification", RepositoryName("example", f"qualification-{number}"))
         for number in range(2 if extra_repositories else 0))
@@ -487,6 +486,7 @@ def test_a_one_minute_old_merge_is_due_and_names_its_request_without_launching(
         42, "fix/next", "b" * 40, stamp, "main", reviewable_times=(stamp,), armed_times=(stamp,)))
     bus = wire(tmp_path / "bus")
     bus.registry.declare(NativeThread("colleague", frozenset(), Checkout(checkout)))
+    bus.registry.heartbeat("colleague")
     team_on_root("colleague", (graph.repository,), bus.root)
     merged = int(Repo.git(checkout, "log", "-1", "--format=%ct", merge))
     monkeypatch.setattr(time, "time", lambda: merged + 60)
@@ -565,7 +565,7 @@ def test_only_an_order_still_owed_an_install_lets_the_build_speak(
     assert reported.installed_line(build) == "Report returned"
 
     works, artifact = "the application ran", str(tmp_path / "proof.txt")
-    installed_merge = checked.merged(graph.newer).installed(works, artifact)
+    installed_merge = checked.merged(graph.newer).installed(works, str(artifact), build)
     assert installed_merge.installed_line(build) == "Installed"
 
     delivery_commits = CheckedCommitDelivery(
@@ -578,7 +578,7 @@ def test_only_an_order_still_owed_an_install_lets_the_build_speak(
 
     # Both installed members, not just the merge-observed one: InstalledEvidence is first in
     # the MRO of each, which is the whole reason one declaration can answer for both.
-    assert delivered.installed(works, artifact).installed_line(build) == "Installed"
+    assert delivered.installed(works, str(artifact), build).installed_line(build) == "Installed"
 
 
 def test_merged_delivered_order_checks_current_installed_build_not_stale_delivery_proof(

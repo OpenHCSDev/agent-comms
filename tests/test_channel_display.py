@@ -64,7 +64,7 @@ def test_default_off_and_opt_in_only_changes_display(tmp_path):
     assert bodies(comms.views.channel_display_page("#api")) == ["exact target"]
 
     selected = comms.channels.set_channel_any_mode("#api", True)
-    assert selected.exact and selected.any_mode
+    assert bool(selected.exact_bindings(True)) and selected.any_mode
     assert wire(tmp_path).bus.require_channel("#api").any_mode
     page = comms.views.channel_display_page("#api")
     assert bodies(page) == [

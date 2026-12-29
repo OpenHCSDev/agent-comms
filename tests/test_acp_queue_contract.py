@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from asked_person_fixture import sample_live_cursor_scope, sample_live_queue_scope
 import os
 from dataclasses import replace
 from pathlib import Path
@@ -11,9 +10,9 @@ import pytest
 from acp import RequestError
 from acp.schema import TextContentBlock
 
-from agent_comms.execution.acp import CommsAgent
 from agent_comms.comms import Comms, wire
 from agent_comms.errors import RelationViolationError
+from agent_comms.execution.acp import CommsAgent
 from agent_comms.execution.acp_extension import (
     AvailableQueueProjection,
     IdentifiedInputStarted,
@@ -30,8 +29,8 @@ from agent_comms.execution.acp_extension import (
 )
 from agent_comms.execution.channel_input_batch import SingleInputBatch
 from agent_comms.execution.input_attempt import ReservedInput, StartedInput
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey, BusInputKey
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.queued_input import AcceptedTurn, QueuedInput, QueuedInputContext
 from agent_comms.execution.runtime import present_session
 from agent_comms.execution.session_updates import encode_updates
@@ -46,6 +45,7 @@ from agent_comms.execution.turn_input_source import (
 )
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, RootId, TurnId
 from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.planning.goal_authority import NoGoalAuthority
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import (
     ClaimedIdentity,
@@ -53,6 +53,7 @@ from agent_comms.registry.thread_identity import (
 )
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.attachment_scope import LiveCursorScope
+from asked_person_fixture import sample_live_cursor_scope, sample_live_queue_scope
 from bus_record_fixture import prepare_native_comms
 from stored_inputs import stored_inputs
 
@@ -79,7 +80,7 @@ async def test_idle_prompt_reaches_initial_path_without_a_following_inbox(tmp_pa
         agent.sessions.publish(ATTACHMENT, comms.registry.require("beta"))
         source = await agent.turns.active_backend_turn(ATTACHMENT)
         assert source.session_id == BETA
-        assert not source.turn.is_open()
+        assert not source.turn.open_turns()
         # Empty input exercises the real initial-prompt path without asking a provider.
         reply = await agent.prompt(ATTACHMENT, [TextContentBlock(type='text', text='')])
         assert reply.stop_reason == 'end_turn'

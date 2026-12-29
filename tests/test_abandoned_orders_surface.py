@@ -15,7 +15,7 @@ def test_a_stopped_holder_asks_for_a_hand() -> None:
     so this card is always a holder. It used to sit in ParkedGroup below the working
     groups and raise no line, while readers took "a name is beside it" for "taken"."""
     assert issubclass(Detached, NeedsTeamAttention)
-    assert Detached.attention() is True
+    assert issubclass(Detached, NeedsTeamAttention)
     assert Detached.hud_group.needs_hand() is True
 
 
@@ -36,7 +36,7 @@ def test_no_urgent_state_offers_leaving_work_alone() -> None:
     or reassign an order that cannot wait': the weakest reading, written down as the
     recommendation."""
     for member in TeammateState.worst_first():
-        if not member.attention():
+        if not issubclass(member, NeedsTeamAttention):
             continue
         assert "leave it" not in member.action.lower(), (
             f"{member.__name__} asks for a hand and then offers to do nothing: {member.action}"
