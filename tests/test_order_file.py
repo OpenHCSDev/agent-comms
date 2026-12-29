@@ -1,3 +1,4 @@
+from agent_comms.comms import wire
 """The override scan and the order file at the real order CLI boundary."""
 
 import json
@@ -131,7 +132,7 @@ def test_verdict_reaches_its_named_holder_without_changing_channel_membership(
     worker = thread('outside', ctx.root, 3.0)
     if in_channel:
         ctx.comms.registry.register(replace(worker, tags=frozenset({'comms'})))
-    ctx.comms.channels.create_tag('comms')
+    wire(ctx.root).channels.create_tag('comms')
     before = ctx.comms.registry.require(worker.name)
     audience = VerdictAudience((ctx.actor_name, worker.name, worker.name))
     text = 'Reviewed the actual holder without enrolling it in a channel.'
@@ -159,7 +160,7 @@ def test_problem_and_send_share_field_refusals_and_record_only_valid_documents(p
         'repos': (*pr_team.repos, Repo.of(Path(__file__).resolve().parents[1])),
     })
     ctx.comms.registry.register(thread('worker', ctx.root, 2.0))
-    ctx.comms.channels.create_tag('comms')
+    wire(ctx.root).channels.create_tag('comms')
     RequestAddVerb(text='Repair the copied order workflow without changing original retained state').run(ctx)
     now = time.time()
     planned = replace(order(ctx.repos[0]),

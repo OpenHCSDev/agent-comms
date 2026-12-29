@@ -596,7 +596,7 @@ def released_published_orders(pr_team, github_cli):
         declared[name] = c.registry.declare(ExternalThread(
             name, frozenset(), Checkout(checkout),
             process_identity=ProcessIdentity.capture(os.getpid())))
-        c.transcripts.external(name).finish(
+        wire(c.root).transcripts.external(name).finish(
             turn_id=NativeTurnId(name), item_id=NativeItemId('idle'), events=(AssistantTranscript(
                 'Ready for work', position=NativeItemId('idle'), timestamp=time.time()),))
         assert source.git(checkout, 'status', '--porcelain') == ''
@@ -1005,7 +1005,7 @@ def test_watcher_git_and_github_reads_leave_wire_free(pr_team, monkeypatch):
             original.revision, worker.incarnation, original.held().generation, claim,
         ).record(c.goals, original.id)
         assert any(rule.message.message_id == claim.message.message_id
-                   for rule in OwedAnswer.opened(c, ctx.incarnation))
+                   for rule in OwedAnswer.read_scan(c, (ctx.incarnation,), c.goals.held_orders()))
         released = pr_order(ctx, "P3", goal_id=pr_work_goal_id)
         released = c.goals.todos.apply(released.id, ReleaseTodo(
             released.revision, released.held().owner_identity, released.held(),
@@ -1057,7 +1057,7 @@ def test_watcher_git_and_github_reads_leave_wire_free(pr_team, monkeypatch):
             assert application.order.sha == merged and not application.order.accepted
             assert application.order.team_claims() == ()
             assert not any(rule.message.message_id == claim.message.message_id
-                           for rule in OwedAnswer.opened(copied, ctx.incarnation))
+                           for rule in OwedAnswer.read_scan(copied, (ctx.incarnation,), copied.goals.held_orders()))
             report = root / "after-merge.txt"
             report.write_text("Merged; installation evidence is still pending")
             SayVerb(units="#comms", body_file=str(report)).apply(team_as(root, ctx.actor_name))

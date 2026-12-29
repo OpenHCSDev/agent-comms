@@ -1,3 +1,4 @@
+from agent_comms.comms import wire
 """Problem ids select held orders through real teammate commands on copied state."""
 import json
 import shlex
@@ -67,7 +68,7 @@ def held_team(pr_team, cited_source):
     source = pr_team
     worker = thread("worker", source.root, 2.0)
     source.comms.registry.register(worker)
-    worker = source.comms.channels.update_tags(
+    worker = wire(source.root).channels.update_tags(
         worker.name, add=frozenset({CommsTag.declared_name}),
     )
     RequestAddVerb(text="Repair the copied order workflow without changing original retained state").run(source)
