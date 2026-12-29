@@ -248,7 +248,7 @@ class ClientFileCount(audit.gate.FileCount):
                 "that client file uses; run mypy on it to see which")
 
 
-class ClientTypeErrors(audit.checkers.SideCounts[AgentCommsProject]):
+class ClientTypeErrors(audit.gate.Compared[AgentCommsProject]):
     """Mypy errors in each stack client file that imports agent_comms, checked against each
     revision's package. Both sides read the same client commit, so the client's own errors cancel
     and an error the head adds is a name or signature the client uses that the change took away:
@@ -324,3 +324,50 @@ class ClientTypeErrors(audit.checkers.SideCounts[AgentCommsProject]):
     @classmethod
     def at(cls, path: str) -> ClientFileCount:
         return ClientFileCount(cls, path)
+
+    @classmethod
+    def combine(
+        cls,
+        results: list[object],
+        repo: AgentCommsProject,
+        base: str,
+        head: str,
+        changed: set[str],
+        root: str,
+    ) -> tuple[audit.gate.Counts, audit.gate.Counts]:
+        del repo, base, head, root
+        taken = audit.checkers.CheckedRevision.taken(results)
+        found = {side: Counter(site.path for site in sites) for side, sites in taken.items()}
+        subjects = cls.measured(found, changed)
+        return (
+            {cls.at(subject): found[audit.gate.BaseSide][subject] for subject in subjects},
+            {cls.at(subject): found[audit.gate.HeadSide][subject] for subject in subjects},
+        )
+
+    @classmethod
+    def grown_sites(
+        cls,
+        results: list[object],
+        delta: audit.gate.Counts,
+        changed: audit.repository.ChangedPaths,
+    ) -> dict[audit.gate.MeasureCount, list[audit.gate.Site]]:
+        taken = audit.checkers.CheckedRevision.taken(results)
+        grown: dict[audit.gate.MeasureCount, list[audit.gate.Site]] = {}
+        for key, change in delta.items():
+            if change > 0 and cls.owns(key) and isinstance(key, audit.gate.FileCount):
+                subject = key.path
+                left = Counter(
+                    site.message
+                    for site in taken[audit.gate.BaseSide]
+                    if changed.at_head(site.path) == subject
+                )
+                added: list[audit.gate.Site] = []
+                for site in taken[audit.gate.HeadSide]:
+                    if site.path == subject:
+                        if left[site.message]:
+                            left[site.message] -= 1
+                        else:
+                            added.append(site)
+                grown[key] = added
+        return grown
+
