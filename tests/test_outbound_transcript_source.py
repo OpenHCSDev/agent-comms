@@ -46,7 +46,7 @@ from agent_comms.transcript.transcript_events import SentTranscript, ToolEndTran
 from agent_comms.transcript.transcripts import TranscriptRead, TranscriptSourceWindow
 from agent_comms.transcript.transcript_wire import TranscriptPage
 from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.served_tools.served import invoke_tool
+from agent_comms.transport.tool_invocation import invoke_tool
 from conftest import accept_initial, publish_initial
 from test_coordinated_runtime import _root, tmp_path  # noqa: F401
 

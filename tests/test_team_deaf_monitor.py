@@ -1,4 +1,5 @@
 """The real session endpoint publishes whether its Monitor has proved delivery."""
+from conftest import latest_addressed
 
 import asyncio
 import os
@@ -118,7 +119,7 @@ async def _run_unconfirmed_monitor_reports_team_deaf_once(
                 assert snapshot.status("colleague").paused_since(snapshot.seen_at("colleague")) == ()
                 await beat()
                 assert alarms() == (alarm,)
-                update, = held_bus.bus.bus.latest_addressed(
+                update, = latest_addressed(held_bus.bus.bus, 
                     frozenset({owner_thread}), frozenset({"colleague"}),
                 )
                 # The board's open lines wake every beat (TeamPings); reconnecting

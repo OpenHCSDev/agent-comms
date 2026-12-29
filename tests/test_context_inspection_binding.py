@@ -1,4 +1,5 @@
 """A complete inspection reply keeps the server's imported-session reference."""
+from conftest import copy_committed_tree
 
 import json
 from dataclasses import replace
@@ -88,7 +89,7 @@ def test_complete_imported_inspection_keeps_launch_and_rejects_changed_session(i
 def test_copied_bus_inspection_uses_its_own_session_root(imported_inspection):
     comms, original = imported_inspection
     copied_root = comms.root.parent / "copied-bus"
-    StoreBackup.copy_tree(comms.root, copied_root)
+    copy_committed_tree(comms.root, copied_root)
     copied = wire(copied_root)
     read = roundtrip(ui_core_read(
         copied, CommsContextInspectionTool(owner=original.entry.thread.name)))

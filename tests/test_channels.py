@@ -1,3 +1,4 @@
+from agent_comms.registry.tag_choice import GivenTags
 
 import os
 from dataclasses import replace
@@ -49,7 +50,6 @@ from agent_comms.projects.checkouts import (
 from agent_comms.registry.roster_visibility import RosterVisibility
 from agent_comms.registry.thread_management import (
     ForkSpec,
-    GivenTags,
 )
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_status import (
@@ -62,7 +62,7 @@ from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.owner_requests import RetainedOwnerLaunch
 from agent_comms.transport.tool_caller import NoThreadCaller, ThreadCaller
 from agent_comms.transport.tool_declaration import NativeRequestTools
-from agent_comms.transport.served_tools.served import invoke_tool
+from agent_comms.transport.tool_invocation import invoke_tool
 from agent_comms.transport.tools.commands import CommsTagsTool
 from conftest import installed_comms
 

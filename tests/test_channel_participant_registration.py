@@ -5,7 +5,7 @@ import pytest
 
 from agent_comms.comms import wire
 from agent_comms.coordination.cohort import sealed_cohort_assignments
-from agent_comms.coordination.cohort_foreground import AcceptsDeliveries
+from agent_comms.coordination.cohort import DrainRecipient
 from agent_comms.coordination.cohort_schema import AcceptanceFrontier
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.tables.participants import Participants
@@ -35,7 +35,7 @@ async def test_channel_with_unstarted_and_stopped_subscribers_delivers_whole_coh
         assert {r.canonical_thread for r in initial.recipients} == {
             "receiver", "stopped-reviewer", "unstarted-reviewer"
         }
-        await AcceptsDeliveries(
+        await DrainRecipient(
             bus=comms.bus, root_id=root_id, thread_name=receiver.name,
         ).accepted(store.session.path)
         assert (
@@ -52,7 +52,7 @@ async def test_channel_with_unstarted_and_stopped_subscribers_delivers_whole_coh
         before = tuple(store.participants.get(r.recipient_lookup)
                        for r in initial.recipients)
         again = comms.messaging.send("sender", "#team", "Second @receiver").message
-        await AcceptsDeliveries(
+        await DrainRecipient(
             bus=comms.bus, root_id=root_id, thread_name=receiver.name,
         ).accepted(store.session.path)
         assert (
@@ -66,5 +66,5 @@ async def test_channel_with_unstarted_and_stopped_subscribers_delivers_whole_coh
         assert tuple(store.participants.get(r.recipient_lookup)
                      for r in initial.recipients) == before
         assert len(sealed_cohort_assignments(store, lookup)) == 2
-        assert comms.registry.snapshot().statuses[stopped.name].is_stopped()
+        assert comms.registry.snapshot().statuses[stopped.name].stopped_items(True)
         assert all(not thread.process_alive for thread in comms.registry.snapshot().threads.values())

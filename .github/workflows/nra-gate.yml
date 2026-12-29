@@ -120,7 +120,7 @@ jobs:
 
   smoke:
     needs: [ready, base]
-    if: needs.base.outputs.combined == 'true' && needs.base.outputs.reused != 'true'
+    if: needs.base.outputs.reused != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -150,8 +150,8 @@ jobs:
           --runner-root "$RUNNER_TEMP" --repository "${{ github.repository }}" --tested-commit "${{ github.sha }}" --event-name "${{ github.event_name }}" --event-path "$GITHUB_EVENT_PATH"
       - name: Build the one common checker environment
         run: PYTHONPATH=src:tools python tools/checker_stack.py --ci-inputs "$RUNNER_TEMP/paired-sources" --runner-root "$RUNNER_TEMP"
-      - name: Compile production and tools
-        run: python -m compileall -q src tools
+      - name: Compile production, tools, and tests
+        run: python -m compileall -q src tools tests
       - name: Import every Core and hook module
         run: |
           python - <<'PY'

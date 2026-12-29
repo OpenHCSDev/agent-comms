@@ -19,7 +19,9 @@ from agent_comms.execution.native_turn_context import (
 )
 from agent_comms.execution.pi_commands import AgentCommsInspectContextSegment
 from agent_comms.execution.pi_payloads import NativeContextData
-from agent_comms.execution.runtime import RuntimeConnection
+from types import SimpleNamespace
+from agent_comms.nominal.field_codec import AcpSessionId
+from agent_comms.execution.runtime import RuntimeProxy
 from agent_comms.execution.session_file import NoSessionFile
 from agent_comms.execution.context_provenance import (
     FileProvenance,
@@ -148,8 +150,7 @@ async def test_core_context_socket_reads_without_native_session_or_preview(
         # headless owner holds that lease without any native Pi session file.
         await start_headless_owner(agent, "alpha", qualified_owner_launch)
         owner = comms.registry.require("alpha")
-        connection = RuntimeConnection(comms, owner.incarnation,
-                                       socket_path(comms.root, owner.require_process().pid))
+        connection = RuntimeProxy(SimpleNamespace(_comms=comms), owner.incarnation, AcpSessionId("probe"), socket_path(comms.root, owner.require_process().pid))
         try:
             context = FieldCodec.decode(TurnContext, await connection.request("context_core"))
             assert context.thread == owner.incarnation

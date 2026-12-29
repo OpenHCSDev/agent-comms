@@ -1,3 +1,4 @@
+from agent_comms.messaging.channels import JoinedMembership
 """Wire message roles, not their senders, decide which toggle hides them."""
 
 from types import SimpleNamespace
@@ -11,7 +12,6 @@ from agent_comms.messaging.messages import (
     HistoricalConversationRole,
     HistoricalNoticeRole,
     InfoKind,
-    JoinedMembership,
     MembershipConversationRole,
     MembershipNoticeRole,
     Message,

@@ -1,11 +1,11 @@
 """A channel message reaches a running turn at its next tool call, like a DM."""
 
 from agent_comms.coordination.cohort import pending_sealed_assignments
-from agent_comms.coordination.cohort_foreground import AcceptsDeliveries
+from agent_comms.coordination.cohort import DrainRecipient
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.execution.queued_input import DeliveredInput
 from agent_comms.execution.turn_goal_permission import (
-    InactiveGoalPermission,
+    OwnerGoalPermission,
     TurnGoalPermission,
 )
 from agent_comms.execution.turn_input_source import SelectedOriginalInput
@@ -23,7 +23,7 @@ async def accepted_channel_post(comms, root_id, body):
     owner = comms.registry.require("beta")
     message = publish_initial(comms, "sender", "#team", body)
     store_path = comms.root / "coordination.sqlite3"
-    await AcceptsDeliveries(
+    await DrainRecipient(
         bus=comms.bus, root_id=root_id, thread_name=owner.name,
     ).accepted(store_path)
     with Coordination(str(store_path)) as store:
@@ -38,7 +38,7 @@ async def test_agent_channel_post_joins_a_busy_turn(tmp_path):
         state = agent.inputs.state(session_id)
         inbox = state.open_inbox()
         state.capture_first_source(SelectedOriginalInput.answering(
-            "Existing work", TurnGoalPermission(InactiveGoalPermission())))
+            "Existing work", TurnGoalPermission(OwnerGoalPermission(NoGoalAuthority()))))
         owner, message, pending = await accepted_channel_post(comms, root_id, "arrived mid-turn")
         assert [row.audience for row in pending] == [MessageAudience.COLLECTIVE]
         await DeliveredInput.deliver_pending(

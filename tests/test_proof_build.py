@@ -1,4 +1,5 @@
 """Build-bound close uses real repositories and a retained-history bus copy."""
+from conftest import team_on_root
 
 
 import subprocess
@@ -423,7 +424,7 @@ def test_install_due_compares_fetched_main_to_installed_build(
         with pytest.raises(UninstalledRepositoryError):
             RecordedBuildIdentity.installed().for_repository(extra)
     registered = (graph.repository, *extras)
-    Team.on_root("colleague", registered, bus.root)
+    team_on_root("colleague", registered, bus.root)
 
     github_cli.configure(graph.repository.github)
     pulls = ProgressRead()
@@ -486,7 +487,7 @@ def test_a_one_minute_old_merge_is_due_and_names_its_request_without_launching(
         42, "fix/next", "b" * 40, stamp, "main", reviewable_times=(stamp,), armed_times=(stamp,)))
     bus = wire(tmp_path / "bus")
     bus.registry.declare(NativeThread("colleague", frozenset(), Checkout(checkout)))
-    Team.on_root("colleague", (graph.repository,), bus.root)
+    team_on_root("colleague", (graph.repository,), bus.root)
     merged = int(Repo.git(checkout, "log", "-1", "--format=%ct", merge))
     monkeypatch.setattr(time, "time", lambda: merged + 60)
 

@@ -8,7 +8,7 @@ from cutover.carry_annotation_failure_kinds import AnnotationFailureKinds
 
 from agent_comms.comms import wire
 from agent_comms.execution.context_prior import UNREAD_CONTEXT
-from agent_comms.coordination.coordinator import StandaloneCoordination
+from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore, ReadableStore
 from agent_comms.coordination.tables.annotations import AnnotationRequestsRow, SpanAnnotationsRow
 from agent_comms.coordination.working_memory_annotations import (
@@ -71,7 +71,7 @@ from working_memory_fixture import local_system
 
 @dataclass(frozen=True)
 class AnnotationSource:
-    store: StandaloneCoordination
+    store: Coordination
     context: CapturedContext
     grant: AnnotationDisclosureGrant
     selected_requests: tuple[DisclosureRequest, ...]
@@ -86,7 +86,7 @@ class AnnotationSource:
 
 
 def completed_label(
-    store: StandaloneCoordination, request: DisclosureRequest,
+    store: Coordination, request: DisclosureRequest,
     grant: AnnotationDisclosureGrant, identifier: str,
 ) -> ModelLabel:
     original = store.annotations.reserve(request, grant)
@@ -140,7 +140,7 @@ def annotation_source(tmp_path: Path) -> Iterator[AnnotationSource]:
         request_id=ObservedDispatchRequest(PiRequestKey('fixture-annotation-context')),
     )
     captured = ContextStore(root).record_after(UNREAD_CONTEXT, manifest)
-    with StandaloneCoordination(str(CoordinationStore.path_in(root)), clock_ms=lambda: 1000) as store:
+    with Coordination(str(CoordinationStore.path_in(root)), clock_ms=lambda: 1000) as store:
         requests = tuple(disclosed_request(segment, span, reference) for span in spans)
         store.annotations.reserve(requests[0], grant)
         failed = store.annotations.reserve(requests[1], grant)
@@ -196,7 +196,7 @@ def test_selected_context_copy_preserves_answers_versions_outcomes_and_grant_usa
         originals = tuple(AnnotationRequestsRow.select(db, order_by=('id',)))
         labels = tuple(SpanAnnotationsRow.select(db, order_by=('id',)))
         usage = AnnotationRequestsRow.requests_since(db, source.grant.subject, 0)
-    with StandaloneCoordination(str(retained_path)) as retained:
+    with Coordination(str(retained_path)) as retained:
         with retained.session.read():
             db = retained.session._connection
             rows = tuple(AnnotationRequestsRow.select(db, order_by=('id',)))

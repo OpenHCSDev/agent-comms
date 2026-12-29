@@ -1,4 +1,5 @@
 """Integration policy at real TOML/Git/gh boundaries; no patched Core methods."""
+from conftest import team_on_root
 
 import argparse
 import json
@@ -789,7 +790,7 @@ def test_explicit_recapture_rechecks_scope_before_integrating_core_main(
     before = pair.core.git(pair.checkout.path, "rev-parse", "HEAD").strip()
     refs = pair.core.git(pair.core.remote_path, "show-ref")
     carrier = PullRequestHead.at(pair.core.github, pair.carrier_number)
-    Team.on_root("colleague", (pair.client,), pair.context.root)
+    team_on_root("colleague", (pair.client,), pair.context.root)
     output = pair.output.with_name("revoked-scope-recapture")
     with pytest.raises(ToolRefusedError):
         integration.IntegrationRun(pair.checkout, output, "Refuse revoked Core scope").recapture(

@@ -30,7 +30,7 @@ from agent_comms.registry.agent_settings_wire import ModelSetting
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.threads import NativeThread
-from agent_comms.transport.served_tools.served import ServedRequest, invoke_tool
+from agent_comms.transport.tool_request import ServedRequest
 from agent_comms.transport.tool_caller import HumanCaller
 from agent_comms.transport.tools.model_tools import CommsModelCatalogTool
 from conftest import installed_comms
@@ -217,7 +217,7 @@ ONE_SHOT_READ = """
 import json, sys
 from agent_comms.comms import wire
 from agent_comms.installer.harness_install import CodexHarness, InstalledHarness
-from agent_comms.transport.served_tools.served import invoke_tool
+from agent_comms.transport.tool_invocation import invoke_tool
 from agent_comms.transport.tool_caller import HumanCaller
 InstalledHarness.installed = classmethod(lambda cls: cls is CodexHarness)
 answer = invoke_tool(wire(sys.argv[1]), "comms_model_catalog", {"thread": "architect"}, caller=HumanCaller())

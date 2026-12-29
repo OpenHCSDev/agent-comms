@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 pytestmark = pytest.mark.refactor_guard
-from agent_comms.execution import fresh_private_session, manual_compaction_bridge, native_session_reopen, pi_helper
+from agent_comms.execution import fresh_private_session, manual_compaction_bridge, native_session_reopen
 
 ROOT = Path(__file__).resolve().parents[2] / "src/agent_comms"
 
@@ -20,7 +20,7 @@ def files():
         | set(ROOT.rglob("native_compaction_*.py"))
         | {
             Path(module.__file__)
-            for module in (manual_compaction_bridge, native_session_reopen, pi_helper, fresh_private_session)
+            for module in (manual_compaction_bridge, native_session_reopen, fresh_private_session)
         }
     )
 

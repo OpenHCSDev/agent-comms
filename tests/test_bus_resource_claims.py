@@ -153,7 +153,7 @@ def test_conflict_release_and_consumed_operation_share_the_original(claims: Clai
     claims.release(owner)
     assert claims.bus.resource_owner(resource) == UnclaimedResource()
     with claims.bus.observing() as db:
-        assert ClaimOperations.used(db, scope.operation_id)
+        assert ClaimOperations.one(db, operation_id=scope.operation_id) is not None
         assert Claimed.table.require(db, seq=owner.seq).claim_transition.claimed(resource) == owner
     with pytest.raises(IdentityConflict):
         claims.acquire("alice", resource, scope)

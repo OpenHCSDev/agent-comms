@@ -1,4 +1,6 @@
 """Held-order recovery and unanswered DMs on an independently copied bus."""
+from agent_comms.messaging.bus_tables import AnsweredSource
+from conftest import copy_committed_tree
 import asyncio
 import json
 import os
@@ -202,7 +204,7 @@ def held_bus(comms, tmp_path, source_repository, configured_repository, installe
     )
     configured_repository(comms, source)
     copied = tmp_path / "copied-bus"
-    StoreBackup.copy_tree(comms.root, copied)
+    copy_committed_tree(comms.root, copied)
     copied_bus = wire(copied)
     configured_repository(copied_bus, source)
     return copied_bus
@@ -755,16 +757,21 @@ def test_an_unanswered_ask_is_a_row_on_its_debtors_tool_calls(held_bus):
     assert other.observation_key() != owed.observation_key()
 
 
+def _unanswered_page(bus, scope, *, since: float, before: float, upper: int, limit: int = 100):
+    with bus.observing() as db:
+        return AnsweredSource.unanswered(db, scope, since, before, upper, limit, ())
+
+
 def test_answering_an_unrelated_peer_leaves_the_team_question_open(held_bus):
     now = time.time()
     owed = publish(held_bus, "worker", "colleague", now - 30)
     unrelated = publish(held_bus, "worker", "outsider", now - 20)
     scope = RepliesDisplayScope(frozenset({"colleague"}), frozenset({"worker"}))
-    assert held_bus.bus.bus.unanswered_page(
+    assert _unanswered_page(held_bus.bus.bus, 
         scope, since=now - 60, before=now, upper=unrelated.seq + 1, limit=1,
     ) == (owed,)
     publish(held_bus, "colleague", "outsider", now - 10, answers=(unrelated.reference,))
-    assert held_bus.bus.bus.unanswered_page(
+    assert _unanswered_page(held_bus.bus.bus, 
         scope, since=now - 60, before=now, upper=unrelated.seq + 20, limit=1,
     ) == (owed,)
 
@@ -790,11 +797,11 @@ def test_unanswered_page_retains_the_original_response_eligibility(
     )
     scope = RepliesDisplayScope(frozenset({"colleague"}), frozenset({sender}))
     assert scope.includes(original) is eligible
-    assert held_bus.bus.bus.unanswered_page(
+    assert _unanswered_page(held_bus.bus.bus, 
         scope, since=now - 60, before=now, upper=original.seq + 1, limit=1,
     ) == ((original,) if eligible else ())
     reply = publish(held_bus, "colleague", sender, now - 10, answers=(original.reference,))
-    assert held_bus.bus.bus.unanswered_page(
+    assert _unanswered_page(held_bus.bus.bus, 
         scope, since=now - 60, before=now, upper=reply.seq + 1, limit=1,
     ) == ()
 

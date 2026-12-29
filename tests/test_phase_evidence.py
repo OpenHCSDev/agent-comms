@@ -547,12 +547,8 @@ def test_main_evidence_reads_once_per_commit_and_unknown_is_reported(tmp_path):
 
 
 def test_retained_readings_keep_commit_views_and_refresh_history(tmp_path, monkeypatch):
-    from agent_comms.planning.nominal_census import NominalPlanReadings
-    from agent_comms.planning.plan_reading import RetainedPlanReadings
     from agent_comms.projects.checkouts import Checkout
-
-    class Readings(RetainedPlanReadings, NominalPlanReadings):
-        pass
+    from agent_comms.team.team_heartbeat import TeamHeartbeat
 
     initial = main_of(tmp_path, {"src/a.py": "class First: pass\n"})
     repo = initial.main.repo
@@ -575,7 +571,7 @@ def test_retained_readings_keep_commit_views_and_refresh_history(tmp_path, monke
             return False
 
     live = PerPass("First")
-    readings = Readings()
+    readings = TeamHeartbeat()
     readings.begin_pass()
     first = readings.observed(repo, (), CheckoutHistory.capture(Checkout(repo.checkout)))
     selection = first.main.selected(("src",))

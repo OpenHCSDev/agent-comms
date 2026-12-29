@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.installer.deal_prompt import CloudDealPrompt, DealPrompt
+from agent_comms.installer.deal_prompt import DealPrompt
 from agent_comms.team.package import TeamPackage
 from agent_comms_hooks.skill import DeckReader
 
@@ -49,10 +49,6 @@ def test_the_style_holds_the_whole_deal_and_keeps_the_coding_instructions(carrie
         assert source.read_text(encoding="utf-8").strip() in style
 
 
-def test_it_promises_no_gate_a_cloud_session_does_not_have():
-    assert "the gate refuses every" in DealPrompt.preamble
-    assert "the gate refuses every" not in CloudDealPrompt.preamble
-    assert CloudDealPrompt.render().reads == DealPrompt.render().reads
 
 
 def test_a_session_carrying_the_deal_owes_no_reading_after_a_start_or_a_compaction(carried: Path):

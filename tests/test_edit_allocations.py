@@ -1,3 +1,4 @@
+from agent_comms.planning.orders import OpenTodo
 """Real order prepared and native write preflight share physical allocation edit ownership."""
 
 from dataclasses import replace
@@ -52,7 +53,7 @@ def issue(comms, source, template, name, problem):
     return comms.goals.todos.get(problem)
 
 
-@pytest.fixture(params=tuple(state for state in TodoState.members_with(TodoState) if state.is_open()))
+@pytest.fixture(params=TodoState.members_with(OpenTodo))
 def first_allocation(allocation_bus, request):
     comms, source, template = allocation_bus
     current = issue(comms, source, template, 'first', 'P41')

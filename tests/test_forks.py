@@ -1,4 +1,6 @@
 """Team forks use registered identity and the original Todo assignment."""
+from conftest import latest_addressed
+from conftest import copy_committed_tree
 
 import asyncio
 import contextlib
@@ -197,7 +199,7 @@ def fork_bus(tmp_path, configured_repository, monkeypatch):
         "retained", SetGoalAction(text="Hold the parent problem", goal_id=retained_goal_id)
     )
     copied = tmp_path / "copied-bus"
-    StoreBackup.copy_tree(comms.root, copied)
+    copy_committed_tree(comms.root, copied)
     # The forks run in colleague's Claude session: one no hook registered takes colleague as parent.
     WatchClaim("colleague-session").enrol(WatchRecord("colleague", str(copied), (), tmp_path / "state"))
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "colleague-session")
@@ -1137,7 +1139,7 @@ def test_a_sent_back_stop_ends_a_fork_that_recorded_nothing_and_reports_it_missi
     assert json.loads(run(SubagentStopRequest, stop_hook_active=False))["decision"] == "block"
     assert run(SubagentStopRequest, stop_hook_active=True) == ""
     assert isinstance(comms.registry.status("claude-a1"), ArchivedThreadStatus)
-    report, = comms.bus.bus.latest_addressed(frozenset({"claude-a1"}), frozenset({"colleague"}))
+    report, = latest_addressed(comms.bus.bus, frozenset({"claude-a1"}), frozenset({"colleague"}))
     assert "stopped without recording what it found" in report.body
 
 
@@ -1156,7 +1158,7 @@ def test_a_team_session_end_ends_each_subagent_core_still_has(subagent_hook, sub
         assert session.end_subagents(comms, subagent_bridge.binding) is None
         assert isinstance(comms.registry.status("claude-a1"), ArchivedThreadStatus)
     assert "claude-never-joined" not in comms.registry
-    report, = comms.bus.bus.latest_addressed(frozenset({"claude-a1"}), frozenset({"colleague"}))
+    report, = latest_addressed(comms.bus.bus, frozenset({"claude-a1"}), frozenset({"colleague"}))
     assert "its work is missing" in report.body
 
 
@@ -1343,7 +1345,7 @@ def test_a_background_subagents_transcript_starts_publishes_and_retires_its_fork
 
     asyncio.run(scenario())
     # Its answer is recorded, as Claude Code handed it over; no report says its work is missing.
-    assert [message.body for message in comms.bus.bus.latest_addressed(
+    assert [message.body for message in latest_addressed(comms.bus.bus, 
         frozenset({"claude-b1"}), frozenset({"colleague"}))] == ["The owner is ForkCaller."]
 
 

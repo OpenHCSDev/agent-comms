@@ -187,7 +187,7 @@ def test_observed_owner_loss_expires_with_its_boundary(released_starting):
         pointer = CurrentExecutions.require(store.session._connection, owner_lookup=owner.incarnation.lookup)
         execution_id = pointer.execution_id.require("fixture must hold a starting attempt")
         before = store.get(execution_id)
-        with VerifiedOwnerLoss.observe_native_release(store, execution_id) as proof:
+        with _observe_native_release(store, execution_id) as proof:
             assert proof.owns(store, before.attempt)
         assert not proof.owns(store, before.attempt)
         with pytest.raises(RecoveryBlocked):
@@ -334,3 +334,11 @@ def test_unknown_settlement_is_atomic_on_existing_store(tmp_path):
         ).value
         assert not after.is_current and not after.can_retry
         assert after.replay.require_assessment().facts & ReplayFact.UNKNOWN_EFFECTS
+
+
+from contextlib import contextmanager as _cm
+@_cm
+def _observe_native_release(store, execution_id: str):
+    with VerifiedOwnerLoss._observing(store) as (releases, boundary):
+        with VerifiedOwnerLoss.observe_acquired_release(store, execution_id, boundary, releases) as proof:
+            yield proof

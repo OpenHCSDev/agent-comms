@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from agent_comms.coordination.coordinator import StandaloneCoordination
+from agent_comms.coordination.coordinator import Coordination
 from agent_comms.execution.child_process import Platform
 from agent_comms.execution.runtime_info import RuntimeInfoStore
 from agent_comms.storage.store_files import ExclusiveAtomicFile, ExclusiveDirectoryAtomicFile
@@ -41,9 +41,9 @@ def test_android_publishes_without_replacing_a_competing_file(tmp_path, anchored
 
 def test_android_initializes_and_reopens_the_same_coordination_inode(tmp_path):
     path = tmp_path / 'coordination.sqlite3'
-    with StandaloneCoordination(str(path)):
+    with Coordination(str(path)):
         inode = path.stat().st_ino
-        with StandaloneCoordination(str(path)):
+        with Coordination(str(path)):
             assert path.stat().st_ino == inode
     assert not list(tmp_path.glob('.coord-init-*'))
 

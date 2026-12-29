@@ -216,11 +216,11 @@ class ImportNames(ModuleReferences):
         self.visit_scope(node, [node.body])
 
     def visit_Module(self, node: ast.Module) -> None:
-        self.typing = audit.typing_names.TypingImports.of(node)
+        self.typing = audit.typing_measures.TypingImports.of(node)
         self.generic_visit(node)
 
     def visit_If(self, node: ast.If) -> None:
-        test = audit.typing_names.TypingReference(self.typing)
+        test = audit.typing_measures.TypingReference(self.typing)
         test.dispatch_sync(node.test)
         if test.is_type_checking:
             self.visit(node.test)

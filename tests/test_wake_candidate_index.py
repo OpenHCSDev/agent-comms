@@ -136,9 +136,9 @@ def test_notification_answers_require_frozen_delivery_not_a_public_answer_refere
     bus.append(lambda seq, db: PublicRecord.from_message(Message(
         owner.name, peer.name, "public answer is not frozen delivery evidence", InfoKind,
         seq=seq, answers=(original.reference,))))
-    assert key not in NotificationAssignment.capture_responses(bus.path.parent, read).responses
+    assert key not in _capture_responses(bus.path.parent, read).responses
     reply = append_reply(bus, owner, peer, answers=(original.reference,))
-    assert NotificationAssignment.capture_responses(bus.path.parent, read).responses[key] == (
+    assert _capture_responses(bus.path.parent, read).responses[key] == (
         AnsweredResponse(reply.reference, reply.at_ms))
 
 
@@ -161,3 +161,18 @@ def test_wait_finds_dependency_reply_after_its_recorded_sequence(bus, owner, pee
     assert not replace(wait, after_seq=reply.seq).has_reply(bus, owner)
     assert not replace(wait, targets=(GoalWaitTarget(
         RecordedThreadIncarnation(peer.name, 2000.0)),)).has_reply(bus, owner)
+
+
+def _capture_responses(root: Path, read):
+    from dataclasses import replace as _replace
+    from types import MappingProxyType as _MP
+    from agent_comms.messaging.bus import Bus as _Bus
+    from agent_comms.messaging.notification_assignment import UnansweredResponse as _UR
+    if not read.selection.keys:
+        return read
+    captured = _Bus(_Bus.path_in(root)).recipient_replies(read.selection.keys)
+    responses = {
+        (reply.lookup, reply.original_reference): _UR().recorded(reply)
+        for reply in captured
+    }
+    return _replace(read, responses=_MP(responses))

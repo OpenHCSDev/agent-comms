@@ -30,7 +30,6 @@ from agent_comms.execution.child_process import (
     BoundedRun,
     DiesWithLauncherLifetime,
     ObservedProcess,
-    ParentLifeline,
     Platform,
     ResidentManager,
     SpawnedProcess,
@@ -387,55 +386,6 @@ async def test_exec_failure_is_reported_by_real_exec_boundary(tmp_path: Path) ->
     result = await BoundedRun.run((str(tmp_path / "missing-executable"),), timeout=2)
     assert isinstance(result.outcome, FailedToStartOutcome)
 
-
-@pytest.mark.asyncio
-async def test_parent_lifeline_loss_releases_real_sqlite_reader(tmp_path: Path) -> None:
-    import sqlite3
-
-
-    if sys.platform == "win32":
-        pytest.skip("Recovery gateway uses POSIX peer sockets and inherited descriptors")
-    database = tmp_path / "reader.sqlite"
-    with sqlite3.connect(database) as db:
-        db.execute("CREATE TABLE state (value INTEGER)")
-    acknowledgement = tmp_path / "ready"
-    with ParentLifeline() as life:
-        child = await AttachedChild.start(
-            (
-                sys.executable,
-                "-c",
-                """
-import sqlite3,sys,time
-from pathlib import Path
-from agent_comms.execution.child_process import ParentLifeline
-ParentLifeline.guard()
-db=sqlite3.connect(sys.argv[1],isolation_level=None)
-db.execute('BEGIN'); db.execute('SELECT * FROM state').fetchall()
-Path(sys.argv[2]).write_text('ready')
-time.sleep(60)
-""",
-                str(database),
-                str(acknowledgement),
-            ),
-            env=life.environment,
-            pass_fds=(life.read_fd,),
-        )
-        await ready(acknowledgement, child.alive)
-        with closing(sqlite3.connect(database, timeout=0.05, isolation_level=None)) as db:
-            db.execute("BEGIN IMMEDIATE")
-            db.execute("INSERT INTO state VALUES (1)")
-            with pytest.raises(sqlite3.OperationalError):
-                db.execute("COMMIT")
-            db.execute("ROLLBACK")
-    try:
-        async with asyncio.timeout(5):
-            await child.wait()
-        assert not child.alive()
-        with sqlite3.connect(database, timeout=0.5) as db:
-            db.execute("INSERT INTO state VALUES (2)")
-            db.commit()
-    finally:
-        await child.stop()
 
 
 LAUNCHER = """import json,sys,time

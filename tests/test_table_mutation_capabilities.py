@@ -26,11 +26,9 @@ from agent_comms.storage.typed_table import (
     AccumulatingBits,
     Column,
     ColumnGuard,
-    FinalizedLifecycle,
     FirstValueState,
     FrozenColumn,
     Generated,
-    GuardedAfterWrites,
     GuardedColumns,
     GuardedInserts,
     GuardedRelatedInserts,
@@ -38,9 +36,7 @@ from agent_comms.storage.typed_table import (
     HeldBusFile,
     ImmutableRows,
     IncrementingColumn,
-    InitialOneWayColumn,
     LifecycleChanges,
-    LifecycleTransitions,
     MonotoneColumns,
     NonDecreasing,
     NonDecreasingWhenPresent,
@@ -81,7 +77,7 @@ class ComputedRow(OrderedRow):
 
 
 @dataclass(frozen=True)
-class SealedRow(InitialOneWayColumn, TypedTable):
+class SealedRow(TypedTable):
     sealed: int
     transition_column = "sealed"
     transition_from = 0
@@ -111,12 +107,6 @@ class RelatedGuardRow(GuardedRelatedInserts, TypedTable):
     value: int
     related_insert_target = InsertCheckedRow
     related_insert_condition = "NEW.value > 10"
-
-
-@dataclass(frozen=True)
-class AfterWriteRow(GuardedAfterWrites, TypedTable):
-    value: int
-    after_write_condition = "NEW.value < 0"
 
 
 @dataclass(frozen=True)
@@ -161,7 +151,7 @@ class EndPhase(Phase):
 
 
 @dataclass(frozen=True)
-class PhasedRow(LifecycleTransitions, FinalizedLifecycle, TypedTable):
+class PhasedRow(TypedTable):
     identity: Annotated[int, Column(primary_key=True)]
     lifecycle: Phase
 
@@ -172,7 +162,7 @@ class ChangingRow(LifecycleChanges, PhasedRow):
 
 
 @dataclass(frozen=True)
-class OrdinalRow(LifecycleTransitions, OrdinalTransitions, TypedTable):
+class OrdinalRow(OrdinalTransitions, TypedTable):
     lifecycle: ExecutionState
     current_attempt_ordinal: ClassVar[Generated] = vars(ExecutionRecord)["current_attempt_ordinal"]
     max_attempts: int = 3
@@ -194,7 +184,7 @@ class ReferencedRow(WriteOnceColumns, FirstValueState, RequiredColumn, TypedTabl
 def db():
     with closing(SQLiteFile.writer(":memory:", isolation_level=None)) as connection:
         for row in (OrderedRow, ComputedRow, SealedRow, FrozenRow, GuardedRow, PhasedRow, ChangingRow,
-                    ReferencedRow, InsertCheckedRow, RelatedGuardRow, AfterWriteRow, ValidatedRow,
+                    ReferencedRow, InsertCheckedRow, RelatedGuardRow, ValidatedRow,
                     OrdinalRow, ProofRow, PointerRow):
             row.create(connection)
         connection.create_function("test_positive", 1, lambda value: int(value > 0))
@@ -251,15 +241,11 @@ def test_column_selection_is_guarded_even_when_the_value_is_equal(db):
         GuardedRow.update(db, where="1", value=1)
 
 
-def test_lifecycle_edges_and_terminal_payload_are_owned(db):
-    PhasedRow(1, StartPhase()).insert(db)
-    PhasedRow.update(db, where="identity=1", lifecycle=EndPhase())
-    for phase in (StartPhase(), EndPhase()):
-        with pytest.raises(sqlite3.IntegrityError):
-            PhasedRow.update(db, where="identity=1", lifecycle=phase)
+def test_lifecycle_changes_refuse_unchanged_update(db):
     ChangingRow(1, StartPhase()).insert(db)
     with pytest.raises(sqlite3.IntegrityError):
         ChangingRow.update(db, where="identity=1", lifecycle=StartPhase())
+    ChangingRow.update(db, where="identity=1", lifecycle=EndPhase())
 
 
 def test_nullable_reference_is_written_once_in_its_declared_state(db):
@@ -320,14 +306,6 @@ def test_pointer_values_require_a_new_reference(db):
         PointerRow.update(db, where="1", value=1)
     PointerRow.update(db, where="1", ordinal=1, value=1)
     assert PointerRow.select(db) == [PointerRow(1, 1)]
-
-
-def test_after_write_guard_refuses_both_events(db):
-    with pytest.raises(sqlite3.IntegrityError):
-        AfterWriteRow(-1).insert(db)
-    AfterWriteRow(1).insert(db)
-    with pytest.raises(sqlite3.IntegrityError):
-        AfterWriteRow.update(db, where="1", value=-1)
 
 
 def test_declared_insert_validator_receives_the_field_values(db):

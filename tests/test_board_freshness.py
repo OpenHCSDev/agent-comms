@@ -29,7 +29,6 @@ from agent_comms.task_attachments.team_pings import (
 from agent_comms.team.standing_rules import OwedAnswer, StandingRule, TeamInputs
 from agent_comms.team.team_heartbeat import (
     OwedAnswerCut,
-    TeamBoardAcquisition,
     TeamHeartbeat,
     TeamObservation,
 )
@@ -79,7 +78,7 @@ def test_preparing_a_board_has_no_service_or_publication_effects(held_bus, accou
     ):
         monkeypatch.setattr(owner, method, forbid_service_effect)
     before = held_bus.views.revision()
-    acquisition = TeamBoardAcquisition()
+    acquisition = TeamHeartbeat()
     prepared = acquisition.acquire_board(held_bus)
     observed = acquisition.observe(held_bus, prepared)
     assert observed
@@ -108,7 +107,7 @@ def test_acquisition_and_observation_share_one_registry_cut(held_bus, monkeypatc
     monkeypatch.setattr(registry_type, "snapshot", counted)
     monkeypatch.setattr(registry_type, "require", direct(registry_type.require))
     monkeypatch.setattr(registry_type, "active_threads", direct(registry_type.active_threads))
-    acquisition = TeamBoardAcquisition()
+    acquisition = TeamHeartbeat()
     prepared = acquisition.acquire_board(held_bus)
     observed = acquisition.observe(held_bus, prepared)
 
@@ -245,7 +244,7 @@ def test_steady_heartbeat_retains_its_board_derivations(held_bus, account_read, 
 
 
 def test_owed_answer_family_reuses_its_unchanged_source_cut(held_bus, monkeypatch):
-    acquisition = TeamBoardAcquisition()
+    acquisition = TeamHeartbeat()
     snapshot = held_bus.registry.snapshot()
     project = snapshot.team_project.require()
     inputs = TeamInputs.prepare(
@@ -286,7 +285,7 @@ def test_owed_answer_family_reuses_its_unchanged_source_cut(held_bus, monkeypatc
 
 def test_owed_answer_cut_reopens_at_its_members_source_expiry(held_bus, monkeypatch):
     """A frozen store cannot keep an escalation after its owner says its window ended."""
-    acquisition = TeamBoardAcquisition()
+    acquisition = TeamHeartbeat()
     snapshot = held_bus.registry.snapshot()
     project = snapshot.team_project.require()
     inputs = TeamInputs.prepare(

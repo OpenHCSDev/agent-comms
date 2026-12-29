@@ -33,7 +33,7 @@ from agent_comms.coordination.attempt_states import (
     SettlingAttempt,
     SucceededAttempt,
 )
-from agent_comms.coordination.coordinator import StandaloneCoordination
+from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import ReadableStore
 from agent_comms.coordination.errors import (
     IdentityConflict,
@@ -95,11 +95,11 @@ def db_path(tmp_path: Path) -> Path:
     return tmp_path / "coordination.sqlite3"
 
 
-def store(path: Path) -> StandaloneCoordination:
-    return StandaloneCoordination(str(path), clock_ms=lambda: 1_000)
+def store(path: Path) -> Coordination:
+    return Coordination(str(path), clock_ms=lambda: 1_000)
 
 
-def wire_source(db: StandaloneCoordination, assignment_id: AssignmentId, original: Message, mode: WakePolicy) -> SelectedSource:
+def wire_source(db: Coordination, assignment_id: AssignmentId, original: Message, mode: WakePolicy) -> SelectedSource:
 
     audience = freeze_audience(original, (FrozenRecipient(SENDER_LOOKUP, "Owner"),),
                                "0" * 64, sender_lookup=OWNER_LOOKUP,
@@ -112,7 +112,7 @@ def wire_source(db: StandaloneCoordination, assignment_id: AssignmentId, origina
 
 def ready(
     path: Path, *, origin: type[ExecutionProvenance] = WireOrigin, max_attempts: int = 2
-) -> StandaloneCoordination:
+) -> Coordination:
     db = store(path)
     sources: tuple[SelectedSource, ...] = ()
     assert isinstance(db.participants.register(SENDER_LOOKUP, committed=True), Applied)
@@ -143,7 +143,7 @@ def ready(
     return db
 
 
-def started(db: StandaloneCoordination) -> tuple[str, OwnerFence]:
+def started(db: Coordination) -> tuple[str, OwnerFence]:
     token = prepare_fence_token()
     result = db.start(
         AttemptStart(
@@ -160,7 +160,7 @@ def started(db: StandaloneCoordination) -> tuple[str, OwnerFence]:
     return token, result.value.fence
 
 
-def final_evidence(db: StandaloneCoordination, fence: OwnerFence, pointer_revision: int = 1) -> OwnerFence:
+def final_evidence(db: Coordination, fence: OwnerFence, pointer_revision: int = 1) -> OwnerFence:
 
     assert isinstance(fence, OwnerFence)
     result = db.advance(
@@ -183,7 +183,7 @@ def _concurrent_registration(
     path: str, gate: Event, output: Queue[str]
 ) -> None:
     try:
-        with StandaloneCoordination(path, clock_ms=lambda: 1_000) as db:
+        with Coordination(path, clock_ms=lambda: 1_000) as db:
             gate.wait(timeout=5)
             result = db.participants.register(SENDER_LOOKUP, committed=True)
             output.put(type(result).__name__)
@@ -195,7 +195,7 @@ def _concurrent_start(
     path: str, token: str, gate: Event, output: Queue[str]
 ) -> None:
     try:
-        with StandaloneCoordination(path, clock_ms=lambda: 1_000) as db:
+        with Coordination(path, clock_ms=lambda: 1_000) as db:
             gate.wait(timeout=5)
             result = db.start(
                 AttemptStart(
@@ -1104,8 +1104,8 @@ def test_concurrent_registration_one_writer_one_replay(db_path: Path) -> None:
 def _read_while_other_store_waits[Result, Written](
     path: Path,
     first_table: str,
-    read: Callable[[StandaloneCoordination], Result],
-    write: Callable[[StandaloneCoordination], Written],
+    read: Callable[[Coordination], Result],
+    write: Callable[[Coordination], Written],
 ) -> Result:
     """Hold a reader while a second connection waits for write claim_scope."""
     first_read = threading.Event()
@@ -1114,7 +1114,7 @@ def _read_while_other_store_waits[Result, Written](
     writer_done = threading.Event()
     errors: list[BaseException] = []
 
-    class PausedReader(StandaloneCoordination):
+    class PausedReader(Coordination):
         def __init__(self, path: str, *, clock_ms: Callable[[], int]) -> None:
             super().__init__(path, clock_ms=clock_ms)
             paused = False

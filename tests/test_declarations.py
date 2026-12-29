@@ -38,7 +38,7 @@ from agent_comms.registry.thread_text import (
     ForkedParent,
     GivenThreadText,
 )
-from agent_comms.registry.threads import NativeThread, current_thread
+from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.locked_store import RegistryFile
 from bus_record_fixture import prepare_native_comms
 
@@ -405,26 +405,6 @@ class TestSharedLedger:
         ledger.merge({}, author="me")
         assert FieldCodec.encode(ledger.read())["last_updated_by"] == "me"
 
-
-class TestCurrentThread:
-    def test_fail_closed_without_env(self, monkeypatch: pytest.MonkeyPatch):
-        monkeypatch.delenv("AGENT_COMMS_THREAD", raising=False)
-        with pytest.raises(CallingThreadUnavailable):
-            current_thread(None)
-
-    def test_owner_launch_environment_declares_the_same_thread(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ):
-        registry = wire(tmp_path).registry
-        launched = NativeThread(
-            "worker", frozenset({"a", "b"}), Checkout(tmp_path / "project"), parent=ForkedParent("colleague"), task=GivenThreadText("Ship it")
-        )
-        for name, value in launched.launch().apply(dict(os.environ)).items():
-            monkeypatch.setenv(name, value)
-        thread = current_thread(registry)
-        assert (thread.name, thread.tags, thread.worktree, thread.parent, thread.task) == (
-            "worker", frozenset({"a", "b"}), Checkout(tmp_path / "project"), ForkedParent("colleague"), GivenThreadText("Ship it")
-        )
 
 
 def test_an_edit_that_removes_a_thread_retires_its_turn_row(tmp_path: Path) -> None:

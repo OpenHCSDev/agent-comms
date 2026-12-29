@@ -1,6 +1,7 @@
+from __future__ import annotations
+from agent_comms.transport.tool_invocation import invoke_tool
 """In-place Native Pi <-> CLI Inbox execution switch and model catalog invalidation."""
 
-from __future__ import annotations
 
 import asyncio
 import json
@@ -50,9 +51,6 @@ from agent_comms.transport.served_tools.served import (
 )
 from agent_comms.transport.served_tools.served import (
     ServedCommsNativeThreadTool as CommsNativeThreadTool,
-)
-from agent_comms.transport.served_tools.served import (
-    invoke_tool,
 )
 from agent_comms_hooks import ToolRefusedError
 from conftest import installed_comms

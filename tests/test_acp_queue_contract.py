@@ -36,7 +36,7 @@ from agent_comms.execution.queued_input import AcceptedTurn, QueuedInput, Queued
 from agent_comms.execution.runtime import present_session
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.transcript_routes import NoDisplayText
-from agent_comms.execution.turn_goal_permission import InactiveGoalPermission, TurnGoalPermission
+from agent_comms.execution.turn_goal_permission import OwnerGoalPermission, TurnGoalPermission
 from agent_comms.execution.turn_inbox import ClearQueuedInputs, SendNow
 from agent_comms.execution.turn_input_source import (
     NoInputDependency,
@@ -322,7 +322,7 @@ async def test_original_queued_and_routed_starts_own_their_input_identity(tmp_pa
     scope = (await agent.inputs.queue_state(BETA)).scope
     original = OwnerOriginalInput(
         acceptance=NoTurnAcceptance(),
-        goal_permission=TurnGoalPermission(InactiveGoalPermission()),
+        goal_permission=TurnGoalPermission(OwnerGoalPermission(NoGoalAuthority())),
         prompt="original", original_display=NoDisplayText(), origins=(), dependency=NoInputDependency(),
         batch=SingleInputBatch((row,)),
     )

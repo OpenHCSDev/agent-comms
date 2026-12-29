@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from agent_comms.comms import Comms
 from agent_comms.execution.turn_digests import OrderEditCountReadings
-from agent_comms.planning.nominal_census import NominalPlanReadings
+from agent_comms.planning.phase_evidence import NominalCensus
 from agent_comms.planning.orders import ProgressRead
-from agent_comms.planning.plan_reading import PlanReadings, RetainedPlanReadings
+from agent_comms.planning.plan_reading import PlanReadings
 from agent_comms.task_attachments.team_pings import TeamDelivery, TeamUpdate, TeamUpdateNotice
 from agent_comms.team.heartbeat_subjects import TeamHistory
 from agent_comms.team.standing_rules import (
@@ -18,9 +18,9 @@ from agent_comms.team.team_service import TeamService
 from agent_comms.ui_model.teammate_state import TeammateState
 
 
-class RetainedNominalPlanReadings(RetainedPlanReadings, NominalPlanReadings):
-    """The live heartbeat's plan reading: answers a main commit still supports carry forward,
-    so a frame re-reads only the evidence its commit changed."""
+class RetainedNominalPlanReadings(PlanReadings):
+    """Nominal plan reading fixture using the current PlanReadings contract."""
+    census = NominalCensus()
 
 
 LIVE_PLAN_READINGS = RetainedNominalPlanReadings()

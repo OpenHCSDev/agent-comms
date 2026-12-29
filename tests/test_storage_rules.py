@@ -511,7 +511,7 @@ def test_selected_edit_checkout_does_not_read_an_unrelated_broken_history(checko
     owner = comms.registry.require(owner.name)
     selected = GoalCheckoutAllocation.declared_for_goal(rule, owner, goal.id, repository)
     Checkout.add(source, selected, DetachedStart('HEAD'))
-    owner = comms.registry.update_thread(owner.name, lambda thread: replace(thread, worktree=Checkout(selected)))
+    owner = comms.registry.update_member(owner.name, Thread, lambda thread: replace(thread, worktree=Checkout(selected)))
     broken = rule.order_checkout(rule.roots_of(owner), 'P1243')
     broken.mkdir(parents=True)
     (broken / '.git').write_text('gitdir: /vanished/uv/git/store/worktrees/old\n')

@@ -39,7 +39,7 @@ from agent_comms.transport.background_runs import (
     ToolCallRun,
     UntoldState,
 )
-from agent_comms.transport.tool_caller import ActsForTeam
+from agent_comms.transport.tool_caller import ForkCaller
 from agent_comms.transport.tools.background import (
     CommsBackgroundStatusTool,
     CommsRunBackgroundTool,
@@ -48,7 +48,7 @@ from agent_comms.transport.tools.background import (
 THREAD = "PR111"
 
 
-class ActingForFixer(ActsForTeam):
+class ActingForFixer(ForkCaller):
     """A session under a shared grant: its own thread, another thread's authority."""
 
     def authority(self, comms: Comms) -> Thread:

@@ -38,7 +38,7 @@ from agent_comms.execution.unstarted_runtime import NoNativeTranscriptCursor
 from agent_comms.transcript.transcript_events import AssistantTranscript
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tools.reads import TranscriptPageRead
-from agent_comms.transport.served_tools.served import invoke_tool
+from agent_comms.transport.tool_invocation import invoke_tool
 from agent_comms.ui_model.observation import ReadTranscript
 from conftest import installed_comms, transcript_records
 

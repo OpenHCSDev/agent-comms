@@ -23,7 +23,7 @@ from agent_comms.execution.native_startup import (
 from agent_comms.execution.pi_commands import GetState
 from agent_comms.execution.pi_wire import AnonymousRequest, RequestId
 from agent_comms.execution.turn_goal_permission import (
-    InactiveGoalPermission,
+    OwnerGoalPermission,
     TurnGoalPermission,
 )
 from agent_comms.execution.turn_inbox import (
@@ -53,7 +53,7 @@ def test_drain_lifecycle_keeps_inbox_and_original_in_one_owner():
     with pytest.raises(KeyError):
         state.require_first_source()
     original = SelectedOriginalInput.answering(
-        "original input", TurnGoalPermission(InactiveGoalPermission()))
+        "original input", TurnGoalPermission(OwnerGoalPermission(NoGoalAuthority())))
     state.capture_first_source(original)
     assert state.turn.has_source() and state.require_first_source() is original
     item = SendNow((InputId.mint(),))

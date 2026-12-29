@@ -1,4 +1,5 @@
 """One request family journey through the real store and publication tools."""
+from conftest import team_on_root
 
 from dataclasses import replace
 from pathlib import Path
@@ -60,7 +61,7 @@ def test_retired_team_requests_follow_peer_authority(
     first = store.add_request(author.acting_identity, "Retain the original request author.")
     own = store.add_request(outsider.acting_identity, "The outsider's own request.")
     newest = store.add_request(author.acting_identity, "A later author request.")
-    comms.registry.update_thread(author.name, lambda thread: replace(thread, tags=frozenset()))
+    comms.registry.update_member(author.name, Thread, lambda thread: replace(thread, tags=frozenset()))
     assert store.owner_request(first.id).teammate == author.incarnation
     assert store.open_requests(peer.acting_identity) == (newest, own, first)
     assert store.open_requests(peer.acting_identity, limit=1, descending=False) == (first,)
@@ -71,10 +72,10 @@ def test_retired_team_requests_follow_peer_authority(
     assert first.id in stalled
     # 2026-11-04: 8 requests printed once per teammate made a board of 104 rows.
     assert len(stalled) == len(set(stalled))
-    peer_context = Team.on_root(peer.name, (repository,), comms.root)
+    peer_context = team_on_root(peer.name, (repository,), comms.root)
     request_main(["list"], peer_context)
     assert first.id.value in capsys.readouterr().out
-    outsider_context = Team.on_root(outsider.name, (repository,), comms.root)
+    outsider_context = team_on_root(outsider.name, (repository,), comms.root)
     request_main(
         ["complete", first.id.value, "--why", "The untagged peer completed the request."],
         outsider_context,
@@ -103,12 +104,12 @@ def test_shared_request_maintenance_does_not_transfer_directive_debt(comms: Comm
         original = directive.original(source)
     assert store.open_requests(comms.registry.require("peer").acting_identity) == (
         store.owner_request(request.id),)
-    assert DirectiveUnacted.opened(comms, comms.registry.require("peer").incarnation) == ()
-    assert {rule.message.reference for rule in DirectiveUnacted.opened(comms, comms.registry.require("author").incarnation)} == {
+    assert DirectiveUnacted.read_scan(comms, (comms.registry.require("peer").incarnation,), comms.goals.held_orders()) == ()
+    assert {rule.message.reference for rule in DirectiveUnacted.read_scan(comms, (comms.registry.require("author").incarnation,), comms.goals.held_orders())} == {
         original.reference}
     comms.messaging.send("author", "claude-code", "Done.", answers=(original.reference,))
-    assert DirectiveUnacted.opened(comms, comms.registry.require("author").incarnation) == ()
-    assert DirectiveUnacted.opened(comms, comms.registry.require("peer").incarnation) == ()
+    assert DirectiveUnacted.read_scan(comms, (comms.registry.require("author").incarnation,), comms.goals.held_orders()) == ()
+    assert DirectiveUnacted.read_scan(comms, (comms.registry.require("peer").incarnation,), comms.goals.held_orders()) == ()
 
 
 def test_independent_requests_orders_and_directives(comms: Comms, durable_home, capsys) -> None:
@@ -121,7 +122,7 @@ def test_independent_requests_orders_and_directives(comms: Comms, durable_home, 
     colleague = comms.registry.require("colleague")
     worker = comms.registry.require("worker")
     store = comms.goals.todos
-    ctx = Team.on_root("colleague", (repository,), comms.root)
+    ctx = team_on_root("colleague", (repository,), comms.root)
     request_main(["add", "teammate native in Core"], ctx)
     first_id = capsys.readouterr().out.strip()
     request_main(["add", "virtual bus"], ctx)
@@ -138,7 +139,7 @@ def test_independent_requests_orders_and_directives(comms: Comms, durable_home, 
     ] == [second.id, first.id]
 
     order = PendingProblemOrder(
-        owner=FileLine.class_declaration(TodoStore, repository, MainRevision()),
+        owner=_class_file_line(TodoStore, repository),
         scope=TriageScope(),
         check=OrderCheck(directory=repository.checkout, command="true"),
         edits=("Read the request owner and its consumers.",),
@@ -292,3 +293,15 @@ def test_independent_requests_orders_and_directives(comms: Comms, durable_home, 
     assert store.for_request(first.id)[0].request == first.id
     assert comms.registry.require("colleague").goal == colleague.goal
     assert not any(thread.process_alive for thread in comms.registry.all_threads().values())
+
+
+def _class_file_line(declaration: type, repository: Repo) -> FileLine:
+    import ast as _ast
+    file = repository.module_file(declaration.__module__).as_posix()
+    body = _ast.parse((repository.checkout / file).read_text(), filename=file).body
+    for name in declaration.__qualname__.split("."):
+        for node in body:
+            if isinstance(node, _ast.ClassDef) and node.name == name:
+                body = node.body
+                break
+    return FileLine(file, node.lineno)

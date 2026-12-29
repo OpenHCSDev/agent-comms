@@ -68,7 +68,7 @@ def test_retained_owners_private_directive_does_not_become_every_peers_debt(fork
         worktree=Checkout(source.checkout))
     comms.goals.todos.record_directive(
         request.id, RequestDirective(ask.seq, ask.timestamp + RequestDirective.window))
-    owed = lambda name: {rule.message.message_id for rule in DirectiveUnacted.opened(comms, comms.registry.require(name).incarnation)}
+    owed = lambda name: {rule.message.message_id for rule in DirectiveUnacted.read_scan(comms, (comms.registry.require(name).incarnation,), comms.goals.held_orders())}
     assert ask.message_id not in owed("peer-one") | owed("peer-two")
     assert ask.message_id in owed("retained")
     ctx = TeamContext.read_root(comms.root).model_copy(

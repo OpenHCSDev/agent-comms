@@ -1,4 +1,5 @@
 """Each sidebar count is either indexing or an exact value, never an absent zero."""
+from native_unread_fixture import has_indexing_unread
 
 import pytest
 
@@ -26,7 +27,7 @@ def test_indexing_roster_and_exact_count_share_required_maps(tmp_path):
     assert isinstance(ObservedSidebar(roster).peer_unread(archived_peer.incarnation), IndexingUnread)
     assert isinstance(ObservedSidebar(roster).channel_unread("#old"), IndexingUnread)
     assert all(isinstance(value, IndexingUnread) for value in roster.channel_unread.values())
-    assert roster.has_indexing_unread()
+    assert has_indexing_unread(roster)
     with pytest.raises(KeyError):
         UnreadPresentation.for_bus(roster, "missing")
     with pytest.raises(KeyError):
@@ -39,11 +40,11 @@ def test_indexing_roster_and_exact_count_share_required_maps(tmp_path):
     assert before.channel_unread["#old"] == ExactUnread(0)
     assert set(roster.unread) == set(before.unread)
     assert set(roster.channel_unread) == set(before.channel_unread)
-    assert not before.has_indexing_unread()
+    assert not has_indexing_unread(before)
     comms.messaging.send("peer", viewer, "a fresh private message")
     after = comms.views.viewer_snapshot(Checkout(tmp_path))
     assert after.unread["peer"] == ExactUnread(1)
-    assert not after.has_indexing_unread()
+    assert not has_indexing_unread(after)
     channels, threads = SidebarModel.derive(after)
     assert threads["peer"].unread == after.unread["peer"]
     assert channels["#any"].unread == after.channel_unread["#any"]

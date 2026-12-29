@@ -20,7 +20,7 @@ from agent_comms.registry.registry_document import (
     RegistrySlice,
     RegistrySnapshot,
 )
-from agent_comms.registry.relationships import ChildrenRelationshipGroup, ThreadCommsSnapshot
+from agent_comms.registry.relationships import ChildrenRelationshipGroup, CommsRelationshipSnapshot
 from agent_comms.transport.tools.sidebar import (
     ClearQueueQueueAction,
     CommsChannelTool,
@@ -207,7 +207,7 @@ def test_a_ui_reads_and_orders_relationships_through_core(tmp_path):
     revision = ui_core_read(comms, CommsWireRevisionTool())
     assert FieldCodec.decode(WireRevision, FieldCodec.encode(revision)) == revision
     read = ui_core_read(comms, CommsThreadRelationshipsTool(owner="worker"))
-    assert FieldCodec.decode(ThreadCommsSnapshot, FieldCodec.encode(read)) == read
+    assert FieldCodec.decode(CommsRelationshipSnapshot, FieldCodec.encode(read)) == read
     assert read == comms.relationships.snapshot("worker")
     order = ThreadSort.members_with(ThreadSort)[-1]
     ordered = ui_core_read(comms, CommsSetRelationshipOrderTool(owner="worker", group=ChildrenRelationshipGroup, order=order))

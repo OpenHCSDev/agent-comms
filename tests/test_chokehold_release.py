@@ -17,7 +17,7 @@ from agent_comms.registry.threads import NativeThread
 from agent_comms.task_attachments.owner_notices import ChokeholdNotice, VibeCheckNotice
 from agent_comms.team.team_hud import Chokehold
 from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.served_tools.served import invoke_tool
+from agent_comms.transport.tool_invocation import invoke_tool
 
 
 def _teammate(comms, monkeypatch, name):

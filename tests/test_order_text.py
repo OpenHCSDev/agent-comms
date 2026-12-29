@@ -4,7 +4,7 @@ from dataclasses import replace
 import pytest
 
 from agent_comms.planning.order_words import (
-    BluntText,
+    DeliveryReport,
     FairText,
     HierarchyText,
     OrderText,
@@ -28,9 +28,9 @@ TEN = "the teammate pushed a commit that deleted the store test file"
     (OrderText, "Delete the second store and its writes", True),
     (OrderText, "Please delete the second store", True),
     (OrderText, "   ", False),
-    (BluntText, "The second store is slop because Core already owns the rows", True),
-    (BluntText, "The second store restates the rows Core owns", True),
-    (BluntText, "   ", False),
+    (DeliveryReport, "The second store is slop because Core already owns the rows", True),
+    (DeliveryReport, "The second store restates the rows Core owns", True),
+    (DeliveryReport, "   ", False),
     (FairText, "Fold the store into its parent", True),
     (FairText, "Prefer composition over inheritance for the store", False),
     (HierarchyText, "Fold the forwarder into the owner", True),
