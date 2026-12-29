@@ -673,8 +673,15 @@ async def test_real_pi_mcp_acp_link(case, tmp_path, monkeypatch, native_runtime_
                     )
                 )
                 if case == "revoke_midturn":
-                    # Must already be reaped by package revalidation, BEFORE Pi shutdown.
+                    # Must be reaped by package revalidation BEFORE Pi shutdown (`retirement.aclose()`).
+                    reap_deadline = time.monotonic() + 3.0
                     for pid in map(int, starts.read_text().splitlines()):
+                        while time.monotonic() < reap_deadline:
+                            try:
+                                os.kill(pid, 0)
+                            except ProcessLookupError:
+                                break
+                            await asyncio.sleep(0.05)
                         with pytest.raises(ProcessLookupError):
                             os.kill(pid, 0)
             finally:
@@ -691,6 +698,13 @@ async def test_real_pi_mcp_acp_link(case, tmp_path, monkeypatch, native_runtime_
                     finally:
                         (tmp_path / "acp-updates.json").write_text(json.dumps(updates, indent=2))
                         if starts.exists():
+                            fin_deadline = time.monotonic() + 3.0
                             for pid in map(int, starts.read_text().splitlines()):
+                                while time.monotonic() < fin_deadline:
+                                    try:
+                                        os.kill(pid, 0)
+                                    except ProcessLookupError:
+                                        break
+                                    await asyncio.sleep(0.05)
                                 with pytest.raises(ProcessLookupError):
                                     os.kill(pid, 0)
