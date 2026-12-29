@@ -24,14 +24,14 @@ from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.context_sizes import ContextSizes
 from agent_comms.execution.launch_runtime import RestartEnvironment
 from agent_comms.execution.native_arguments import ClmLocalProvider, TurnHost
-from agent_comms_hooks.process_claim import ProcessSingleton
-from typing import TYPE_CHECKING
 from agent_comms.nominal.text_digest import TextDigest
+from agent_comms_hooks.process_claim import ProcessSingleton
 
 if TYPE_CHECKING:
     from polystore.git import GitBackend
@@ -103,7 +103,7 @@ class ContextHistory:
         (the newest by default). ``None`` for a turn that was recorded uncut."""
         try:
             digest = json.loads(self.branch().load_text(ORIGINALS_INDEX, ref=ref)).get(turn)
-        except (FileNotFoundError, ValueError):
+        except (FileNotFoundError, json.JSONDecodeError):
             return None
         if digest is None:
             return None
@@ -156,7 +156,7 @@ def recorded_tokens(branch: GitBackend, ref: str | None = None) -> int | None:
     the field, and a conversation that published none, state no size."""
     try:
         return json.loads(branch.load_text("harness.json", ref=ref)).get("tokens")
-    except (FileNotFoundError, ValueError):
+    except (FileNotFoundError, json.JSONDecodeError):
         return None
 
 

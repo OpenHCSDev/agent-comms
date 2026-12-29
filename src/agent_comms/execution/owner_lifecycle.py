@@ -25,11 +25,11 @@ from pathlib import Path
 from metaclass_registry.declared_family import verified_module_name
 
 from agent_comms.cli_verbs.cli_result import TargetEditRecord
-from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.coordination.attempt_recovery import RecoveryMonitorCapability
 from agent_comms.coordination.errors import CommandFailure
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.diagnostics import OwnerProcessOutput
+from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.input_key import AcpInputKey, InputKey
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.launch_runtime import (
@@ -653,6 +653,7 @@ class OwnerLifecycle:
             LookupError,
             RuntimeError,
         ) as stopping:
+            logging.getLogger(__name__).debug("Stop %s failed: %s", name, stopping)
             failure.add_note(f"Stopping the half-started owner failed too: {stopping!r}")
 
     def _finish_stopped_owners(self, owners: Sequence[tuple[Thread, int]]) -> RegistrySnapshot:

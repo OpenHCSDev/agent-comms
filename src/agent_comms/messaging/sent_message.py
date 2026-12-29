@@ -84,10 +84,9 @@ class PublishedSentMessage(RecordedScopeMessage):
         originals: Mapping[MessageReference, Message],
     ) -> Self | SentTranscript:
         """Only an exact original qualifies a report as a published message."""
-        try:
-            original = originals[message.source]
-        except KeyError:
+        if message.source not in originals:
             return message
+        original = originals[message.source]
         return cls(original, scope) if message.matches(original) else message
 
     @property

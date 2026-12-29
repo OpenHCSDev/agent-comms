@@ -110,7 +110,15 @@ jobs:
           from pathlib import Path
           idx = int(os.environ["SHARD_INDEX"])
           total = int(os.environ["SHARD_TOTAL"])
-          files = sorted(Path("tests").glob("test_*.py"), key=lambda p: (-p.stat().st_size, p.name))
+          excluded = {
+              Path("tests/test_install_rehearsal.py"),
+              Path("tests/test_native_input_bus_path.py"),
+              Path("tests/test_mcp_acceptance.py"),
+          }
+          files = sorted(
+              (p for p in Path("tests").rglob("test_*.py") if p not in excluded),
+              key=lambda p: (-p.stat().st_size, p.as_posix()),
+          )
           buckets = [[] for _ in range(total)]
           loads = [0] * total
           for f in files:

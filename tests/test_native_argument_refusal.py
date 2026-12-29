@@ -3,7 +3,6 @@
 import asyncio
 import json
 import os
-from types import SimpleNamespace
 
 import pytest
 
@@ -21,7 +20,7 @@ from agent_comms.execution.provider_records import (
 from agent_comms.transport.native_tool_call import ArgumentRefusal
 from agent_comms.transport.native_tools import NativeToolDeclaration
 from agent_comms.transport.tool_declaration import SelectedToolDenied
-from coding_owner_fixture import OwnerDouble
+from coding_owner_fixture import OwnerDouble, TurnDouble
 
 
 @pytest.mark.parametrize("name, arguments, encoded", [
@@ -42,7 +41,7 @@ async def test_refused_arguments_complete_without_an_owner_callback(
             raise AssertionError("invalid arguments must never acquire authority")
 
     socket = CodingToolSocket(tool_listener(tmp_path, "a" * 64), Owner(), undealt_gate, pid=os.getpid())
-    socket.turn = SimpleNamespace(launch=SimpleNamespace(root=tmp_path))
+    socket.turn = TurnDouble.at(tmp_path)
     args = {"command": False}
     raw = (json.dumps({"token": socket.listener.token, "call_id": "bad", "name": "bash",
                        "arguments": {"command": "false"}}) + "\n").encode()

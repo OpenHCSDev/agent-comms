@@ -432,9 +432,13 @@ def order_file(comms, tmp_path):
 
 
 def publish(comms, sender, target, timestamp, *, answers=()):
+    destination = CommandTarget.named(target)
+    routes = {route for original in comms.bus.bus.messages_for_references(answers)
+              if (route := original.task.answer_route(original.sender, destination)) is not None}
     return comms.bus.publisher.publish_ordinary(
         Message(sender=sender, target=target, type=QuestionKind, body="Inspect the pending work",
-                timestamp=timestamp, answers=answers), destination=CommandTarget.named(target), origin=AgentOrigin(),
+                timestamp=timestamp, answers=answers),
+        destination=next(iter(routes), destination), origin=AgentOrigin(),
     )
 
 

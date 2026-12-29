@@ -3,6 +3,7 @@
 This package holds only what the host sets on itself, so a launcher can import it and
 name the worker without importing the bus the worker serves."""
 import ctypes
+import logging
 import os
 import resource
 import sys
@@ -26,7 +27,8 @@ def _glibc() -> ctypes.CDLL | None:
     if _LIBC is None:
         try:
             _LIBC = ctypes.CDLL("libc.so.6")
-        except OSError:
+        except OSError as error:
+            logging.getLogger(__name__).debug("libc.so.6 unavailable: %s", error)
             return None
     return _LIBC
 
@@ -42,7 +44,8 @@ def limit_allocator_arenas() -> None:
         return
     try:
         libc.mallopt(GLIBC_M_ARENA_MAX, WORKER_ALLOCATOR_ARENAS)
-    except (AttributeError, OSError):
+    except (AttributeError, OSError) as error:
+        logging.getLogger(__name__).debug("mallopt unavailable: %s", error)
         return
 
 
@@ -53,7 +56,8 @@ def trim_allocator_heap() -> None:
         return
     try:
         libc.malloc_trim(0)
-    except (AttributeError, OSError):
+    except (AttributeError, OSError) as error:
+        logging.getLogger(__name__).debug("malloc_trim unavailable: %s", error)
         return
 
 

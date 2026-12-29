@@ -16,6 +16,7 @@ that quiet template.
 from __future__ import annotations
 
 import gc
+import logging
 import os
 import pickle
 import signal
@@ -156,7 +157,8 @@ def _leave(serve: Callable[[], None]) -> NoReturn:
     try:
         serve()
         status = 0
-    except BaseException:  # noqa: BLE001 -- nothing may propagate into the application's frames
+    except BaseException as crash:  # noqa: BLE001 -- nothing may escape to caller
+        logging.getLogger(__name__).debug("Helper worker serve crashed: %s", crash)
         traceback.print_exc()
     finally:
         os._exit(status)
@@ -168,7 +170,8 @@ def _serve_calls(stream: socket.socket) -> None:
     while True:
         try:
             request = _read_frame(stream)
-        except OSError:
+        except OSError as read_error:
+            logging.getLogger(__name__).debug("Helper worker request stream closed: %s", read_error)
             return
         try:
             function, args, kwargs = pickle.loads(request)
@@ -179,7 +182,8 @@ def _serve_calls(stream: socket.socket) -> None:
             answer = pickle.dumps((False, carried(failure)), protocol=5)
         try:
             _write_frame(stream, answer)
-        except OSError:
+        except OSError as write_error:
+            logging.getLogger(__name__).debug("Helper worker reply stream closed: %s", write_error)
             return
 
 
@@ -216,10 +220,12 @@ class ForkedWorker:
 
     def close(self) -> None:
         """The closed socket is an idle worker's signal to leave; this returns once it has."""
-        with suppress(OSError):
+        try:
             self.stream.shutdown(socket.SHUT_WR)
             while self.stream.recv(4096):
-                pass  # its end closes when it leaves
+                pass
+        except OSError as close_error:
+            logging.getLogger(__name__).debug("Worker shutdown closed: %s", close_error)
         self.stream.close()
         self._left()
 
@@ -338,7 +344,8 @@ class ForkedTemplate:
         while True:
             try:
                 initializer, initargs = pickle.loads(_read_frame(control))
-            except OSError:
+            except OSError as control_error:
+                logging.getLogger(__name__).debug("Helper zygote control closed: %s", control_error)
                 return
             application_end, worker_end = socket.socketpair()
             gc.freeze()
@@ -350,7 +357,8 @@ class ForkedTemplate:
             worker_end.close()
             try:
                 socket.send_fds(control, [PID.pack(pid)], [application_end.fileno()])
-            except OSError:
+            except OSError as send_error:
+                logging.getLogger(__name__).debug("Helper zygote send_fds closed: %s", send_error)
                 return
             finally:
                 application_end.close()

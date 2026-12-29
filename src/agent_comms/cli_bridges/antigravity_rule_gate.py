@@ -13,7 +13,8 @@ import json
 import os
 import shlex
 import sqlite3
-from collections.abc import Iterator, Mapping
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -33,7 +34,8 @@ from agent_comms.context_segments.watcher import WatcherRole
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.pi_counts import PiCount, ReportedCount, UnreportedCount
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.projects.repo import Repo
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import (
@@ -64,11 +66,11 @@ from agent_comms.team.rule_deal import (
     TupleDealDeliveryAction,
     UnstampedCompactionDeal,
 )
-from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.team.rule_deal_audit import AuditDue
 from agent_comms_hooks.shell_commands import is_whole_of, way_out
 from agent_comms_hooks.skill import DeckReader, RulesOnly
 from agent_comms_hooks.watch import SessionCommandError
+
 
 @dataclass(frozen=True, slots=True)
 class _InjectedDealAction(TupleDealDeliveryAction):
@@ -102,24 +104,16 @@ _WATCH_PROGRAMS = frozenset({"agent-comms-inbox-watch"})
 _COMMS_HELPER_VERBS = frozenset({"run-watch", "wake-on", "call", "status", "list-deal", "use-thread"})
 
 
-def _positive_int(value: object, default: int) -> int:
-    if isinstance(value, bool) or not isinstance(value, int | str):
-        return default
-    try:
-        parsed = int(value)
-    except ValueError:
-        return default
-    return parsed if parsed > 0 else default
-
-
 def _nonnegative_int(value: object, default: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int | str):
         return default
-    try:
-        parsed = int(value)
-    except ValueError:
-        return default
-    return parsed if parsed >= 0 else default
+    stripped = str(value).strip()
+    return int(stripped) if stripped.isdigit() else default
+
+
+def _positive_int(value: object, default: int) -> int:
+    parsed = _nonnegative_int(value, 0)
+    return parsed if parsed > 0 else default
 
 
 def _str_value(mapping: Mapping[str, object], key: str) -> str:
@@ -182,9 +176,11 @@ class AntigravityCheckpointCursor:
 
     @classmethod
     def read(cls, path: Path) -> AntigravityCheckpointCursor:
+        if not path.is_file():
+            return cls()
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except (FileNotFoundError, PermissionError, json.JSONDecodeError):
             return cls()
         if not isinstance(raw, Mapping):
             return cls()
@@ -330,6 +326,29 @@ class BoundThreadRecord:
     thread: str
 
 
+class GateBusRead[T](ABC):
+    @abstractmethod
+    def value_or(self, fallback: T) -> T: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PresentGateBusRead[T](GateBusRead[T]):
+    value: T
+
+    def value_or(self, fallback: T) -> T:
+        del fallback
+        return self.value
+
+
+@dataclass(frozen=True, slots=True)
+class UnreadableGateBus[T](GateBusRead[T]):
+    failure: Exception
+
+    def value_or(self, fallback: T) -> T:
+        del self
+        return fallback
+
+
 @dataclass
 class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate, Redeals):
     """One Antigravity conversation's rule deal, stored beside its `transcript.jsonl`."""
@@ -356,22 +375,38 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate, Redeals):
             return self.settings_root
         return default_settings_root_if_present()
 
+    @staticmethod
+    def _query_bus[T](read: Callable[[Comms], T]) -> GateBusRead[T]:
+        try:
+            with client_wire() as comms:
+                return PresentGateBusRead(read(comms))
+        except (OSError, ValueError, sqlite3.Error) as failure:
+            return UnreadableGateBus(failure)
+
+    @classmethod
+    def _from_bus[T](cls, read: Callable[[Comms], T], fallback: T) -> T:
+        return cls._query_bus(read).value_or(fallback)
+
     def rule_settings_scope(self) -> AgentSettingsScope:
         if self.settings_scope is not None:
             return self.settings_scope
+        fallback: AgentSettingsScope = (
+            ProjectSettingsScope(self.cwd.name) if self.cwd.name else GlobalSettingsScope()
+        )
         thread_name = self.bound_thread_name()
-        if thread_name:
-            try:
-                with client_wire() as comms:
-                    snapshot = comms.registry.snapshot()
-                    thread = snapshot.threads.get(thread_name)
-                    if thread is not None:
-                        return ThreadSettingsScope(thread.project_path.name, thread.name)
-            except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
-                pass
-        if self.cwd.name:
-            return ProjectSettingsScope(self.cwd.name)
-        return GlobalSettingsScope()
+        if not thread_name:
+            return fallback
+        return self._from_bus(
+            lambda comms: (
+                ThreadSettingsScope(
+                    comms.registry.snapshot().threads[thread_name].project_path.name,
+                    thread_name,
+                )
+                if thread_name in comms.registry.snapshot().threads
+                else fallback
+            ),
+            fallback,
+        )
 
     @property
     def stem(self) -> Path:
@@ -421,11 +456,10 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate, Redeals):
         return (found[0], found[1], size, tokens)
 
     def team_repositories(self) -> tuple[Repo, ...]:
-        try:
-            with client_wire() as comms:
-                return comms.registry.snapshot().team_project.unique_repositories()
-        except (OSError, ValueError, RuntimeError, sqlite3.Error):
-            return ()
+        return self._from_bus(
+            lambda comms: comms.registry.snapshot().team_project.unique_repositories(),
+            (),
+        )
 
     def in_team_workspace(self, repos: tuple[Repo, ...]) -> bool:
         """Gate conversations belonging to team repositories, worktrees, or active deals."""
@@ -491,14 +525,13 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate, Redeals):
         thread_name = self.bound_thread_name()
         if not thread_name:
             return ""
-        try:
-            with client_wire() as comms:
-                snapshot = comms.registry.snapshot()
-                if thread_name not in snapshot.threads:
-                    return ""
-                return comms.bus.owner_bus_words(snapshot.threads[thread_name], snapshot)
-        except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
-            return ""
+        def _read_words(comms: Comms) -> str:
+            snapshot = comms.registry.snapshot()
+            if thread_name not in snapshot.threads:
+                return ""
+            return comms.bus.owner_bus_words(snapshot.threads[thread_name], snapshot)
+
+        return self._from_bus(_read_words, "")
 
     def owner_display_name(self) -> str:
         root = self.rule_settings_root()
@@ -628,43 +661,45 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate, Redeals):
             )
             if binding.thread.strip():
                 return binding.thread.strip()
-        except (OSError, ValueError, TypeError):
+        except (FileNotFoundError, PermissionError, json.JSONDecodeError, MalformedRecord):
             pass
         conversation_id = self._resolved_conversation_id()
         if not conversation_id:
             return ""
-        try:
-            with client_wire() as comms:
-                snapshot = comms.registry.snapshot()
-                for thread in snapshot.threads.values():
-                    if thread.session_file.matches_conversation(conversation_id):
-                        return thread.name
-        except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
-            pass
-        return ""
+        return self._from_bus(
+            lambda comms: next(
+                (
+                    thread.name
+                    for thread in comms.registry.snapshot().threads.values()
+                    if thread.session_file.matches_conversation(conversation_id)
+                ),
+                "",
+            ),
+            "",
+        )
 
     def _watcher_state(self) -> tuple[tuple[str, ...], str, str]:
         """Resolve active watcher guidance and segment text through Core's shared `WatcherRole`."""
         thread_name = self.bound_thread_name()
         if not thread_name:
             return ((), "", "")
-        try:
-            with client_wire() as comms:
-                snapshot = comms.registry.snapshot()
-                thread = snapshot.threads.get(thread_name)
-                if thread is None:
-                    return ((), "", "")
-                role = WatcherRole.for_owner(
-                    thread, comms.relationships.shadows(watcher=thread.name)
-                )
-                segments = role.segments()
-                if not segments:
-                    return ((), "", "")
-                text = "".join(segment.text() for segment in segments).strip()
-                sha = TextDigest.hex_of(text)
-                return (role.guidance(), text, sha)
-        except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
-            return ((), "", "")
+        empty_watcher: tuple[tuple[str, ...], str, str] = ((), "", "")
+
+        def _read_watcher(comms: Comms) -> tuple[tuple[str, ...], str, str]:
+            threads = comms.registry.snapshot().threads
+            if thread_name not in threads:
+                return empty_watcher
+            thread = threads[thread_name]
+            role = WatcherRole.for_owner(
+                thread, comms.relationships.shadows(watcher=thread.name)
+            )
+            segments = role.segments()
+            if not segments:
+                return empty_watcher
+            text = "".join(segment.text() for segment in segments).strip()
+            return (role.guidance(), text, TextDigest.hex_of(text))
+
+        return self._from_bus(_read_watcher, empty_watcher)
 
     def _compaction_recovery_text(self) -> str:
         """Collect private worktree recovery, next-step cue, goal state, and voice via
@@ -672,34 +707,36 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate, Redeals):
         thread_name = self.bound_thread_name()
         if not thread_name:
             return ""
-        try:
-            with client_wire() as comms:
-                snapshot = comms.registry.snapshot()
-                thread = snapshot.threads.get(thread_name)
-                if thread is None:
-                    return ""
-                return _AntigravityCompactionRecovery(comms=comms, thread=thread).recovery_text()
-        except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
-            return ""
+        return self._from_bus(
+            lambda comms: (
+                _AntigravityCompactionRecovery(
+                    comms=comms, thread=comms.registry.snapshot().threads[thread_name]
+                ).recovery_text()
+                if thread_name in comms.registry.snapshot().threads
+                else ""
+            ),
+            "",
+        )
 
     def _observe_live_context(self, transcript_tokens: int) -> None:
         """Feed live context usage into shared `Redeals.observe_context` for mid-turn refreshes."""
         thread_name = self.bound_thread_name()
         if not thread_name:
             return
-        try:
-            with client_wire() as comms:
-                info = comms.agents.runtime_info.read().observations.get(thread_name)
-                if info is None:
-                    return
-                size = next((item.count for item in info.context_size.present()), 0)
-                if size <= 0:
-                    return
-                used = transcript_tokens if transcript_tokens > 0 else next(
-                    (item.count for item in info.context_used.present()), 0
-                )
-        except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
-            return
+        def _read_usage(comms: Comms) -> tuple[int, int]:
+            observations = comms.agents.runtime_info.read().observations
+            if thread_name not in observations:
+                return (0, 0)
+            info = observations[thread_name]
+            size_val = next((item.count for item in info.context_size.present()), 0)
+            if size_val <= 0:
+                return (0, 0)
+            used_val = transcript_tokens if transcript_tokens > 0 else next(
+                (item.count for item in info.context_used.present()), 0
+            )
+            return (used_val, size_val)
+
+        used, size = self._from_bus(_read_usage, (0, 0))
         if used > 0:
             self.observe_context(ContextUsage(used=used, size=size))
 
@@ -723,20 +760,21 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate, Redeals):
         thread_name = self.bound_thread_name()
         if not thread_name:
             return ()
-        try:
-            with client_wire() as comms:
-                snapshot = comms.registry.snapshot()
-                if thread_name not in snapshot.threads:
-                    return ()
-                thread = snapshot.threads[thread_name]
-                cursor, message = AntigravityGoalHarness.render_goal_context(comms, thread)
-        except (OSError, ValueError, RuntimeError, KeyError, sqlite3.Error):
-            return ()
-        previous = GoalCursorState.read(self.goal_cursor_path)
-        if not force and cursor == previous:
-            return ()
-        cursor.write(self.goal_cursor_path)
-        return (message,)
+        def _read_goal_message(comms: Comms) -> str:
+            threads = comms.registry.snapshot().threads
+            if thread_name not in threads:
+                return ""
+            cursor, rendered = AntigravityGoalHarness.render_goal_context(
+                comms, threads[thread_name]
+            )
+            previous = GoalCursorState.read(self.goal_cursor_path)
+            if not force and cursor == previous:
+                return ""
+            cursor.write(self.goal_cursor_path)
+            return rendered
+
+        message = self._from_bus(_read_goal_message, "")
+        return (message,) if message else ()
 
     def _session_owner(self) -> ProcessIdentity:
         """Resolve the living Antigravity host process owning this hook invocation."""
@@ -753,7 +791,7 @@ class AntigravityRuleGate(ScopedRuleDeal, DealtRuleGate, Redeals):
                 continue
             try:
                 argv = ancestor.arguments()
-            except (OSError, ProcessLookupError):
+            except (FileNotFoundError, PermissionError, ProcessLookupError):
                 continue
             if argv and Path(argv[0]).name == exe_name:
                 return ancestor

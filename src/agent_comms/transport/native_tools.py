@@ -200,7 +200,7 @@ class PatternSearchTool(SearchAction):
 
 
 @dataclass(frozen=True, kw_only=True)
-class CodingTool(ArgumentTool, NativeExecutableTool):
+class CodingTool(ArgumentTool, NativeExecutableTool, declared_name=None):
     """Typed Pi fields own mutation paths; the existing SDK executes the tools."""
 
     claim: FileClaimPath | None = field(init=False, compare=False)

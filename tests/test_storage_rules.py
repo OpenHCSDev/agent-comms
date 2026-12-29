@@ -391,7 +391,7 @@ def test_a_thread_registered_above_its_scratch_may_write_its_allocations(
     scratch = rule.roots_of(thread).scratch
     projection.require_write(scratch / 'compaction-deal.audit.json')
     if enclosing_source:
-        with pytest.raises(StorageDenied, match='not allocated editable work'):
+        with pytest.raises(StorageDenied, match='allocated editable repository source'):
             projection.require_write(above / 'notes.txt')
     else:
         projection.require_write(above / 'notes.txt')
@@ -403,11 +403,11 @@ def test_a_thread_registered_above_its_scratch_may_write_its_allocations(
         projection.require_write(scratch / '.artifacts' / 'output')
     scratch.mkdir(parents=True)
     (scratch / 'project-link').symlink_to(above, target_is_directory=True)
-    with pytest.raises(StorageDenied, match='not allocated editable work'):
+    with pytest.raises(StorageDenied, match='allocated editable repository source'):
         projection.require_write(scratch / 'project-link' / 'notes.txt')
 
 
-@pytest.mark.parametrize('source_path', (Path(), Path('nested-source')))
+@pytest.mark.parametrize('source_path', (Path('linked-root'), Path('nested/linked-source')))
 def test_git_source_inside_scratch_still_requires_an_edit_allocation(
         checkout_comms: Comms, source_path: Path):
     comms = checkout_comms
@@ -415,11 +415,20 @@ def test_git_source_inside_scratch_still_requires_an_edit_allocation(
     above = rule.scratch_base.parent
     thread = comms.registry.declare(NativeThread('homed', frozenset(), Checkout(above)))
     scratch = rule.roots_of(thread).scratch
-    source = scratch / source_path
-    source.mkdir(parents=True)
-    Repo.git(source, 'init', '-q')
-    with pytest.raises(StorageDenied, match='not allocated editable work'):
-        StorageProjection(rule, thread, comms).require_write(source / 'implementation.py')
+    fixture_repo = scratch / 'self-contained-fixture'
+    fixture_repo.mkdir(parents=True)
+    Repo.git(fixture_repo, 'init', '-q')
+    StorageProjection(rule, thread, comms).require_write(fixture_repo / 'fixture.py')
+    donor = above / 'external-donor'
+    donor.mkdir(parents=True)
+    Repo.git(donor, 'init', '-q')
+    Repo.git(donor, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+             'commit', '--allow-empty', '-q', '-m', 'seed')
+    linked = scratch / source_path
+    linked.parent.mkdir(parents=True, exist_ok=True)
+    Repo.git(donor, 'worktree', 'add', '-q', '-b', f"sneak-{source_path.name}", str(linked))
+    with pytest.raises(StorageDenied, match='allocated editable repository source'):
+        StorageProjection(rule, thread, comms).require_write(linked / 'implementation.py')
 
 
 def test_the_source_write_refusal_names_the_way_to_an_allocation(checkout_comms: Comms) -> None:
@@ -436,7 +445,7 @@ def test_the_source_write_refusal_names_the_way_to_an_allocation(checkout_comms:
     with pytest.raises(StorageDenied) as refused:
         projection.require_write(owner.project_path / 'implementation.py')
     message = str(refused.value)
-    for step in ('request add', 'order problem', 'repository-checkout'):
+    for step in ('Private work directories:', 'scratch:', 'verification:', 'goal/checkout allocation'):
         assert step in message, f"the refusal must name {step}, got: {message}"
 
 
@@ -449,11 +458,11 @@ def test_goal_donor_allocation_never_grants_source_writes(checkout_comms: Comms)
     donor = rule.repository_donor(owner, name)
     rule.require_repository_donor(owner, name, donor)
     projection = StorageProjection(rule, owner, comms)
-    with pytest.raises(StorageDenied, match='not allocated editable work'):
+    with pytest.raises(StorageDenied, match='allocated editable repository source'):
         projection.require_write(donor / 'source.py')
     donor.mkdir(parents=True)
     Repo.git(donor, 'init', '-q')
-    with pytest.raises(StorageDenied, match='not allocated editable work'):
+    with pytest.raises(StorageDenied, match='allocated editable repository source'):
         projection.require_write(donor / 'source.py')
     next_birth = replace(owner, created_at=RecordedCreationTime(owner.created_at + 1))
     assert rule.repository_donor(next_birth, name) != donor
@@ -867,7 +876,7 @@ def test_a_thread_writes_its_own_linked_worktree_without_a_goal_or_order(
     projection = StorageProjection(rule, thread, comms)
 
     projection.require_write(worktree / 'implementation.py')
-    with pytest.raises(StorageDenied, match='not allocated editable work'):
+    with pytest.raises(StorageDenied, match='allocated editable repository source'):
         projection.require_write(main / 'implementation.py')
 
 
@@ -881,7 +890,7 @@ def test_a_held_problem_opens_the_threads_own_main_checkout(
     thread = comms.registry.require('worker')
     assert (main / '.git').is_dir(), 'the launch checkout is a shared main checkout'
     projection = StorageProjection(rule, thread, comms)
-    with pytest.raises(StorageDenied, match='not allocated editable work'):
+    with pytest.raises(StorageDenied, match='allocated editable repository source'):
         projection.require_write(main / 'implementation.py')
     repository = RepositoryName('OpenHCSDev', 'agent-comms')
     requester = comms.registry.declare(

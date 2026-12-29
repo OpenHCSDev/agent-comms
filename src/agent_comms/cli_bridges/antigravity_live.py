@@ -26,7 +26,7 @@ from typing import ClassVar, Self
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, ClientWebSocketResponse
 from metaclass_registry.declared_family import DeclaredFamily
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from agent_comms.cli_bridges.antigravity_transcript import AntigravityTranscript
 from agent_comms.cli_bridges.claude_transcript import TurnIdle
@@ -144,7 +144,7 @@ class AntigravitySummaryDbProbe(RunStateProbe):
                     "SELECT status FROM conversation_summaries WHERE conversation_id = ?",
                     (self.conversation_id,),
                 ).fetchone()
-        except (sqlite3.Error, OSError):
+        except (sqlite3.Error, FileNotFoundError, PermissionError):
             return UnknownRunState
         if not row or not row[0]:
             return UnknownRunState
@@ -186,7 +186,7 @@ class AntigravityConversationApi(RunStateProbe):
                     return UnknownRunState
                 reply = ConversationReply.model_validate_json(await response.text())
                 return reply.run_state()
-        except (ClientError, OSError, TimeoutError, ValueError):
+        except (ClientError, ConnectionError, TimeoutError, ValidationError):
             return UnknownRunState
 
 
@@ -264,7 +264,7 @@ class TmuxPaneWake(PaneWakeTarget):
             )
             stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=self.COMMAND_TIMEOUT)
             return stdout.decode("utf-8", errors="replace") if proc.returncode == 0 else ""
-        except (OSError, TimeoutError):
+        except (FileNotFoundError, PermissionError, ProcessLookupError, TimeoutError):
             return ""
 
     async def poke(self, message: str) -> bool:
@@ -284,7 +284,7 @@ class TmuxPaneWake(PaneWakeTarget):
             )
             await asyncio.wait_for(send_enter.wait(), timeout=self.COMMAND_TIMEOUT)
             return send_enter.returncode == 0
-        except (OSError, TimeoutError):
+        except (FileNotFoundError, PermissionError, ProcessLookupError, TimeoutError):
             return False
 
 

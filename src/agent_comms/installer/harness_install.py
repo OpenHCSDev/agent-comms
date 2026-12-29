@@ -23,7 +23,7 @@ from importlib import import_module
 from importlib.metadata import EntryPoints, entry_points
 from importlib.resources import files
 from pathlib import Path
-from typing import cast, ClassVar, Self
+from typing import ClassVar, Self, cast
 
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
@@ -32,8 +32,13 @@ import agent_comms.cli_bridges
 import agent_comms_hooks
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.child_process import Platform, ResidentManager
-from agent_comms.registry.model_access import ModelPickAccess
 from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.execution.native_arguments import (
+    AntigravityProvider,
+    ModelProvider,
+    OpenAICodexProvider,
+    SelectedModel,
+)
 from agent_comms.execution.provider_account import (
     AntigravityAccountStorage,
     ClaudeCodeAccountStorage,
@@ -42,12 +47,6 @@ from agent_comms.execution.provider_account import (
     PiAccountStorage,
     ProviderAccount,
     ProviderAccountStorage,
-)
-from agent_comms.execution.native_arguments import (
-    AntigravityProvider,
-    ModelProvider,
-    OpenAICodexProvider,
-    SelectedModel,
 )
 from agent_comms.host_services import SystemdUserService
 from agent_comms.host_services.codex_inbox import CodexInboxService
@@ -79,6 +78,7 @@ from agent_comms.installer.model_listing import (
     UnlistedModels,
 )
 from agent_comms.nominal.field_codec import ScratchName
+from agent_comms.registry.model_access import ModelPickAccess
 from agent_comms_hooks import ClaudeHookProgram, HookFamily
 from agent_comms_hooks.antigravity import (
     ANTIGRAVITY_HOOK_NAME,
@@ -728,7 +728,7 @@ class AntigravityHarness(AcpModelListing, NativeProviderHarness, ConnectorClient
             return False
         try:
             document = json.loads(self.mcp_config.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except (FileNotFoundError, PermissionError, json.JSONDecodeError):
             return False
         servers = document.get("mcpServers")
         return isinstance(servers, dict) and "comms" in servers

@@ -7,7 +7,6 @@ try:
 except ImportError:  # Python 3.12/3.13 consumers of the nominal runtime.
     import typing_extensions as annotationlib
 import argparse
-from base64 import b64decode, b64encode
 import hashlib
 import inspect
 import json
@@ -17,6 +16,7 @@ import re
 import sys
 import types
 from abc import ABC, abstractmethod
+from base64 import b64decode, b64encode
 from collections.abc import (
     Callable,
     Collection,
@@ -54,6 +54,7 @@ from urllib.parse import quote
 from uuid import uuid4
 from weakref import WeakKeyDictionary
 
+from metaclass_registry.declared_family import DeclaredFamily, UntaggedRecords
 from metaclass_registry.mro_dispatch import (
     MroDispatch,
     handles,
@@ -63,7 +64,6 @@ from pydantic_core import core_schema
 from python_introspect import declared_field_label
 from typing_extensions import TypeAliasType, TypeForm
 
-from metaclass_registry.declared_family import DeclaredFamily, UntaggedRecords
 from agent_comms.nominal.json_schema import JsonScalar, JsonSchemaOwner, JsonString
 from agent_comms.nominal.registration_inheritance import RegistrationInheritance
 from agent_comms.nominal.sealed import Sealed
@@ -4792,12 +4792,9 @@ def compile_decoder(annotation: object) -> ValueDecoder[object]:
 
 
 def _structural_decoder(annotation: object) -> ValueDecoder[object]:
-    try:
-        decoder = ValueDecoder.annotation_class(annotation)
-    except KeyError:
-        pass
-    else:
-        return decoder.from_annotation(annotation, get_args(annotation))
+    matches = ValueDecoder._registered(annotation)
+    if matches:
+        return matches[0].from_annotation(annotation, get_args(annotation))
     if isinstance(annotation, type) and issubclass(annotation, DeclaredFamily):
         return cast(ValueDecoder[object], _FamilyRecordDecoder(annotation))
     return _member_decoders[annotation]

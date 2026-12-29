@@ -466,9 +466,9 @@ class CarriedDeal:
 
     def write(self) -> None:
         sys.path.insert(0, str(checkout() / "src"))
-        from agent_comms.installer.deal_prompt import CloudDealPrompt
+        from agent_comms.installer.deal_prompt import DealPrompt
         from agent_comms_hooks.skill import DeckReader
-        prompt = CloudDealPrompt.render()
+        prompt = DealPrompt.render()
         self.style_file.parent.mkdir(parents=True, exist_ok=True)
         self.style_file.write_text(self.header + prompt.text, encoding="utf-8")
         self.manifest.write_text(json.dumps({
@@ -495,10 +495,10 @@ def core_gates(event: HookEvent) -> bool:
     than gate it twice: each refused the paths the other demanded, and with the bridge down, Core
     allows only the connect call this gate refuses."""
     sys.path.insert(0, str(team_directory().parent.parent))
-    from agent_comms_hooks import LaunchedPrompt
+    from agent_comms_hooks import variable
     from agent_comms_hooks.watch import SessionEndpoint
     enrolled = SessionEndpoint(event.session).session().enrolled
-    return enrolled or LaunchedPrompt.variable in os.environ
+    return enrolled or variable in os.environ
 
 
 def add_context(event_name: str, text: str) -> None:

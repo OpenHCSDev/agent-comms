@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
+from abc import abstractmethod
 from collections import OrderedDict
 from collections.abc import Callable, Generator, Iterable, Iterator, Mapping
-from contextlib import ExitStack, closing, contextmanager
+from contextlib import AbstractContextManager, ExitStack, closing, contextmanager
 from dataclasses import dataclass, field, replace
 from itertools import islice
 from pathlib import Path
@@ -14,15 +16,20 @@ from typing import ClassVar, Self
 
 from agent_comms.errors import RelationViolationError, UnclaimedError
 from agent_comms.execution.build_observation import FileIdentity
-from agent_comms.messaging.claim_registry_read import ClaimRegistryRead
-from agent_comms.registry.presence_reads import PresenceThread
-from agent_comms.registry.registry_names import RegistryNames
-from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.bus_activity_index import BusActivityIndex
 from agent_comms.messaging.bus_publication import Delivered, KeyedPublication
+from agent_comms.messaging.bus_route_counts import (
+    BusRouteCounts,
+    BusRouteKeys,
+    HeldUnseenCounts,
+    RouteInputs,
+    RouteUnread,
+    UnseenDelivery,
+)
 from agent_comms.messaging.bus_tables import (
     AnsweredSource,
+    BusRecipientRouteCounts,
     BusSchema,
     DirectReplySource,
     MessageIdentitySource,
@@ -33,7 +40,7 @@ from agent_comms.messaging.bus_tables import (
     SentSource,
 )
 from agent_comms.messaging.channel_targets import NamedTarget
-from agent_comms.messaging.unread_query_source import NO_UNREAD_SELECTION, UnreadQuerySource
+from agent_comms.messaging.claim_registry_read import ClaimRegistryRead
 from agent_comms.messaging.envelope_claim_transitions import (
     ClaimOwner,
     ClaimProjection,
@@ -41,7 +48,12 @@ from agent_comms.messaging.envelope_claim_transitions import (
     RecordedScope,
     ResourceClaim,
 )
-from agent_comms.messaging.message_reads import MessageIdentityRead, MessageReferencesRead
+from agent_comms.messaging.message_reads import (
+    MessageIdentityRead,
+    MessageReferencesRead,
+    MessageWriter,
+    RecordBuilder,
+)
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import (
     Addressed,
@@ -59,13 +71,19 @@ from agent_comms.messaging.messages import (
     PublicRecord,
     StoredWireHistory,
 )
-from agent_comms.messaging.message_reads import MessageWriter, RecordBuilder
+from agent_comms.messaging.page_traversal import PageTraversal
 from agent_comms.messaging.read_basis import (
+    ReadCursor,
     UnreadQuery,
     execute_unread_queries,
 )
+from agent_comms.messaging.routing import DeliveryScope
+from agent_comms.messaging.unread_query_source import NO_UNREAD_SELECTION, UnreadQuerySource
 from agent_comms.messaging.watched import Watched
 from agent_comms.nominal.field_codec import FieldCodec, MessageId, ThreadLookup
+from agent_comms.registry.presence_reads import PresenceThread
+from agent_comms.registry.registry_names import RegistryNames
+from agent_comms.registry.thread_identity_source import ThreadIdentitySource
 from agent_comms.storage.file_observation import FileRevision
 from agent_comms.storage.locked_store import (
     BusStoreFile,
@@ -83,22 +101,9 @@ from agent_comms.storage.typed_table import (
     ReconciledFile,
     SchemaRebuild,
     SQLiteDatabase,
+    TypedRow,
     WalStore,
 )
-from contextlib import AbstractContextManager
-from agent_comms.messaging.bus_tables import BusRecipientRouteCounts
-from agent_comms.messaging.bus_route_counts import BusRouteCounts
-from agent_comms.messaging.bus_route_counts import BusRouteKeys
-from agent_comms.messaging.routing import DeliveryScope
-from agent_comms.messaging.bus_route_counts import HeldUnseenCounts
-from agent_comms.messaging.page_traversal import PageTraversal
-from agent_comms.messaging.read_basis import ReadCursor
-from agent_comms.messaging.bus_route_counts import RouteInputs
-from agent_comms.messaging.bus_route_counts import RouteUnread
-from agent_comms.storage.typed_table import TypedRow
-from agent_comms.messaging.bus_route_counts import UnseenDelivery
-from abc import abstractmethod
-import json
 
 
 class ClaimRecord(PublicRecord, ClaimMessage):
@@ -323,8 +328,11 @@ class BusReader(MessageReferencesRead[Message], MessageIdentityRead):
             return BusActivityIndex.clocks_of(db, target)
 
     def claim_projection(self) -> ClaimProjection:
-        with self.observing() as db:
-            return HeldResources.all_claims(db)
+        try:
+            with self.observing() as db:
+                return HeldResources.all_claims(db)
+        except FileNotFoundError:
+            return ClaimProjection()
 
     def resource_owner(self, resource: str) -> ResourceClaim:
         with self.observing() as db:

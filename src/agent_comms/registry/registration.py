@@ -10,9 +10,9 @@ from pathlib import Path
 from typing import Concatenate
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.input_ingress import InputRegistration
 from agent_comms.execution.native_input_owner import RegistryOwner
+from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.selected.owner_source import RegistryOwnerSource
 from agent_comms.execution.turn_lease import TurnCompletion, TurnLeaseFence
@@ -23,7 +23,7 @@ from agent_comms.planning.goal_history import GoalHistoryEntry, GoalHistoryStore
 from agent_comms.planning.goal_mutation import GoalFork
 from agent_comms.planning.goal_scope import AllGoals, GoalScope
 from agent_comms.projects.checkouts import Checkout, CheckoutTransfer
-from agent_comms.projects.repo import Repo
+from agent_comms.projects.repo import Repo, RepositorySelection
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.registry.catalog_store import ChannelCatalog
 from agent_comms.registry.cli_identity import CliIdentity, UnreportedCliIdentity
@@ -34,6 +34,7 @@ from agent_comms.registry.registry_document import (
     ProjectThreadSelection,
     RegistryDocument,
     RegistrySnapshot,
+    TeamProject,
 )
 from agent_comms.registry.registry_store import RegistryEdit, RegistryEntryRevision, RegistryStore
 from agent_comms.registry.thread_identity import (
@@ -50,8 +51,12 @@ from agent_comms.registry.thread_status import (
 )
 from agent_comms.registry.thread_text import ForkedParent, SubagentRole
 from agent_comms.registry.threads import ExternalThread, NativeThread, SubagentThread, Thread
+from agent_comms.team.config import KeptRepos
 
 _DEFAULT_PRESENCE = ProcessThreadStatus()
+
+
+_DEFAULT_INITIAL_REPOS: RepositorySelection = KeptRepos()
 
 
 class Registration(
@@ -473,7 +478,18 @@ class Registration(
     set_work_state = changing(RegistryDocument.set_work_state)
     observe_offered_tools = changing(RegistryDocument.observe_offered_tools)
     set_team_project = changing(RegistryDocument.set_team_project)
-    configure_team_project = changing(RegistryDocument.configure_team_project)
+    _write_team_project = changing(RegistryDocument.configure_team_project)
+
+    def configure_team_project(
+        self,
+        repositories: RepositorySelection,
+        *,
+        initial: RepositorySelection = _DEFAULT_INITIAL_REPOS,
+    ) -> TeamProject:
+        current = self.snapshot().team_project
+        if current.reconfigured(repositories).initialized(initial) == current:
+            return current
+        return self._write_team_project(repositories, initial=initial)
 
     unregister = changing(RegistryDocument.unregister)
     archive = changing(RegistryDocument.archive)

@@ -1,24 +1,25 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.nominal.async_types import UnitTask
 from agent_comms.comms import Comms
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import GoalAttemptError, GoalRefused, RelationViolationError
 from agent_comms.execution.agent_event_updates import AcpEventConsumer
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.input_drain import InputDrain, OwnerSession, WakeScheduleCheck
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.reservation_rules import ReservationViolationError
 from agent_comms.execution.session_lifecycle import SessionLifecycle
 from agent_comms.execution.turn_effects import TurnEffects
 from agent_comms.messaging.routing import ScheduledTurn
+from agent_comms.nominal.async_types import UnitTask
 from agent_comms.nominal.field_codec import AcpSessionId, GoalId
 from agent_comms.planning.goal_actions import (
     EditGoalAction,
@@ -253,6 +254,7 @@ class GoalScheduler:
                 tuple((request.name, request.previous) for request in requests),
             ))
         except BaseException as error:
+            logging.getLogger(__name__).debug("Goal scheduler batch failed: %s", error)
             for request in requests:
                 request.result.set_exception(error)
         else:

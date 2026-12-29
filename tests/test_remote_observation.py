@@ -60,7 +60,7 @@ async def test_an_observation_process_receives_its_sidebar_from_a_remote_core(tm
         source = TestConnectorSource(Endpoint(server.make_url("/mcp")), Credential(granted.token))
         sidebar: asyncio.Future[SidebarResult] = asyncio.get_running_loop().create_future()
 
-        def observed(result) -> None:
+        async def observed(result) -> None:
             if isinstance(result, SidebarResult) and not sidebar.done():
                 sidebar.set_result(result)
 

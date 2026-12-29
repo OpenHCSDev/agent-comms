@@ -89,7 +89,7 @@ class Checkout:
         """The comparison's exit status and report, taking only the named measures'
         measurements. The command line itself is proven by the tests that launch it."""
         result = audit.gate.compare(AgentCommsProject(self.path), base, head, self.root, 2, measured)
-        return int(result.failed), result.report()
+        return int(result.failed), audit.gate.json_report_object(result)
 
 
 @pytest.fixture(params=["src/agent_comms", "src/toad"])

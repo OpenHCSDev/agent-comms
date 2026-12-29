@@ -1,15 +1,21 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import pty
 import termios
 from collections.abc import Buffer, Mapping
-from contextlib import AsyncExitStack, suppress
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from io import FileIO
 
-from agent_comms.execution.child_process import AttachedChild, TerminalChildStdio, TerminalLifetime, join_retirement
+from agent_comms.execution.child_process import (
+    AttachedChild,
+    TerminalChildStdio,
+    TerminalLifetime,
+    join_retirement,
+)
 
 
 @dataclass(frozen=True)
@@ -71,8 +77,12 @@ class PtyProcess:
         return cls(child, master_file, reader, transport)
 
     def resize(self, width: int, height: int):
-        with suppress(OSError, ValueError):
+        if self.master.closed:
+            return
+        try:
             self.resize_fd(self.master.fileno(), width, height)
+        except OSError as error:
+            logging.getLogger(__name__).debug("PTY resize skipped: %s", error)
 
     @staticmethod
     def resize_fd(fd: int, width: int, height: int):

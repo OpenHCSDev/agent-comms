@@ -37,6 +37,7 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.execution.publication_measurements import TransactionWait
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, PathText
+from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.storage.file_observation import (
     DocumentBytes,
     FileObservation,
@@ -47,8 +48,6 @@ from agent_comms.storage.private_path import (
     PrivateDirectoryRole,
     PrivateFileRole,
 )
-from agent_comms.storage.store_files import IsolationLevel
-from agent_comms.storage.store_files import StoreGuard
 from agent_comms.storage.store_files import (
     DEFAULT_ISOLATION,
     DEFAULT_STORE_CONTENTION,
@@ -56,8 +55,10 @@ from agent_comms.storage.store_files import (
     DependentSingleFileStore,
     DrainedWriters,
     FileTransactions,
+    IsolationLevel,
     RankedStoreLock,
     StoreContention,
+    StoreGuard,
     StoreLock,
     StoreLockFile,
     StoreLockOwner,
@@ -65,7 +66,7 @@ from agent_comms.storage.store_files import (
     is_store_lock,
     store_lock_path,
 )
-from agent_comms.nominal.text_digest import TextDigest
+
 
 class ClosableResource(ABC):
     """A resource whose context-manager exit closes it."""
@@ -1632,10 +1633,9 @@ class DocumentTransactions(CopyingStore, JsonDocument[T], FileTransactions, decl
         except FileNotFoundError:
             _read_cache.pop(self.path, None)
             return self.empty()
-        try:
-            cached = _read_cache[self.path]
-        except KeyError:
+        if self.path not in _read_cache:
             return self._read_using(decode)
+        cached = _read_cache[self.path]
         if cached.revision == revision and cached.owner_type is type(self):
             return cast(DecodedDocument[T], cached).value
         return self._read_using(decode)

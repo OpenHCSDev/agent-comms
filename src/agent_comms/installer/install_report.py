@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -139,6 +140,7 @@ class InstallReport(MroDispatch):
                     self.writer.post((*self.outcome.lines(), *self.announcement.lines(),
                                       *self.owners.lines(), *self.bridges.lines()))
             except BaseException as publication_error:
+                logging.getLogger(__name__).debug("Report failed: %s", publication_error)
                 error.add_note(f"Install failure report also failed: {publication_error}")
                 print(f"install: failure report also failed: {publication_error}", file=sys.stderr)
             raise

@@ -189,12 +189,12 @@ class LinuxHostFilesystem(HostFilesystem):
                 continue
             try:
                 descriptors = tuple(os.scandir(f"/proc/{entry.name}/fd"))
-            except OSError:
+            except (FileNotFoundError, PermissionError, ProcessLookupError):
                 continue
             for descriptor in descriptors:
                 try:
                     yield int(entry.name), os.readlink(descriptor.path)
-                except OSError:
+                except (FileNotFoundError, PermissionError, ProcessLookupError):
                     continue
 
     @staticmethod

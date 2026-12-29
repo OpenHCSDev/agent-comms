@@ -30,6 +30,7 @@ the same as abandoned.
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 from collections.abc import Iterator
@@ -101,7 +102,10 @@ class BuildingRuntime:
                 record.builder.require_alive()
             except (ProcessLookupError, IdentityMismatchError):
                 continue
-            except (OSError, MalformedRecord):
+            except (
+                FileNotFoundError, PermissionError, IsADirectoryError,
+                json.JSONDecodeError, MalformedRecord,
+            ):
                 return False
             return False
         return claimed
