@@ -1,4 +1,8 @@
+import os
+
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.planning.orders import OpenTodo
+
 """Real order prepared and native write preflight share physical allocation edit ownership."""
 
 from dataclasses import replace
@@ -38,7 +42,8 @@ def allocation_bus(fork_bus):
     for name in ('first', 'second'):
         comms.registry.declare(ExternalThread(
             name, frozenset({'comms'}), Checkout(source.checkout),
-            model=DeclaredModel('anthropic/claude-opus-4-6')))
+            model=DeclaredModel('anthropic/claude-opus-4-6'),
+            process_identity=ProcessIdentity.capture(os.getpid())))
     return comms, source, template
 
 

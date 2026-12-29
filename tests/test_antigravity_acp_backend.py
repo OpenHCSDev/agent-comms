@@ -11,33 +11,37 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+
+from agent_comms.comms import wire
+from agent_comms.execution import agent_events as events
+from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
 from agent_comms.execution.agent_backend import (
     AgentBackend,
     Forks,
     PlacedCompaction,
     ThreadServingBackend,
 )
-from agent_comms.execution.input_attempt import NotSentInput, ReservedInput
-from bus_record_fixture import prepare_native_comms
-
-from agent_comms.execution import agent_events as events
-from agent_comms.comms import wire
-from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-from agent_comms.execution.antigravity_backend import (
-    AntigravityConversationId,
-    AntigravitySessionFiles,
-    AntigravitySessionStorage,
-)
-from agent_comms.execution.antigravity_acp_process import for_runner as acp_for_runner
 from agent_comms.execution.antigravity_acp_events import (
     ANTIGRAVITY_ACP_EVENT_KINDS,
     AcpTurnStreamState,
     AntigravityAcpUpdate,
 )
-from agent_comms.execution.antigravity_backend import AntigravityAcpBackend, AntigravitySession
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.native_arguments import AntigravityProvider, NativeArguments, SelectedModel
+from agent_comms.execution.antigravity_acp_process import for_runner as acp_for_runner
+from agent_comms.execution.antigravity_backend import (
+    AntigravityAcpBackend,
+    AntigravityConversationId,
+    AntigravitySession,
+    AntigravitySessionFiles,
+    AntigravitySessionStorage,
+)
+from agent_comms.execution.input_attempt import NotSentInput, ReservedInput
+from agent_comms.execution.native_arguments import (
+    AntigravityProvider,
+    NativeArguments,
+    SelectedModel,
+)
 from agent_comms.execution.pi_vocabulary import HighThinkingLevel
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.runtime_observations import AgentInfo, ContextInfo
 from agent_comms.execution.send_outcome import NO_SEND_BOUNDARY
 from agent_comms.execution.session_file import RegistrySessionLocation
@@ -47,7 +51,7 @@ from agent_comms.projects.checkouts import Checkout, LaunchCheckout
 from agent_comms.registry.thread_management import ForkSpec, NewThreadSpec
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.threads import ChosenModel, NativeThread, NextTurnConfiguration, Thread
-
+from bus_record_fixture import prepare_native_comms
 
 _FAKE_ACP_SERVER = """
 import json, sys, threading, time, uuid
@@ -412,12 +416,13 @@ async def test_comms_agent_drains_and_runs_two_turns_on_antigravity_acp(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import os
-    from bus_record_fixture import prepare_native_comms
+
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
+    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.registry.threads import NextTurnConfiguration
+    from bus_record_fixture import prepare_native_comms
 
     fake_script = tmp_path / "fake_agy.py"
     fake_script.write_text(_FAKE_ACP_SERVER, encoding="utf-8")
@@ -525,15 +530,16 @@ async def test_five_concurrent_antigravity_threads_wake_without_lock_starvation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import os
-    from bus_record_fixture import prepare_native_comms
+
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
+    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.messaging.channel_targets import ChannelTarget
     from agent_comms.messaging.message_notification import MessageNotification
     from agent_comms.messaging.notification_evidence import AllOutcomes
     from agent_comms.registry.threads import NextTurnConfiguration
+    from bus_record_fixture import prepare_native_comms
 
     fake_script = tmp_path / "fake_agy.py"
     fake_script.write_text(_FAKE_ACP_SERVER, encoding="utf-8")
@@ -652,11 +658,11 @@ async def test_antigravity_acp_turn_publishes_external_transcript_items_and_draf
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import os
-    from bus_record_fixture import prepare_native_comms
+
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
+    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.nominal.field_codec import ToolCallId
     from agent_comms.registry.threads import NextTurnConfiguration
     from agent_comms.transcript.transcript_drafts import NoDraft
@@ -667,6 +673,7 @@ async def test_antigravity_acp_turn_publishes_external_transcript_items_and_draf
         ToolEndTranscript,
         ToolStartTranscript,
     )
+    from bus_record_fixture import prepare_native_comms
 
     fake_script = tmp_path / "fake_agy_transcript.py"
     fake_script.write_text(
@@ -789,6 +796,7 @@ async def test_antigravity_acp_publishes_host_acp_user_prompts_to_external_trans
     as UserTranscript items in ExternalTranscript so remote clients and reopens see them,
     while bus DMs and autonomous goal prompts do not emit duplicate/spurious UserTranscripts."""
     from acp.schema import TextContentBlock
+
     from agent_comms.planning.goal_actions import ClearGoalAction
     from agent_comms.transcript.transcript_events import UserTranscript
 
@@ -838,9 +846,9 @@ async def test_antigravity_acp_publishes_host_acp_user_prompts_to_external_trans
         )
         for _ in range(100):
             await asyncio.sleep(0.02)
-            if agent.inputs.state(sid).turn.is_open():
+            if agent.inputs.state(sid).turn.open_turns():
                 break
-        assert agent.inputs.state(sid).turn.is_open()
+        assert agent.inputs.state(sid).turn.open_turns()
         await agent.prompt(
             str(sid),
             [TextContentBlock(type="text", text="followup steer from host")],
@@ -887,14 +895,15 @@ async def test_antigravity_acp_steers_dm_during_active_persistent_goal(
     """An incoming DM while a persistent goal is active must steer into the running
     Antigravity ACP turn and record its read receipt instead of sitting stuck on Sent."""
     import os
-    from bus_record_fixture import prepare_native_comms
+
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
+    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.messaging.message_notification import MessageNotification
     from agent_comms.messaging.notification_evidence import AllOutcomes
     from agent_comms.registry.threads import NextTurnConfiguration
+    from bus_record_fixture import prepare_native_comms
 
     fake_script = tmp_path / "fake_agy.py"
     fake_script.write_text(_FAKE_ACP_SERVER, encoding="utf-8")
@@ -962,16 +971,16 @@ async def test_inbox_settled_owed_weighs_bus_committed_despite_row_moved(
     tmp_path: Path,
 ) -> None:
     """Entry-only RowMoved news during a running wake must not mask BusCommitted mail."""
-    from bus_record_fixture import prepare_native_comms
     from agent_comms.comms import wire
     from agent_comms.execution.input_drain import (
         BusCommitted,
-        DrainOwed,
         DrainedSession,
+        DrainOwed,
         InboxSettled,
         PrivateObservationState,
         RowMoved,
     )
+    from bus_record_fixture import prepare_native_comms
 
     class _CutNote(PrivateObservationState):
         def __init__(self, unobserved: bool) -> None:
@@ -1024,15 +1033,16 @@ async def test_antigravity_acp_steers_dm_after_goal_edit_during_active_persisten
     """Editing an active persistent goal (triggering RowMoved on the registry) while a goal
     turn is running must not prevent a subsequent incoming DM from steering into the live turn."""
     import os
-    from bus_record_fixture import prepare_native_comms
+
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
     from agent_comms.execution.input_drain import InboxSettled, RowMoved
-    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
+    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.messaging.message_notification import MessageNotification
     from agent_comms.messaging.notification_evidence import AllOutcomes
     from agent_comms.registry.threads import NextTurnConfiguration
+    from bus_record_fixture import prepare_native_comms
 
     fake_script = tmp_path / "fake_agy.py"
     fake_script.write_text(_FAKE_ACP_SERVER, encoding="utf-8")
@@ -1114,14 +1124,15 @@ async def test_antigravity_acp_ignores_unmentioned_channel_post_and_settles_rece
     """An unmentioned MentionedPolicy channel post must not wake an Antigravity ACP
     member and must settle its BoundedTriageWake claim to Not answering (never Sent)."""
     import os
-    from bus_record_fixture import prepare_native_comms
+
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
+    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.messaging.notification_evidence import AllOutcomes
     from agent_comms.messaging.notification_progress import IgnoredProgress
     from agent_comms.registry.threads import NextTurnConfiguration
+    from bus_record_fixture import prepare_native_comms
 
     fake_script = tmp_path / "fake_agy.py"
     fake_script.write_text(_FAKE_ACP_SERVER, encoding="utf-8")
@@ -1188,15 +1199,16 @@ async def test_antigravity_acp_suppresses_ignore_channel_reply_without_posting(
     CommittedProgress before a tool call or as final text), TurnProgress must suppress
     posting IGNORE to the channel while still acknowledging the incoming message."""
     import os
-    from bus_record_fixture import prepare_native_comms
+
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
+    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.messaging.channel_targets import ChannelTarget
     from agent_comms.messaging.message_notification import MessageNotification
     from agent_comms.messaging.notification_evidence import AllOutcomes
     from agent_comms.registry.threads import NextTurnConfiguration
+    from bus_record_fixture import prepare_native_comms
 
     ignore_server = """
 import json, sys, uuid
@@ -1317,7 +1329,6 @@ def test_explicit_receipt_choices_separate_read_answering_answered_and_not_answe
 ) -> None:
     """Read never auto-defaults to Answering; explicit Answering flips to Answered automatically
     when the reply lands, and Not answering settles without waiting for a reply."""
-    from bus_record_fixture import prepare_native_comms
     from agent_comms.cli_bridges.harness_delivery_states import (
         AnsweringReceiptChoice,
         NotAnsweringReceiptChoice,
@@ -1327,6 +1338,7 @@ def test_explicit_receipt_choices_separate_read_answering_answered_and_not_answe
     from agent_comms.comms import wire
     from agent_comms.messaging.message_notification import MessageNotification
     from agent_comms.messaging.notification_evidence import AllOutcomes
+    from bus_record_fixture import prepare_native_comms
 
     root = tmp_path / "comms-root"
     wt = tmp_path / "wt"
@@ -1372,14 +1384,14 @@ async def test_direct_delivered_input_records_wire_origin_and_antigravity_allows
 ) -> None:
     """Steered direct-inbox messages carry WireInputOrigin (for automatic answers= linking),
     and AntigravityAcpBackend allows MCP fork calls under its own thread name."""
-    from bus_record_fixture import prepare_native_comms
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent
     from agent_comms.execution.input_origin import WireInputOrigin
-    from agent_comms.execution.queued_input import DirectDeliveredInput
     from agent_comms.execution.pi_native_backend import PiNativeBackend
+    from agent_comms.execution.queued_input import DirectDeliveredInput
     from agent_comms.registry.threads import NextTurnConfiguration
     from agent_comms_hooks import ToolRefusedError
+    from bus_record_fixture import prepare_native_comms
 
     root = tmp_path / "comms-root"
     wt = tmp_path / "wt"
@@ -1419,14 +1431,15 @@ async def test_antigravity_acp_waking_dm_survives_restart_before_turn_starts(
     """drain_direct_inbox must not mark waking messages displayed before TurnProgress.input_started
     records durable HarnessDelivery, so a restart while queued redelivers the DM."""
     import os
-    from bus_record_fixture import prepare_native_comms
+
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
+    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.messaging.message_notification import MessageNotification
     from agent_comms.messaging.notification_evidence import AllOutcomes
     from agent_comms.registry.threads import NextTurnConfiguration
+    from bus_record_fixture import prepare_native_comms
 
     fake_script = tmp_path / "fake_agy.py"
     fake_script.write_text(_FAKE_ACP_SERVER, encoding="utf-8")
@@ -1556,15 +1569,16 @@ async def test_collective_channel_post_steers_running_goal_turn_without_hijackin
     while never hijacking active_reply_targets to leak goal progress into the channel or forge
     Answered; if left unanswered when the turn ends, it settles as Not answering."""
     import os
-    from bus_record_fixture import prepare_native_comms
+
     from agent_comms.comms import wire
     from agent_comms.execution.acp import CommsAgent, RetainedOwnerLaunch
-    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.execution.native_arguments import NativeArguments
+    from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.messaging.channel_targets import ChannelTarget
     from agent_comms.messaging.message_notification import MessageNotification
     from agent_comms.messaging.notification_evidence import AllOutcomes
     from agent_comms.registry.threads import NextTurnConfiguration
+    from bus_record_fixture import prepare_native_comms
 
     steered_log = tmp_path / "steered_prompts.json"
     release_goal = tmp_path / "release_goal.flag"
@@ -1962,7 +1976,7 @@ async def test_antigravity_acp_direct_drain_ignores_acknowledged_history_and_ste
     CLI-inbox threads never replay already-acknowledged history, and steering during active
     reply streaming must not split a sentence mid-word into CommittedProgress."""
     import os
-    from bus_record_fixture import prepare_native_comms
+
     from agent_comms.cli_bridges.harness_delivery_states import ReadReceiptChoice
     from agent_comms.cli_bridges.history import RemoteWatchHistory
     from agent_comms.comms import wire
@@ -1970,6 +1984,7 @@ async def test_antigravity_acp_direct_drain_ignores_acknowledged_history_and_ste
     from agent_comms.execution.native_arguments import NativeArguments
     from agent_comms.execution.process_platform import ProcessIdentity
     from agent_comms.registry.threads import ExternalThread, NextTurnConfiguration
+    from bus_record_fixture import prepare_native_comms
 
     streaming_steer_server = """
 import json, sys, threading, time, uuid
@@ -2100,6 +2115,10 @@ for raw in sys.stdin:
 
 def _fresh_antigravity_session(home: Path) -> AntigravitySession:
     import uuid as _uuid
-    from agent_comms.execution.antigravity_backend import AntigravityConversationId, AntigravitySessionStorage
+
+    from agent_comms.execution.antigravity_backend import (
+        AntigravityConversationId,
+        AntigravitySessionStorage,
+    )
     storage = AntigravitySessionStorage.for_home(AntigravityConversationId(str(_uuid.uuid4())), home)
     return AntigravitySession(str(storage.db_path))

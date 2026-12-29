@@ -20,7 +20,6 @@ from agent_comms.execution.input_attempt import (
     UnresolvedInput,
 )
 from agent_comms.execution.input_disposition import InputDispositions, InputDocument
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import (
     AcpInputKey,
     BusInputKey,
@@ -30,6 +29,7 @@ from agent_comms.execution.input_key import (
     PublicInputKeyText,
     TurnInputKey,
 )
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.reported_turn import ReportedTurn
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, InputId, TurnId
 from agent_comms.nominal.lifecycle_capability import Unresolved
@@ -314,7 +314,7 @@ def test_distinct_lifecycle_and_missing_state_never_supply_sent_evidence(tmp_pat
     store = InputDispositions(tmp_path)
     missing = stored_inputs(store.root).lookup(MISSING_KEY)
     assert isinstance(missing, MissingInput)
-    assert not missing.is_stored() and not missing.accepts_reservation() and not missing.counts_as_started()
+    assert not missing.stored_items() and not missing.accepts_reservation() and not missing.counts_as_started()
     assert not store.bind(
         MISSING_KEY,
         claim_scope=1,
@@ -327,7 +327,7 @@ def test_distinct_lifecycle_and_missing_state_never_supply_sent_evidence(tmp_pat
         INPUT_KEY, seq=None, owner="owner", claim_scope=4, target="owner", text="keep"
     )
     reserved = stored_inputs(store.root).lookup(INPUT_KEY)
-    assert isinstance(reserved, ReservedInput) and reserved.is_stored() and reserved.accepts_reservation()
+    assert isinstance(reserved, ReservedInput) and reserved.stored_items() and reserved.accepts_reservation()
     assert reserved.matches_owner(RecordedThreadIncarnation("owner", 10.0))
     # Existing input rows attest name/claim_scope only, never a historical birth.
     assert reserved.matches_owner(RecordedThreadIncarnation("owner", 20.0))

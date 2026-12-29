@@ -3,6 +3,7 @@ from dataclasses import replace
 import pytest
 
 from agent_comms.execution.acp_failure import NoRetry
+from agent_comms.execution.backend import TurnOutput
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.input_key import TurnInputKey
 from agent_comms.execution.native_arguments import SelectedModel
@@ -27,9 +28,9 @@ from agent_comms.execution.turn_failure import (
 from agent_comms.execution.turn_goal_permission import OwnerGoalPermission, TurnGoalPermission
 from agent_comms.execution.turn_inbox import SteerInputPolicy
 from agent_comms.execution.turn_input_source import AcceptedFollowingInput, DeliveredFollowingInput
-from agent_comms.execution.backend import TurnOutput
 from agent_comms.execution.turn_watchdog import DEFAULT_MODEL_WAIT, ProgressWatchdog
 from agent_comms.nominal.field_codec import InputId, TurnId
+from agent_comms.planning.goal_authority import NoGoalAuthority
 
 
 def tracked_turn(output, terminal):

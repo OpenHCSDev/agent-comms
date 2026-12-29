@@ -1,7 +1,4 @@
 """Team forks use registered identity and the original Todo assignment."""
-from conftest import latest_addressed
-from conftest import copy_committed_tree
-
 import asyncio
 import contextlib
 import io
@@ -22,22 +19,9 @@ from html import escape
 from pathlib import Path
 
 import pytest
-from agent_comms.projects.checkout_allocations import StorageRule
-from agent_comms.registry.thread_views import ThreadView
-from agent_comms.transport.tools.order_commands import CommsTodoListTool
-from cli_command import team
-from hook_session_fixture import resident_hook, resident_session, resident_stdout
-from source_revision_fixture import SourceRepository
-from team_heartbeat_fixture import ObservedHeartbeat, capture_frame
 
 from agent_comms.cli_bridges.claude import ClaudeBridge
 from agent_comms.cli_bridges.claude_subagents import FollowedSubagent, SubagentDirectory
-from agent_comms.cli_bridges.monitor import AttachForkMonitor, MonitorPeer
-from agent_comms.cli_bridges.shared import MONITOR_FRAME, MonitorService, Send, Serve, SubagentMember
-from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.turn_phase import ModelWaitPhase
-from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
-from agent_comms.registry.thread_presentation import ThreadPresentation
 from agent_comms.cli_bridges.hook_forks import SessionSubagents
 from agent_comms.cli_bridges.hook_requests import (
     HookReply,
@@ -46,13 +30,22 @@ from agent_comms.cli_bridges.hook_requests import (
     SubagentStartRequest,
     SubagentStopRequest,
 )
+from agent_comms.cli_bridges.monitor import AttachForkMonitor, MonitorPeer
 from agent_comms.cli_bridges.runtime_updates import EarlierItems, FinishedItem
 from agent_comms.cli_bridges.session_watch import WatchClaim
+from agent_comms.cli_bridges.shared import (
+    MONITOR_FRAME,
+    MonitorService,
+    Send,
+    Serve,
+    SubagentMember,
+)
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.errors import RelationViolationError, TodoError
-from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.native_transcript import NativeTranscript
+from agent_comms.execution.process_platform import ProcessIdentity
+from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.transcript_sources import ExternalTranscript, StoreRead
 from agent_comms.execution.turn_bound import LastTurns, TurnBound, TurnsSince
 from agent_comms.execution.turn_digests import (
@@ -64,18 +57,19 @@ from agent_comms.execution.turn_item import (
     NativeItemId,
     NativeTurnId,
 )
+from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.installer.backup import StoreBackup
 from agent_comms.messaging.channel_targets import PersonalChannelTarget, TeammatesTag
 from agent_comms.messaging.notification_evidence import AllOutcomes
 from agent_comms.nominal.field_codec import FieldCodec, GoalId, OrderId, ToolCallId
 from agent_comms.planning.goal_actions import SetGoalAction
+from agent_comms.planning.goals import GoalConsentRequired
+from agent_comms.planning.held_orders import HeldOrders
+from agent_comms.planning.order_checks import CountCheckResult, OrderCheck
 from agent_comms.planning.order_goal_actions import (
     OrderGoalAction,
     ReissuedOrderGoalAction,
 )
-from agent_comms.planning.goals import GoalConsentRequired
-from agent_comms.planning.order_checks import CountCheckResult, OrderCheck
-from agent_comms.planning.held_orders import HeldOrders
 from agent_comms.planning.order_runs import MechanicalOrderRun
 from agent_comms.planning.order_words import StrikeReason
 from agent_comms.planning.orders import (
@@ -104,17 +98,25 @@ from agent_comms.planning.problem_findings import (
 from agent_comms.planning.problem_number import ProblemNumber
 from agent_comms.planning.pull_requests import PullRequestLink
 from agent_comms.projects.change_report import FileLine, NamedRepository
+from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.slop import DeclarationDerivation, ExistingLine, Slop
 from agent_comms.registry.activity import ActivityState
+from agent_comms.registry.roster_visibility import DEFAULT_ROSTER
 from agent_comms.registry.thread_identity import (
     CoreWatcherIncarnation,
     RecordedThreadIncarnation,
 )
 from agent_comms.registry.thread_model import DeclaredModel
-from agent_comms.registry.thread_status import ArchivedThreadStatus, HeartbeatThreadStatus, StoppedThreadStatus
+from agent_comms.registry.thread_presentation import ThreadPresentation
+from agent_comms.registry.thread_status import (
+    ArchivedThreadStatus,
+    HeartbeatThreadStatus,
+    StoppedThreadStatus,
+)
 from agent_comms.registry.thread_text import ForkedParent, SubagentRole
+from agent_comms.registry.thread_views import ThreadView
 from agent_comms.registry.threads import ExternalThread, ForkThread, NativeThread
 from agent_comms.storage.maintenance_barrier import (
     MaintenanceBarrier,
@@ -129,6 +131,7 @@ from agent_comms.transcript.external_transcript_rows import EarlierPage, NoEarli
 from agent_comms.transcript.transcript_events import ToolStartTranscript, TurnDigest
 from agent_comms.transport.tool_caller import ForkCaller, SubagentCaller
 from agent_comms.transport.tool_declaration import ToolDeclaration
+from agent_comms.transport.tools.order_commands import CommsTodoListTool
 from agent_comms.transport.tools.orders import (
     CommsHudTool,
     CommsTeamLoadTool,
@@ -136,6 +139,11 @@ from agent_comms.transport.tools.orders import (
 from agent_comms.ui_model.teammate_state import TeammateState
 from agent_comms_hooks import forks
 from agent_comms_hooks.watch import WatchRecord
+from cli_command import team
+from conftest import copy_committed_tree, latest_addressed
+from hook_session_fixture import resident_hook, resident_session, resident_stdout
+from source_revision_fixture import SourceRepository
+from team_heartbeat_fixture import ObservedHeartbeat, capture_frame
 
 
 @pytest.fixture
@@ -159,7 +167,8 @@ def fork_bus(tmp_path, configured_repository, monkeypatch):
                 name,
                 frozenset({"comms"}),
                 Checkout(worktree),
-                model=DeclaredModel("anthropic/claude-opus-4-6"))
+                model=DeclaredModel("anthropic/claude-opus-4-6"),
+                process_identity=ProcessIdentity.capture(os.getpid()))
         )
     comms.goals.update_goal(
         "colleague", SetGoalAction(text="Repair the teammate workflow", goal_id=request_goal_id)
@@ -319,13 +328,13 @@ def test_registered_fork_sends_parent_problem_with_fork_actor(fork_bus, tmp_path
     interim.write_text("The first review is complete; another check remains.")
     posted = command(comms, "order", "say", "#comms", str(interim), "--fork", "fork-one")
     assert posted.returncode == 0, posted.stderr
-    assert comms.registry.status("fork-one").is_receiving()
+    assert comms.registry.status("fork-one").receiving_items(True)
     assert store.get("P40") == saved
     refused = command(comms, "order", "retire", "--as", "colleague")
     assert refused.returncode != 0 and "Only a teammate fork can retire" in refused.stderr
     retired = command(comms, "order", "retire", "--fork", "fork-one")
     assert retired.returncode == 0, retired.stderr
-    assert not comms.registry.status("fork-one").is_receiving()
+    assert not comms.registry.status("fork-one").receiving_items(True)
     assert store.get("P40") == saved
     # Ending an issuer changes neither holder occupancy nor holder consent.
     with store.snapshot() as db:
@@ -1085,7 +1094,7 @@ def test_a_subagent_start_registers_its_fork_and_a_resume_reuses_the_archived_th
     told = json.loads(run(SubagentStartRequest))["hookSpecificOutput"]
     assert "Arm your inbox now: run `agent-comms-claude-bridge watch --fork claude-a1`" in told["additionalContext"]
     fork = comms.registry.require("claude-a1")
-    assert fork.parent.named("colleague") and comms.registry.status("claude-a1").is_receiving()
+    assert fork.parent.named("colleague") and comms.registry.status("claude-a1").receiving_items(True)
     assert comms.agents.activity.current(fork.name).state is ActivityState.THINKING
     assert run(ReadGateRequest, tool_name="Bash", tool_input={"command": "pwd"}) == ""
     activity = comms.agents.activity.current(fork.name)
@@ -1097,7 +1106,7 @@ def test_a_subagent_start_registers_its_fork_and_a_resume_reuses_the_archived_th
     assert comms.agents.activity.current(fork.name).state is ActivityState.IDLE
     run(SubagentStartRequest)
     assert comms.registry.require("claude-a1").incarnation == fork.incarnation
-    assert comms.registry.status("claude-a1").is_receiving()
+    assert comms.registry.status("claude-a1").receiving_items(True)
 
 
 def test_a_hook_registered_fork_stays_its_sessions_child_under_another_recorded_team(
@@ -1124,7 +1133,7 @@ def test_a_subagent_stop_is_refused_until_its_fork_records_then_archives_it(
     comms, run = subagent_hook
     run(SubagentStartRequest)
     assert json.loads(run(SubagentStopRequest, stop_hook_active=False))["decision"] == "block"
-    assert comms.registry.status("claude-a1").is_receiving()
+    assert comms.registry.status("claude-a1").receiving_items(True)
     found = tmp_path / "found.txt"
     found.write_text("The fork recorded its finding.")
     assert command(comms, "order", "say", "#comms", str(found), "--fork", "claude-a1").returncode == 0
@@ -1187,7 +1196,7 @@ def test_an_untagged_peers_sdk_children_keep_real_ids_and_parent_delegation(
             assert f"--fork claude-{agent}" in told["additionalContext"]
             child = comms.registry.require_member(f"claude-{agent}", ForkThread)
             assert child.parent.named("worker")
-            assert comms.registry.status(child.name).is_receiving()
+            assert comms.registry.status(child.name).receiving_items(True)
         assert run(ReadGateRequest, agent_id="a2", tool_name="Read",
                    tool_input={"file_path": str(transcript)}) == ""
         activity = comms.agents.activity.current("claude-a2")
@@ -1198,7 +1207,7 @@ def test_an_untagged_peers_sdk_children_keep_real_ids_and_parent_delegation(
         assert json.loads(run(SubagentStopRequest, agent_id="a2"))["decision"] == "block"
         assert run(SubagentStopRequest, agent_id="a2", stop_hook_active=True) == ""
         assert isinstance(comms.registry.status("claude-a2"), ArchivedThreadStatus)
-        assert comms.registry.status("claude-a3").is_receiving()
+        assert comms.registry.status("claude-a3").receiving_items(True)
         subagents = transcript.with_suffix("") / "subagents"
         subagents.mkdir(parents=True)
         for agent in ("a2", "a3"):
@@ -1315,7 +1324,7 @@ def test_a_background_subagents_transcript_starts_publishes_and_retires_its_fork
         joined.append(parent), join(self, comms, parent)))
 
     def working() -> bool:
-        return "claude-b1" in comms.registry and comms.registry.status("claude-b1").is_receiving()
+        return "claude-b1" in comms.registry and comms.registry.status("claude-b1").receiving_items(True)
 
     def published() -> bool:
         return "The owner is ForkCaller." in repr(
@@ -1500,7 +1509,7 @@ def test_a_subagent_waiting_on_its_own_background_work_works_until_a_notice_says
             SubagentDirectory.of_session(subagent_bridge, session).follow())
         try:
             await until(lambda: "claude-c2" in comms.registry
-                        and comms.registry.status("claude-c2").is_receiving())
+                        and comms.registry.status("claude-c2").receiving_items(True))
             with session.open("a") as written:
                 written.write(session_stop_notice("c2", "completed"))
             await until(lambda: isinstance(comms.registry.status("claude-c2"), ArchivedThreadStatus))
@@ -1540,7 +1549,7 @@ def test_a_subagent_stopped_at_start_and_then_resumed_becomes_its_fork_again(sub
                                             origin={"kind": "coordinator"},
                                             message={"role": "user", "content": "Look again."}))
             await until(lambda: "claude-c3" in comms.registry
-                        and comms.registry.status("claude-c3").is_receiving())
+                        and comms.registry.status("claude-c3").receiving_items(True))
         finally:
             follow.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -1618,7 +1627,7 @@ def test_a_waiting_subagent_works_while_its_background_task_runs_and_retires_aft
     (subagents / "agent-c5.meta.json").write_text(subagent_meta(finished=True))
 
     def working() -> bool:
-        return "claude-c5" in comms.registry and comms.registry.status("claude-c5").is_running()
+        return "claude-c5" in comms.registry and comms.registry.status("claude-c5").running_items(True)
 
     async def scenario() -> None:
         follow = asyncio.create_task(
@@ -1657,7 +1666,7 @@ def test_a_subagent_whose_meta_is_written_before_its_transcript_is_followed_unti
     subagents.mkdir(parents=True)
 
     def working() -> bool:
-        return "claude-c6" in comms.registry and comms.registry.status("claude-c6").is_running()
+        return "claude-c6" in comms.registry and comms.registry.status("claude-c6").running_items(True)
 
     async def scenario() -> None:
         follow = asyncio.create_task(

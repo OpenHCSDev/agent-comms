@@ -27,8 +27,8 @@ from agent_comms.execution.turn_inbox import (
     InputRequest,
 )
 from agent_comms.execution.turn_inputs import InputForwarding
-from agent_comms.execution.turn_progress import TurnProgress
 from agent_comms.execution.turn_item import PiRequestKey
+from agent_comms.execution.turn_progress import TurnProgress
 from agent_comms.execution.turn_stats import (
     ReadingStats,
     RequestingStats,
@@ -40,6 +40,7 @@ from native_response_fixture import native_response_session
 
 
 def prompt(**options):
+    options.setdefault("tools", ())
     return Prompt(message="hello", input_id=InputId.mint(),
                   owner_tools=OwnerToolConnection("/unused", "a" * 64), **options)
 

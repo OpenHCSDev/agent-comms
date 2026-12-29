@@ -1,3 +1,5 @@
+import os
+
 """Retained board evidence never disguises a recorded failed service pass."""
 
 import asyncio
@@ -9,6 +11,7 @@ import pytest
 
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.service_passes import ServicePassStore
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.planning.orders import ProgressRead
 from agent_comms.projects.checkouts import Checkout
@@ -171,7 +174,8 @@ def test_one_unreadable_source_preserves_the_other_original_edit(
     configured_repository(comms, source, unreadable)
     worker = comms.registry.declare(ExternalThread(
         'unreadable-worker', frozenset({'comms'}), Checkout(source.checkout),
-        model=DeclaredModel('anthropic/claude-opus-4-6')))
+        model=DeclaredModel('anthropic/claude-opus-4-6'),
+        process_identity=ProcessIdentity.capture(os.getpid())))
     issue(comms, unreadable, replace(template, check=replace(template.check, directory=unreadable.checkout)),
           worker.name, 'P41')
     # A HEAD Git cannot parse keeps the folder a checkout (Checkout.git_roots) whose reads fail;

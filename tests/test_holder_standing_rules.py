@@ -1,6 +1,4 @@
 """Held-order recovery and unanswered DMs on an independently copied bus."""
-from agent_comms.messaging.bus_tables import AnsweredSource
-from conftest import copy_committed_tree
 import asyncio
 import json
 import os
@@ -14,7 +12,6 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.execution import agent_events as events
 from agent_comms.comms import wire
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.service_passes import ServicePassStore
@@ -24,15 +21,17 @@ from agent_comms.errors import (
     ThreadNotVisibleError,
     TodoError,
 )
+from agent_comms.execution import agent_events as events
 from agent_comms.execution.input_disposition import InputDispositions
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.native_arguments import GivenBinary
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.turn_digests import OrderEditCountRead
 from agent_comms.installer.backup import StoreBackup
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.bus_publication import AgentOrigin
+from agent_comms.messaging.bus_tables import AnsweredSource
 from agent_comms.messaging.channel_targets import (
     CommandTarget,
     CommsTag,
@@ -68,14 +67,14 @@ from agent_comms.planning.goal_actions import (
     OwnerInvocable,
     SetGoalAction,
 )
-from agent_comms.planning.order_goal_actions import (
-    CreateProblemGoalAction,
-    ReissuedOrderGoalAction,
-)
 from agent_comms.planning.goal_presentation import RunnableExecution
 from agent_comms.planning.goal_states import ActiveGoal
 from agent_comms.planning.goals import ProblemGoalOrder
 from agent_comms.planning.order_checks import CountCheckResult, OrderCheck
+from agent_comms.planning.order_goal_actions import (
+    CreateProblemGoalAction,
+    ReissuedOrderGoalAction,
+)
 from agent_comms.planning.order_runs import MechanicalOrderRun
 from agent_comms.planning.order_story import TeamStory
 from agent_comms.planning.order_words import StrikeReason
@@ -104,6 +103,7 @@ from agent_comms.planning.pull_requests import MergedLink, PullRequestLink
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.registry.heartbeat_delivery import OnHeartbeatDelivery
+from agent_comms.registry.service_sender import BusSystemSender
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_status import StoppedThreadStatus
 from agent_comms.registry.threads import NativeThread
@@ -118,8 +118,6 @@ from agent_comms.team.order import (
     SendVerb,
     Team,
 )
-from agent_comms.team.team_verb import AppliedOrderAction
-from agent_comms.team.standing import unanswered_teammate_asks
 from agent_comms.team.standing import (
     DeliveryAwaitingJudgement,
     HeartbeatNotStarted,
@@ -128,11 +126,17 @@ from agent_comms.team.standing import (
     MissedHeartbeat,
     Scrutinize,
     UnitAskUnanswered,
+    unanswered_teammate_asks,
 )
 from agent_comms.team.standing_rules import DirectiveUnacted, OwedAnswer, StandingRule
 from agent_comms.team.team_heartbeat import TeamHeartbeat
-from agent_comms.team.team_hud import TeamBoardPublicationStore
-from agent_comms.team.team_hud import ChokeholdUnanswered, VibeCheck, VibeCheckUnanswered
+from agent_comms.team.team_hud import (
+    ChokeholdUnanswered,
+    TeamBoardPublicationStore,
+    VibeCheck,
+    VibeCheckUnanswered,
+)
+from agent_comms.team.team_verb import AppliedOrderAction
 from agent_comms.transport.connector import ConnectorSendTool
 from agent_comms.transport.connector_caller import DirectorCaller
 from agent_comms.transport.tool_caller import ForkCaller, NoThreadCaller, PeerCaller, ThreadCaller
@@ -140,7 +144,7 @@ from agent_comms.transport.tools.order_commands import CommsTodoListTool, TodoLi
 from agent_comms.transport.tools.orders import CommsTeamStoryTool
 from agent_comms.ui_model.teammate_state import AwaitingTeam, Blocked, Detached, TeammateState
 from cli_command import team
-from conftest import declare_test_bus, team_as
+from conftest import copy_committed_tree, declare_test_bus, team_as
 from goal_owner_fixture import GoalTurnOwners
 from native_backend_fixture import native_backend_fixture, wait_for
 from team_heartbeat_fixture import capture_frame
@@ -435,12 +439,10 @@ def publish(comms, sender, target, timestamp, *, answers=()):
 
 
 def escalate(comms, notice, timestamp, body="Answer the escalation"):
-    """One escalation line in the owner's voice, at a chosen time."""
-    user = comms.messaging.user_identity(Checkout(comms.root))
-    return comms.bus.publisher.publish_ordinary(
-        Message(user.name, "colleague", body, InfoKind, timestamp=timestamp,
+    """One escalation line from the bus system notice publisher, at a chosen time."""
+    return comms.messaging.publish_owner_notice(
+        Message(BusSystemSender.sender, "colleague", body, InfoKind, timestamp=timestamp,
                 task=notice.of(comms.registry.snapshot(), "colleague")),
-        destination=ThreadTarget("colleague"), origin=HumanOrigin.of(user),
     )
 
 

@@ -6,22 +6,27 @@ from types import SimpleNamespace
 
 import pytest
 
-from agent_comms.execution.launch_runtime import LaunchRuntime
-from agent_comms.installer.runtime_resolution import RuntimeResolution
-from source_revision_fixture import SourceRepository
-from agent_comms.team.order import Team
 from agent_comms.errors import TodoError
+from agent_comms.execution.launch_runtime import LaunchRuntime
+from agent_comms.installer.build_identity import RecordedBuildIdentity
+from agent_comms.installer.runtime_resolution import RuntimeResolution
 from agent_comms.nominal.field_codec import FieldCodec, GoalId
 from agent_comms.planning.order_runs import ApplicationOrderRun
 from agent_comms.planning.orders import (
-    CorrectRunTodo, DeliveredProblemOrder, InstalledEvidence, MergedProgress,
-    ProgressRead, RecordPullRequest, TodoConflict,
+    CorrectRunTodo,
+    DeliveredProblemOrder,
+    InstalledEvidence,
+    MergedProgress,
+    ProgressRead,
+    RecordPullRequest,
+    TodoConflict,
 )
 from agent_comms.planning.pull_requests import PullRequestLink
 from agent_comms.projects.git_errors import UnavailableCommitError
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
-from agent_comms.team.order import main
+from agent_comms.team.order import Team, main
+from source_revision_fixture import SourceRepository
 from test_held_problem_orders import merge_two_commit_fix
 
 pytest_plugins = ("test_held_problem_orders",)
@@ -30,8 +35,8 @@ WORKS = "The real application retains its checked delivery and installed evidenc
 
 
 from agent_comms.planning.orders import UnmergedListedPullRequest
-from github_fixture import GitHubFixture
 from agent_comms.projects.work_branches import WorkBranches
+from github_fixture import GitHubFixture
 
 
 @pytest.fixture
@@ -192,7 +197,7 @@ def test_holder_records_existing_merged_pr_without_reopening_work(
     assert isinstance(completed, DeliveredProblemOrder)
     assert isinstance(completed, type(before.order))
     assert completed.sha == before.order.sha == merge
-    installed_merge = after.order.installed(WORKS, str(artifact))
+    installed_merge = after.order.installed(WORKS, str(artifact), RecordedBuildIdentity.installed())
     retained = installed_merge.delivered(completed.delivery)
     assert isinstance(retained, type(installed_merge))
     assert isinstance(retained, DeliveredProblemOrder)

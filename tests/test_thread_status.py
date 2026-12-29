@@ -1,4 +1,5 @@
 from agent_comms.transport.tool_invocation import invoke_tool
+
 """Presence behavior across persisted lifecycle changes and current UI consumers."""
 
 import json
@@ -14,12 +15,11 @@ from agent_comms.cli_verbs.tools import ToolsCliCommand
 from agent_comms.comms import wire
 from agent_comms.coordination.errors import StaleRevision
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
+from agent_comms.execution.pi_vocabulary import ServiceTier
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.pi_vocabulary import ServiceTier
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.registry.thread_views import CountedRead, ThreadView
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import Activity, ActivityState
 from agent_comms.registry.registration import Registration
@@ -40,13 +40,14 @@ from agent_comms.registry.thread_status import (
     ThreadStatus,
 )
 from agent_comms.registry.thread_text import GivenThreadText
+from agent_comms.registry.thread_views import CountedRead, ThreadView
 from agent_comms.registry.threads import NativeThread, OwnerLifecycleControl
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.transport.request import ToolRequest
-from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.served_tools.served import (
     ServedCommsStartTool as CommsStartTool,
 )
+from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.ui_model.status import ThreadStatusModel
 from conftest import installed_comms
 
@@ -123,7 +124,7 @@ def test_saved_presence_roundtrip_and_wire_views_preserve_data(tmp_path, status,
         child.wait(timeout=5)
         expected = status.declaration().registered(thread, before.seen_at(thread.name))
         assert reopened.status("owner") == expected
-        assert comms.agents.is_live(thread.incarnation, reopened.snapshot()) == expected.is_running()
+        assert comms.agents.is_live(thread.incarnation, reopened.snapshot()) == bool(expected.running_items(True))
         assert comms.registry.store.rows.mark() == saved
     finally:
         child.kill()
@@ -145,7 +146,7 @@ def test_live_owner_cannot_be_deleted_and_heartbeat_keeps_both_counters(tmp_path
     registry.heartbeat("owner")
     assert registry.snapshot().owner_generations == before.owner_generations
     assert registry.snapshot().claim_generation('owner') == before.claim_generation('owner')
-    assert registry.status("owner").is_running()
+    assert registry.status("owner").running_items(True)
 
 
 @pytest.mark.parametrize("status", [StoppedThreadStatus(), ArchivedThreadStatus()])

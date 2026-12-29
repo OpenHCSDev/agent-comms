@@ -25,9 +25,9 @@ from agent_comms.errors import (
     RelationViolationError,
     UnregisteredThreadError,
 )
+from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.messaging.bus_publication import AgentOrigin
 from agent_comms.messaging.bus_read import UiRead
 from agent_comms.messaging.channel_targets import TeammatesTag, ThreadTarget
@@ -58,8 +58,9 @@ from agent_comms.registry.heartbeat_delivery import (
     OffHeartbeatDelivery,
     OnHeartbeatDelivery,
 )
-from agent_comms.registry.thread_identity import RecordedThreadIncarnation
+from agent_comms.registry.service_sender import BusSystemSender
 from agent_comms.registry.tag_choice import GivenTags
+from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.registry.thread_status import ArchivedThreadStatus
 from agent_comms.registry.threads import ForkThread, NativeThread, Thread
 from agent_comms.storage.recorded_time import RecordedEventTime
@@ -83,13 +84,19 @@ from agent_comms.team.standing_rules import (
     UndatedStandingRule,
 )
 from agent_comms.team.team_heartbeat import TeamHeartbeat, TeamObservation
-from agent_comms.team.team_hud import CodexUsage, TeamBoardPublicationStore, TeamHud, TeamPlan, UnreadableUsage
+from agent_comms.team.team_hud import (
+    CodexUsage,
+    OverloadDegradation,
+    TeamBoardPublicationStore,
+    TeamHud,
+    TeamPlan,
+    UnreadableUsage,
+)
 from agent_comms.team.team_hud_records import Teammate, TeamPhase
-from agent_comms.team.team_hud import OverloadDegradation
 from agent_comms.transcript.transcript_events import IncomingTranscript
 from agent_comms.transport.tool_caller import ThreadCaller
-from agent_comms.transport.tools.team_reads import TeammateRead
 from agent_comms.transport.tool_invocation import invoke_tool
+from agent_comms.transport.tools.team_reads import TeammateRead
 from agent_comms.ui_model import observation
 from agent_comms.ui_model.hud_groups import IdleGroup, PhasesDoneByPlanGroup
 from agent_comms.ui_model.message_category import HeartbeatCategory, InboundCategory, all_categories
@@ -98,12 +105,12 @@ from agent_comms.ui_model.observation import (
     ReadOperation,
     ReadRefused,
 )
-from agent_comms.ui_model.surface_observation import TeamHudObserved
 from agent_comms.ui_model.observation_service import (
     ObservationService,
     RetryObservationStep,
     TeamHudReading,
 )
+from agent_comms.ui_model.surface_observation import TeamHudObserved
 from agent_comms.ui_model.teammate_state import (
     Idle,
     NoPendingClock,
@@ -260,7 +267,7 @@ def owner(comms):
 
 def notifications(comms, teammate="colleague"):
     page = MessagePageRequest(DMDisplayScope.capture(
-        owner(comms).name, teammate, comms.registry.snapshot(),
+        BusSystemSender.sender, teammate, comms.registry.snapshot(),
     )).read_opened(comms.bus.bus)
     return tuple(message for message in page.messages if isinstance(message.task, TeamUpdate))
 
@@ -732,7 +739,7 @@ def test_recreated_watcher_retains_non_disposable_observation_without_nagging(no
     """The original observation keeps its age, but is not an actionable open board line."""
     comms = notification_bus
     states = state_cards(comms, TeammateState)
-    assert states and not any(state.attention() for state in states)
+    assert states and not any(state.attention_items() for state in states)
     failing = ServicePassFailing(watch="following-rule", since=time.time(), error="independent source",
                                  failed_at=time.time())
     beat(comms, (failing,), states=states)

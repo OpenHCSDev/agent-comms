@@ -68,7 +68,7 @@ def test_saved_projection_preserves_preferences_history_and_has_no_writable_alia
     assert projection.view.original_targets == {"#engineering"}
     assert projection.pinned and projection.parent == "#ui"
     assert projection.created_at == 17 and imported.pinned_threads("#engineering") == {"a"}
-    assert imported.require_channel("#api", activity).exact and imported.require_channel("#api", activity).any_mode
+    assert imported.require_channel("#api", activity).exact_bindings(True) and imported.require_channel("#api", activity).any_mode
     assert "#engineering" not in imported.targets_for(frozenset({"api"}))
     assert set(
         next(v.members for v in comms.views.channel_views() if v.channel.name == "#engineering")

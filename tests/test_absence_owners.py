@@ -4,14 +4,12 @@ import asyncio
 
 import pytest
 
-from agent_comms.execution import agent_events as events
 from agent_comms.coordination.errors import RecoveryBlocked, StaleFence
 from agent_comms.coordination.tables.attempts import NoPreviousAttempt
 from agent_comms.errors import TodoError
+from agent_comms.execution import agent_events as events
 from agent_comms.execution.agent_backend import InputStartListener, NoInputStartListener
-from agent_comms.execution.finish_signal import EventFinishSignal
-from agent_comms.execution.finish_signal import FinishSignal
-from agent_comms.execution.finish_signal import NoFinishSignal
+from agent_comms.execution.finish_signal import EventFinishSignal, FinishSignal, NoFinishSignal
 from agent_comms.execution.input_drain import DrainedSession
 from agent_comms.execution.native_child import NoInputForwarder
 from agent_comms.execution.native_session_reopen import NoSessionRetention
@@ -37,34 +35,35 @@ from agent_comms.execution.turn_stats import (
     StatsRequest,
 )
 from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, InputId
+from agent_comms.planning.goal_authority import NoGoalAuthority
 from agent_comms.planning.orders import NoTodoHolder
 from agent_comms.projects.change_report import FileLine, NoSourceReference
 
 
 def test_drain_lifecycle_keeps_inbox_and_original_in_one_owner():
     state = DrainedSession(identifier=AcpSessionId("drain"))
-    assert not state.turn_open() and not state.turn.has_source()
+    assert not state.turn_open() and not state.turn.started_turns()
     with pytest.raises(KeyError):
         state.turn.require_inbox()
     state.to_turn(SendNow((InputId.mint(),)))
     inbox = state.open_inbox()
     assert state.open_inbox() is inbox and inbox.empty()
-    assert state.turn_open() and not state.turn.has_source()
+    assert state.turn_open() and not state.turn.started_turns()
     with pytest.raises(KeyError):
         state.require_first_source()
     original = SelectedOriginalInput.answering(
         "original input", TurnGoalPermission(OwnerGoalPermission(NoGoalAuthority())))
     state.capture_first_source(original)
-    assert state.turn.has_source() and state.require_first_source() is original
+    assert state.turn.started_turns() and state.require_first_source() is original
     item = SendNow((InputId.mint(),))
     state.to_turn(item)
     assert inbox.get_nowait() is item
     # A duplicate/stale cleanup cannot retire the next turn's inbox or source.
-    assert not state.retire_turn(TurnInbox()).is_open()
+    assert not state.retire_turn(TurnInbox()).open_turns()
     assert state.turn.require_inbox() is inbox and state.require_first_source() is original
     retired = state.retire_turn(inbox)
     assert retired.require_source() is original
-    assert not state.turn_open() and not state.turn.has_source()
+    assert not state.turn_open() and not state.turn.started_turns()
     assert state.open_inbox() is not inbox
 
 

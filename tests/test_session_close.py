@@ -1,6 +1,5 @@
 """Scoped attachment retirement through original stores, sockets and ACP routing."""
 
-from asked_person_fixture import run_permission_question
 import asyncio
 import os
 
@@ -9,8 +8,8 @@ from acp import RequestError
 from acp.agent.router import build_agent_router
 from acp.schema import SessionInfoUpdate
 
-from agent_comms.execution.acp import CommsAgent, CommsClient
 from agent_comms.comms import wire
+from agent_comms.execution.acp import CommsAgent, CommsClient
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.questions import CancelledAnswer, PermissionQuestion
 from agent_comms.nominal.field_codec import AcpSessionId
@@ -18,6 +17,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.transport.owner_connection import NoControllerToken
+from asked_person_fixture import run_permission_question
 from conftest import installed_comms
 
 
@@ -84,7 +84,7 @@ async def test_close_retires_one_real_subscription_and_permission(tmp_path, monk
             assert await permissions[0] == CancelledAnswer()
         assert not permissions[1].done()
         assert comms.registry.require("alpha").require_process() == retained_owner
-        assert retained_owner.alive() and comms.registry.status("alpha").is_running()
+        assert retained_owner.alive() and comms.registry.status("alpha").running_items(True)
         assert {session: published.name for session, published in owner.sessions.published.items()} == {"alpha": "alpha", "beta": "beta"}
         assert other.sessions.proxies["alpha"].controller_token != NoControllerToken()
         assert owner._runtime.is_controller("beta", selected["beta"])
@@ -121,7 +121,7 @@ async def test_close_joins_unsent_request_and_capability_requires_claim(tmp_path
                 await asyncio.sleep(0)
         await client.close_session("cold")
         assert request.cancelled() and not proxy._requests
-        assert comms.registry.status("cold").is_running()
+        assert comms.registry.status("cold").running_items(True)
         with pytest.raises(ConnectionError):
             await proxy.request("clear_queue")
         with pytest.raises(RequestError):

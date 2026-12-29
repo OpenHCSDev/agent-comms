@@ -77,13 +77,13 @@ from agent_comms.storage.store_files import StoreBusy, StoreWait
 from agent_comms.team.order import OrderFile, SayVerb, TeamContext, main
 from agent_comms.team.standing import DeliveryAwaitingJudgement, Scrutinize
 from agent_comms.team.standing_rules import OwedAnswer
+from agent_comms.transport.served_tools.served import ServedCommsHistoryTool as CommsHistoryTool
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tools.order_commands import TodoChanged
 from agent_comms.transport.tools.orders import (
     CommsOrderDeliverTool,
     CommsVerdictTool,
 )
-from agent_comms.transport.served_tools.served import ServedCommsHistoryTool as CommsHistoryTool
 from agent_comms_hooks import ToolRefusedError
 from test_held_problem_orders import merge_two_commit_fix
 from test_holder_standing_rules import publish
@@ -388,7 +388,7 @@ def test_claim_verdict_family_on_retained_copy(held_team):
     assert FieldCodec.decode(Todo, FieldCodec.encode(claimed)) == claimed
     assert claimed.order.claim.head == request.head
     assert claimed.order.claim.message.body == report.read_text()
-    history = ThreadCaller(ctx.actor_name).invoke(CommsHistoryTool(peer="worker"), comms)
+    history = ThreadCaller(ctx.actor_name).invoke(CommsHistoryTool(peer="worker"), wire(ctx.root))
     sent = next(message for message in history.messages
                 if message.message_id == claimed.order.claim.message.message_id)
     assert sent.sender == "worker" and sent.target == ctx.actor_name
@@ -396,7 +396,7 @@ def test_claim_verdict_family_on_retained_copy(held_team):
     # The identical call resumes the retained claim's publication: the same Todo, one original.
     ThreadCaller("worker").invoke(request, comms)
     assert comms.goals.todos.get("P1") == claimed
-    history = ThreadCaller(ctx.actor_name).invoke(CommsHistoryTool(peer="worker"), comms)
+    history = ThreadCaller(ctx.actor_name).invoke(CommsHistoryTool(peer="worker"), wire(ctx.root))
     assert [message.message_id for message in history.messages].count(
         claimed.order.claim.message.message_id) == 1
     other = replace(request, report=DeliveryReport(
@@ -852,7 +852,7 @@ def test_say_without_answers_answers_the_targets_open_asks(held_team, capsys):
     unnamed = publish(comms, "worker", ctx.actor_name, time.time() - 930)
     main(["say", "worker", str(reply)], ctx)
     assert f"answers: {unnamed.message_id}" in capsys.readouterr().out
-    history = ThreadCaller(ctx.actor_name).invoke(CommsHistoryTool(peer="worker"), comms)
+    history = ThreadCaller(ctx.actor_name).invoke(CommsHistoryTool(peer="worker"), wire(ctx.root))
     assert [message.answers for message in history.messages
             if message.sender == ctx.actor_name][:2] == [(unnamed.reference,), (named.reference,)]
 

@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.errors import MissingSourceLine
 from agent_comms.cli_verbs.check_root import CheckRoot
+from agent_comms.errors import MissingSourceLine
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
-from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
-from agent_comms.planning.order_checks import OrderCheck
 from agent_comms.planning.held_orders import HeldOrders
+from agent_comms.planning.order_checks import OrderCheck
+from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
 from agent_comms.planning.order_words import PlainText
 from agent_comms.planning.orders import (
     CommitDelivery,
@@ -79,6 +79,7 @@ def test_shape_references_are_class_lines_not_names_or_decorators(tmp_path):
 def assigned(comms, scope, source, problem='P1', edits=('Fix the problem',)):
     for name in ('colleague', 'worker'):
         comms.registry.declare(NativeThread(name, frozenset(), Checkout(comms.root)))
+        comms.registry.heartbeat(name)
     return requested(comms, scope, source, problem, edits)
 
 
@@ -105,6 +106,7 @@ def test_held_orders_recall_holder_problem_scope_and_last_edit_from_the_store(
     (private_comms.root / 'triager').mkdir()
     private_comms.registry.declare(
         NativeThread('triager', frozenset(), Checkout(private_comms.root / 'triager')))
+    private_comms.registry.heartbeat('triager')
     requested(private_comms, TriageScope(), source_repository, 'P2',
               ('Classify the failing source',), owner='triager')
     held = HeldOrders.of(TodoStore(private_comms.root), private_comms.registry.snapshot())
@@ -147,6 +149,7 @@ def test_report_returns_through_the_real_cli_on_a_selected_history_copy(comms, t
     assigned(comms, TriageScope(), source_repository)
     comms.registry.storage_rule = replace(comms.registry.storage_rule, scratch_base=tmp_path)
     with CheckRoot(comms, ('colleague', 'worker'), tmp_path / 'journey' / 'copied').open() as copied:
+        copied.registry.heartbeat('worker')
         _, current = requested(copied, TriageScope(), source_repository)
         report = 'The copied native order needs classification only; no source was changed.'
         request = CommsOrderDoneTool(problem=current.id, order_id=current.order.id,
@@ -181,6 +184,7 @@ def test_reserved_problem_numbers_never_collide_and_create_cleanly(comms, source
     order send already uses: two callers get two numbers, and the reserved one creates."""
     for name in ('colleague', 'worker'):
         comms.registry.declare(NativeThread(name, frozenset(), Checkout(comms.root)))
+        comms.registry.heartbeat(name)
     caller = ThreadCaller('colleague')
     first = CommsProblemNumberTool().apply(comms, caller).problem
     second = CommsProblemNumberTool().apply(comms, caller).problem
