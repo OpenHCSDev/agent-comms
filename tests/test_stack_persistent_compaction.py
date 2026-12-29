@@ -26,7 +26,11 @@ from agent_comms.execution.launch_runtime import RestartEnvironment
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
 from agent_comms.execution.pi_vocabulary import ManualCompactionReason
 from agent_comms.execution.queued_input import InitialInput
-from agent_comms.nominal.field_codec import AcpSessionId, InputId
+from dataclasses import replace
+from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, InputId
+from agent_comms.registry.thread_catalog import ThreadCatalog
+from agent_comms.registry.thread_text import ThreadText
+from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from agent_comms.transport.owner_connection import socket_path
 from delivery_owner_fixture import canonical_agent
@@ -224,6 +228,19 @@ async def test_manual_compaction_keeps_the_retained_child_serving(monkeypatch, n
         try:
             await owner.new_session(str(project))
             worker_session = AcpSessionId("worker")
+            with comms.registry.store.editing() as edit:
+                updated_worker = comms.registry.commit_member(
+                    edit,
+                    "worker",
+                    NativeThread,
+                    lambda t: replace(
+                        t,
+                        task=FieldCodec.decode(
+                            ThreadText, "TASK_BRIEF_SENTINEL keep the experiment ledger"
+                        ),
+                    ),
+                )
+                ThreadCatalog.publish(updated_worker, comms.root)
             comms.threads.attach_session((attachment_owner := comms.registry.require("worker")), str(session), process=attachment_owner.process_identity)
             await asyncio.wait_for(
                 InitialInput.run(
