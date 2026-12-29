@@ -43,7 +43,7 @@ class Gh(Program):
         short, long = [], []
         aliases: dict[str, str] = {}
         for declaration in re.finditer(
-            r"^  (?:-(\S), |    )?--([\w-]+)(?: ([^\s]+))? {2,}", help_text, re.MULTILINE,
+            r"^  (?:-(\S), |    )?--([\w-]+)(?:\[=[^\]]+\])?(?: ([^\s]+))? {2,}", help_text, re.MULTILINE,
         ):
             alias, name, argument = declaration.groups()
             long.append(name + ("=" if argument else ""))

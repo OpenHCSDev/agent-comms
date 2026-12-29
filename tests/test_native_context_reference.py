@@ -1,3 +1,4 @@
+from agent_comms.coordination.tables.notification_evidence import NotificationEvidenceRevision
 """Original nullable SQL groups cannot mint a partial recorded native reference."""
 
 
@@ -164,6 +165,7 @@ def test_cursor_owner_enforces_exact_settlement_without_restricting_refresh(
     owner = make_owner(thread=thread, claimed_generation=2, generation=1, wire_root_id="a" * 32)
     source = {**native_source, "owner_lookup": original.owner_lookup}
     with sqlite3.connect(":memory:") as db:
+        NotificationEvidenceRevision.create(db)
         NativeRuntimeInput.create(db)
         original.insert(db)
         proof = original.execution.historical_proof(
@@ -175,6 +177,7 @@ def test_cursor_owner_enforces_exact_settlement_without_restricting_refresh(
 def test_original_native_sql_acquires_required_triage_or_full_recorded_proof(recorded, native_source):
     source = native_source
     with sqlite3.connect(":memory:") as db:
+        NotificationEvidenceRevision.create(db)
         NativeRuntimeInput.create(db)
         recorded.insert(db)
         # SQL NULL describes an original input without a recorded decision;
@@ -226,6 +229,7 @@ def test_a_restarted_claim_advances_past_the_inputs_its_earlier_claim_sent(
     sent = replace(recorded, owner_lookup=lookup, verdict=DecidedTriageRecord(IgnoreSelectedTriage))
     restarted = CursorOwner(thread=thread, claimed_generation=5, generation=1, wire_root_id=root)
     with sqlite3.connect(":memory:") as db:
+        NotificationEvidenceRevision.create(db)
         NativeRuntimeInput.create(db)
         CurrentNativeCursor.create(db)
         sent.insert(db)
@@ -272,6 +276,7 @@ def test_a_retried_participant_generation_advances_past_the_inputs_its_earlier_a
     attempt = CursorOwner(thread=thread, claimed_generation=2, generation=1, wire_root_id=root)
     retried = CursorOwner(thread=thread, claimed_generation=2, generation=2, wire_root_id=root)
     with sqlite3.connect(":memory:") as db:
+        NotificationEvidenceRevision.create(db)
         NativeRuntimeInput.create(db)
         CurrentNativeCursor.create(db)
         sent.insert(db)

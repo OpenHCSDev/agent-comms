@@ -1,10 +1,7 @@
 """Shared fixtures: an isolated Comms wire per test."""
 
 
-from dataclasses import dataclass
 import asyncio
-from threading import Thread
-from contextlib import asynccontextmanager
 import fcntl
 import json
 import os
@@ -18,9 +15,11 @@ import tempfile
 import tomllib
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
-from contextlib import AsyncExitStack, contextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, contextmanager
+from dataclasses import dataclass
 from importlib.metadata import distribution
 from pathlib import Path
+from threading import Thread
 
 import pytest
 from pydantic import JsonValue
@@ -28,8 +27,8 @@ from pydantic import JsonValue
 # First: importing it removes the caller's repository from the environment before any git runs.
 import fixture_git  # noqa: F401
 import goal_owner_fixture
-from agent_comms.cli_bridges.shared import Binding, GivenBinding
 from agent_comms.cli_bridges.session_watch import WatchClaim
+from agent_comms.cli_bridges.shared import Binding, GivenBinding
 from agent_comms.comms import Comms, wire
 from agent_comms.coordination.cohort import DrainRecipient, sealed_cohort_assignments
 from agent_comms.execution.child_process import SystemdUserManager
@@ -86,17 +85,16 @@ from agent_comms.storage.maintenance_barrier import (
     MaintenanceOperator,
 )
 from agent_comms.storage.typed_table import TypedTable, sql_literal
+from agent_comms.team.deal_delivery import ReadSpan
 from agent_comms.team.order import Team
 from agent_comms.team.pi_rule_gate import PiRedeal, PiRuleGate
-from agent_comms.team.deal_delivery import ReadSpan
 from agent_comms.team.rule_deal import RuleDeal, StartedDeal
 from agent_comms.team.rule_deal_audit import SessionAudit
-from agent_comms.transport.native_tool_transport import ToolListener
 from agent_comms.transport.core_access import LocalCoreAccess
+from agent_comms.transport.native_tool_transport import ToolListener
 from agent_comms.transport.tool_caller import PeerCaller
-from agent_comms.ui_model.observation import ObservationProcess
-from agent_comms.ui_model.observation_service import LocalRouteObservation
 from agent_comms.transport.tool_declaration import NoToolRecord, ToolDeclaration
+from agent_comms.ui_model.observation_service import LocalRouteObservation
 from agent_comms_hooks.watch import WatchRecord
 from bus_record_fixture import prepare_native_comms
 from source_programs import SourcePrograms
@@ -616,11 +614,13 @@ def thread_registration(tmp_path_factory: pytest.TempPathFactory) -> Registratio
 
 
 @pytest.fixture
-def wired(comms: Comms) -> Comms:
+def wired(comms: Comms, tmp_path: Path) -> Comms:
     """A wire with PR111 (parent) and fixer (child) registered."""
+    wt1 = tmp_path / "wt1"
+    wt1.mkdir(exist_ok=True)
     return declare_test_bus(comms, channels=("base", "auth"), threads=(
-        NativeThread(name='PR111', tags=frozenset({'base'}), worktree=Checkout(Path('/tmp/wt1'))),
-        NativeThread(name='fixer', tags=frozenset({'auth'}), worktree=Checkout(Path('/tmp/wt1')), parent=ForkedParent('PR111'), task=GivenThreadText('fix auth')),
+        NativeThread(name='PR111', tags=frozenset({'base'}), worktree=Checkout(wt1)),
+        NativeThread(name='fixer', tags=frozenset({'auth'}), worktree=Checkout(wt1), parent=ForkedParent('PR111'), task=GivenThreadText('fix auth')),
     ))
 
 
@@ -779,8 +779,8 @@ def team_on_root(actor: str, repos: tuple[Repo, ...], root: Path, *, team_type: 
 def copy_committed_tree(source: Path, target: Path, *, excluded: tuple[Path, ...] = ()) -> None:
     import shutil
     import stat
-    from agent_comms.storage.locked_store import InstallationFiles
-    from agent_comms.storage.locked_store import LiveFilesRequest, LockedStore
+
+    from agent_comms.storage.locked_store import InstallationFiles, LiveFilesRequest, LockedStore
 
     paths = tuple(path for path in source.rglob("*") if path.is_file() and not path.is_symlink())
     owners = {

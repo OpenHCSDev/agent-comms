@@ -18,8 +18,7 @@ from agent_comms.planning.goal_actions import (
 )
 from agent_comms.planning.goal_presentation import RunnableExecution, StandbyExecution
 from agent_comms.planning.goal_scope import OneGoal
-from agent_comms.planning.goal_waits import GoalWaitTarget
-from agent_comms.planning.goal_waits import GoalWaits, NoGoalWait, RecordedGoalWait
+from agent_comms.planning.goal_waits import GoalWaits, GoalWaitTarget, NoGoalWait, RecordedGoalWait
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_status import PausedBridgeThreadStatus
 from agent_comms.registry.threads import NativeThread
@@ -116,6 +115,9 @@ def test_live_alternative_keeps_wait_cycle_open(tmp_path, carol):
 
 def test_dead_active_turn_does_not_make_wait_cycle_runnable(tmp_path):
     comms = live_wire(tmp_path, "alice", "bob", "carol", working=("alice", "bob", "carol"))
+    alice = comms.goals.update_goal("alice", SetGoalAction(text="Wait for Bob or Carol"))
+    bob = comms.goals.update_goal("bob", SetGoalAction(text="Wait for Alice"))
+    standby(comms, "alice", alice, "bob", "carol")
     carol_thread = comms.registry.require("carol")
     assert carol_thread.executing
     record = carol_thread.require_turn_lease().record
@@ -125,9 +127,6 @@ def test_dead_active_turn_does_not_make_wait_cycle_runnable(tmp_path):
         replace(carol_thread, process_identity=ProcessIdentity(999999999, 1)),
         comms.registry.status("carol"),
     )
-    alice = comms.goals.update_goal("alice", SetGoalAction(text="Wait for Bob or Carol"))
-    bob = comms.goals.update_goal("bob", SetGoalAction(text="Wait for Alice"))
-    standby(comms, "alice", alice, "bob", "carol")
     with pytest.raises(ValueError):
         standby(comms, "bob", bob, "alice")
 
@@ -139,7 +138,7 @@ def test_standby_entry_accepts_idle_live_dependency(tmp_path):
         comms.registry.require("bob").incarnation, comms.registry.snapshot())
     standby(comms, "alice", alice, "bob")
     assert isinstance(comms.goals.goal_wait("alice"), RecordedGoalWait)
-    assert comms.goals.recover_closed_goal_wait("alice") == ()
+    assert comms.goals.recover_closed_goal_wait("alice") is False
     assert isinstance(comms.goals.goal_execution("alice"), StandbyExecution)
 
 
@@ -154,7 +153,7 @@ def test_idle_live_dependency_keeps_wait_group_open(tmp_path):
     assert isinstance(comms.goals.goal_wait("bob"), NoGoalWait)
     assert not comms.agents.is_working(
         comms.registry.require("bob").incarnation, comms.registry.snapshot())
-    assert comms.goals.recover_closed_goal_wait("alice") == ()
+    assert comms.goals.recover_closed_goal_wait("alice") is False
     assert isinstance(comms.goals.goal_wait("alice"), RecordedGoalWait)
     assert isinstance(comms.goals.goal_execution("alice"), StandbyExecution)
 
@@ -168,15 +167,15 @@ def test_liveness_check_releases_preexisting_closed_wait_group(tmp_path, pending
 
     if pending_reply:
         comms.messaging.send("bob", "alice", "The work is finished").message
-        assert comms.goals.recover_closed_goal_wait("alice") == ()
+        assert comms.goals.recover_closed_goal_wait("alice") is False
         assert isinstance(comms.goals.goal_wait("alice"), RecordedGoalWait)
         return
 
-    assert comms.goals.recover_closed_goal_wait("alice") == ("alice", "bob")
-    assert isinstance(comms.goals.goal_wait("alice"), NoGoalWait)
+    assert comms.goals.recover_closed_goal_wait("alice") is True
+    assert isinstance(comms.goals.goal_wait("alice"), RecordedGoalWait)
     assert isinstance(comms.goals.goal_execution("alice"), RunnableExecution)
     assert "Standby was released" in comms.registry.require("alice").goal.progress
-    assert comms.goals.recover_closed_goal_wait("alice") == ()
+    assert comms.goals.recover_closed_goal_wait("alice") is False
 
 
 @pytest.mark.parametrize("bound_old_turn", [False, True])
@@ -188,11 +187,11 @@ def test_new_live_dependency_turn_keeps_old_wait_group_open(tmp_path, bound_old_
     comms.agents.begin_turn("bob", TurnId('51baa1dde83052cee4eb9bef5397a63c'))
     wait = comms.goals.goal_wait("alice")
     assert wait is not None
-    assert comms.goals.recover_closed_goal_wait("alice") == ()
+    assert comms.goals.recover_closed_goal_wait("alice") is False
     assert comms.goals.goal_wait("alice") == wait
     assert isinstance(comms.goals.goal_execution("alice"), StandbyExecution)
     comms.agents.finish_turn(comms.registry.require("bob").turn_lease)
-    assert comms.goals.recover_closed_goal_wait("alice") == ("alice", "bob")
+    assert comms.goals.recover_closed_goal_wait("alice") is True
 
 
 @pytest.mark.parametrize("read_by_human", [False, True])
@@ -221,8 +220,8 @@ def test_standby_on_a_paused_bridge_waits_only_while_its_process_lives(tmp_path,
     goal = comms.goals.update_goal("waiter", SetGoalAction(text="Wait for the teammate's verdict"))
     if bridge_alive:
         standby(comms, "waiter", goal, "teammate")
-        assert comms.goals.recover_closed_goal_wait("waiter") == ()
+        assert comms.goals.recover_closed_goal_wait("waiter") is False
         assert isinstance(comms.goals.goal_execution("waiter"), StandbyExecution)
     else:
-        with pytest.raises(ValueError, match="will answer"):
+        with pytest.raises(ValueError, match="is stopped"):
             standby(comms, "waiter", goal, "teammate")
