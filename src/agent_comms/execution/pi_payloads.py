@@ -38,7 +38,6 @@ from agent_comms.execution.pi_counts import (
 from agent_comms.execution.pi_vocabulary import (
     NoThinkingOverride,
     PiStopReason,
-    ThinkingLevel,
     ThinkingLevelField,
     UnreportedStopReason,
 )
@@ -1247,11 +1246,6 @@ class ReportedContextUsage(PiReported[PiContextUsage]):
 @dataclass(frozen=True)
 class ModelsData(PiResponseData):
     models: tuple[PiModel, ...] = ()
-
-
-@dataclass(frozen=True)
-class ThinkingLevelsData(PiResponseData):
-    levels: tuple[type[ThinkingLevel], ...] = ()
 
 
 @dataclass(frozen=True)

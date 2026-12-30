@@ -497,10 +497,10 @@ class OwnedTurn(ProgressTurn):
             self.runner.current_turn_update, self.session_id,
         )))
         await self.runner.inputs.emit_input_delivery_changed(self.session_id)
-        # This turn already holds the session authority. Publish its cursor
-        # without reacquiring the observer lock held by a selected handoff;
-        # Private delivery sees the registry lease and cannot start another turn.
-        await self.runner.inputs.drain_owned_inbox(self.session_id)
+        # Selected and scheduled wakes run beside the session observer; serialize
+        # inbox state transitions through drain_inbox so concurrent drains cannot
+        # clobber unweighed entry news.
+        await self.runner.inputs.drain_inbox(self.session_id)
 
         self.context = await CoordinationWork.run_worker(partial(
             self.runner.comms.context_with_awareness, self.context, self.thread, self.relations,

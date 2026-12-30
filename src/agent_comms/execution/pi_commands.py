@@ -34,7 +34,6 @@ from agent_comms.execution.pi_payloads import (
     SessionSwitchData,
     StateData,
     SteeringInterruptData,
-    ThinkingLevelsData,
     UnknownData,
 )
 from agent_comms.execution.session_revision import SessionRevision
@@ -362,11 +361,6 @@ class CatalogQuery(NativeQuery):
 @dataclass(frozen=True, kw_only=True)
 class GetAvailableModels(CatalogQuery):
     response_payload = ModelsData
-
-
-@dataclass(frozen=True, kw_only=True)
-class GetAvailableThinkingLevels(CatalogQuery):
-    response_payload = ThinkingLevelsData
 
 
 @dataclass(frozen=True, kw_only=True)

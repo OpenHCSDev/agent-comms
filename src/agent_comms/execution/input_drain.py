@@ -369,11 +369,17 @@ class InboxNews(ABC):
         """The debt after this: by default, kept for a settled inbox to weigh at its next tick."""
         return debt.hearing(self)
 
+    def unweighed(self) -> frozenset[WeighedNews]:
+        return frozenset()
+
 
 class WeighedNews(InboxNews):
     """News a settled inbox keeps until a tick has weighed it."""
 
     asks_a_store: ClassVar[bool] = False
+
+    def unweighed(self) -> frozenset[WeighedNews]:
+        return frozenset({self})
 
     @abstractmethod
     async def owes_tick(
@@ -448,7 +454,7 @@ class NoteVoided(InboxNews):
     """Whatever note the session held no longer describes its inbox: a drain is owed."""
 
     def reaching(self, debt: InboxDebt) -> InboxDebt:
-        return DrainOwed()
+        return DrainOwed(unweighed=debt.retained_weighed())
 
 
 class PendingTaken(NoteVoided):
@@ -497,11 +503,14 @@ class InboxDebt(ABC):
         """A debt that drains at its next tick anyway has nothing to keep."""
         return self
 
+    def retained_weighed(self) -> frozenset[WeighedNews]:
+        return frozenset()
+
     def dismissing(self, news: WeighedNews) -> InboxDebt:
         return self
 
     def changed(self) -> InboxDebt:
-        return DrainOwed(self.note)
+        return DrainOwed(self.note, self.retained_weighed())
 
     def witnessed(self, note: PrivateObservation) -> InboxDebt:
         return self
@@ -515,6 +524,10 @@ class InboxDebt(ABC):
 
     def behind_wake(self) -> InboxDebt:
         return self
+
+    def begin_drain(self) -> InboxDraining:
+        """Begin draining while retaining any unweighed news not owned by this drain."""
+        return InboxDraining(self.retained_weighed())
 
     def settled(self, note: PrivateObservation) -> InboxDebt:
         """The drain begun at ``note`` left nothing more for this session to do there."""
@@ -546,14 +559,18 @@ class InboxDebt(ABC):
 
 
 class HeldInboxDebt(InboxDebt):
-    """An inbox debt carrying the last observed private state."""
+    """An inbox debt carrying the last observed private state and unweighed news."""
 
     __slots__ = ()
     held: PrivateObservationState
+    unweighed: frozenset[WeighedNews]
 
     @property
     def note(self) -> PrivateObservationState:
         return self.held
+
+    def retained_weighed(self) -> frozenset[WeighedNews]:
+        return self.unweighed
 
 
 @dataclass(frozen=True, slots=True)
@@ -562,16 +579,23 @@ class DrainOwed(HeldInboxDebt):
     exactly that again settles without draining."""
 
     held: PrivateObservationState = field(default_factory=NoPrivateObservation)
+    unweighed: frozenset[WeighedNews] = frozenset()
     asks_again = True
+
+    def hearing(self, news: WeighedNews) -> InboxDebt:
+        return replace(self, unweighed=self.unweighed | {news})
+
+    def dismissing(self, news: WeighedNews) -> InboxDebt:
+        return replace(self, unweighed=self.unweighed - {news})
 
     def changed(self) -> InboxDebt:
         return self
 
     def witnessed(self, note: PrivateObservation) -> InboxDebt:
-        return DrainOwed(note)
+        return DrainOwed(note, self.unweighed)
 
     def confirmed(self) -> InboxDebt:
-        return InboxSettled(self.held)
+        return InboxSettled(self.held, self.unweighed | {BusCommitted()})
 
     def schedule_observation(self, state) -> None:
         state.observation_ready.set()
@@ -623,14 +647,23 @@ class InboxDraining(InboxDebt):
 
     heard: frozenset[InboxNews] = frozenset()
 
+    def retained_weighed(self) -> frozenset[WeighedNews]:
+        return frozenset(kept for news in self.heard for kept in news.unweighed())
+
     def hearing(self, news: InboxNews) -> InboxDebt:
         return replace(self, heard=self.heard | {news})
+
+    def dismissing(self, news: WeighedNews) -> InboxDebt:
+        return replace(self, heard=self.heard - {news})
 
     def changed(self) -> InboxDebt:
         return self.hearing(LocalChange())
 
     def wake_started(self) -> InboxDebt:
         return WakeTookInbox(self.heard)
+
+    def begin_drain(self) -> InboxDraining:
+        return self
 
     def behind_wake(self) -> InboxDebt:
         return DrainBehindWake(self.heard)
@@ -656,7 +689,7 @@ class InboxDraining(InboxDebt):
         await inputs.rest(session_id)
 
     def abandoned(self) -> InboxDebt:
-        return DrainOwed()
+        return DrainOwed(unweighed=self.retained_weighed())
 
 
 @dataclass(frozen=True, slots=True)
@@ -700,7 +733,7 @@ class InboxAwaitsWake(InboxSettled):
     1, which left no note, and every tick until that wake ended drained to be refused again."""
 
     def changed(self) -> InboxDebt:
-        return DrainOwed()
+        return DrainOwed(unweighed=self.unweighed)
 
     def witnessed(self, note: PrivateObservation) -> InboxDebt:
         return self
@@ -1239,7 +1272,7 @@ class InputDrain(
             state.inbox = state.inbox.confirmed()
             await self.rest(session_id)
             return
-        state.inbox = InboxDraining()
+        state.inbox = state.inbox.begin_drain()
         try:
             await seen.drain(handover, self, session_id, root_id)
             await state.inbox.conclude(self, session_id, root_id, seen)
