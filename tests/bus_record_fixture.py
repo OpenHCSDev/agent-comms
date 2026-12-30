@@ -28,7 +28,7 @@ from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 
 publication_processes = ForkServerContext()
-publication_processes.set_forkserver_preload([ClaimMessage.__module__.partition(".")[0]])
+publication_processes.set_forkserver_preload([Comms.__module__])
 SENDER_LOOKUP = ThreadLookup("a" * 32)
 RECIPIENT_LOOKUP = ThreadLookup("b" * 32)
 ROOT_ID = RootId("d" * 32)

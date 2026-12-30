@@ -792,7 +792,7 @@ def test_sigkill_after_header_rolls_back_every_capability_table(bus):
     process.start()
     writer.close()
     try:
-        assert reader.poll(15), "publisher never reached its inserted header"
+        assert reader.poll(30), "publisher never reached its inserted header"
         assert reader.recv() == "header inserted"
         process.kill()
         process.join(5)

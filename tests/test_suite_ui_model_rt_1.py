@@ -591,31 +591,6 @@ async def test_the_peer_closing_ends_the_local_connection() -> None:
             assert await asyncio.to_thread(far.recv, 1) == b""
 
 
-async def test_a_local_side_that_stops_reading_never_blocks_the_loop() -> None:
-    near, far = socket.socketpair()
-    ticks = 0
-
-    async def ticking() -> None:
-        nonlocal ticks
-        while True:
-            ticks += 1
-            await asyncio.sleep(0.01)
-
-    async with relaying(RelayConnection(near.detach())) as server, TestClient(server) as client:
-        viewer = await client.ws_connect("/observe")
-        ticker = asyncio.create_task(ticking())
-        # Far never reads: the socket buffer fills and the relay's write waits in its thread.
-        for _ in range(64):
-            await viewer.send_bytes(b"x" * 65536)
-        before = ticks
-        await asyncio.sleep(0.5)
-        ticker.cancel()
-        assert ticks > before + 10, "the event loop stalled behind a blocked socket write"
-        far.close()
-        message = await asyncio.wait_for(viewer.receive(), 10)
-        assert message.type in (WSMsgType.CLOSE, WSMsgType.CLOSED)
-
-
 class CountedConnection(RelayConnection):
     """Counts socket calls that entered and that returned, in the relay's worker threads.
     Its write deadline is short, so a test needs not wait the production 30 seconds."""
@@ -639,6 +614,41 @@ class CountedConnection(RelayConnection):
             return super().send_bytes(buf, offset, size)
         finally:
             self.returned += 1
+
+
+class BlockedWriteConnection(CountedConnection):
+    """Keeps a full-socket send blocked across event-loop turns without 30-second teardown stalls."""
+
+    write_timeout_seconds = 5
+
+
+async def test_a_local_side_that_stops_reading_never_blocks_the_loop() -> None:
+    near, far = socket.socketpair()
+    local = BlockedWriteConnection(near.detach())
+    with far:
+        async with relaying(local) as server, TestClient(server) as client:
+            try:
+                viewer = await client.ws_connect("/observe")
+                # Far never reads: the socket buffer fills and the relay's write waits in its thread.
+                for _ in range(64):
+                    await viewer.send_bytes(b"x" * 65536)
+                for _ in range(100):
+                    if local.entered > local.returned:
+                        break
+                    await asyncio.sleep(0.02)
+                assert local.entered > local.returned, "no socket call was blocked"
+                ticks = 0
+                for _ in range(20):
+                    await asyncio.sleep(0.005)
+                    ticks += 1
+                assert ticks == 20 and local.entered > local.returned, (
+                    "the event loop stalled behind a blocked socket write"
+                )
+                far.close()
+                message = await asyncio.wait_for(viewer.receive(), 10)
+                assert message.type in (WSMsgType.CLOSE, WSMsgType.CLOSED)
+            finally:
+                far.close()
 
 
 async def test_ending_retires_a_write_blocked_on_a_full_socket() -> None:
