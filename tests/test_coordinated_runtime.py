@@ -202,8 +202,8 @@ def test_selected_and_following_use_the_original_question_contract(tmp_path: Pat
     assert text.count(question.body) == 1
     assert f'"body":{json.dumps(question.body)}' not in text
     assert f'"body":{json.dumps(peer.message.body)}' in text
-    answers = FieldCodec.compact([FieldCodec.encode(peer.message.reference)], ensure_ascii=True)
-    assert f"comms_send to {peer.message.exact_reply_target} with answers {answers}" in text
+    assert f'"source_seq":{peer.message.seq}' in text
+    assert f'"target":{json.dumps(peer.message.exact_reply_target)}' in text
 
 
 def test_native_runtime_schema_drift_fails_closed(private_comms) -> None:

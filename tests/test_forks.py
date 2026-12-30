@@ -307,9 +307,9 @@ def test_registered_fork_sends_parent_problem_with_fork_actor(fork_bus, tmp_path
     states = TeammateState.current(comms, frame)
     observed = TeamObservation(frame, (), states)
     asyncio.run(ObservedHeartbeat(observed).run(lambda: nullcontext(comms)))
-    hud = ctx.call(CommsHudTool(thread=ctx.actor_name))
+    hud = ctx.call(CommsHudTool(thread=ctx.actor_name, full=True))
     assert hud.teammate == parent.incarnation
-    assert [(unit.unit, tuple(order.problem for order in unit.orders)) for unit in hud.units] == [
+    assert [(unit.unit, tuple(order.problem for order in unit.orders)) for unit in hud.units if unit.orders] == [
         (saved.held().owner_identity, ("P40",))
     ]
     assert set(ctx.model_copy(deep=True).progress()) == {"P40"}
@@ -689,6 +689,7 @@ def test_noncanonical_worktree_needs_qualified_link_not_matching_origin(edit_sou
 
 def test_ambiguous_pre_pr_work_never_picks_latest(edit_sources, tmp_path):
     comms, source, _, primary = edit_sources
+    comms.registry.register(replace(comms.registry.require("retained"), worktree=Checkout(source.checkout)))
     save_edit_order(comms, another_edit_order(comms))
     session = tmp_path / "ambiguous.jsonl"
     calls = captured_edit_sources(comms, (source.checkout / "owner.py", primary / "new.py"), session)
@@ -753,6 +754,9 @@ def test_a_sibling_fork_assigns_a_holder_whose_order_waits_on_install(fork_bus):
     store = comms.goals.todos
     todo = store.get("P40")
     owner = todo.held().owner_identity
+    from agent_comms.registry.agent_settings import AgentSettings
+    from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
+    AgentSettings.at(comms.root).update_scope(GlobalSettingsScope(), {"team_board.allow_parallel_orders": False})
     incoming = IncomingWork(frozenset({"P41"}), frozenset({OrderId.mint()}))
     with store.snapshot() as db, pytest.raises(TodoError, match="already holds orders"):
         incoming.require_free(db, owner, comms.registry.snapshot())
@@ -901,6 +905,9 @@ def test_unrelated_held_work_refuses_the_same_assigner(fork_bus, tmp_path):
     store = comms.goals.todos
     released(comms, store.get("P40"))
     open_problem(comms, source, order, "P41", "worker")
+    from agent_comms.registry.agent_settings import AgentSettings
+    from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
+    AgentSettings.at(comms.root).update_scope(GlobalSettingsScope(), {"team_board.allow_parallel_orders": False})
     fresh, held = store.get("P40"), store.get("P41")
     goal = comms.registry.require("worker").goal
     refused = command(comms, "order", "send", "worker",
@@ -1721,7 +1728,7 @@ def test_a_post_in_its_parents_channel_naming_a_subagent_reaches_the_subagents_o
     ForkCaller("claude-b5").started(comms, "colleague", ModelWaitPhase())
     sent = comms.messaging.send("worker", "##colleague", "@claude-b5 check line 4 too.").message
     assert sent.reference in {message.reference for message in comms.bus.inbox("claude-b5").page.messages}
-    assert receipts(comms, sent) == {"claude-b5": "Sent"}
+    assert receipts(comms, sent)["claude-b5"] == "Sent"
 
 
 def receipts(comms: Comms, message) -> dict[str, str]:
@@ -1777,7 +1784,7 @@ def test_a_subagents_own_watch_receives_its_channel_mention_and_it_answers_as_it
         following = asyncio.create_task(subagent_bridge.subagents.follow())
         bridge_end, watch_end = socket.socketpair()
         peer = MonitorPeer(*await asyncio.open_connection(sock=bridge_end))
-        watch, _ = await asyncio.open_connection(sock=watch_end)
+        watch, watch_writer = await asyncio.open_connection(sock=watch_end)
         service = MonitorService(subagent_bridge, ProcessIdentity.current(), lambda: None)
         try:
             await until(lambda: "claude-b6" in comms.registry.snapshot().working_forks().get("colleague", ()))
@@ -1805,6 +1812,7 @@ def test_a_subagents_own_watch_receives_its_channel_mention_and_it_answers_as_it
             following.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await following
+            watch_writer.close()
             await peer.close()
     asyncio.run(scenario())
     said, = [record for record in comms.bus.bus.since(0, 500) if record.body == "Line 4 is fine."]

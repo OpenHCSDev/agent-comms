@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from agent_comms.storage.private_path import PrivateSocketRole
+
 import asyncio
 import io
 import os
@@ -158,7 +160,7 @@ class MonitorPeer:
 
 
 @dataclass(frozen=True)
-class SessionReply(SessionWire, DeclaredFamily, affix=""):
+class SessionReply(SessionWire, DeclaredFamily, affix="", discovery_package="agent_comms.cli_bridges.hook_requests"):
 
     def require(self) -> Self:
         """A successful reply keeps its declared type; a refusal never returns."""
@@ -226,7 +228,7 @@ class PeerGone(SessionReply, declared_name='gone'):
 
 
 @dataclass(frozen=True)
-class SessionRequest[Reply: SessionReply](SessionWire, DeclaredFamily, affix=""):
+class SessionRequest[Reply: SessionReply](SessionWire, DeclaredFamily, affix="", discovery_package="agent_comms.cli_bridges.hook_requests"):
     reply_timeout: ClassVar[float] = 30
 
     @classmethod
@@ -267,7 +269,8 @@ class SessionRequest[Reply: SessionReply](SessionWire, DeclaredFamily, affix="")
     def connection(self, endpoint: Path) -> Iterator[socket.socket]:
         with self._exchange_errors(), socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
             peer.settimeout(self.reply_timeout)
-            peer.connect(str(endpoint))
+            with PrivateSocketRole.address(endpoint) as address:
+                peer.connect(str(address))
             peer.sendall((self.line() + "\n").encode())
             yield peer
 
@@ -276,7 +279,8 @@ class SessionRequest[Reply: SessionReply](SessionWire, DeclaredFamily, affix="")
         """Connect, reply and the caller's startup share this request's one budget."""
         with self._exchange_errors():
             async with asyncio.timeout(self.reply_timeout):
-                reader, writer = await asyncio.open_unix_connection(str(endpoint))
+                with PrivateSocketRole.address(endpoint) as address:
+                    reader, writer = await asyncio.open_unix_connection(str(address))
                 peer = MonitorPeer(reader, writer)
                 resources.push_async_callback(peer.close)
                 await peer.write(self.line())

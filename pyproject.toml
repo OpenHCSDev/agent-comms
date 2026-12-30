@@ -223,3 +223,10 @@ derived-spellings = [
 forbidden-imports = [
     { from = "agent_comms_hooks.antigravity", to = ["agent_comms"] },
 ]
+
+[tool.coverage.run]
+omit = ["*/pytest-of-*/*"]
+
+[tool.coverage.report]
+omit = ["*/pytest-of-*/*"]
+ignore_errors = true

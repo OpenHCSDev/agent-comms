@@ -150,7 +150,7 @@ diff --git a/dist/core/system-prompt.js b/dist/core/system-prompt.js
      }
      return sections;
  }
-@@ -130,14 +167,47 @@
+@@ -130,14 +167,48 @@
   * The complete prompt state for `input`. A forced prompt is opaque and lives in `content`
   * with no sections; otherwise `content` is empty and the structured sections carry the prompt.
   */
@@ -185,7 +185,8 @@ diff --git a/dist/core/system-prompt.js b/dist/core/system-prompt.js
 +            layer.extend(source.replaced(text));
 +        });
 +    }
-+    observed(provenance, message = { role: 'system', content: '', timestamp: 0 }) {
++    observed(provenance, message) {
++        if (!message) return new SystemLayerSegment(this.provenance, this.value, this.sourceSpans).observed(provenance, this.value);
 +        const actual = generatedLayer();
 +        this.renderState(message, actual);
 +        return actual.observed(provenance, actual.value);

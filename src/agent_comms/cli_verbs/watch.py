@@ -6,8 +6,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, cast
 
+from agent_comms.cli_bridges.inbox_watch_client import run_watch_url as run_watch_url
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
-from agent_comms.comms import Comms
+from agent_comms.comms import Comms, client_wire
+from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.host_services import ServiceNotServingError
 from agent_comms.host_services.connector import SystemdConnectorService
 from agent_comms.nominal.field_codec import Argument, FieldCodec, Normalize, WireTransient
@@ -87,3 +89,9 @@ class WatchCliCommand(CliCommand[InboxWatchUrl]):
 
     def apply(self, ctx: CliBus) -> InboxWatchUrl:
         return CommsWatchTool().apply(cast(Comms, ctx), self.caller)
+
+
+def watch_thread_url(thread: str, *roots: Path) -> str:
+    root = roots[0] if roots else ActiveRoute.published_launch().path
+    with client_wire(root) as comms:
+        return CommsWatchTool().apply(comms, ThreadCaller(thread)).url

@@ -88,7 +88,6 @@ import logging
 import os
 import re
 import shutil
-import sqlite3
 from asyncio import Queue
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -101,7 +100,7 @@ from agent_comms.execution.process_platform import ProcessPlatform
 from agent_comms.installer.model_listing import AcpWireModel
 from agent_comms.execution.native_session_files import SessionFiles
 from agent_comms.nominal.field_codec import NominalSpelling, NominalText
-from agent_comms.storage.store_files import AtomicFile
+from agent_comms.storage.store_files import AtomicFile, DEFAULT_STORE_CONTENTION
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
@@ -570,8 +569,8 @@ class AntigravitySessionStorage:
         child.brain_dir.parent.mkdir(parents=True, exist_ok=True)
         temp_db = child.db_path.with_suffix(".db.forking")
         try:
-            src_conn = sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True)
-            dst_conn = sqlite3.connect(temp_db)
+            src_conn = DEFAULT_STORE_CONTENTION.reader(f"file:{self.db_path}?mode=ro")
+            dst_conn = DEFAULT_STORE_CONTENTION.writer(temp_db)
             try:
                 src_conn.backup(dst_conn)
                 new_trajectory = str(uuid.uuid4())

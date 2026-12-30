@@ -82,6 +82,7 @@ from agent_comms.registry.thread_status import NoBridgeThreadStatus, StoppedThre
 from agent_comms.registry.thread_text import AnySession, ForkedParent, GivenThreadText, ThreadText
 from agent_comms.registry.thread_connection import ThreadConnection
 from agent_comms.registry.threads import (
+    ForkHistoryReader,
     ExternalThread,
     HarnessModelChoice,
     KeptModel,
@@ -240,7 +241,7 @@ class ThreadDeletionClaim(ProcessSingleton, RuntimePatternFile):
 
 
 @dataclass(eq=False, repr=False)
-class ThreadManagement(ThreadArchiver):
+class ThreadManagement(ThreadArchiver, ForkHistoryReader):
     root: Path
     registry: Registration
     bus: MessageBus
@@ -248,6 +249,9 @@ class ThreadManagement(ThreadArchiver):
     agents: AgentActivity
     owners: OwnerLifecycle
     ledger: CollaborationLedger
+
+    def has_external_fork_history(self, name: str) -> bool:
+        return bool(self.agents.agent_info_of(name).cli_session)
 
     def fork_history(self, parent: Thread, limits: ImportLimits = ImportLimits()) -> ImportSnapshot:
         return parent.fork_history(self, limits)
@@ -735,7 +739,7 @@ class ThreadManagement(ThreadArchiver):
             raise ValueError(
                 "Cross-provider model fork requires a provider-qualified model selection."
             )
-        snapshot = self.fork_history(original)
+        snapshots = (self.fork_history(original),) if original.has_forkable_history(self) else ()
         base_slug = RegistryNames.thread_slug(f"{original.name}-{target_provider}")
         with self.registry.store.editing() as edit:
             self.require_model_owner(edit.original.snapshot, original.name)
@@ -760,9 +764,11 @@ class ThreadManagement(ThreadArchiver):
                 context_edit_policy=current.context_edit_policy,
             )
             configured = configuration.configured(seed)
-            fresh = self.imported_fork_location(snapshot, configured)
-            saved = RegistrySessionLocation.from_path(fresh.read_key, self.root)
-            child = replace(configured, session_file=saved)
+            child = configured
+            for snapshot in snapshots:
+                fresh = self.imported_fork_location(snapshot, configured)
+                saved = RegistrySessionLocation.from_path(fresh.read_key, self.root)
+                child = replace(configured, session_file=saved)
             self.registry.require_declaration_available(child, StoppedThreadStatus())
             forked = NativeThread.stored(
                 self.registry._declare_in(edit, child, StoppedThreadStatus())

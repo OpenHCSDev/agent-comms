@@ -59,58 +59,7 @@ from agent_comms.registry.registration import Registration
 from agent_comms.planning.goal_history import GoalHistoryEntry
 from agent_comms.planning.goals import GoalPeerChange
 from agent_comms.registry.peer_relevance import Informed
-from collections.abc import Sequence
-from agent_comms.execution.context_provenance import WireProvenance
-from agent_comms.messaging.bus import Bus
-from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.registry.peer_relevance import Prioritized
-
-@dataclass(frozen=True, kw_only=True)
-class AwarenessSegment(InstructionSegment):
-    """The sources a reader may consult. Each is rendered as its canonical
-    `MessageReference.name`, the compact spelling a reader parses into
-    `MessageReference(seq, message_id)`; `sources` keeps the references themselves."""
-
-    bus: str
-    sources: tuple[MessageReference, ...]
-
-    @classmethod
-    def capture(cls, path, records):
-        sources = tuple(record.reference for record in records)
-        return super().capture(tuple(WireProvenance(reference) for reference in sources),
-                               bus=str(path), sources=sources)
-
-    @classmethod
-    def for_owner(
-        cls, bus: Bus, owner: Thread, relations: Sequence[PeerRelation],
-    ) -> tuple[AwarenessSegment, ...]:
-        """Bounded frozen-recipient pointers, independent of UI read state.
-
-        The window is the newest received rows, shown in sequence order. Peer relevance
-        orders the selected rows, never changes their window.
-        """
-        first = {
-            relation.peer.require_recorded().lookup
-            for relation in relations
-            if relation.relevance.grants(Prioritized)
-        }
-        rows = tuple(
-            delivery
-            for record in bus.received(
-                owner.incarnation.require_recorded().lookup, limit=100,
-            )
-            for delivery in record.deliveries()
-        )
-        rows = tuple(sorted(
-            rows, key=lambda row: (row.sender_lookup not in first, row.seq),
-        ))
-        return (cls.capture(bus.path, rows),) if rows else ()
-
-    def values(self):
-        return {"pointers": FieldCodec.compact({
-            "bus": self.bus, "sources": [source.name for source in self.sources],
-        }, ensure_ascii=True)}
-
+from agent_comms.context_segments.awareness import AwarenessSegment as AwarenessSegment
 
 @dataclass(frozen=True)
 class PartnerGoalChange(GoalPeerChange):

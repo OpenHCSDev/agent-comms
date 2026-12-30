@@ -13,7 +13,7 @@ from agent_comms.execution.launch_root import LaunchRoot, started
 from agent_comms.nominal.field_codec import PathText
 from agent_comms.transport.connector_store import ConnectorStore
 from agent_comms.transport.tool_caller import ToolCaller
-from agent_comms.transport.tool_request import ReadTool, ServedRequest
+from agent_comms.transport.tool_request import ReadTool, ScreensArea, ServedRequest
 from agent_comms.transport.tool_result import ToolResult
 
 
@@ -45,13 +45,13 @@ class HeldCall:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ShutdownReadTool(ReadTool, HeldCall, ServedRequest):
+class ShutdownReadTool(ScreensArea, ReadTool, HeldCall, ServedRequest):
     label = "Held shutdown read"
     description = "A controlled read with no bus mutation."
 
 
 @dataclass(frozen=True, kw_only=True)
-class ShutdownWriteTool(HeldCall, ServedRequest):
+class ShutdownWriteTool(ScreensArea, HeldCall, ServedRequest):
     label = "Held shutdown write"
     description = "A controlled write that publishes only after release."
 

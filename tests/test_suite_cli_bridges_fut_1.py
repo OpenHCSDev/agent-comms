@@ -370,6 +370,8 @@ def test_deck_start_take_and_prime_inject_owner_bus_messages_while_slice_reminde
 
     reminder = ReminderCall(
         session_id="sess-1",
+        tool_name="Read",
+        tool_input={},
         transcript_path=str(transcript),
         hook_event_name="PostToolUse",
         comms=comms,

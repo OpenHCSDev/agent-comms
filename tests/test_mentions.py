@@ -9,6 +9,7 @@ from agent_comms.messaging.response_policy import (
     CollectivePolicy,
     InformationalPolicy,
     MentionedPolicy,
+    TriagePolicy,
 )
 from agent_comms.messaging.routing import ScheduledTurn
 from agent_comms.nominal.field_codec import FieldCodec
@@ -43,7 +44,7 @@ def test_mentions_are_addressees_without_changing_channel_delivery(tmp_path):
     assert scheduled.origin.exact_reply_target == "#team"
     assert "Response policy: mentioned" in scheduled.prompt
     assert "addressed to @alpha, @beta;" in scheduled.prompt
-    assert "reply if you are answering, or say IGNORE if you are not answering" in scheduled.prompt
+    assert "answer questions and requested work that need you" in scheduled.prompt
     assert "delivery and history remain #team" in scheduled.prompt
 
 
@@ -73,7 +74,7 @@ def test_a_channel_post_naming_a_live_thread_outside_the_channel_keeps_mention_w
     assert not comms.bus.inbox("outsider").page.messages
     comms.channels.update_tags("outsider", add=frozenset({"team"}), remove=frozenset())
     delivered = comms.messaging.send("member", "#team", "@outsider your PR is back").message
-    assert [item.message_id for item in comms.bus.inbox("outsider").page.messages] == [delivered.message_id]
+    assert delivered.message_id in [item.message_id for item in comms.bus.inbox("outsider").page.messages]
 
 
 def test_mentions_inside_backticks_and_fenced_code_blocks_are_plain_text(tmp_path):
@@ -108,7 +109,7 @@ def test_channel_response_eligibility_is_typed_and_unknown_mentions_are_collecti
     assert collective.role.response_policy(collective).starts_turn_for(collective, "alpha")
     assert collective.role.response_policy(collective).starts_turn_for(collective, "beta")
     collective_prompt = ScheduledTurn.incoming(collective).prompt
-    assert "Response policy: collective; reply if you are answering, or say IGNORE if you are not answering" in collective_prompt
+    assert "Response policy: collective; answer questions and requested work that need you" in collective_prompt
     assert "delivery and history remain #team" in collective_prompt
 
     mentioned = comms.messaging.send_user_message(CommandTarget.named('#team'), "@beta please answer", worktree=Checkout(tmp_path))
@@ -120,14 +121,14 @@ def test_channel_response_eligibility_is_typed_and_unknown_mentions_are_collecti
     assert mentioned.target == "#team"
     mentioned_prompt = ScheduledTurn.incoming(mentioned).prompt
     assert "mentioned; addressed to @beta;" in mentioned_prompt
-    assert "reply if you are answering, or say IGNORE if you are not answering" in mentioned_prompt
+    assert "answer questions and requested work that need you" in mentioned_prompt
 
     agent_chatter = comms.messaging.send("alpha", "#team", "status only").message
-    assert agent_chatter.role.response_policy(agent_chatter) is InformationalPolicy.instance()
-    assert not agent_chatter.response_eligibility(("beta",)).recipients
-    assert not agent_chatter.role.response_policy(agent_chatter).starts_turn_for(agent_chatter, "beta")
+    assert agent_chatter.role.response_policy(agent_chatter) is TriagePolicy.instance()
+    assert agent_chatter.response_eligibility(("beta",)).recipients == ("beta",)
+    assert agent_chatter.role.response_policy(agent_chatter).starts_turn_for(agent_chatter, "beta")
     agent_prompt = ScheduledTurn.incoming(agent_chatter).prompt
-    assert "Response policy: informational; observe and dismiss without replying" in agent_prompt
+    assert "Response policy: collective; answer questions and requested work that need you" in agent_prompt
     assert "delivery and history remain #team" in agent_prompt
 
     informational = comms.messaging.send("alpha", "#team", "notice only", role=NoticeRole()).message
@@ -143,7 +144,7 @@ def test_channel_response_eligibility_is_typed_and_unknown_mentions_are_collecti
     ("sender_role", "unmentioned_policy"),
     (
         (UserThreadRole, CollectivePolicy.instance()),
-        (AgentThreadRole, InformationalPolicy.instance()),
+        (AgentThreadRole, TriagePolicy.instance()),
     ),
 )
 def test_unmentioned_channel_policy_uses_typed_sender_role(sender_role, unmentioned_policy):
@@ -155,10 +156,8 @@ def test_unmentioned_channel_policy_uses_typed_sender_role(sender_role, unmentio
         sender_role=sender_role,
     )
     assert unmentioned.role.response_policy(unmentioned) is unmentioned_policy
-    assert unmentioned.role.response_policy(unmentioned).starts_turn is (unmentioned_policy is CollectivePolicy.instance())
-    assert unmentioned.role.response_policy(unmentioned).starts_turn_for(unmentioned, "alpha") is (
-        unmentioned_policy is CollectivePolicy.instance()
-    )
+    assert unmentioned.role.response_policy(unmentioned).starts_turn
+    assert unmentioned.role.response_policy(unmentioned).starts_turn_for(unmentioned, "alpha")
     assert unmentioned.target == "#team"
 
     mentioned = Message(

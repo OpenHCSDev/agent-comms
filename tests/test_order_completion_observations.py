@@ -15,6 +15,7 @@ from agent_comms.planning.order_runs import ApplicationOrderRun
 from agent_comms.planning.orders import (
     CorrectRunTodo,
     DeliveredProblemOrder,
+    MergedOrderBase,
     InstalledEvidence,
     MergedProgress,
     ProgressRead,
@@ -195,7 +196,7 @@ def test_holder_records_existing_merged_pr_without_reopening_work(
     main(["done", "worker", "P1", "--seen", str(artifact)], ctx)
     completed = store.get(before.id).order
     assert isinstance(completed, DeliveredProblemOrder)
-    assert isinstance(completed, type(before.order))
+    assert isinstance(completed, MergedOrderBase)
     assert completed.sha == before.order.sha == merge
     installed_merge = after.order.installed(WORKS, str(artifact), RecordedBuildIdentity.installed())
     retained = installed_merge.delivered(completed.delivery)

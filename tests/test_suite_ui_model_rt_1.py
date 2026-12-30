@@ -428,7 +428,7 @@ async def test_reading_family_only_advances_for_its_declared_view(
     file_revision = FileRevision.capture(marker).revisions()
     changes = {'bus_seq': 1, 'team_frames': file_revision, 'reads': file_revision,
                'external_transcripts': file_revision}
-    counted = type(f'Counted{member.__name__}', (CountReads, member), {})
+    counted = type(f'ViewCounted{member.__name__}', (CountReads, member), {})
     reading = counted(interest)
     reading.visits = 0
     client, observer = Pipe()
@@ -449,6 +449,7 @@ async def test_reading_family_only_advances_for_its_declared_view(
             assert reading.visits == 2
         finally:
             reading.close()
+            counted.withdraw()
             service.retire()
             comms.views.transcript_reads.close()
 
@@ -710,6 +711,8 @@ async def test_observer_registry_read_stays_pending_until_writer_releases(comms,
                     viewer.send(request)
                     receiving = asyncio.create_task(asyncio.to_thread(viewer.recv))
                     await service.answer_pending(set())
+                    while service.unwritten and not service.closed:
+                        await service.write_one()
                     answer = await receiving
                     assert isinstance(answer, ReadBusy)
                     assert answer.request_id == request.request_id
@@ -718,6 +721,8 @@ async def test_observer_registry_read_stays_pending_until_writer_releases(comms,
                     release.set()
             receiving = asyncio.create_task(asyncio.to_thread(viewer.recv))
             await service.answer_pending(set())
+            while service.unwritten and not service.closed:
+                await service.write_one()
             answered = await receiving
             assert isinstance(answered, CoreReadAnswered)
             assert answered.request_id == request.request_id

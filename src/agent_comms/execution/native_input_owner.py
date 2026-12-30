@@ -11,8 +11,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
 from agent_comms.coordination.errors import StaleFence
-from agent_comms.coordination.coordinator import Coordination
-from agent_comms.coordination.tables.participants import OwnerGenerations
 from agent_comms.errors import RelationViolationError, UnregisteredThreadError
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.registry_identity_rules import (
@@ -24,7 +22,7 @@ from agent_comms.execution.registry_identity_rules import (
 from agent_comms.execution.reservation_rules import ReservationViolationError
 from agent_comms.execution.turn_goal_permission import GoalPermission, OwnerGoalPermission
 from agent_comms.execution.turn_lease import TurnLeaseFence
-from agent_comms.nominal.field_codec import GoalId, ThreadLookup
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goals import Goal
 from agent_comms.registry.native_owner_registry import NativeOwnerRegistry
 from agent_comms.registry.threads import NativeThread, Thread
@@ -180,22 +178,3 @@ class GoalLaunchOwner(RegistryOwner):
         return current.goal.require().require_id(goal_id).require_active()
 
 
-@dataclass(frozen=True)
-class ParticipantOwner:
-    thread: Thread
-    generation: int
-
-    def coordinator_identity(self, lookup: ThreadLookup) -> OwnerGenerations:
-        return OwnerGenerations(
-            owner_lookup=lookup, generation=self.generation
-        )
-
-    def require(self, store: Coordination, lookup: ThreadLookup) -> None:
-        participant = store.participants.get(lookup)
-        if not participant.committed or participant.owner_identity != self.coordinator_identity(lookup):
-            raise StaleFence("cohort participant generation changed")
-        if self.thread.incarnation.lookup != lookup:
-            raise StaleFence("cohort participant incarnation changed")
-        if self.thread.process_identity != ProcessIdentity.capture(os.getpid()):
-            raise StaleFence("cohort recipient is not this live registered owner generation")
-        self.thread.role.require_executable(StaleFence("cohort participant is not executable"))

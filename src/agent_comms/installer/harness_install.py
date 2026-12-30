@@ -508,7 +508,7 @@ class TmuxStartedHarness(InstalledHarness):
             raise RelationViolationError(f"Starting {cls.title} from the picker needs tmux on the bus host.")
         if not shutil.which(program):
             raise RelationViolationError(f"{program} is missing; reinstall agent-comms.")
-        if not cls.installed():
+        if not cls.found():
             raise RelationViolationError(
                 f"{cls.title} (`{cls.executable}`) is not on the bus host's PATH, so a started "
                 "session would exit at once; install it or add it to the agent-comms service's PATH.")

@@ -1156,8 +1156,8 @@ wheels = [
 
 [[package]]
 name = "metaclass-registry"
-version = "0.5.4"
-source = { git = "https://github.com/OpenHCSDev/metaclass-registry?branch=main#057d167c2ac3643409d6dd67cca358428b220128" }
+version = "0.5.5"
+source = { git = "https://github.com/OpenHCSDev/metaclass-registry?branch=main#8979e17d125ac2653f5c1a87563d4f98bde2f925" }
 
 [[package]]
 name = "more-itertools"
@@ -1316,7 +1316,7 @@ wheels = [
 [[package]]
 name = "nominal-refactor-advisor"
 version = "0.1.0"
-source = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main#6c24930caaa80f3253cfbdea8364139fe4552099" }
+source = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main#6400371b2576b61477bd05cbaf674bead9c98998" }
 dependencies = [
     { name = "metaclass-registry" },
     { name = "mypy" },

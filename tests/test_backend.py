@@ -109,6 +109,6 @@ class TestNativeInputBinding:
         assert pending.observe(unrelated.data.require_payload()) is pending
         with pytest.raises(AttestationError):
             pending.accept(response(pending.request.require_id(), 'unsupported'))
-        assert pending.accept(response(pending.request.require_id())).observed
+        assert pending.accept(response(pending.request.require_id())).observed_items()
 
 

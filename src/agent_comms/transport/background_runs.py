@@ -240,6 +240,10 @@ class UntoldState(EndedState):
     native input. The saved original and result remain available for inspection.
     """
 
+    @classmethod
+    def successors(cls) -> tuple[type[LifecycleState], ...]:
+        return (TellingState,)
+
     def completion_entries(self, run: BackgroundRun) -> tuple[BackgroundRun, ...]:
         """An uncertain publication or handler cannot become a fresh native input."""
         return ()

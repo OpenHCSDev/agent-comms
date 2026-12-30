@@ -320,7 +320,7 @@ def test_status_projection_and_busy_retains_the_canonical_row():
     status.observed(observed({'saved': ThreadPresented(NoThreadPresentation())}))
     shown = status.open('saved').presentation
     assert isinstance(shown, NoThreadPresentation)
-    assert shown.same_status(ThreadStatusModel.retired('saved').presentation)
+    assert shown.same_status(ThreadStatusModel.known('saved', NoThreadPresentation()).presentation)
 
 
 def test_changed_interest_retains_one_results_mapping_and_starts_empty():
@@ -395,7 +395,7 @@ def test_assignment_row_changes_attribute_only_their_view(
             calls[frame.f_code] += 1
         if event == "call" and frame.f_code is input_snapshot:
             input_opens.append(frame.f_locals["self"])
-        if (event == "call" and frame.f_code is ReadLedger.read.__code__
+        if (event == "call" and frame.f_code is ReadLedger.read_shared.__code__
                 and isinstance(frame.f_locals["self"], ReadLedger)):
             ledger_reads.append(frame.f_locals["self"])
 

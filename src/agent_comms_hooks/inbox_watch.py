@@ -60,12 +60,11 @@ def main() -> None:
         parser.error("pass either url or --from THREAD, not both")
     if not args.url and not args.thread:
         parser.error("the following arguments are required: url (or pass --from THREAD / --wait-log PATH)")
-    from agent_comms.cli_bridges.inbox_watch_client import run_watch_thread, run_watch_url
+    from agent_comms.cli_verbs.watch import run_watch_url, watch_thread_url
 
-    if args.thread:
-        run_watch_thread(args.thread, args.root, args.transcript)
-    else:
-        run_watch_url(args.url, args.transcript)
+    roots = (args.root,) if args.root else ()
+    url = watch_thread_url(args.thread, *roots) if args.thread else args.url
+    run_watch_url(url, args.transcript)
 
 
 if __name__ == "__main__":

@@ -165,7 +165,7 @@ def test_client_repair_passes_exact_git_inputs_to_nra(tmp_path: Path) -> None:
     with ToolCommands() as commands:
         build = HistoricalRuntimeBuild(Checkout(core), commands, tmp_path)
         source = RuntimeStack(core, commands, tmp_path, runtime=LaunchRuntime.running())
-        build.repair_client(source, "a" * 40, "b" * 40, wheel, client, tmp_path)
+        build.repair_client(source, "a" * 40, "b" * 40, client, tmp_path)
     plan = json.loads((tmp_path / "client-imports.plan.json").read_text())
     assert plan["recipes"][0]["operations"] == [{
         "operation": "replay_git_module_imports",
@@ -175,9 +175,8 @@ def test_client_repair_passes_exact_git_inputs_to_nra(tmp_path: Path) -> None:
         "caller_root": str(client),
     }]
     (command,) = commands.calls
-    assert command[1:6] == ("tool", "run", "--python", str(source.python), "--refresh-package")
-    assert "nominal-refactor-advisor @ git+https://example.invalid/nra@main" in command
-    assert command[-1] == "--json"
+    assert command[:4] == (str(source.python), "-I", "-m", "nominal_refactor_advisor.cli")
+    assert "--codemod-apply" in command and command[-1] == "--json"
 
 
 def dependency_wheel(

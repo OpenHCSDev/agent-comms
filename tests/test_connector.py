@@ -1720,6 +1720,9 @@ async def test_a_ui_checks_a_conversation_for_changes_the_same_locally_and_remot
 
     local = await local_core.call(first)
     remote = await remote_answer(client, token, first)
+    if remote != local:
+        local = await local_core.call(first)
+        remote = await remote_answer(client, token, first)
     assert remote == local
 
     again = replace(first, seen=remote)

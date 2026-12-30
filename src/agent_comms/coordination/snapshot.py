@@ -243,6 +243,7 @@ class RecoverySnapshot:
     def settle(
         self, session, outcome, reason_code: ReasonCode,
         boundary: CoordinationCapture,
+        *, allow_unanswered_broadcast: bool = False,
     ) -> None:
         db = session._connection
         execution, attempt = self.execution, self.attempt
@@ -267,17 +268,20 @@ class RecoverySnapshot:
             updated_at_ms=now,
             reason_code=reason_code,
         )
-        # The execution's completion guard requires successful obligations first.
-        for obligation in self.obligations:
-            ResponseObligation.update(
-                db,
-                where="execution_id=? AND exact_target=?",
-                parameters=(execution.execution_id, obligation.exact_target),
-                lifecycle=response,
-                revision=obligation.revision + 1,
-                updated_at_ms=session.now(obligation.updated_at_ms),
-                reason_code=reason_code,
-            )
+        def _update_obligations() -> None:
+            for obligation in self.obligations:
+                ResponseObligation.update(
+                    db,
+                    where="execution_id=? AND exact_target=?",
+                    parameters=(execution.execution_id, obligation.exact_target),
+                    lifecycle=response,
+                    revision=obligation.revision + 1,
+                    updated_at_ms=session.now(obligation.updated_at_ms),
+                    reason_code=reason_code,
+                )
+
+        if allow_unanswered_broadcast:
+            _update_obligations()
         ExecutionRecord.update(
             db,
             where="execution_id=?",
@@ -287,6 +291,8 @@ class RecoverySnapshot:
             updated_at_ms=now,
             reason_code=reason_code,
         )
+        if not allow_unanswered_broadcast:
+            _update_obligations()
         for assignment in self.assignments:
             WakeAssignment.update(
                 db,

@@ -62,43 +62,12 @@ from agent_comms.execution.native_failures import NativeRequestFailure
 from agent_comms.execution.private_send_claim import PrivateSendClaim
 from agent_comms.execution.selected.result import publish_native_failure
 from agent_comms.execution.turn_failure import NativePiTerminalFailure
+from agent_comms.context_segments.selected_turn import (
+    BroadcastReplySegment,
+    SelectedTriageSegment,
+    SelectedWorkSegment,
+)
 from agent_comms.execution.selected.triage import SelectedTriage
-from agent_comms.execution.turn_context import InstructionFile
-
-@dataclass(frozen=True, kw_only=True)
-class SelectedTriageSegment(InstructionSegment):
-    participant: SelectedParticipant
-    output: InstructionFile
-
-    @classmethod
-    def capture(cls, participant, provenance):
-        output = InstructionFile.read("selected-triage-output.md")
-        return super().capture((*provenance, output.source), participant=participant, output=output)
-
-    def values(self):
-        return dict(
-            name=self.participant.owner.thread.name,
-            output=self.output.render(SelectedTriage.output_values()),
-        )
-@dataclass(frozen=True, kw_only=True)
-class BroadcastReplySegment(InstructionSegment):
-    pass
-@dataclass(frozen=True, kw_only=True)
-class SelectedWorkSegment(InstructionSegment):
-    participant: SelectedParticipant
-    action_instructions: tuple[InstructionFile, ...]
-
-    @classmethod
-    def capture(cls, participant, action, provenance):
-        originals = action.instruction_files
-        return super().capture((*provenance, *(item.source for item in originals)),
-                               participant=participant, action_instructions=originals)
-
-    def values(self):
-        return dict(
-            name=self.participant.owner.thread.name,
-            action=" ".join(item.content for item in self.action_instructions),
-        )
 
 
 @dataclass(frozen=True)
@@ -257,7 +226,11 @@ class SelectedPrompt:
         return self.context(
             (
                 *frame.input_segments(self.files()),
-                SelectedTriageSegment.capture(participant, frame.provenance),
+                SelectedTriageSegment.for_triage(
+                    participant.owner.thread.name,
+                    frame.provenance,
+                    SelectedTriage.output_values(),
+                ),
             )
         ).render()
 
@@ -289,7 +262,11 @@ class SelectedPrompt:
             (
                 *frame.input_segments(self.files()),
                 *awareness,
-                SelectedWorkSegment.capture(participant, action, frame.provenance),
+                SelectedWorkSegment.for_work(
+                    participant.owner.thread.name,
+                    action.instruction_files,
+                    frame.provenance,
+                ),
                 SelectedReplyFor(participant.bus).capture(participant.batch.target).segment(participant),
             )
         ).render()

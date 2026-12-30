@@ -108,8 +108,8 @@ An order whose check line does not read `repo :: command -> integer`, prints no 
 Checked by:
 
 - check in `agent_comms.team.order.CheckRequest.parse`
-- check in `agent_comms.execution.child_process.NoIntegerPrinted.unproven`
-- check in `agent_comms.execution.child_process.CountPrinted.unproven`
+- check in `agent_comms.execution.child_outcome.NoIntegerPrinted.unproven`
+- check in `agent_comms.execution.child_outcome.CountPrinted.unproven`
 
 Learned from: P114 (d889df612); Failure 4: October 9 postmortem: 451 measurement-related commits and 716 evidence files yielded only three comparable files; headline 11.7 ms median timings measured terminal writes, not total frames.; Failure 7: October 9 postmortem: 350 commit subjects in five days claimed facts were "derived", "canonical" or "authoritative" while the same constant remained hand-written in three places; commit titles supplied no frame-time proof.
 

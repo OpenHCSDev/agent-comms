@@ -1038,11 +1038,14 @@ def test_batched_private_answers_do_not_clear_another_frozen_recipient(held_bus,
         requests_read.append(True)
         yield from stream(cls, *args, **kwargs)
     monkeypatch.setattr(OwnerRequest, 'stream', classmethod(request_stream))
+    from agent_comms.execution.turn_digests import InputAnswerRead
     reads = []
-    def transcript_answers(self, thread, references, privacy):
-        reads.append((thread.incarnation, references))
-        return frozenset(references) if thread.name == answered_owner else frozenset()
-    monkeypatch.setattr(type(held_bus.transcripts), 'answered_inputs', transcript_answers)
+    def transcript_answers(self):
+        if not self.references:
+            return frozenset()
+        reads.append((self.thread.incarnation, self.references))
+        return frozenset(self.references) if self.thread.name == answered_owner else frozenset()
+    monkeypatch.setattr(InputAnswerRead, 'read', transcript_answers)
     answers = OwedAnswer.read_scan(held_bus, (*owners, owners[0]), held_bus.goals.held_orders())
     assert requests_read == [True]
     directives = tuple(rule for rule in answers if isinstance(rule, DirectiveUnacted))
@@ -1190,11 +1193,15 @@ def test_send_and_check_accept_a_deletion_check_on_fresh_main(
     # The idle outsider takes it: the worker already holds P1 and P2, and the allocation
     # policy refuses a third order to a holder while a running teammate holds none.
     # Problem creates the first order through Team.send, including its message link.
-    cli('problem', str(order_file), '--to', 'outsider', '--where', 'owner.py:2', '--as', 'outsider')
+    from agent_comms.planning.orders import OriginalConversation
+    cli('problem', str(order_file), '--to', 'outsider', '--where', 'owner.py:2')
     first = held_bus.goals.todos.get('P3')
     assert first.latest_message.message_id
+    with held_bus.bus.bus.reading() as bus_source:
+        first_ref = bus_source.message_reference(first.latest_message.message_id)
     document = replace(document, problems=('P3',),
-                       order=replace(document.order, id=OrderId.mint()))
+                       order=replace(document.order, id=OrderId.mint()),
+                       conversation=OriginalConversation(first_ref))
     order_file.write_text(json.dumps(FieldCodec.encode(document)))
     cli('send', 'outsider', str(order_file), '--clean', '--as', 'outsider')
     sent = held_bus.goals.todos.get('P3')
@@ -1247,9 +1254,9 @@ async def test_startup_heartbeat_enforces_and_publishes_both_new_rule_lines(held
     saved, = TeamUpdate.latest(held_bus, colleague.incarnation)
     assert saved.handled
     assert isinstance(held_bus.registry.require("worker").goal.require().state, ActiveGoal)
-    owner = held_bus.messaging.user_identity(Checkout(held_bus.root)).name
+    from agent_comms.registry.service_sender import BusSystemSender
     page = MessagePageRequest(DMDisplayScope.capture(
-        owner, "colleague", held_bus.registry.snapshot(),
+        BusSystemSender.sender, "colleague", held_bus.registry.snapshot(),
     )).read_opened(held_bus.bus.bus)
     message = next(message for message in page.messages if message.task == saved)
     # The compact body truncates lines; the original board entries keep every complete alert.

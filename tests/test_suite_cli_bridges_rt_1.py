@@ -216,7 +216,17 @@ from agent_comms.transcript.transcript_events import AssistantTranscript
     (Watch(ChannelsFrom('colleague')), frozenset({'comms'})),
     (Watch(), frozenset()),
 ])
-async def test_enrol_register_rename_and_rebind_preserve_reader(comms, tmp_path, operation, tags):
+async def test_enrol_register_rename_and_rebind_preserve_reader(
+    comms, tmp_path, durable_home, operation, tags, monkeypatch,
+):
+    import os as _os, json as _json
+    from agent_comms.cli_bridges import claude as _claude_mod
+    monkeypatch.setenv('CLAUDE_CODE_SESSION_ID', 'session')
+    monkeypatch.setenv('CLAUDE_PID', str(_os.getpid()))
+    _tr = durable_home / '.claude' / 'projects' / 'proj' / 'session.jsonl'
+    _tr.parent.mkdir(parents=True, exist_ok=True)
+    _tr.write_text(_json.dumps({'sessionId': 'session'}) + '\n')
+    monkeypatch.setattr(_claude_mod.SessionHook, 'start', lambda self: None)
     comms.registry.declare(NativeThread('colleague', frozenset({'comms'}), Checkout(tmp_path)))
     state = tmp_path / 'journal'
     address = BindingAddress(root=str(comms.root), bus='new-reader', thread='session',
@@ -322,9 +332,6 @@ def test_unknown_top_level_record_is_not_assumed_to_be_metadata():
      {'path':'a.py','old_string':'old\n','new_string':'new\n','replace_all':True},
      'Edit a.py', '-old\n+new\n'),
     ('Write', {'file_path':'a.py','content':'new\n'}, 'write', {'path':'a.py','content':'new\n'}, 'Write a.py', '+new\n'),
-    ('MultiEdit', {'file_path':'a.py','edits':[{'old_string':'a\n','new_string':'b\n'},{'old_string':'c\n','new_string':'d\n'}]}, 'edit',
-     {'path':'a.py','edits':[{'old_string':'a\n','new_string':'b\n'},{'old_string':'c\n','new_string':'d\n'}]},
-     'Edit a.py', '-c\n+d\n'),
     ('mcp__opaque', {'custom':['untouched']}, 'mcp__opaque', {'custom':['untouched']}, 'mcp__opaque', NoToolDiff()),
 ])
 def test_claude_tool_names_arguments_and_diff_reach_shared_events(name, arguments, native, expected, title, patch):

@@ -392,10 +392,11 @@ def test_configure_merges_cli_inbox_into_model_picker_and_removes_standalone_men
     assert isinstance(comms.registry.require(native.name), ExternalThread)
     assert thinking_calls == 0
 
-    # Switch CLI inbox -> Native Pi with a chosen model through Configure's model picker.
+    # Switch CLI inbox -> Native Pi with a chosen model forks onto the native backend (#5635).
     to_native = ConfigureCliCommand(name=cli.name, model=ChosenModel("test/new")).apply(comms)
     assert to_native.model == DeclaredModel("test/new")
-    restored = comms.registry.require(cli.name)
+    assert to_native.configured != cli.name
+    restored = comms.registry.require(to_native.configured)
     assert isinstance(restored, NativeThread)
     assert restored.model == DeclaredModel("test/new")
 
@@ -442,7 +443,7 @@ def test_fork_default_retains_annotated_thinking_representation(source_repositor
     command = ForkCliCommand(name='', parent='saved', project=LaunchCheckout.checked(source_repository.checkout),
                              model=UndeclaredModel(), thinking_level=NoThinkingOverride)
     editable = {entry.name: entry for entry in command.editable_fields}
-    decoder = compile_decoder(editable['thinking_level'].annotation)
+    decoder = compile_decoder(editable['thinking_level'].plan.annotation)
     assert decoder.encode_editor(HighThinkingLevel) == '"high"'
     assert editable['thinking_level'].editor_default == 'null'
     payload = FieldCodec.encode(command)

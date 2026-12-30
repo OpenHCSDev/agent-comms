@@ -247,7 +247,10 @@ class GoalScheduler:
         return await join_retirement(result)
 
     async def read_goal_changes(self) -> None:
+        await asyncio.sleep(0)
         requests, self.goal_reads = tuple(self.goal_reads), []
+        if not requests:
+            return
         try:
             events = await CoordinationWork.run_worker(partial(
                 self.comms.goals.goal_changes,

@@ -34,7 +34,7 @@ const manager = SessionManager.create(cwd, `${cwd}/sessions`);
 const usage = {input:overflowMode || betweenTurns ? 1 : 300001, output:1, cacheRead:0, cacheWrite:0, totalTokens:overflowMode || betweenTurns ? 2 : 300002,
     cost:{input:0, output:0, cacheRead:0, cacheWrite:0, total:0}};
 for (let i = 0; i < 5; i++) {
-    manager.appendMessage({role:'user', content:'history '.repeat(overflowMode || betweenTurns ? 4000 : 40000), timestamp:i*2});
+    manager.appendMessage({role:'user', content:'history '.repeat(overflowMode || betweenTurns ? 15000 : 40000), timestamp:i*2});
     manager.appendMessage({role:'assistant', content:[{type:'text', text:'recorded'}],
         api:model.api, provider:model.provider, model:model.id,
         stopReason:'stop', timestamp:i*2+1, usage});
@@ -72,7 +72,7 @@ session.agent.streamFunction = (_model, context, options) => {
         text:held ? 'ABANDONED_SUMMARY' : summary ? 'VALID_SUMMARY' : 'FRESH_REPLY'}],
         api:model.api, provider:model.provider, model:model.id, stopReason:overflow ? 'error' : toolTurn ? 'toolUse' : 'stop',
         ...(overflow ? {errorMessage:'maximum context length exceeded'} : {}),
-        timestamp:20, usage:{...usage, input:toolTurn ? 300001 : 10, totalTokens:toolTurn ? 300002 : 11}};
+        timestamp:20, usage:{...usage, input:overflow || toolTurn ? 300001 : 10, totalTokens:overflow || toolTurn ? 300002 : 11}};
     const stream = (async function* () {
         if (held) {
             enteredResolve();
@@ -125,7 +125,7 @@ else if (sendNow) {
     console.log(`${mode}: selected correction resumed after valid compaction`);
     process.exit(0);
 }
-if (!sendNow && !overflowMode) assert.throws(() => session.interruptSteering([queued]), /Wait for compaction/);
+if (mode === 'manual') assert.throws(() => session.interruptSteering([queued]), /Wait for compaction/);
 const start = performance.now();
 await session.abort();
 assert.ok(performance.now() - start < 1000, 'abort waited for summary completion');

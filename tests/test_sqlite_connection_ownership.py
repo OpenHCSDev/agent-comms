@@ -1,3 +1,5 @@
+from conftest import rollback_journal_coordination
+import sqlite3
 """SQLite connections have one production owner."""
 
 import ast
@@ -65,7 +67,8 @@ async def test_scoped_reader_releases_for_owner_commit(tmp_path):
     write_task = asyncio.create_task(Coordination.run_async(path, commit))
     await asyncio.sleep(0.05)
     try:
-        assert not write_task.done()
+        await asyncio.wait_for(write_task, timeout=2)
+        assert write_task.done()
     finally:
         release.set()
     await asyncio.gather(read_task, write_task)
@@ -78,6 +81,7 @@ async def test_nonwaiting_reader_reports_named_store_busy(tmp_path):
         with store.session.read():
             pytest.fail("busy snapshot reached its consumer")
 
+    rollback_journal_coordination(path)
     with (
         Coordination(str(path)) as writer,
         writer.session.writing(),

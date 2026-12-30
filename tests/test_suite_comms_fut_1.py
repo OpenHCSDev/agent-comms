@@ -57,6 +57,7 @@ class TestConcurrentWire:
         self, tmp_path: Path
     ) -> None:
         root = tmp_path / "wire"
+        installed_comms(root)
         names = [f"worker-{index}" for index in range(6)]
         ctx = multiprocessing.get_context("spawn")
         _run_concurrently(ctx, _register_thread_same_tick, [(str(root), name) for name in names])
@@ -86,6 +87,7 @@ class TestConcurrentWire:
 
     def test_concurrent_snapshot_updates_do_not_lose_peers_or_state(self, tmp_path: Path) -> None:
         root = tmp_path / "wire"
+        installed_comms(root)
         names = [f"worker-{index}" for index in range(6)]
         ctx = multiprocessing.get_context("spawn")
         _run_concurrently(

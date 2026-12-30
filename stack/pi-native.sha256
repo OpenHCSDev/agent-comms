@@ -54,7 +54,7 @@ b732b504a3d92177443fc0c983dd8d0cca4c6d7f1c51c7393be6e5d057e759ec  dist/agent-com
 66efc387c9f9699ea3984bd7a64687d475434b73c7ea5324f1c1336b27005822  dist/core/skills.d.ts
 a1319847f638fa64e92f6a9025d77bf489845a232f4b8261b5bd69935676f465  dist/core/skills.js
 b9a3d00641140b03881853a7b1732cb8f93fafc3ea854f4df10d755d75d6660c  dist/core/system-prompt.d.ts
-de90d6f610eb46519942d6919d14aa3bf6cfa96e93bee2ca1b011da03b9c8387  dist/core/system-prompt.js
+9d82b5667f4a5a43970e1f91ff0d91a432cad0fc016d685d39d915b37b8e387f  dist/core/system-prompt.js
 # agent-comms-native-stock-v1 @earendil-works/pi-coding-agent@1.10.0
-# agent-comms-native-tree-v1 f554c06f7e499f11e90913aed7f16046bc791af0a84967ad547eedf3be20afac
-# agent-comms-native-inputs-v1 19c70f42ea4955ca01a0b8ab79f615bbfbce53354817f1410a96ff4cc274e092
+# agent-comms-native-tree-v1 94c0fc17d57d295781103264d563b00db0ae07920b6941e3af0515c9fac5ecfc
+# agent-comms-native-inputs-v1 e82a769566754a150d1962aae53ed540438c94d01443aa8711408e90c254c5b7

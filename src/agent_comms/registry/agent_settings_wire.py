@@ -415,5 +415,9 @@ class AgentSettingsAccess(
     def at(cls, root: Path): ...
 
     @classmethod
+    @abstractmethod
+    def enforces_wording_gates(cls) -> bool: ...
+
+    @classmethod
     def active(cls) -> type[AgentSettingsAccess]:
         return next(iter(cls.members_with(cls)))

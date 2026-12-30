@@ -8,7 +8,6 @@ provider's standard un-isolated home so existing threads and logins stay intact.
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import shutil
@@ -19,14 +18,10 @@ from pathlib import Path
 from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
+from pydantic import BaseModel, ValidationError
 
 from agent_comms.execution.antigravity_process_pool import external_antigravity_pids, retire_account
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    MalformedRecord,
-    NominalSpelling,
-    NominalText,
-)
+from agent_comms.nominal.field_codec import NominalSpelling, NominalText
 
 
 class ProviderAccount(NominalText):
@@ -304,11 +299,10 @@ class AntigravityAccountStorage(ProviderAccountStorage):
         if not token_path.is_file():
             return ""
         try:
-            parsed = FieldCodec.decode(
-                _IdTokenEmailPayload,
-                FieldCodec.parse(token_path.read_text(encoding="utf-8")),
+            parsed = _IdTokenEmailPayload.model_validate_json(
+                token_path.read_text(encoding="utf-8")
             )
-        except (FileNotFoundError, PermissionError, json.JSONDecodeError, MalformedRecord):
+        except (FileNotFoundError, PermissionError, ValidationError):
             return ""
         return parsed.id_token_email.strip()
 
@@ -393,6 +387,5 @@ class OpenCodeAccountStorage(EnvDirectoryAccountStorage):
     credential_files: ClassVar[tuple[str, ...]] = ("auth.json",)
 
 
-@dataclass(frozen=True, slots=True)
-class _IdTokenEmailPayload:
+class _IdTokenEmailPayload(BaseModel):
     id_token_email: str = ""

@@ -616,3 +616,9 @@ class CoreAgentSettingsAccess(AgentSettingsAccess):
     @classmethod
     def at(cls, root: Path) -> AgentSettings:
         return AgentSettings.at(root)
+
+    @classmethod
+    def enforces_wording_gates(cls) -> bool:
+        root = default_bus_root()
+        board = cls.at(root).team_board_for() if root.is_dir() else TeamBoardSettings()
+        return board.enforce_wording_gates

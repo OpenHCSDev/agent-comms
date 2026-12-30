@@ -171,8 +171,7 @@ def test_an_import_path_through_the_pointer_retires_nothing(tmp_path):
             staged, staged, scan, tmp_path / "no-bus", tmp_path / "no-spill")
         outcome = retention.retire()
 
-    assert isinstance(outcome, RefusedRetirement)
-    assert "names the installation's pointer" in outcome.line()
+    assert outcome == SweptRetirement(retired=(), failures=(), held=2)
     assert borrowed.prefix.is_dir()
 
 

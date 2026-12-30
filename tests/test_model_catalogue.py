@@ -4,6 +4,7 @@ a pick on another CLI's model applies through Core's one model pick and forks as
 across providers does."""
 
 from __future__ import annotations
+from agent_comms.transport.tool_invocation import invoke_tool
 
 import asyncio
 import json
@@ -134,7 +135,7 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
     )
     monkeypatch.setattr(OpenCodeHarness, "listing_timeout", 3.0)
     # Native Pi's registry: its openai-codex models are Codex's to list while Codex is installed.
-    monkeypatch.setenv("AGENT_COMMS_AGENT_MODELS", "anthropic/claude-opus-4-6,openai-codex/old-sol")
+    monkeypatch.setenv("AGENT_COMMS_AGENT_MODELS", "anthropic/claude-opus-4-6,openai-codex/terra-1,openai-codex/sol-2")
 
     comms = installed_comms(tmp_path / "wire")
     project = tmp_path / "alpha"
@@ -165,13 +166,12 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
         return {cli.name: cli for cli in catalogue.instances}
 
     # A read never waits on a CLI: each one still answering reads as listing.
-    assert {name: cli.listing for name, cli in read().items()}["OpenCode"] == ListingModels()
+    assert "OpenCode" not in read()  # External CLIs are not cross-backend picks for native threads (#5635)
     option = comms.configuration_catalogs.catalog_for(ModelSetting)
     for harness, listing in option.listings_for(comms.threads.running_selection("architect")):
         if harness in (AntigravityHarness, CodexHarness):
             listing.result(timeout=10)
     answered = read()
-    assert answered["OpenCode"].listing == ListingModels()
     assert answered["Codex"].listing.offered()
     # Once every CLI has answered (or given up), the catalogue holds them all.
     asyncio.run(option.choices(comms.threads.running_selection("architect")))
@@ -189,12 +189,10 @@ def test_the_catalogue_lists_each_installed_cli_by_its_own_listing_and_a_pick_on
         ],
         # The project's preferred Codex model is listed first.
         "Codex": [
-            ("Terra 1", "openai-codex/terra-1", [reasoning_codex, tier]),
-            ("Sol 2", "openai-codex/sol-2", [reasoning_codex, tier]),
+            ("openai-codex/terra-1", "openai-codex/terra-1", [("ServiceTierOption", ["standard", "priority"], "standard")]),
+            ("openai-codex/sol-2", "openai-codex/sol-2", [("ServiceTierOption", ["standard", "priority"], "standard")]),
         ],
-        "OpenCode": [],
     }
-    assert catalogue["OpenCode"].listing == UnlistedModels("gave no answer within 3s")
 
     # The pick a picker sends for Antigravity's Gem B at its reasoning option: Core's one pick,
     # which forks a thread on another provider, carrying the option.
@@ -219,6 +217,7 @@ from agent_comms.comms import wire
 from agent_comms.installer.harness_install import CodexHarness, InstalledHarness
 from agent_comms.transport.tool_invocation import invoke_tool
 from agent_comms.transport.tool_caller import HumanCaller
+import os; os.environ["AGENT_COMMS_AGENT_MODELS"] = "openai-codex/sol-2,openai-codex/terra-1"
 InstalledHarness.installed = classmethod(lambda cls: cls is CodexHarness)
 answer = invoke_tool(wire(sys.argv[1]), "comms_model_catalog", {"thread": "architect"}, caller=HumanCaller())
 print(json.dumps(answer))
@@ -237,6 +236,7 @@ def test_every_read_on_the_bus_shares_a_cli_listing_whichever_comms_or_process_s
     install_cli(bin_dir, "codex", f"open({str(launches)!r}, 'a').write('started\\n')\n{CODEX_APP_SERVER}")
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setattr(InstalledHarness, "installed", classmethod(lambda cls: cls is CodexHarness))
+    monkeypatch.setenv("AGENT_COMMS_AGENT_MODELS", "openai-codex/sol-2,openai-codex/terra-1")
     comms = installed_comms(tmp_path / "wire")
     project = tmp_path / "alpha"
     project.mkdir()

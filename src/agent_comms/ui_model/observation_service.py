@@ -180,6 +180,9 @@ class ObservationInterest(ABC):
     ) -> None:
         pass
 
+    def paces_on_write_drain(self) -> bool:
+        return False
+
 
 class StoppedObservationInterest(ObservationInterest):
     def receive(self, observation: Observation, service: ObservationService) -> None:
@@ -216,11 +219,14 @@ class LiveObservationInterest(ObservationInterest):
             observation.invalidate()
             service.observe_again()
 
+    def paces_on_write_drain(self) -> bool:
+        return any(obs.paces_on_write_drain() for obs in self.observations.values())
+
     async def observe(
         self, service: ObservationService, revision: WireRevision, attempted: set[int],
     ) -> None:
         observations = tuple(sorted(
-            self.observations.items(), key=lambda item: item[0].declared_position(),
+            self.observations.items(), key=lambda item: item[0].root_member().declared_position(),
         ))
         for kind, observation in observations:
             await service.answer_pending(attempted)
@@ -270,6 +276,9 @@ class Observation[InterestT: InterestRequest](
 
     def retire_step(self, service: ObservationService, revision: WireRevision) -> None:
         """Most observations do not retire views."""
+
+    def paces_on_write_drain(self) -> bool:
+        return False
 
     def step(self, service: ObservationService, revision: WireRevision) -> None:
         """Retirement-only observations have no presentation work."""
@@ -718,6 +727,9 @@ class RunOutputReading(SourceReading[ObserveRunOutputs]):
             sources.extend(FileSource(run.log) for run in store.run(run_id).present())
         return tuple(dict.fromkeys(sources))
 
+    def paces_on_write_drain(self) -> bool:
+        return True
+
     def step(self, service: ObservationService, revision: WireRevision) -> None:
         # Append frames cannot be coalesced like snapshots. Borrow the writer's
         # existing busy/queue state instead of buffering an entire log behind it.
@@ -1048,13 +1060,13 @@ class ObservationService(ObservationHost, MroDispatch):
         self.writing = True
         try:
             await asyncio.to_thread(self.connection.send, wire_frame)
-        except OSError:
+        except (BrokenPipeError, ConnectionResetError, EOFError):
             self.retire()
             return False
         finally:
             self.writing = False
         self.written_sidebar = next_sidebar
-        if not self.unwritten:
+        if not self.unwritten and self.interest.paces_on_write_drain():
             self.observe_again()
         return True
 

@@ -662,8 +662,16 @@ class DeliveryAwaitingJudgement(
     def command_values(self) -> Mapping[str, str]:
         return {"unit": self.author.name, **super().command_values()}
 
+    def questions_for(self, unit: ThreadIncarnation) -> tuple[Message, ...]:
+        return (self.message,) if unit == self.author else ()
+
     def answered_by(self, named: tuple[Message, ...]) -> bool:
         return False
+
+    def misaddressed(self, named: tuple[Message, ...], reached: frozenset[str]) -> str:
+        if not any(message.message_id == self.message.message_id for message in named):
+            return ""
+        return f"{self.line()}: {self.message.body[:80]}\n{self.clearing_action()}"
 
     def blocks(self, reached: frozenset[str], action: ClearingVerb,
                answered: tuple[OwedAnswer, ...]) -> bool:

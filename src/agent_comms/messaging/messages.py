@@ -617,19 +617,6 @@ class MessageRoutes(ProjectionOutputs):
         return (item,)
 
     @classmethod
-    def conversation_response_policy(cls, message: MessageInput) -> ResponsePolicy:
-        return CommandTarget.named(message.target).response_policy(message)
-
-    @classmethod
-    def require_not_self_directed(cls, sender: str, target: str, error: str) -> None:
-        if sender == target:
-            raise RelationViolationError(error)
-
-    @classmethod
-    async def accept_in_route(cls, route, message: Message) -> None:
-        await route.accept_conversation(message)
-
-    @classmethod
     def route_rows(cls, message):
         from agent_comms.messaging.bus_route_counts import BusRouteCounts, BusRouteKeys
 
@@ -643,6 +630,19 @@ class MessageKind(DeclaredFamily, MessageRoutes, ProjectionSource, affix='Kind')
     plain declared name (``"type": "info"``), exactly as the previous enum
     stored it. Publication-time checks run once, from the single commit path.
     """
+
+    @classmethod
+    def conversation_response_policy(cls, message: MessageInput) -> ResponsePolicy:
+        return CommandTarget.named(message.target).response_policy(message)
+
+    @classmethod
+    def require_not_self_directed(cls, sender: str, target: str, error: str) -> None:
+        if sender == target:
+            raise RelationViolationError(error)
+
+    @classmethod
+    async def accept_in_route(cls, route, message: Message) -> None:
+        await route.accept_conversation(message)
 
     @classmethod
     def decode_message(cls, data: Mapping) -> Message:

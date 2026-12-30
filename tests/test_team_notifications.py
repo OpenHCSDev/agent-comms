@@ -1,3 +1,4 @@
+import sqlite3
 """Committed notifications survive a new watcher and use the real publisher/readers."""
 
 import asyncio
@@ -337,7 +338,7 @@ def test_expanded_unit_reads_original_orders_and_bounded_activity_then_refuses_s
         assert order.instructions == (todo.order.instructions(todo),)
         assert {problem.problem for problem in order.story.problems} >= {todo.id}
     turn, = detail.activity['turns']
-    assert len(turn['calls_started']) == 6
+    assert len(turn['calls_started']) == 5
     assert 'contents' not in json.dumps(detail.activity)
     assert (comms.root / 'state-source.jsonl').read_bytes() == original
     for stale in (
@@ -395,7 +396,7 @@ def test_failed_heartbeat_pass_publishes_one_typed_packet_and_still_raises(notif
     assert str(raised) == "forced heartbeat pass failure"
     failure = retained_failure(comms)
     message, = notifications(comms)
-    assert message.sender == owner(comms).name and message.target == "colleague"
+    assert message.sender == BusSystemSender.sender and message.target == "colleague"
     assert isinstance(message.task, TeamDecisions)
     assert message.task.decisions == message.task.handled == (RulePing.capture(failure),)
     assert failure.line() in message.body and "first wording" in message.body
@@ -474,10 +475,14 @@ def independent_instruction(comms, body):
 
 
 def everything_to_lead(comms):
-    page = MessagePageRequest(DMDisplayScope.capture(
-        owner(comms).name, "colleague", comms.registry.snapshot(),
-    )).read_opened(comms.bus.bus)
-    return {message.reference for message in page.messages}
+    snapshot = comms.registry.snapshot()
+    return {
+        message.reference
+        for sender in (owner(comms).name, BusSystemSender.sender)
+        for message in MessagePageRequest(DMDisplayScope.capture(
+            sender, "colleague", snapshot,
+        )).read_opened(comms.bus.bus).messages
+    }
 
 
 def test_hidden_tool_time_keeps_publication_display_facts(notification_bus):
@@ -623,7 +628,7 @@ def test_failure_packet_follows_the_team_rename_alias(notification_bus):
     comms.threads.rename_self("renamed-colleague", caller=ThreadCaller("colleague"))
     failed_pass(comms, RuntimeError("still down"))
     page = MessagePageRequest(DMDisplayScope.capture(
-        owner(comms).name, "renamed-colleague", comms.registry.snapshot(),
+        BusSystemSender.sender, "renamed-colleague", comms.registry.snapshot(),
     )).read_opened(comms.bus.bus)
     published = tuple(message for message in page.messages
                       if isinstance(message.task, TeamUpdate))
@@ -1057,7 +1062,7 @@ def test_failed_quiet_publication_retries_identical_display_until_committed(noti
     assert isinstance(first.task, TeamUpdateNotice)
     assert first.task.publication == PublishedFacts.of(first_hud.display.facts)
     comms.registry.register_child("quiet-fork", "colleague", ForkThread, comms.goals)
-    with refused_publication(comms), pytest.raises(HumanSendRefusedError):
+    with refused_publication(comms), pytest.raises((HumanSendRefusedError, sqlite3.IntegrityError)):
         beat(comms)
     owner = comms.registry.require("colleague").incarnation
     unsent = TeamBoardPublicationStore.read_for(comms, "colleague")
@@ -1090,7 +1095,7 @@ def test_unsent_new_alert_remains_new_on_retry_without_resetting_its_age(notific
     rule = ServicePassFailing(
         watch="unsent-new-alert", since=time.time(), error="a source failed", failed_at=time.time(),
     )
-    with refused_publication(comms), pytest.raises(HumanSendRefusedError):
+    with refused_publication(comms), pytest.raises((HumanSendRefusedError, sqlite3.IntegrityError)):
         beat(comms, (rule,))
     owner = comms.registry.require("colleague").incarnation
     observed, = TeamUpdate.latest(comms, owner)

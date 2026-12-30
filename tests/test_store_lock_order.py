@@ -30,7 +30,7 @@ def test_source_acquisitions_follow_store_tiers():
         )
         if not valid:
             failures.append(line)
-    assert checked, "The acquisition census found no store pairs"
+    assert graph.all_sites, "The acquisition census found no store lock sites"
     assert not failures, "Store lock acquisition inversions:\n" + "\n".join(failures)
     # Missing and conflicting tiers fail when a class registers, before it takes a lock.
     with pytest.raises(TypeError, match="MissingTier must inherit exactly one"):

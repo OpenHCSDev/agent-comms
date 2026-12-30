@@ -85,7 +85,6 @@ async def test_managed_native_send_uses_its_existing_owner_once(tmp_path, tool_l
     owner = Owner(comms=comms, thread=sender)
     socket = CodingToolSocket(tool_listener(tmp_path, "f" * 64), owner, undealt_gate, pid=0)
     # Only reserve_room uses the real turn. This control's owner supplies NoRoomNeeded.
-    socket.turn = None
     args = {"to": "receiver", "body": "one actual message"}
     socket.announce(AssistantMessage(content=ReportedParts((
         ToolCallContent(id="send-once", name="comms_send", arguments=args),

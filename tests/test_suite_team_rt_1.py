@@ -21,6 +21,7 @@ from agent_comms.execution import agent_events as events
 from agent_comms.cli_verbs.cli_command import PreparedTargetAction, TargetAction
 from agent_comms.cli_verbs.configure_rule_gate import ThreadRuleGateCliCommand
 from agent_comms.execution.context_reading import ContextUsage
+from agent_comms.execution.pi_counts import ReportedCount
 from agent_comms.nominal.field_codec import FieldCodec, ToolCallId
 from agent_comms.projects.rule_probes import (
     HuntProbe, NoEditsHuntProbe, Probe, ProbeContext,
@@ -203,7 +204,7 @@ def test_audit_off_keeps_read_policy_and_compaction_refresh(
     gate.audit_written()
     assert not gate.meant.read().open
 
-    events.CompactionEnd().deal_rules(gate)
+    events.CompactionEnd(context_used=ReportedCount(0)).deal_rules(gate)
 
     assert gate.current().mode is FullDealMode
     assert gate.current().audit is OffRuleCheckPolicy

@@ -881,5 +881,5 @@ class DarwinProcessOperations(ProcessOperations):
                 return
 
 
-class ProcessPlatform(CurrentPlatform, ProcessOperations, DeclaredFamily, affix="ProcessPlatform"):
+class ProcessPlatform(CurrentPlatform, ProcessOperations, DeclaredFamily, affix="ProcessPlatform", discovery_package="agent_comms.execution.process_identity"):
     """Lightweight OS declaration for callers needing process identity or inspection."""

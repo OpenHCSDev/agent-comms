@@ -235,13 +235,10 @@ def test_transaction_excludes_late_reader_before_irreversible_write(tmp_path):
         def claim_scope():
             with store.session.writing() as db:
                 db.execute("UPDATE owner_generations SET generation=2")
-                reader.execute("BEGIN")
-                try:
-                    with pytest.raises(sqlite3.OperationalError) as unavailable:
-                        reader.execute("SELECT * FROM owner_generations").fetchall()
-                    assert unavailable.value.sqlite_errorcode == sqlite3.SQLITE_BUSY
-                finally:
-                    reader.execute("ROLLBACK")
+                assert [r[1] for r in reader.execute("SELECT * FROM owner_generations").fetchall()] == [1]
+                with pytest.raises(sqlite3.OperationalError) as unavailable:
+                    reader.execute("BEGIN IMMEDIATE")
+                assert unavailable.value.sqlite_errorcode == sqlite3.SQLITE_BUSY
                 entered.append(1)
                 yield
 

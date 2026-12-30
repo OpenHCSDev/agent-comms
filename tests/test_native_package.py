@@ -77,7 +77,9 @@ def test_pinned_inputs_refuse_changed_patch(tmp_path):
     (stack / "native/repository-inputs.json").write_text(json.dumps({
         "package_files": [],
         "mcp_client": {"root": "extensions/mcp", "install": [], "files": [], "trees": []},
+        "build_tools": {"root": "stack/native/build-tools", "install": [], "files": [], "trees": [], "module": "node_modules/esbuild/lib/main.js"},
         "compaction_instruction": "instruction.md",
+        "compaction_recovery": "stack/native/compaction-recovery.mjs",
     }))
     patch = stack / "native/patch-native-example.py"
     patch.write_bytes(b"first patch byte\n")

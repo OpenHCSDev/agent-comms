@@ -128,7 +128,7 @@ def test_install_selects_the_style_and_keeps_the_settings_it_found(tmp_path: Pat
     settings.write_text(json.dumps({"model": "kept"}))
     monkeypatch.setenv("HOME", str(tmp_path))
     ran = []
-    monkeypatch.setattr(gate.subprocess, "run", lambda command, **_: ran.append(command))
+    monkeypatch.setattr(gate.subprocess, "run", lambda command, **_: ran.append(command) or subprocess.CompletedProcess(command, 0, "", ""))
 
     gate.install()
 

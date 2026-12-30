@@ -948,9 +948,9 @@ def test_pending_counts_between_snapshots_count_only_the_appended_rows(tmp_path)
 
 @pytest.mark.parametrize(("visibility", "shown"), [
     (RosterVisibility(), {"active", "stopped", "cli-offline"}),
-    (RosterVisibility(stopped=False), {"active"}),
+    (RosterVisibility(stopped=False), {"active", "cli-offline"}),
     (RosterVisibility(archived=True), {"active", "stopped", "cli-offline", "archived"}),
-    (RosterVisibility(stopped=False, archived=True), {"active", "archived"}),
+    (RosterVisibility(stopped=False, archived=True), {"active", "cli-offline", "archived"}),
 ])
 def test_roster_visibility_selects_threads_and_channel_members(tmp_path, visibility, shown):
     comms = wire(tmp_path)

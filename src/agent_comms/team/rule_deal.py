@@ -32,7 +32,7 @@ from python_introspect.jsonable import RegisteredClassChoices
 from python_introspect.validation import validate_annotated_dataclass
 
 from agent_comms.execution.context_reading import ContextUsage
-from agent_comms.execution.pi_counts import PiCount, UnreportedCount
+from agent_comms.execution.pi_counts import PiCount, ReportedCount, UnreportedCount
 from agent_comms.nominal.field_codec import (
     Description,
     FieldCodec,
@@ -42,6 +42,7 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.projects.rule_probes import Probe
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.store_files import AtomicFile
+from agent_comms.team.deal_contracts import RedealsContract, UndealtContract
 from agent_comms.team.deal_delivery import (
     DealDelivery,
     DealPromptRecord,
@@ -421,6 +422,9 @@ class DealTrigger(DeclaredFamily, affix="Deal"):
         """The line that opens the boards the deal recalls."""
         return "What the registered boards hold:"
 
+    def initial_retained(self) -> PiCount:
+        return UnreportedCount()
+
 
 @dataclass(frozen=True)
 class StartedDeal(DealTrigger):
@@ -431,6 +435,9 @@ class StartedDeal(DealTrigger):
 
     def reason(self) -> str:
         return "Dealt because this session just started: nothing you read before is in front of you."
+
+    def initial_retained(self) -> PiCount:
+        return ReportedCount(0)
 
 
 class CompactionDeal(DealTrigger):
@@ -613,7 +620,7 @@ class DealRecord(RuleGateSettings, DealPromptRecord):
 
 
 @dataclass(frozen=True)
-class UndealtRecord(DealRecord):
+class UndealtRecord(DealRecord, UndealtContract):
     """The record of a session with no deal on disk: nothing dealt, nothing due."""
 
     dealt: tuple[Path, ...] = ()
@@ -1150,7 +1157,7 @@ class DealtRuleGate(RuleDeal, owes=(UnreadableAudit, Unmeant, Unread, Unaudited)
         """Deliver this refusal to the model the way the backend refuses a tool call."""
 
 
-class Redeals(RuleDeal):
+class Redeals(RuleDeal, RedealsContract):
     """A deal its backend renews itself: at the first start, after each compaction, and at
     each declared share of post-compaction free room, using the backend's retained count."""
 
@@ -1177,7 +1184,8 @@ class Redeals(RuleDeal):
 
     def redeal(self, trigger: DealTrigger, retained: PiCount = UnreportedCount()) -> None:
         """A new context arms its crossings using only its confirmed retained count."""
-        self.refresh_cycle.update(lambda previous: DocumentChange(RefreshCycle(retained), None))
+        armed = retained.otherwise(trigger.initial_retained())
+        self.refresh_cycle.update(lambda previous: DocumentChange(RefreshCycle(armed), None))
         self.renew(trigger)
 
     def start(self) -> None:

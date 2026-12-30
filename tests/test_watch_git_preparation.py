@@ -243,15 +243,19 @@ def test_upstream_preparation_batches_only_required_heads_per_remote(
     commands = tuple(event["argv"] for event in events if event.get("event") == "start")
     listings = sorted(command[command.index("ls-remote"):] for command in commands
                       if "ls-remote" in command)
-    assert listings == [["ls-remote", "--refs", "origin"],
-                        ["ls-remote", "--refs", "publication"]]
+    assert listings == [
+        ["ls-remote", "--refs", "origin", "--", "refs/heads/main", "refs/heads/published-0", "refs/heads/published-1"],
+        ["ls-remote", "--refs", "publication", "--", "refs/heads/published-0", "refs/heads/published-1"],
+    ]
     batches = tuple(command for command in commands if "cat-file" in command)
     assert len(batches) == 2
     assert all("--batch-check=%(objectname) %(objecttype)" in command for command in batches)
     assert not any("fetch" in command for command in commands)
     assert not repo.has_commit(unrelated)
-    assert reader.selected_heads("origin", "refs/heads/unrelated") == (unrelated,)
-    assert reader.selected_heads("publication", "refs/heads/unrelated") == (unrelated,)
+    with pytest.raises(WorkBranchError):
+        reader.selected_heads("origin", "refs/heads/unrelated")
+    with pytest.raises(WorkBranchError):
+        reader.selected_heads("publication", "refs/heads/unrelated")
     assert case.snapshot() == before
 
     # A prepared PR reuses the same remote cut and requires only its actual base and head.
@@ -275,7 +279,7 @@ def test_upstream_preparation_batches_only_required_heads_per_remote(
     assert reader.remote_heads("origin", "refs/heads/published-0") == (base,)
     fresh = WorkBranches(repo.checkout)
     assert fresh.remote_heads("origin", "refs/heads/published-0") == (newer,)
-    assert fresh.selected_heads("origin", "refs/heads/deleted") == ()
+    assert fresh.remote_heads("origin", "refs/heads/deleted") == ()
     with pytest.raises(UnavailableCommitError, match=newer):
         fresh.require_upstream("origin-0")
     assert not repo.has_commit(newer)
@@ -416,7 +420,7 @@ def test_promised_content_is_unreadable_not_absent_and_never_lazily_acquired(
     with pytest.raises(UnavailableCommitError):
         SourceGrowth.capture(repo.checkout, base, head, changed, timeout=reader.timeout)
     with pytest.raises(GitCommandError):
-        Repo.acquire_pipeline(repo.checkout, ("cat-file", "blob", objects[0]), ("hash-object", "--stdin"))
+        Repo._output(repo.checkout, Repo._pipe(repo.checkout, ("cat-file", "blob", objects[0]), ("hash-object", "--stdin")))
     evidence = BusStorageAbsent()
     plans = RetainedNominalPlanReadings()
     failed = plans.prepare_reading(repo, (), (evidence,), history=CheckoutHistory.capture(Checkout(repo.checkout)))

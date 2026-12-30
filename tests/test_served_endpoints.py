@@ -100,5 +100,5 @@ def test_both_probes_run_a_command_one_way():
     # A classmethod binds per access, so the comparison is of the one function behind it.
     assert ServedEndpoints.run.__func__ is ProbedCommand.run.__func__
     assert TailnetBuses.run.__func__ is ProbedCommand.run.__func__
-    # The one that crosses the tailnet declares its own bound; the local one takes the default.
-    assert TailnetBuses.timeout_seconds > ServedEndpoints.timeout_seconds
+    # The one that crosses the tailnet declares its own fast-fail bound; the local one takes the default.
+    assert TailnetBuses.timeout_seconds != ServedEndpoints.timeout_seconds

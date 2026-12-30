@@ -134,6 +134,8 @@ class ConnectorObservationPeer(ObservationPeer):
     UI's ViewerEnd and the connector's /observe socket from a thread with its own event
     loop, so the UI's loop is never borrowed; the frames are declared records both ways."""
 
+    heartbeat_seconds: ClassVar[float] = WEBSOCKET_HEARTBEAT_SECONDS
+
     def __init__(self, access: ConnectorClient, codec: type[EncodedConnection]) -> None:
         self.url = access.endpoint.url.with_path(OBSERVE_PATH)
         viewer, relay = socket.socketpair()
@@ -164,7 +166,7 @@ class ConnectorObservationPeer(ObservationPeer):
 
     async def carry(self, local: Connection, access: ConnectorClient) -> None:
         try:
-            async with access.socket(OBSERVE_PATH) as remote:
+            async with access.socket(OBSERVE_PATH, heartbeat=self.heartbeat_seconds) as remote:
                 self.ending = await relay_frames(local, remote)
             access.reset_connections()
         except (OSError, aiohttp.ClientError) as error:

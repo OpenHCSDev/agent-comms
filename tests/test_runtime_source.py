@@ -127,12 +127,14 @@ def _launch_wave_lifecycle(count: int, events: list[tuple[str, str]]):
         return threads[int(name.removeprefix("owner-"))]
 
     registry = SimpleNamespace(
-        snapshot=lambda: object(),
         require_member=require_member,
         status=lambda _name: SimpleNamespace(
-            holds_process=lambda: False, require_visible=lambda _refusal: None
+            holds_process=lambda: False,
+            require_visible=lambda _refusal: None,
+            stopping_items=lambda _thread: (),
         ),
     )
+    registry.snapshot = lambda: registry
     lifecycle = SimpleNamespace(root=root, registry=registry)
     lifecycle.launch_waves = lambda items, launch: OwnerLifecycle.launch_waves(
         lifecycle, items, launch

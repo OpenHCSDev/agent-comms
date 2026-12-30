@@ -289,17 +289,20 @@ def test_gpt_56_sol_compaction_policy_merges_and_preserves_settings(tmp_path):
     }))
     settings.chmod(0o644)
 
-    assert NativeAgentSettings.reconcile(
+    assert not NativeAgentSettings.reconcile(
         agent, SelectedModel("openai-codex", "gpt-5.6-sol")
+    )
+    assert NativeAgentSettings.reconcile(
+        agent, SelectedModel("clm-local", "clm")
     )
     assert json.loads(settings.read_text()) == {
         "steeringMode": "all",
         "compaction": {
-            "enabled": True,
+            "enabled": False,
             "reserveTokens": 1,
             "keepThis": "owned by Pi",
             "modelOverrides": {
-                "openai-codex/gpt-5.6-sol": {"reserveTokens": 550_000, "keepRecentTokens": 20_000},
+                "clm-local/clm": {"reserveTokens": 0, "keepRecentTokens": 0},
             },
         },
     }
@@ -332,7 +335,7 @@ def test_model_context_override_preserves_other_route_configuration(tmp_path):
     }))
 
     selected = SelectedModel("openai-codex", "gpt-5.6-sol")
-    assert set_native_model_context_window(tmp_path, selected, 1_050_000)
+    assert set_native_model_context_window(models, selected, 1_050_000)
     assert json.loads(models.read_text()) == {
         "providers": {
             "openai-codex": {
@@ -346,7 +349,7 @@ def test_model_context_override_preserves_other_route_configuration(tmp_path):
             },
         },
     }
-    assert not set_native_model_context_window(tmp_path, selected, 1_050_000)
+    assert not set_native_model_context_window(models, selected, 1_050_000)
 
 
 def test_every_clm_local_model_leaves_compaction_to_its_harness(tmp_path):
@@ -604,7 +607,9 @@ def test_an_unexpected_failure_is_answered(tmp_path: Path, monkeypatch) -> None:
 
     monkeypatch.setattr(FieldCodec, "decode", decoded)
     server = SimpleNamespace(clients=SimpleNamespace(disconnect=lambda client: None))
-    address = str(tmp_path / "runtime.sock")
+    import tempfile
+    _sock_dir = tempfile.TemporaryDirectory(dir="/tmp")
+    address = str(Path(_sock_dir.name) / "r.sock")
     loop_errors: list[dict] = []
 
     async def exchange() -> bytes:
@@ -651,17 +656,19 @@ def test_native_provider_login_dispatch() -> None:
     pi_command = ("node", "pi_login_control.mjs")
     pi_fallback_env = {"PI": "1"}
 
-    def pi_login() -> tuple[tuple[str, ...], dict[str, str]]:
-        return (pi_command, pi_fallback_env)
+    package = SimpleNamespace(
+        node_environment=lambda env: dict(pi_fallback_env),
+        node=lambda script: pi_command,
+    )
 
-    agy_cmd, agy_env = AntigravityProvider.login_process(pi_login, base_env)
+    agy_cmd, agy_env = AntigravityProvider.login_process(package, base_env)
     assert agy_cmd[1:] == ("acp", "--login")
     assert agy_env == base_env
 
     for provider_cls in (ConfiguredProvider, AnthropicProvider, OpenAICodexProvider):
-        cmd, env = provider_cls.login_process(pi_login, base_env)
+        cmd, env = provider_cls.login_process(package, base_env, provider="test")
         assert cmd == pi_command
-        assert env == pi_fallback_env
+        assert env["PI"] == "1" and env["AGENT_COMMS_LOGIN_PROVIDER"] == "test"
 
 
 def test_antigravity_summary_db_probe_reads_status_without_env_vars(tmp_path: Path) -> None:

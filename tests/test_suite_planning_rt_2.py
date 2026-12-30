@@ -25,7 +25,7 @@ from agent_comms.planning.goal_states import BlockedGoal, GoalState, UnrecordedB
 from agent_comms.planning.goal_waits import GoalWait, GoalWaits
 from agent_comms.planning.goals import Goal
 from agent_comms.projects.checkouts import Checkout
-from agent_comms.registry.threads import NativeThread
+from agent_comms.registry.threads import NativeThread, Thread
 from goal_owner_fixture import canonical_goal_wire
 from stored_inputs import stored_inputs
 from agent_comms.errors import TodoError
@@ -667,7 +667,9 @@ TEN = "the teammate pushed a commit that deleted the store test file"
     (HierarchyText, "Keep the store forwarding to Core", False),
     (HierarchyText, "Use a new base class", True),
 ])
-def test_value_types_refuse_their_declared_words(family, text, accepted):
+def test_value_types_refuse_their_declared_words(family, text, accepted, monkeypatch):
+    from agent_comms.registry.agent_settings_wire import AgentSettingsAccess
+    monkeypatch.setattr(AgentSettingsAccess.active(), "enforces_wording_gates", classmethod(lambda cls: True))
     if accepted:
         assert family(text).text == text
     else:
@@ -675,7 +677,9 @@ def test_value_types_refuse_their_declared_words(family, text, accepted):
             family(text)
 
 
-def test_order_file_checks_substantive_rules_without_word_policing(source_repository):
+def test_order_file_checks_substantive_rules_without_word_policing(source_repository, monkeypatch):
+    from agent_comms.registry.agent_settings_wire import AgentSettingsAccess
+    monkeypatch.setattr(AgentSettingsAccess.active(), "enforces_wording_gates", classmethod(lambda cls: True))
     order = replace(checked_order(source_repository),
                     edits=('Delete maybe.py',), banned=('optional guards', 'perhaps'),
                     report='Report optional examples')

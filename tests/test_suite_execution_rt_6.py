@@ -1,3 +1,4 @@
+from conftest import rollback_journal_coordination
 """Consolidated execution behavioral regression suite (13 modules, 55 tests)."""
 
 import pickle
@@ -204,7 +205,7 @@ def test_missing_presentation_owns_source_absence_and_retired_status(comms):
     assert absent.sent_notifications() == ()
     assert absent.label == ""
     painted = ThreadStatusModel.known("missing", absent)
-    retired = ThreadStatusModel.retired("missing")
+    retired = ThreadStatusModel.known("missing", NoThreadPresentation())
     assert isinstance(painted.presentation, NoThreadPresentation)
     assert painted.lines == retired.lines
     assert painted.summary == retired.summary
@@ -615,8 +616,8 @@ def test_a_terminal_before_any_claim_records_the_refusal_instead_of_failing_the_
         succeeded.finish("edit", False, tmp_path / "coordination.sqlite3", InputId.mint(), 0)
 
 
-def test_busy_coordination_database_is_reported_as_busy(tmp_path, private_comms):
-    path = CoordinationStore.path_in(private_comms.root)
+def test_busy_coordination_database_is_reported_as_busy(tmp_path):
+    path = rollback_journal_coordination(CoordinationStore.path_in(tmp_path / "busy-root"))
     with Coordination(str(path)) as store:
         writer = sqlite3.connect(path, isolation_level=None)
         try:

@@ -846,7 +846,7 @@ class Credential:
 
 
 @dataclass(frozen=True)
-class TestConnectorSource(ConnectorClient):
+class ConnectorSourceStub(ConnectorClient):
     """The peer reads only the endpoint, credential, route and TLS trust; the test server is plain
     HTTP, which the owner's HTTPS profile refuses, so the test names them directly."""
 
@@ -863,7 +863,7 @@ async def test_an_observation_process_receives_its_sidebar_from_a_remote_core(tm
     connector = Connector(store, "http://127.0.0.1:18766", comms.root)
     wanted = ObserveSidebar(Checkout(comms.root.parent), True, True)
     async with TestServer(connector.application()) as server:
-        source = TestConnectorSource(Endpoint(server.make_url("/mcp")), Credential(granted.token))
+        source = ConnectorSourceStub(Endpoint(server.make_url("/mcp")), Credential(granted.token))
         sidebar: asyncio.Future[SidebarResult] = asyncio.get_running_loop().create_future()
 
         async def observed(result) -> None:
@@ -887,7 +887,7 @@ def test_retiring_a_peer_ends_its_relay_while_the_connector_is_still_connecting(
         listener.bind(("127.0.0.1", 0))
         listener.listen()
         port = listener.getsockname()[1]
-        peer = TestConnectorSource(Endpoint(URL(f"http://127.0.0.1:{port}")), Credential("t")).observation_peer(ViewerEnd)
+        peer = ConnectorSourceStub(Endpoint(URL(f"http://127.0.0.1:{port}")), Credential("t")).observation_peer(ViewerEnd)
         accepted, _ = listener.accept()
         with accepted:
             started = time.monotonic()
@@ -902,7 +902,7 @@ def test_an_ended_observation_reports_its_own_cause() -> None:
     """The service's traceback is reported as itself; a plain close reports the relay's recorded
     end, and waiting on the relay never rewrites that end as a retirement."""
 
-    peer = TestConnectorSource(Endpoint(URL("http://127.0.0.1:9/mcp")), Credential("token")).observation_peer(ViewerEnd)
+    peer = ConnectorSourceStub(Endpoint(URL("http://127.0.0.1:9/mcp")), Credential("token")).observation_peer(ViewerEnd)
     try:
         peer.join()
         assert not peer.thread.is_alive()
@@ -929,7 +929,7 @@ async def test_a_silent_observation_socket_ends_on_its_heartbeat(monkeypatch) ->
     app = web.Application()
     app.router.add_get("/observe", silent_observe)
     async with TestServer(app) as server:
-        peer = TestConnectorSource(Endpoint(server.make_url("/mcp")), Credential("t")).observation_peer(ViewerEnd)
+        peer = ConnectorSourceStub(Endpoint(server.make_url("/mcp")), Credential("t")).observation_peer(ViewerEnd)
         try:
             started = time.monotonic()
             await asyncio.to_thread(peer.join)
@@ -957,7 +957,7 @@ async def test_a_stalled_upgrade_times_out_and_resets_connections() -> None:
             )
 
     @dataclass(frozen=True)
-    class TrackingSource(TestConnectorSource):
+    class TrackingSource(ConnectorSourceStub):
         def reset_connections(self) -> None:
             resets.append(1)
 
@@ -1146,12 +1146,23 @@ def test_every_discovery_outcome_crosses_the_existing_wire():
     assert FieldCodec.decode(TailnetBusesRead, FieldCodec.encode(result)) == result
 
 
-async def test_the_selected_core_performs_discovery(local_core, monkeypatch):
+async def test_the_selected_core_performs_discovery(comms, tmp_path, monkeypatch):
     """Discovery runs wherever the read is answered, which is the selected Core and not the
     asking process. Replacing `seen` here therefore cannot reach it: the answer comes back
     from the child's own probe, which is the whole claim in this test's name."""
-    monkeypatch.setattr(TailnetBuses, "seen", classmethod(lambda cls: (BUS,)))
-    answer = await local_core.call(CommsTailnetBusesTool())
+    import os, shutil
+    from conftest import ui_core_reads
+    if shutil.which("tailscale") is None:
+        fake_bin = tmp_path / "fake-tailscale-bin"
+        fake_bin.mkdir()
+        stub = fake_bin / "tailscale"
+        stub.write_text('#!/bin/sh\nprintf \'{"Peer":{}}\n\'\n')
+        stub.chmod(0o755)
+        monkeypatch.setenv("PATH", f"{fake_bin}:{os.environ.get('PATH', '')}")
+    prepare_native_comms(comms)
+    async with ui_core_reads(comms) as child_core:
+        monkeypatch.setattr(TailnetBuses, "seen", classmethod(lambda cls: (BUS,)))
+        answer = await child_core.call(CommsTailnetBusesTool())
     assert isinstance(answer, TailnetBusesRead)
     assert answer != TailnetBusesRead((BUS,)), "the asking process answered its own read"
 
@@ -1168,7 +1179,7 @@ def test_profile_requests_use_core_membership_and_return_values(comms, monkeypat
     monkeypatch.setattr(TailnetBuses, "peers", classmethod(lambda cls: (PEER,)))
     refused = PeerRefusedProfile(BUS, "peer's own refusal")
     calls = []
-    monkeypatch.setattr(TailnetProfiles, "ask", classmethod(
+    monkeypatch.setattr(HostTailnetProfiles, "ask", classmethod(
         lambda cls, found, previous: calls.append((found, previous)) or refused))
     request = ServedRequest.serving(CommsTailnetProfileTool(found=BUS))
     prepare_native_comms(comms)

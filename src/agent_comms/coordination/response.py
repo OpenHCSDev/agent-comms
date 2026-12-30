@@ -279,7 +279,7 @@ class LiveResponseOwner(RegistryOwner):
                     _require_final_owner(
                         store, bus, fence, boundary.privacy, self, obligation.exact_target,
                     )
-                snapshot.settle(store.session, SucceededAttempt(), NoReasonCode(), boundary)
+                snapshot.settle(store.session, SucceededAttempt(), NoReasonCode(), boundary, allow_unanswered_broadcast=True)
                 return store.get(fence.execution_id)
 
     def resolve_retained(

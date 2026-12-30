@@ -51,10 +51,7 @@ from agent_comms.team.team_hud import (
 from agent_comms.team.team_service import TeamService
 from agent_comms.ui_model.hud_groups import HudUnavailableGroup
 from agent_comms.ui_model.teammate_state import TeammateState
-from agent_comms.projects.commit_graph import CheckoutHistory
 from agent_comms.planning.plan_reading import PlanReading
-from agent_comms.projects.repo import Repo
-from itertools import chain
 from typing import ClassVar
 
 
@@ -496,35 +493,3 @@ class TeamHeartbeat(
             trim_allocator_heap()
         return tuple(observed)
 
-    def begin_pass(self) -> None:
-        """A new pass asks every source again; an unread answer is never carried into it."""
-        with self.lock:
-            self.prepared = ()
-
-    def observed(
-        self, repo: Repo, todos: tuple[Todo, ...], history: CheckoutHistory,
-    ) -> PlanReading:
-        current = super().observed(repo, todos, history)
-        with self.lock:
-            prepared, plans = self.prepared, self.plans
-        reading = next(chain(
-            (plan.current(todos, current.main) for plan in prepared if plan.main.repo == repo),
-            (plan.following(todos, current.main) for plan in plans if plan.main.repo == repo),
-        ), current)
-        with self.lock:
-            self.prepared = (*(plan for plan in self.prepared if plan.main.repo != repo), reading)
-        return reading
-
-    def finish_pass(self) -> None:
-        """Retain each repository's one shared reading of this pass, once, however many
-        teammates observed it; the next pass prepares from what was retained."""
-        with self.lock:
-            prepared, self.prepared = self.prepared, ()
-        retained = tuple(
-            reading.following(reading.todos, reading.main)
-            for reading in prepared
-        )
-        repos = {reading.main.repo for reading in retained}
-        with self.lock:
-            self.plans = (*(plan for plan in self.plans if plan.main.repo not in repos),
-                          *retained)

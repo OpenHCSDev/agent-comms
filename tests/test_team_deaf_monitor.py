@@ -66,10 +66,11 @@ async def _run_unconfirmed_monitor_reports_team_deaf_once(
     async def beat():
         await heartbeat.run(lambda: nullcontext(held_bus))
 
+    from agent_comms.registry.service_sender import BusSystemSender
     def alarms():
         with held_bus.bus.bus.observing() as db:
             sequences = tuple(row.seq for row in Addressed.table.select(
-                db, sender=owner_thread, target=CommsTag.channel(),
+                db, sender=BusSystemSender.sender, target=CommsTag.channel(),
             ))
         return tuple(message for sequence in sequences
                      if (message := held_bus.bus.bus.lookup(sequence)).task == TeamNotice())
@@ -120,7 +121,7 @@ async def _run_unconfirmed_monitor_reports_team_deaf_once(
                 await beat()
                 assert alarms() == (alarm,)
                 update, = latest_addressed(held_bus.bus.bus, 
-                    frozenset({owner_thread}), frozenset({"colleague"}),
+                    frozenset({BusSystemSender.sender}), frozenset({"colleague"}),
                 )
                 # The board's open lines wake every beat (TeamPings); reconnecting
                 # must add no line of its own.

@@ -81,9 +81,7 @@ const {session}=await pi.createAgentSession({cwd,agentDir,modelRuntime:runtime,
     settingsManager:settings,sessionManager:manager,resourceLoader:loader});
 try {
     const before=readFileSync(manager.getSessionFile());
-    const provider={systemPrompt:session.systemPrompt,
-        messages:await session.agent.convertToLlm(session.messages.slice()),
-        tools:session.agent.state.tools};
+    const provider={messages:await session.agent.convertToLlm(session.messages.slice())};
     const captured=await TurnContext.capture(session,provider);
     const full=captured.full();
     {

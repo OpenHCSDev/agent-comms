@@ -1,3 +1,4 @@
+from conftest import rollback_journal_coordination
 """Current subscription contract exercised across an actual owner Unix socket."""
 
 import asyncio
@@ -25,6 +26,7 @@ pytestmark = pytest.mark.skipif(os.name == "nt", reason="POSIX owner socket")
 
 
 async def test_subscription_busy_read_retains_original_traceback(tmp_path, caplog):
+    rollback_journal_coordination(tmp_path / "wire" / "coordination.sqlite3")
     comms = wire(tmp_path / "wire")
     owner = CommsAgent(comms, auto_wake=False)
     client = CommsAgent(comms, auto_wake=False)

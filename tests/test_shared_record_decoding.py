@@ -11,7 +11,6 @@ from agent_comms.nominal.field_codec import (
     FrozenRecordMember,
     MalformedRecord,
     RecordMember,
-    FrozenRecordMember,
     SharedValueDecoding,
 )
 
@@ -20,6 +19,9 @@ from agent_comms.nominal.field_codec import (
 class SharedSample(FrozenRecordMember):
     values: list[int]
     calls: ClassVar[int] = 0
+
+    def __deepcopy__(self, memo):
+        return SharedSample(deepcopy(self.values, memo))
 
     @classmethod
     def from_wire(cls, data):

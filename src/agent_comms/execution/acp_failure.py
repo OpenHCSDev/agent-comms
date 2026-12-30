@@ -9,9 +9,12 @@ import json
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
-from typing import Annotated, ClassVar, Literal, NoReturn
+from typing import Annotated, ClassVar, Literal, NoReturn, Protocol
 
-from acp import RequestError
+
+class AcpErrorLike(Protocol):
+    code: int
+    data: object
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 
 from agent_comms.coordination.errors import Refused
@@ -196,7 +199,7 @@ class RequestFailure:
         return {"agentCommsFailure": FieldCodec.encode(self)}
 
     @classmethod
-    def from_error(cls, error: RequestError) -> RequestFailure:
+    def from_error(cls, error: AcpErrorLike) -> RequestFailure:
         return FieldCodec.decode(ErrorValue, error.data).original_root().request_failure(
             error.code, str(error)
         )

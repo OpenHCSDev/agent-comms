@@ -229,7 +229,7 @@ class PendingTool(ToolState, declared_name='pending'):
 class RunningTool(PendingTool, declared_name='running'):
     """The call has its arguments and has started: its draft holds its start."""
 
-    time: EndedPartTime
+    time: StartedPartTime
 
     def started_at(self, message: AssistantMessage) -> RecordedEventTime:
         return RecordedEventTime(self.time.start / 1000)
@@ -238,10 +238,12 @@ class RunningTool(PendingTool, declared_name='running'):
         return (call.started(part.id, at.at),)
 
 
-class EndedPartTime(WireModel):
-    end: int | float = Field(...)
-
+class StartedPartTime(WireModel):
     start: int | float
+
+
+class EndedPartTime(StartedPartTime):
+    end: int | float = Field(...)
 
 
 class EndedTool(ToolState):

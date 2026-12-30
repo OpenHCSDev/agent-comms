@@ -84,6 +84,7 @@ from agent_comms.nominal.field_codec import (
     MalformedRecord,
     ToolCallId,
     TurnId,
+    WireAbsentNone,
     WireName,
     WireNullDefault,
     WireOmitDefault,
@@ -786,7 +787,7 @@ class MessageStart(AcceptsPrompt, DurableNativePiEvent):
 @dataclass(frozen=True, kw_only=True)
 class MessageUpdate(AcceptsPrompt, DurableNativePiEvent):
     assistant_message_event: Annotated[
-        NoDelta | PiDelta, WireName("assistantMessageEvent")
+        NoDelta | PiDelta, WireName("assistantMessageEvent"), WireAbsentNone()
     ] = NoDelta()
     message: StreamedMessage = field(default_factory=StreamedMessage)
     usage: Annotated[PiUsage, WireOmitDefault(), WireNullDefault()] = UnreportedUsage()
@@ -898,6 +899,9 @@ class Response(DurableNativePiEvent, NativeResponseFailureRead):
             "success": FieldCodec.encode(self.success),
             "error": FieldCodec.encode(self.error),
         }
+
+    def record_rejection(self, document: dict[str, object]) -> None:
+        document["native_response"] = self.rejection_details()
 
     async def apply(self, session: TurnSession) -> AsyncIterator[events.AgentEvent]:
         owner = session.native.reader.correlate(self)

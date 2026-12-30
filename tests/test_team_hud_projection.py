@@ -172,7 +172,7 @@ def test_disclosure_reuses_original_children_and_declared_identity() -> None:
     assert text.sequence_key == EntityKey(Teammate, (EntityKey(type(unit.unit), (unit.unit.name,)),))
     # Identity-only text still discloses every original field, including hidden HUD columns.
     assert tuple(child.key for child in text.children) == tuple(
-        FieldKey(Teammate, plan.name) for plan in FieldCodec.field_plans(Teammate) if plan.records)
+        FieldKey(Teammate, plan.name) for plan in FieldCodec.field_plans(Teammate) if plan.recorded())
     assert next(child for child in text.children if child.key == FieldKey(Teammate, "strikes")).value.value == unit.strikes
 
     mapping = DisclosureText.describe({"units": (unit,)})

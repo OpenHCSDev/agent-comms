@@ -64,10 +64,11 @@ def test_private_owner_rename_during_active_attempt_can_complete(tmp_path, manag
     lookup = comms.registry.require("beta").incarnation.lookup
     with Coordination(str(comms.root / "coordination.sqlite3")) as store:
         before = store.participants.get(lookup)
-        store.create("rename-active", AcpOrigin, lookup, 1)
+        gen = before.owner_identity.generation
+        store.create("rename-active", AcpOrigin, lookup, gen)
         store.mark_pending("rename-active", expected_revision=1)
         fence = store.start(AttemptStart(
-            "rename-active", 1, lookup, 1, prepare_fence_token(),
+            "rename-active", lookup, gen, 1, prepare_fence_token(),
             expected_execution_revision=2, expected_pointer_revision=0,
         )).value.fence
         active = store.participants.get(lookup)

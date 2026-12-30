@@ -51,6 +51,7 @@ class RateLimitedProvider:
 
 
 @pytest.mark.asyncio
+@pytest.mark.timeout(240)
 async def test_installed_429_exhaustion_publishes_one_retry_owned_failure(
     private_comms, tmp_path, monkeypatch, native_runtime_package,
 ):

@@ -250,13 +250,14 @@ def test_recent_heartbeat_reads_only_its_turn_window(held_bus, monkeypatch):
                 tool_name="read", timestamp=since + index),),
         )
     read_turns = []
-    events_in = ExternalItemRow.events_in
+    records_in = ExternalItemRow.records_in.__func__
 
-    def read_events(row, connection):
-        read_turns.append(row.turn_id)
-        return events_in(row, connection)
+    def read_records(cls, connection, thread_lookup, rows):
+        rows = tuple(rows)
+        read_turns.extend(row.turn_id for row in rows)
+        return records_in(cls, connection, thread_lookup, rows)
 
-    monkeypatch.setattr(ExternalItemRow, "events_in", read_events)
+    monkeypatch.setattr(ExternalItemRow, "records_in", classmethod(read_records))
     turns = frame.recent_turns(held_bus, worker)
     assert tuple(turn.turn_id for turn in turns) == ("turn-5", "turn-4")
     assert read_turns == ["turn-5", "turn-4"]
@@ -295,9 +296,10 @@ def test_started_turn_on_delivered_order_is_moving_not_stalled(held_bus):
         assert isinstance(state, Moving)
 
 
-def test_claim_is_a_team_question_not_a_verified_delivery(held_bus, claim_order):
+def test_claim_is_a_team_question_not_a_verified_delivery(held_bus, claim_order, monkeypatch):
     comms = held_bus
     claim = claim_order("P1")
+    monkeypatch.setattr(time, "time", lambda: claim.message.timestamp + AwaitingTeam.seconds + 1)
     with LaunchRoot.from_path(comms.root).selected():
         (state,) = state_cards(comms, AwaitingTeam)
         (question,) = state.owed

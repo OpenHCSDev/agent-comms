@@ -689,6 +689,16 @@ class Thread(
         return replace(self, offered=UnobservedTools(),
                        offered_before_restart=self.offered.restarted_over(self.offered_before_restart))
 
+    def has_forkable_history(self, reader: ForkHistoryReader) -> bool:
+        del reader
+        if not self.runtime.is_resumable():
+            return False
+        path = Path(self.runtime.path)
+        if not path.is_file():
+            return False
+        lines = path.read_text(errors="replace").splitlines()
+        return sum(1 for line in lines if line.strip()) > 1
+
     def fork_history(self, reader, limits):
         """Read this source through the owner of its conversation format."""
         return reader.native_fork_history(self, limits)
@@ -1205,7 +1215,9 @@ class Thread(
             status.display_label(), self.backend, owner=owner)
 
     def left_native_runtime(
-        self, options, previous_backend: type[AgentBackend] | None = None,
+        self,
+        options: NativeRuntimeRetirement,
+        previous_backend: type[AgentBackend] | None = None,
     ) -> None:
         """After its owner's own pick: retire if the pick moved the thread to another backend."""
         if previous_backend is not None and self.backend is not previous_backend:
@@ -1362,7 +1374,9 @@ class ExternalThread(UnsupportedCliModelAccess, Thread):
             info.cli_session, info.cli_directory, owner=owner)
 
     def left_native_runtime(
-        self, options, previous_backend: type[AgentBackend] | None = None,
+        self,
+        options: NativeRuntimeRetirement,
+        previous_backend: type[AgentBackend] | None = None,
     ) -> None:
         """A thread its owner just moved onto a CLI inbox no longer runs on that runtime."""
         del previous_backend
@@ -1442,11 +1456,25 @@ class ExternalThread(UnsupportedCliModelAccess, Thread):
         which grant originally created it."""
         del join_child
 
+    def has_forkable_history(self, reader: ForkHistoryReader) -> bool:
+        return reader.has_external_fork_history(self.name)
+
     def fork_history(self, reader, limits):
         return reader.external_fork_history(self, limits)
 
     def require_external_cancel_harness(self):
         return self.cli_identity.require_harness()
+
+
+class NativeRuntimeRetirement(ABC):
+    @abstractmethod
+    def schedule_retire_after_switch(self) -> None: ...
+
+
+class ForkHistoryReader(ABC):
+    @abstractmethod
+    def has_external_fork_history(self, name: str) -> bool: ...
+
 
 class ServiceThread(Thread):
     """A platform publisher has neither a prompt executor nor a CLI bridge."""

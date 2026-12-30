@@ -13,8 +13,11 @@ from traceback import TracebackException
 
 from metaclass_registry.mro_dispatch import MroDispatch, handles
 
-from agent_comms.execution.native_failures import NativeRequestFailure
-from agent_comms.execution.pi_events import Response
+from agent_comms.execution.native_failures import (
+    UNRECORDED_NATIVE_RESPONSE,
+    NativeRequestFailure,
+    NativeResponseFailureRead,
+)
 from agent_comms.execution.process_platform import ProcessPlatform
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.nominal.field_codec import (
@@ -62,7 +65,7 @@ def record_terminal_failure(
     failure: TurnFailure,
     sequences: tuple[int, ...],
     measurements: Mapping[str, object] | None = None,
-    native_response: Response | None = None,
+    native_response: NativeResponseFailureRead = UNRECORDED_NATIVE_RESPONSE,
     source_error: BaseException | None = None,
 ) -> Path:
     """Persist before publishing the failure notice; this record grants no retry authority."""
@@ -78,7 +81,7 @@ def record_terminal_failure(
         )
         if type(value := measurements.get(key)) is int
     }
-    document = {
+    document: dict[str, object] = {
         "version": 1,
         "subject": subject,
         "thread": thread,
@@ -88,8 +91,7 @@ def record_terminal_failure(
         "measurements": safe,
         "outcome": "failed; inputs must not be replayed automatically",
     }
-    if native_response is not None:
-        document["native_response"] = native_response.rejection_details()
+    native_response.record_rejection(document)
     document.update(DiagnosticDocument.source_error_evidence(DiagnosticSourceError.from_optional(source_error)))
     return DiagnosticDocument.write(root, subject, document)
 
