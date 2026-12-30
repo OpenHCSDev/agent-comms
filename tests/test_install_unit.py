@@ -35,6 +35,8 @@ def systemd(tmp_path, monkeypatch, user_manager):
     fake.write_text(FAKE.format(python=sys.executable, record=str(record)))
     fake.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    from agent_comms.execution.child_process import SystemdUserManager
+    monkeypatch.setattr(SystemdUserManager, "reload", lambda self: None)
     monkeypatch.setattr(subprocess, "check_output", lambda command, **options: "inactive")
     return record
 

@@ -172,7 +172,7 @@ def test_a_picked_session_runs_with_its_pickers_declared_variables_and_no_others
         assert environ["XDG_CONFIG_HOME"] == str(tmp_path)
         assert "XDG_DATA_HOME" not in environ
         assert environ["PATH"].split(os.pathsep)[0] == str(Path.home() / ".local/bin")
-        assert environ["PATH"].endswith(os.environ["PATH"])
+        assert environ["PATH"].split(os.pathsep) == list(dict.fromkeys([str(Path.home() / ".local/bin"), *os.environ["PATH"].split(os.pathsep)]))
         assert "FAKE_API_KEY" not in environ
         assert b"picker-secret" not in Path(f"/proc/{server_pid}/cmdline").read_bytes()
         assert not list(tmp_path.glob("comms-session-*"))

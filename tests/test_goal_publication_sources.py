@@ -369,8 +369,6 @@ async def test_ready_goal_publications_share_one_source_cut_and_late_locks_read_
         waits.append(store.path)
         return original_waits(store)
 
-    if _pending_menus := tuple(agent.sessions.menus._tasks):
-        await asyncio.gather(*_pending_menus)
     try:
         with monkeypatch.context() as patch:
             patch.setattr(type(comms.registry.store), "snapshot", registry)

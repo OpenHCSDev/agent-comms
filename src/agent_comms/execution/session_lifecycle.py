@@ -337,6 +337,13 @@ class SessionConfigOptions(
         self._observed_owners.pop(session_id, None)
         self.publications.pop(session_id, None)
 
+    async def observe_owner_authentication(self, session_id: AcpSessionId) -> None:
+        """Publish an observed session's configuration options while its owner is active."""
+        if session_id in self._observed_owners:
+            await self._observed_owners[session_id].observe_live(
+                partial(self.publish_configuration, session_id),
+            )
+
     async def _observe_configuration(self) -> None:
         configuration = await CoordinationWork.run_worker(partial(ConfigOptions.for_route, self.comms.route))
         sources = (

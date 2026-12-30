@@ -476,11 +476,15 @@ class ConfigOptions(ConfigCatalogSource, NativeModels):
         self, session_id: AcpSessionId, publish: Callable[[AcpSessionId], Awaitable[object]],
     ) -> None:
         """The session retires this configuration's watch with its other producers."""
+        revision = self.launch.configuration.auth_revision()
         async with aclosing(Bus.watch_sources(
             *(FileSource(path) for path in self.launch.configuration.catalog_files),
         )) as observations:
             async for _ in observations:
-                await publish(session_id)
+                current = self.launch.configuration.auth_revision()
+                if current != revision:
+                    revision = current
+                    await publish(session_id)
 
     def native_environment(
         self, thread: Thread, snapshot: RegistrySnapshot,

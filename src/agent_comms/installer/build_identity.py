@@ -160,6 +160,15 @@ class InstalledBuild(ABC):
 @dataclass(frozen=True)
 class NoInstalledBuild(InstalledBuild):
     def containing(self, commits: tuple[str, ...], directory: Path) -> CommitInstallation:
+        try:
+            repository = Repo.of(directory).github
+        except FailedGitCommand as error:
+            return UnreadableCheckoutCommitInstallation(directory, str(error))
+        if not any(
+            member.repository == repository
+            for member in RuntimePackage.members_with(RuntimePackage)
+        ):
+            return UninstalledRepositoryCommitInstallation(repository)
         return NoRuntimeCommitInstallation()
 
 

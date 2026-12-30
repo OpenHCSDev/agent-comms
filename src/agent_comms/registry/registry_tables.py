@@ -613,6 +613,9 @@ class RegistryRowStore(SharedFileTables, DurableStore, RegistryFile, TurnRows):
         """The family a registry row names, known before the registry's lock is taken: a
         removal row records which named-row family it removed from."""
         RegistryNamedRow.acquire_declarations()
+        cls.acquire_schema_declarations()
+        for family in RegistryFamily.__subclasses__():
+            family.acquire_schema_declarations()
 
     def mark(self) -> RegistryRevisionMark:
         with self.snapshot() as db:

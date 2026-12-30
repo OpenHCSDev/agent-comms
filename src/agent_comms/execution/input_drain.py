@@ -1104,7 +1104,7 @@ class InputDrain(
                 owner=owner,
                 stop=OwnerStop(self.comms.owners.maintenance),
                 auth_observer=self.runtime.background(configuration.observe_authentication(
-                    session_id, self.sessions.config.publish_configuration,
+                    session_id, self.sessions.config.observe_owner_authentication,
                 )),
             )
         owned = self.drained[session_id].owned()

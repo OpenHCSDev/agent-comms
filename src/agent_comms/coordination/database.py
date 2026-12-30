@@ -114,6 +114,7 @@ class CoordinationStore(ClosableResource, FileStore, CarriedWriter, ReconciledFi
     ) -> None:
         super().__init__(Path(path))
         self._prepare_private_file()
+        self.schema_at(self.path).acquire_schema_declarations()
         with CoordinationReadUnavailable.checking():
             self._connection = self._open_connection(contention)
             try:
