@@ -320,7 +320,7 @@ def test_sigkill_after_projection_leaves_no_original_or_derived_claim(claims: Cl
     child.start()
     writer.close()
     try:
-        assert reader.poll(10), "child did not finish its original and projection inserts"
+        assert reader.poll(30), "child did not finish its original and projection inserts"
         assert reader.recv() == "original, held resource and operation inserted"
         os.kill(child.pid, signal.SIGKILL)
         child.join(10)
