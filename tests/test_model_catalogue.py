@@ -270,3 +270,71 @@ def test_every_read_on_the_bus_shares_a_cli_listing_whichever_comms_or_process_s
     assert [model.value for model in codex_cli.listing.offered()] == [
         "openai-codex/sol-2", "openai-codex/terra-1"]
     assert launches.read_text() == "started\n"
+
+
+def test_thinking_config_option_reads_reasoning_choices_from_native_models(
+    tmp_path: Path, native_runtime_package,
+) -> None:
+    """ThinkingLevelConfigOption resolves non-hardcoded provider levels from reasoning_choices
+    for both UndeclaredModel (--provider/--model launch args) and DeclaredModel, coalesced once."""
+    from dataclasses import dataclass
+    from agent_comms.comms import resolve_comms_route
+    from agent_comms.execution.config_options import ConfigOptions, NativeModelSource, ThinkingLevelConfigOption
+    from agent_comms.execution.process_platform import ProcessIdentity
+    from agent_comms.installer.model_listing import CatalogChoice, CatalogModel, ReasoningOption
+    from agent_comms.registry.thread_model import DeclaredModel
+    from agent_comms.registry.threads import NativeThread
+    from agent_comms.transport.owner_requests import RetainedOwnerLaunch
+    from bus_record_fixture import prepare_native_comms
+
+    calls: list[Path] = []
+
+    @dataclass(frozen=True)
+    class _FixtureModels(NativeModelSource):
+        async def choices(self, owner: ConfigOptions, worktree: Path) -> list[CatalogModel]:
+            del owner
+            calls.append(worktree)
+            return [
+                CatalogModel(
+                    name="Local fixture",
+                    value="response-local/fixture",
+                    options=tuple(
+                        ReasoningOption.reported(
+                            (CatalogChoice.titled("low"), CatalogChoice.titled("high")),
+                            "low",
+                        )
+                    ),
+                ),
+            ]
+
+        async def qualified(self, owner: ConfigOptions, worktree: Path) -> tuple[str, ...]:
+            return tuple(c.value for c in await self.choices(owner, worktree))
+
+    async def run() -> None:
+        comms = prepare_native_comms(wire(tmp_path / "wire"))
+        wt = tmp_path / "wt"
+        wt.mkdir()
+        launch = RetainedOwnerLaunch(
+            process=ProcessIdentity.capture(os.getpid()),
+            interpreter=sys.executable,
+            environment={"AGENT_COMMS_AGENT_BIN": "pi", "AGENT_COMMS_AGENT_ARGS": "--provider response-local --model fixture"},
+        )
+        source = _FixtureModels()
+        cfg = ConfigOptions(launch, resolve_comms_route(comms.root))
+        cfg.models = source
+        cfg.package = native_runtime_package
+        option = cfg.catalog_for(ThinkingLevelConfigOption)
+
+        inherited_thread = NativeThread("inherited-worker", frozenset(), Checkout(wt))
+        declared_thread = NativeThread(
+            "declared-worker", frozenset(), Checkout(wt), model=DeclaredModel("response-local/fixture"),
+        )
+        assert [(c.value, c.name) for c in await option.choices(inherited_thread)] == [
+            ("low", "Low"), ("high", "High"),
+        ]
+        assert [(c.value, c.name) for c in await option.choices(declared_thread)] == [
+            ("low", "Low"), ("high", "High"),
+        ]
+        assert len(calls) == 1
+
+    asyncio.run(run())

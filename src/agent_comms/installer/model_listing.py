@@ -114,6 +114,10 @@ class ModelOption(TaggedUnion, affix="Option"):
         """Options this CLI contributes on top of Pi's native model listing."""
         return ()
 
+    def reasoning_choices(self) -> tuple[CatalogChoice, ...]:
+        """Choices this option contributes to the thinking-level catalog."""
+        return ()
+
     def applies_to(self, plan: FieldPlan) -> bool:
         return isinstance(self, Catalog.read(plan.annotation, NotARole))
 
@@ -143,6 +147,9 @@ class NotARole:
 @dataclass(frozen=True)
 class ReasoningOption(OptionValues, ModelOption, ThinkingSetting):
     """How hard the model thinks: the request's thinking level."""
+
+    def reasoning_choices(self) -> tuple[CatalogChoice, ...]:
+        return self.choices
 
     @classmethod
     def applicable(cls) -> frozenset[str]:

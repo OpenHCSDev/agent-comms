@@ -977,12 +977,13 @@ async def test_inbox_settled_owed_weighs_bus_committed_despite_row_moved(
         DrainedSession,
         DrainOwed,
         InboxSettled,
+        PrivateObservation,
         PrivateObservationState,
         RowMoved,
     )
     from bus_record_fixture import prepare_native_comms
 
-    class _CutNote(PrivateObservationState):
+    class _CutNote(PrivateObservation):
         def __init__(self, unobserved: bool) -> None:
             self._unobserved = unobserved
 
@@ -1021,6 +1022,27 @@ async def test_inbox_settled_owed_weighs_bus_committed_despite_row_moved(
         assert isinstance(session_quiet.inbox, InboxSettled)
         assert BusCommitted() not in session_quiet.inbox.unweighed
         assert RowMoved() in session_quiet.inbox.unweighed
+
+        # Case 3: Unweighed RowMoved survives every non-observer InboxDebt transition
+        # (changed -> DrainOwed, confirmed, begin_drain -> InboxDraining, settled, abandoned,
+        # and NoteVoided) until _observe_inbox explicitly dismisses RowMoved.
+        from agent_comms.execution.input_drain import PendingTaken
+
+        owed_from_settled = session_quiet.inbox.changed()
+        assert isinstance(owed_from_settled, DrainOwed)
+        assert RowMoved() in owed_from_settled.unweighed
+        confirmed = owed_from_settled.confirmed()
+        assert isinstance(confirmed, InboxSettled) and RowMoved() in confirmed.unweighed
+        draining = owed_from_settled.begin_drain()
+        assert RowMoved() in draining.retained_weighed()
+        settled_after_drain = draining.settled(_CutNote(False))
+        assert isinstance(settled_after_drain, InboxSettled) and RowMoved() in settled_after_drain.unweighed
+        abandoned = draining.abandoned()
+        assert isinstance(abandoned, DrainOwed) and RowMoved() in abandoned.unweighed
+        voided = PendingTaken().reaching(settled_after_drain)
+        assert isinstance(voided, DrainOwed) and RowMoved() in voided.unweighed
+        dismissed = settled_after_drain.dismissing(RowMoved())
+        assert isinstance(dismissed, InboxSettled) and RowMoved() not in dismissed.unweighed
     finally:
         blocker.set()
         await wake_task

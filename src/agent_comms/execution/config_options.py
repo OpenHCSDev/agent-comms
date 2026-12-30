@@ -29,7 +29,6 @@ from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.native_arguments import NativeArguments
 from agent_comms.execution.pi_commands import (
     GetAvailableModels,
-    GetAvailableThinkingLevels,
     SetThinkingLevel,
 )
 from agent_comms.execution.pi_vocabulary import ServiceTier
@@ -60,7 +59,7 @@ from agent_comms.registry.agent_settings_wire import (
     ThinkingSetting,
 )
 from agent_comms.registry.registry_document import RegistrySnapshot
-from agent_comms.registry.thread_model import CatalogSelection, CliInboxSelection
+from agent_comms.registry.thread_model import ThreadModel, CatalogSelection, CliInboxSelection
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.thread_settings import ContextEditPolicy
 from agent_comms.registry.threads import (
@@ -144,10 +143,15 @@ class ModelListings:
     def refresh_native(self, owner: ConfigOptions, worktree: Path) -> None:
         with self._lock:
             self.native.pop(owner.native_listing_key(worktree), None)
+            self.native.pop(
+                owner.native_listing_key_for(worktree, owner.models.reasoning_source()), None,
+            )
 
-    async def native_choices(self, owner: ConfigOptions, worktree: Path) -> list[CatalogModel]:
+    async def native_choices(
+        self, owner: ConfigOptions, worktree: Path, source: NativeModelSource,
+    ) -> list[CatalogModel]:
         """Pi and provider tabs share one observation, including concurrent event loops."""
-        key = owner.native_listing_key(worktree)
+        key = owner.native_listing_key_for(worktree, source)
         with self._lock:
             pending = self.native.get(key)
             produce = pending is None or (pending.done() and pending.exception() is not None)
@@ -156,7 +160,7 @@ class ModelListings:
                 self.native[key] = pending
         if produce:
             try:
-                pending.set_result(await owner.models.choices(owner, worktree))
+                pending.set_result(await source.choices(owner, worktree))
             except BaseException as error:
                 pending.set_exception(error)
                 raise
@@ -317,20 +321,19 @@ class ThinkingLevelConfigOption(ThinkingSetting, SessionConfigOption):
 
     async def discover(self, thread: CatalogSelection) -> list[CatalogChoice]:
         for model in thread.model.thinking_level_models():
-            declared_levels = (
-                model.native(self.owner.agent_args).provider_type.thinking_levels()
-            )
+            effective = model.native(self.owner.agent_args)
+            declared_levels = effective.provider_type.thinking_levels()
             if declared_levels:
                 return [CatalogChoice(value=level, name=level.title()) for level in declared_levels]
-            data = await GetAvailableThinkingLevels().discover(
-                self.owner.launch.binary,
-                model.native(self.owner.agent_args).argv,
-                self.owner.route.root,
-                package=self.owner.package, configuration=self.owner.launch.configuration,
-                worktree=thread.project_path,
-            )
-            levels = [member.declared_name for member in data.levels]
-            return [CatalogChoice(value=level, name=level.title()) for level in levels]
+            selected = str(ThreadModel.selected_by(effective))
+            for choice in await self.owner.reasoning_choices(thread.project_path):
+                if choice.value == selected:
+                    return [
+                        item
+                        for option in choice.options
+                        for item in option.reasoning_choices()
+                    ]
+            return []
         return []
 
     async def apply(
@@ -379,6 +382,9 @@ class NativeModelSource(DeclaredFamily, affix="Models"):
                        if value.strip())
         return SpecifiedModels(values) if values else DiscoveredModels()
 
+    def reasoning_source(self) -> NativeModelSource:
+        return self
+
     async def choices(self, owner: ConfigOptions, worktree: Path) -> list[CatalogModel]:
         return [CatalogModel(value=value, name=value)
                 for value in dict.fromkeys(await self.qualified(owner, worktree))]
@@ -390,6 +396,9 @@ class NativeModelSource(DeclaredFamily, affix="Models"):
 @dataclass(frozen=True)
 class SpecifiedModels(NativeModelSource):
     values: tuple[str, ...]
+
+    def reasoning_source(self) -> NativeModelSource:
+        return DiscoveredModels()
 
     async def qualified(self, owner: ConfigOptions, worktree: Path) -> tuple[str, ...]:
         return self.values
@@ -449,16 +458,26 @@ class ConfigOptions(ConfigCatalogSource, NativeModels):
         return RootLaunch.package_for_command(self.route, self.launch.binary, LaunchRuntime.running())
 
     async def native_choices(self, worktree: Path) -> list[CatalogModel]:
-        return await MODEL_LISTINGS.native_choices(self, worktree)
+        return await MODEL_LISTINGS.native_choices(self, worktree, self.models)
+
+    async def reasoning_choices(self, worktree: Path) -> list[CatalogModel]:
+        return await MODEL_LISTINGS.native_choices(
+            self, worktree, self.models.reasoning_source(),
+        )
 
     def native_listing_key(self, worktree: Path) -> tuple[object, ...]:
+        return self.native_listing_key_for(worktree, self.models)
+
+    def native_listing_key_for(
+        self, worktree: Path, source: NativeModelSource,
+    ) -> tuple[object, ...]:
         """Pi's list follows its project, its launch, its configured source and its logins."""
         return (
             worktree,
             self.launch.binary,
             self.package.path,
             self.agent_args.argv,
-            self.models,
+            source,
             self.launch.configuration.auth_revision(),
         )
 
