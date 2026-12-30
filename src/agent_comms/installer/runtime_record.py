@@ -70,8 +70,8 @@ class ToadPackage(RuntimePackage, ConsoleScriptPackage):
 
 
 class TextualPackage(RuntimePackage):
-    distribution = "textual"
-    repository = RepositoryName("OpenHCSDev", "textual")
+    distribution = "textual-nominal"
+    repository = RepositoryName("OpenHCSDev", "textual-nominal")
 
 
 class RecordedResolution(BaseModel):

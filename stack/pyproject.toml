@@ -15,7 +15,7 @@ dependencies = [
     # shared test interpreter lost pytest-asyncio, pytest-timeout and pytest-xdist.
     "agent-comms[dev]",
     "batrachian-toad",
-    "textual[syntax]",
+    "textual-nominal[syntax]",
 ]
 
 [tool.uv]
@@ -34,7 +34,7 @@ override-dependencies = [
     "polystore",
     "pycodify",
     "python-introspect",
-    "textual[syntax]",
+    "textual-nominal[syntax]",
     "ui-theme",
     "zmqruntime",
 ]
@@ -50,6 +50,6 @@ polystore = { git = "https://github.com/OpenHCSDev/polystore", branch = "main" }
 pycodify = { git = "https://github.com/OpenHCSDev/pycodify", branch = "main" }
 python-introspect = { git = "https://github.com/OpenHCSDev/python-introspect", branch = "main" }
 batrachian-toad = { git = "https://github.com/OpenHCSDev/toad", branch = "main" }
-textual = { git = "https://github.com/OpenHCSDev/textual", branch = "main" }
+textual-nominal = { git = "https://github.com/OpenHCSDev/textual-nominal", branch = "main" }
 ui-theme = { git = "https://github.com/OpenHCSDev/ui-theme", branch = "main" }
 zmqruntime = { git = "https://github.com/OpenHCSDev/ZMQRuntime", branch = "main" }

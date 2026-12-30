@@ -293,7 +293,7 @@ def test_checkout_add_allocates_a_declared_sibling_repository_before_it_exists(
     destination = rule.repository_checkout(rule.initial_roots(worker.name), "P1", sibling.github)
     assert not destination.exists()
     assert rule.owns_checkout(worker, destination, sibling.github, RepositoryReads())
-    assert not rule.owns_checkout(worker, destination, RepositoryName("OpenHCSDev", "textual"), RepositoryReads())
+    assert not rule.owns_checkout(worker, destination, RepositoryName("OpenHCSDev", "textual-nominal"), RepositoryReads())
     command = ("--root", str(comms.root), "repository-checkout", "--from", "worker")
     result = core_process(*command, "add", "P1", sibling.github.to_wire())
     assert result.returncode == 0, result.stderr

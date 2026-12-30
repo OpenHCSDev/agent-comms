@@ -227,7 +227,7 @@ def manifest(core="core", toad=TOAD_COMMIT, wheel="old-wheel"):
                     "version": "2",
                     "source": {"url": "https://example/toad", "vcs_info": {"commit_id": toad}},
                 },
-                "textual": {
+                "textual-nominal": {
                     "version": "3",
                     "source": {
                         "url": "https://example/textual",
@@ -261,7 +261,7 @@ def lock():
                     "source": {"git": f"https://example/toad#{TOAD_COMMIT}"},
                 },
                 {
-                    "name": "textual",
+                    "name": "textual-nominal",
                     "version": "3",
                     "source": {"git": f"https://example/textual#{TEXTUAL_COMMIT}"},
                 },
@@ -338,7 +338,7 @@ def test_the_stack_relocks_every_branch_tracking_package_and_refuses_a_unit_bran
     path = Path(__file__).resolve().parents[1] / "stack" / "uv.lock"
     lock = ResolvedLock.read(path)
     tracked = lock.tracked()
-    assert {"batrachian-toad", "metaclass-registry", "textual"} <= set(tracked)
+    assert {"batrachian-toad", "metaclass-registry", "textual-nominal"} <= set(tracked)
     assert set(StackSources.sources(path.parent)) <= set(tracked)
     document = tomllib.loads(path.read_text())
     toad = next(entry for entry in document["package"] if entry["name"] == "batrachian-toad")
