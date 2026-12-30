@@ -21,7 +21,8 @@ from agent_comms.execution.acp_extension import (
 )
 from agent_comms.execution.historical_native_inputs import HistoricalNativeInput
 from agent_comms.execution.native_entries import NativeEvidenceScope
-from agent_comms.execution.native_input_owner import ParticipantOwner, RegistryOwner
+from agent_comms.coordination.participant_owner import ParticipantOwner
+from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.native_input_record import NativeInputReference
 from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_runtime_input import (

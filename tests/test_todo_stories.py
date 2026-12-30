@@ -18,6 +18,7 @@ from agent_comms.nominal.field_codec import (
 from agent_comms.planning.order_story import StoryEvent
 from agent_comms.planning.order_words import StrikeReason
 from agent_comms.planning.orders import (
+    LeaveRequestTodo,
     AcceptedVerdict,
     Assignment,
     CheckedProblemOrder,
@@ -118,6 +119,7 @@ def test_story_members_round_trip_in_one_append_only_table(recorded_problem):
         SendBackStrike(todo.revision, actor, todo.held(),
                        "The send-back records the miss the repair repeated in its owner."),
         WaivedVerdict(todo.revision, actor, todo.held(), ToolCallId("waived-call")),
+        LeaveRequestTodo(todo.revision, actor, todo.held(), StrikeReason("The contributor leaves this shared request.")),
     )
     assert {type(event) for event in events} >= set(TodoCommand.members_with(StoryEvent))
     with store.writing() as db:

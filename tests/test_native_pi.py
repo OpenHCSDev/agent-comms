@@ -46,7 +46,7 @@ from agent_comms.execution.coding_child import CodingChild, ToollessMode
 from agent_comms.execution.selected.session import SelectedSession
 from agent_comms.execution.tracked_turn import TrackedTurnSession
 from agent_comms.execution.turn_failure import (
-    ModelRequestFailed,
+    ModelOutputLimited, ModelRequestFailed,
     NativePiTerminalFailure,
 )
 from agent_comms.execution.backend import TurnOutput
@@ -317,7 +317,7 @@ async def test_failed_stop_reason_records_failure_with_its_terminal(stop_reason,
     turn.usage, turn.explicit_interrupt = UsageAccount(), False
     turn.watchdog = ProgressWatchdog(DEFAULT_MODEL_WAIT,1,1,NATIVE_STARTUP_POLICY)
     [update async for update in event.message.stop_reason.apply(turn,event.message)]
-    assert output.declared_failure == ModelRequestFailed(detail)
+    assert output.declared_failure == (ModelOutputLimited(detail) if stop_reason == 'length' else ModelRequestFailed(detail))
     with pytest.raises(NativePiTerminalFailure) as caught:
         output.raise_if_failed(None, SelectedModel('provider','model'))
     assert caught.value.failure == output.declared_failure
@@ -410,7 +410,7 @@ def test_a_context_language_model_runs_with_owner_authorized_bash_alone(tmp_path
     edits its mirrored context. A clm-local model is offered the fleet's declared bash alone,
     on the coding transport its owner authorizes, whatever the input would grant; any other
     model keeps the input's mode."""
-    from agent_comms.execution.channel_coding_tools import CodingToolMode
+    from agent_comms.execution.channel_coding_tools import CodingSocketMode
     from agent_comms.execution.channel_coding_tools import ContextLanguageModelMode
 
     comms = wire(tmp_path)
@@ -420,6 +420,6 @@ def test_a_context_language_model_runs_with_owner_authorized_bash_alone(tmp_path
     owner = object()
     mode = SelectedModel("clm-local", "model").provider_type.native_tool_mode(granted, owner)
     assert mode == ContextLanguageModelMode(owner)
-    assert isinstance(mode, CodingToolMode)
+    assert isinstance(mode, CodingSocketMode)
     assert mode.allowed_tools() == ("bash",)
     assert SelectedModel("openai-codex", "gpt-5.6-sol").provider_type.native_tool_mode(granted, owner) is granted

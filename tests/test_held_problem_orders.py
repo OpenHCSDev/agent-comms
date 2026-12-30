@@ -169,12 +169,16 @@ def test_clean_resend_keeps_three_strikes_and_the_existing_holder(held_team, cit
         at=RecordedEventTime(now), first_call_deadline=RecordedEventTime(now + 120),
         run=ApplicationOrderRun("The same holder receives corrected work despite three recorded live strikes"),
     )
+    from agent_comms.planning.orders import OriginalConversation
     document = OrderFile(
         replacement,
         "The copied workflow still contains an unfinished decision that prevents completion",
         "This is stupid because a stale decision prevents the existing owner from finishing",
         unplanned_reason="This isolated workflow verifies held order selection rather than advancing the production plan.",
         problems=("P1",),
+        conversation=OriginalConversation(
+            ctx.comms.messaging.send(ctx.actor_name, "worker", "Correcting held order.").message.reference
+        ),
     )
     path = ctx.root / "order.json"
     path.write_text(json.dumps(FieldCodec.encode(document)))
@@ -185,7 +189,8 @@ def test_clean_resend_keeps_three_strikes_and_the_existing_holder(held_team, cit
     assert saved.strike_count == original.strike_count == 3
     assert saved.held().owner_identity == original.held().owner_identity
     assert ctx.comms.registry.require("worker").goal.require().id == saved.held().generation
-    ThreadCaller("worker").invoke(CommsChannelsTool(), ctx.comms)
+    from agent_comms.comms import wire
+    ThreadCaller("worker").invoke(CommsChannelsTool(), wire(ctx.root))
 
 
 def test_second_unplanned_order_is_refused_without_recording(held_team, cited_source):
@@ -214,6 +219,9 @@ def test_second_unplanned_order_is_refused_without_recording(held_team, cited_so
     goal = ctx.comms.registry.require("worker").goal
     # The busy-teammate decision is the Todo transaction's own: --reassign passes the preflight's
     # owner check, so the refusal comes from the write that would have given worker P2.
+    from agent_comms.registry.agent_settings import AgentSettings
+    from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
+    AgentSettings.at(ctx.comms.root).update_scope(GlobalSettingsScope(), {"team_board.allow_parallel_orders": False})
     with pytest.raises(TeammateOccupied) as refused:
         main(["send", "worker", str(path), "--reassign",
               "colleague holds P2 only as its creator and must hand it to a teammate"], ctx)

@@ -3,6 +3,8 @@ in full and written the audit, through the same deal the Claude Code hooks judge
 
 from __future__ import annotations
 
+from agent_comms.execution.pi_counts import ReportedCount
+
 import json
 import re
 from dataclasses import replace
@@ -131,7 +133,7 @@ def test_a_compacted_pi_thread_reads_every_dealt_rule_then_writes_its_audit(
     bash.judge_under(peer_deal)  # never dealt: nothing to read
     events.CompactionAbort().deal_rules(peer_deal)
     bash.judge_under(peer_deal)  # an aborted compaction kept the context
-    events.CompactionEnd().deal_rules(peer_deal)
+    events.CompactionEnd(context_used=ReportedCount(0)).deal_rules(peer_deal)
     peer_deal.configure(RuleGateSettings(audit=RequiredRuleCheckPolicy))
     assert peer_deal.current().due.owner_words == words
     with pytest.raises(RulesUnread, match="bash waits on reading"):
@@ -177,7 +179,7 @@ def test_a_compacted_pi_thread_reads_every_dealt_rule_then_writes_its_audit(
     peer_deal.audit.write_text(json.dumps({**audit, "probes": probe_answers(words)}))
     bash.judge_under(peer_deal)
     call("read", {"path": "notes.md"}).judge_under(peer_deal)
-    events.CompactionEnd().deal_rules(peer_deal)  # the next compaction
+    events.CompactionEnd(context_used=ReportedCount(0)).deal_rules(peer_deal)  # the next compaction
     with pytest.raises(RulesUnread, match=re.escape(Owed.nudges[0])):
         bash.judge_under(peer_deal)  # a re-deal refuses again, in the gate's own first line
 
@@ -193,7 +195,7 @@ def refused(deal: PiRedeal) -> bool:
 def test_a_refresh_deal_opens_all_dealt_files_in_parallel_and_pi_may_edit_the_audit(peer_deal):
     """A refresh deals no papers, lists every remaining dealt file upfront, permits reading all
     of them in one parallel call, and still refuses unrelated edits while unread."""
-    events.CompactionEnd().deal_rules(peer_deal)
+    events.CompactionEnd(context_used=ReportedCount(0)).deal_rules(peer_deal)
     peer_deal.configure(RuleGateSettings(mode=FullDealMode, audit=RequiredRuleCheckPolicy))
     answer_deal(peer_deal)
     peer_deal.observe_context(ContextUsage(35, 100))
@@ -216,7 +218,7 @@ def test_the_rules_come_back_once_at_each_declared_share_of_context_left(peer_de
     left, once each, without the papers still in its context; each compaction arms both again
     and deals the papers too."""
     assert [refresh.remaining for refresh in peer_deal.refreshes] == [0.66, 0.33]
-    events.CompactionEnd().deal_rules(peer_deal)
+    events.CompactionEnd(context_used=ReportedCount(0)).deal_rules(peer_deal)
     peer_deal.configure(RuleGateSettings(mode=FullDealMode, audit=RequiredRuleCheckPolicy))
     assert peer_deal.current().dealt[0] == TeamPackage.counter_dogma().resolve()
     answer_deal(peer_deal)
@@ -226,7 +228,7 @@ def test_the_rules_come_back_once_at_each_declared_share_of_context_left(peer_de
         if closes:
             assert TeamPackage.counter_dogma().resolve() not in set(peer_deal.current().dealt)
         answer_deal(peer_deal)
-    events.CompactionEnd().deal_rules(peer_deal)
+    events.CompactionEnd(context_used=ReportedCount(0)).deal_rules(peer_deal)
     answer_deal(peer_deal)
     peer_deal.observe_context(ContextUsage(40, 100))
     assert refused(peer_deal)
@@ -238,7 +240,7 @@ def test_a_context_report_that_owes_no_refresh_never_judges_the_deal(peer_deal, 
     stored deal and the refresh log and stops. Judging the deal first resolved each of its 26
     files against the installed packages, twice, to answer `nothing is due` (11.8 ms of worker
     CPU per model request on a live thread's deal)."""
-    events.CompactionEnd().deal_rules(peer_deal)
+    events.CompactionEnd(context_used=ReportedCount(0)).deal_rules(peer_deal)
     peer_deal.configure(RuleGateSettings(mode=FullDealMode))
     answer_deal(peer_deal)
     judged = []
@@ -261,12 +263,12 @@ def test_a_context_report_that_owes_no_refresh_never_judges_the_deal(peer_deal, 
 def test_a_thread_never_dealt_hears_no_refresh(team_bus):
     """A thread with no deal has no refresh log either; its context reports deal nothing."""
     deal = PiRedeal.of(team_bus, team_bus.registry.require("unit-x"))
-    assert not deal.refreshed.exists()
+    assert not deal.refresh_cycle.path.exists()
 
     deal.observe_context(ContextUsage(95, 100))
 
     assert not deal.record.exists()
-    assert not deal.refreshed.exists()
+    assert not deal.refresh_cycle.path.exists()
     assert not refused(deal)
 
 
@@ -297,7 +299,7 @@ def test_automatic_redeals_preserve_the_configured_session(peer_deal, mode):
 
     for used in (35, 70, 95):
         peer_deal.observe_context(ContextUsage(used, 100))
-    events.CompactionEnd().deal_rules(peer_deal)
+    events.CompactionEnd(context_used=ReportedCount(0)).deal_rules(peer_deal)
     peer_deal.start()
 
     assert peer_deal.current() == before
@@ -362,7 +364,7 @@ def test_every_refusal_opens_with_why_its_deal_was_dealt(peer_deal):
     peer_deal.configure(RuleGateSettings(mode=FullDealMode))
     with pytest.raises(RulesUnread, match=re.escape(StartedDeal().reason())):
         bash.judge_under(peer_deal)
-    events.CompactionEnd().deal_rules(peer_deal)
+    events.CompactionEnd(context_used=ReportedCount(0)).deal_rules(peer_deal)
     with pytest.raises(RulesUnread, match="Re-dealt on purpose: your context compacted at "):
         bash.judge_under(peer_deal)
     answer_deal(peer_deal)

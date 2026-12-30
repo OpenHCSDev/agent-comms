@@ -279,7 +279,7 @@ class BashCall(ToolCall):
 
     def allowed_while_owed(self, reading: Reading) -> bool:
         """A gate that refuses every tool must not be able to refuse the way out of itself."""
-        return emergency_hook_stop().is_whole_of(self.command)
+        return emergency_is_whole_of(self.command)
 
     def too_long_in_foreground(self) -> bool:
         return not self.background and self.timeout_ms > self.foreground_limit_ms
@@ -483,10 +483,16 @@ class CarriedDeal:
         return digests.get(str(path)) == hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def emergency_hook_stop() -> type:
+def emergency_is_whole_of(command: str) -> bool:
     sys.path.insert(0, str(team_directory().parent.parent))
-    from agent_comms_hooks.shell_commands import EmergencyHookStop
-    return EmergencyHookStop
+    from agent_comms_hooks.shell_commands import is_whole_of
+    return is_whole_of(command)
+
+
+def emergency_way_out() -> str:
+    sys.path.insert(0, str(team_directory().parent.parent))
+    from agent_comms_hooks.shell_commands import way_out
+    return way_out
 
 
 def core_gates(event: HookEvent) -> bool:
@@ -549,7 +555,7 @@ def gate(event: HookEvent) -> None:
     remaining = reading.remaining()
     deny(f"Rule reading owed: {len(remaining)} of {len(reading.files)} files still have unread "
          "lines. Read them before anything else, papers first, then rules. Next: "
-         + ", ".join(map(str, remaining[:8])) + told + "\n\n" + emergency_hook_stop().way_out)
+         + ", ".join(map(str, remaining[:8])) + told + "\n\n" + emergency_way_out())
 
 
 def record(event: HookEvent) -> None:

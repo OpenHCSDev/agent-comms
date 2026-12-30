@@ -756,11 +756,11 @@ for line in sys.stdin:
         for _ in range(100):
             await asyncio.sleep(0.05)
             replies = [m.body for m in comms.bus.inbox("tristan").page.messages]
-            if len(replies) >= 2 and not agent.inputs.turn_live(sid):
+            if len(replies) >= 1 and not agent.inputs.turn_live(sid):
                 break
 
         replies = [m.body for m in comms.bus.inbox("tristan").page.messages]
-        assert replies == ["logs checked, patching now", "all fixed"]
+        assert replies == ["all fixed"]
 
         page = comms.transcripts.capture_page_read("toad-sim").read()
         thoughts = [ev.text for ev in page.events if isinstance(ev, ThinkingTranscript)]
@@ -778,8 +778,8 @@ for line in sys.stdin:
             (ToolCallId("call-1"), "clean", True),
             (ToolCallId("call-2"), "print(1)", True),
         ]
-        assert sents == ["logs checked, patching now", "all fixed"]
-        assert dup_assistants == []
+        assert sents == ["all fixed"]
+        assert [ev.text for ev in dup_assistants] == ["logs checked, patching now"]
 
         ext = comms.transcripts.external("toad-sim")
         with ext.reading() as reader:

@@ -1,34 +1,42 @@
-"""The work-in-progress markers are declared once, in the compaction instruction; the reader's
-pattern is derived from them and accepts only the three declared lines, in order."""
+"""Compaction recovery accepts historical work-in-progress forms only with the three declared headings in order."""
 
-import importlib.util
-import re
+import json
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PATCH = ROOT / "stack/native" / "patch-native-compaction-wip.py"
-INSTRUCTION = ROOT / "src" / "agent_comms" / "instructions" / "coordination.md"
+RECOVERY_MJS = ROOT / "stack/native/compaction-recovery.mjs"
 
 
-def _patch_module():
-    spec = importlib.util.spec_from_file_location("patch_native_compaction_wip", PATCH)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def _run_recovery(assistant_texts: list[str]) -> str:
+    script = f"""
+import {{ compactionRecovery }} from {json.dumps(RECOVERY_MJS.as_uri())};
+const messages = {json.dumps([{"role": "assistant", "content": t} for t in assistant_texts])};
+const out = await compactionRecovery(
+    {{ messagesToSummarize: messages, turnPrefixMessages: [] }},
+    {{ privateRecovery: async () => "git-state-ok" }},
+    null,
+);
+process.stdout.write(out);
+"""
+    completed = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    return completed.stdout
 
 
 def test_the_reader_accepts_only_the_declared_lines_in_order():
-    module = _patch_module()
-    now, uncommitted, upcoming = module.WORK_IN_PROGRESS_MARKERS
-    pattern = module.WORK_IN_PROGRESS_PATTERN
-    assert re.search(pattern, f"{now}: a\n{uncommitted}: b\n{upcoming}: c")
-    assert not re.search(pattern, f"{now}: a\n{upcoming}: b\n{uncommitted}: c")
-    assert not re.search(pattern, f"{now}: a\n{upcoming}: c")
+    valid = _run_recovery(["Now: a\nUncommitted: b\nNext: c"])
+    assert "Historical work statement:\nNow: a\nUncommitted: b\nNext: c" in valid
+    assert "Historical work statement:" not in _run_recovery(["Now: a\nNext: b\nUncommitted: c"])
+    assert "Historical work statement:" not in _run_recovery(["Now: a\nNext: c"])
 
 
-def test_labels_elsewhere_in_the_instruction_never_become_markers(monkeypatch):
-    markers = _patch_module().WORK_IN_PROGRESS_MARKERS
-    prose, read_text = INSTRUCTION.read_text(), Path.read_text
-    monkeypatch.setattr(Path, "read_text", lambda self: "`Other:` unrelated\n\n" + prose
-                        + "\n`Later:` unrelated\n" if self == INSTRUCTION else read_text(self))
-    assert _patch_module().WORK_IN_PROGRESS_MARKERS == markers
+def test_labels_elsewhere_in_the_instruction_never_become_markers():
+    surrounded = _run_recovery(["Other: unrelated\n\nNow: x\nUncommitted: y\nNext: z\n\nLater: unrelated"])
+    assert "Historical work statement:\nNow: x\nUncommitted: y\nNext: z" in surrounded
+    assert "Other:" not in surrounded and "Later:" not in surrounded

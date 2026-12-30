@@ -548,6 +548,12 @@ class RegistryStore(
         source, = self._copy_sources(self)
         return self._decode_snapshot(source)
 
+    def declared_thread_count(self) -> int:
+        """Count declared threads from registry rows alone before presence carries run."""
+        with self.guarded_read():
+            source = self._capture_unlocked()
+        return len(UncachedRegistry().decoded(self, source).threads)
+
     def capture_turns(self, held: tuple[StoredTurnRecord, ...]) -> Mapping[StoredTurnRecord, TurnDeclaration]:
         """Read the named turns' rows under the guard that excludes their retirement, then
         decode after release."""

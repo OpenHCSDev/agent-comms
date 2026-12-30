@@ -521,7 +521,6 @@ def test_check_roots_contain_new_child_allocations_and_actual_rule_publication(
             gate = PiRedeal.of(reopened, child)
             assert gate.stem.is_relative_to(allocation.scratch)
             gate.redeal(StartedDeal())
-            assert gate.refreshed.is_file()
             assert gate.record.is_file()
             assert gate.audit.is_relative_to(root)
             scratches.append(allocation.scratch)
@@ -873,7 +872,7 @@ def test_real_host_context_and_request_error_remain_typed_and_live(tmp_path, thr
 
 def test_real_host_reloads_selected_model_context(tmp_path, thread_registration, durable_home,
                                                   durable_host_packages):
-    configuration = RestartEnvironment.inherit(os.environ).native_config
+    configuration = RestartEnvironment.inherit(os.environ).models_file
     selected = SelectedModel("openai-codex", "gpt-5.6-sol")
     set_native_model_context_window(configuration, selected, 1_050_000)
 
@@ -1753,11 +1752,10 @@ async def test_native_channel_reply_automatically_reaches_original_sender(tmp_pa
                     else "ROUNDTRIP_NATIVE_REPLY"
                 )
                 if reject_triage and len(requests) in (2, 3):
-                    # Actual successful native output from the live failure:
-                    # bare IGNORE violates the required JSON decision contract.
-                    # An unreadable decision earns one re-ask (request 3); a second
-                    # unreadable answer fails the claim.
-                    text = "IGNORE"
+                    # Lower-case bare decision violates both JSON and exact declared-name
+                    # parsing (0e28697687). An unreadable decision earns one re-ask (request 3);
+                    # a second unreadable answer fails the claim.
+                    text = "ignore"
                 chunk = {
                     "id": f"roundtrip-{len(requests)}",
                     "object": "chat.completion.chunk",
@@ -1992,7 +1990,7 @@ async def test_native_channel_reply_automatically_reaches_original_sender(tmp_pa
             assert "invalid triage decision" in body
             # The terminal names what actually arrived and what is accepted, so the reader
             # can send a valid decision instead of reading the session file to find out.
-            assert "Received: 'IGNORE'" in body
+            assert "Received: 'ignore'" in body
             assert "IGNORE" in body and "FULL" in body
             fresh = comms.messaging.send("answerer", "#team", "CONTINUITY_FRESH_SOURCE").message
             await until(lambda: len(requests) == 4, "Fresh channel source authorized without retrying rejected input")

@@ -91,7 +91,7 @@ class InstallReport(MroDispatch):
     @handles(InstalledUpgrade)
     def installation_completed(self, result: InstalledUpgrade) -> None:
         """Retire competing commands only after publication and live checks succeeded."""
-        RuntimePublication.installed().retire_private_commands()
+        RuntimePublication.retire_installed_private_commands()
 
     def starting(self, writer: RootWriter, target: str) -> None:
         self.writer = writer

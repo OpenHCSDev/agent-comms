@@ -49,7 +49,7 @@ def test_a_threads_own_channel_is_a_channel_row_listed_only_under_it(wired: Comm
     assert [found.run_id for found in decoded.background_runs.members()] == [run.run_id]
     assert decoded.background_runs.summary() == "1 running"
     own = model.channels.rows["##PR111"]
-    assert (own.listed, set(own.members)) == (False, {"PR111", "helper"})
+    assert ("##PR111" in model.listed_channels(), set(own.members)) == (False, {"PR111", "helper"})
     assert "tags" not in own.summary(), "no tag is behind a thread's own channel"
     listed = model.listed_channels()
     assert not any(name.startswith("##") for name in listed)
@@ -135,7 +135,9 @@ def test_a_post_to_a_threads_own_channel_is_unread_there_and_its_page_reads_it(
     snapshot = wired.views.viewer_snapshot(worktree)
     channels, _threads = SidebarModel.derive(snapshot)
     assert snapshot.channel_unread["##PR111"].count == 1
-    assert not channels["##PR111"].listed
+    model = SidebarModel(lambda flush: flush())
+    model.apply(snapshot, (channels, _threads))
+    assert "##PR111" in channels and "##PR111" not in model.listed_channels()
 
     wired.views.mark_user_view_read("##PR111", worktree=worktree)
     assert wired.views.viewer_snapshot(worktree).channel_unread["##PR111"].count == 0

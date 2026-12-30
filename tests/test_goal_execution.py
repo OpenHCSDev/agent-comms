@@ -1,3 +1,4 @@
+from contextlib import ExitStack
 """Real turn acquisition and terminal handling share the execution owner."""
 
 import os
@@ -257,6 +258,7 @@ async def test_turn_refused_by_coordination_is_resumable_not_blocked(execution_b
     comms = execution_bus
     async with turn_on(comms) as turn:
         with pytest.raises(NativeTurnError, match=PublicationActivationBlocked.__name__):
-            await turn.run_native()
+            with ExitStack() as retirement:
+                await turn.run_native(retirement)
     assert isinstance(comms.goals.goal_execution("worker"), RunnableExecution)
     assert failure_count(comms) == 0

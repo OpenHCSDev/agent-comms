@@ -266,7 +266,7 @@ async def test_new_tag_disposition_is_declared_in_original_editor_and_tool_catal
 
 def test_saved_views_are_typed_persistent_and_non_routable(tmp_path):
     comms = setup_wire(tmp_path)
-    view = ParticipantsView('api-and-ui', ViewPredicate(AllOfMatch, frozenset({'api', 'ui'})), created_at=123)
+    view = ParticipantsView('api-and-ui', ViewPredicate(AllOfMatch, ('api', 'ui')), created_at=123)
     assert comms.channels.set_saved_view(view) == view
     assert wire(tmp_path).channels.catalog.read().saved_views == {"api-and-ui": view}
     assert [
@@ -298,7 +298,7 @@ def test_tag_lifecycle_is_transactional_for_metadata_views_and_history(tmp_path)
     comms.channels.set_channel_metadata("api", parent="#ui", archived=True)
     comms.channels.set_channel_metadata("child", parent="#api", archived=False)
     comms.channels.set_saved_view(
-        ParticipantsView('cross-team', ViewPredicate(AllOfMatch, frozenset({'api', 'ui'})))
+        ParticipantsView('cross-team', ViewPredicate(AllOfMatch, ('api', 'ui')))
     )
     comms.messaging.send("other", "#api", "target-owned historical row").message.message_id
 
@@ -316,7 +316,7 @@ def test_tag_lifecycle_is_transactional_for_metadata_views_and_history(tmp_path)
     assert docs.created_at == ui_created
     assert docs.pinned
     assert observer.bus.require_channel("#child").parent == "#api"
-    assert observer.channels.catalog.read().saved_views["cross-team"].predicate.tags == {
+    assert set(observer.channels.catalog.read().saved_views["cross-team"].predicate.tags) == {
         "api",
         "docs",
     }
@@ -329,7 +329,7 @@ def test_tag_lifecycle_is_transactional_for_metadata_views_and_history(tmp_path)
         name: thread.incarnation for name, thread in before.threads.items()
     }
     assert all("api" not in thread.tags for thread in after.threads.values())
-    assert observer.channels.catalog.read().saved_views["cross-team"].predicate.tags == {"api", "docs"}
+    assert set(observer.channels.catalog.read().saved_views["cross-team"].predicate.tags) == {"api", "docs"}
     assert observer.bus.require_channel("#child").parent is None
 
     observer.channels.set_saved_view(
@@ -347,7 +347,7 @@ def test_tag_lifecycle_is_transactional_for_metadata_views_and_history(tmp_path)
     assert [message.body for message in list(restarted.views.history_page(CommandTarget.named("#api")).messages)] == [
         "target-owned historical row"
     ]
-    assert restarted.channels.catalog.read().saved_views["cross-team"].predicate.tags == {"docs"}
+    assert set(restarted.channels.catalog.read().saved_views["cross-team"].predicate.tags) == {"docs"}
 
 
 def test_saved_view_names_are_reserved_for_tags_and_legacy_channels(tmp_path):
@@ -487,6 +487,7 @@ def test_invalid_filters_and_reserved_channels(tmp_path):
 def test_none_membership_and_independent_channel_order(tmp_path):
     comms = setup_wire(tmp_path)
     comms.messaging.send("a", "#none", "for untagged agents").message.message_id
+    comms.messaging.send_user_message(CommandTarget.named("a"), "human input to a", worktree=Checkout(tmp_path))
     assert [message.body for message in comms.bus.inbox("other").page.messages] == ["for untagged agents"]
     assert not comms.bus.inbox("b").page.messages
     comms.channels.set_channel_sort("#api", LastMessageThreadSort)
@@ -513,7 +514,7 @@ def test_membership_notices_follow_exact_membership_and_do_not_wake(tmp_path):
     assert len(joined) == 1 and joined[0].role.change.declared_name == "joined"
     assert joined[0].body == "moving joined #api" and not joined[0].role.response_policy(joined[0]).starts_turn
     with comms.bus.opened_activity() as clocks:
-        assert "moving" not in comms.views.last_sent_timestamps(clocks.sent.items(), registry=comms.registry.snapshot())
+        assert comms.views.last_sent_timestamps(clocks.sent.items(), registry=comms.registry.snapshot()).get("moving", 0.0) == 0.0
     comms.channels.update_tags("moving", add=frozenset({"ui"}))
     comms.channels.update_tags("moving", remove=frozenset({"api"}))
     assert len(list(comms.views.history_page(CommandTarget.named("#api")).messages)) == 2

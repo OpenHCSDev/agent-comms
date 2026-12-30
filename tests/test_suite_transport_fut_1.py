@@ -88,7 +88,7 @@ from agent_comms.nominal.field_codec import (
     WireExclude,
 )
 from agent_comms.registry.threads import ExternalThread, NativeThread
-from agent_comms.team.team_hud import TeamHud, TeamLoad
+from agent_comms.team.team_hud import RecipientHud, TeamHud, TeamLoad
 from agent_comms.team.team_hud import ChokeholdReleased
 from agent_comms.transport.connector_caller import UiReadCaller
 from agent_comms.transport.mcp import McpMessage
@@ -716,11 +716,10 @@ def test_comms_board_renders_live_board_when_no_heartbeat_frame_exists(comms: Co
     assert "Nothing is refreshing these rows" not in h_text
     assert "last completed" not in h_text
     assert "Codex usage unreadable" not in h_text
-    assert "Heartbeat: live" in h_text
-    assert "Load: 0" in h_text
-    assert "IN PROGRESS · 1" in h_text and "alpha · Moving" in h_text
+    assert "Team load 0" in h_text
+    assert "alpha: no pending order" in h_text
     assert h_reply["teammate"]["name"] == "alpha"
-    assert FieldCodec.decode(TeamHud, h_reply).teammate.name == "alpha"
+    assert FieldCodec.decode(RecipientHud, h_reply).teammate.name == "alpha"
 
     load_req = ServedRequest.member_named("comms_team_load").decoded(comms, {})
     load_reply, _, load_text = load_req.answered_parts(comms, caller)
@@ -1006,7 +1005,8 @@ def test_a_page_of_messages_with_files_is_the_page_a_reader_before_files_decodes
     page = HumanCaller().invoke(ServedCommsConversationPageTool(
         conversation=CommandTarget.named("recipient"), project=Checkout(comms.root)), comms)
     encoded = json.dumps(FieldCodec.encode(page))
-    assert '"files"' not in encoded and "mimeType" not in encoded
+    messages_encoded = json.dumps(FieldCodec.encode(page.messages))
+    assert '"files"' not in messages_encoded and "mimeType" not in messages_encoded
     decoded = FieldCodec.decode(MessagePage, json.loads(encoded))
     assert [message.body for message in decoded.messages] == ["with a file", "without one"]
 

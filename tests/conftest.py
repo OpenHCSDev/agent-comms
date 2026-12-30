@@ -536,7 +536,12 @@ def record_installed_runtime(runtime: Path, resolution: RuntimeResolution) -> La
     """
 
     (runtime / 'bin').mkdir(parents=True)
-    (runtime / 'bin/python').symlink_to(sys.executable)
+    interpreter = runtime / 'bin/python'
+    interpreter.symlink_to(sys.executable)
+    if isinstance(resolution.interpreter, RecordedInterpreterBuild):
+        resolution = resolution.model_copy(
+            update={'interpreter': resolution.interpreter.model_copy(update={'invoked': str(interpreter)})},
+        )
     resolution.save(runtime)
     pointer = LaunchRuntime.current_pointer()
     pointer.parent.mkdir(parents=True, exist_ok=True)
@@ -660,7 +665,7 @@ def probe_answers(owner_words: tuple[str, ...] = ()) -> list[dict[str, str]]:
     if owner_words:
         answers.append({"probe": "prior", "words": owner_words[0],
                         "prior": "a fixture quotes its owner to prove the gate reads him",
-                        "refuted_by": "Corollary 4.12"})
+                        "refuted_by": "Corollary 4.13"})
     return answers
 
 
@@ -820,3 +825,15 @@ def latest_addressed(bus, senders: frozenset[str], targets: frozenset[str]):
     from agent_comms.messaging.bus import AddressedRow
     with bus.observing() as db:
         return AddressedRow.latest(db, senders, targets)
+
+
+def rollback_journal_coordination(path: Path) -> Path:
+    """Seed an uncarried rollback-journal coordinator file (pre-8e11a456c9 CoordinatorWal)
+    so BEGIN EXCLUSIVE excludes concurrent SQLite readers under StoreBusy."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    from contextlib import closing as _closing
+    with _closing(sqlite3.connect(path)) as connection:
+        connection.execute("CREATE TABLE _uncarried_seed (x INT)")
+        connection.execute("DROP TABLE _uncarried_seed")
+    path.chmod(0o600)
+    return path

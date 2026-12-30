@@ -124,7 +124,7 @@ def test_a_later_install_never_rewrites_the_deal_a_running_session_launched_with
     assert link.resolve() == first
     rendered = DealPrompt.render()
     monkeypatch.setattr(DealPrompt, "render", classmethod(
-        lambda cls: DealPrompt(rendered.text + "\nA rule changed.\n", PromptReads(rendered.reads.reads[1:]))))
+        lambda cls, selection=None: DealPrompt(rendered.text + "\nA rule changed.\n", PromptReads(rendered.reads.reads[1:]))))
     second = DealPrompt.prepare(link)
     assert second != first and link.resolve() == second
     assert first.read_text(encoding="utf-8") == rendered.text

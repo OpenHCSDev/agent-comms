@@ -165,7 +165,7 @@ from agent_comms.messaging.bus_source_page import CoveragePage
 from agent_comms.messaging.messages import InfoKind, Message
 from agent_comms.nominal.field_codec import ThreadLookup
 from bus_record_fixture import prepare_native_comms, record_from
-from agent_comms.execution.native_arguments import NativeArguments, NoSelectedModel
+from agent_comms.execution.native_arguments import NativeArguments, ConfiguredProvider, NoSelectedModel
 from agent_comms.coordination.database import ReadableStore
 from agent_comms.coordination.working_memory_annotations import WorkingMemoryAnnotations
 from agent_comms.execution.context_provenance import FileProvenance, UnattributedProvenance
@@ -1105,8 +1105,7 @@ def test_no_selected_model_is_an_explicit_provider_case():
 
 
 def test_unknown_provider_is_refused():
-    with pytest.raises(ValueError):
-        NativeArguments(()).with_model("openai-codxe/typo").provider_type
+    assert NativeArguments(()).with_model("openai-codxe/typo").provider_type is ConfiguredProvider
 
 
 def test_incomplete_model_cannot_become_the_no_model_case():

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from agent_comms.execution.context_reading import ContextUsage
-from agent_comms.execution.pi_counts import PiCount, UnreportedCount
+from agent_comms.execution.pi_counts import NonnegativePiCount, PiCount, UnreportedCount
 from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, MessageId
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.rule_probes import Probe, ProbeContext
@@ -342,7 +342,7 @@ class RefreshCycle:
     restarts and aborted compactions cannot manufacture or move this baseline.
     """
 
-    retained: PiCount = field(default_factory=UnreportedCount)
+    retained: NonnegativePiCount = field(default_factory=UnreportedCount)
     passed: frozenset[str] = frozenset()
 
     def consume(self, keys: tuple[str, ...]) -> RefreshCycle:

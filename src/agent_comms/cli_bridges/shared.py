@@ -1,6 +1,8 @@
 """Shared Core inbox delivery and process lifetime for external CLI adapters."""
 from __future__ import annotations
 
+from agent_comms.storage.private_path import PrivateSocketRole
+
 import argparse
 import asyncio
 import inspect
@@ -573,10 +575,11 @@ class MonitorService:
         path = WatchClaim(self.bridge.binding.thread).socket_path
         path.unlink(missing_ok=True)
         try:
-            server = await asyncio.start_unix_server(
-                lambda reader, writer: clients.create_task(self.accept(reader, writer)),
-                str(path), start_serving=False,
-            )
+            with PrivateSocketRole.address(path) as address:
+                server = await asyncio.start_unix_server(
+                    lambda reader, writer: clients.create_task(self.accept(reader, writer)),
+                    str(address), start_serving=False,
+                )
             async with server:
                 try:
                     async with asyncio.TaskGroup() as clients:

@@ -257,9 +257,9 @@ def test_update_decodes_without_exclusion_and_never_applies_a_stale_change(tmp_p
     expected = {"original", *(f"concurrent-{index}" for index in range(12))}
     assert applied == [frozenset(expected)]
     assert set(store.read().observations) == expected | {"local"}
-    with pytest.raises(StaleRevision):
-        ImpatientRuntimeDecoder(path).update(change)
-    assert applied == [frozenset(expected)]
+    # Under #3367 change_current re-prepares under the acquired write lock instead of losing to busy writers.
+    ImpatientRuntimeDecoder(path).update(change)
+    assert len(applied) == 2
 
 
 def _record_under_wire(path, ready):

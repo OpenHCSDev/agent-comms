@@ -105,12 +105,18 @@ from agent_comms.execution.turn_inbox import UseSessionName, UseSettings
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
 from agent_comms.registry.thread_model import CatalogSelection
-from agent_comms.registry.threads import ChosenModel, ModelChoice, NextTurnConfiguration
+from agent_comms.registry.threads import (
+    ChosenModel,
+    ModelChoice,
+    NativeRuntimeRetirement,
+    NextTurnConfiguration,
+)
 from agent_comms.transport.tool_caller import HumanCaller
 
 class SessionConfigOptions(
     ThreadSettingApplier[ConfigOptions, SetThinkingLevel],
     ConfigurationChanges[ConfigOptions],
+    NativeRuntimeRetirement,
 ):
     """Publish and persist each executing session's original configuration."""
 

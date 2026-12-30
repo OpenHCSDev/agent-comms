@@ -103,7 +103,7 @@ def test_attempted_and_terminal_records_never_return_to_pending(
 async def test_inotify_wakes_for_registry_and_queue_changes(private_comms, dead_owner_restart):
     comms = private_comms
     store = queue.RestartQueue(comms.root)
-    sources = (FileSource(comms.registry.store.path),
+    sources = (*(FileSource(path) for path in type(comms.registry.store.rows).source_paths(comms.root)),
                *(FileSource(path) for path in type(store).source_paths(comms.root)))
     async with aclosing(Bus.watch_sources(*sources)) as observations:
         await anext(observations)

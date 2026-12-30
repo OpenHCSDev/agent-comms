@@ -41,6 +41,7 @@ from agent_comms.storage.typed_table import (
     NonDecreasing,
     NonDecreasingWhenPresent,
     NonIncreasing,
+    OneWayColumn,
     RequiredColumn,
     RequiredUpdateColumns,
     RowMutation,
@@ -77,7 +78,7 @@ class ComputedRow(OrderedRow):
 
 
 @dataclass(frozen=True)
-class SealedRow(TypedTable):
+class SealedRow(OneWayColumn, TypedTable):
     sealed: int
     transition_column = "sealed"
     transition_from = 0

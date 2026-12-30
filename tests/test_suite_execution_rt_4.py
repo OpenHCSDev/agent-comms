@@ -1,3 +1,5 @@
+from agent_comms.registry.thread_identity import UserThreadRole
+from agent_comms.execution.native_records import CompleteNativeRecord
 """Consolidated execution behavioral regression suite (14 modules, 55 tests)."""
 
 from agent_comms.execution.native_startup import (
@@ -303,7 +305,7 @@ def test_unknown_and_partial_entries_keep_byte_boundaries(tmp_path):
     assert isinstance(forward[0].entry, UnknownEntry) and forward[0].entry.payload == extension
     assert forward[0].events == []
     assert forward[1].events == [transcript_records.event(AssistantTranscript, "valid", position=forward[1].start)]
-    assert forward[-1].entry is None and not forward[-1].complete
+    assert forward[-1].entry is None and not isinstance(forward[-1], CompleteNativeRecord)
     assert forward[0].start == 0 and forward[-1].end == path.stat().st_size
 
 
@@ -1395,7 +1397,7 @@ async def test_turn_publication_joins_cancellation_before_lease_release(
     tmp_path: Path, qualified_owner_launch: RetainedOwnerLaunch,
 ) -> None:
     comms, agent, _root_id, _ = _session(tmp_path)
-    origin = Message("user", "#team", "publication ownership", InfoKind)
+    origin = Message("user", "#team", "publication ownership", InfoKind, sender_role=UserThreadRole)
     execution = OwnedTurn(
         agent.turns, "beta", "beta", "publication ownership", origins=(origin,),
         acceptance=NoTurnAcceptance(),

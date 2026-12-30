@@ -465,7 +465,7 @@ def test_install_swap_keeps_the_claim_and_resumes_the_same_process_on_the_new_ru
                 home / '.local/state/agent-comms/claude-bridge-copy' / 'bridge-copy'
             ) == [child.pid]
             # The next frame must be the probe, so a second swapping frame fails here.
-            assert probe(monitor).session == claim.thread
+            assert probe(monitor).session == claim.recorded().bus
             assert child.poll() is None, log.read_text()
 
 

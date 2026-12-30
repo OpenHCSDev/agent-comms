@@ -78,8 +78,8 @@ def test_channel_counts_working_online_and_registered_members(comms, declare_ref
     row = ChannelRowModel.of(channel, snapshot, frozenset((busy.name, "not-a-member")))
     assert (row.working_agents, row.active_agents, row.registered_agents) == (1, 2, 3)
     assert row.active
-    assert row.summary() == "1/2/3 agents · tags: all"
-    assert row.tooltip() == "1 in turn / 2 online / 3 total · tags: all"
+    assert row.summary() == "⠋1 ⏻2 ⏼1 🗃 3"
+    assert row.tooltip() == "1 in turn · 2 online · 1 stopped · 0 archived · 3 total"
     idle = ChannelRowModel.of(channel, snapshot, frozenset())
     assert idle.working_agents == 0
     assert not idle.active

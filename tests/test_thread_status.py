@@ -198,7 +198,7 @@ def test_inactive_owner_survives_a_refused_viewer(tmp_path, status):
     (HeartbeatThreadStatus(), True, True),
     (ConnectedThreadStatus(), True, True),
     (PausedBridgeThreadStatus(), True, True),
-    (NoBridgeThreadStatus(), False, True),
+    (NoBridgeThreadStatus(), True, True),
     (StoppedThreadStatus(), False, False),
     (ArchivedThreadStatus(), False, False),
     (DeletingThreadStatus(), False, False),

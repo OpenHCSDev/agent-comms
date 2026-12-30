@@ -175,7 +175,7 @@ def test_core_holds_what_a_pi_process_sent_and_restores_its_next_observation(
     pinned_native, tmp_path,
 ):
     result = subprocess.run(
-        ["node", str(Path(__file__).with_name("native_turn_context_contract.mjs")),
+        ["node", "--no-warnings", str(Path(__file__).with_name("native_turn_context_contract.mjs")),
          str(pinned_native), str(tmp_path / "contract"), "--summary-only"],
         capture_output=True, text=True, timeout=120,
     )

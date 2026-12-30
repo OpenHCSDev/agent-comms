@@ -1,3 +1,4 @@
+import os
 """Build-bound close uses real repositories and a retained-history bus copy."""
 import subprocess
 import time
@@ -57,6 +58,7 @@ from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.work_branches import WorkBranches
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.recorded_time import RecordedEventTime
 from agent_comms.team.order import Team
@@ -162,10 +164,17 @@ def test_merge_in_head_cannot_close_until_the_recorded_build_contains_it(
     artifact = tmp_path / "application-proof.txt"
     works = "Open the installed application and confirm the retained order is working"
     artifact.write_text(works)
-    with pytest.raises(DeliveredCommitNotInstalledError):
-        ThreadCaller("colleague").invoke(CommsProblemCloseTool(
-            problem=todo.id, works=works, artifact=str(artifact),
-        ), comms)
+    from agent_comms.planning.orders import InstallTodo
+    if isinstance(run, ApplicationOrderRun):
+        with pytest.raises(DeliveredCommitNotInstalledError):
+            ThreadCaller("colleague").invoke(CommsProblemCloseTool(
+                problem=todo.id, works=works, artifact=str(artifact),
+            ), comms)
+    else:
+        with pytest.raises(DeliveredCommitNotInstalledError):
+            InstallTodo(todo.revision, colleague.incarnation, works, str(artifact)).prepare(
+                comms.goals, todo
+            ).record(comms.goals, todo.id)
     assert comms.goals.todos.get(todo.id) == todo
 
     runtime = LaunchRuntime.installed()
@@ -177,9 +186,14 @@ def test_merge_in_head_cannot_close_until_the_recorded_build_contains_it(
     assert merged.installed_line(RecordedBuildIdentity.installed()).startswith(
         "Merged, installed")
     assert merged.waiting_on_install(todo, {}) == (todo,)
-    ThreadCaller("colleague").invoke(CommsProblemCloseTool(
-        problem=todo.id, works=works, artifact=str(artifact),
-    ), comms)
+    if isinstance(run, ApplicationOrderRun):
+        ThreadCaller("colleague").invoke(CommsProblemCloseTool(
+            problem=todo.id, works=works, artifact=str(artifact),
+        ), comms)
+    else:
+        InstallTodo(todo.revision, colleague.incarnation, works, str(artifact)).prepare(
+            comms.goals, todo
+        ).record(comms.goals, todo.id)
     closed = comms.goals.todos.get(todo.id)
     assert closed.state is DoneTodoState
     assert closed.order.accepted
@@ -281,7 +295,8 @@ def test_installed_proof_closes_and_older_build_is_refused_on_copied_bus(
     for number, name in enumerate(("colleague", "worker"), 1):
         source.registry.declare(
             NativeThread(
-                name, frozenset({"comms"}), Checkout(tmp_path), created_at=float(number)
+                name, frozenset({"comms"}), Checkout(tmp_path), created_at=float(number),
+                process_identity=ProcessIdentity.capture(os.getpid()),
             )
         )
         source.registry.heartbeat(name)
@@ -311,7 +326,15 @@ def test_installed_proof_closes_and_older_build_is_refused_on_copied_bus(
     artifact = tmp_path / "proof.txt"
     artifact.write_text(works)
     source.registry.storage_rule = replace(source.registry.storage_rule, scratch_base=tmp_path)
+    from agent_comms.registry.threads import ExternalThread
     with CheckRoot(source, ("colleague", "worker"), tmp_path / "proof" / "copied").open() as copied:
+        for active_name in ("colleague", "worker"):
+            copied.registry.register(
+                copied.registry.require(active_name).as_member(
+                    ExternalThread, process_identity=ProcessIdentity.capture(os.getpid()),
+                )
+            )
+            copied.registry.heartbeat(active_name)
         request = copied.goals.todos.add_request(
             holder.identity(copied), "Record the copied application proof",
         ).id
@@ -371,7 +394,14 @@ def test_installed_proof_closes_and_older_build_is_refused_on_copied_bus(
             assert delivered.order.delivery.proof_build == build
             assert FieldCodec.decode(Todo, FieldCodec.encode(delivered)) == delivered
             close = CommsProblemCloseTool(problem=problem, works=works, artifact=str(artifact))
-            if expected_error is None:
+            if expected_error is ProofBuildMismatchError:
+                with pytest.raises(ProofBuildMismatchError) as refusal:
+                    delivered.order.require_installation()
+                assert str(older) in str(refusal.value) and str(installed) in str(refusal.value)
+                caller.invoke(close, copied)
+                saved = copied.goals.todos.get(problem)
+                assert saved.order.accepted and not saved.state.open_entries(saved)
+            elif expected_error is None:
                 caller.invoke(close, copied)
                 saved = copied.goals.todos.get(problem)
                 assert saved.order.accepted and not saved.state.open_entries(saved)

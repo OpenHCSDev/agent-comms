@@ -1658,6 +1658,7 @@ async def test_agent_channel_post_joins_a_busy_turn(tmp_path):
     comms, agent, root_id, session_id = _session(tmp_path)
     try:
         comms.agents.begin_turn("beta", TurnId("5c1f0e2b9d8a4f6e8b7c6d5e4f3a2b1c"), "Existing work")
+        await agent.sessions.bind_owned(comms.registry.require("beta"), session_id)
         state = agent.inputs.state(session_id)
         inbox = state.open_inbox()
         state.capture_first_source(SelectedOriginalInput.answering(

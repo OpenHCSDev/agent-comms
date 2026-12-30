@@ -223,7 +223,10 @@ def test_live_owner_cannot_retire_frozen_reply_and_partial_publication_is_not_un
 
 @_cm
 def _observe_native_release(store, execution_id: str):
-    with VerifiedOwnerLoss._observing(store) as (releases, boundary):
+    from agent_comms.comms import wire as _wire
+    comms = _wire(store.session.path.parent)
+    with (store.session.capture(comms.bus) as boundary,
+          comms.owners.releases.reading() as releases):
         with VerifiedOwnerLoss.observe_acquired_release(store, execution_id, boundary, releases) as proof:
             yield proof
 

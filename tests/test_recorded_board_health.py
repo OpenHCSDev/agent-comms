@@ -62,7 +62,7 @@ def test_recorded_failure_precedes_stale_board_and_load_without_changing_retaine
         passes, teammate_completed=passes.teammate_completed | {owner: old_completion})))
     services.failed(TeamHeartbeat.__name__, KeyError('original branch read failed'))
     failure = services.read().failing['TeamHeartbeat']
-    hud = ThreadCaller('colleague').invoke(CommsHudTool(), comms)
+    hud = ThreadCaller('colleague').invoke(CommsHudTool(full=True), comms)
     load = ThreadCaller('colleague').invoke(CommsTeamLoadTool(), comms)
     assert hud.units == original.units and hud.load == original.load
     assert hud.heartbeat == RecordedEventTime(old_completion)

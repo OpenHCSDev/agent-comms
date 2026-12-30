@@ -22,6 +22,7 @@ from agent_comms.messaging.messages import (
 from agent_comms.messaging.response_policy import (
     CollectivePolicy,
     InformationalPolicy,
+    TriagePolicy,
     MentionedPolicy,
 )
 from agent_comms.messaging.wake import (
@@ -115,7 +116,7 @@ def decide(
 
 @pytest.mark.parametrize(
     ("sender_role", "policy", "starts_turn"),
-    [(UserThreadRole, CollectivePolicy, True), (AgentThreadRole, InformationalPolicy, False)],
+    [(UserThreadRole, CollectivePolicy, True), (AgentThreadRole, TriagePolicy, True)],
 )
 @pytest.mark.parametrize("type", [InfoKind, AckKind, HandoffKind])
 def test_ordinary_unmentioned_channel_reaches_all_members_without_full_turns(

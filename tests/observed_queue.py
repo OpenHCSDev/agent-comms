@@ -16,7 +16,7 @@ class ObservedQueue:
     def __init__(self) -> None:
         self._delivered: asyncio.Queue[Callable[[], Observed]] = asyncio.Queue()
 
-    def observed(self, result: Observed) -> None:
+    async def observed(self, result: Observed) -> None:
         self._delivered.put_nowait(lambda: result)
 
     def failed(self, error: Exception) -> None:

@@ -51,7 +51,6 @@ class ServedToolDiscovery:
     def serving(cls, request: DeclaredFamily) -> Self:
         for acquire in (
             lambda: None,
-            lambda: import_module_preserving_root_logging("agent_comms.transport.served_tools.ui_reads"),
             lambda: cls.discover_package(served_tools),
         ):
             acquire()

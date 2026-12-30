@@ -33,7 +33,7 @@ def test_fixture_uses_real_registry_and_bus(tmp_path):
     with client_wire(fixture.root) as comms:
         assert {"reader", "sender"} <= set(comms.registry.all_threads())
         sent = comms.messaging.send("sender", "reader", "hello")
-        assert sent.message_id
+        assert sent.message.message_id
         assert [message.body for message in comms.bus.inbox("reader").page.messages] == ["hello"]
 
 

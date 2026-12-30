@@ -6,6 +6,10 @@ from typing import Annotated
 from agent_comms.coordination.assignment_states import AssignmentState
 from agent_comms.coordination.tables.publications import PublicationEvidence
 from agent_comms.execution.diagnostics import record_terminal_failure
+from agent_comms.execution.native_failures import (
+    UNRECORDED_NATIVE_RESPONSE,
+    NativeResponseFailureRead,
+)
 from agent_comms.execution.turn_failure import BackendFailed
 from agent_comms.execution.turn_terminal import TurnOutcome
 from agent_comms.messaging.messages import (
@@ -54,7 +58,12 @@ class CoordinatedTurn(TurnOutcome):
 
 
 def publish_native_failure(
-    participant, input_id, description, *, native_response=None, source_error=None
+    participant,
+    input_id,
+    description,
+    *,
+    native_response: NativeResponseFailureRead = UNRECORDED_NATIVE_RESPONSE,
+    source_error=None,
 ) -> SendResult:
     """Existing durable alert, never another wake or retry authorization."""
     diagnostic = record_terminal_failure(

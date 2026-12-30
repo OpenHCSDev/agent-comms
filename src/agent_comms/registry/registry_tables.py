@@ -17,7 +17,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
-from typing import Annotated, Self, cast
+from typing import Annotated, ClassVar, Self, cast
 
 from metaclass_registry.declared_family import AcquiredMembers
 from pydantic import JsonValue
@@ -38,6 +38,7 @@ from agent_comms.storage.file_observation import (
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.row_mapping import RowMapping
 from agent_comms.storage.typed_table import (
+    ComposedSchemas,
     Column,
     DurableStore,
     DurableTables,
@@ -473,7 +474,7 @@ class RegistryFamily(TablesDeclareSchema, SharedFileTables, DurableTables):
 class PresenceSchema(RegistryFamily):
     """When each thread was last seen, under presence's own header."""
 
-    tables = PresenceTables
+    tables: ClassVar[type[StoreRows]] = PresenceTables
 
 
 @dataclass(frozen=True)
@@ -498,7 +499,7 @@ class TurnRow(StoreRows, TypedTable):
 class TurnSchema(RegistryFamily):
     """The record of each leased turn generation."""
 
-    tables = TurnRow
+    tables: ClassVar[type[StoreRows]] = TurnRow
 
 
 @dataclass(frozen=True)
@@ -513,7 +514,19 @@ class RegistryNamespace(StoreRows, TypedTable):
 class NamespaceSchema(RegistryFamily):
     """The registry's native namespace."""
 
-    tables = RegistryNamespace
+    tables: ClassVar[type[StoreRows]] = RegistryNamespace
+
+
+class RegistryRowsSchema(RegistryFamily):
+    """The registry's primary rows when reconciled alongside sibling families in registry.sqlite3."""
+
+    tables: ClassVar[type[StoreRows]] = RegistryRow
+
+
+class RegistryFileSchema(
+    ComposedSchemas, RegistryRowsSchema, PresenceSchema, TurnSchema, NamespaceSchema,
+):
+    """Complete file schema reconciled and planned for registry.sqlite3."""
 
 
 @dataclass(frozen=True)
@@ -581,6 +594,11 @@ class RegistryRowStore(SharedFileTables, DurableStore, RegistryFile, TurnRows):
 
     root: Path
     tables = RegistryRow
+
+    @classmethod
+    def schema_at(cls, path: Path) -> type[TableSchema]:
+        del path
+        return RegistryFileSchema
 
     @classmethod
     def create_schema(cls, db) -> None:

@@ -24,6 +24,7 @@ from agent_comms.execution.turn_phase import (
     CompactionPhase,
     ModelWaitPhase,
     PromptAcceptancePhase,
+    StallExempt,
     StallExemptExcursion,
     ToolRunningPhase,
     TurnPhase,
@@ -63,29 +64,31 @@ def test_new_excursion_declares_both_transitions_without_dispatch_edits():
 
 def test_phase_watchdogs_and_overlapping_tools_preserve_protocol_semantics():
 
+    from types import SimpleNamespace
     bounded, unbounded = ModelWait(), UnboundedWait()
+    owner = SimpleNamespace(model_wait=bounded, unbounded_wait=unbounded, input_wait=bounded)
     stalled = PromptAcceptancePhase().stalled()
     assert isinstance(stalled, PromptAcceptancePhase)
     assert (stalled.stall_reason, stalled.declared_name) == (
         "prompt_acceptance_timeout", "prompt_acceptance"
     )
     phase = pi.CompactionStart().on(ModelWaitPhase())
-    assert isinstance(phase, CompactionPhase) and phase.input_start_wait(None, unbounded) is unbounded
-    assert phase.model_wait(bounded, unbounded) is unbounded
+    assert isinstance(phase, CompactionPhase) and phase.input_start_wait(owner, unbounded) is unbounded
+    assert phase.active_wait(owner) is unbounded
     # Compaction completion exits even if a tool was already present.
     assert isinstance(pi.CompactionEnd().on(phase), ModelWaitPhase)
     phase = pi.ToolExecutionStart(tool_call_id=ReportedText("a")).on(ModelWaitPhase())
     phase = pi.ToolExecutionStart(tool_call_id=ReportedText("b")).on(phase)
     assert isinstance(phase, ToolRunningPhase)
     assert tuple(identity for identity, _ in phase.tools) == ("a", "b")
-    assert phase.model_wait(bounded, unbounded) is unbounded
+    assert phase.active_wait(owner) is unbounded
     assert phase.model_progress() is phase
     phase = pi.ToolExecutionEnd(tool_call_id=ReportedText("a")).on(phase)
     assert isinstance(phase, ToolRunningPhase)
     assert tuple(identity for identity, _ in phase.tools) == ("b",)
     finished = pi.ToolExecutionEnd(tool_call_id=ReportedText("b")).on(phase)
     assert isinstance(finished, ModelWaitPhase)
-    assert finished.model_wait(bounded, unbounded) is bounded
+    assert finished.active_wait(owner) is bounded
 
 
 @pytest.mark.parametrize(

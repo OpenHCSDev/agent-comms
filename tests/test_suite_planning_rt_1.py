@@ -462,17 +462,18 @@ def test_channel_delivery_excludes_forks_but_keeps_rosters_and_team_answers(fork
     ask = comms.messaging.send("worker", "#comms", "Review the owner change").message
     delivery = comms.bus.bus.delivery(ask.seq)
     assert {row.canonical_thread for row in delivery.recipients} == {
-        "colleague", "other", "retained", "slot"}
+        "colleague", "other", "retained", "slot", *(fork.name for fork in forks)}
+    dm = comms.messaging.send("worker", "colleague", "Review the private owner change").message
     for fork in forks:
-        # A fresh channel post gives the fork no receipt of its own.
+        # A private post to the parent gives the fork no receipt of its own.
         with pytest.raises(UnreceivedAnswerError):
             comms.messaging.send(fork.name, "worker", "Without teammate authority",
-                                 answers=(ask.reference,))
+                                 answers=(dm.reference,))
         context = TeamContext.read_root(comms.root).model_copy(update={"actor": fork})
         reply = context.published(VerdictAudience(("worker",)), "Reviewed the owner",
-                                  answers=(ask.reference,))
+                                  answers=(dm.reference,))
         assert reply.sender == fork.name
-        assert comms.bus.bus.lookup(reply.seq).answers == (ask.reference,)
+        assert comms.bus.bus.lookup(reply.seq).answers == (dm.reference,)
 
     # Excluding channel copies must not remove the fork's direct address.
     direct = comms.messaging.send("worker", forks[0].name, "A direct fork request").message

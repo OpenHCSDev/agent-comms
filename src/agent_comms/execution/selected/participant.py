@@ -38,10 +38,8 @@ from agent_comms.execution.agent_events import CompactionEvent
 from agent_comms.execution.cursor_publication import CursorDelivery
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_attestation import ObservedAttestation
-from agent_comms.execution.native_input_owner import (
-    ParticipantOwner,
-    RegistryOwner,
-)
+from agent_comms.coordination.participant_owner import ParticipantOwner
+from agent_comms.execution.native_input_owner import RegistryOwner
 from agent_comms.execution.native_input_record import NativeRuntimeTable
 from agent_comms.execution.native_turn_context import ContextObserved
 from agent_comms.execution.publication_measurements import PublicationMeasurements

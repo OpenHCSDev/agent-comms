@@ -1,3 +1,4 @@
+from agent_comms.cli_verbs.sync_test_environment import TestEnvironmentDependencies
 """Consolidated projects behavioral regression suite (16 modules, 53 tests)."""
 
 from pathlib import Path
@@ -225,14 +226,14 @@ def test_canonical_sync_and_publication_preserve_source_and_prior_release(privat
     with pytest.raises(ValueError, match="physical path"):
         replace(sync, checkout=PublishingCheckout(alias)).apply(comms)
     synchronized = sync.apply(comms)
-    assert synchronized.head == repository.git(checkout.path, "rev-parse", "origin/main").strip()
+    assert synchronized.receipt.head == repository.git(checkout.path, "rev-parse", "origin/main").strip()
     source = rule.roots_of(worker).scratch / "staged"
     source.mkdir(parents=True)
     (source / "report").write_text("accepted report")
     (source / "report").chmod(0o640)
     command = PublishCheckoutCliCommand(caller=caller, checkout=checkout, source=source,
         destination=Path("release/new"), link=Path("current"), previous=Path("release/old"),
-        head=synchronized.head)
+        head=synchronized.receipt.head)
     published = command.apply(comms)
     assert published.files == 1
     assert (checkout.path / "current/report").read_text() == "accepted report"
@@ -740,7 +741,7 @@ py-modules = []
         descriptors = integration_lease.descriptors()
         return InheritedTestRun(os.dup(descriptors[0])) if descriptors else integration_lease
 
-    selected = DeclaredTestEnvironment.selected(checkout, Path('pyproject.toml'))
+    selected = DeclaredTestEnvironment.selected(checkout, Path('pyproject.toml'), dependencies=TestEnvironmentDependencies(extras=('dev',)))
     python = selected.environment.prefix / 'bin/python'
     with InstallCommands() as commands:
         commands.run(test_uv, 'lock', '--project', checkout.path, '--python', sys.executable)

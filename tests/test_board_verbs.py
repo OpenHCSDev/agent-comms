@@ -407,13 +407,13 @@ def test_a_verdict_on_exactly_the_delivered_head_answers_the_delivery(board_revi
     comms, request, claim, _ = board_review
     claim()
     colleague = comms.registry.require("colleague").incarnation
-    opened, = DeliveryAwaitingJudgement.opened(comms, colleague)
+    opened, = DeliveryAwaitingJudgement.read_scan(comms, (colleague,), comms.goals.held_orders())
     assert opened.request == request
     NoHeadOrder().record_review(comms.goals, replace(request, head="f" * 40),
                                 ReviewedHeadVerdict(REASON), colleague)
-    assert DeliveryAwaitingJudgement.opened(comms, colleague) == (opened,)
+    assert DeliveryAwaitingJudgement.read_scan(comms, (colleague,), comms.goals.held_orders()) == (opened,)
     NoHeadOrder().record_review(comms.goals, request, ReviewedHeadVerdict(REASON), colleague)
-    assert DeliveryAwaitingJudgement.opened(comms, colleague) == ()
+    assert DeliveryAwaitingJudgement.read_scan(comms, (colleague,), comms.goals.held_orders()) == ()
 
 
 @pytest.mark.parametrize("reviewer", ("colleague", "peer", "worker"))

@@ -62,7 +62,7 @@ def test_cross_provider_detection_and_generic_provider_catalog() -> None:
 
     assert not anthropic_opus.crosses_provider_from(anthropic_sonnet)
     assert not anthropic_opus.crosses_provider_from(UndeclaredModel())
-    assert not anthropic_opus.crosses_provider_from(CliInboxThreadModel())
+    assert anthropic_opus.crosses_provider_from(CliInboxThreadModel())
     assert codex_gpt.crosses_provider_from(anthropic_sonnet)
     assert agy_gemini.crosses_provider_from(anthropic_sonnet)
     assert agy_gemini.crosses_provider_from(codex_gpt)
@@ -73,7 +73,9 @@ def test_cross_provider_model_switch_forks_preserving_parent(tmp_path: Path) -> 
     comms = installed_comms(tmp_path / "wire")
     session_path = comms.root / "native-sessions" / "designer.jsonl"
     session_path.parent.mkdir(parents=True, exist_ok=True)
-    session_path.write_text('{"type":"session","id":"designer-orig"}\n')
+    session_path.parent.chmod(0o700)
+    session_path.write_text('{"type":"session","version":3,"id":"designer-orig","timestamp":"2026-01-01T00:00:00Z","cwd":"/tmp"}\n')
+    session_path.chmod(0o600)
     original = comms.registry.declare(
         NativeThread(
             "designer",
@@ -173,6 +175,13 @@ class RecordedSessions:
     def __init__(self, monkeypatch) -> None:
         self.running: dict[str, tuple[str, Path]] = {}
         self.starts = 0
+        from agent_comms.installer.model_listing import CatalogModel, ListedModels
+        monkeypatch.setattr(ClaudeCodeHarness, "installed", classmethod(lambda cls: True))
+        monkeypatch.setattr(ClaudeCodeHarness, "admitted_by", classmethod(lambda cls, access: True))
+        async def _listed(cls, models, worktree):
+            return ListedModels((CatalogModel("Opus", "claude_code:opus", ""),))
+        monkeypatch.setattr(ClaudeCodeHarness, "listed", classmethod(_listed))
+        monkeypatch.setattr(ClaudeCodeHarness, "listing_key", classmethod(lambda cls, models, worktree: ("claude-stub", worktree)))
         monkeypatch.setattr(ClaudeCodeHarness, "require_startable", classmethod(lambda cls: None))
         monkeypatch.setattr(ClaudeCodeHarness, "running",
                             classmethod(lambda cls, thread: thread in self.running))

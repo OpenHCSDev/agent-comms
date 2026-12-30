@@ -363,6 +363,11 @@ class OrderFile(ProjectBoundOrder):
             problems.append('defect: fix: describe what fails')
         if not self.why_stupid.strip():
             problems.append('why_stupid: fix: explain why this design is wrong')
+        try:
+            with MalformedRecord.refusing('order.check'):
+                self.order.require_writable()
+        except MalformedRecord as error:
+            problems.append(f'order.check: {error}')
         return problems
 
     def resolved(self, finding: ProblemFinding) -> OrderFile:

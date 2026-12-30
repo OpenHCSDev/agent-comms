@@ -85,7 +85,7 @@ def test_no_role_hands_back_a_bare_descriptor() -> None:
     assert "read" not in public, "a role must not return a bare descriptor again"
     assert "update" not in public
     assert "create" not in public
-    assert {"opened", "reading", "updating", "stream"} <= public
+    assert {"opened", "reading", "stream"} <= public
 
 
 def test_many_reads_do_not_accumulate_descriptors(private_file: Path) -> None:

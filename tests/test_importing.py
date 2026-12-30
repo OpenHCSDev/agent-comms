@@ -158,7 +158,7 @@ def test_claude_subagent_keeps_its_task_its_team_and_its_tools(tmp_path: Path) -
     lines(session, [claude_prompt("h", "hello", origin={"kind": "human"})])
     subagent = tmp_path / "session/subagents/agent-a1.jsonl"
     subagent.parent.mkdir(parents=True)
-    subagent.with_suffix(".meta.json").write_text(json.dumps({"description": "Fix the importer"}))
+    subagent.with_suffix(".meta.json").write_text(json.dumps({"description": "Fix the importer", "agentType": "general-purpose"}))
     lines(subagent, [
         {"type": "fork-context-ref", "agentId": "a1", "parentSessionId": "session"},
         claude_prompt("t", "Your task: fix the importer"),

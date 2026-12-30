@@ -338,10 +338,11 @@ async def test_peer_write_failure_retires_once_and_cancels_owner_reads(comms):
     with connection, viewer:
         service = ObservationService(comms, connection)
         asking = asyncio.create_task(asyncio.Event().wait())
-        service.owner_reads[7] = asking
+        service.concurrent_reads[7] = asking
         viewer.close()
         # The real Connection pickler exports a BytesIO memoryview for this payload.
         service.send(ReadRefused(1, RuntimeError("large"), "x" * 20_000))
+        await service.write_one()
         assert service.closed and service.changed.is_set()
         assert asking.cancelling() == 1
         service.retire()
@@ -365,11 +366,12 @@ async def test_owner_reply_uses_the_same_peer_retirement(comms):
             request = ReadOwnerOperation(str(comms.root), UnrecordedThreadIncarnation("missing"),
                                          request_id=7, operation=OwnerGoalRead())
             service.accept(request)
-            asking = service.owner_reads[7]
+            asking = service.concurrent_reads[7]
             viewer.close()
             async with asyncio.timeout(5):
                 await asking
-        assert not service.owner_reads
+        await service.write_one()
+        assert not service.concurrent_reads
         assert service.closed and service.changed.is_set()
 
 
@@ -380,7 +382,7 @@ async def test_awaited_notifications_then_immediate_close_retires_successfully(c
     assert not process.reads
 
 
-def test_local_pipe_corruption_is_not_peer_retirement(comms):
+async def test_local_pipe_corruption_is_not_peer_retirement(comms):
     import multiprocessing
 
 
@@ -388,8 +390,9 @@ def test_local_pipe_corruption_is_not_peer_retirement(comms):
     with connection, viewer:
         service = ObservationService(comms, connection)
         connection.close()
+        service.send(NothingAnswered(1))
         with pytest.raises(OSError):
-            service.send(NothingAnswered(1))
+            await service.write_one()
         assert not service.closed
 
 

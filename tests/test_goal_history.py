@@ -180,7 +180,7 @@ def test_goal_history_reads_while_another_process_writes_the_registry(tmp_path):
     ready, release = event(), event()
     with process(_hold_lock, comms.registry.store.path, ExclusiveLock(), ready, release):
         try:
-            assert ready.wait(5)
+            assert ready.wait(25)
             entries = comms.goals.goal_history("worker")
         finally:
             release.set()

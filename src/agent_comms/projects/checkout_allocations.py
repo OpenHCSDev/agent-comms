@@ -27,7 +27,7 @@ from agent_comms.projects.repository_environment import RepositoryEnvironment
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.storage_floor import StorageFloor
 from agent_comms.projects.work_branches import WorkBranches
-from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.agent_settings_wire import AgentSettingsAccess
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_reads import CheckoutSelectionRule, ThreadCheckoutSource
@@ -377,7 +377,7 @@ class StorageRule(
         rule = FieldCodec.decode(cls, json.loads(path.read_text()) if path.exists() else {})
         if root.is_dir():
             defaults = WorkspaceSettings()
-            workspace = AgentSettings.at(root).workspace_for()
+            workspace = AgentSettingsAccess.active().at(root).workspace_for()
             checkout = (
                 workspace.resolved_checkout_base(rule.checkout_base)
                 if workspace.checkout_root != defaults.checkout_root or not path.exists()

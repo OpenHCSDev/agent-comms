@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from metaclass_registry.declared_family import DeclaredFamily
 
@@ -49,8 +49,12 @@ from agent_comms.storage.typed_table import (
     sql_literal,
 )
 from agent_comms.transcript.transcript_events import TranscriptEvent
-from agent_comms.execution.native_entries import MessageEntry
-from agent_comms.execution.native_entries import RecordedEntry
+class RecordedTranscriptEntry(Protocol):
+    def events(self, projection: TranscriptProjection) -> list[TranscriptEvent]: ...
+
+
+class InputMessageEntry(Protocol):
+    def require_input_id(self) -> InputId: ...
 
 if TYPE_CHECKING:
     from sqlite3 import Connection
@@ -147,7 +151,7 @@ class NativeInputExecution(DeclaredFamily, affix="NativeExecution"):
         return TextStorage.constraints(column, Literal[names])[0]
 
     def transcript_events(
-        self, entry: RecordedEntry, projection: TranscriptProjection, user: MessageEntry,
+        self, entry: RecordedTranscriptEntry, projection: TranscriptProjection, user: InputMessageEntry,
     ) -> list[TranscriptEvent]:
         """Selected prompts consume original wire sources, never human authorship.
 
@@ -238,7 +242,7 @@ class NativeInputExecution(DeclaredFamily, affix="NativeExecution"):
 class TriageNativeExecution(NativeInputExecution):
 
     def transcript_events(
-        self, entry: RecordedEntry, projection: TranscriptProjection, user: MessageEntry,
+        self, entry: RecordedTranscriptEntry, projection: TranscriptProjection, user: InputMessageEntry,
     ) -> list[TranscriptEvent]:
         return [event.as_context() for event in
                 super().transcript_events(entry, projection, user)]

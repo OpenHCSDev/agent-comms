@@ -304,10 +304,13 @@ class GoalReportAction(TransitionGoalAction):
     not to how many times this turn updates its goal.
     """
 
-    def change(self, goal: Goal, ctx: GoalActionContext) -> Goal:
+    def record_turn_report(self, goal: Goal, ctx: GoalActionContext) -> Goal:
         if ctx.model_report:
-            goal = replace(goal, reported_turn=ctx.reported_turn)
-        return super().change(goal, ctx)
+            return replace(goal, reported_turn=ctx.reported_turn)
+        return goal
+
+    def change(self, goal: Goal, ctx: GoalActionContext) -> Goal:
+        return super().change(self.record_turn_report(goal, ctx), ctx)
 
 
 class ActivatingGoalAction(TransitionGoalAction, declared_name=None):
@@ -567,3 +570,7 @@ class RetryGoalAction(ActivatingGoalAction, GoalReportAction, AnyInvocable):
     def require_transition(self, goal: Goal, state: GoalState, ctx: GoalActionContext) -> None:
         """A blocked goal leaves its state machine only through the attempt ledger's retry."""
         ctx.goals.authorize_goal_retry(goal.id, RetryDecision(RetryDecisionId.mint()))
+
+    def record_turn_report(self, goal: Goal, ctx: GoalActionContext) -> Goal:
+        del ctx
+        return goal

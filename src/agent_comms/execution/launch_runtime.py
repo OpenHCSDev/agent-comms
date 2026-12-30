@@ -422,8 +422,8 @@ class RestartEnvironment(EnvironmentRecord):
         inherited = self.path.otherwise(os.defpath)
         kept = [
             entry for entry in inherited.split(os.pathsep)
-            if entry and entry != directory and (
-                sibling_runtimes is None or not Path(entry).is_relative_to(sibling_runtimes)
+            if entry != directory and (
+                not entry or sibling_runtimes is None or not Path(entry).is_relative_to(sibling_runtimes)
             )
         ]
         path = os.pathsep.join((directory, *kept))

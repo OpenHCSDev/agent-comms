@@ -8,16 +8,16 @@ from these rows beside the claims, from one store.
 from __future__ import annotations
 
 import sqlite3
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, fields
 from typing import Annotated, Self
 
 from agent_comms.cli_bridges.delivery_outcome import Outcome, UnconfirmedOutcome
 from agent_comms.cli_bridges.harness_delivery_states import MonitorEvidence, UnrecordedMonitor
-from agent_comms.coordination.assignment_store import AssignmentStore
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.coordination.schema import CoordinatorRow, SequencedMessageReference
-from agent_comms.coordination.tables.assignments import WakeAssignment
+from agent_comms.coordination.tables.assignments import AssignmentState, WakeAssignment
 from agent_comms.coordination.tables.notification_evidence import BumpsNotificationEvidenceRevision
 from agent_comms.coordination.tables.participants import RecipientParticipantTable
 from agent_comms.execution.agent_backend import HarnessSession
@@ -59,6 +59,17 @@ class HarnessMessageKey(CoordinatorRow, declared_name=None):
                 strict=True,
             )
         )
+
+
+class HarnessClaimSettlement(ABC):
+    @abstractmethod
+    def settle_harness_inputs(
+        self,
+        db: sqlite3.Connection,
+        recipient_lookup: ThreadLookup,
+        sources: Sequence[MessageReference],
+        steps: Callable[[AssignmentState], tuple[type[AssignmentState], ...]],
+    ) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,7 +144,7 @@ class HarnessDelivery(
         self.insert(db)
         return True
 
-    def settle_claims(self, assignments: AssignmentStore, db: sqlite3.Connection) -> None:
+    def settle_claims(self, assignments: HarnessClaimSettlement, db: sqlite3.Connection) -> None:
         """What this attempt means for the recipient's claim on its message: the claim left the
         native queue, then took the steps this outcome proves. Each phase reads the claim as it
         stands, so a claim accepted after the attempt ends where one that existed before it
@@ -141,19 +152,19 @@ class HarnessDelivery(
         for steps in (self.monitor.claim_handoff, self.monitor.claim_steps):
             assignments.settle_harness_inputs(db, self.recipient_lookup, (self.reference,), steps)
 
-    def begin(self, assignments: AssignmentStore, db: sqlite3.Connection) -> bool:
+    def begin(self, assignments: HarnessClaimSettlement, db: sqlite3.Connection) -> bool:
         """The claim leaves the native queue in the same write that stores the attempt, so no
         crash lets a later native owner replay it. False when it was already attempted."""
         self.settle_claims(assignments, db)
         return self.first_write(db)
 
-    def record(self, assignments: AssignmentStore, db: sqlite3.Connection) -> None:
+    def record(self, assignments: HarnessClaimSettlement, db: sqlite3.Connection) -> None:
         """The attempt's outcome and the claim steps it declares commit together."""
         self.settle_claims(assignments, db)
         self.write(db)
 
     def apply(self, change: Callable[[HarnessDelivery], HarnessDelivery],
-              assignments: AssignmentStore, db: sqlite3.Connection) -> HarnessDelivery:
+              assignments: HarnessClaimSettlement, db: sqlite3.Connection) -> HarnessDelivery:
         """Change the attempt as stored inside this write, never the copy a caller read
         earlier: a confirmation landing between that read and this write stays recorded."""
         stored, = self.stored(db)

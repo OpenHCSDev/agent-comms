@@ -514,7 +514,8 @@ def test_first_create_never_closes_a_published_target_fd(tmp_path, monkeypatch):
     path = tmp_path / "atomic-create.sqlite3"
     before_publish = threading.Event()
     publish = threading.Event()
-    platform_type = type(Platform.current())
+    from agent_comms.execution.host_platform import HostPlatform
+    platform_type = type(HostPlatform.current())
     original_publish = platform_type.publish_new_file
     errors = []
 

@@ -78,9 +78,23 @@ class RuntimePublication:
 
     def retire_private_commands(self) -> tuple[Path, ...]:
         """Remove NRA command copies that shadow its independent publication in old PATHs."""
-        independent = RuntimeLayout.default().current_ref()
+        return self._retire_private_commands_in(self.runtime.parent)
+
+    @classmethod
+    def retire_installed_private_commands(cls) -> tuple[Path, ...]:
+        runtimes = LaunchRuntime.current_pointer().parent / "runtimes"
+        if not runtimes.is_dir():
+            return ()
+        return cls._retire_private_commands_in(runtimes)
+
+    @staticmethod
+    def _retire_private_commands_in(runtimes: Path) -> tuple[Path, ...]:
+        layout = RuntimeLayout.default()
+        if not layout.current.exists():
+            return ()
+        independent = layout.current_ref()
         retired: list[Path] = []
-        for prefix in self.runtime.parent.iterdir():
+        for prefix in runtimes.iterdir():
             if not (prefix / RecordedResolution.record_path().name).is_file():
                 continue
             recorded = RecordedResolution.at(prefix)
@@ -102,6 +116,8 @@ class RuntimePublication:
     def publish_independent_tools() -> None:
         """The independent installer alone publishes its commands and skill links."""
         layout = RuntimeLayout.default()
+        if not layout.current.exists():
+            return
         current = layout.current_ref()
         program = layout.current / current.script("nra").relative_to(current.root)
         with InstallCommands() as commands:

@@ -174,32 +174,33 @@ def test_steady_heartbeat_retains_its_board_derivations(held_bus, account_read, 
                 for row in folded.rows:
                     row.__dict__.pop("shown", None)
 
-    monkeypatch.setattr(
-        TeamBoardPublicationStore,
-        "read",
-        lambda self: pytest.fail("the board writer reread its own retained publication"),
-    )
-    monkeypatch.setattr(
-        FoldedRule,
-        "of",
-        lambda *args, **kwargs: pytest.fail("an equal alarm rebuilt its fold shape"),
-    )
-    monkeypatch.setattr(
-        FoldedRule,
-        "header",
-        lambda self: pytest.fail("an equal alarm rebuilt its static header"),
-    )
-    monkeypatch.setattr(
-        AlarmDisplay,
-        "by_kind",
-        property(lambda self: pytest.fail("an equal alarm regrouped its digest")),
-    )
-    monkeypatch.setattr(
-        RuleRow,
-        "shown",
-        property(lambda self: pytest.fail("an equal alarm rebuilt its static row")),
-    )
-    asyncio.run(heartbeat.run(lambda: nullcontext(held_bus)))
+    with monkeypatch.context() as steady_patch:
+        steady_patch.setattr(
+            TeamBoardPublicationStore,
+            "read",
+            lambda self: pytest.fail("the board writer reread its own retained publication"),
+        )
+        steady_patch.setattr(
+            FoldedRule,
+            "of",
+            lambda *args, **kwargs: pytest.fail("an equal alarm rebuilt its fold shape"),
+        )
+        steady_patch.setattr(
+            FoldedRule,
+            "header",
+            lambda self: pytest.fail("an equal alarm rebuilt its static header"),
+        )
+        steady_patch.setattr(
+            AlarmDisplay,
+            "by_kind",
+            property(lambda self: pytest.fail("an equal alarm regrouped its digest")),
+        )
+        steady_patch.setattr(
+            RuleRow,
+            "shown",
+            property(lambda self: pytest.fail("an equal alarm rebuilt its static row")),
+        )
+        asyncio.run(heartbeat.run(lambda: nullcontext(held_bus)))
 
     current = heartbeat._retained_board
     assert current is not None

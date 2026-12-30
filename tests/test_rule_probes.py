@@ -25,7 +25,7 @@ def test_a_prior_must_quote_him_and_cite_a_result_the_papers_state(context):
     good = probe(probe="prior", words="rather than a flag", refuted_by="Corollary 4.13",
                  prior="a boolean felt lighter than one more base in the list")
     assert good.fault(context) == ""
-    assert "Tristan's recorded prompts" in probe(
+    assert "the owner's recorded prompts" in probe(
         probe="prior", words="use a flag", refuted_by="Corollary 4.13",
         prior="a boolean felt lighter than one more base in the list").fault(context)
     assert "numbered result" in probe(
@@ -138,6 +138,6 @@ def test_every_failing_probe_is_named_in_one_refusal():
         probe(probe="flinch", answer="Yes: the check changed the plan, see abc123def456"),
     ))
     refusal = due.probe_refusal(audit)
-    assert "Tristan's recorded prompts" in refusal
+    assert "the owner's recorded prompts" in refusal
     assert "no/such/file.py:1" in refusal
     assert refusal.count("probe does not answer") == 2

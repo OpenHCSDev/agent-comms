@@ -33,7 +33,7 @@ from agent_comms.execution.provider_account import (
 from agent_comms.execution.pi_vocabulary import NoThinkingOverride, ThinkingChoice, ThinkingLevel
 from agent_comms.nominal.field_codec import FieldCodec, NullMember, SingleFieldValue, SubclassUnion
 from agent_comms.transport.native_tool_mode import NativeToolMode
-from agent_comms.team.rule_deal import UndealtRecord
+from agent_comms.team.deal_contracts import UndealtContract as UndealtRecord
 
 if TYPE_CHECKING:
     from agent_comms.execution.owner_lifecycle import OwnerLifecycle

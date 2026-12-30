@@ -1063,7 +1063,7 @@ class MissingNoneFieldPlan(DeclaredFieldPlan):
     directives = (WireAbsentNone,)
 
     def omitted(self, value: object) -> bool:
-        return value is None or super().omitted(value)
+        return value is None or not NullPresence.holds_value(value) or super().omitted(value)
 
     def captured(self, data: object) -> dict[str, object]:
         return {self.name: super().captured(data).get(self.name)}
@@ -3818,8 +3818,9 @@ class _BytesDecoder(_ScalarDecoder[bytes, type[bytes]], JsonString):
             raise TypeError(f"Expected bytes, received {type(value).__name__}")
         return b64encode(value).decode("ascii")
 
-    def value_schema(self) -> dict[str, JsonValue]:
-        return {**super().value_schema(), "contentEncoding": "base64"}
+    @classmethod
+    def schema(cls) -> dict[str, JsonValue]:
+        return {**super().schema(), "contentEncoding": "base64"}
 
 
 class _PathDecoder(PathText, _TextEditorDecoder[Path]):

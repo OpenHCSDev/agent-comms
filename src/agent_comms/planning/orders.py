@@ -32,7 +32,7 @@ from agent_comms.projects.commit_graph import (
     CommitFilter,
     EveryCommit,
 )
-from agent_comms.registry.agent_settings import AgentSettings
+from agent_comms.registry.agent_settings_wire import AgentSettingsAccess
 from agent_comms.registry.workspace_settings import TeamBoardSettings
 from agent_comms.execution.child_process import ChildResult
 from agent_comms.installer.build_identity import (
@@ -2084,6 +2084,9 @@ class FoldedProblemOrder(OwnsInstalledLine, UnclosedByMerge, ProblemOrder):
     def declarations(self) -> tuple[CheckedProblemOrder, ...]:
         return self.original.declarations
 
+    def checked(self) -> CheckedProblemOrder:
+        return self.original.checked()
+
     def withdrawals(self, todo: Todo) -> tuple[str, ...]:
         return (f"{todo.id} folded into {self.into}: {self.why}",)
 
@@ -3511,7 +3514,7 @@ class IncomingWork:
         row = db.execute("PRAGMA database_list").fetchone()
         db_file = Path(row[2]) if row and row[2] else None
         board_settings = (
-            AgentSettings.at(db_file.parent).team_board_for()
+            AgentSettingsAccess.active().at(db_file.parent).team_board_for()
             if db_file is not None and db_file.parent.is_dir()
             else TeamBoardSettings()
         )

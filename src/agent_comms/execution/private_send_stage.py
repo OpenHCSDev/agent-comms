@@ -19,7 +19,7 @@ from agent_comms.coordination.durable_turn import DurableTurn
 from agent_comms.coordination.errors import IdentityConflict, RetryScheduled, StaleFence
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.execution.native_entries import NativeEvidenceScope
-from agent_comms.execution.native_input_owner import ParticipantOwner
+from agent_comms.coordination.participant_owner import ParticipantOwner
 from agent_comms.execution.native_input_proof import NativeContextProof
 from agent_comms.execution.native_input_record import (
     FullNativeExecution,

@@ -100,14 +100,13 @@ def test_default_temp_is_fresh_and_keeps_other_run_data(
             lease = HostTestLease.in_home(tmp_path)
             with sessions.TestSession.from_worker_hint("", NewTestRun(), lease) as owner:
                 owner.configure(config)
-            into = Path(config.getoption("basetemp"))
+            assert config.getoption("basetemp") is None
+            factory = pytest.TempPathFactory.from_config(config, _ispytest=True)
+            into = factory.getbasetemp()
             allocated.append(into)
             assert into.parent.parent.resolve() == StorageRule().scratch_base.resolve()
-            assert not into.exists()
-            factory = pytest.TempPathFactory.from_config(config, _ispytest=True)
-            assert factory.getbasetemp() == into.resolve()
             assert retained.read_text() == "retained"
-        assert allocated[0].parent != allocated[1].parent
+        assert allocated[0] != allocated[1]
     finally:
         for config in configurations:
             config._ensure_unconfigure()
@@ -115,8 +114,8 @@ def test_default_temp_is_fresh_and_keeps_other_run_data(
         # recursively clean another run or pytest's old shared garbage directory.
         for into in allocated:
             if into.exists():
+                (into / '.lock').unlink(missing_ok=True)
                 into.rmdir()
-            into.parent.rmdir()
 
 
 @pytest.mark.parametrize("worker_hint", ("", "gw0"), ids=("controller", "worker"))

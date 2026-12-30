@@ -59,6 +59,7 @@ from bus_record_fixture import context_comms
 
 # noqa: F401
 from delivery_owner_fixture import (
+    qualified_owner_launch,
     canonical_delivery_owner,
     start_headless_owner,
 )

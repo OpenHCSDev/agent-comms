@@ -21,6 +21,7 @@ from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.tables.assignments import WakeAssignment
 from agent_comms.execution.backend import TurnSession
+from agent_comms.execution.native_pi import SessionLaunchSource
 from agent_comms.execution.coding_child import CodingChild, CodingChildMode
 from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.pi_payloads import PiToolResult, StorageDenialToolDetails
@@ -49,7 +50,7 @@ from agent_comms.transport.native_tool_transport import (
     ToolListener,
     UnboundToolTransport,
 )
-from agent_comms.transport.native_tools import NativeToolDeclaration
+from agent_comms.transport.native_tools import NativeToolDeclaration, UnobservedTools
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tool_declaration import SelectedToolDenied, StorageDenied
 from agent_comms.transport.tool_invocation import invoke_tool
@@ -280,16 +281,22 @@ class CodingToolRequest(AuthenticatedOwnerRequest):
         return NativeToolDeclaration.decode(self.call_id, self.name, self.arguments, offered)
 
 
+@dataclass(frozen=True)
+class UnboundCodingTurn(SessionLaunchSource):
+    offered: OfferedTools = field(default_factory=UnobservedTools)
+
+
 class CodingToolSocket(GatedToolTransport[CodingCall]):
     """Multi-call native policy on the same peer-authenticated owner transport."""
 
-    turn: TurnSession
+    turn: TurnSession | UnboundCodingTurn
 
     def __init__(self, listener: ToolListener, owner: CodingToolOwner, gate: PiRuleGate,
                  *, pid: int) -> None:
         super().__init__(listener, gate, pid=pid)
         self.owner = owner
         self.completions = set()
+        self.turn = UnboundCodingTurn()
 
     def decode_call(self, call_id: object, name: object, arguments: object) -> CodingCall:
         return NativeToolDeclaration.decode(call_id, name, arguments, self.turn.offered)

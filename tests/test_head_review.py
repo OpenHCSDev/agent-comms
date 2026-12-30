@@ -228,9 +228,16 @@ def test_qualification_records_each_open_order_cut_without_promoting_or_finishin
         quote = before.order.checked().edits[0]
         judge.main(["qualify", "--repo", request.repo.to_wire(), "--pr", str(request.pr),
                     "--head", request.head, "--why", QUALIFIED.text, "--serves", quote], context)
-        assert comms.goals.todos.get("P2") == replace(before, revision=before.revision + 1)
-        assert comms.registry.require("worker").goal.require() == replace(goal, revision=goal.revision + 1)
+        from agent_comms.planning.orders import OrderHeadReviewRecord
         record = StoredHeadReview.head_reviews(comms.goals.todos, request)[0]
+        order_record = OrderHeadReviewRecord(
+            request=record.request, actor=record.actor, at=record.at,
+            verdict=record.verdict, order=record.order,
+        )
+        assert comms.goals.todos.get("P2") == replace(
+            before, order=before.order.checked().under_review(order_record), revision=before.revision + 1
+        )
+        assert comms.registry.require("worker").goal.require() == goal
         assert record.verdict == QualifiedHeadVerdict(QUALIFIED)
         assert record.order == LinkedHeadReview.of(before, quote)
         assert record.verdict.decides()
@@ -410,7 +417,7 @@ def test_companion_metadata_refuses_another_owners_checkout(
     comms, github, primary = linked_head_bus
     before = comms.goals.todos.get("P2")
     companion = SourceRepository.of(companion_checkout)
-    other = comms.registry.require("colleague")
+    other = comms.registry.require("outsider")
     rule = comms.registry.storage_rule
     checkout = rule.repository_checkout(rule.roots_of(other), "P2", companion.github)
     checkout.parent.mkdir(parents=True, exist_ok=True)
@@ -1270,7 +1277,7 @@ def test_linked_head_rejection_strikes_revises_and_notifies_its_holder(head_bus)
     assert changed.strike_count == todo.strike_count + 1
     assert changed.order.checked().id != todo.order.checked().id
     assert REASON.text in changed.order.checked().edits
-    assert comms.registry.require("worker").goal.require().revision > before.revision
+    assert comms.registry.require("worker").goal.require().revision == before.revision
     assert StoredHeadReview.head_reviews(comms.goals.todos, request)[0].order.problem == todo.id
 
 
@@ -1514,7 +1521,10 @@ def test_a_request_no_order_links_reaches_the_thread_working_on_its_branch(
     no order linking it. No IDLE line could see it and its UNSTICK line named nobody, so its
     author learned only when Tristan asked. Work outside the order system is on the board,
     naming whoever has its branch checked out; a request an order links stays that order's."""
+    from agent_comms.registry.agent_settings import AgentSettings
+    from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
     comms, github, ready = head_bus
+    AgentSettings.at(comms.root).update_scope(GlobalSettingsScope(), {"team_board.flag_unordered_prs": True})
     hour = datetime.fromtimestamp(time.time() - 3600, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     working_on(comms, reviewed_source, tmp_path, "author", "fix/head-9")
     working_on(comms, reviewed_source, tmp_path, "armer", "fix/armed")

@@ -1,3 +1,4 @@
+from agent_comms.installer.model_listing import CatalogModel
 """Consolidated execution behavioral regression suite (15 modules, 55 tests)."""
 
 import subprocess
@@ -852,7 +853,7 @@ def test_serving_root_reuses_catalog_across_read_loops_and_authentication_invali
         if fail_next:
             fail_next = False
             raise RuntimeError("Discovery interrupted")
-        return [CatalogChoice(name="One", value="test/one")]
+        return [CatalogModel(name="One", value="test/one")]
 
     monkeypatch.setattr(ConfigOptions, "native_choices", discovered)
     listed = [CatalogChoice(name="One", value="test/one", description=None),

@@ -27,4 +27,4 @@ class ReadBackCliCommand(RootCliCommand[BusReadBack], declared_name="read-back")
             "with it before and after its carries")
 
     def answer(self, root: Path) -> BusReadBack:
-        return BusReadBack(len(RegistryStore.at(root).snapshot().threads))
+        return BusReadBack(RegistryStore.at(root).declared_thread_count())

@@ -33,6 +33,7 @@ from agent_comms.installer.cli_model_settings import (
 from agent_comms.installer.harness_install import InstalledHarness
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
+from agent_comms.registry.workspace_settings import ExecutionSettings, TeamBoardSettings, WorkspaceSettings
 from agent_comms.registry.agent_settings import (
     AgentSettings,
     setting_groups,
@@ -261,6 +262,18 @@ def test_each_group_is_read_exactly_at_the_scopes_it_declares(comms, tmp_path: P
         ),
         ThreadSettings: ({"thread.thinking_level": "low"}, new_thread_reads),
         RuleGateSettings: ({"rule_gate.owner_prompts": 3}, session_gate_reads),
+        WorkspaceSettings: (
+            {"workspace.owner_name": "CustomOwner"},
+            lambda: settings.workspace_for(ProjectSettingsScope(project.name)).owner_name == "CustomOwner",
+        ),
+        ExecutionSettings: (
+            {"execution.background_run_timeout_seconds": 123},
+            lambda: settings.execution_for(thread_scope).background_run_timeout_seconds == 123,
+        ),
+        TeamBoardSettings: (
+            {"team_board.allow_parallel_orders": False},
+            lambda: getattr(settings.team_board_for(ProjectSettingsScope(project.name)), 'allow_parallel_orders') == False,
+        ),
         CliInboxSettings: ({"cli_inbox.transport": "zmq_tcp"}, nothing_reads),
         **{harness.settings: ({f"{harness.declared_name}.preferred_models": ["picked"]},
                               catalogue_reads(harness.settings, "preferred_models", ("picked",)))

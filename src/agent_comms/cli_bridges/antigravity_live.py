@@ -14,6 +14,8 @@ reports authoritative `state.runState` (`RUN_STATE_IDLE` / `RUN_STATE_RUNNING`).
    and never typing over active human input.
 """
 from __future__ import annotations
+from contextlib import closing
+from agent_comms.storage.store_files import DEFAULT_STORE_CONTENTION
 
 import asyncio
 import re
@@ -139,7 +141,7 @@ class AntigravitySummaryDbProbe(RunStateProbe):
         if not self.db_path.exists():
             return UnknownRunState
         try:
-            with sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True, timeout=1.0) as con:
+            with closing(DEFAULT_STORE_CONTENTION.reader(f"file:{self.db_path}?mode=ro")) as con:
                 row = con.execute(
                     "SELECT status FROM conversation_summaries WHERE conversation_id = ?",
                     (self.conversation_id,),

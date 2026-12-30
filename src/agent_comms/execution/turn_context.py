@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from types import MappingProxyType
@@ -999,11 +999,11 @@ class InstructionSegment(PublicInstructionAnnotations, ContextSegment):
     instruction: InstructionFile
 
     @classmethod
-    def instruction_name(cls):
+    def instruction_name(cls) -> str:
         return cls.declared_name.replace("_", "-") + ".md"
 
     @classmethod
-    def capture(cls, provenance=(), **values):
+    def capture(cls, provenance: Sequence[Provenance] = (), **values: object) -> Self:
         instruction = InstructionFile.read(cls.instruction_name())
         return cls(provenance=(*provenance, instruction.source), instruction=instruction, **values)
 

@@ -11,6 +11,8 @@ until each part is read. The reminder hook then puts one short slice inline ever
 
 from __future__ import annotations
 
+import textwrap
+
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -122,11 +124,24 @@ class DeckReader(BundledDealtSources):
     def sliced(cls, paragraph: str) -> tuple[str, ...]:
         """Consecutive whole lines of a paragraph, each run within `slice_chars`."""
         runs: list[str] = []
-        for line in paragraph.splitlines():
-            if runs and len(runs[-1]) + 1 + len(line) <= cls.slice_chars:
-                runs[-1] += "\n" + line
-            else:
-                runs.append(line)
+        for raw in paragraph.splitlines():
+            pieces = (
+                (raw,)
+                if len(raw) <= cls.slice_chars
+                else tuple(
+                    textwrap.wrap(
+                        raw,
+                        width=cls.slice_chars,
+                        break_long_words=False,
+                        break_on_hyphens=False,
+                    )
+                )
+            )
+            for line in pieces:
+                if runs and len(runs[-1]) + 1 + len(line) <= cls.slice_chars:
+                    runs[-1] += "\n" + line
+                else:
+                    runs.append(line)
         return tuple(runs)
 
 

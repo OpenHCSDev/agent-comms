@@ -511,7 +511,7 @@ class StoreContention(ABC):
 
 @dataclass(frozen=True)
 class StoreWait(StoreContention):
-    timeout: ClassVar[float] = 5.0
+    timeout: ClassVar[float] = 15.0
 
 
 @dataclass(frozen=True)

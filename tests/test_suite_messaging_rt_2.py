@@ -237,7 +237,7 @@ def test_restoring_same_named_view_keeps_current_predicate_and_original_target_h
     Bus.install(Bus.path_in(tmp_path / "destination"))
     comms = wire(tmp_path / "destination")
     comms.channels.create_tag("api")
-    current = ParticipantsView('engineering', ViewPredicate(AnyOfMatch, frozenset({'api'})), created_at=19)
+    current = ParticipantsView('engineering', ViewPredicate(AnyOfMatch, ('api',)), created_at=19)
     comms.channels.set_saved_view(current)
     with comms.bus.opened_activity() as activity:
         comms.channels.catalog.restore_missing(source, activity)
@@ -757,7 +757,7 @@ def test_incoming_route_distinguishes_channel_and_direct_delivery():
 # --- test_response_policy.py ---
 
 def test_golden_policy_names():
-    assert ResponsePolicy.names() == ("direct", "collective", "mentioned", "informational")
+    assert ResponsePolicy.names() == ("direct", "collective", "triage", "mentioned", "informational")
 
 
 def test_new_policy_drives_eligibility_guidance_and_batching(tmp_path, thread_registration):
@@ -932,7 +932,7 @@ def test_discovery_ignores_retired_source_history(tmp_path, rebound, comms):
 # --- test_s4_ownership.py ---
 
 def test_wire_formats_derive_field_names_optional_values_and_sorted_tags():
-    view = ActivityView('work', ViewPredicate(AnyOfMatch, frozenset({'z', 'a'})), created_at=7.0)
+    view = ActivityView('work', ViewPredicate(AnyOfMatch, ('a', 'z')), created_at=7.0)
     expected = {
         "name": "work",
         "kind": "activity",
@@ -1037,18 +1037,21 @@ def test_sort_metadata_survives_selection_heartbeat_and_rename(tmp_path):
     comms.registry.declare(NativeThread(name='alpha', tags=frozenset(), worktree=Checkout(tmp_path), created_at=100))
     comms.registry.declare(NativeThread(name='beta', tags=frozenset(), worktree=Checkout(tmp_path), created_at=200))
     comms.agents.activity.emit(Activity(thread="alpha", state=ActivityState.WORKING, timestamp=300))
+    from agent_comms.messaging.initial_origin import HumanOrigin
+    from agent_comms.registry.thread_identity import UserThreadRole
+    human = comms.messaging.user_identity(Checkout(tmp_path))
     comms.bus.publisher.publish_ordinary(
         Message(
-            sender="alpha", target="beta", body="outgoing", type=InfoKind, timestamp=400
-        ), destination=CommandTarget.named("beta"), origin=AgentOrigin()
+            sender=human.name, target="alpha", body="to alpha", type=InfoKind, timestamp=400, sender_role=UserThreadRole
+        ), destination=CommandTarget.named("alpha"), origin=HumanOrigin.of(human)
     )
     comms.bus.publisher.publish_ordinary(
         Message(
-            sender="beta", target="alpha", body="incoming", type=InfoKind, timestamp=500
-        ), destination=CommandTarget.named("alpha"), origin=AgentOrigin()
+            sender=human.name, target="beta", body="to beta", type=InfoKind, timestamp=500, sender_role=UserThreadRole
+        ), destination=CommandTarget.named("beta"), origin=HumanOrigin.of(human)
     )
     with comms.bus.opened_activity() as clocks:
-        assert comms.views.last_sent_timestamps(clocks.sent.items(), registry=comms.registry.snapshot()) == {"alpha": 400, "beta": 500}
+        assert {k: v for k, v in comms.views.last_sent_timestamps(clocks.sent.items(), registry=comms.registry.snapshot()).items() if k in {"alpha", "beta"}} == {"alpha": 400, "beta": 500}
     comms.owners.acquire_thread("alpha")
     comms.threads.heartbeat("alpha")
     comms.registry.declare(NativeThread(name='alpha', tags=frozenset(), worktree=Checkout(tmp_path)))
@@ -1060,7 +1063,7 @@ def test_sort_metadata_survives_selection_heartbeat_and_rename(tmp_path):
     comms.threads.rename_self("renamed", caller=ThreadCaller("alpha"))
     assert comms.registry.require("renamed").created_at == 100
     with comms.bus.opened_activity() as clocks:
-        assert comms.views.last_sent_timestamps(clocks.sent.items(), registry=comms.registry.snapshot()) == {"renamed": 400, "beta": 500}
+        assert {k: v for k, v in comms.views.last_sent_timestamps(clocks.sent.items(), registry=comms.registry.snapshot()).items() if k in {"renamed", "beta"}} == {"renamed": 400, "beta": 500}
     assert wire(tmp_path).registry.require("alpha").created_at == 100
 
 

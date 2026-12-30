@@ -56,7 +56,7 @@ def test_team_cli_help_answers_without_importing_runtime() -> None:
     )
     elapsed = time.monotonic() - started
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "usage: agent-comms-team {judge,order,request,tool-watch}" in result.stdout
+    assert "usage: agent-comms-team {judge,order,request}" in result.stdout
     assert elapsed < 1.0, f"team cli --help took {elapsed:.3f}s"
 
 

@@ -53,7 +53,7 @@ from agent_comms.execution.turn_terminal import FailedGoalTurn
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, ToolCallId, TurnId
 from agent_comms.transcript.transcript_events import SentTranscript
 from agent_comms.transport.tool_declaration import OtherAction, ToolAction, ToolDeclaration
-from agent_comms.team.rule_deal import Redeals
+from agent_comms.team.deal_contracts import RedealsContract as Redeals
 
 
 class InputEventState(ABC):

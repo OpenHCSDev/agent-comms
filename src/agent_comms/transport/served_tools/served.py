@@ -1015,3 +1015,58 @@ class ServedCommsArchiveTool(NamedCliCommandTool[ThreadArchivedResult], ThreadsA
     """Serving CommsArchiveTool."""
     action_label = "Archive stopped thread"
     cli_command = ArchiveCliCommand
+
+
+from agent_comms.execution.input_key import BackgroundInputKey
+from agent_comms.planning.goal_waits import AwaitingTaskWaitReadiness, RecordedGoalWait
+from agent_comms.registry.threads import NativeThread as _WaitNativeThread
+from agent_comms.transport.background_runs import BackgroundRunStore
+from agent_comms.transport.tool_caller import ThreadCaller as _WaitThreadCaller
+from agent_comms.transport.tool_request import GoalsArea, ThreadToolRequest
+from agent_comms.transport.tools.goals import GoalProgress as _WaitGoalProgress
+from agent_comms.transport.tools.task_goals import CommsWaitForTaskTool
+
+
+@dataclass(frozen=True, kw_only=True)
+class ServedCommsWaitForTaskTool(
+    GoalsArea, ThreadToolRequest[_WaitGoalProgress, Comms], CommsWaitForTaskTool,
+):
+    def apply(self, comms: Comms, caller: _WaitThreadCaller) -> _WaitGoalProgress:
+        caller.require_goal_owner()
+        snapshot = comms.registry.snapshot()
+        owner = snapshot.require_member(caller.name, _WaitNativeThread)
+        owner.goal.require().require_id(self.goal_id).require_active()
+        task = BackgroundInputKey(run_id=str(self.run_id))
+        after_seq = comms.bus.bus.revision()
+        runs = BackgroundRunStore.of(comms)
+        with comms.registry.store.editing() as edit:
+            (current,) = edit.original.snapshot.threads_for(owner.incarnation.require_recorded())
+            goal = current.goal.require().require_id(self.goal_id).require_active()
+            run = runs.run(task.run_id).require_present()
+            if run.thread != current.incarnation or run.run_id != task.run_id:
+                raise ValueError("Select only this thread incarnation's original retained task")
+            run.require_native_goal_wait()
+            original = comms.goals.dispositions.lookup(task)
+            if original.stored_items():
+                raise ValueError(
+                    f"Task {run.run_id} already has original input {task}; "
+                    "inspect its saved result without replaying it."
+                )
+            comms.goals.waits.record(
+                RecordedGoalWait.capture(
+                    goal,
+                    current,
+                    after_seq,
+                    readiness=AwaitingTaskWaitReadiness(task),
+                )
+            )
+        snapshot = comms.registry.snapshot()
+        owner = snapshot.require_member(caller.name, _WaitNativeThread)
+        owner.goal.require().require_id(self.goal_id).require_active()
+        return _WaitGoalProgress.from_snapshot(
+            comms.goals.snapshot_for(
+                owner,
+                snapshot,
+                comms.goals.waits.resolve,
+            )
+        )

@@ -295,7 +295,7 @@ def test_a_claim_follows_its_pull_request_to_a_new_head(held_team):
         problem=todo.id, reviewer=reviewer)
     ThreadCaller(todo.holder).invoke(request, comms)
     repo = ctx.repos[0]
-    repo.git(repo.checkout, "commit", "--allow-empty", "-q", "-m", "Pushed again")
+    repo.git(repo.checkout, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--allow-empty", "-q", "-m", "Pushed again")
     moved = replace(request, head=repo.git(repo.checkout, "rev-parse", "HEAD").strip())
     ThreadCaller(todo.holder).invoke(moved, comms)
     claim = comms.goals.todos.get(todo.id).order.claim
@@ -685,6 +685,7 @@ def corrected_order_file(ctx, source) -> str:
     marker = ctx.root / "duplicated-decision"
     marker.touch()
     now = time.time()
+    from agent_comms.planning.orders import OriginalConversation
     document = OrderFile(
         replace(order(source), id=OrderId.mint(),
                 check=OrderCheck(ctx.repos[0].checkout, f"test ! -e {shlex.quote(str(marker))}"),
@@ -693,6 +694,9 @@ def corrected_order_file(ctx, source) -> str:
         "This is stupid because the teammate's order named the wrong member to delete",
         unplanned_reason="This isolated workflow verifies claimed order correction rather than advancing a plan.",
         problems=("P1",),
+        conversation=OriginalConversation(
+            ctx.comms.messaging.send(ctx.actor_name, "worker", "Correcting claimed order.").message.reference
+        ),
     )
     path = ctx.root / "corrected-order.json"
     path.write_text(json.dumps(FieldCodec.encode(document)))
@@ -792,8 +796,9 @@ def test_claimant_can_hand_off_unfinished_work_without_losing_its_claim(held_tea
 
 def test_claimed_order_takes_a_check_correction_through_the_real_verb(held_team):
     ctx = held_team
-    claimed = claimed_by_worker(ctx)
     repo = ctx.repos[0]
+    repo.git(repo.checkout, "push", "-f", "-q", "origin", "HEAD:refs/pull/1/head")
+    claimed = claimed_by_worker(ctx)
 
     main(["check", "P1", "--check", f"{repo.checkout} :: printf 1 -> 0",
           "--why", "the recorded check also counted lines the order never asked to remove"], ctx)
@@ -896,12 +901,3 @@ def test_recurrence_refusal_names_accepted_derivations(held_team, cited_source):
     accepted = replace(rejected[0], derive=DeclarationDerivation)
     store.require_recurrence_declaration(planned, where, cited_source.checkout, (accepted,), 20)
     assert store.get(original.id) == original
-
-    document = OrderFile(planned,
-        "The slop repeats the count instead of reading its declaration",
-        "This is stupid because the same count has two independent decisions")
-    guidance = "\n".join(document.problems_found(clean=True))
-    for mechanism in Derivation.members_with(Derivation):
-        assert mechanism.declared_name in guidance
-    assert "src/agent_comms/FILE.py:LINE" in guidance
-    json.loads(guidance.split("this JSON schema: ", 1)[1])

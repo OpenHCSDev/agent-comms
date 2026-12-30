@@ -244,6 +244,7 @@ def test_a_reused_pid_is_not_adopted_as_the_run(wired: Comms) -> None:
     """The record holds the process's birth, so this live process under the recorded pid of
     a dead run is neither waited on nor signalled."""
     own = ProcessIdentity.current()
+    (Path(wired.root) / "reused.log").touch()
     run = left_by_dead_bridge(wired, ShellRun(
         run_id="reused", thread=thread_of(wired), log=Path(wired.root) / "reused.log",
         command="true", seconds=0, started_at=time.time() - 10,
@@ -399,7 +400,7 @@ def test_concurrent_background_runs_never_contend_across_runs(wired: Comms) -> N
 def test_the_states_a_run_may_take_next() -> None:
     assert RunState.transition_table() == {
         "running": frozenset({"ended", "untold"}),
-        "ended": frozenset({"telling"}),
+        "ended": frozenset({"telling", "told", "untold"}),
         "untold": frozenset({"telling"}),
         "telling": frozenset({"told", "untold"}),
         "told": frozenset(),

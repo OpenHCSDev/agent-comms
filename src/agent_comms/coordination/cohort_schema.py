@@ -56,8 +56,6 @@ from agent_comms.storage.typed_table import (
 )
 from agent_comms.waking.errors import ProjectionUnavailableError
 from agent_comms.storage.typed_table import OneWayColumn
-from agent_comms.storage.typed_table import RowMutation
-from agent_comms.storage.typed_table import SQLiteSchemaObject
 from agent_comms.nominal.text_digest import TextDigest
 
 _CLAIM_MEMBER_COLUMNS: tuple[str, ...] = ("wire_root_id", "wire_seq", "claim_id")
@@ -177,12 +175,6 @@ class ClaimBatchAcknowledgements(
         if not self.sealed or self.message_id != assignment.message_id:
             raise ProjectionUnavailableError("selected source acknowledgement is unsealed or changed")
 
-    @classmethod
-    def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        column = row._column_list((row.transition_column,))
-        return (RowMutation.INSERT.abort_trigger(
-            row, when=f"NEW.{column} IS NOT {row.transition_from}", suffix="_initial_value",
-            message="Initial value must precede its transition"),)
 
 
 @dataclass(frozen=True, kw_only=True)

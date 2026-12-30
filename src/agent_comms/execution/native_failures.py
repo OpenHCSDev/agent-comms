@@ -15,10 +15,32 @@ class NativeResponseErrorRead(ABC):
     def text_or(self, otherwise: str, /) -> str: ...
 
 
+class NoNativeResponseError(NativeResponseErrorRead):
+    __slots__ = ()
+
+    def text_or(self, otherwise: str, /) -> str:
+        return otherwise
+
+
 class NativeResponseFailureRead(ABC):
     __slots__ = ()
 
     error: NativeResponseErrorRead
+
+    @abstractmethod
+    def record_rejection(self, document: dict[str, object]) -> None: ...
+
+
+class UnrecordedNativeResponse(NativeResponseFailureRead):
+    __slots__ = ()
+
+    error: NativeResponseErrorRead = NoNativeResponseError()
+
+    def record_rejection(self, document: dict[str, object]) -> None:
+        del document
+
+
+UNRECORDED_NATIVE_RESPONSE = UnrecordedNativeResponse()
 
 
 class NativeOperationFailureRead(ABC):

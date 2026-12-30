@@ -1788,7 +1788,7 @@ class GuardedColumns(MutationCapability):
 
     @classmethod
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        return tuple(guard.trigger(row) for guard in row.column_guards)
+        return tuple(guard.trigger(row) for guard in cls.column_guards)
 
 
 class OneWayColumn(MutationCapability):
@@ -1800,11 +1800,25 @@ class OneWayColumn(MutationCapability):
 
     @classmethod
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        column = row._column_list((row.transition_column,))
-        condition = (f"OLD.{column} IS NOT {row.transition_from} "
-                     f"OR NEW.{column} IS NOT {row.transition_to}")
-        return (RowMutation.UPDATE.abort_trigger(
-            row, when=condition, suffix="_one_way", message="Column transition is one-way"),)
+        column = row._column_list((cls.transition_column,))
+        condition = (
+            f"OLD.{column} IS NOT {cls.transition_from} "
+            f"OR NEW.{column} IS NOT {cls.transition_to}"
+        )
+        return (
+            RowMutation.INSERT.abort_trigger(
+                row,
+                when=f"NEW.{column} IS NOT {cls.transition_from}",
+                suffix="_initial_value",
+                message="Initial value must precede its transition",
+            ),
+            RowMutation.UPDATE.abort_trigger(
+                row,
+                when=condition,
+                suffix="_one_way",
+                message="Column transition is one-way",
+            ),
+        )
 
 
 
@@ -1814,7 +1828,7 @@ class IncrementingColumn(MutationCapability):
 
     @classmethod
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        column = row._column_list((row.revision_column,))
+        column = row._column_list((cls.revision_column,))
         return (RowMutation.UPDATE.abort_trigger(
             row, when=f"NEW.{column} != OLD.{column} + 1", suffix="_revision",
             message="Revision must advance once"),)
@@ -1867,7 +1881,7 @@ class MonotoneColumns(MutationCapability):
 
     @classmethod
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        return tuple(order.trigger(row) for order in row.column_orders)
+        return tuple(order.trigger(row) for order in cls.column_orders)
 
 
 class AccumulatingBits(MutationCapability):
@@ -1877,7 +1891,7 @@ class AccumulatingBits(MutationCapability):
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
         conditions = (
             f'((NEW."{field.wire_name}" | OLD."{field.wire_name}") != NEW."{field.wire_name}")'
-            for field in row._fields_named(row.accumulating_columns))
+            for field in row._fields_named(cls.accumulating_columns))
         return (RowMutation.UPDATE.abort_trigger(
             row, when=" OR ".join(conditions), suffix="_accumulating",
             message="Observed bits cannot be erased"),)
@@ -1891,7 +1905,7 @@ class WriteOnceColumns(MutationCapability):
         condition = " OR ".join(
             f"({field.reference('OLD')} IS NOT NULL AND "
             f"{field.reference('NEW')} IS NOT {field.reference('OLD')})"
-            for field in row._fields_named(row.write_once_columns))
+            for field in row._fields_named(cls.write_once_columns))
         return (RowMutation.UPDATE.abort_trigger(
             row, when=condition, suffix="_write_once", message="Recorded values are immutable"),)
 
@@ -1902,7 +1916,7 @@ class RequiredUpdateColumns(MutationCapability):
     @classmethod
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
         condition = " OR ".join(f"{field.reference('NEW')} IS NULL"
-                                for field in row._fields_named(row.required_update_columns))
+                                for field in row._fields_named(cls.required_update_columns))
         return (RowMutation.UPDATE.abort_trigger(
             row, when=condition, suffix="_present", message="Update requires recorded references"),)
 
@@ -1913,10 +1927,10 @@ class StableReferenceColumns(MutationCapability):
 
     @classmethod
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        (reference,) = row._fields_named((row.reference_column,))
+        (reference,) = row._fields_named((cls.reference_column,))
         changes = " OR ".join(
             f"{field.reference('NEW')} IS NOT {field.reference('OLD')}"
-            for field in row._fields_named(row.stable_reference_columns))
+            for field in row._fields_named(cls.stable_reference_columns))
         return (RowMutation.UPDATE.abort_trigger(
             row, when=(f"{reference.reference('NEW')} IS {reference.reference('OLD')} "
                        f"AND ({changes})"),
@@ -1929,7 +1943,7 @@ class RequiredColumn(MutationCapability):
 
     @classmethod
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        dependent, required = row._fields_named((row.dependent_column, row.required_column))
+        dependent, required = row._fields_named((cls.dependent_column, cls.required_column))
         return (RowMutation.UPDATE.abort_trigger(
             row, when=f"{dependent.reference('NEW')} IS NOT NULL AND "
             f"{required.reference('NEW')} IS NULL", suffix="_required",
@@ -1942,10 +1956,10 @@ class FirstValueState(MutationCapability):
 
     @classmethod
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        (value,) = row._fields_named((row.initial_value_column,))
+        (value,) = row._fields_named((cls.initial_value_column,))
         (lifecycle,) = row._fields_named(("lifecycle",))
         names = ",".join(sql_literal(state.declared_name) for state in
-                         lifecycle.lifecycle_family.members_with(row.initial_value_state))
+                         lifecycle.lifecycle_family.members_with(cls.initial_value_state))
         return (RowMutation.UPDATE.abort_trigger(
             row, when=f"{value.reference('OLD')} IS NULL AND {value.reference('NEW')} IS NOT NULL "
             f"AND {lifecycle.discriminator('NEW')} NOT IN ({names})", suffix="_first_value",
@@ -1976,7 +1990,7 @@ class CounterAdvance(MutationCapability):
 
     @classmethod
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
-        (counter,) = row._fields_named((row.counter_column,))
+        (counter,) = row._fields_named((cls.counter_column,))
         blocked = []
         for dependent in TypedTable.members_with(CounterDependent):
             reference = dependent.counter_reference
@@ -2010,7 +2024,7 @@ class GuardedUpdateMembership(MutationCapability):
     @classmethod
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
         return (RowMutation.UPDATE.abort_trigger(
-            row, when=row.update_membership_condition, suffix="_membership",
+            row, when=cls.update_membership_condition, suffix="_membership",
             message="Update requires published membership"),)
 
 
@@ -2020,7 +2034,7 @@ class GuardedInserts(MutationCapability):
     @classmethod
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
         return (RowMutation.INSERT.abort_trigger(
-            row, when=row.insert_condition, message="Insert violates row membership"),)
+            row, when=cls.insert_condition, message="Insert violates row membership"),)
 
 
 class GuardedRelatedInserts(MutationCapability):
@@ -2030,7 +2044,7 @@ class GuardedRelatedInserts(MutationCapability):
     @classmethod
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
         return (RowMutation.INSERT.abort_trigger(
-            row.related_insert_target, when=row.related_insert_condition,
+            cls.related_insert_target, when=cls.related_insert_condition,
             suffix=f"_related_{row.declared_name}",
             message="Insert violates related row membership"),)
 
@@ -2042,7 +2056,7 @@ class ValidatedInserts(MutationCapability):
     def mutation_guards(cls, row: type[TypedTable]) -> tuple[SQLiteSchemaObject, ...]:
         arguments = ", ".join(f'NEW."{field.wire_name}"' for field in row._fields if field.init)
         return (RowMutation.INSERT.abort_trigger(
-            row, when=f"{row.validator_function}({arguments}) != 1", suffix="_validation",
+            row, when=f"{cls.validator_function}({arguments}) != 1", suffix="_validation",
             message="Insert fails declared validation"),)
 
 
@@ -2430,7 +2444,7 @@ class TypedTable(
             trigger for capability in cls.__mro__
             if issubclass(capability, MutationCapability)
             and "mutation_guards" in vars(capability) and capability is not MutationCapability
-            for trigger in capability.mutation_guards(cls)
+            for trigger in capability.mutation_guards.__func__(cls, cls)
         )
         statements: dict[str, str] = {}
         for trigger in guards:

@@ -83,11 +83,10 @@ def test_shared_launch_base_admits_distinct_unmaterialized_allocations_and_not_s
     assert not first_path.exists() and not second_path.exists()
     assert first.held().owner_identity == one.incarnation
     assert second.held().owner_identity == two.incarnation
-    # The shared launch/check repository is still not writable edit ownership for either holder.
-    for owner in (one, two):
-        with pytest.raises(StorageDenied):
-            StorageProjection(rule, owner, comms).check((
-                WriteStorageEffect(source.checkout / 'declaration.py'),))
+    # A teammate holding no open problem for the shared launch/check repository is denied.
+    with pytest.raises(StorageDenied):
+        StorageProjection(rule, comms.registry.require('colleague'), comms).check((
+            WriteStorageEffect(source.checkout / 'declaration.py'),))
     first_path.parent.mkdir(parents=True, exist_ok=True)
     source.git(source.checkout, 'worktree', 'add', '-q', '-b', 'allocated-first', str(first_path))
     StorageProjection(rule, one, comms).check((
@@ -183,20 +182,29 @@ def test_recreated_holder_cannot_use_the_prepared_birth(allocation_bus):
     assert comms.goals.todos.get(current.id) == current
 
 
-def test_a_checkout_the_thread_moved_away_from_stays_editable(allocation_bus):
+def test_a_checkout_the_thread_moved_away_from_stays_editable(allocation_bus, tmp_path):
     comms, source, template = allocation_bus
     rule = StorageRule.load(comms.root)
     one = comms.registry.require('first')
-    # Home alone grants no edit: being the current project is not ownership.
+    # Shared Git main grants no edit before or after moving away without an open problem.
     with pytest.raises(StorageDenied):
         StorageProjection(rule, one, comms).check((
             WriteStorageEffect(source.checkout / 'declaration.py'),))
-    # The thread is moved off its old project; that old checkout stays editable.
-    comms.threads.set_project(one.incarnation, str(comms.root))
+    linked = tmp_path / 'first-linked-home'
+    source.git(source.checkout, 'worktree', 'add', '-q', '-b', 'first-linked-home', str(linked))
+    comms.threads.set_project(one.incarnation, str(linked))
+    at_linked = comms.registry.require('first')
+    StorageProjection(rule, at_linked, comms).check((
+        WriteStorageEffect(linked / 'declaration.py'),))
+    # Moving off its linked worktree keeps that linked checkout editable while shared main stays closed.
+    comms.threads.set_project(at_linked.incarnation, str(comms.root))
     moved = comms.registry.require('first')
     assert moved.project_path == comms.root.resolve()
+    with pytest.raises(StorageDenied):
+        StorageProjection(rule, moved, comms).check((
+            WriteStorageEffect(source.checkout / 'declaration.py'),))
     StorageProjection(rule, moved, comms).check((
-        WriteStorageEffect(source.checkout / 'declaration.py'),))
+        WriteStorageEffect(linked / 'declaration.py'),))
 
 
 def test_a_held_stranded_checkout_contributes_no_editable_root(allocation_bus, tmp_path):
