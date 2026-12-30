@@ -1,7 +1,7 @@
 """Consolidated registry behavioral regression suite (13 modules, 35 tests)."""
 
 import pytest
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import (

@@ -24,13 +24,13 @@ from agent_comms.execution.turn_bound import TurnBound, TurnsSince
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.compact_text import COMPACT_RENDERER
-from agent_comms.nominal.field_codec import (
-    ActivityExclude,
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     WireExclude,
     WireTransient,
     projected,
 )
+from agent_comms.nominal.field_codec import ActivityExclude
 from agent_comms.planning.held_orders import HeldOrders, LiveHold
 from agent_comms.planning.orders import (
     EditWorkplaces,

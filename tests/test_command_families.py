@@ -22,7 +22,8 @@ from agent_comms.messaging.history_result import (
     EverythingHistoryPageResult,
 )
 from agent_comms.messaging.messages import InfoKind
-from agent_comms.nominal.field_codec import FieldCodec, GoalId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
 from agent_comms.registry.thread_settings import ContextEditPolicy

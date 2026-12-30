@@ -29,7 +29,7 @@ from agent_comms.messaging.notification_evidence import (
 from agent_comms.messaging.page_traversal import NewestCursor, PageCursor
 from agent_comms.messaging.send_result import CorrectionResult
 from agent_comms.messaging.tag_edits import ListTagEdit, TagEdit
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     ContextSource,
     WireForm,
     WireName,

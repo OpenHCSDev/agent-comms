@@ -17,12 +17,9 @@ from agent_comms.messaging.messages import (
     NoticeRole,
 )
 from agent_comms.messaging.send_result import SendResult
-from agent_comms.nominal import field_codec
-from agent_comms.nominal.field_codec import (
-    AssignmentId,
-    FieldCodec,
-    InputId,
-)
+from python_introspect.nominal import field_codec
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AssignmentId, InputId
 
 
 @dataclass(frozen=True, slots=True)

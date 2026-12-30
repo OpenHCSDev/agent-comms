@@ -39,7 +39,13 @@ from agent_comms.coordination.tables.harness_deliveries import HarnessDelivery
 from agent_comms.coordination.tables.participants import OwnerGenerations, Participants
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_bus import MessageBus
-from agent_comms.nominal.field_codec import AssignmentId, MessageId, RootId, ThreadLookup, WireName
+from python_introspect.nominal.field_codec import WireName
+from agent_comms.nominal.field_codec import (
+    AssignmentId,
+    MessageId,
+    RootId,
+    ThreadLookup,
+)
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_privacy import RegistryPrivacy
 

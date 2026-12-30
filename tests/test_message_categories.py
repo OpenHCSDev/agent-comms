@@ -18,7 +18,7 @@ from agent_comms.messaging.messages import (
     MessageRole,
     NoticeRole,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_identity import (
     AgentThreadRole,
     UserThreadRole,

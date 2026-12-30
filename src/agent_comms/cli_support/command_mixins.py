@@ -30,7 +30,7 @@ from agent_comms.execution.turn_context import ContextManifest
 from agent_comms.installer.harness_install import Harness
 from agent_comms.messaging.channel_targets import NoChannel, OneChannel, SurroundingChannel
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import Argument, FieldCodec, Normalize
+from python_introspect.nominal.field_codec import Argument, FieldCodec, Normalize
 from agent_comms.projects.checkout_publication import PublishingCheckout
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_history import RepositoryReads

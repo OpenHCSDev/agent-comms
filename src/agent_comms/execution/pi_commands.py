@@ -45,15 +45,15 @@ from agent_comms.execution.turn_failure import BackendFailed
 from agent_comms.execution.turn_inbox import InputRequest, StreamingInputPolicy
 from agent_comms.execution.turn_item import PiRequestKey
 from agent_comms.installer.native_package import VerifiedNativePackage
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
-    InputId,
     MalformedRecord,
     WireAbsentNone,
     WireName,
     WireOmitDefault,
     WireTransient,
 )
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.transport.native_tool_mode import OwnerToolConnection
 
 if TYPE_CHECKING:

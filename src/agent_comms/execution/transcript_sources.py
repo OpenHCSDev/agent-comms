@@ -39,12 +39,8 @@ from agent_comms.messaging.sent_message import (
 )
 from agent_comms.messaging.sent_reports import ResolvesSentReports
 from agent_comms.messaging.watched import FileSource, Watched
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    MalformedRecord,
-    ThreadLookup,
-    ToolCallId,
-)
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.field_codec import ThreadLookup, ToolCallId
 from agent_comms.registry.thread_identity import (
     RecordedThreadIncarnation,
     ThreadIncarnation,

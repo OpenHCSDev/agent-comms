@@ -42,7 +42,7 @@ from agent_comms.execution.selected.turn import SelectedAttempt
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.messaging.bus import Bus
 from agent_comms.nominal.field_codec import InputId, TurnId
-from agent_comms.nominal.lifecycle_capability import Failed
+from python_introspect.nominal.lifecycle_capability import Failed
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.storage.file_observation import FileRevision
 from agent_comms.transport.owner_connection import socket_path

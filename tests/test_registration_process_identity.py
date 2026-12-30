@@ -22,7 +22,8 @@ from agent_comms.execution.thread_launch import ThreadLaunch
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.messaging.bus import Bus
-from agent_comms.nominal.field_codec import FieldCodec, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import RegistryDocument
 from agent_comms.registry.thread_settings import ContextEditPolicy

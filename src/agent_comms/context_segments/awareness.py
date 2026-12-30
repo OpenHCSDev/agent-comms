@@ -12,7 +12,7 @@ from agent_comms.execution.turn_context import InstructionSegment
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.message_reads import MessageReferenceRead
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.nominal.compact_text import FieldCodec
 from agent_comms.registry.peer_relation import PeerRelation
 from agent_comms.registry.peer_relevance import Prioritized
 from agent_comms.registry.threads import Thread

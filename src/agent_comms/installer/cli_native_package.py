@@ -21,7 +21,7 @@ from agent_comms.installer.native_package import (
     share_native_resources,
     write_native_manifest,
 )
-from agent_comms.nominal import field_codec
+from python_introspect.nominal import field_codec
 from agent_comms.planning.command import Command
 from agent_comms.registry.thread_storage import StoragePath
 

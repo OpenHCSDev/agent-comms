@@ -15,15 +15,15 @@ from agent_comms.coordination.contracts import (
     validate_execution_id,
 )
 from agent_comms.errors import RelationViolationError
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
     NullMember,
     RecordMember,
-    RootId,
     SubclassUnion,
 )
-from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.nominal.field_codec import RootId
+from python_introspect.nominal.text_digest import TextDigest
 
 
 def _canonical(value: object) -> bytes:

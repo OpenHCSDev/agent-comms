@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agent_comms.nominal.field_codec import NullMember
+from python_introspect.nominal.field_codec import NullMember
 
 
 @dataclass(frozen=True, slots=True)

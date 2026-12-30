@@ -8,7 +8,7 @@ from agent_comms.cli_support.command_mixins import PublishingCliCommand
 from agent_comms.cli_verbs.cli_commands import UserMessageSentResult, WorktreeArgument
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.messaging.channel_targets import CommandTarget
-from agent_comms.nominal.field_codec import Argument
+from python_introspect.nominal.field_codec import Argument
 
 
 @dataclass(frozen=True, kw_only=True)

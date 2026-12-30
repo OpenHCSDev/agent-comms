@@ -36,7 +36,8 @@ from agent_comms.execution.restart_scope import OwnersNamed
 from agent_comms.execution.session_file import NoSessionFile
 from agent_comms.execution.turn_failure import BackendFailed, FailedTurnResolution
 from agent_comms.installer.native_package import MANIFEST
-from agent_comms.nominal.field_codec import AcpSessionId, GoalId, TurnId, compile_decoder
+from python_introspect.nominal.field_codec import compile_decoder
+from agent_comms.nominal.field_codec import AcpSessionId, GoalId, TurnId
 from agent_comms.planning.goal_states import BlockedGoal
 from agent_comms.planning.goals import Goal
 from agent_comms.projects.checkouts import Checkout

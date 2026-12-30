@@ -14,8 +14,8 @@ from agent_comms.messaging.messages import (
     SendableRole,
 )
 from agent_comms.messaging.send_result import SendResult
-from agent_comms.nominal import field_codec
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal import field_codec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.change_report import NoChangeReport, ReportEvidence
 
 @dataclass(frozen=True, kw_only=True)

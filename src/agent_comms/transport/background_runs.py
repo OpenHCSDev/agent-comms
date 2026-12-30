@@ -41,9 +41,9 @@ from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.messaging.channel_targets import ThreadTarget
-from agent_comms.nominal.field_codec import FieldCodec, NullMember, PresentMember
-from agent_comms.nominal.lifecycle import LifecycleState
-from agent_comms.nominal.lifecycle_capability import Terminal
+from python_introspect.nominal.field_codec import FieldCodec, NullMember, PresentMember
+from python_introspect.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle_capability import Terminal
 from agent_comms.registry.activity import WakesThreadActivity
 from agent_comms.registry.agent_settings_wire import AgentSettingsAccess
 from agent_comms.registry.registry_document import RegistrySnapshot

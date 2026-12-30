@@ -10,7 +10,7 @@ from typing import Annotated
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.agent_backend import AgentBackend, RuntimeLocation
 from agent_comms.execution.unstarted_runtime import UnstartedRuntime
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     NullMember,
     PathText,
     RecordMember,

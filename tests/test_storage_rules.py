@@ -14,7 +14,8 @@ from agent_comms.cli_verbs.goal_checkout import GoalCheckoutCliCommand
 from agent_comms.cli_verbs.select_checkout import SelectCheckoutCliCommand
 from agent_comms.comms import Comms, wire
 from agent_comms.errors import RelationViolationError
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, RecordProblems
+from python_introspect.nominal.field_codec import FieldCodec, RecordProblems
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.order_checks import OrderCheck
 from agent_comms.planning.order_runs import MechanicalOrderRun

@@ -24,7 +24,7 @@ from agent_comms.execution.turn_failure import (
     ProviderTransportFailed,
 )
 from agent_comms.execution.backend import TurnOutput
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 
 @pytest.mark.parametrize("wrap", [

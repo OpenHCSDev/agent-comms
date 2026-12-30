@@ -77,7 +77,8 @@ from agent_comms.messaging.audience_manifest import freeze_audience
 from agent_comms.messaging.bus import PrivateRecord
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.field_codec import AssignmentId, FieldCodec, MessageId, SnapshotExclude
+from python_introspect.nominal.field_codec import FieldCodec, SnapshotExclude
+from agent_comms.nominal.field_codec import AssignmentId, MessageId
 from agent_comms.storage.typed_table import SQLiteForeignKeys
 from agent_comms.waking.wake_policy import (
     BoundedTriageWake,

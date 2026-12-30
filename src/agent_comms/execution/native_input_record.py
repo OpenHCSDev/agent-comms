@@ -30,16 +30,14 @@ from agent_comms.execution.native_input_proof import NativeContextProof, Positiv
 from agent_comms.execution.native_session_reopen import PiSessionId
 from agent_comms.execution.transcript_routes import InputDisplay, NoDisplayText, TranscriptProjection
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import (
-    AssignmentId,
+from python_introspect.nominal.field_codec import (
     FieldCodec,
-    InputId,
     JsonShapeFamily,
     JsonShapeMember,
     MalformedRecord,
     NativeContext,
-    ThreadLookup,
 )
+from agent_comms.nominal.field_codec import AssignmentId, InputId, ThreadLookup
 from agent_comms.storage.typed_table import (
     LOCAL_TABLE_SOURCE,
     ExplicitSqlStorage,

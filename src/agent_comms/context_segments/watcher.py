@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.execution.context_provenance import FileProvenance, OwnerProvenance
 from agent_comms.execution.turn_context import ContextOwner, ReceivedInstructions, SuppliedSegment
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.relationship_store import ShadowRelation
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.team.package import TeamPackage

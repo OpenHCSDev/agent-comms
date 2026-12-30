@@ -42,7 +42,8 @@ from agent_comms.execution.turn_runner import parse_target
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.channels import AnyChannel
 from agent_comms.messaging.read_basis import NamedViewer
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import Activity, ActivityState, ActivityStore
 from agent_comms.registry.thread_model import DeclaredModel

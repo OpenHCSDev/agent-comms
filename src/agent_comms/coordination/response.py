@@ -61,7 +61,7 @@ from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.typed_table import SqlValue, TypedRow
 from dataclasses import replace
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.coordination.response_acknowledgement import (
     KeyedResponseAcknowledgement,
     public_envelope_digest,

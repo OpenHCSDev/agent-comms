@@ -106,7 +106,8 @@ from agent_comms.execution.turn_watchdog import (
     TurnWaitExpired,
 )
 from agent_comms.installer.native_package import VerifiedNativePackage
-from agent_comms.nominal.field_codec import InputId, MalformedRecord
+from python_introspect.nominal.field_codec import MalformedRecord
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.team.deal_delivery import DealDelivery
 from agent_comms.transport.native_tool_mode import NativeToolMode
 from agent_comms.transport.native_tool_transport import (

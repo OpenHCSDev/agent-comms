@@ -19,7 +19,8 @@ from typing import ClassVar
 
 from agent_comms.execution.turn_lease import ActiveTurn
 from agent_comms.installer.probes.carry import Carried, Carry
-from agent_comms.nominal.field_codec import FieldCodec, ThreadLookup
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.registry.registry_tables import (
     RegistryRowStore,
     StoredWire,

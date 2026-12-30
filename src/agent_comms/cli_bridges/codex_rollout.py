@@ -12,7 +12,7 @@ from typing import BinaryIO
 from agent_comms.cli_bridges.codex_provenance import CodexRolloutProvenance
 from agent_comms.cli_bridges.history import CodexHistory, JsonLinesFile, OfflineHistory
 from agent_comms.cli_bridges.runtime_updates import RuntimeUpdate, UnpublishedRuntimeUpdate
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 import json
 from dataclasses import (
     field,

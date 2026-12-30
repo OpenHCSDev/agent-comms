@@ -12,7 +12,7 @@ from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.display_order import ThreadSort
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.routing import DeliveryScope
-from agent_comms.nominal import field_codec
+from python_introspect.nominal import field_codec
 from agent_comms.nominal.field_codec import GoalId, ThreadLookup
 from agent_comms.registry.peer_relation import RelationRecord, RelationRevision
 from agent_comms.registry.peer_relevance import (

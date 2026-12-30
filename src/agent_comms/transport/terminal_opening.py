@@ -19,7 +19,7 @@ from agent_comms.execution.provider_account import (
     SignInAction,
 )
 from agent_comms.execution.shell_launch import ShellLaunch
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     AbsolutePathText,
     FieldCodec,
     TaggedRecordMember,

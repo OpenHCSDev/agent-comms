@@ -16,20 +16,19 @@ from aiohttp.abc import AbstractResolver, ResolveResult
 from yarl import URL
 
 from agent_comms.execution.host_platform import HostPlatform
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
     NominalSpelling,
     NominalText,
     NullMember,
     PathText,
-    RootId,
     SingleFieldValue,
     TaggedRecordMember,
     TaggedUnion,
     TextRepresentation,
-    UiGrantId,
 )
+from agent_comms.nominal.field_codec import RootId, UiGrantId
 from agent_comms.storage.private_path import PrivateDirectoryRole, PrivateFileRole
 from agent_comms.storage.store_files import ExclusiveDirectoryAtomicFile
 from agent_comms.ui_model.observation_wire import WEBSOCKET_CONNECT_TIMEOUT

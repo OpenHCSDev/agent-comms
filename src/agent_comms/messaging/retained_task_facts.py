@@ -18,8 +18,8 @@ from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import UserSourceTaskFact
 from agent_comms.messaging.task_fact_base import ExactTaskFact, SingleSourceTaskFact
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.registry.task_owner import TaskOwner
 from agent_comms.registry.task_registry import TaskRegistry
 from agent_comms.registry.thread_identity import ThreadIncarnation

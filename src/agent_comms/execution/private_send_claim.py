@@ -49,7 +49,7 @@ from agent_comms.execution.turn_context import RenderedInput
 from agent_comms.execution.turn_failure import NativePiTerminalFailure
 from agent_comms.execution.turn_input_source import SelectedOriginalInput
 from agent_comms.nominal.field_codec import AcpSessionId, InputId
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.storage.maintenance_barrier import MaintenanceBarrier
 from agent_comms.transport.native_tool_mode import NativeToolMode

@@ -37,7 +37,7 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.notification_evidence import AllOutcomes
 from agent_comms.messaging.notification_progress import DeliveryProgress, ShownToModelProgress
 from agent_comms.nominal.field_codec import InputId
-from agent_comms.nominal.lifecycle_capability import Unresolved
+from python_introspect.nominal.lifecycle_capability import Unresolved
 from agent_comms.transport.native_tool_mode import OwnerToolConnection
 from conftest import accept_initial, publish_initial
 from native_proof_cases import append_input_entry

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import BinaryIO, Self
 
 from agent_comms.execution.build_observation import FileIdentity, FileRevisionFields
-from agent_comms.nominal.field_codec import NullMember, RecordMember, SubclassUnion
+from python_introspect.nominal.field_codec import NullMember, RecordMember, SubclassUnion
 
 
 class FileObservation(SubclassUnion, affix=""):

@@ -4,15 +4,14 @@ from abc import abstractmethod
 from dataclasses import dataclass, replace
 
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     AcceptsNull,
-    AcpSessionId,
     ExternalJsonShape,
     FieldCodec,
     NullWireValue,
     RecordWireValue,
-    RootId,
 )
+from agent_comms.nominal.field_codec import AcpSessionId, RootId
 from agent_comms.registry.thread_identity import ClaimScoped
 
 

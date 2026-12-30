@@ -4,7 +4,7 @@ import json
 from pathlib import Path, PurePosixPath
 import sys
 
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.order_words import PlainText
 from agent_comms.planning.orders import OperationScope, RemoteOperationScope
 from agent_comms.projects.remote_transport import ColabTransport, RemoteWriteTarget

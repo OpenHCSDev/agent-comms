@@ -22,12 +22,11 @@ from agent_comms.execution.reservation_rules import ReservationRule, RuleCheck
 from agent_comms.execution.turn_failure import TurnFailure
 from agent_comms.execution.turn_failure_reads import GoalFailurePermit
 from agent_comms.execution.turn_item import UsageChargeId
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.nominal.field_codec import (
     AttemptId,
     AttemptToken,
-    FieldCodec,
     GoalId,
-    MalformedRecord,
     NoAttemptId,
     TurnId,
 )

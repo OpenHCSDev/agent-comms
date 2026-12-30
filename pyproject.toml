@@ -37,7 +37,8 @@ dependencies = [
     "polystore",
     "pydantic>=2.13",
     "pytest>=7.0",
-    "python-introspect",
+    "python-introspect>=0.6.4",
+    "zmqruntime>=0.8.2",
     "rich",
 ]
 
@@ -132,6 +133,7 @@ nominal-refactor-advisor = { git = "https://github.com/OpenHCSDev/NominalRefacto
 objectstate = { git = "https://github.com/OpenHCSDev/objectstate", branch = "main" }
 polystore = { git = "https://github.com/OpenHCSDev/polystore", branch = "main" }
 python-introspect = { git = "https://github.com/OpenHCSDev/python-introspect", branch = "main" }
+zmqruntime = { git = "https://github.com/OpenHCSDev/ZMQRuntime", branch = "main" }
 
 [tool.uv]
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true } }]
@@ -209,8 +211,8 @@ durable-bases = [
 # class passed to one keeps its constructions when its fields become keyword-only.
 keyword-binders = [
     # A class encodes as its declared name; a record decodes through construct(**values).
-    "agent_comms.nominal.field_codec:FieldCodec.encode",
-    "agent_comms.nominal.field_codec:FieldCodec.decode",
+    "python_introspect.nominal.field_codec:FieldCodec.encode",
+    "python_introspect.nominal.field_codec:FieldCodec.decode",
     # Query filters are encoded by their declared columns into bound SQL parameters.
     "agent_comms.storage.typed_table:TypedTable.select",
 ]

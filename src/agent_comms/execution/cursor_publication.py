@@ -21,7 +21,7 @@ from agent_comms.execution.acp_extension import (
     CursorEnvelope,
     UnavailableCursorObservation,
 )
-from agent_comms.nominal.async_types import UnitTask
+from python_introspect.nominal.async_types import UnitTask
 from agent_comms.comms import Comms
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.coordination.database import CoordinationStore

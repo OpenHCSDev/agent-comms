@@ -24,7 +24,8 @@ from agent_comms.messaging.channel_targets import ChannelTarget, PersonalChannel
 from agent_comms.messaging.display_order import ChannelSort, CreatedThreadSort, ThreadSort
 from agent_comms.messaging.display_sources import ChannelSortView, SortedChannel
 from agent_comms.messaging.projection_source import AwaitingAnswerOutputs, ProjectionSource
-from agent_comms.nominal.field_codec import CatalogExclude, NullMember
+from python_introspect.nominal.field_codec import NullMember
+from agent_comms.nominal.field_codec import CatalogExclude
 from agent_comms.registry.agent_settings_wire import (
     AgentSettingsScope,
     ChannelSettingsScope,

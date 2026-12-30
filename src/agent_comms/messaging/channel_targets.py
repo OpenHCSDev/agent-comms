@@ -29,7 +29,7 @@ from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.mentions import ThreadMention
 from agent_comms.messaging.projection_source import ProducedRow, ProjectionSource
 from agent_comms.messaging.response_policy import DirectPolicy, MentionedPolicy, ResponsePolicy
-from agent_comms.nominal.field_codec import NullMember, SingleFieldValue, SubclassUnion
+from python_introspect.nominal.field_codec import NullMember, SingleFieldValue, SubclassUnion
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.typed_table import sql_literal

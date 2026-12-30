@@ -37,7 +37,7 @@ from agent_comms.messaging.page_traversal import HistoryCursor, HistorySourceKey
 from agent_comms.messaging.read_basis import DisplayBasis, SelectedDisplay, SourceDisplayIdentity
 from agent_comms.messaging.read_ledger import ReadLedger
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     FieldRepresentation,
     JsonValue,

@@ -36,7 +36,8 @@ from agent_comms.coordination.errors import (
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.host_platform import HostFilesystem, HostPlatform, LockHolder
-from agent_comms.nominal.field_codec import PathText, ScratchName
+from python_introspect.nominal.field_codec import PathText
+from agent_comms.nominal.field_codec import ScratchName
 from agent_comms.storage.file_observation import (
     FileObservation,
     FileRevision,

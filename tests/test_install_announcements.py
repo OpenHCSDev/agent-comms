@@ -48,7 +48,7 @@ from agent_comms.installer.upgrade_records import (
     Upgrade,
 )
 from agent_comms.messaging.channel_targets import CommsTag
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.git_errors import GitCommandError
 from agent_comms.registry.registry_document import NoTeamProject

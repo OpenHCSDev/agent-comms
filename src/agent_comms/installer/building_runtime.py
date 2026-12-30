@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from agent_comms.execution.process_platform import IdentityMismatchError, ProcessIdentity
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 
 
 @dataclass(frozen=True)

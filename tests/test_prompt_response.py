@@ -34,7 +34,8 @@ from agent_comms.execution.turn_stats import (
     RequestingStats,
     StatsRequest,
 )
-from agent_comms.nominal.field_codec import FieldCodec, InputId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.transport.native_tool_mode import OwnerToolConnection
 from native_response_fixture import native_response_session
 

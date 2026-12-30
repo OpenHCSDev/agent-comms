@@ -46,7 +46,8 @@ from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.channel_targets import CommandTarget, CommsTag, ThreadTarget
 from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.messages import Message
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, Id128
+from python_introspect.nominal.field_codec import FieldCodec, Id128
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.order_goal_actions import ReissuedOrderGoalAction
 from agent_comms.planning.held_orders import HeldOrders
 from agent_comms.planning.orders import (

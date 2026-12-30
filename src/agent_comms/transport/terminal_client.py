@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from aiohttp import ClientWebSocketResponse, WSMsgType
 
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.transport.terminal_wire import (
     TerminalGeometry,
     TerminalInputFrame,

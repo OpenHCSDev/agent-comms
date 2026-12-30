@@ -43,7 +43,7 @@ from agent_comms.execution.questions import (
     QuestionOption,
     SelectedAnswer,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.transport.asked_questions import (
     AskedQuestionRecord,
     AskedQuestions,
@@ -80,13 +80,8 @@ from typing import Annotated
 from agent_comms.coordination.service_passes import ServicePassStore
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    MessageId,
-    NullMember,
-    UiGrantId,
-    WireExclude,
-)
+from python_introspect.nominal.field_codec import FieldCodec, NullMember, WireExclude
+from agent_comms.nominal.field_codec import MessageId, UiGrantId
 from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.team.team_hud import RecipientHud, TeamHud, TeamLoad
 from agent_comms.team.team_hud import ChokeholdReleased

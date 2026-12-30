@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
 
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     AbsolutePathText,
     DeclaredWireType,
     FieldCodec,

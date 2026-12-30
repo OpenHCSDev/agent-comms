@@ -59,7 +59,8 @@ from agent_comms.messaging.notification_progress import (
 from agent_comms.messaging.notification_reads import RecordedNotificationRead
 from agent_comms.messaging.read_basis import ReadCursor
 from agent_comms.messaging.read_ledger import ReadLedger
-from agent_comms.nominal.field_codec import FieldCodec, InputId, MessageId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import InputId, MessageId, TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ActivityState, ObservedActivity, ReadyDrainReadiness
 from agent_comms.registry.agent_activity import LiveRecipientActivity

@@ -14,13 +14,13 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from agent_comms.execution.history_view import ForkOwnHistory, HistoryView, OwnHistory
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     NullMember,
     SingleFieldValue,
-    StoredSessionId,
     SubclassUnion,
     boundary_decoder,
 )
+from agent_comms.nominal.field_codec import StoredSessionId
 
 
 class TextChoice(ABC):

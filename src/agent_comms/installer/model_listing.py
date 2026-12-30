@@ -30,7 +30,7 @@ from pydantic import ConfigDict, Field, JsonValue, ValidationError
 from agent_comms.cli_bridges.wire_models import WireModel
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingLevel
 from agent_comms.execution.provider_account import AccountLabel, DEFAULT_PROVIDER_ACCOUNT, ProviderAccount
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     Catalog,
     FieldCodec,
     FieldPlan,
@@ -45,7 +45,7 @@ from agent_comms.registry.agent_settings_wire import (
     SettingRole,
     ThinkingSetting,
 )
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 
 @dataclass(frozen=True, slots=True)

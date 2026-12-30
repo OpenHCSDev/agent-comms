@@ -11,13 +11,13 @@ from agent_comms.cli_verbs.target_command_bindings import TargetCommandBindings
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.claim_registry_read import ClaimRegistryRead
 from agent_comms.messaging.snapshot_slices import OwnRow
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     ExternalJsonShape,
     FieldCodec,
     MalformedRecord,
-    ThreadLookup,
     WireValue,
 )
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.registry.thread_creation import CreationIdentityCollisionError, CreationTime
 from agent_comms.registry.thread_identity import ThreadIncarnation, ThreadIncarnationRecord
 from agent_comms.registry.thread_text import ForkedParent
@@ -389,7 +389,7 @@ from agent_comms.messaging.snapshot_slices import (
     ThreadSlice,
     WholeDocumentValue,
 )
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     SlicePolicy,
     TaggedRecordMember,
     TaggedUnion,

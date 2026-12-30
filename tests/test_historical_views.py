@@ -44,7 +44,8 @@ from agent_comms.messaging.read_basis import (
 )
 from agent_comms.messaging.read_ledger import ReadLedger
 from agent_comms.messaging.routing import MessageRoute, TurnRouting
-from agent_comms.nominal.field_codec import FieldCodec, InputId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import InputId, TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_provenance import RegistryProvenance

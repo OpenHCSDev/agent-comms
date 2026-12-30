@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from agent_comms.coordination.coordinator import Coordination
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.maintenance_barrier import (
     DeadHolderReleasedPhase,

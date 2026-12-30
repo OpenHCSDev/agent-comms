@@ -37,15 +37,14 @@ from agent_comms.execution.turn_context import (
     UnrecordedSegment,
 )
 from agent_comms.execution.turn_item import NativeItemId
-from agent_comms.nominal.field_codec import (
-    ContextStoreId,
+from python_introspect.nominal.field_codec import (
     FieldCodec,
-    IdentityExclude,
     MalformedRecord,
     NullMember,
     TaggedRecordMember,
     TaggedUnion,
 )
+from agent_comms.nominal.field_codec import ContextStoreId, IdentityExclude
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.storage.locked_store import InputCaptureFile

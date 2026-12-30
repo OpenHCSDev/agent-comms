@@ -27,7 +27,7 @@ from agent_comms.messaging.channels import AnyChannel
 from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.messages import QuestionKind
 from agent_comms.messaging.read_basis import NamedViewer
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_views import CountedInbox, CountedRead, UncountedRead
 from agent_comms.projects.checkouts import (
     Checkout,

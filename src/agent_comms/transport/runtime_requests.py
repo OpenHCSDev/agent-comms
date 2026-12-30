@@ -12,7 +12,8 @@ from acp.schema import PromptRequest
 from agent_comms.execution.context_provenance import PreviewProvenance, Provenance
 from agent_comms.execution.context_store import ContextManifestReference
 from agent_comms.execution.turn_context import DispatchRequest, RecordedContextTurn, SegmentManifest
-from agent_comms.nominal.field_codec import GoalId, WireName, WireOmitDefault
+from python_introspect.nominal.field_codec import WireName, WireOmitDefault
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_actions import GoalAction
 from agent_comms.planning.goal_scope import AllGoals, OneGoal
 from agent_comms.projects.checkouts import Checkout

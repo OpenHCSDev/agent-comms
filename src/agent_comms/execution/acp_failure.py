@@ -25,7 +25,7 @@ from agent_comms.execution.pi_wire import PiDiagnostic
 from agent_comms.execution.session_updates import AgentCommsUpdate
 from agent_comms.execution.text_route_update import TextRouteUpdate
 from agent_comms.execution.turn_failure import TurnFailure
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     JsonShapeFamily,
     JsonShapeMember,

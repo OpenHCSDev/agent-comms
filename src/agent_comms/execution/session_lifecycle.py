@@ -46,12 +46,8 @@ from agent_comms.execution.session_owner_reads import OwnedSessionLifetime
 from agent_comms.execution.session_reads import SessionConfigurationSource
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.execution.turn_input_source import NoTurnAcceptance
-from agent_comms.nominal.field_codec import (
-    AcpSessionId,
-    FieldCodec,
-    MalformedRecord,
-    boundary_decoder,
-)
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, boundary_decoder
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import RegistryEntry
 from agent_comms.registry.thread_identity import (
@@ -86,7 +82,7 @@ from acp.schema import (
     SetSessionConfigOptionResponse,
 )
 from agent_comms.execution.config_options import ConfigurationChanges
-from agent_comms.nominal.async_types import UnitTask
+from python_introspect.nominal.async_types import UnitTask
 from agent_comms.coordination.errors import IdentityConflict
 from agent_comms.execution.agent_backend import ThreadSettingApplier
 from agent_comms.execution.config_option import (

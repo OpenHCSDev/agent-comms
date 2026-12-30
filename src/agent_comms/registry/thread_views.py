@@ -16,14 +16,14 @@ from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessState
 from agent_comms.execution.runtime_info import RuntimeInfo
 from agent_comms.messaging.bus_reader import BusReader
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     JsonShapeFamily,
     JsonShapeMember,
-    PresenceExclude,
     WireInline,
     WireOmitDefault,
     projected,
 )
+from agent_comms.nominal.field_codec import PresenceExclude
 from agent_comms.planning.goal_execution import GoalExecution
 from agent_comms.planning.goal_waits import GoalWaits
 from agent_comms.registry.activity import Activity, ActivityData, ActivityState, ObservedActivity

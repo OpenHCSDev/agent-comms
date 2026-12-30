@@ -9,7 +9,8 @@ from agent_comms.execution.context_store import ContextManifestReference
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.installer.interpreter_operation import TargetProbe
 from agent_comms.installer.practice import PracticeCopy, PracticeMeasurement
-from agent_comms.nominal.field_codec import PathText, ThreadLookup
+from python_introspect.nominal.field_codec import PathText
+from agent_comms.nominal.field_codec import ThreadLookup
 
 
 @dataclass(frozen=True)

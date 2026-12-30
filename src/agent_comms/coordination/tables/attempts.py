@@ -23,7 +23,8 @@ from agent_comms.coordination.tables.participants import (
     OwnerRecord,
     Participants,
 )
-from agent_comms.nominal.field_codec import SnapshotExclude, ThreadLookup, projected
+from python_introspect.nominal.field_codec import SnapshotExclude, projected
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.storage.typed_table import MutationCapability
 from agent_comms.storage.typed_table import RowMutation
 from agent_comms.storage.typed_table import SQLiteSchemaObject

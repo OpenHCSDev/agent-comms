@@ -18,7 +18,7 @@ from agent_comms.execution.turn_context import (
     SentWhole,
     UnobservedDispatchRequest,
 )
-from agent_comms.nominal import field_codec
+from python_introspect.nominal import field_codec
 from agent_comms.registry.thread_identity import OfferedTools
 
 

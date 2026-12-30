@@ -30,7 +30,7 @@ from agent_comms.installer.runtime_record import (
     RecordedResolution,
     RuntimePackage,
 )
-from agent_comms.nominal.field_codec import PathText
+from python_introspect.nominal.field_codec import PathText
 from agent_comms.transport.connector_store import ConnectorStore
 
 

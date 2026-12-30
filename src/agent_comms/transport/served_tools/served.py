@@ -54,7 +54,7 @@ from agent_comms.messaging.send_result import (
     CorrectionComplete,
     SendResult,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.presentation import ChannelView
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.work_branches import WorkBranches

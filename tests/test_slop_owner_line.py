@@ -7,7 +7,7 @@ import pytest
 
 from agent_comms.errors import TodoError
 from agent_comms.installer.build_identity import RecordedBuildIdentity
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.planning.orders import (
     CommitDelivery,
     MergedListedPullRequest,

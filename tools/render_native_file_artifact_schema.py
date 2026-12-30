@@ -8,7 +8,7 @@ from agent_comms.execution.pi_payloads import (
     NativeToolDetails,
     Utf8FileWriteArtifact,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 
 def main():

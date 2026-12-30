@@ -30,7 +30,7 @@ from agent_comms.execution.selected.turn import (
     SelectedAttempt,
     SelectedPrompt,
 )
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 from conftest import accept_initial, publish_initial
 from native_proof_cases import append_input_entry, recorded_context, write_proof_rows
 from test_coordinated_runtime import _root, tmp_path  # noqa: F401

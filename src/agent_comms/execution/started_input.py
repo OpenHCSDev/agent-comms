@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, ClassVar
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.field_codec import AcpSessionId
-from agent_comms.nominal.lifecycle_capability import Unresolved
+from python_introspect.nominal.lifecycle_capability import Unresolved
 
 if TYPE_CHECKING:
     from agent_comms.execution.acp_extension import InputStartedUpdate, QueueScope

@@ -19,11 +19,11 @@ from agent_comms.execution.selected.record_selected_terminal import record_selec
 from agent_comms.execution.turn_goal_permission import TurnGoalPermission
 from agent_comms.messaging.envelope_claim_transitions import FileClaimPath
 from agent_comms.nominal.field_codec import InputId, SlotId, ToolCallId
-from agent_comms.nominal.lifecycle_capability import Complete, Executing, LifecycleCapability
+from python_introspect.nominal.lifecycle_capability import Complete, Executing, LifecycleCapability
 from agent_comms.projects.shell_effects import StorageEffect
 from agent_comms.storage.storage_room import NoRoomNeeded, RoomReservation
 from agent_comms.transport.tool_declaration import SelectedToolDenied
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 if TYPE_CHECKING:
     from agent_comms.team.pi_rule_gate import PiRuleGate

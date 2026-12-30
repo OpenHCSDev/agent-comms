@@ -9,7 +9,7 @@ from agent_comms.cli_verbs.cli_commands import _message_reference
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
-from agent_comms.nominal.field_codec import Argument, Normalize
+from python_introspect.nominal.field_codec import Argument, Normalize
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -42,7 +42,8 @@ from agent_comms.execution.runtime import RuntimeProxy, present_session
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.session_updates import encode_updates
 from agent_comms.messaging.owner_scoped_read import OwnerReadRuntimeRequest
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, RootId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, RootId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import ClaimedIdentity, RecordedThreadIncarnation
 from agent_comms.registry.threads import ExternalThread, NativeThread

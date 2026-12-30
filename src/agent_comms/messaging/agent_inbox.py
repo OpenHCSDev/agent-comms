@@ -32,7 +32,7 @@ from agent_comms.messaging.page_traversal import NewestCursor, PageCursor
 from agent_comms.messaging.read_basis import ReadCursor
 from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger
 from agent_comms.messaging.watched import Watched
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     NullMember,
     RecordMember,
     SingleFieldValue,

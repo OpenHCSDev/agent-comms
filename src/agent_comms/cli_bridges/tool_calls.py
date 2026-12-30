@@ -19,7 +19,8 @@ from pydantic import AliasChoices, Field, JsonValue, ValidationError
 from agent_comms.cli_bridges.wire_models import DeclaredWireFamily, WireModel
 from agent_comms.execution.tool_results import ToolDiff
 from agent_comms.execution.turn_item import NativeItemId
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, ToolCallId
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.transcript.transcript_events import ToolCallHeader, ToolEndTranscript, ToolStartTranscript
 from agent_comms.transport.native_tools import (
     BashTool,

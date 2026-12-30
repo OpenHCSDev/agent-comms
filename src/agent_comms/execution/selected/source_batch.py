@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 from agent_comms.coordination.assignment_store import AssignmentStore
 from agent_comms.coordination.errors import IdentityConflict
@@ -13,10 +13,8 @@ from agent_comms.messaging.messages import (
     InfoKind,
     Message,
 )
-from agent_comms.nominal.field_codec import (
-    AssignmentId,
-    FieldCodec,
-)
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AssignmentId
 
 
 @dataclass(frozen=True)

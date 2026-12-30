@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-from agent_comms.nominal.field_codec import NullMember, PresentMember
+from python_introspect.nominal.field_codec import NullMember, PresentMember
 
 
 @dataclass(frozen=True, slots=True)

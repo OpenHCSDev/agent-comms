@@ -10,7 +10,7 @@ from agent_comms.execution.pi_payloads import PiModel, UnreportedModel
 from agent_comms.execution.pi_wire import PiPayload
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.turn_item import NativeTurnIdText
-from agent_comms.nominal import field_codec
+from python_introspect.nominal import field_codec
 
 
 @dataclass(frozen=True, slots=True)

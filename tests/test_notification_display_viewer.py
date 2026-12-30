@@ -24,7 +24,7 @@ from agent_comms.messaging.notification_evidence import AllOutcomes, OutcomeView
 from agent_comms.messaging.notification_progress import DeliveryProgress
 from agent_comms.messaging.read_basis import NamedViewer
 from agent_comms.messaging.read_ledger import ReadLedger
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import (

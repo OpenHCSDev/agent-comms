@@ -28,7 +28,7 @@ from agent_comms.comms import wire
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_files import FileUpload
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.registry_store import RegistryStore

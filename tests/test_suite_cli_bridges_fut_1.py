@@ -13,7 +13,7 @@ from agent_comms.cli_bridges.wire_models import WireModel
 from agent_comms.cli_bridges.shared import Binding, GivenBinding, StoredBinding
 from agent_comms.cli_support.cli_runtime import CliInvocation
 from agent_comms.coordination.errors import CoordinationReadUnavailable
-from agent_comms.nominal.field_codec import RecordProblems
+from python_introspect.nominal.field_codec import RecordProblems
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.registry.threads import NativeThread

@@ -48,7 +48,7 @@ from agent_comms.messaging.message_files import MessageFile
 from agent_comms.messaging.message_reference import BridgeBeginning
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.watched import ChangeSignal, Watched
-from agent_comms.nominal.field_codec import TimestampText
+from python_introspect.nominal.field_codec import TimestampText
 from agent_comms.registry.thread_status import HeartbeatThreadStatus
 from agent_comms.storage.native_changes import (
     ChangeSource,

@@ -20,7 +20,7 @@ from agent_comms.messaging.read_basis import (
     NoDisplaySelection,
     SelectedDisplay,
 )
-from agent_comms.nominal.field_codec import WireOmitDefault
+from python_introspect.nominal.field_codec import WireOmitDefault
 from agent_comms.transport.tool_result import ToolResult
 
 

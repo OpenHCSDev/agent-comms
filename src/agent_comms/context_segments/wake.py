@@ -28,7 +28,7 @@ from agent_comms.messaging.message_files import MessageFile
 from agent_comms.messaging.message_notification import SentMessageOutcome
 from agent_comms.messaging.message_reference import MessageReferenceName
 from agent_comms.messaging.task_callbacks import DeliveredContext
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.threads import Thread
 from agent_comms.waking.wake_policy import WakePolicy
 

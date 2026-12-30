@@ -33,12 +33,9 @@ from python_introspect.validation import validate_annotated_dataclass
 
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.pi_counts import PiCount, ReportedCount, UnreportedCount
-from agent_comms.nominal.field_codec import (
-    Description,
-    FieldCodec,
-    MalformedRecord,
-    WireName,
-)
+from python_introspect.nominal.field_codec import Description, WireName
+from agent_comms.nominal.field_codec import MalformedRecord
+from agent_comms.nominal.compact_text import FieldCodec
 from agent_comms.projects.rule_probes import Probe
 from agent_comms.storage.locked_store import DocumentChange
 from agent_comms.storage.store_files import AtomicFile
@@ -74,7 +71,7 @@ from agent_comms.messaging.compaction_notices import (
     IgnoredCompactionDeal,
     StartedRuleReading,
 )
-from agent_comms.nominal.field_codec import boundary_decoder
+from python_introspect.nominal.field_codec import boundary_decoder
 
 class GateNotices(DeclaredFamily):
     """The existing call record's leading byte owns which first event remains to report."""

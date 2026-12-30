@@ -16,19 +16,18 @@ from typing import Annotated, ClassVar, Literal, Self
 from metaclass_registry.declared_family import DeclaredFamily, UnknownFamilyMember
 from yarl import URL
 
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
     NominalSpelling,
     NominalText,
     NullMember,
-    RootId,
     SingleFieldValue,
     TaggedRecordMember,
     TaggedUnion,
-    UiGrantId,
     boundary_decoder,
 )
+from agent_comms.nominal.field_codec import RootId, UiGrantId
 from agent_comms.storage.locked_store import DocumentChange, ExternalFile, FilesRequest
 from agent_comms.storage.maintenance_barrier import (
     DependentCarriedSingleFileStore,
@@ -58,7 +57,7 @@ from agent_comms.transport.connector_profile import (
     UrlText,
 )
 from agent_comms.transport.held_ui_profiles import connector_state_directory
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 ACCESS_SECONDS = 3600
 

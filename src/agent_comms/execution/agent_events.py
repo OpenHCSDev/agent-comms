@@ -50,7 +50,12 @@ from agent_comms.execution.turn_failure import NoTurnFailure, TurnFailure
 from agent_comms.execution.turn_goal_account import OriginGoalSettlement, VerifiedGoalSettlement
 from agent_comms.execution.turn_item import UsageChargeId
 from agent_comms.execution.turn_terminal import FailedGoalTurn
-from agent_comms.nominal.field_codec import AcpSessionId, InputId, ToolCallId, TurnId
+from agent_comms.nominal.field_codec import (
+    AcpSessionId,
+    InputId,
+    ToolCallId,
+    TurnId,
+)
 from agent_comms.transcript.transcript_events import SentTranscript
 from agent_comms.transport.tool_declaration import OtherAction, ToolAction, ToolDeclaration
 from agent_comms.team.deal_contracts import RedealsContract as Redeals

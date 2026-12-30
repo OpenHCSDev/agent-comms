@@ -13,7 +13,7 @@ import sys
 import agent_comms
 from agent_comms.messaging.history_result import ChannelHistoryPageResult
 from agent_comms.messaging.message_page import MessagePage
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.transport.tools.inbox import InboxPageRead
 from agent_comms.transport.tools.sidebar import CommsUserSendTool
 

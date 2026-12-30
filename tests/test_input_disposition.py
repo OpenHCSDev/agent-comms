@@ -27,7 +27,7 @@ from agent_comms.execution.input_key import AcpInputKey, BusInputKey
 from agent_comms.execution.input_origin import DeliveredInput, UndeliveredInput, WireInputOrigin
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import InputId, MessageId, TurnId
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from stored_inputs import stored_inputs

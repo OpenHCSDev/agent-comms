@@ -5,7 +5,7 @@ from typing import Annotated
 
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
-from agent_comms.nominal.field_codec import Argument
+from python_introspect.nominal.field_codec import Argument
 
 
 @dataclass(frozen=True, kw_only=True)

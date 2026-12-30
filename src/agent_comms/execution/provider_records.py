@@ -16,7 +16,7 @@ from agent_comms.execution.pi_wire import (
     RenderedPiValue,
     UnknownPayload,
 )
-from agent_comms.nominal.field_codec import PresentMember, WireName
+from python_introspect.nominal.field_codec import PresentMember, WireName
 from agent_comms.transcript.transcript_events import (
     AssistantTranscript,
     ThinkingTranscript,

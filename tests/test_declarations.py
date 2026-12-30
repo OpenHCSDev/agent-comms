@@ -20,7 +20,8 @@ from agent_comms.execution.runtime_info import AgentRuntimeInfo, RuntimeInfoStor
 from agent_comms.execution.runtime_observations import AgentInfo, ContextUsageObservation
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.messaging.messages import HandoffKind, InfoKind, Message
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId, TurnId
 from agent_comms.planning.goals import Goal
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration

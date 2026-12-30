@@ -69,7 +69,8 @@ from agent_comms.messaging.message_page import NEWEST_PAGE, MessagePage, PageBou
 from agent_comms.messaging.page_traversal import LatestSequence
 from agent_comms.messaging.published_message import MessagePublished
 from agent_comms.messaging.served_bus import ServedBus, UnidentifiedBus
-from agent_comms.nominal.field_codec import AbsolutePathText, QuestionId, ThreadLookup, WireForm, WireName
+from python_introspect.nominal.field_codec import AbsolutePathText, WireForm, WireName
+from agent_comms.nominal.field_codec import QuestionId, ThreadLookup
 from agent_comms.presentation import SentMessageSummary, WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_document import (

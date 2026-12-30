@@ -84,7 +84,7 @@ from agent_comms.registry.thread_status import PausedBridgeThreadStatus
 from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Annotated
-from agent_comms.nominal.field_codec import FieldCodec, WireRequired
+from python_introspect.nominal.field_codec import FieldCodec, WireRequired
 from agent_comms.registry.thread_creation import (
     CreationSeconds,
     CreationTime,
@@ -94,7 +94,7 @@ from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.team.standing_rules import StandingRule
 import argparse
 from agent_comms.execution.pi_vocabulary import ServiceTier
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.native_settings import NativeThreadDefaults
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_settings import ThreadSettings

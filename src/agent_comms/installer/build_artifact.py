@@ -5,7 +5,7 @@ from typing import Annotated, ClassVar
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from agent_comms.execution.build_observation import ArtifactObservation, FileRevisionFields
-from agent_comms.nominal.field_codec import Sha256Text
+from python_introspect.nominal.field_codec import Sha256Text
 from agent_comms.storage.file_observation import FileRevision
 
 

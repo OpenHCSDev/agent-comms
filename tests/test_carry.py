@@ -146,7 +146,7 @@ def test_a_stored_record_format_change_bumps_its_version_and_ships_a_carry(
 
 
 SHARED = ("from dataclasses import dataclass\nfrom typing import Annotated, ClassVar\n"
-          "from agent_comms.nominal.field_codec import WireOmitDefault\n\n"
+          "from python_introspect.nominal.field_codec import WireOmitDefault\n\n"
           "@dataclass(frozen=True)\nclass Choice:\n    repository: str\n    path: str\n\n"
           "@dataclass(frozen=True)\nclass Pair:\n    left: str\n    right: str\n    label: str\n\n"
           "@dataclass(frozen=True, kw_only=True)\nclass Record:\n    version: ClassVar[int] = 1\n")

@@ -6,7 +6,8 @@ from dataclasses import replace
 from queue import SimpleQueue
 from threading import Event, Thread
 from agent_comms.comms import wire
-from agent_comms.nominal.field_codec import AcpSessionId, MalformedRecord
+from python_introspect.nominal.field_codec import MalformedRecord
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transcript.transcript_wire import NotifiedThreadPresentation
@@ -75,7 +76,7 @@ from agent_comms.ui_model.sidebar import ObservedSidebar, SidebarModel
 from agent_comms.ui_model.unread import ExactUnread, IndexingUnread, UnreadPresentation
 from conftest import installed_comms
 import pickle
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.ui_model.observation import ObserveSidebar, ViewerEnd
 from agent_comms.ui_model.observation_service import ServiceEnd
 from agent_comms.ui_model.observation_wire import PeerRecordUnreadable

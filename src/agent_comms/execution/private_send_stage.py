@@ -37,9 +37,10 @@ from agent_comms.execution.native_session_files import NativeSessionFiles
 from agent_comms.execution.reservation_rules import ReservationRule, ReservationViolationError
 from agent_comms.execution.selected.triage import DecidedTriageRecord, SelectedTriage
 from agent_comms.execution.turn_failure import TurnFailure
-from agent_comms.nominal.field_codec import FieldCodec, InputId, RootId, ThreadLookup
-from agent_comms.nominal.lifecycle_capability import Active
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import InputId, RootId, ThreadLookup
+from python_introspect.nominal.lifecycle_capability import Active
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.storage.typed_table import SqlValue, TypedRow
 from agent_comms.execution.native_input_record import NativeInputRecord
 from agent_comms.execution.reservation_rules import RuleCheck

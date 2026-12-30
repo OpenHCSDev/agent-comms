@@ -27,14 +27,8 @@ from agent_comms.coordination.tables.participants import (
 from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.messaging.audience_manifest import MAX_AUDIENCE_BYTES
 from agent_comms.messaging.bus_publication import Delivered
-from agent_comms.nominal.field_codec import (
-    AssignmentId,
-    MessageId,
-    RootId,
-    SubclassUnion,
-    ThreadLookup,
-    WireName,
-)
+from python_introspect.nominal.field_codec import SubclassUnion, WireName
+from agent_comms.nominal.field_codec import AssignmentId, MessageId, RootId, ThreadLookup
 from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoice
 from agent_comms.storage.typed_table import (
     Column,
@@ -56,7 +50,7 @@ from agent_comms.storage.typed_table import (
 )
 from agent_comms.waking.errors import ProjectionUnavailableError
 from agent_comms.storage.typed_table import OneWayColumn
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 _CLAIM_MEMBER_COLUMNS: tuple[str, ...] = ("wire_root_id", "wire_seq", "claim_id")
 

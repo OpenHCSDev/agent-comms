@@ -31,7 +31,8 @@ from agent_comms.messaging.wake import (
     SystemControl,
     resolve_wake_cohort,
 )
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, ThreadLookup
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import (
     AgentThreadRole,

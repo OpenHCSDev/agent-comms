@@ -8,7 +8,7 @@ import pytest
 
 from agent_comms.comms import wire
 from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.reply_preparation import (
     CappedCount,

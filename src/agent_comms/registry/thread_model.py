@@ -21,7 +21,7 @@ from agent_comms.execution.native_arguments import (
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingChoice
 from agent_comms.installer.harness_install import Harness, TmuxStartedHarness
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     Argument,
     ExternalWireValue,
     FieldCodec,

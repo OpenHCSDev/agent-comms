@@ -3,7 +3,7 @@
 from yarl import URL
 from pydantic import JsonValue
 
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.transport.connector_store import (
     ConnectorGrants,
     OAuthRedirectUri,

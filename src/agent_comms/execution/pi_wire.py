@@ -17,11 +17,10 @@ from agent_comms.execution.native_failures import NativeResponseErrorRead
 from agent_comms.execution.pi_counts import NonnegativePiCount, TotalPiCount, UnreportedCount
 from agent_comms.execution.turn_failure_reads import ModelFailureDiagnostic
 from agent_comms.execution.turn_item import PiRequestKey, UsageChargeId
-from agent_comms.nominal.json_schema import JsonNumber
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.json_schema import JsonNumber
+from python_introspect.nominal.field_codec import (
     ExternalField,
     FieldCodec,
-    InputId,
     MalformedRecord,
     NullMember,
     RecordProblems,
@@ -32,6 +31,7 @@ from agent_comms.nominal.field_codec import (
     WireOmitDefault,
     boundary_decoder,
 )
+from agent_comms.nominal.field_codec import InputId
 
 
 @dataclass(frozen=True, slots=True)

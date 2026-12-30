@@ -16,7 +16,8 @@ from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.owner_protocol import OwnerAnnouncement
 from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.nominal.field_codec import AcpSessionId, MalformedRecord
+from python_introspect.nominal.field_codec import MalformedRecord
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.private_path import PrivateSocketRole

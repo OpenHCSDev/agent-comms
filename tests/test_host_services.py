@@ -48,7 +48,7 @@ from agent_comms.installer.harness_install import CodexHarness
 from agent_comms.installer.logs import InstallUnit
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
-from agent_comms.nominal.field_codec import Id128, RecordProblems
+from python_introspect.nominal.field_codec import Id128, RecordProblems
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.locked_store import DocumentChange

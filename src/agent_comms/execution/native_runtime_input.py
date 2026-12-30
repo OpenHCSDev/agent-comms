@@ -54,13 +54,15 @@ from agent_comms.execution.selected.triage import (
     TriageDecisionRecord,
 )
 from agent_comms.execution.turn_item import FreshNativeId
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
-    InputId,
     MalformedRecord,
     NativeContext,
-    RootId,
     Sha256Text,
+)
+from agent_comms.nominal.field_codec import (
+    InputId,
+    RootId,
     SlotId,
     ThreadLookup,
     ToolCallId,
@@ -89,7 +91,7 @@ from abc import abstractmethod
 from pathlib import Path
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.pi_vocabulary import PendingStopReason, PiStopReason
-from agent_comms.nominal.field_codec import JsonShapeFamily, JsonShapeMember
+from python_introspect.nominal.field_codec import JsonShapeFamily, JsonShapeMember
 from agent_comms.registry.thread_identity import ClaimedIdentity, GenerationCounter
 
 class NativeClaimEpoch(DeclaredFamily, JsonShapeFamily, JsonShapeMember, affix="NativeClaim"):

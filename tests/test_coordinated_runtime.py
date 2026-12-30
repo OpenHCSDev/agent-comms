@@ -26,7 +26,7 @@ from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.message_files import FileUpload
 from agent_comms.messaging.message_notification import MessageNotification
 from agent_comms.messaging.notification_progress import HumanReadProgress
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.goal_actions import ActiveGoalAction, SetGoalAction
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import UserThreadRole

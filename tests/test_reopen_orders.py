@@ -10,7 +10,7 @@ from agent_comms_hooks import ToolRefusedError
 from agent_comms.errors import TodoError
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.installer.runtime_record import ToadPackage
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning import orders
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.order_checks import CountCheckResult, OrderCheck

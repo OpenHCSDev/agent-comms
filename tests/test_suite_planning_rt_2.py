@@ -9,7 +9,8 @@ from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import BusInputKey
 from agent_comms.execution.turn_failure import BackendFailed, FailedTurnResolution
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, InputId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId, InputId, TurnId
 from agent_comms.planning.goal_actions import (
     GoalPrecondition,
     OwnerInvocable,
@@ -29,7 +30,8 @@ from agent_comms.registry.threads import NativeThread, Thread
 from goal_owner_fixture import canonical_goal_wire
 from stored_inputs import stored_inputs
 from agent_comms.errors import TodoError
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, MalformedRecord, OrderId
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.field_codec import GoalId, OrderId
 from agent_comms.planning.order_words import PlainText
 from agent_comms.planning.orders import (
     CheckedDelivery,
@@ -46,12 +48,8 @@ from conftest import copy_committed_tree
 import time
 from agent_comms.errors import MissingSourceLine, TodoError
 from agent_comms.installer.backup import StoreBackup
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    MessageId,
-    OrderId,
-    ToolCallId,
-)
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import MessageId, OrderId, ToolCallId
 from agent_comms.planning.order_goal_actions import (
     CreateProblemGoalAction,
     OrderGoalAction,
@@ -128,7 +126,7 @@ from agent_comms.transport.connector_caller import CALLER, DirectorCaller
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tools.send import CommsSendTool
 from agent_comms.nominal.field_codec import OrderId
-from agent_comms.planning.phase_evidence import NominalCensus
+from agent_comms.planning.nominal_census import NominalCensus
 from agent_comms.planning.order_phase import UnplannedPhase
 from agent_comms.planning.orders import ReleaseTodo, StoredOrderStory
 from agent_comms.planning.phase_evidence_declarations import MainTree
@@ -141,7 +139,8 @@ from acp.schema import SessionNotification
 from agent_comms.coordination.errors import Refused
 from agent_comms.execution.input_attempt import StartedInput
 from agent_comms.execution.input_key import AcpInputKey
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, InputId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId, InputId
 from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_generation import (
     BlockedGeneration,
@@ -157,8 +156,8 @@ from compaction_loopback import LoopbackProvider
 from native_backend_fixture import native_backend_fixture
 from dataclasses import dataclass, replace
 from metaclass_registry.declared_family import DeclaredFamily
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.goal_states import (
     ActiveGoal,
@@ -180,7 +179,8 @@ from agent_comms.team.standing_rules import (
     StandingRule,
     UndatedStandingRule,
 )
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, OrderId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId, OrderId
 from agent_comms.planning.order_goal_actions import OrderGoalAction
 from agent_comms.planning.order_runs import ApplicationOrderRun
 from agent_comms.planning.orders import (
@@ -195,7 +195,7 @@ from agent_comms.execution.turn_goal_account import (
     VerifiedGoalSettlement,
 )
 from agent_comms.nominal.field_codec import GoalId, TurnId
-from agent_comms.nominal.lifecycle_capability import Terminal
+from python_introspect.nominal.lifecycle_capability import Terminal
 from agent_comms.planning.goal_generation import (
     CompletedGeneration,
     ReadyGeneration,

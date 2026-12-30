@@ -7,7 +7,7 @@ from agent_comms.cli_verbs.reply_output import ReplyOutput
 from agent_comms.cli_verbs.cli_verb import BusOpener, CliBus, CliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.installer.active_route import CommsRoute
-from agent_comms.nominal.field_codec import WireForm
+from python_introspect.nominal.field_codec import WireForm
 from agent_comms.planning.goal_snapshot_reader import GoalSnapshotReader
 from agent_comms.registry.thread_views import ThreadView
 from agent_comms.registry.route_client import ActivityClient

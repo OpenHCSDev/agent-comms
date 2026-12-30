@@ -49,7 +49,7 @@ from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.runtime_record import CorePackage
 from agent_comms.installer.runtime_resolution import ProjectMetadata, StackSources
 from agent_comms.installer.runtime_wire import ClientImport, CrossesRuntimes
-from agent_comms.nominal.field_codec import boundary_decoder
+from python_introspect.nominal.field_codec import boundary_decoder
 from agent_comms.projects.head_review import BaseSide, HeadSide, IntegrationInput, Side
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName

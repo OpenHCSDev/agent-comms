@@ -27,7 +27,7 @@ from agent_comms.execution.input_attempt import (
     InputDeliveryScope,
     OwnerQueueInputDeliveryScope,
 )
-from agent_comms.nominal.async_types import UnitFuture, UnitTask
+from python_introspect.nominal.async_types import UnitFuture, UnitTask
 from agent_comms.comms import Comms
 from agent_comms.coordination.cohort import next_sealed_assignment
 from agent_comms.coordination.cohort_schema import AcceptanceFrontier
@@ -102,8 +102,13 @@ from agent_comms.messaging.read_basis import DisplayBasis
 from agent_comms.messaging.routing import ScheduledTurn
 from agent_comms.messaging.watched import ChangeSignal, FileSource
 from agent_comms.storage.native_changes import DirectorySource, FileLifetimeSource
-from agent_comms.nominal.field_codec import AcpSessionId, InputId, RootId, ThreadLookup
-from agent_comms.nominal.lifecycle_capability import Executing
+from agent_comms.nominal.field_codec import (
+    AcpSessionId,
+    InputId,
+    RootId,
+    ThreadLookup,
+)
+from python_introspect.nominal.lifecycle_capability import Executing
 from agent_comms.planning.goals import GoalDeclaration
 from agent_comms.registry.activity import FailedWakeDiagnostic, StoppedDrainDiagnostic
 from agent_comms.registry.registry_document import RegistryDocument, RegistryEntry, RegistrySnapshot

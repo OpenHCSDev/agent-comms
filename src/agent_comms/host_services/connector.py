@@ -23,7 +23,12 @@ from agent_comms.host_services import ServiceNotServingError, SystemdUserService
 from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.storage.locked_store import BusStoreFile
-from agent_comms.nominal.field_codec import Argument, FieldCodec, MalformedRecord, PathText
+from python_introspect.nominal.field_codec import (
+    Argument,
+    FieldCodec,
+    MalformedRecord,
+    PathText,
+)
 from agent_comms.transport.connector_store import (
     ConnectorStore,
     ReadServiceAccess,

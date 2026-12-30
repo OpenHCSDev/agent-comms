@@ -30,7 +30,8 @@ from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.installer.practice import PracticeCopy
 from agent_comms.installer.runtime_record import CorePackage, TextualPackage, ToadPackage
 from agent_comms.messaging.bus import Bus
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, OrderId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId, OrderId
 from agent_comms.planning.goal_actions import ClearGoalAction, SetGoalAction
 from agent_comms.planning.goals import GoalChangedError, NoGoal, ProblemGoalOrder
 from agent_comms.planning.order_checks import OrderCheck

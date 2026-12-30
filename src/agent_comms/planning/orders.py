@@ -56,29 +56,31 @@ from agent_comms.messaging.message_directions import DirectiveWriter
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import InfoKind, Message
 from agent_comms.messaging.live_bus import LivePublishedBus
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     DefaultNonNull,
     Description,
     DisclosedRecord,
     DisclosureIdentity,
     FieldCodec,
     GitCommitText,
-    GoalId,
-    HuntId,
     MalformedRecord,
-    MessageId,
     NullMember,
-    OrderId,
     RecordProblems,
     TaggedRecordMember,
     TaggedUnion,
-    ThreadLookup,
-    ToolCallId,
     WireOmitDefault,
     WireTransient,
     boundary_decoder,
 )
-from agent_comms.nominal.lifecycle_capability import LifecycleCapability, Pending
+from agent_comms.nominal.field_codec import (
+    GoalId,
+    HuntId,
+    MessageId,
+    OrderId,
+    ThreadLookup,
+    ToolCallId,
+)
+from python_introspect.nominal.lifecycle_capability import LifecycleCapability, Pending
 from agent_comms.planning.command import Command
 from agent_comms.planning.delivery_evidence import (
     SOURCE_READ_FAILURES,

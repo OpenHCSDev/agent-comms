@@ -25,7 +25,7 @@ from agent_comms.messaging.display_order import (
     NameChannelSort,
     ThreadSort,
 )
-from agent_comms.nominal.field_codec import boundary_decoder
+from python_introspect.nominal.field_codec import boundary_decoder
 from agent_comms.registry.agent_settings_wire import AgentSettingsScope, GlobalSettingsScope, SettingsScopeContext
 
 

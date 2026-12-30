@@ -40,13 +40,9 @@ from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
-from agent_comms.nominal.field_codec import (
-    DefaultedName,
-    DefaultExternalName,
-    FieldCodec,
-    OrderId,
-)
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.field_codec import DefaultedName, DefaultExternalName, FieldCodec
+from agent_comms.nominal.field_codec import OrderId
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.planning.goal_management import Goals
 from agent_comms.planning.held_orders import HeldOrders
 from agent_comms.projects.checkout_allocations import MemoryUse, StorageRule, UnitStorage

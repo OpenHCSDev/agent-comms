@@ -19,7 +19,7 @@ from agent_comms.messaging.history_result import (
 from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.page_traversal import NewestCursor, PageCursor
 from agent_comms.messaging.read_basis import AnonymousViewer, DisplayViewer
-from agent_comms.nominal.field_codec import Argument
+from python_introspect.nominal.field_codec import Argument
 from agent_comms.planning.goal_snapshot_reader import GoalSnapshotReader
 from agent_comms.presentation import BusPresentation
 from agent_comms.registry.catalog_store import ChannelCatalog

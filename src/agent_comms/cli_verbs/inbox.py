@@ -12,7 +12,7 @@ from agent_comms.messaging.bus_reader import BusReader
 from agent_comms.messaging.history_result import HistoryPageResult
 from agent_comms.messaging.message_reference import NewestUnreadStart
 from agent_comms.messaging.page_traversal import NewestCursor, PageCursor
-from agent_comms.nominal.field_codec import Argument
+from python_introspect.nominal.field_codec import Argument
 from agent_comms.registry.route_client import RouteClient
 
 

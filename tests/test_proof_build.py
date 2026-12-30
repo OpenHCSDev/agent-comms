@@ -28,7 +28,8 @@ from agent_comms.installer.probes.packages import (
 )
 from agent_comms.installer.runtime_record import CorePackage, RuntimePackage
 from agent_comms.installer.runtime_resolution import RuntimeResolution
-from agent_comms.nominal.field_codec import FieldCodec, GoalId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.delivery_evidence import FileDeliveryEvidence
 from agent_comms.planning.order_checks import CountCheckResult, OrderCheck
 from agent_comms.planning.order_goal_actions import CreateProblemGoalAction

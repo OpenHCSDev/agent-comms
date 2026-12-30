@@ -20,7 +20,8 @@ from typing import Annotated, ClassVar
 
 from agent_comms.execution.image_input import Base64Sized
 from agent_comms.messaging.message_reference import MessageReference, MessageReferenceName
-from agent_comms.nominal.field_codec import FieldCodec, MessageId, WireName, WireOmitDefault
+from python_introspect.nominal.field_codec import FieldCodec, WireName, WireOmitDefault
+from agent_comms.nominal.field_codec import MessageId
 from agent_comms.storage.typed_table import (
     Column,
     DurableStore,
@@ -31,7 +32,7 @@ from agent_comms.storage.typed_table import (
 from agent_comms.transport.request import tool_field
 from agent_comms.transport.tool_result import ToolResult
 from agent_comms_hooks import ToolRefusedError
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 class Carried(ABC):
     @abstractmethod

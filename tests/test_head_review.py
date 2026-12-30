@@ -17,7 +17,8 @@ from agent_comms.comms import Comms
 from agent_comms.errors import TodoError
 from agent_comms.installer.build_identity import RepositoryCommit
 from agent_comms.projects.integration import IntegrationRun
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, MalformedRecord, RecordProblems
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, RecordProblems
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
 from agent_comms.planning.order_words import (
     GrowthReason,

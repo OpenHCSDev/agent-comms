@@ -21,7 +21,7 @@ from agent_comms.execution.turn_context import (
     ProviderContext,
     TurnContext,
 )
-from agent_comms.nominal.field_codec import Argument, FieldCodec
+from python_introspect.nominal.field_codec import Argument, FieldCodec
 from agent_comms.transport.owner_connection import OwnerConnection, socket_path
 
 

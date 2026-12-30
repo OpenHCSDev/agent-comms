@@ -18,7 +18,7 @@ from agent_comms.execution.pi_events import PiEvent
 from agent_comms.execution.pi_wire import RequestId
 from agent_comms.execution.turn_failure import IdentityUncertain, InputIdUnavailable, TurnFailure
 from agent_comms.execution.turn_item import PiRequestKey
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.execution.pi_payloads import SessionStatsData, SnapshotAttestation, StateData
 
 if TYPE_CHECKING:

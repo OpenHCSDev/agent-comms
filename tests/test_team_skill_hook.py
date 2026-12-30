@@ -30,8 +30,9 @@ from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.session import CoordinationSession
 from agent_comms.coordination.tables.board_delivery import ReaderBoardDelivery
 from agent_comms.messaging.channel_targets import TeammatesTag
-from agent_comms.nominal.field_codec import FieldCodec, OrderId
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import OrderId
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
 from agent_comms.planning.orders import (
     StoredHeadReview,

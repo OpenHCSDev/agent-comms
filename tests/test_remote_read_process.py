@@ -14,7 +14,8 @@ from yarl import URL
 
 from agent_comms.execution.child_process import ForkedStart
 from agent_comms.execution.remote_core_process import ProcessRemoteCoreAccess, ProcessViewerEnd
-from agent_comms.nominal.field_codec import FieldCodec, RootId, UiGrantId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import RootId, UiGrantId
 from agent_comms.transport.connector_profile import (
     BearerSecret,
     HttpsMcpEndpoint,

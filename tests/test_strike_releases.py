@@ -4,7 +4,7 @@ from contextlib import closing
 
 from cutover.carry_strike_releases import StrikeReleases
 
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.order_words import StrikeReason
 from agent_comms.planning.orders import (
     ReleaseTodo,

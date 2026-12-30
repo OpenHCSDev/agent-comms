@@ -14,7 +14,7 @@ from agent_comms.execution.context_reading import (
     UnmeasuredContext,
     UnsizedContextUsage,
 )
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     AcceptsNull,
     ExternalField,
     ExternalJsonShape,

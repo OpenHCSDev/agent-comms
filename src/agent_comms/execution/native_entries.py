@@ -58,9 +58,8 @@ from agent_comms.execution.transcript_routes import (
 )
 from agent_comms.execution.turn_item import FreshNativeId, NativeItemId, EntryRoutingSource
 from agent_comms.messaging.routing import NoTurnRouting, Routing
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
-    InputId,
     MalformedRecord,
     NullMember,
     RecordedTimestamp,
@@ -69,6 +68,7 @@ from agent_comms.nominal.field_codec import (
     WireName,
     WireOmitDefault,
 )
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.storage.locked_store import DurableFile
 from agent_comms.storage.recorded_time import GeneratedTimestamp

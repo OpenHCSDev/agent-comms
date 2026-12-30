@@ -12,7 +12,7 @@ class NoColabProvider(importlib.abc.MetaPathFinder):
 
 sys.meta_path.insert(0, NoColabProvider())
 from agent_comms.team import team_hud
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.order_words import PlainText
 from agent_comms.planning.orders import OperationScope, RemoteOperationScope
 from agent_comms.projects.remote_transport import ColabTransport

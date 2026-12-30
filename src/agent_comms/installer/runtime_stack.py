@@ -57,7 +57,7 @@ from agent_comms.installer.target_tree import STEPS
 from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 HOME = Path.home()
 

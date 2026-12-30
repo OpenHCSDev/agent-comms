@@ -10,7 +10,7 @@ from aiohttp import WSMsgType, web
 
 from agent_comms.execution.pty_process import PtyProcess
 from agent_comms.execution.terminal_invocation import TerminalInvocation
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.transport.terminal_wire import (
     ExitedTerminalOutput,
     TerminalGeometry,

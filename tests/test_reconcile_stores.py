@@ -47,7 +47,8 @@ from agent_comms.messaging.messages import (
     ClaimOperations,
     HeldResources,
 )
-from agent_comms.nominal.field_codec import ClaimId, FieldCodec, MessageId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ClaimId, MessageId
 from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_ledger import FailedTurnEvidence
 from agent_comms.planning.orders import StoredClosedRepository, TodoStore

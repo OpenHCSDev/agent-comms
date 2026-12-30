@@ -50,7 +50,7 @@ from agent_comms.execution.pi_payloads import NativeContextData
 from agent_comms.execution.session_file import RegistrySessionLocation, SessionFile
 from agent_comms.installer.backup import StoreBackup
 from agent_comms.installer.harness_install import CodexHarness
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_text import AnySession
 from conftest import ui_core_read
 from agent_comms.transport.tools.sidebar import CommsContextInspectionTool, ContextInspectionRead
@@ -94,7 +94,7 @@ from agent_comms.execution.pi_events import DurablePiEvent, PiEvent, UnknownPiEv
 from agent_comms.execution.pi_rpc import PiRpcChannel
 from agent_comms.execution.provider_records import ReportedText
 from agent_comms.execution.session_file import RegistrySessionLocation
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.storage.recorded_time import UnrecordedTimeError
 from agent_comms.transport.tool_declaration import ReadAction
@@ -112,8 +112,9 @@ from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey, BusInputKey, InputKeyText
 from agent_comms.messaging.channel_targets import CommandTarget
 from agent_comms.messaging.read_basis import NamedViewer
-from agent_comms.nominal.field_codec import FieldCodec, InputId, MalformedRecord, TurnId
-from agent_comms.nominal.lifecycle_capability import Unresolved
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.field_codec import InputId, TurnId
+from python_introspect.nominal.lifecycle_capability import Unresolved
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
     GoalPrecondition,
@@ -165,7 +166,8 @@ from agent_comms.execution.reported_turn import ReportedTurn
 from agent_comms.messaging.owner_scoped_read import (
     OwnerScopedRead,
 )
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, InputId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId, InputId, TurnId
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.goals import NoGoal
 from agent_comms.registry.thread_status import (
@@ -234,7 +236,7 @@ from agent_comms.execution.owner_restart import OwnerRestartRequest
 from agent_comms.execution.pi_vocabulary import OffThinkingLevel
 from agent_comms.execution.restart_scope import OwnersNamed
 from agent_comms.execution.turn_lease import NoTurnRecord
-from agent_comms.nominal.lifecycle_capability import Executing
+from python_introspect.nominal.lifecycle_capability import Executing
 from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from bus_record_fixture import configure_local_native, prepare_native_comms, start_source_owner
 

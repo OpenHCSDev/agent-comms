@@ -15,7 +15,8 @@ from agent_comms.execution.acp_extension import (
     decode_request,
     encode_request,
 )
-from agent_comms.nominal.field_codec import AcpSessionId, MalformedRecord
+from python_introspect.nominal.field_codec import MalformedRecord
+from agent_comms.nominal.field_codec import AcpSessionId
 
 
 class AcpRequestConsumer(MroDispatch):

@@ -9,7 +9,7 @@ import sys
 from uuid import uuid4
 
 from colab_cli.state import SessionState, StateStore
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.transport.served_tools.colab_transport import ColabTransport
 from agent_comms.transport.tool_denial import StorageDenied
 

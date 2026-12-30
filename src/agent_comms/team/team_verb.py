@@ -17,8 +17,8 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.installer.reporting import ReportPublication
-from agent_comms.nominal.field_codec import Argument, FieldCodec, Normalize
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.field_codec import Argument, FieldCodec, Normalize
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.planning.delivery_evidence import TodoProblems
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.team.board_actions import BoardActionApplied, BoardActionOffer

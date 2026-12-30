@@ -25,14 +25,8 @@ from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.messaging.envelope_claim_transitions import AssignmentBinding
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import (
-    AssignmentId,
-    MessageId,
-    SnapshotExclude,
-    ThreadLookup,
-    WireName,
-    projected,
-)
+from python_introspect.nominal.field_codec import SnapshotExclude, WireName, projected
+from agent_comms.nominal.field_codec import AssignmentId, MessageId, ThreadLookup
 from agent_comms.storage.typed_table import (
     LOCAL_TABLE_SOURCE,
     Column,

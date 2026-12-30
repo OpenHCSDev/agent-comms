@@ -19,7 +19,7 @@ from agent_comms.team.team_hud import Chokehold
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.tool_invocation import invoke_tool
 from dataclasses import replace
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.orders import (
     CheckedCommitDelivery,
     CommitDelivery,
@@ -118,7 +118,8 @@ from agent_comms.registry.thread_identity import RecordedThreadIncarnation, Turn
 import subprocess
 from agent_comms.cli import main
 from agent_comms.execution.root_runtime import RootRuntime
-from agent_comms.nominal.field_codec import FieldCodec, GoalId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
     BlockedGoalAction,
@@ -157,7 +158,8 @@ from goal_owner_fixture import canonical_goal_wire
 from agent_comms.execution.input_disposition import InputDispositions
 from agent_comms.execution.input_key import BusInputKey
 from agent_comms.messaging.messages import NoticeRole
-from agent_comms.nominal.field_codec import FieldCodec, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import TurnId
 from agent_comms.planning.goal_actions import GoalPrecondition, SetGoalAction, StandbyGoalAction
 from agent_comms.planning.goal_waits import GoalWaitTarget
 from agent_comms.planning.goal_waits import NoGoalWait
@@ -171,7 +173,8 @@ from test_goal_standby_liveness import _waiting
 from agent_comms.context_segments.wake_values import NoWakeGoalContext, WakeGoalContext
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.reported_turn import NoReportedTurn, ReportedTurn, ReportedTurnState
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId, TurnId
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
     BlockedGoalAction,

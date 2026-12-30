@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.nominal.field_codec import FieldCodec, PathText
+from python_introspect.nominal.field_codec import FieldCodec, PathText
 
 
 def started() -> None:

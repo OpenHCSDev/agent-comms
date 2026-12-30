@@ -39,9 +39,9 @@ from agent_comms.installer.core_stamp import WheelStamp
 from agent_comms.installer.probes.carry import Carry
 from agent_comms.installer.runtime_resolution import StackSources
 from agent_comms.installer.target_tree import STEPS
-from agent_comms.nominal import field_codec
-from agent_comms.nominal.field_codec import boundary_decoder
-from agent_comms.planning.phase_evidence import MainTree, NominalCensus
+from python_introspect.nominal.field_codec import boundary_decoder
+from agent_comms.planning.phase_evidence import MainTree
+from agent_comms.planning.nominal_census import NominalCensus
 from agent_comms.planning.plan_phase_base import PlanPhase
 from agent_comms.planning.plan_reading import PlanReading
 from agent_comms.projects.checkouts import Checkout
@@ -147,7 +147,7 @@ class AgentCommsProject(audit.project.Project[PlanPhase]):
         # Our own modules are named by their files; Toad's live in another repository, by path.
         return frozenset((
             *(Path(inspect.getfile(module)).relative_to(REPOSITORY)
-              for module in (field_codec, typed_table, coordination_schema)),
+              for module in (typed_table, coordination_schema)),
             *(Path("src", "toad", module) for module in ("agent_schema.py", "db.py")),
         ))
 

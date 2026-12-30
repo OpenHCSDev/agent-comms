@@ -14,8 +14,8 @@ from agent_comms.execution.child_process import (
 from agent_comms.execution.pending_requests import PendingRequests
 from agent_comms.execution.pi_rpc import PiRpcChannel
 from agent_comms.messaging.read_ledger import ReadLedger
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.nominal.sealed import Sealed
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.sealed import Sealed
 
 pytestmark = pytest.mark.refactor_guard
 

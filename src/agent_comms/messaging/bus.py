@@ -80,7 +80,8 @@ from agent_comms.messaging.read_basis import (
 from agent_comms.messaging.routing import DeliveryScope
 from agent_comms.messaging.unread_query_source import NO_UNREAD_SELECTION, UnreadQuerySource
 from agent_comms.messaging.watched import Watched
-from agent_comms.nominal.field_codec import FieldCodec, MessageId, ThreadLookup
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import MessageId, ThreadLookup
 from agent_comms.registry.presence_reads import PresenceThread
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource

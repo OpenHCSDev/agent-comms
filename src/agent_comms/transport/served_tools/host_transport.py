@@ -4,7 +4,7 @@ import shlex
 from pathlib import Path
 from typing import Self
 
-from agent_comms.nominal.served_declaration import ServesDeclaration
+from python_introspect.nominal.served_declaration import ServesDeclaration
 from agent_comms.projects import remote_transport
 from agent_comms.projects.remote_transport import TransportFile, TransportInput
 from agent_comms.transport.served_tools.ssh_configuration import SshConfiguration

@@ -30,7 +30,7 @@ from agent_comms.messaging.channel_targets import (
     SurroundingChannel,
 )
 from agent_comms.messaging.channels import Channel
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     FieldPlan,
     RecordMember,
@@ -39,7 +39,7 @@ from agent_comms.nominal.field_codec import (
     TargetBound,
     WireValue,
 )
-from agent_comms.nominal.lifecycle_capability import LifecycleCapability, Successful
+from python_introspect.nominal.lifecycle_capability import LifecycleCapability, Successful
 from agent_comms.planning.command import Command
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_document import CatalogAccess, NoCatalog

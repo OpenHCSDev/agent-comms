@@ -58,7 +58,8 @@ from agent_comms.execution.transcript_sources import (
     TranscriptSource,
 )
 from agent_comms.execution.turn_item import FreshNativeId, NativeItemId, NativeTurnId
-from agent_comms.nominal.field_codec import FieldCodec, InputId, MalformedRecord
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.storage.file_observation import FileRevision

@@ -16,7 +16,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 from dataclasses import dataclass, field
 from typing import ClassVar
 
@@ -40,7 +40,8 @@ from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.turn_context import ContextSegment, InstructionFile
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import FieldCodec, RootId, ThreadLookup
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import RootId, ThreadLookup
 from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.threads import NativeThread, Thread
@@ -58,7 +59,7 @@ from agent_comms.execution.turn_context import (
     InstructionSegment,
     TurnContext,
 )
-from agent_comms.nominal.lifecycle_capability import Complete
+from python_introspect.nominal.lifecycle_capability import Complete
 
 @dataclass(frozen=True)
 class _SelectedDecision:

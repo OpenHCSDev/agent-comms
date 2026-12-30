@@ -99,26 +99,25 @@ from agent_comms.execution.turn_item import CompactionChargeId, ProviderResponse
 from agent_comms.execution.turn_phase import FailedPhase, TurnPhase
 from agent_comms.messaging.routing import Routing
 from agent_comms.messaging.published_message import MessagePublished
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.transcript.transcript_events import SpokenTextWire
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     ExternalNull,
     ExternalNullMember,
     ExternalWireValue,
     FieldCodec,
-    InputId,
     MalformedRecord,
     SingleExternalMember,
     SingleFieldValue,
     TextRepresentation,
-    ToolCallId,
     WireName,
     WireNullDefault,
     WireOmitDefault,
     WireRequired,
     WireValue,
 )
-from agent_comms.nominal.lifecycle_capability import Successful
+from agent_comms.nominal.field_codec import InputId, ToolCallId
+from python_introspect.nominal.lifecycle_capability import Successful
 from agent_comms.planning.goals import GoalDeclaration
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel

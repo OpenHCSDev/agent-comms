@@ -4,7 +4,8 @@ import re
 from abc import ABC, abstractmethod
 
 from agent_comms.coordination.contracts import MAX_IDENTIFIER_CHARS
-from agent_comms.nominal.field_codec import MalformedRecord, ThreadLookup
+from python_introspect.nominal.field_codec import MalformedRecord
+from agent_comms.nominal.field_codec import ThreadLookup
 
 
 class ParticipantIdentity(ABC):

@@ -21,7 +21,8 @@ from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.bus import BusReader
 from agent_comms.messaging.messages import Message
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, MessageId, WireName
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, WireName
+from agent_comms.nominal.field_codec import MessageId
 from agent_comms.storage.typed_table import (
     Column,
     ExactStorage,

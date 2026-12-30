@@ -53,7 +53,7 @@ from agent_comms.execution.turn_watchdog import (
     ModelWait,
     ProgressWatchdog,
 )
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     AcceptsNull,
     BoundedText,
     DefaultExternalName,

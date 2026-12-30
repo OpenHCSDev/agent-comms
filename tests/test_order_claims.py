@@ -22,13 +22,8 @@ from agent_comms.errors import (
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.messaging.bus_tables import AuthoredAnswers
 from agent_comms.messaging.messages import HandoffKind, Message, QuestionKind
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    GoalId,
-    OrderId,
-    RecordProblems,
-    ToolCallId,
-)
+from python_introspect.nominal.field_codec import FieldCodec, RecordProblems
+from agent_comms.nominal.field_codec import GoalId, OrderId, ToolCallId
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.goals import ProblemGoalOrder
 from agent_comms.planning.order_checks import OrderCheck

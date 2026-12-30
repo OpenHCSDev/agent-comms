@@ -13,7 +13,7 @@ import agent_comms
 from agent_comms.cli_verbs.declared_verb import DeclaredOptions
 from agent_comms.installer.build_identity import RepositoryCommit
 from agent_comms.installer.runtime_resolution import StackSources
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     Argument,
     FieldCodec,
     GitCommitText,

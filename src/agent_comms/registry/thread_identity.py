@@ -25,17 +25,16 @@ from agent_comms.messaging.response_policy import (
     TriagePolicy,
 )
 from agent_comms.nominal.compact_text import NamedCompactText
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     DisclosureIdentity,
     FieldCodec,
     SingleFieldValue,
-    ThreadLookup,
-    TurnId,
     WireName,
     WireValue,
 )
-from agent_comms.nominal.registration_inheritance import RegistrationInheritance
-from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.nominal.field_codec import ThreadLookup, TurnId
+from python_introspect.nominal.registration_inheritance import RegistrationInheritance
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.registry.cli_options import JsonFlagRecord
 
 if TYPE_CHECKING:

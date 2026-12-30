@@ -38,7 +38,7 @@ from agent_comms.execution.turn_bound import (
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.transcript.external_transcript_rows import NoEarlierPage

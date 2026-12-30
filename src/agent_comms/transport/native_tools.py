@@ -19,13 +19,13 @@ from agent_comms.messaging.envelope_claim_transitions import (
     FileClaimPath,
     WritableFileClaim,
 )
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
-    ToolCallId,
     WireContext,
     WireOmitDefault,
 )
+from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.projects.shell_effects import (
     ShellOutput,
     WriteStorageEffect,

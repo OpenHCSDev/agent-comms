@@ -76,7 +76,7 @@ from agent_comms.messaging.retained_task_facts import RetainedTaskFacts
 from agent_comms.messaging.revision_views import ActivityView
 from agent_comms.messaging.sending import Messaging
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
-from agent_comms.nominal.field_codec import FieldCodec, WireForm
+from python_introspect.nominal.field_codec import FieldCodec, WireForm
 from agent_comms.planning.goal_management import Goals
 from agent_comms.presentation import (
     BusPresentation,

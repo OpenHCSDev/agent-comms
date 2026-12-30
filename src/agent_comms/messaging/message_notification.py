@@ -44,7 +44,8 @@ from agent_comms.messaging.notification_progress import (
 from agent_comms.messaging.read_ledger import ReadDocument, ReadLedger
 from agent_comms.messaging.revision_views import AssignmentEvidenceView, HumanReadEvidenceView
 from agent_comms.messaging.routing import Routing
-from agent_comms.nominal.field_codec import MessageId, TaggedRecordMember, TaggedUnion, ThreadLookup
+from python_introspect.nominal.field_codec import TaggedRecordMember, TaggedUnion
+from agent_comms.nominal.field_codec import MessageId, ThreadLookup
 from agent_comms.registry.presence_reads import ActivityRegistration
 from agent_comms.registry.registry_provenance import NamespaceRead
 from agent_comms.registry.thread_reads import CheckoutSelectionRule

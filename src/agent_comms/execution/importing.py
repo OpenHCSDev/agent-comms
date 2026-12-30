@@ -33,7 +33,7 @@ from agent_comms.execution.native_entries import (
 from agent_comms.execution.context_provenance import HistoricalInstructionProvenance
 from agent_comms.execution.turn_item import NativeItemId
 from agent_comms.installer.harness_install import Harness
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_text import NoThreadText, ThreadText
 from agent_comms.transcript.transcript_events import TranscriptEvent
 

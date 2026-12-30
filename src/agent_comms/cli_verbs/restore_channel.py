@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from agent_comms.cli_verbs.archive_channel import ChannelArchiveToggleCommand
-from agent_comms.nominal.field_codec import Argument, TargetBound
+from python_introspect.nominal.field_codec import Argument, TargetBound
 
 
 @dataclass(frozen=True, kw_only=True)

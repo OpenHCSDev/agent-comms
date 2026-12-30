@@ -21,7 +21,7 @@ from agent_comms.execution.questions import (
     SelectedAnswer,
     TextField,
 )
-from agent_comms.nominal.field_codec import MalformedRecord
+from python_introspect.nominal.field_codec import MalformedRecord
 from agent_comms.transport.runtime_server import ClientAnswer, SocketClient
 
 

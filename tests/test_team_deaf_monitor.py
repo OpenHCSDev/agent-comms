@@ -25,7 +25,7 @@ from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.messaging.channel_targets import CommsTag
 from agent_comms.messaging.messages import Addressed
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.heartbeat_delivery import OnHeartbeatDelivery
 from agent_comms.registry.thread_status import ConnectedThreadStatus

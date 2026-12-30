@@ -37,7 +37,8 @@ from agent_comms.messaging.notification_progress import (
 )
 from agent_comms.messaging.routing import MessageRoute, TurnRouting
 from agent_comms.messaging.sent_message import PublishedSentMessage
-from agent_comms.nominal.field_codec import FieldCodec, ToolCallId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import StoppedDrainDiagnostic
 from agent_comms.registry.registry_store import RegistryStore

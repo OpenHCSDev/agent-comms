@@ -43,7 +43,8 @@ from agent_comms.execution.pi_counts import ReportedCount, UnreportedCount
 from agent_comms.execution.runtime_observations import TranscriptModelUsage
 from agent_comms.execution.turn_item import NamedSourceTurn, NativeItemId, NativeTurnId
 from agent_comms.execution.turn_phase import ModelWaitPhase, ToolRunningPhase
-from agent_comms.nominal.field_codec import TimestampText, ToolCallId, TranscriptRecordId
+from python_introspect.nominal.field_codec import TimestampText
+from agent_comms.nominal.field_codec import ToolCallId, TranscriptRecordId
 from agent_comms.registry.thread_model import ThreadModel
 from agent_comms.storage.recorded_time import EventTime
 from agent_comms.transport.tool_declaration import AntigravityCommandContextRows

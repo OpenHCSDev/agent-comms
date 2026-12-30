@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from agent_comms.messaging.messages import ClaimMessage, InfoKind, Message
-from agent_comms.nominal.field_codec import MalformedRecord
+from python_introspect.nominal.field_codec import MalformedRecord
 
 
 def historical_row():

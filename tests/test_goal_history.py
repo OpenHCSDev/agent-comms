@@ -8,7 +8,7 @@ import pytest
 
 from agent_comms.comms import Comms, wire
 from agent_comms.execution.child_process import Platform
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.goal_actions import (
     ClearGoalAction,
     CompletedGoalAction,

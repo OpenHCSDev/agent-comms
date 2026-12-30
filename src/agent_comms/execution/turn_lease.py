@@ -21,18 +21,18 @@ from agent_comms.messaging.routing import (
     NoTurnRouting,
     Routing,
 )
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     NullMember,
     RecordMember,
     SingleFieldValue,
     SubclassUnion,
-    TurnId,
     WireOmitDefault,
     WireTransient,
     boundary_decoder,
 )
-from agent_comms.nominal.lifecycle_capability import Executing, LifecycleCapability
+from agent_comms.nominal.field_codec import TurnId
+from python_introspect.nominal.lifecycle_capability import Executing, LifecycleCapability
 from agent_comms.planning.goal_mutation import GoalTurnProjection
 from agent_comms.registry.activity import ObservedActivity
 from agent_comms.registry.thread_identity import (

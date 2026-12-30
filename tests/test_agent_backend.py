@@ -33,7 +33,8 @@ from agent_comms.execution.turn_inbox import (
     SteerInputPolicy,
 )
 from agent_comms.execution.unstarted_runtime import UnstartedRuntime
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, InputId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, InputId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.threads import (

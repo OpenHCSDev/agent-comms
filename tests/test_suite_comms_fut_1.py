@@ -16,7 +16,7 @@ from concurrency_workers import (
 )
 from agent_comms.comms import wire
 from agent_comms.messaging.message_page import PageBounds
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from bus_history import read_history

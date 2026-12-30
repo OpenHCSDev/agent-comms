@@ -25,7 +25,7 @@ from agent_comms.execution.turn_item import (
     NativeTurnId,
 )
 from agent_comms.messaging.bus_read import UiRead
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.registry.thread_text import (

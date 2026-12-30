@@ -36,7 +36,7 @@ from agent_comms.installer.reporting import InstallOutcome, UnfinishedInstall
 from agent_comms.installer.runtime_retention import RetirementOutcome, SweptRetirement
 from agent_comms.installer.runtime_stack import Extendable
 from agent_comms.nominal.compact_text import ReportLines
-from agent_comms.nominal.field_codec import PathText
+from python_introspect.nominal.field_codec import PathText
 from agent_comms.registry.scoped_rule_deal import rule_gate_disabled_reasons
 
 

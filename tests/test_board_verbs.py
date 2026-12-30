@@ -8,8 +8,9 @@ from inspect import isabstract
 
 import pytest
 
-from agent_comms.nominal.field_codec import FieldCodec, GoalId
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.order_words import (
     StrikeReason,

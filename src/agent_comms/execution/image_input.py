@@ -7,7 +7,7 @@ import binascii
 from dataclasses import dataclass, field
 from typing import Annotated, Literal
 
-from agent_comms.nominal import field_codec
+from python_introspect.nominal import field_codec
 
 IMAGE_MIME_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
 

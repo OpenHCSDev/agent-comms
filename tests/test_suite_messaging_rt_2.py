@@ -11,7 +11,7 @@ from agent_comms.messaging.display_order import LastActivityThreadSort, LastUser
 from agent_comms.messaging.message_page import PageBounds
 from agent_comms.messaging.messages import InfoKind, Membership, Message
 from agent_comms.messaging.page_traversal import LiveCursor
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_document import CatalogDocument, ChannelPreferences
 from agent_comms.registry.catalog_store import ChannelCatalog

@@ -22,7 +22,7 @@ from agent_comms.installer.interpreter_operation import LaunchedPhaseTiming
 from agent_comms.installer.refusals import UpgradeRefused
 from agent_comms.installer.runtime_stack import RuntimeStack
 from agent_comms.installer.target_tree import ScratchTree
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import ScratchCheckout
 
 

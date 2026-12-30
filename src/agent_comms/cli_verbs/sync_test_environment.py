@@ -9,7 +9,12 @@ from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.commands import InstallCommands
 from agent_comms.installer.runtime_home import RuntimeHome
-from agent_comms.nominal.field_codec import Argument, FieldCodec, Normalize, PathText
+from python_introspect.nominal.field_codec import (
+    Argument,
+    FieldCodec,
+    Normalize,
+    PathText,
+)
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_environment import RepositoryEnvironment
@@ -21,9 +26,9 @@ import json
 import tempfile
 from agent_comms.execution.runtime_processes import RuntimeProcesses
 from agent_comms.execution.test_lease import LeaseStart, TestLease
-from agent_comms.nominal.field_codec import Id128
+from python_introspect.nominal.field_codec import Id128
 from agent_comms.storage.store_files import AtomicFile
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 class RetainedEnvironmentId(Id128):
     """One retained test-environment snapshot."""

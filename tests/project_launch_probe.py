@@ -13,7 +13,7 @@ from agent_comms.transport.serving.served_requests import ServedProjectRuntimeRe
 request = RuntimeRequest.member_named(ProjectRuntimeRequest.declared_name)
 assert request is ServedProjectRuntimeRequest
 
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.threads import Thread
 

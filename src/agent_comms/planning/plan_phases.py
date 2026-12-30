@@ -7,14 +7,14 @@ from typing import ClassVar
 from agent_comms.cli_bridges.tool_calls import CliToolArguments
 from agent_comms.execution.pi_events import PiEvent
 from agent_comms.installer.probes.carry import Carry
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     Id128,
     MalformedRecord,
-    MessageId,
     NominalSpelling,
     NominalText,
 )
+from agent_comms.nominal.field_codec import MessageId
 from agent_comms.planning.orders import HeadReviewRecord
 from agent_comms.planning.phase_evidence_ast import QualifiedName, UnreadableEvidenceError
 from agent_comms.planning.phase_evidence_declarations import (

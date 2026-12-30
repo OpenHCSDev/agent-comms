@@ -8,7 +8,8 @@ from agent_comms.execution.turn_goal_permission import (
     OwnerGoalPermission,
     TurnGoalPermission,
 )
-from agent_comms.nominal.field_codec import FieldCodec, GoalId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_states import (
     BlockedGoal,
     CompletedGoal,
@@ -50,7 +51,8 @@ from agent_comms.execution.turn_lease import (
     NoTurn,
     NoTurnLease,
 )
-from agent_comms.nominal.field_codec import FieldCodec, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread, Thread
 import sqlite3

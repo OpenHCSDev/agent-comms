@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution import agent_events as events
-from agent_comms.nominal.async_types import UnitFuture
+from python_introspect.nominal.async_types import UnitFuture
 from agent_comms.execution.agent_backend import InputStartListener, TurnInputContent
 from agent_comms.execution.agent_event import AgentEvent
 from agent_comms.execution.image_input import ImageInput

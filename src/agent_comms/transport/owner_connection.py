@@ -19,7 +19,7 @@ from agent_comms.errors import RelationViolationError, UnregisteredThreadError
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
 from agent_comms.execution.owner_protocol import OwnerLine
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
     NullMember,

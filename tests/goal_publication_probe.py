@@ -36,7 +36,7 @@ from agent_comms.transport.tools.goals import CommsGoalTool
 from agent_comms.planning.goal_management import Goals
 from agent_comms.planning.goal_presentation import GoalSnapshot
 from agent_comms.planning.goal_presentation import RunnableExecution
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 assert get_type_hints(GoalUnavailable.heading)["execution"]
 assert get_type_hints(RunnableExecution.apply_toggle)["change"]

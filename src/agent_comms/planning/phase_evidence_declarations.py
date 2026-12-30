@@ -31,6 +31,7 @@ class PlanReadingContract(ABC):
 
     __slots__ = ()
     main: MainTree
+    todos: tuple[Todo, ...]
 
     @abstractmethod
     def holds(self, evidence: PhaseEvidence) -> bool:
@@ -302,6 +303,8 @@ class EvidenceRead(ABC):
 
 
 class PhaseEvidence(ABC):
+    declaration_modules: ClassVar[set[str]] = set()
+
     def prepare(self, reading: PlanReadingContract) -> None:
         """Most evidence needs only the selected local tree."""
 

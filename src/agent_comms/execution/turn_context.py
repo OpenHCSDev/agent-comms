@@ -12,7 +12,7 @@ from metaclass_registry.declared_family import DeclaredFamily, DeclaredFirstMemb
 from pydantic import JsonValue
 
 from agent_comms.installer.route_selection import SourceRequirement
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.execution.annotation_disclosure import (
     DisclosurePolicy,
@@ -32,17 +32,16 @@ from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.turn_item import NativeItemId, PiRequestKey
 from agent_comms.instructions.instruction_bytes import InstructionBytes
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
-    IdentityExclude,
     NullMember,
     Sha256Text,
     SingleFieldValue,
     SubclassUnion,
-    TurnId,
     WireName,
     WireOmitDefault,
 )
+from agent_comms.nominal.field_codec import IdentityExclude, TurnId
 from agent_comms.planning.goal_mutation import GoalContextSource
 from agent_comms.planning.goal_work import GoalWorkSource
 from agent_comms.planning.goals import Goal

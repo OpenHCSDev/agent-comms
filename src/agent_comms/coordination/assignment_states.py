@@ -20,9 +20,10 @@ from agent_comms.messaging.notification_progress import (
     PendingProgress,
     UnrecordedProgress,
 )
-from agent_comms.nominal.field_codec import AssignmentId, FieldCodec, ThreadLookup
-from agent_comms.nominal.lifecycle import LifecycleState
-from agent_comms.nominal.lifecycle_capability import (
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AssignmentId, ThreadLookup
+from python_introspect.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle_capability import (
     Active,
     Complete,
     Deferred,

@@ -13,7 +13,8 @@ from agent_comms.installer.build_identity import (
     InstalledBuild,
     RuntimeApplicationTarget,
 )
-from agent_comms.nominal.field_codec import FieldCodec, OrderId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import OrderId
 from agent_comms.planning.delivery_evidence import TodoProblems
 from agent_comms.planning.goals import Goal
 from agent_comms.planning.held_orders import HeldOrders

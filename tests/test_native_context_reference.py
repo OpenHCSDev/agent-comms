@@ -50,7 +50,13 @@ from agent_comms.execution.selected.triage import (
     FullSelectedTriage,
     IgnoreSelectedTriage,
 )
-from agent_comms.nominal.field_codec import FieldCodec, InputId, MessageId, RootId, ThreadLookup
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import (
+    InputId,
+    MessageId,
+    RootId,
+    ThreadLookup,
+)
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 

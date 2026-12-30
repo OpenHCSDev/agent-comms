@@ -10,7 +10,7 @@ from pydantic import JsonValue
 
 from agent_comms.execution.input_attempt import HistoricalInput, UnresolvedInput
 from agent_comms.execution.input_disposition import DeliveryOverview
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_presentation import ThreadPresentation, ThreadPresentationStatus
 
 

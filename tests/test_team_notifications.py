@@ -36,8 +36,9 @@ from agent_comms.messaging.initial_origin import HumanOrigin
 from agent_comms.messaging.message_page import MessagePageRequest
 from agent_comms.messaging.messages import ConversationRole, InfoKind, Message
 from agent_comms.messaging.read_basis import DMDisplayScope
-from agent_comms.nominal.field_codec import FieldCodec, OrderId
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import OrderId
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.planning.orders import ProgressRead
 from agent_comms.planning.plan_phases import (
     BusInterfacePhase,

@@ -45,7 +45,7 @@ from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.messaging.watched import ChangeSignal, Watched
-from agent_comms.nominal.async_types import UnitTask
+from python_introspect.nominal.async_types import UnitTask
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_status import HeartbeatThreadStatus
 from agent_comms.storage.native_changes import FileSource

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 from agent_comms.cli_bridges.bridge_pause import SessionBridgeResumes
 from agent_comms.installer.probes.harnesses import InstallResult
 from agent_comms.installer.reporting import RootWriter, UnpostedWriter
-from agent_comms.nominal.field_codec import BoundedText, SingleFieldValue, SubclassUnion
+from python_introspect.nominal.field_codec import BoundedText, SingleFieldValue, SubclassUnion
 from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.registry.thread_text import AbsentText, GivenText, TextChoiceUnion
 

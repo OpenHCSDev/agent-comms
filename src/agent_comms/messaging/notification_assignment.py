@@ -46,7 +46,8 @@ from agent_comms.messaging.notification_progress import (
     ShownToModelProgress,
     UnansweredResponse,
 )
-from agent_comms.nominal.field_codec import FieldCodec, ThreadLookup, boundary_decoder
+from python_introspect.nominal.field_codec import FieldCodec, boundary_decoder
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.registry.presence_reads import NotificationSelectionRead
 from agent_comms.registry.recipient_activity import RecipientActivity
 from agent_comms.registry.registry_document import RegistrySnapshot

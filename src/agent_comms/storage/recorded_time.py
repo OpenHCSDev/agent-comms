@@ -10,8 +10,8 @@ from typing import ClassVar, Never
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.nominal.json_schema import JsonNumber
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.json_schema import JsonNumber
+from python_introspect.nominal.field_codec import (
     AcceptsNull,
     DisclosedRecord,
     FieldCodec,

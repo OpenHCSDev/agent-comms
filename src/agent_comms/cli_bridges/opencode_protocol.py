@@ -31,7 +31,7 @@ from agent_comms.execution.questions import (
     Question,
 )
 from agent_comms.execution.turn_item import NativeItemId, NativeTurnId
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 if TYPE_CHECKING:
     from agent_comms.cli_bridges.opencode import OpenCodeConnection

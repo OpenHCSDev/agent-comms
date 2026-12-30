@@ -37,13 +37,13 @@ from agent_comms.execution.selected.triage import SelectedTriage
 from agent_comms.execution.native_transcript import NativeTranscript
 from agent_comms.messaging.envelope_claim_transitions import SourceMessage
 from agent_comms.messaging.message_reference import MessageReference
+from python_introspect.nominal.field_codec import WireName
 from agent_comms.nominal.field_codec import (
     AssignmentId,
     InputId,
     MessageId,
     RootId,
     ThreadLookup,
-    WireName,
 )
 from agent_comms.registry.presence_reads import NativeAnswerRead
 from agent_comms.registry.registry_privacy import RegistryPrivacy

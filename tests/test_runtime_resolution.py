@@ -34,7 +34,7 @@ from agent_comms.installer.runtime_resolution import (
     StackSources,
 )
 from agent_comms.installer.runtime_stack import RuntimeStack
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 
 def test_package_probe_entry_uses_one_declaration_before_refusing_build_identity():

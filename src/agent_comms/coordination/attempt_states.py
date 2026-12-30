@@ -31,8 +31,8 @@ from agent_comms.coordination.obligation_states import (
 )
 from agent_comms.coordination.results import ReplayFact
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
-from agent_comms.nominal.lifecycle import LifecycleState
-from agent_comms.nominal.lifecycle_capability import Failed, Terminal
+from python_introspect.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle_capability import Failed, Terminal
 
 @dataclass(frozen=True)
 class AttemptState(BlocksFinalResponse, CoordinatorVocabulary, LifecycleState, affix="Attempt"):

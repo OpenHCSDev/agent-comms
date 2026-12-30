@@ -7,7 +7,7 @@ from typing import Annotated
 
 from agent_comms.execution.context_provenance import HistoricalInstructionProvenance
 from agent_comms.installer.harness_install import Harness
-from agent_comms.nominal.field_codec import WireName
+from python_introspect.nominal.field_codec import WireName
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

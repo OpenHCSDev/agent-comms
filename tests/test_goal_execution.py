@@ -19,7 +19,8 @@ from agent_comms.execution.child_outcome import ChildOutcome
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.owned_turn import OwnedTurn
 from agent_comms.execution.turn_failure import NativeChildSignaled
-from agent_comms.nominal.field_codec import FieldCodec, GoalId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
     GoalAction,

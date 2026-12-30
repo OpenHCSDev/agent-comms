@@ -48,13 +48,8 @@ from agent_comms.messaging.envelope_claim_transitions import (
     ExistingFileClaim,
     WakeClaim,
 )
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    InputId,
-    MalformedRecord,
-    SlotId,
-    ToolCallId,
-)
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.field_codec import InputId, SlotId, ToolCallId
 from agent_comms.team.pi_rule_gate import PiRuleGate
 from agent_comms.transport.native_tool_call import (
     NativeToolCall,

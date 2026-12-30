@@ -10,7 +10,7 @@ from typing import ClassVar, Self
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.nominal.field_codec import FieldCodec, boundary_decoder
+from python_introspect.nominal.field_codec import FieldCodec, boundary_decoder
 from agent_comms.team.package import TeamPackage
 
 

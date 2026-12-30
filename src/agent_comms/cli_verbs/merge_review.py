@@ -7,7 +7,7 @@ from typing import Annotated
 from agent_comms.cli_bridges.session_watch import WatchClaim
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
-from agent_comms.nominal.field_codec import Argument, MalformedRecord
+from python_introspect.nominal.field_codec import Argument, MalformedRecord
 from agent_comms.planning.orders import StoredHeadReview
 from agent_comms.projects.head_review import PullRequestHead
 from agent_comms.projects.repository_name import RepositoryName

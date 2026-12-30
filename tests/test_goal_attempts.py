@@ -25,7 +25,8 @@ from agent_comms.execution.native_runtime_input import NativeRuntimeInput
 from agent_comms.execution.pi_wire import PiUsage
 from agent_comms.execution.turn_failure import BackendFailed, FailedTurnResolution
 from agent_comms.execution.turn_item import ProviderResponseId
-from agent_comms.nominal.field_codec import AttemptId, GoalId, MalformedRecord, RetryDecisionId
+from python_introspect.nominal.field_codec import MalformedRecord
+from agent_comms.nominal.field_codec import AttemptId, GoalId, RetryDecisionId
 from agent_comms.planning.attempt_resolution import OperatorStopped, RetryDecision
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.goal_attempt_phase import ClaimedAttempt, FailedAttempt, SucceededAttempt

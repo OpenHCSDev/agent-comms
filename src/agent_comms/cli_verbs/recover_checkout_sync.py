@@ -8,7 +8,7 @@ from typing import Annotated
 from agent_comms.cli_support.command_mixins import HomeCheckoutCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.cli_verbs.cli_verb import CliBus
-from agent_comms.nominal.field_codec import Argument
+from python_introspect.nominal.field_codec import Argument
 from agent_comms.projects.checkout_publication import (
     CheckoutEdits,
     CheckoutSyncReceipt,

@@ -46,8 +46,9 @@ from agent_comms.coordination.tables.executions import (
     WireOrigin,
 )
 from agent_comms.coordination.tables.responses import ResponseObligation
-from agent_comms.nominal.field_codec import AssignmentId, FieldCodec, MessageId
-from agent_comms.nominal.lifecycle_capability import Failed
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AssignmentId, MessageId
+from python_introspect.nominal.lifecycle_capability import Failed
 from agent_comms.waking.wake_policy import BoundedTriageWake, FullWake, MessageAudience
 from bus_record_fixture import OWNER_LOOKUP
 from dataclasses import replace
@@ -69,7 +70,7 @@ from agent_comms.coordination.obligation_states import PendingResponse, Response
 from agent_comms.coordination.recovery_states import RecoveryCondition
 from agent_comms.execution.pi_vocabulary import PiStopReason
 from agent_comms.execution.turn_lease import TurnDeclaration
-from agent_comms.nominal.lifecycle_capability import (
+from python_introspect.nominal.lifecycle_capability import (
     Active,
     Complete,
     Deferred,

@@ -16,7 +16,7 @@ from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import TurnId
 from agent_comms.registry.thread_identity import ThreadIncarnation
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 
 @dataclass(frozen=True)

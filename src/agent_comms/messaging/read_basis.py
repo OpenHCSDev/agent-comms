@@ -33,7 +33,7 @@ from agent_comms.messaging.messages import Message, MessageKind
 from agent_comms.messaging.notification_evidence import AllOutcomes, DisplayOutcomes, OutcomeViewer
 from agent_comms.messaging.projection_source import ProjectionSource
 from agent_comms.messaging.recorded_bus import RecordedBus, RecordedBusIdentity
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     NullMember,
     PathText,
@@ -48,7 +48,7 @@ from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation
 from agent_comms.registry.user_thread_lookup import UserThreadLookup
 from agent_comms.storage.file_observation import FileObservation, MissingFile
-from agent_comms.nominal.field_codec import MemberUnion
+from python_introspect.nominal.field_codec import MemberUnion
 
 if TYPE_CHECKING:
     from agent_comms.messaging.bus import Bus, BusReader, BusSnapshot

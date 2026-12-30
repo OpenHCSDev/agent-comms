@@ -35,17 +35,19 @@ from agent_comms.execution.transcript_sources import DraftFold, TranscriptCursor
 from agent_comms.execution.turn_context import ContextManifest
 from agent_comms.execution.turn_inbox import SendNow, TurnInbox
 from agent_comms.execution.turn_lease import TurnState
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    MalformedRecord,
+    WireName,
+    WireOmitDefault,
+)
 from agent_comms.nominal.field_codec import (
     AcpSessionId,
     AssignmentId,
     ClaimId,
-    FieldCodec,
     InputId,
-    MalformedRecord,
     MessageId,
     TurnId,
-    WireName,
-    WireOmitDefault,
 )
 from agent_comms.planning.goal_presentation import GoalExecutionControls, GoalSnapshot
 from agent_comms.projects.checkouts import Checkout

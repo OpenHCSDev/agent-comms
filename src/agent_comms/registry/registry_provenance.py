@@ -13,7 +13,8 @@ from pathlib import Path
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.message_sender import PublicSender
-from agent_comms.nominal.field_codec import FieldCodec, ThreadLookup
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.registry.recipient_activity import UnavailableRecipientActivity
 from agent_comms.registry.registry_names import RegistryNames as RegistryNames
 from agent_comms.registry.thread_identity import ThreadIncarnation

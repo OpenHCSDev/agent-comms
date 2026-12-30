@@ -19,7 +19,7 @@ from agent_comms.execution.worker import trim_allocator_heap
 from agent_comms.messaging.revision_views import OwedAnswerView
 from agent_comms.planning.held_orders import HeldOrders
 from agent_comms.planning.orders import ProgressRead, Todo
-from agent_comms.planning.phase_evidence import NominalCensus
+from agent_comms.planning.nominal_census import NominalCensus
 from agent_comms.planning.plan_reading import PlanReadings
 from agent_comms.presentation import WireRevision
 from agent_comms.projects.git_history import RepositoryReads

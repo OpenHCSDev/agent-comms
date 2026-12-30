@@ -40,7 +40,7 @@ from agent_comms.installer.cli_model_settings import (
     ServiceTierPreference,
 )
 from agent_comms.installer.harness_install import InstalledHarness
-from agent_comms.nominal.field_codec import FieldCodec, FieldPlan, ValueDirective
+from python_introspect.nominal.field_codec import FieldCodec, FieldPlan, ValueDirective
 from agent_comms.registry.agent_settings_store import AgentSettingsStore
 from agent_comms.registry.agent_settings_wire import (
     SCOPE_SEPARATOR,

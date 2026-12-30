@@ -14,7 +14,7 @@ from agent_comms.execution.acp_extension import (
 from agent_comms.execution.agent_backend import PlacedCompaction
 from agent_comms.execution.pi_counts import PiCount
 from agent_comms.execution.session_updates import encode_updates
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from delivery_owner_fixture import canonical_agent
 import threading
 import time

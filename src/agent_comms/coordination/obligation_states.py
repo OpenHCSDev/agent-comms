@@ -10,9 +10,16 @@ from agent_comms.coordination.reason_codes import NoReasonCode
 from agent_comms.coordination.session import CoordinationSession
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import MessageId, NullMember
-from agent_comms.nominal.lifecycle import LifecycleState
-from agent_comms.nominal.lifecycle_capability import Deferred, Failed, Pending, Successful, Terminal
+from python_introspect.nominal.field_codec import NullMember
+from agent_comms.nominal.field_codec import MessageId
+from python_introspect.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle_capability import (
+    Deferred,
+    Failed,
+    Pending,
+    Successful,
+    Terminal,
+)
 
 if TYPE_CHECKING:
     from agent_comms.coordination.tables.responses import ResponseObligation

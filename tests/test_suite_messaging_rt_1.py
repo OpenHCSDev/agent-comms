@@ -36,7 +36,7 @@ from agent_comms.nominal.field_codec import ClaimId
 from agent_comms.comms import Comms
 from agent_comms.messaging.activity_clocks import ActivityClocks
 from agent_comms.messaging.display_references import ReferenceNames
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.transport.tool_caller import ThreadCaller
 from agent_comms.transport.served_tools.ui_reads import ServedCommsReferenceNamesTool

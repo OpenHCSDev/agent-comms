@@ -7,7 +7,8 @@ from dataclasses import dataclass
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.nominal.field_codec import JsonShapeFamily, JsonShapeMember, TurnId
+from python_introspect.nominal.field_codec import JsonShapeFamily, JsonShapeMember
+from agent_comms.nominal.field_codec import TurnId
 
 
 class ReportedTurnState(DeclaredFamily, JsonShapeFamily, JsonShapeMember, affix="ReportedTurnState"):

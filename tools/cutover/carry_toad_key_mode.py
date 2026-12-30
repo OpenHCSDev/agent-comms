@@ -11,7 +11,7 @@ from toad.settings_schema import ToadSettings, UiSettings
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.installer.probes.carry import Carried, Carry
-from agent_comms.nominal.field_codec import FieldCodec, WireName
+from python_introspect.nominal.field_codec import FieldCodec, WireName
 from agent_comms.storage.locked_store import RootFile
 from agent_comms.storage.store_files import AtomicFile
 

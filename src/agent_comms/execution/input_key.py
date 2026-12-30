@@ -11,13 +11,8 @@ from typing import ClassVar
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    InputId,
-    MalformedRecord,
-    TextRepresentation,
-    TurnId,
-)
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, TextRepresentation
+from agent_comms.nominal.field_codec import InputId, TurnId
 
 class IdentifiableUpdate(ABC):
     """An input-started update a key can stamp with the ACP input it names."""

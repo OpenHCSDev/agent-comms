@@ -6,7 +6,7 @@ from multiprocessing import forkserver
 from aiohttp import WSMsgType
 from aiohttp.test_utils import TestClient, TestServer
 from agent_comms.comms import Comms
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.transport.connector_server import Connector, ForkserverHelper, ObservationRelay
@@ -65,10 +65,8 @@ from agent_comms.cli_bridges.tool_calls import ToolCall
 from agent_comms.execution.acp import SdkSessionConnection
 from agent_comms.execution.agent_event_updates import AcpEventConsumer
 from agent_comms.execution.turn_item import NativeItemId
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    ToolCallId,
-)
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.registry.thread_identity import UnobservedTools
 from agent_comms.transcript.transcript_events import (
     ToolEndTranscript,
@@ -148,7 +146,8 @@ from agent_comms.transport.tools.sidebar import (
     CommsUserSendTool,
 )
 from dataclasses import replace
-from agent_comms.nominal.field_codec import FieldCodec, RootId, UiGrantId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import RootId, UiGrantId
 from agent_comms.transport.connector_profile import (
     MCP_PATH,
     BearerSecret,
@@ -171,7 +170,8 @@ from agent_comms.transport.tailnet_profiles import (
 )
 from agent_comms.transport.served_tools.served_tailnet import HostTailnetProfiles
 import subprocess
-from agent_comms.nominal.field_codec import FieldCodec, UiGrantId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import UiGrantId
 from agent_comms.transport.connector_caller import UiCaller, UiReadCaller
 from agent_comms.transport.core_access import LocalCoreAccess
 from agent_comms.transport.tailnet_buses import (

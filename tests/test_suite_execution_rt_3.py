@@ -39,15 +39,15 @@ from agent_comms.execution.selected.triage import (
     IgnoreSelectedTriage,
     TriageDecisionRecord,
 )
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     Argument,
     FieldCodec,
     JsonShapeFamily,
     JsonShapeMember,
     MalformedRecord,
     SingleFieldValue,
-    StatusExclude,
 )
+from agent_comms.nominal.field_codec import StatusExclude
 from agent_comms.execution.launch_root import LaunchRoot
 import asyncio
 from contextlib import closing
@@ -74,7 +74,7 @@ from asked_person_fixture import run_permission_question
 from agent_comms.execution.owner_protocol import OwnerLine, OwnerQuestion
 from agent_comms.execution.questions import PermissionQuestion
 from agent_comms.execution.pi_wire import LiveStatusClaim, McpLiveAcknowledgement
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.transport.runtime_server import SocketClient
 from dataclasses import dataclass, replace
 from typing import Literal

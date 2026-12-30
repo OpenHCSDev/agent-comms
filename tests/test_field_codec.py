@@ -23,7 +23,7 @@ from agent_comms.messaging.messages import (
     MessageRole,
     NoticeRole,
 )
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     AcceptsNull,
     DeclaredFieldPlan,
     DeclaredWireType,
@@ -38,28 +38,18 @@ from agent_comms.nominal.field_codec import (
     ExternalJsonShape,
     InlineFieldPlan,
     _member_decoders,
-    InputId,
     JsonShapeFamily,
     JsonShapeMember,
     MalformedRecord,
-    MessageId,
     NullMember,
-    OrderId,
-    OrderIdText,
     PathText,
     RecordedTimestamp,
     RecordMember,
     RecordProblems,
-    ReportExclude,
-    RootId,
     SnapshotExclude,
-    StatusExclude,
     SubclassUnion,
     TextRepresentation,
-    ThreadLookup,
     TimestampText,
-    ToolCallId,
-    TurnId,
     UnsupportedFieldType,
     ValueDecoder,
     WireAbsentNone,
@@ -73,7 +63,19 @@ from agent_comms.nominal.field_codec import (
     compile_decoder,
     projected,
 )
-from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.nominal.field_codec import (
+    InputId,
+    MessageId,
+    OrderId,
+    OrderIdText,
+    ReportExclude,
+    RootId,
+    StatusExclude,
+    ThreadLookup,
+    ToolCallId,
+    TurnId,
+)
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.registry.registry_privacy import PrivateRegistry
 from agent_comms.storage.locked_store import RegistryFile
 from agent_comms.storage.typed_table import Column, TextStorage, TypedTable
@@ -111,7 +113,7 @@ def test_transcript_preserves_distinct_item_and_tool_call_identities() -> None:
 
 
 def test_registered_value_decoders_own_their_json_schema() -> None:
-    for annotation in (*ValueDecoder._by_annotation, Path):
+    for annotation in (*ValueDecoder.registered_annotations(), Path):
         decoder = ValueDecoder.represented_class(annotation)
         assert FieldCodec.value_schema(annotation) == decoder.schema()
 
@@ -503,7 +505,7 @@ def test_declared_scalar_capabilities_and_new_case_use_the_same_boundary() -> No
     assert FieldCodec.project(value, StatusExclude) == encoded
     assert FieldCodec.value_schema(Annotated[Path | None, PathText]) == {
         "anyOf": [
-            {"type": "string", "description": "agent_comms.nominal.field_codec.PathText text"},
+            {"type": "string", "description": "python_introspect.nominal.field_codec.PathText text"},
             {"type": "null"},
         ]
     }
@@ -1302,7 +1304,7 @@ def test_represented_record_comparison_reuses_declared_annotations():
         exec(
             "from __future__ import annotations\n"
             "from dataclasses import dataclass\n"
-            "from agent_comms.nominal.field_codec import RecordMember\n"
+            "from python_introspect.nominal.field_codec import RecordMember\n"
             "evaluations = 0\n"
             "def counted():\n"
             "    global evaluations\n"

@@ -15,11 +15,7 @@ from agent_comms.cli_verbs.cli_result import ToolCliResult
 from agent_comms.execution.imported_conversation import ImportedConversation
 from agent_comms.execution.context_provenance import HistoricalInstructionProvenance
 from agent_comms.installer.harness_install import Harness
-from agent_comms.nominal.field_codec import (
-    NullMember,
-    SingleFieldValue,
-    SubclassUnion,
-)
+from python_introspect.nominal.field_codec import NullMember, SingleFieldValue, SubclassUnion
 from agent_comms.transport.tool_result import ToolResult
 
 

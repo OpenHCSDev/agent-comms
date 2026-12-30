@@ -12,13 +12,13 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.messaging.channel_targets import NamedTarget
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     NullMember,
-    OwnerRequestKey,
     RecordMember,
     SingleFieldValue,
     SubclassUnion,
 )
+from agent_comms.nominal.field_codec import OwnerRequestKey
 from agent_comms.registry.thread_identity import ThreadIncarnation
 
 if TYPE_CHECKING:

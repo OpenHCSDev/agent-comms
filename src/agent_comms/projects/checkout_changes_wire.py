@@ -14,7 +14,7 @@ from typing import ClassVar, Protocol
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.nominal.field_codec import FrozenRecordMember, TaggedRecordMember
+from python_introspect.nominal.field_codec import FrozenRecordMember, TaggedRecordMember
 from agent_comms.transport.tool_result import ToolResult
 
 

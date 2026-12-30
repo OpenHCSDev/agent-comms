@@ -10,7 +10,8 @@ import pytest
 from agent_comms.cli_verbs.reconcile_stores import ReconciledStoresResult
 from agent_comms.comms import Comms
 from agent_comms.errors import GoalRefused
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, OrderId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId, OrderId
 from agent_comms.planning.goal_actions import (
     CompletedGoalAction,
     GoalPrecondition,

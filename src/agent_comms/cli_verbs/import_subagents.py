@@ -8,7 +8,7 @@ from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.cli_bridges.claude_transcript import ClaudeTranscript
 from agent_comms.cli_support.command_mixins import ImportingCliCommand
 from agent_comms.cli_verbs.cli_result import CliResult
-from agent_comms.nominal.field_codec import Argument, PathText
+from python_introspect.nominal.field_codec import Argument, PathText
 from agent_comms.registry.thread_results import ThreadImported
 from agent_comms_hooks import SubagentId
 

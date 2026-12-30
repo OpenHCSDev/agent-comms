@@ -14,17 +14,15 @@ import pytest
 
 from agent_comms.execution.native_input_proof import NativeContextJournal
 from agent_comms.messaging.messages import InfoKind, MessageKind
-from agent_comms.nominal.field_codec import (
-    AttemptId,
+from python_introspect.nominal.field_codec import (
     BoundedText,
     FieldCodec,
     GitCommitText,
-    GoalId,
     Id128Text,
     MalformedRecord,
-    NoAttemptId,
     NullMember,
 )
+from agent_comms.nominal.field_codec import AttemptId, GoalId, NoAttemptId
 from agent_comms.planning.goal_history import (
     BaselineRevision,
     CommittedEntry,

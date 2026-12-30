@@ -14,7 +14,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution.pi_payloads import AttestedChild, PiResponseData, StateData
 from agent_comms.execution.process_platform import ProcessState
-from agent_comms.nominal.async_types import UnitTask
+from python_introspect.nominal.async_types import UnitTask
 from agent_comms.execution.async_retirement import join_retirement
 from agent_comms.execution.child_outcome import ChildOutcome
 from agent_comms.execution.child_process import AttachedChild

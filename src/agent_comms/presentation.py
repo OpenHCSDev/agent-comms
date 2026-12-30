@@ -55,7 +55,7 @@ from agent_comms.messaging.revision_views import (
     TeamFramesView,
     ThreadBranchView,
 )
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     Differs,
     FieldCodec,
     WatchPaths,

@@ -48,8 +48,9 @@ from agent_comms.installer.active_route import CommsRoute, resolve_comms_route
 from agent_comms.messaging.bus_identity import BusIdentityStore
 from agent_comms.messaging.message_files import MAX_SEND_REQUEST_BYTES
 from agent_comms.messaging.messages import QuestionKind
-from agent_comms.nominal.async_types import UnitTask
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, UiGrantId
+from python_introspect.nominal.async_types import UnitTask
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.field_codec import UiGrantId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.service_sender import ServiceSender
 from agent_comms.storage.locked_store import DocumentChange

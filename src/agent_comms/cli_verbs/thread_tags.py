@@ -7,7 +7,7 @@ from agent_comms.cli_verbs.cli_verb import CliBus
 from agent_comms.cli_verbs.cli_command import ConfigurationCommand, NamedTargetActionCommand
 from agent_comms.cli_verbs.cli_commands import ThreadTagsResult, _tag_text, _tags
 from agent_comms.messaging.channel_targets import SurroundingChannel
-from agent_comms.nominal.field_codec import Argument, EditorFormat, Normalize
+from python_introspect.nominal.field_codec import Argument, EditorFormat, Normalize
 from agent_comms.registry.catalog_document import CatalogAccess
 from agent_comms.registry.thread_status import ThreadStatus
 from agent_comms.registry.threads import Thread

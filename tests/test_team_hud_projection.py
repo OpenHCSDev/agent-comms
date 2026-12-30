@@ -2,7 +2,8 @@
 
 from dataclasses import replace
 
-from agent_comms.nominal.field_codec import DisclosureIdentity, FieldCodec, HudExclude, OrderId
+from python_introspect.nominal.field_codec import DisclosureIdentity, FieldCodec
+from agent_comms.nominal.field_codec import HudExclude, OrderId
 from agent_comms.planning.orders import OpenPrProgress
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.storage.recorded_time import RecordedEventTime

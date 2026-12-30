@@ -61,7 +61,8 @@ from agent_comms.execution.turn_phase import ModelWaitPhase
 from agent_comms.installer.backup import StoreBackup
 from agent_comms.messaging.channel_targets import PersonalChannelTarget, TeammatesTag
 from agent_comms.messaging.notification_evidence import AllOutcomes
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, OrderId, ToolCallId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId, OrderId, ToolCallId
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.goals import GoalConsentRequired
 from agent_comms.planning.held_orders import HeldOrders

@@ -9,7 +9,7 @@ from typing import ClassVar, Never, Self
 
 from pydantic import JsonValue
 
-from agent_comms.nominal.field_codec import DeclaredError, FieldCodec, ReportedError
+from python_introspect.nominal.field_codec import DeclaredError, FieldCodec, ReportedError
 from agent_comms_hooks import CoreCallFailed
 
 

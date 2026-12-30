@@ -14,7 +14,8 @@ from agent_comms.cli_verbs.restore_owner import RestoreOwnerCliCommand
 from agent_comms.cli_verbs.target_action import TargetActionCliCommand
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
-from agent_comms.nominal.field_codec import FieldCodec, RestartId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import RestartId
 from agent_comms.planning.goal_actions import BlockedGoalAction, SetGoalAction
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread

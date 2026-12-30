@@ -27,7 +27,8 @@ from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
 from agent_comms.execution.pi_vocabulary import ManualCompactionReason
 from agent_comms.execution.queued_input import InitialInput
 from dataclasses import replace
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, InputId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, InputId
 from agent_comms.registry.thread_catalog import ThreadCatalog
 from agent_comms.registry.thread_text import ThreadText
 from agent_comms.registry.threads import NativeThread

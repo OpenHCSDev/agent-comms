@@ -19,7 +19,8 @@ from agent_comms.execution.turn_phase import IdlePhase, TurnPhase
 from agent_comms.messaging.bus_publication import AgentOrigin
 from agent_comms.messaging.notification_evidence import OutcomeViewer, OwnerOutcomes
 from agent_comms.messaging.read_basis import DisplayViewer, OperatorOutcomes, ReadAuthority
-from agent_comms.nominal.field_codec import FieldCodec, UiGrantId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import UiGrantId
 from agent_comms.presentation import SentMessageSummary
 from agent_comms.registry.thread_views import ThreadRecord
 from agent_comms.projects.head_review import HeadReviewOrder, PullRequestHead

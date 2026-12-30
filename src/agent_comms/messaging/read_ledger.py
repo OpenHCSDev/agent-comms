@@ -32,8 +32,13 @@ from agent_comms.messaging.read_basis import (
     ReadCursor,
 )
 from agent_comms.messaging.recorded_bus import NoRecordedBus, RecordedBus, RecordedBusIdentity
-from agent_comms.nominal.field_codec import FieldCodec, NullMember, SingleFieldValue, SubclassUnion
-from agent_comms.nominal.sealed import Sealed
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    NullMember,
+    SingleFieldValue,
+    SubclassUnion,
+)
+from python_introspect.nominal.sealed import Sealed
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, ThreadIncarnation

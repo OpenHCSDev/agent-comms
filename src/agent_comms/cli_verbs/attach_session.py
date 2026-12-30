@@ -10,7 +10,7 @@ from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.process_platform import ProcessIdentity, ProcessState
 from agent_comms.execution.session_file import SessionFile
-from agent_comms.nominal.field_codec import Argument, WireOmitDefault
+from python_introspect.nominal.field_codec import Argument, WireOmitDefault
 
 
 @dataclass(frozen=True)

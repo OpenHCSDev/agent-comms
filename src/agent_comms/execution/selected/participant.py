@@ -72,11 +72,7 @@ from agent_comms.messaging.notification_assignment import (
 )
 from agent_comms.messaging.notification_evidence import OwnerOutcomes
 from agent_comms.messaging.publisher import ParticipantPublisher
-from agent_comms.nominal.field_codec import (
-    RootId,
-    ThreadLookup,
-    TurnId,
-)
+from agent_comms.nominal.field_codec import RootId, ThreadLookup, TurnId
 from agent_comms.coordination.tables.response_schema import PublicationAppendDispatches
 
 

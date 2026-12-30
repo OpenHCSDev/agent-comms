@@ -7,7 +7,7 @@ import shlex
 from uuid import uuid4
 
 from colab_cli.state import SessionState, StateStore
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.order_words import PlainText
 from agent_comms.planning.orders import OperationScope, RemoteOperationScope
 from agent_comms.projects.remote_transport import RemoteWriteTarget, TransportFile

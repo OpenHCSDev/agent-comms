@@ -34,7 +34,8 @@ from agent_comms.messaging.read_ledger import (
     ReadNotice,
 )
 from agent_comms.messaging.recorded_bus import NoRecordedBus, RecordedBus
-from agent_comms.nominal.field_codec import FieldCodec, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import TurnId
 from agent_comms.presentation import ReadThrough
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation

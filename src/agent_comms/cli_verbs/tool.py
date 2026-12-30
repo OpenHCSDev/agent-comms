@@ -10,7 +10,7 @@ from typing import Annotated
 from metaclass_registry.declared_family import verified_module_name
 
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
-from agent_comms.nominal.field_codec import Argument, FieldCodec, Normalize
+from python_introspect.nominal.field_codec import Argument, FieldCodec, Normalize
 from agent_comms.transport.tool_caller import NoThreadCaller, ThreadCaller
 from agent_comms.transport.tool_invocation import ToolReplyResult, invoke_tool
 

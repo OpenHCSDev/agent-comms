@@ -16,7 +16,7 @@ from agent_comms.execution.native_arguments import (
 )
 from agent_comms.execution.owner_lifecycle import OwnerRestartResult
 from agent_comms.execution.restart_scope import AllOwners, RestartTarget
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     Argument,
     NamedArgumentGroup,
     Normalize,

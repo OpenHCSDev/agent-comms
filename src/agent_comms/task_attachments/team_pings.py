@@ -30,18 +30,20 @@ from agent_comms.messaging.messages import (
 )
 from agent_comms.messaging.projection_source import ProducedRow
 from agent_comms.messaging.task_callbacks import TeamObservation
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     FrozenRecordMember,
-    HudExclude,
     MalformedRecord,
-    OrderId,
-    PublicationExclude,
     TaggedRecordMember,
-    ThreadLookup,
     ValueEncoding,
 )
-from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.nominal.field_codec import (
+    HudExclude,
+    OrderId,
+    PublicationExclude,
+    ThreadLookup,
+)
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.registry.heartbeat_delivery import HeartbeatDelivery, OnHeartbeatDelivery
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import ThreadIncarnation

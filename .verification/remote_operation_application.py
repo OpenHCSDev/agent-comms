@@ -15,7 +15,7 @@ from uuid import uuid4
 from colab_cli.state import SessionState, StateStore
 from agent_comms.comms import wire
 from agent_comms.execution.process_identity import ProcessIdentity
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.order_goal_actions import CreateProblemGoalAction
 from agent_comms.planning.order_words import PlainText
 from agent_comms.planning.orders import (

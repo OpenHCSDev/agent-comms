@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from agent_comms.messaging.send_result import CorrectionResult, MentionWorkload, SendResult
-from agent_comms.nominal.field_codec import MessageId, WireName
+from python_introspect.nominal.field_codec import WireName
+from agent_comms.nominal.field_codec import MessageId
 from agent_comms.transcript.transcript_events import SentTranscript
 from agent_comms.transport.tool_result import ToolResult
 

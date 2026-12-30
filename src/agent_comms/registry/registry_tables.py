@@ -26,7 +26,8 @@ from agent_comms.coordination.errors import StaleFence
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.build_observation import FileIdentity
 from agent_comms.execution.turn_registry import TurnRows
-from agent_comms.nominal.field_codec import FieldCodec, RootId, ThreadLookup, WireValue
+from python_introspect.nominal.field_codec import FieldCodec, WireValue
+from agent_comms.nominal.field_codec import RootId, ThreadLookup
 from agent_comms.registry.presence import PresenceCapture, PresenceChange, PresenceRevision
 from agent_comms.registry.registry_document import RegistryDocument
 from agent_comms.registry.thread_identity import GenerationCounter, TurnIdentity

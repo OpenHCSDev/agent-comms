@@ -17,7 +17,7 @@ from toad.keymap import KeyInvocationId, Keymap, KeyRemap
 from toad.settings_schema import ToadSettings, UiSettings
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.nominal.field_codec import FieldCodec, NominalSpelling, NominalText
+from python_introspect.nominal.field_codec import FieldCodec, NominalSpelling, NominalText
 
 
 class PreviousInvocationId(NominalText):

@@ -12,7 +12,7 @@ from agent_comms.messaging.page_traversal import (
     OlderTraversal,
     PageCursor,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 
 @pytest.mark.parametrize('cursor,wire,source', [

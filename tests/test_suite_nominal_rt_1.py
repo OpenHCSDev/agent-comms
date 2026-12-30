@@ -2,7 +2,7 @@
 
 import subprocess
 import pytest
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.orders import (
     PullRequests,
     UnmergedListedPullRequest,
@@ -11,7 +11,7 @@ from agent_comms.projects.repository_name import READ_ATTEMPTS, READ_TIMEOUT_SEC
 from github_fixture import GitHubFixture
 from collections.abc import MutableMapping
 from dataclasses import dataclass
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.storage.row_mapping import RowMapping
 from agent_comms.team.team_hud import OverloadDegradation
 import asyncio
@@ -26,7 +26,7 @@ from agent_comms.installer.build_identity import (
     RecordedBuildIdentity,
 )
 from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.planning.order_runs import ApplicationOrderRun, MechanicalOrderRun
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.storage.recorded_time import RecordedEventTime

@@ -20,7 +20,7 @@ from agent_comms.execution.native_arguments import (
     LaunchBinary,
     NativeArguments,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_identity import ClaimedIdentity, OwnerIdentity
 from agent_comms.transport.owner_connection import OwnerConnection, socket_path

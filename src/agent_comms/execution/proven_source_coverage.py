@@ -39,8 +39,9 @@ from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.bus_source_page import CoveragePage
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.message_bus import MessageBus
-from agent_comms.nominal.field_codec import FieldCodec, RootId, ThreadLookup
-from agent_comms.nominal.lifecycle_capability import Active
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import RootId, ThreadLookup
+from python_introspect.nominal.lifecycle_capability import Active
 from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.storage.private_path import ObservedPath, PresentPath
 from agent_comms.waking.wake_policy import RecipientDecision

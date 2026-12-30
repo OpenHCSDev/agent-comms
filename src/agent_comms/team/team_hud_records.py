@@ -12,13 +12,8 @@ from typing import Annotated, ClassVar
 
 from pydantic import JsonValue
 
-from agent_comms.nominal.field_codec import (
-    DisclosedRecord,
-    DisclosureIdentity,
-    HudExclude,
-    OrderId,
-    projected,
-)
+from python_introspect.nominal.field_codec import DisclosedRecord, DisclosureIdentity, projected
+from agent_comms.nominal.field_codec import HudExclude, OrderId
 from agent_comms.planning.order_story import OrderStory
 from agent_comms.planning.orders import OrderProgress, PullRequest
 from agent_comms.planning.plan_phase_base import Plan, PlanPhase

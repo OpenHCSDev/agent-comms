@@ -47,7 +47,8 @@ from agent_comms.execution.turn_context import (
 )
 from agent_comms.execution.turn_item import PiRequestKey
 from agent_comms.installer.practice import PracticeCopy
-from agent_comms.nominal.field_codec import ContextStoreId, FieldCodec, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ContextStoreId, TurnId
 from agent_comms.registry.thread_identity import ReportedTools, TurnIdentity
 from agent_comms.storage.typed_table import RowNotFoundError, SQLitePageSize
 from bus_record_fixture import context_comms

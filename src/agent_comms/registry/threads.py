@@ -40,22 +40,21 @@ from agent_comms.execution.turn_phase import CancellingPhase, TurnPhase
 from agent_comms.messaging.channel_sources import ChannelMemberSource
 from agent_comms.messaging.channel_targets import DeclaredTag, PersonalChannelTarget, Tag
 from agent_comms.messaging.routing import InstallResume, NoInstallResume
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     Argument,
     Catalog,
     FieldCodec,
     NullMember,
-    PresenceExclude,
     RegistrationPolicy,
     SingleFieldValue,
     SubclassUnion,
-    TurnId,
     WireOmitDefault,
     WireRequired,
 )
-from agent_comms.nominal.lifecycle import LifecycleState
-from agent_comms.nominal.lifecycle_capability import Executing
-from agent_comms.nominal.registration_inheritance import (
+from agent_comms.nominal.field_codec import PresenceExclude, TurnId
+from python_introspect.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle_capability import Executing
+from python_introspect.nominal.registration_inheritance import (
     InheritApplied,
     InheritEmpty,
     InheritPrevious,

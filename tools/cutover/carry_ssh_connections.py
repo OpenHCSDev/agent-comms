@@ -13,7 +13,7 @@ from typing import ClassVar
 from pydantic import JsonValue
 
 from agent_comms.installer.probes.carry import Carried, Carry
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.orders import RemoteOperationScope, StoredOrderStory, Todo, TodoStore
 from agent_comms.planning.todo_store_file import TodoStoreFile
 from agent_comms.projects.remote_transport import DirectSshConnection, SshTransport

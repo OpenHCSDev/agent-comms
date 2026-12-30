@@ -42,7 +42,8 @@ from agent_comms.messaging.channels import (
     ViewPredicate,
 )
 from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.field_codec import FieldCodec, TurnId, compile_decoder
+from python_introspect.nominal.field_codec import FieldCodec, compile_decoder
+from agent_comms.nominal.field_codec import TurnId
 from agent_comms.projects.checkouts import (
     Checkout,
     LaunchCheckout,

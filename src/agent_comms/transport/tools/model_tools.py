@@ -12,7 +12,7 @@ from typing import Annotated
 
 from agent_comms.execution.pi_vocabulary import ServiceTier, ThinkingLevelField
 from agent_comms.installer.model_listing import CliModels
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     ContextSource,
     NullMember,
     SingleFieldValue,

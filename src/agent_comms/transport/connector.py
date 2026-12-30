@@ -64,15 +64,15 @@ from agent_comms.execution.launch_root import LaunchRoot, started
 from agent_comms.installer.active_route import CommsRoute
 from agent_comms.messaging.bus_identity import BusIdentityStore
 from agent_comms.messaging.channel_targets import NamedTarget
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     Argument,
     FieldCodec,
     MalformedRecord,
     PathText,
-    UiGrantId,
     WireTransient,
     boundary_decoder,
 )
+from agent_comms.nominal.field_codec import UiGrantId
 from agent_comms.planning.owner_requests import NewestOpenRequest, RequestSelection
 from agent_comms.registry.registry_store import RegistryStore
 from agent_comms.storage.locked_store import DocumentChange

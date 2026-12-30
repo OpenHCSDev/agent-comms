@@ -33,7 +33,7 @@ from agent_comms.installer.native_package import (
     NativeImportsManifest,
     VerifiedNativePackage,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.team.rule_deal import EmptyDealDelivery
 
 

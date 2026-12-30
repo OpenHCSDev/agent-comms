@@ -34,8 +34,9 @@ from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.restart_refusals import RestartRefusal
 from agent_comms.execution.restart_scope import OwnersNamed
 from agent_comms.messaging.watched import ChangeSignal, FileSource
-from agent_comms.nominal.field_codec import FieldCodec, RecordMember, RestartId, WireOmitDefault
-from agent_comms.nominal.lifecycle_capability import Active, LifecycleCapability, Pending
+from python_introspect.nominal.field_codec import FieldCodec, RecordMember, WireOmitDefault
+from agent_comms.nominal.field_codec import RestartId
+from python_introspect.nominal.lifecycle_capability import Active, LifecycleCapability, Pending
 from agent_comms.registry.thread_identity import (
     OwnerIdentity,
     RecordedThreadIncarnation,

@@ -10,7 +10,7 @@ from agent_comms.execution.request_progress import (
     RequestProgress,
     UnreportedIteratorTiming,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 
 def test_native_iterator_custody_is_preserved_in_request_records(pinned_native, tmp_path):

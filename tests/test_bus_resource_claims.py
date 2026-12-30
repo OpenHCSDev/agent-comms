@@ -43,7 +43,8 @@ from agent_comms.messaging.messages import (
     ReplayedHolders,
     StoredHolders,
 )
-from agent_comms.nominal.field_codec import ClaimId, FieldCodec, InputId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ClaimId, InputId, TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_status import RunningThreadStatus, StoppedThreadStatus

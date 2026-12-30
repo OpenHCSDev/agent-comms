@@ -8,8 +8,8 @@ from dataclasses import replace
 import pytest
 from cutover.carry_todo_stories import INLINE_FIELDS, TodoStories
 
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import (
-    FieldCodec,
     GoalId,
     MessageId,
     OrderId,

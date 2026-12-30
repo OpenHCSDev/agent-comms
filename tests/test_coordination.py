@@ -65,7 +65,8 @@ from agent_comms.coordination.tables.responses import ResponseObligation
 from agent_comms.execution.child_process import Platform, SpawnedProcess
 from agent_comms.installer.native_build_inputs import ConfiguredChildStdio
 from agent_comms.messaging.messages import InfoKind, Message
-from agent_comms.nominal.field_codec import AssignmentId, FieldCodec, MessageId, SnapshotExclude
+from python_introspect.nominal.field_codec import FieldCodec, SnapshotExclude
+from agent_comms.nominal.field_codec import AssignmentId, MessageId
 from agent_comms.storage.store_files import StoreBusy
 from agent_comms.storage.typed_table import SQLiteJournalMode
 from agent_comms.storage.typed_table import HeldBusFile, JsonStorage

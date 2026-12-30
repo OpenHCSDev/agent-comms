@@ -18,7 +18,8 @@ from agent_comms.coordination.tables.executions import (
     RetryPartition,
     WireOrigin,
 )
-from agent_comms.nominal.field_codec import MessageId, SnapshotExclude, WireName, projected
+from python_introspect.nominal.field_codec import SnapshotExclude, WireName, projected
+from agent_comms.nominal.field_codec import MessageId
 from agent_comms.storage.typed_table import (
     Column,
     ColumnGuard,

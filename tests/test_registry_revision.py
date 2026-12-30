@@ -8,7 +8,7 @@ import pytest
 
 from agent_comms.coordination.errors import StaleFence
 from agent_comms.errors import RelationViolationError
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.presence import PresenceChange, PresenceRows
 from agent_comms.registry.registration import Registration

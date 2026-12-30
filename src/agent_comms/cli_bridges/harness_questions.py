@@ -21,7 +21,7 @@ from agent_comms.execution.questions import (
     Question,
     QuestionOption,
 )
-from agent_comms.nominal.async_types import UnitTask
+from python_introspect.nominal.async_types import UnitTask
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.transport.asked_questions import AskedQuestions, AskingCall
 

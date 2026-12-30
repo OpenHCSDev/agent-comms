@@ -33,6 +33,7 @@ dependencies = [
     { name = "pytest" },
     { name = "python-introspect" },
     { name = "rich" },
+    { name = "zmqruntime" },
 ]
 
 [package.optional-dependencies]
@@ -74,6 +75,7 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.16.0" },
     { name = "tomli-w", marker = "extra == 'dev'", specifier = "==1.2.0" },
     { name = "uv", marker = "extra == 'dev'", specifier = "==0.13.1" },
+    { name = "zmqruntime", git = "https://github.com/OpenHCSDev/ZMQRuntime?branch=main" },
 ]
 provides-extras = ["dev"]
 
@@ -213,16 +215,16 @@ wheels = [
 
 [[package]]
 name = "arraybridge"
-version = "0.5.3"
+version = "0.5.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "metaclass-registry" },
     { name = "numpy" },
     { name = "python-introspect" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/17/ea/a64dd11fda6e47f965c4cd2d4e43468b9011af8e9d21b0c60afeedd1c080/arraybridge-0.5.3.tar.gz", hash = "sha256:d24ecac78ad0b0b17e3e5f4314dc0e7b5fcdcaa2cbbc05747c9525013a615e95", size = 136986, upload-time = "2026-12-26T17:48:25.875Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a3/81/e4c6dae9f946d9ea02743d7df948803f1de5340d740260f971914572206a/arraybridge-0.5.5.tar.gz", hash = "sha256:38a77bc1e527b22430c39e32f07a117cb5ccccd109a5be8f7c16f0cc7bcf2e0d", size = 137008, upload-time = "2026-12-31T03:33:55.975Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c8/cf/4ec62e20bc2defd605703d2fb54107f955a33c04f19a942ec781dfba3378/arraybridge-0.5.3-py3-none-any.whl", hash = "sha256:9747eedf81ecf49aa75ca951101d494164bea4fe58993f6af6e11020348dc6a0", size = 43981, upload-time = "2026-12-26T17:48:24.812Z" },
+    { url = "https://files.pythonhosted.org/packages/c8/ce/18ca8df45ca09a71354b48ad3d1037362e819a33287c6547ff718862e8bd/arraybridge-0.5.5-py3-none-any.whl", hash = "sha256:5718f7080ab065535b1e19895a86d81f9ec665bbb75d682fedb23b8d8e5f3d28", size = 47768, upload-time = "2026-12-31T03:33:55.05Z" },
 ]
 
 [[package]]
@@ -1156,8 +1158,8 @@ wheels = [
 
 [[package]]
 name = "metaclass-registry"
-version = "0.5.5"
-source = { git = "https://github.com/OpenHCSDev/metaclass-registry?branch=main#8979e17d125ac2653f5c1a87563d4f98bde2f925" }
+version = "0.5.8"
+source = { git = "https://github.com/OpenHCSDev/metaclass-registry?branch=main#ca4fb808cd65e88a99d2a4df473b0cb5f7453dab" }
 
 [[package]]
 name = "more-itertools"
@@ -1316,7 +1318,7 @@ wheels = [
 [[package]]
 name = "nominal-refactor-advisor"
 version = "0.1.0"
-source = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main#6400371b2576b61477bd05cbaf674bead9c98998" }
+source = { git = "https://github.com/OpenHCSDev/NominalRefactorAdvisor?branch=main#12dba8598f589cbd05c5471695071acee4d4d723" }
 dependencies = [
     { name = "metaclass-registry" },
     { name = "mypy" },
@@ -1392,8 +1394,8 @@ wheels = [
 
 [[package]]
 name = "objectstate"
-version = "5.0.7"
-source = { git = "https://github.com/OpenHCSDev/objectstate?branch=main#dca9e74e55dd874a50bcc7afa740db21a9b096e3" }
+version = "5.0.9"
+source = { git = "https://github.com/OpenHCSDev/objectstate?branch=main#f8e67160c8f7aef4ea1655272faf19be254e3e1d" }
 dependencies = [
     { name = "dill" },
     { name = "pycodify" },
@@ -1539,8 +1541,8 @@ wheels = [
 
 [[package]]
 name = "polystore"
-version = "0.6.18"
-source = { git = "https://github.com/OpenHCSDev/polystore?branch=main#d16f70c3df0dd903bb59162a0f2ca7a08332f16f" }
+version = "0.7.1"
+source = { git = "https://github.com/OpenHCSDev/polystore?branch=main#891b02724629cfd7dd950dde82000c7495b4da70" }
 dependencies = [
     { name = "arraybridge" },
     { name = "imageio" },
@@ -1550,6 +1552,7 @@ dependencies = [
     { name = "ome-zarr" },
     { name = "platformdirs" },
     { name = "portalocker" },
+    { name = "python-introspect" },
     { name = "zarr" },
     { name = "zmqruntime" },
 ]
@@ -1681,8 +1684,8 @@ wheels = [
 
 [[package]]
 name = "pycodify"
-version = "0.2.1"
-source = { git = "https://github.com/OpenHCSDev/pycodify?branch=main#7759b4fb4615c1fed3afabf2edb43f206ec1acca" }
+version = "0.4.0"
+source = { git = "https://github.com/OpenHCSDev/pycodify?branch=main#f85762f5a9d14b03e380f4d3a2b42374e1058fc4" }
 
 [[package]]
 name = "pycparser"
@@ -1856,8 +1859,8 @@ wheels = [
 
 [[package]]
 name = "python-introspect"
-version = "0.4.8"
-source = { git = "https://github.com/OpenHCSDev/python-introspect?branch=main#ec4222e79b5ae704f79d5842dff3cf3d38c0ac71" }
+version = "0.6.4"
+source = { git = "https://github.com/OpenHCSDev/python-introspect?branch=main#2bd8288ffa3c3e85d6f13782ef26f18a11124674" }
 dependencies = [
     { name = "annotated-types" },
     { name = "metaclass-registry" },
@@ -2553,12 +2556,11 @@ wheels = [
 
 [[package]]
 name = "zmqruntime"
-version = "0.6.10"
-source = { git = "https://github.com/OpenHCSDev/ZMQRuntime?branch=main#194cc49feed4bfb4419978240d42181641363a68" }
+version = "0.8.2"
+source = { git = "https://github.com/OpenHCSDev/ZMQRuntime?branch=main#3b02e24bafde8d7cd1a8858ce4e59acf16c73685" }
 dependencies = [
     { name = "annotated-types" },
     { name = "metaclass-registry" },
-    { name = "numpy" },
     { name = "portalocker" },
     { name = "psutil" },
     { name = "python-introspect" },

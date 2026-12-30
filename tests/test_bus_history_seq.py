@@ -30,7 +30,8 @@ from agent_comms.messaging.publisher import Publisher
 from agent_comms.messaging.read_basis import ChannelDisplayScope
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.messaging.revision_views import BusSourceView, StoresView
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, MessageId
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.field_codec import MessageId
 from agent_comms.presentation import WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration

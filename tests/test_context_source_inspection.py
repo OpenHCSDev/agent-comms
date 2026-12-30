@@ -41,7 +41,8 @@ from agent_comms.execution.turn_context import (
     UnobservedDispatchRequest,
 )
 from agent_comms.execution.turn_item import PiRequestKey
-from agent_comms.nominal.field_codec import FieldCodec, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import TurnId
 from agent_comms.registry.thread_identity import (
     RecordedThreadIncarnation,
     ReportedTools,
@@ -367,7 +368,7 @@ def test_cold_client_acquires_current_and_recorded_contributor_declarations():
                                          NextContextTurn(), (contributor,)))
     result = subprocess.run([sys.executable, "-c", '''
 import hashlib, json, sys
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.execution.turn_context import ContextSegment, SegmentManifest, TurnContext
 assert "agent_comms.comms" not in sys.modules
 preview = FieldCodec.decode(TurnContext, json.load(sys.stdin))

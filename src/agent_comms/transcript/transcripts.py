@@ -72,10 +72,7 @@ from agent_comms.messaging.page_traversal import HistorySourceKey
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.messaging.routing import TurnRouting
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
-from agent_comms.nominal.field_codec import (
-    MalformedRecord,
-    WireName,
-)
+from python_introspect.nominal.field_codec import MalformedRecord, WireName
 from agent_comms.registry.registry_privacy import RegistryPrivacy
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.registry_document import RegistrySnapshot

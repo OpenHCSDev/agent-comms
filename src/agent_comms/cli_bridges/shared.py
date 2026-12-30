@@ -39,7 +39,7 @@ from pydantic import Field, InstanceOf, PlainSerializer, PlainValidator, model_v
 from agent_comms.execution.agent_backend import HarnessSession
 from agent_comms.execution.input_root_authority import DeliversInput
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.nominal.async_types import UnitTask
+from python_introspect.nominal.async_types import UnitTask
 from agent_comms.cli_bridges.cli_arguments import CliArguments
 from agent_comms.cli_bridges.cli_protocol import CoreError, DeliveryAwareWire, TaggedWire
 from agent_comms.cli_bridges.runtime_updates import EarlierItems
@@ -108,14 +108,9 @@ from agent_comms.messaging.message_reference import (
 )
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.send_result import SendResult
-from agent_comms.nominal import field_codec
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    MalformedRecord,
-    MessageId,
-    PathText,
-    ThreadLookup,
-)
+from python_introspect.nominal import field_codec
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord, PathText
+from agent_comms.nominal.field_codec import MessageId, ThreadLookup
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import ThreadIncarnation

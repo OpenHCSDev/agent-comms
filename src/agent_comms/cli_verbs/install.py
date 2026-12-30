@@ -12,7 +12,7 @@ from agent_comms.installer.interpreter_operation import ProcessLauncherPhase
 from agent_comms.installer.launch import InstallRun
 from agent_comms.installer.logs import InstallLogs
 from agent_comms.installer.request import InstallRequest
-from agent_comms.nominal.field_codec import WireExclude
+from python_introspect.nominal.field_codec import WireExclude
 
 
 @dataclass(frozen=True, kw_only=True)

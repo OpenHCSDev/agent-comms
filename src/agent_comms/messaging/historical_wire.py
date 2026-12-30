@@ -17,7 +17,7 @@ from agent_comms.messaging.message_page import MessagePage
 from agent_comms.messaging.page_traversal import LiveCursor
 from agent_comms.messaging.read_basis import DisplayIdentity
 from agent_comms.messaging.revision_views import BusSourceView
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     NullMember,
     RecordMember,
     SingleFieldValue,

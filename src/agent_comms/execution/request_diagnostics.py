@@ -20,7 +20,8 @@ from agent_comms.execution.publication_measurements import (
 )
 from agent_comms.execution.request_progress import RequestProgress
 from agent_comms.execution.turn_lease import TurnLeaseFence
-from agent_comms.nominal.field_codec import FieldCodec, InputId, WireOmitDefault
+from python_introspect.nominal.field_codec import FieldCodec, WireOmitDefault
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.storage.locked_store import RuntimePatternFile
 
 

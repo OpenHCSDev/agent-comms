@@ -1,7 +1,7 @@
 """Declared CLI and tool replies share their JSON and compact text behavior."""
 
 from agent_comms.cli_verbs.reply_output import PrintedReply
-from agent_comms.nominal.field_codec import DisclosedRecord, FieldCodec
+from python_introspect.nominal.field_codec import DisclosedRecord, FieldCodec
 
 
 class DeclaredReply(PrintedReply, DisclosedRecord):

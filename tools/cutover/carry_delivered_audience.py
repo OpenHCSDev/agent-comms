@@ -12,7 +12,8 @@ from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.bus_publication import Delivered
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.messages import Message
-from agent_comms.nominal.field_codec import FieldCodec, MessageId, ThreadLookup
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import MessageId, ThreadLookup
 from agent_comms.storage.locked_store import RootFile
 from agent_comms.storage.typed_table import TypedRow
 

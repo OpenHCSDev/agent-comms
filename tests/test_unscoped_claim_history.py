@@ -13,11 +13,10 @@ from agent_comms.messaging.envelope_claim_transitions import (
     UnscopedClaims,
     WakeClaims,
 )
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.nominal.field_codec import (
     ClaimId,
-    FieldCodec,
     InputId,
-    MalformedRecord,
     MessageId,
     TurnId,
 )

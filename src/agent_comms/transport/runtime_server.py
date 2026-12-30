@@ -45,8 +45,9 @@ from agent_comms.execution.owner_protocol import (
 )
 from agent_comms.execution.questions import Answer, CancelledAnswer, Question
 from agent_comms.execution.session_reads import SessionConfigurationSource
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
-from agent_comms.nominal.served_declaration import ServesDeclaration
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId
+from python_introspect.nominal.served_declaration import ServesDeclaration
 from agent_comms.planning.command import Command
 from agent_comms.registry.registry_document import RegistryEntry
 from agent_comms.registry.threads import Thread

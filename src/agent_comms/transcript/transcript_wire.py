@@ -38,12 +38,8 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.page_traversal import HistorySourceKey
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
 from agent_comms.messaging.sent_message import AssignedSourceIdentity
-from agent_comms.nominal.field_codec import (
-    ContentExclude,
-    FieldCodec,
-    WireOmitDefault,
-    projected,
-)
+from python_introspect.nominal.field_codec import FieldCodec, WireOmitDefault, projected
+from agent_comms.nominal.field_codec import ContentExclude
 from agent_comms.registry.registry_provenance import RegistryProvenance
 from agent_comms.registry.registry_tables import RegistryRowRevision
 from agent_comms.registry.thread_identity import ThreadIncarnation

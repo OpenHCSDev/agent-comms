@@ -11,7 +11,8 @@ from acp import RequestError
 
 from agent_comms.comms import wire
 from agent_comms.execution.acp_extension import CoordinationChangedUpdate, decode_updates
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.transport.native_tool_transport import AcpUpdateSink
 from delivery_owner_fixture import canonical_agent

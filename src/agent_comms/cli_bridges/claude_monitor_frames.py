@@ -27,7 +27,7 @@ from agent_comms.cli_bridges.shared import (
 )
 from agent_comms.cli_bridges.wire_models import WireReference
 from agent_comms.messaging.message_reference import MessageReference
-from agent_comms.nominal.field_codec import MalformedRecord
+from python_introspect.nominal.field_codec import MalformedRecord
 
 
 class ClaudeMonitorFrame(MonitorIncomingFrame):

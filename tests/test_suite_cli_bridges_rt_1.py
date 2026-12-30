@@ -34,7 +34,7 @@ from agent_comms.cli_bridges.claude_session_state import (
 from agent_comms.cli_bridges.runtime_updates import FinishedItem
 from agent_comms.cli_bridges.tool_calls import ToolCall
 from agent_comms.execution.tool_results import NoToolDiff, ToolDiff
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.transport.native_tools import BashTool
 from transcript_record_fixture import transcript_record
 from agent_comms.cli_bridges.history import HarnessHistory, History
@@ -89,7 +89,7 @@ from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.transcript.external_transcript_rows import EarlierPage, ExternalItemRow
 from agent_comms.cli_bridges.tool_calls import CliToolArguments, ToolCall
 from agent_comms.execution.turn_digests import UnjudgedEdits
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.storage.recorded_time import EventTime, RecordedEventTime
 from agent_comms.team.judge import Edit
 from agent_comms.cli_bridges.antigravity import AntigravityBridge
@@ -203,7 +203,7 @@ from agent_comms.cli_bridges.codex_rollout import ROLLOUT_RECORD, RolloutState
 from agent_comms.execution.native_entries import NativeEntry
 from agent_comms.execution.transcript_routes import TranscriptProjection
 from agent_comms.messaging.routing import TurnRouting
-from agent_comms.nominal.field_codec import MalformedRecord, RecordedTimestamp
+from python_introspect.nominal.field_codec import MalformedRecord, RecordedTimestamp
 from agent_comms.projects.shell_effects import ShellInvocation
 from agent_comms.storage.recorded_time import UnrecordedTimeError
 from agent_comms.transcript.transcript_events import AssistantTranscript

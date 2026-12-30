@@ -19,7 +19,7 @@ from agent_comms.execution.reservation_rules import ReservationViolationError
 from agent_comms.execution.session_lifecycle import SessionLifecycle
 from agent_comms.execution.turn_effects import TurnEffects
 from agent_comms.messaging.routing import ScheduledTurn
-from agent_comms.nominal.async_types import UnitTask
+from python_introspect.nominal.async_types import UnitTask
 from agent_comms.nominal.field_codec import AcpSessionId, GoalId
 from agent_comms.planning.goal_actions import (
     EditGoalAction,

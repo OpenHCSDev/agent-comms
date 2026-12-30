@@ -22,7 +22,8 @@ from agent_comms.execution.turn_lease import (
 from agent_comms.messaging.channel_targets import ThreadTarget
 from agent_comms.messaging.read_basis import Conversation
 from agent_comms.messaging.read_ledger import ReadDocument
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, RootId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, RootId, TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.thread_identity import (

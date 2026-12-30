@@ -50,15 +50,14 @@ class SpokenTextWire:
     def said(self) -> tuple[str, ...]:
         """What the model said to its reader here; most records carry none."""
         return ()
-from agent_comms.nominal.field_codec import (
-    ActivityExclude,
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
-    ToolCallId,
     WireBind,
     WireOmitDefault,
     projected,
 )
+from agent_comms.nominal.field_codec import ActivityExclude, ToolCallId
 from agent_comms.storage.recorded_time import EventTime, UnrecordedEventTime
 from agent_comms.transport import tool_declaration
 from agent_comms.ui_model.message_category import (

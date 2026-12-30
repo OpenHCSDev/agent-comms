@@ -19,7 +19,8 @@ from pathlib import Path
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.nominal.field_codec import FieldCodec, MalformedRecord, UiGrantId
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.field_codec import UiGrantId
 from agent_comms.transport.connector_profile import ReachedRoute, UiConnectionProfile
 from agent_comms.transport.held_ui_profiles import HeldUiProfiles
 from agent_comms.transport.tailnet_buses import PeerBus, TailnetBuses

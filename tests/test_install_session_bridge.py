@@ -51,7 +51,7 @@ from agent_comms.execution.root_runtime import RootRuntime
 from agent_comms.execution.turn_bound import LastTurns
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.installer.refusals import UpgradeRefused
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.activity import ActivityStore
 from agent_comms.registry.threads import ExternalThread

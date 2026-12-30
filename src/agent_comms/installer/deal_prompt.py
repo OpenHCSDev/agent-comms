@@ -20,14 +20,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from agent_comms.installer.native_package import OWNER_INSTRUCTIONS, SYSTEM_PROMPT
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import GlobalSettingsScope
 from agent_comms.registry.scoped_rule_deal import default_settings_root_if_present
 from agent_comms.team.dealt_sources import DealtSourceSelection
 from agent_comms.team.prompt_reads import DealtRead, DealtSource, PreparedPrompt, PromptReads
 from agent_comms_hooks.skill import DeckReader
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 
 @dataclass(frozen=True)

@@ -12,7 +12,7 @@ from agent_comms.coordination.contracts import (
     validate_execution_id,
 )
 from agent_comms.nominal.field_codec import ThreadLookup
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 
 @dataclass(frozen=True, slots=True)

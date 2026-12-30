@@ -76,20 +76,9 @@ from agent_comms.execution.turn_phase import (
     ToolRunningPhase,
     TurnPhase,
 )
-from agent_comms.nominal.field_codec import (
-    DeclaredWireType,
-    FieldCodec,
-    FieldPlan,
-    InputId,
-    MalformedRecord,
-    ToolCallId,
-    TurnId,
-    WireAbsentNone,
-    WireName,
-    WireNullDefault,
-    WireOmitDefault,
-    boundary_decoder,
-)
+from python_introspect.nominal.field_codec import DeclaredWireType, FieldPlan, WireAbsentNone, WireName, WireNullDefault, WireOmitDefault, boundary_decoder
+from agent_comms.nominal.field_codec import InputId, MalformedRecord, ToolCallId, TurnId
+from agent_comms.nominal.compact_text import FieldCodec
 from agent_comms.transport.tool_declaration import ToolDeclaration
 
 if TYPE_CHECKING:

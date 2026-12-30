@@ -9,7 +9,8 @@ import pytest
 
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.nominal.field_codec import FieldCodec, GoalId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_states import (
     BlockedGoal,
     GoalState,

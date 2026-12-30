@@ -21,7 +21,8 @@ from agent_comms.execution.selected.tool_broker import (
 )
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.messaging.channel_targets import CommandTarget
-from agent_comms.nominal.field_codec import FieldCodec, MessageId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import MessageId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.rule_probes import Probe
 from agent_comms.registry.thread_model import DeclaredModel

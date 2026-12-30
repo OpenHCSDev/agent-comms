@@ -9,7 +9,7 @@ from agent_comms.coordination.database import CoordinationStore
 from agent_comms.coordination.tables.annotations import AnnotationRequestsRow
 from agent_comms.errors import RelationViolationError
 from agent_comms.installer.probes.carry import Carried, Carry
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.storage.locked_store import RootFile
 from agent_comms.working_memory.working_memory_requests import FailedAnnotationOutcome
 

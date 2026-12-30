@@ -23,7 +23,8 @@ from agent_comms.execution.turn_terminal import (
     EndedWithoutResult,
     OperatorStopped,
 )
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId, TurnId
 from agent_comms.planning.goal_actions import (
     ClearGoalAction,
     SetGoalAction,

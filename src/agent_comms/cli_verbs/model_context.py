@@ -10,7 +10,7 @@ from python_introspect import FieldLabel
 from agent_comms.execution.launch_runtime import RestartEnvironment
 from agent_comms.execution.native_arguments import SelectedModel
 from agent_comms.execution.native_session_files import set_native_model_context_window
-from agent_comms.nominal.field_codec import Argument, Description
+from python_introspect.nominal.field_codec import Argument, Description
 from agent_comms.registry.thread_model import ThreadModel
 
 

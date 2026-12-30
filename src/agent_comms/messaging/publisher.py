@@ -16,7 +16,7 @@ import agent_comms.execution.input_disposition as input_disposition
 import agent_comms.registry.registry_store as registry_store
 from agent_comms.execution.context_provenance import Provenance
 from agent_comms.messaging.message_files import Carried, CarriesNothing
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.execution.input_root_authority import InputRootAuthority
 from agent_comms.coordination.response_acknowledgement import canonical_publication_key
 from agent_comms.coordination.tables.publications import PublicationIntents

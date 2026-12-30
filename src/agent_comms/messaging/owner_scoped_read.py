@@ -18,7 +18,7 @@ from agent_comms.coordination.work import CoordinationWork
 from agent_comms.errors import UnregisteredThreadError
 from agent_comms.messaging.bus_read import BusRead
 from agent_comms.messaging.read_basis import ReadAuthority
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.registry_store import RegistryCut
 from agent_comms.registry.thread_identity import ThreadIncarnation

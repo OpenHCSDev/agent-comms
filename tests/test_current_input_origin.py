@@ -40,15 +40,15 @@ from agent_comms.messaging.retained_task_facts import (
     RetainedTaskFacts,
     retained_fact,
 )
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import (
     AcpSessionId,
-    FieldCodec,
     GoalId,
     InputId,
     MessageId,
     TurnId,
 )
-from agent_comms.nominal.lifecycle_capability import Unresolved
+from python_introspect.nominal.lifecycle_capability import Unresolved
 from agent_comms.planning.goal_states import (
     ActiveGoal,
     CompletedGoal,

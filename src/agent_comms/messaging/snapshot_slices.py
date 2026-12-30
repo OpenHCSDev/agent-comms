@@ -11,7 +11,12 @@ from collections.abc import Collection, Mapping, MutableMapping
 from types import MappingProxyType
 from typing import Self
 
-from agent_comms.nominal.field_codec import FieldCodec, FieldPlan, MalformedRecord, SlicePolicy
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    FieldPlan,
+    MalformedRecord,
+    SlicePolicy,
+)
 from agent_comms.storage.row_mapping import RowMapping, SnapshotRows
 
 

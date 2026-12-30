@@ -12,12 +12,8 @@ from agent_comms.errors import RelationViolationError
 from agent_comms.execution.input_key import InputKey, InputKeyText
 from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.reported_turn import ReportedTurnState
-from agent_comms.nominal import field_codec
-from agent_comms.nominal.field_codec import (
-    GoalId,
-    MessageId,
-    RetryDecisionId,
-)
+from python_introspect.nominal import field_codec
+from agent_comms.nominal.field_codec import GoalId, MessageId, RetryDecisionId
 from agent_comms.planning.attempt_resolution import ComplianceDecision, RetryDecision
 from agent_comms.planning.command import Command
 from agent_comms.planning.goal_records import GoalRecords, RecordedGoalInputReview

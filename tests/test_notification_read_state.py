@@ -46,7 +46,8 @@ from agent_comms.messaging.revision_views import (
     StatusView,
     StoresView,
 )
-from agent_comms.nominal.field_codec import FieldCodec, MessageId, OrderId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import MessageId, OrderId
 from agent_comms.presentation import NoRevision, WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_names import DeletedThread

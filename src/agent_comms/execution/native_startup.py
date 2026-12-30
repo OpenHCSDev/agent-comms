@@ -10,7 +10,7 @@ from agent_comms.execution.process_identity import NoProcess
 from agent_comms.execution.native_pi import NativePiRpcLaunch
 from agent_comms.execution.process_platform import ProcessState
 from agent_comms.execution.publication_measurements import PublicationMeasurements
-from agent_comms.nominal.field_codec import boundary_decoder
+from python_introspect.nominal.field_codec import boundary_decoder
 
 class SessionLoad(ABC):
     """The observed session size owns its startup allowance and diagnostics."""

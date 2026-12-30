@@ -23,7 +23,8 @@ from agent_comms.execution.input_drain import UnreadRegistry
 from agent_comms.execution.transcript_sources import ExternalTranscript
 from agent_comms.execution.turn_phase import IdlePhase, ToolRunningPhase
 from agent_comms.execution.turn_lease import TurnRecord
-from agent_comms.nominal.field_codec import AcpSessionId, MalformedRecord, TurnId
+from python_introspect.nominal.field_codec import MalformedRecord
+from agent_comms.nominal.field_codec import AcpSessionId, TurnId
 from agent_comms.planning.goal_actions import (
     EditGoalAction,
     SetGoalAction,

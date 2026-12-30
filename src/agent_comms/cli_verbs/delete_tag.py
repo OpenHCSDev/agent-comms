@@ -12,7 +12,7 @@ from agent_comms.messaging.tag_edits import (
     TagChangeResult,
     TagDisposition,
 )
-from agent_comms.nominal.field_codec import Argument, TargetBound
+from python_introspect.nominal.field_codec import Argument, TargetBound
 
 
 @dataclass(frozen=True, kw_only=True)

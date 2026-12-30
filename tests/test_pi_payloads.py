@@ -40,13 +40,13 @@ from agent_comms.execution.provider_records import (
 from agent_comms.execution.tool_results import NoToolDiff
 from agent_comms.execution.tracked_turn import AnsweredTrackedTerminal, PendingTrackedTerminal
 from agent_comms.execution.turn_item import ProviderResponseId
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     ExternalNullMember,
     FieldCodec,
-    InputId,
     MalformedRecord,
     SingleExternalMember,
 )
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.registry.thread_model import (
     DeclaredModel,
     UndeclaredModel,

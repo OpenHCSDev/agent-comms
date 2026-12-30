@@ -28,14 +28,15 @@ from agent_comms.execution.queued_input import InitialInput
 from dataclasses import replace
 from agent_comms.execution.native_session_files import NativeAgentSettings
 from agent_comms.execution.coding_child import CodingChild, ToollessMode
-from agent_comms.nominal.field_codec import FieldCodec, InputId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.storage_rules import StorageRule
 from agent_comms.registry.thread_catalog import ThreadCatalog
 from agent_comms.registry.thread_text import ThreadText
 from agent_comms.registry.threads import NativeThread
 from agent_comms.execution.coding_child import CodingChild, ToollessMode
-from agent_comms.nominal.lifecycle_capability import Unresolved
+from python_introspect.nominal.lifecycle_capability import Unresolved
 from agent_comms.execution.persistent_pi_session import PersistentPiSession
 from agent_comms.registry.activity import ActivityState
 from agent_comms.transport.native_tool_transport import AcpUpdateSink

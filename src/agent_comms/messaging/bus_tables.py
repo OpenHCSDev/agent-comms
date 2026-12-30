@@ -27,7 +27,8 @@ from agent_comms.messaging.messages import (
 )
 from agent_comms.messaging.projection_source import ProducedRow
 from agent_comms.messaging.read_basis import RepliesDisplayScope
-from agent_comms.nominal.field_codec import FieldCodec, MessageId, ThreadLookup
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import MessageId, ThreadLookup
 from agent_comms.storage.recorded_time import Timestamped
 from agent_comms.storage.typed_table import (
     Column,

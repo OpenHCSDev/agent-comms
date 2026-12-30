@@ -73,7 +73,8 @@ from agent_comms.messaging.routing import (
     ScheduledTurn,
     TurnRouting,
 )
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, GoalId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, GoalId, TurnId
 from agent_comms.planning.goals import Goal
 from agent_comms.registry.threads import NativeThread, Thread
 from agent_comms.registry.roster_visibility import DEFAULT_ROSTER

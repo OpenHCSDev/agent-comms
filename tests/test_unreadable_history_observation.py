@@ -28,7 +28,7 @@ from agent_comms.execution.context_prior import UNREAD_CONTEXT
 from agent_comms.execution.context_store import ContextRequest
 from agent_comms.execution.turn_context import RecordedContextManifest
 from agent_comms.messaging.notification_reads import LiveNotificationRead
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.presentation import WireRevision
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread

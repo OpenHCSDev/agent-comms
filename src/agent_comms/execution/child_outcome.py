@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from metaclass_registry.declared_family import DeclaredFamily
 
-from agent_comms.nominal.field_codec import DisclosedRecord
+from python_introspect.nominal.field_codec import DisclosedRecord
 
 
 class OrderCheckFailedError(ValueError):

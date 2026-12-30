@@ -34,8 +34,9 @@ from agent_comms.execution.selected.tool_broker import consume_selected_slot, ve
 from agent_comms.execution.turn_goal_permission import TurnGoalPermission
 from agent_comms.execution.turn_input_source import TurnInputSource
 from agent_comms.messaging.envelope_claim_transitions import ClaimOwner, FileClaimPath, WakeClaim
-from agent_comms.nominal.field_codec import ClaimId, FieldCodec, InputId, MalformedRecord
-from agent_comms.nominal.lifecycle_capability import Executing
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.field_codec import ClaimId, InputId
+from python_introspect.nominal.lifecycle_capability import Executing
 from agent_comms.planning.goal_waits import GoalWait
 from agent_comms.planning.goals import GoalDeclaration
 from agent_comms.projects.storage_projection import StorageProjectionReadings

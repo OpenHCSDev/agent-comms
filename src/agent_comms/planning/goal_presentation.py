@@ -5,8 +5,9 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, fields
 from typing import ClassVar, Self
 
-from agent_comms.nominal.field_codec import GoalId, NullMember
-from agent_comms.nominal.lifecycle_capability import Active
+from python_introspect.nominal.field_codec import NullMember
+from agent_comms.nominal.field_codec import GoalId
+from python_introspect.nominal.lifecycle_capability import Active
 from agent_comms.planning.goal_actions import (
     ActiveGoalAction,
     GoalAction,

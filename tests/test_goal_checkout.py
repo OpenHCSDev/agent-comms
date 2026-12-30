@@ -8,7 +8,7 @@ import pytest
 
 from agent_comms.cli_support.checkout_grant import GoalCheckoutGrant
 from agent_comms.comms import Comms
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.goal_actions import ClearGoalAction, SetGoalAction
 from agent_comms.planning.goals import Goal
 from agent_comms.projects.checkout_allocations import StorageRule

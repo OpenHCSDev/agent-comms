@@ -15,7 +15,7 @@ from agent_comms.coordination.recovery_states import RecoveryCondition
 from agent_comms.coordination.schema import CoordinatorRow
 from agent_comms.coordination.tables.attempts import AttemptRecord
 from agent_comms.coordination.tables.executions import ExecutionReference
-from agent_comms.nominal import field_codec
+from python_introspect.nominal import field_codec
 from agent_comms.storage.typed_table import (
     Column,
     ForeignKey,

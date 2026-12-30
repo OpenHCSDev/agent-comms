@@ -12,7 +12,7 @@ class AbsentProvider(importlib.abc.MetaPathFinder):
 
 sys.meta_path.insert(0, AbsentProvider())
 from agent_comms.team import team_hud
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.orders import OperationScope, RemoteCommandOperationScope
 
 wire = json.loads(Path(sys.argv[1]).read_text())

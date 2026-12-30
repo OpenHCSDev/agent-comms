@@ -66,7 +66,7 @@ from agent_comms.messaging.messages import (
     MessageRole,
 )
 from agent_comms.messaging.publisher import OwnerPublisher, ParticipantPublisher
-from agent_comms.nominal.field_codec import FieldCodec, RecordedTimestamp
+from python_introspect.nominal.field_codec import FieldCodec, RecordedTimestamp
 from agent_comms.planning.goal_attempts import GoalAttemptStore
 from agent_comms.planning.goal_ledger import FailedTurnEvidence
 from agent_comms.projects.checkout_allocations import StorageRule

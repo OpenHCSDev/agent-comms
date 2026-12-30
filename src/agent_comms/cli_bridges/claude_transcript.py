@@ -40,7 +40,7 @@ from agent_comms.messaging.message_files import MessageFile, MessageFileContent
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.watched import ChangeSignal
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_text import NamedSession, NoThreadText, ThreadText
 from agent_comms.storage.native_changes import ChangeSource, FileSource
 

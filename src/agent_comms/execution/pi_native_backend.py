@@ -78,12 +78,13 @@ from agent_comms.execution.session_retention import NativeSessionRetention
 from agent_comms.execution.session_revision import SessionObservation, SessionRevision
 from agent_comms.execution.turn_watchdog import TurnWait
 from agent_comms.installer.native_package import VerifiedNativePackage
-from agent_comms.nominal import field_codec
+from python_introspect.nominal import field_codec
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
 from agent_comms.execution.turn_runner import TurnRunner
 from agent_comms.installer.active_route import resolve_comms_route
-from agent_comms.nominal.field_codec import AcpSessionId, MalformedRecord
+from python_introspect.nominal.field_codec import MalformedRecord
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.registry.thread_model import ThreadModel, UndeclaredModel
 from agent_comms.registry.threads import Thread
 from agent_comms.team.deal_delivery import DealDelivery
@@ -97,7 +98,7 @@ from agent_comms.execution.launch_runtime import (
     INHERITED_ENVIRONMENT,
     RestartEnvironment,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 
 class PiHelperError(ValueError):

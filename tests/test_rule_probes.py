@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.rule_probes import FlinchProbe, HuntProbe, PriorProbe, Probe, ProbeContext

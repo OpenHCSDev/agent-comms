@@ -9,7 +9,7 @@ from agent_comms.coordination.errors import Refused
 from agent_comms.errors import GoalRefused
 from agent_comms.execution.owner_protocol import OwnerFailure, OwnerLine
 from agent_comms.execution.context_provenance import FileProvenance
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.progress_claims import ArtifactClaim, ProgressClaim, ReportClaim
 from agent_comms.projects.checkouts import Checkout

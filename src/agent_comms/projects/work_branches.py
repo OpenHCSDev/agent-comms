@@ -24,7 +24,12 @@ from pydantic import ConfigDict
 from pydantic.alias_generators import to_camel
 
 from agent_comms.cli_bridges.wire_models import WireModel
-from agent_comms.nominal.field_codec import GitCommitText, PathText, WireExclude, projected
+from python_introspect.nominal.field_codec import (
+    GitCommitText,
+    PathText,
+    WireExclude,
+    projected,
+)
 from agent_comms.projects.checkout_status import GitHead
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.commit_graph import (

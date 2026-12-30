@@ -57,8 +57,9 @@ from agent_comms.messaging.channel_targets import (
     ProjectTarget,
 )
 from agent_comms.messaging.messages import NoticeRole, SendableRole
-from agent_comms.nominal.field_codec import FieldCodec, MessageId, TurnId, compile_decoder
-from agent_comms.nominal.lifecycle_capability import Successful
+from python_introspect.nominal.field_codec import FieldCodec, compile_decoder
+from agent_comms.nominal.field_codec import MessageId, TurnId
+from python_introspect.nominal.lifecycle_capability import Successful
 from agent_comms.projects.checkouts import Checkout, LaunchCheckout
 from agent_comms.registry.activity import ActivityState
 from agent_comms.registry.catalog_document import NoCatalog

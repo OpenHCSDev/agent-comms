@@ -14,10 +14,10 @@ from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.context_provenance import Sha256Digest
 from agent_comms.execution.turn_context import ContextSpan
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.working_memory.working_memory_questions import OtherSpan, SpanAnswer, SpanQuestion
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 
 class Classifier(DeclaredFamily, affix="Classifier"):

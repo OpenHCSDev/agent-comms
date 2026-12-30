@@ -25,12 +25,8 @@ from agent_comms.execution.turn_item import (
     FreshNativeId,
     NativeItemId,
 )
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    InputId,
-    MalformedRecord,
-    ToolCallId,
-)
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
+from agent_comms.nominal.field_codec import InputId, ToolCallId
 from agent_comms.transcript.transcript_events import (
     AssistantTranscript,
     NoticeTranscript,
@@ -77,7 +73,7 @@ import shlex
 import subprocess
 import sys
 from agent_comms.execution.child_outcome import ExitedOutcome
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.planning.order_checks import CountCheckResult, OrderCheck
 from agent_comms.projects.work_branches import WorkBranches
 from agent_comms.team.order import CheckRequest

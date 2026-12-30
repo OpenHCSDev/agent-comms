@@ -17,8 +17,7 @@ from typing_extensions import TypeVarTuple
 
 from agent_comms.coordination.errors import CoordinationReadUnavailable
 from agent_comms.errors import UnexposedToolError
-from agent_comms.nominal.field_codec import (
-    ArgumentsExclude,
+from python_introspect.nominal.field_codec import (
     ContextSource,
     DefaultNonNull,
     Description,
@@ -29,6 +28,7 @@ from agent_comms.nominal.field_codec import (
     WireName,
     WireTransient,
 )
+from agent_comms.nominal.field_codec import ArgumentsExclude
 from agent_comms.storage.maintenance_barrier import FreshIngress
 from agent_comms.transport import served_tools
 from agent_comms.transport.progress import WireExportObserver

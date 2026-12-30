@@ -17,7 +17,7 @@ from agent_comms.messaging.exporting import (
     UnsetLimitFlag,
     UnsetScopeFlag,
 )
-from agent_comms.nominal.field_codec import Argument, NamedArgumentGroup
+from python_introspect.nominal.field_codec import Argument, NamedArgumentGroup
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -29,7 +29,7 @@ def test_cold_server_decodes_the_served_request_without_prior_producer_imports()
 from agent_comms.transport.runtime_server import ServedRuntimeRequest
 from agent_comms.transport.owner_requests import ReadHostResourcesRuntimeRequest
 from agent_comms.transport.runtime_request import RuntimeRequest
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 
 request = FieldCodec.decode(ServedRuntimeRequest, FieldCodec.encode(ReadHostResourcesRuntimeRequest(thread="cold")))
 assert isinstance(request, ServedRuntimeRequest), type(request)

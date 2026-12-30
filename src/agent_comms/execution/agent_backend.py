@@ -43,7 +43,7 @@ from agent_comms.execution.native_arguments import CompactionCap, ModelProvider
 from agent_comms.execution.session_revision import NoSessionObservation, SessionObservation
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.nominal.field_codec import AcpSessionId, InputId, TurnId
-from agent_comms.nominal.served_declaration import ServesDeclaration
+from python_introspect.nominal.served_declaration import ServesDeclaration
 from agent_comms.registry.thread_identity import (
     RecordedThreadIncarnation,
     ThreadIncarnation,

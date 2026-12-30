@@ -12,13 +12,13 @@ from pydantic import JsonValue
 from agent_comms.messaging.delivery_recipients import DeliveryRecipients
 from agent_comms.messaging.frozen_recipient import FrozenRecipient
 from agent_comms.messaging.recorded_bus import RecordedBusIdentity
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     NullMember,
     RecordMember,
     SingleFieldValue,
     SubclassUnion,
-    ThreadLookup,
 )
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.registry.thread_identity import ThreadIncarnation
 
 

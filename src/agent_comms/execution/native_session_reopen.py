@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Annotated
 
 from agent_comms.execution.session_retention import NativeSessionRetention
 from agent_comms.execution.turn_item import FreshNativeId
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
     NullMember,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 
-from agent_comms.nominal.async_types import UnitTask
+from python_introspect.nominal.async_types import UnitTask
 from dataclasses import dataclass
 
 from aiohttp import web

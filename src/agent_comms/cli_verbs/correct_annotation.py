@@ -8,7 +8,7 @@ from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.cli_commands import WorktreeArgument
 from agent_comms.cli_verbs.cli_result import CliResult
 from agent_comms.coordination.annotation_correction import CorrectsAnnotation
-from agent_comms.nominal.field_codec import Argument
+from python_introspect.nominal.field_codec import Argument
 from agent_comms.working_memory.working_memory_labels import ModelLabel
 from agent_comms.working_memory.working_memory_questions import SpanAnswer
 

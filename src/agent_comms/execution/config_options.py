@@ -51,7 +51,8 @@ from agent_comms.installer.model_listing import (
 from agent_comms.installer.native_package import VerifiedNativePackage
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.watched import FileSource
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.registry.agent_settings_wire import (
     ContextEditSetting,
     ModelSetting,

@@ -8,7 +8,7 @@ from typing import Annotated
 from agent_comms.cli_verbs.cli_verb import CliBus, CliCommand
 from agent_comms.cli_verbs.cli_commands import _tags
 from agent_comms.cli_verbs.cli_result import CliResult
-from agent_comms.nominal.field_codec import Argument, Normalize, PathText
+from python_introspect.nominal.field_codec import Argument, Normalize, PathText
 import os
 import subprocess
 from collections.abc import Iterator, Sequence

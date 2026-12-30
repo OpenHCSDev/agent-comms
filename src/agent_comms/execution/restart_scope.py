@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from agent_comms.nominal.field_codec import NullMember, SingleFieldValue, SubclassUnion
+from python_introspect.nominal.field_codec import NullMember, SingleFieldValue, SubclassUnion
 from agent_comms.registry.registry_document import RegistrySnapshot
 from agent_comms.registry.thread_text import OneThreadName
 from agent_comms.registry.threads import Thread

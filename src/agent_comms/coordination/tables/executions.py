@@ -26,15 +26,15 @@ from agent_comms.coordination.tables.attempts import (
     AttemptRecord,
 )
 from agent_comms.coordination.tables.participants import Participants
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     MalformedRecord,
     NullMember,
     SingleFieldValue,
     SnapshotExclude,
     SubclassUnion,
-    ThreadLookup,
     projected,
 )
+from agent_comms.nominal.field_codec import ThreadLookup
 from agent_comms.registry.thread_text import AbsentText, DefaultWhenAbsent, GivenText, TextChoice
 from agent_comms.storage.typed_table import AccumulatingBits, Column, ColumnGuard, ForeignKey, FrozenColumn, Generated, GuardedColumns, GuardedInserts, IncrementingColumn, Index, IntegerStorage, MonotoneColumns, NonDecreasing, NonIncreasing, RetainsChildren, TextStorage
 from agent_comms.waking.errors import ProjectionUnavailableError

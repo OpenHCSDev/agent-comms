@@ -23,18 +23,17 @@ from agent_comms.coordination.service_passes import (
     ServiceReading,
 )
 from agent_comms.installer.build_identity import InstalledBuild
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     DisclosedRecord,
     FieldCodec,
-    HudExclude,
     MalformedRecord,
-    PublicationExclude,
     RecordProblems,
     WireExclude,
     WireTransient,
     projected,
 )
-from agent_comms.nominal.shared_json import SharedJson
+from agent_comms.nominal.field_codec import HudExclude, PublicationExclude
+from python_introspect.nominal.field_codec import SharedJson
 from agent_comms.planning.orders import NoCommitProgress, Todo
 from agent_comms.planning.request_reading import RequestWithOrders
 from agent_comms.planning.plan_phase_base import Plan, PlanPhase

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from agent_comms.execution.child_process import ForkedStart, SpawnedHelper
-from agent_comms.execution.helper_workers import ForkedTemplate, LostHelperWorkerError
+from zmqruntime.remote_access import ForkedTemplate, LostHelperWorkerError
 
 LOADED_BEFORE_FORK = object()
 """Module state only this interpreter holds: a fresh interpreter importing this file would

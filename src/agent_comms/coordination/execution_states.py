@@ -20,8 +20,14 @@ from agent_comms.coordination.errors import (
 )
 from agent_comms.coordination.recovery_states import DeferredRecovery, FailedRecovery, RecoveryCondition
 from agent_comms.coordination.vocabulary import CoordinatorVocabulary
-from agent_comms.nominal.lifecycle import LifecycleState
-from agent_comms.nominal.lifecycle_capability import Active, Complete, Failed, Successful, Terminal
+from python_introspect.nominal.lifecycle import LifecycleState
+from python_introspect.nominal.lifecycle_capability import (
+    Active,
+    Complete,
+    Failed,
+    Successful,
+    Terminal,
+)
 from agent_comms.storage.typed_table import (
     MutationCapability,
     RowMutation,

@@ -19,7 +19,12 @@ from typing import Annotated, ClassVar
 from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import BaseModel, JsonValue
 
-from agent_comms.nominal.field_codec import FieldCodec, NominalSpelling, NominalText, WireName
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    NominalSpelling,
+    NominalText,
+    WireName,
+)
 
 
 class PermissionOptionId(NominalText):

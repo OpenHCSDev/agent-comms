@@ -79,11 +79,14 @@ from agent_comms.execution.process_identity import (
     IS_POSIX,
     STOP_GRACE_SECONDS,
 )
-from agent_comms.execution.helper_workers import (
+from zmqruntime.remote_access import (
+    DEFAULT_WORKER_INITIALIZER,
+    BoundWorkerInitializer,
     ForkedTemplate,
     ForkedWorkers,
     HelperWorkers,
     SpawnedWorkers,
+    WorkerInitializer,
 )
 from agent_comms.execution.launch_runtime import (
     INHERITED_ENVIRONMENT,
@@ -107,11 +110,8 @@ from agent_comms.installer.native_build_inputs import (
     GitLaunch,
     StdioOptions,
 )
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    Id128,
-)
-from agent_comms.nominal.sealed import Sealed
+from python_introspect.nominal.field_codec import FieldCodec, Id128
+from python_introspect.nominal.sealed import Sealed
 from agent_comms.storage.locked_store import ClosableResource
 
 
@@ -864,8 +864,13 @@ class HelperStart(WorkerStart):
 
     def workers(self, max_workers: int, initializer: Callable[..., object] | None = None,
                 initargs: tuple[object, ...] = ()) -> HelperWorkers:
-        return SpawnedWorkers(max_workers=max_workers, mp_context=self.context(),
-                              initializer=initializer, initargs=initargs)
+        init_hook: WorkerInitializer = (
+            BoundWorkerInitializer(fn=initializer, args=initargs)
+            if initializer is not None
+            else DEFAULT_WORKER_INITIALIZER
+        )
+        method = self.context()._name
+        return SpawnedWorkers(max_workers=max_workers, start_method=method, initializer=init_hook)
 
 
 class SpawnedHelper(HelperStart):
@@ -888,7 +893,12 @@ class ForkedStart(WorkerStart):
 
     def workers(self, max_workers: int, initializer: Callable[..., object] | None = None,
                 initargs: tuple[object, ...] = ()) -> HelperWorkers:
-        return ForkedWorkers(max_workers, initializer, initargs)
+        init_hook: WorkerInitializer = (
+            BoundWorkerInitializer(fn=initializer, args=initargs)
+            if initializer is not None
+            else DEFAULT_WORKER_INITIALIZER
+        )
+        return ForkedWorkers(max_workers, initializer=init_hook)
 
 
 

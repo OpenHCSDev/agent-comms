@@ -16,7 +16,7 @@ from agent_comms.installer.install_choices import (
 )
 from agent_comms.installer.probes.harnesses import HarnessInstallation
 from agent_comms.installer.probes.inputs import SelectedInputsProbe
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     AbsolutePathText,
     Argument,
     FieldCodec,

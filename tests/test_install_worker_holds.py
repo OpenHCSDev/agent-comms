@@ -30,7 +30,8 @@ from agent_comms.installer.probes.distributions import DistributionVersionsProbe
 from agent_comms.installer.probes.resolution import InstalledPackagesProbe
 from agent_comms.installer.refusals import InterpreterWorkerDied, UpgradeRefused
 from agent_comms.installer.upgrade_phases import Stack
-from agent_comms.nominal.field_codec import ClaimId, FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ClaimId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.maintenance_barrier import HOLDER_NONCE, MaintenanceClaimHolder

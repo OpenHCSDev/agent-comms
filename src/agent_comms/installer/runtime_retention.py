@@ -35,7 +35,7 @@ from agent_comms.execution.runtime_processes import HoldsNoPaths, NothingUnread,
 from agent_comms.installer.backup import StoreBackup
 from agent_comms.installer.building_runtime import BuildingRuntime
 from agent_comms.installer.runtime_resolution import RuntimeResolution
-from agent_comms.nominal.field_codec import MalformedRecord
+from python_introspect.nominal.field_codec import MalformedRecord
 
 
 class RecordedPointer(DeclaredFamily, affix="Pointer"):

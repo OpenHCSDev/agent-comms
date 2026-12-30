@@ -44,19 +44,18 @@ from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
 from agent_comms.messaging.notification_evidence import AllOutcomes
 from agent_comms.messaging.sending import TeamReceipts
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     Argument,
     FieldCodec,
     MalformedRecord,
-    MessageId,
     Normalize,
-    OrderId,
     NullMember,
     RecordProblems,
     SingleFieldValue,
     SubclassUnion,
     boundary_decoder,
 )
+from agent_comms.nominal.field_codec import MessageId, OrderId
 from agent_comms.planning.delivery_evidence import DeliveryEvidence, WorkingEvidence
 from agent_comms.planning.order_goal_actions import CreateProblemGoalAction, OrderGoalAction
 from agent_comms.planning.order_checks import (

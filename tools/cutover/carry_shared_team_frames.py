@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import ClassVar
 
 from agent_comms.installer.probes.carry import Carried, Carry
-from agent_comms.nominal.field_codec import FieldCodec
-from agent_comms.nominal.shared_json import SharedJson
+from python_introspect.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import SharedJson
 from agent_comms.storage.locked_store import PatternFile, RootFile, RuntimeFile
 from agent_comms.team.team_frame_file import TeamBoardFile
 from agent_comms.team.team_hud import (

@@ -20,11 +20,8 @@ from agent_comms.installer.active_route import resolve_comms_route
 from agent_comms.installer.build_identity import RepositoryCommit
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
 from agent_comms.installer.runtime_resolution import StackSources
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    GoalId,
-    boundary_decoder,
-)
+from python_introspect.nominal.field_codec import FieldCodec, boundary_decoder
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.orders import (
     PullRequests,
     RecordPullRequest,

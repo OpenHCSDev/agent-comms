@@ -39,7 +39,8 @@ from agent_comms.execution.child_process import SpawnedProcess
 from agent_comms.execution.controller import NO_CONTROLLER
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
 from agent_comms.installer.native_build_inputs import DetachedChildStdio
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.registry.thread_identity import (
     NoObservedTurn,
     TurnFence,

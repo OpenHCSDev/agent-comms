@@ -22,7 +22,7 @@ from agent_comms.messaging.snapshot_slices import (
     SnapshotRestored,
     WholeDocumentValue,
 )
-from agent_comms.nominal.field_codec import SlicePolicy
+from python_introspect.nominal.field_codec import SlicePolicy
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.thread_identity import ThreadIncarnation
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource

@@ -11,7 +11,8 @@ from agent_comms.messaging.historical_wire import (
     HistoricalSenders,
     NamedHistoricalSender,
 )
-from agent_comms.nominal.field_codec import ContextStoreId, FieldCodec, ThreadLookup
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ContextStoreId, ThreadLookup
 from agent_comms.presentation import WireRevision
 from agent_comms.registry.registry_document import (
     FoundProjectThread,

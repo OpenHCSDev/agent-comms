@@ -16,7 +16,12 @@ from agent_comms.execution.launch_runtime import (
     TagListText,
     UnsetVariable,
 )
-from agent_comms.nominal.field_codec import FieldCodec, WireName, WireOmitDefault, boundary_decoder
+from python_introspect.nominal.field_codec import (
+    FieldCodec,
+    WireName,
+    WireOmitDefault,
+    boundary_decoder,
+)
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_text import (
     NoParent,

@@ -9,7 +9,8 @@ from agent_comms.execution.input_attempt import UnobservedInputDeliveryScope, Un
 from agent_comms.execution.input_disposition import DeliveryOverview
 from agent_comms.execution.input_key import AcpInputKey
 from agent_comms.messaging.notification_progress import SendingProgress
-from agent_comms.nominal.field_codec import FieldCodec, InputId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import InputId
 from agent_comms.registry.thread_presentation import (
     IdleThreadPresentationStatus,
     NoThreadPresentation,
@@ -31,8 +32,9 @@ from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.input_key import AcpInputKey, BusInputKey
 from agent_comms.execution.reported_turn import ReportedTurn
 from agent_comms.messaging.message_page import PageBounds
-from agent_comms.nominal.field_codec import FieldCodec, InputId, TurnId
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import InputId, TurnId
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.planning.goal_actions import SetGoalAction
 from agent_comms.planning.goal_waits import RecordedGoalWait
 from agent_comms.projects.checkouts import Checkout
@@ -157,7 +159,8 @@ from agent_comms.execution.turn_lease import (
     TurnDeclaration,
 )
 from agent_comms.execution.turn_phase import ToolRunningPhase
-from agent_comms.nominal.field_codec import FieldCodec, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import TurnId
 from agent_comms.registry.thread_identity import (
     NoObservedTurn,
     RecordedThreadIncarnation,

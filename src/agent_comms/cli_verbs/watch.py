@@ -12,7 +12,12 @@ from agent_comms.comms import Comms, client_wire
 from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.host_services import ServiceNotServingError
 from agent_comms.host_services.connector import SystemdConnectorService
-from agent_comms.nominal.field_codec import Argument, FieldCodec, Normalize, WireTransient
+from python_introspect.nominal.field_codec import (
+    Argument,
+    FieldCodec,
+    Normalize,
+    WireTransient,
+)
 from agent_comms.registry.threads import ExternalThread
 from agent_comms.transport.tool_caller import ThreadCaller, ToolCaller
 from agent_comms.transport.tool_request import (

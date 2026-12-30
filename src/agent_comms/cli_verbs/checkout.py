@@ -10,7 +10,7 @@ from agent_comms.cli_support.checkout_grant import (
     OrderCheckoutGrant,
     PreparedCheckoutCliCommand,
 )
-from agent_comms.nominal.field_codec import Argument
+from python_introspect.nominal.field_codec import Argument
 from agent_comms.projects.checkout_allocations import (
     GoalCheckoutAllocation,
     OrderCheckoutAllocation,

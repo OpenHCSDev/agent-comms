@@ -30,7 +30,7 @@ from agent_comms.coordination.work import CoordinationWork
 from agent_comms.execution.context_sizes import ContextSizes
 from agent_comms.execution.launch_runtime import RestartEnvironment
 from agent_comms.execution.native_arguments import ClmLocalProvider, TurnHost
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms_hooks.process_claim import ProcessSingleton
 
 if TYPE_CHECKING:

@@ -60,7 +60,8 @@ from agent_comms.messaging.messages import (
     TeamUpdatePosition,
 )
 from agent_comms.messaging.read_basis import RepliesDisplayScope
-from agent_comms.nominal.field_codec import GitCommitText, MessageId, MessageIdText
+from python_introspect.nominal.field_codec import GitCommitText
+from agent_comms.nominal.field_codec import MessageId, MessageIdText
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from agent_comms.storage.typed_table import (

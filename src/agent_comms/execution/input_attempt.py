@@ -20,21 +20,23 @@ from agent_comms.messaging.notification_progress import (
     ConsumptionEvidence,
     ShownToModelProgress,
 )
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
-    GoalId,
-    InputId,
     NullMember,
-    PublicExclude,
-    RootId,
-    TurnId,
     WireName,
     WireOmitDefault,
     WireRequired,
     boundary_decoder,
 )
-from agent_comms.nominal.lifecycle_capability import LifecycleCapability, Unresolved
-from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.nominal.field_codec import (
+    GoalId,
+    InputId,
+    PublicExclude,
+    RootId,
+    TurnId,
+)
+from python_introspect.nominal.lifecycle_capability import LifecycleCapability, Unresolved
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.registry.registry_names import RegistryNames
 from agent_comms.registry.thread_identity import GenerationCounter, ThreadIncarnation, TurnFence
 from agent_comms.registry.thread_identity_source import ThreadIdentitySource

@@ -46,8 +46,9 @@ from agent_comms.execution.native_session_files import NativeSessionFiles
 from agent_comms.execution.pi_vocabulary import PendingStopReason, PiStopReason
 from agent_comms.execution.private_send_stage import TriageNativeSend
 from agent_comms.execution.process_platform import ProcessIdentity
-from agent_comms.nominal.field_codec import MalformedRecord, ScratchName, ThreadLookup
-from agent_comms.nominal.lifecycle_capability import Deferred
+from python_introspect.nominal.field_codec import MalformedRecord
+from agent_comms.nominal.field_codec import ScratchName, ThreadLookup
+from python_introspect.nominal.lifecycle_capability import Deferred
 from agent_comms.registry.owner_release import OwnerRelease, OwnerReleaseEvidence
 from agent_comms.registry.registration import Registration
 from agent_comms.registry.threads import Thread

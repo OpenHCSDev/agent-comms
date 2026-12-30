@@ -40,7 +40,7 @@ from agent_comms.execution.owner_protocol import (
 from agent_comms.execution.pi_payloads import NativeContextData
 from agent_comms.execution.turn_context import ContextManifest, ContextSourceText
 from agent_comms.messaging.owner_scoped_read import OwnerReadRuntimeRequest
-from agent_comms.nominal.field_codec import FieldCodec, WireValue
+from python_introspect.nominal.field_codec import FieldCodec, WireValue
 from agent_comms.planning.goal_actions import (
     EditGoalAction,
     GoalAction,

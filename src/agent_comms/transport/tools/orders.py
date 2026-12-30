@@ -20,12 +20,8 @@ from agent_comms.execution.turn_digests import (
     UnjudgedEdits,
 )
 from agent_comms.messaging.published_message import MessagePublished
-from agent_comms.nominal.field_codec import (
-    MessageId,
-    OrderId,
-    RecordProblems,
-    ToolCallId,
-)
+from python_introspect.nominal.field_codec import RecordProblems
+from agent_comms.nominal.field_codec import MessageId, OrderId, ToolCallId
 from agent_comms.planning.delivery_evidence import TodoProblems
 from agent_comms.planning.order_story import OrderStory, TeamStory
 from agent_comms.planning.order_words import DeliveryReport, PlainText

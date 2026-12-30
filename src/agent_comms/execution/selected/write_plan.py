@@ -16,7 +16,7 @@ from dataclasses import (
     fields,
 )
 
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 from pathlib import Path
 from typing import Literal
 
@@ -32,11 +32,10 @@ from agent_comms.execution.acp_extension import SelectedWriteAcceptedUpdate, Sel
 from agent_comms.execution.host_platform import HostPlatform
 from agent_comms.messaging.envelope_claim_transitions import ExistingFileClaim
 from agent_comms.messaging.message_reference import MessageReference
+from python_introspect.nominal.field_codec import FieldCodec, MalformedRecord
 from agent_comms.nominal.field_codec import (
     AssignmentId,
     ClaimId,
-    FieldCodec,
-    MalformedRecord,
     MessageId,
     RootId,
 )

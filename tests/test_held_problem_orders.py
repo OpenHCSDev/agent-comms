@@ -12,7 +12,8 @@ from agent_comms.coordination.errors import Refused
 from agent_comms.errors import GoalRefused
 from agent_comms.execution.owner_protocol import OwnerFailure, OwnerLine
 from agent_comms.installer.practice import PracticeCopy
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, OrderId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId, OrderId
 from agent_comms.planning.goal_actions import (
     ClearGoalAction,
     SetGoalAction,

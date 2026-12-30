@@ -22,7 +22,8 @@ from agent_comms.installer.probes.inputs import SelectedInputsProbe
 from agent_comms.installer.refusals import UpgradeRefused
 from agent_comms.installer.request import InstallRequest
 from agent_comms.messaging.bus import Bus
-from agent_comms.nominal.field_codec import FieldCodec, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import TurnId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from agent_comms.storage.maintenance_barrier import (

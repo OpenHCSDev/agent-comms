@@ -69,8 +69,8 @@ from agent_comms.execution.launch_runtime import RunningSource
 from agent_comms.messaging.bus import Bus
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.watched import FileSource
-from agent_comms.nominal.async_types import UnitTask
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.async_types import UnitTask
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.storage.native_changes import WrittenFilesSource
 from agent_comms.ui_model.observation_wire import (
     WEBSOCKET_CLIENT_TIMEOUT,

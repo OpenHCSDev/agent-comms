@@ -64,14 +64,10 @@ from agent_comms.messaging.surface_provider import SurfaceReferences
 from agent_comms.messaging.task_attachment import NoTaskAttachment, TaskAttachment
 from agent_comms.messaging.task_fact_base import ExactTaskFact, SingleSourceTaskFact
 from agent_comms.nominal.compact_text import CompactText
-from agent_comms.nominal.field_codec import (
-    ClaimId,
+from python_introspect.nominal.field_codec import (
     ExternalJsonShape,
     FieldCodec,
     InlineFieldPlan,
-    MessageId,
-    PublicationExclude,
-    ThreadLookup,
     ValueDecoder,
     WireExclude,
     WireName,
@@ -81,6 +77,12 @@ from agent_comms.nominal.field_codec import (
     _member_decoders,
     compile_decoder,
     projected,
+)
+from agent_comms.nominal.field_codec import (
+    ClaimId,
+    MessageId,
+    PublicationExclude,
+    ThreadLookup,
 )
 from agent_comms.projects.change_report import NoChangeReport, ReportEvidence, SourceRoots
 from agent_comms.registry.thread_creation import ThreadCreationSource

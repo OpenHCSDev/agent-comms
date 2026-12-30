@@ -20,16 +20,15 @@ from agent_comms.messaging.read_basis import (
     MessageDisplayScope,
 )
 from agent_comms.messaging.response_policy import NO_ALIASES
-from agent_comms.nominal.field_codec import (
-    AcpSessionId,
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     NullMember,
     PresentMember,
     RecordMember,
     SubclassUnion,
-    ThreadLookup,
     WireOmitDefault,
 )
+from agent_comms.nominal.field_codec import AcpSessionId, ThreadLookup
 from agent_comms.planning.goal_scope import AllGoals, GoalScope
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.catalog_document import CatalogDocument

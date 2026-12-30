@@ -30,7 +30,7 @@ from agent_comms.messaging.notification_progress import (
 )
 from agent_comms.nominal.field_codec import TranscriptRecordId
 from agent_comms.storage.recorded_time import Timestamped
-from agent_comms.nominal.text_digest import TextDigest
+from python_introspect.nominal.text_digest import TextDigest
 
 if TYPE_CHECKING:
     from agent_comms.cli_bridges.shared import (

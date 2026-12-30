@@ -17,7 +17,8 @@ from agent_comms.execution.turn_context import (
     TurnContext,
     UserInputSegment,
 )
-from agent_comms.nominal.field_codec import FieldCodec, InputId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import InputId, TurnId
 from agent_comms.registry.thread_identity import TurnIdentity
 from agent_comms.transport.native_tool_mode import OwnerToolConnection
 from bus_record_fixture import context_comms

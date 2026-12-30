@@ -16,10 +16,8 @@ from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.session_updates import AgentCommsUpdate
 from agent_comms.execution.native_transcript import NativeTranscript
 from agent_comms.execution.transcript_sources import Through
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    ToolCallId,
-)
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
 from conftest import installed_comms

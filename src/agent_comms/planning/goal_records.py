@@ -11,7 +11,7 @@ from agent_comms.execution.reported_turn import ReportedTurnState
 from agent_comms.messaging.live_bus import LivePublishedBus
 from agent_comms.messaging.messages import Message
 from agent_comms.nominal.field_codec import GoalId
-from agent_comms.nominal.lifecycle_capability import Settled
+from python_introspect.nominal.lifecycle_capability import Settled
 from agent_comms.planning.attempt_resolution import ComplianceDecision, RetryDecision
 from agent_comms.planning.goal_wait_recovery import (
     _INELIGIBLE_EXCLUSION_REASON,

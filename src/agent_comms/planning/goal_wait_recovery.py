@@ -18,7 +18,8 @@ from agent_comms.execution.turn_lease import TurnCompletion, TurnLease
 from agent_comms.execution.input_key import BackgroundInputKey, BusInputKey, InputKey, InputKeyText
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.live_bus import LivePublishedBus
-from agent_comms.nominal.field_codec import GoalId, NullMember
+from python_introspect.nominal.field_codec import NullMember
+from agent_comms.nominal.field_codec import GoalId
 from agent_comms.planning.goal_waits import (
     GoalWait, GoalWaits, OwnerWaitRead,
 )

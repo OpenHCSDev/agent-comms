@@ -19,7 +19,7 @@ from metaclass_registry.declared_family import DeclaredFamily
 from pydantic import JsonValue
 
 from agent_comms.errors import MissingSourceLine
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     MalformedRecord,
     NullMember,
     RecordMember,

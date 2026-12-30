@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Annotated, Self
 
 from agent_comms.comms import Comms
-from agent_comms.nominal.field_codec import PathText
+from python_introspect.nominal.field_codec import PathText
 from agent_comms.planning.pull_requests import PullRequestLink
 from agent_comms.projects.commit_graph import UnpushedHead
 from agent_comms.projects.repository_name import RepositoryName

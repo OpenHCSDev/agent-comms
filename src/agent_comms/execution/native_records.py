@@ -12,7 +12,7 @@ from agent_comms.execution.native_entries import (
 from agent_comms.execution.transcript_record_base import TranscriptRecord
 from agent_comms.execution.transcript_routes import TranscriptProjection
 from agent_comms.execution.turn_item import FreshNativeId
-from agent_comms.nominal.field_codec import MalformedRecord
+from python_introspect.nominal.field_codec import MalformedRecord
 
 
 @dataclass(frozen=True)

@@ -24,19 +24,17 @@ from agent_comms.execution.turn_goal_permission import (
     OwnerGoalPermission,
 )
 from agent_comms.nominal.compact_text import CompactText
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
-    GoalId,
     MalformedRecord,
     NullMember,
-    PresenceExclude,
     RecordMember,
     SubclassUnion,
-    TurnId,
 )
-from agent_comms.nominal.lifecycle_capability import Active
-from agent_comms.nominal.registration_inheritance import RegistrationInheritance
-from agent_comms.nominal.text_digest import TextDigest
+from agent_comms.nominal.field_codec import GoalId, PresenceExclude, TurnId
+from python_introspect.nominal.lifecycle_capability import Active
+from python_introspect.nominal.registration_inheritance import RegistrationInheritance
+from python_introspect.nominal.text_digest import TextDigest
 from agent_comms.planning.goal_authority import GoalAuthority, GoalTurnAuthority, NoGoalAuthority
 from agent_comms.planning.goal_control import GoalFailureOwner, GoalPermitSource
 from agent_comms.planning.goal_mutation import GoalMutation

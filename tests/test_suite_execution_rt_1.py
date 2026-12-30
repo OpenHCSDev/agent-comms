@@ -32,7 +32,8 @@ from agent_comms.execution.turn_stats import (
     RequestedStats,
     StatsRequest,
 )
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec, InputId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId, InputId
 from agent_comms.planning.goal_authority import NoGoalAuthority
 from agent_comms.planning.orders import NoTodoHolder
 from agent_comms.projects.change_report import FileLine, NoSourceReference
@@ -140,10 +141,7 @@ from agent_comms.execution.turn_phase import (
     ProviderRetryPhase,
     ToolRunningPhase,
 )
-from agent_comms.nominal.field_codec import (
-    ToolCallId,
-    TurnId,
-)
+from agent_comms.nominal.field_codec import ToolCallId, TurnId
 from agent_comms.registry.activity import (
     Activity,
     ActivityState,
@@ -163,11 +161,8 @@ from agent_comms.execution.turn_phase import (
     ToolRunningPhase,
 )
 from agent_comms.messaging.display_order import LastActivityThreadSort
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    ToolCallId,
-    TurnId,
-)
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import ToolCallId, TurnId
 from agent_comms.registry.activity import (
     Activity,
     ActivityState,
@@ -242,7 +237,12 @@ from agent_comms.execution.native_input_proof import NativeContextJournal, Nativ
 from agent_comms.execution.turn_item import FreshNativeId
 from agent_comms.installer.backup import bus_files
 from agent_comms.messaging.envelope_claim_transitions import ExistingFileClaim, NativeClaim
-from agent_comms.nominal.field_codec import ClaimId, GoalId, InputId, TurnId
+from agent_comms.nominal.field_codec import (
+    ClaimId,
+    GoalId,
+    InputId,
+    TurnId,
+)
 from agent_comms.planning.orders import TodoStore
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.storage.locked_store import (
@@ -273,7 +273,7 @@ from agent_comms.coordination.cohort import DrainRecipient, pending_sealed_assig
 from agent_comms.coordination.coordinator import Coordination
 from agent_comms.execution.queued_input import DeliveredInput
 from agent_comms.nominal.field_codec import TurnId
-from agent_comms.nominal.lifecycle_capability import Active
+from python_introspect.nominal.lifecycle_capability import Active
 from agent_comms.waking.wake_policy import MessageAudience
 from conftest import publish_initial
 from test_acp_private_nk_delivery import _session
@@ -297,7 +297,7 @@ from agent_comms.execution.session_file import NoSessionFile, RegistrySessionLoc
 from agent_comms.execution.turn_bound import LastTurns
 from agent_comms.execution.turn_runner import TurnRunner
 from agent_comms.execution.unstarted_runtime import UnstartedRuntime
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.threads import NativeThread, Thread
 
 

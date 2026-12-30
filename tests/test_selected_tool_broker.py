@@ -27,10 +27,10 @@ from agent_comms.execution.pi_events import ToolExecutionEnd, ToolExecutionStart
 from agent_comms.execution.pi_payloads import AssistantMessage, ReportedParts
 from agent_comms.execution.provider_records import ToolCallContent
 from agent_comms.messaging.envelope_claim_transitions import WakeClaim
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import (
     AssignmentId,
     ClaimId,
-    FieldCodec,
     InputId,
     MessageId,
     ToolCallId,

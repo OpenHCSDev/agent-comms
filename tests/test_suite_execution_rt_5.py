@@ -11,7 +11,7 @@ from agent_comms.execution.process_platform import (
     ProcessIdentity,
     ProcessState,
 )
-from agent_comms.nominal.field_codec import FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.registry.owner_release import OwnerReleaseEvidence
 import asyncio
 import os
@@ -30,7 +30,8 @@ from agent_comms.messaging.routing import (
     ScheduledTurn,
     TurnRouting,
 )
-from agent_comms.nominal.field_codec import FieldCodec, GoalId, MessageId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import GoalId, MessageId, TurnId
 from agent_comms.planning.goals import Goal
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.threads import NativeThread
@@ -44,9 +45,9 @@ from agent_comms.coordination.response import LiveResponseOwner
 from agent_comms.execution.pi_vocabulary import HighThinkingLevel
 from agent_comms.execution.session_file import RegistrySessionLocation
 from agent_comms.execution.turn_lease import NoTurnLease
-from agent_comms.nominal import field_codec
+from python_introspect.nominal import field_codec
 from agent_comms.nominal.field_codec import TurnId
-from agent_comms.nominal.registration_inheritance import PredicateInheritance
+from python_introspect.nominal.registration_inheritance import PredicateInheritance
 from agent_comms.registry.thread_model import DeclaredModel
 from agent_comms.registry.thread_text import GivenThreadText
 from agent_comms.registry.threads import NativeThread, Thread
@@ -60,7 +61,8 @@ from agent_comms.execution.session_revision import (
     SessionRevision,
     SessionRevisionUnavailable,
 )
-from agent_comms.nominal.field_codec import FieldCodec, InputId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import InputId, TurnId
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation
 from stored_inputs import stored_inputs
 from agent_comms.cli_verbs.queue_restart import QueueRestartCliCommand
@@ -72,8 +74,9 @@ from agent_comms.execution.restart_queue import PendingRestart, RestartedRestart
 from agent_comms.execution.restart_scope import OwnersNamed
 from agent_comms.execution.runtime_observations import AgentInfo, ContextUsageObservation
 from agent_comms.messaging.routing import NoTurnRouting
-from agent_comms.nominal.field_codec import FieldCodec, TurnId
-from agent_comms.nominal.lifecycle_capability import Active
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import TurnId
+from python_introspect.nominal.lifecycle_capability import Active
 from agent_comms.transport.owner_connection import socket_path
 from collections.abc import Iterator
 from cutover.carry_annotation_failure_kinds import AnnotationFailureKinds
@@ -108,7 +111,8 @@ from agent_comms.installer.probes.carry import Carry
 from agent_comms.installer.probes.inputs import SelectedInputsProbe
 from agent_comms.installer.refusals import UpgradeRefused
 from agent_comms.messaging.bus import Bus
-from agent_comms.nominal.field_codec import FieldCodec, MessageId, TurnId
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import MessageId, TurnId
 from agent_comms.planning.task_scope import ProjectTaskScope
 from agent_comms.registry.thread_identity import RecordedThreadIncarnation, TurnIdentity
 from agent_comms.storage.locked_store import LiveFilesRequest
@@ -156,7 +160,8 @@ from conftest import accept_initial, installed_comms
 from agent_comms.coordination.errors import Refused
 from agent_comms.execution.acp_extension import GoalChangedUpdate, decode_updates
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
-from agent_comms.nominal.field_codec import AcpSessionId, FieldCodec
+from python_introspect.nominal.field_codec import FieldCodec
+from agent_comms.nominal.field_codec import AcpSessionId
 from agent_comms.planning.goal_actions import OwnerInvocable, PausedGoalAction, SetGoalAction
 from agent_comms.planning.goal_execution import GoalExecution
 from agent_comms.transport.native_tool_transport import AcpUpdateSink

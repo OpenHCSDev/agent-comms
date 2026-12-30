@@ -14,7 +14,7 @@ from agent_comms.execution.cli_turn import CliTurn, InterruptibleCliTurn, NoCliT
 from agent_comms.execution.context_reading import ContextReading, UnmeasuredContext
 from agent_comms.execution.pi_counts import PiCount, UnreportedCount
 from agent_comms.execution.runtime_info_source import RuntimeInfoProjection
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     SingleFieldValue,
     WireName,

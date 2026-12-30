@@ -24,7 +24,7 @@ from agent_comms.execution.native_session_files import NativeSessionFiles
 from agent_comms.execution.native_session_reopen import NativeSessionIdentity
 from agent_comms.execution.participant_identity import ParticipantIdentity
 from agent_comms.execution.pi_vocabulary import ThinkingChoice
-from agent_comms.nominal.field_codec import boundary_decoder
+from python_introspect.nominal.field_codec import boundary_decoder
 from agent_comms.storage.private_path import PrivateFileRole
 
 if TYPE_CHECKING:

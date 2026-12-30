@@ -112,11 +112,11 @@ from agent_comms.installer.active_route import ActiveRoute
 from agent_comms.messaging.channel_targets import NamedTarget
 from agent_comms.messaging.message_bus import MessageBus
 from agent_comms.messaging.publisher import ResponseWrites
+from python_introspect.nominal.field_codec import FieldCodec
 from agent_comms.nominal.field_codec import (
     AcpSessionId,
     AcpSessionIdText,
     ClaimId,
-    FieldCodec,
     RootId,
 )
 from agent_comms.registry.activity import FailedWakeDiagnostic

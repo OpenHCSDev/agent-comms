@@ -11,8 +11,8 @@ from collections.abc import Set
 from metaclass_registry.mro_dispatch import handles
 
 from agent_comms.errors import RelationViolationError
-from agent_comms.nominal.field_codec import FieldCodec, FieldRepresentation, WireValue
-from agent_comms.nominal.json_schema import JsonNumber
+from python_introspect.nominal.field_codec import FieldCodec, FieldRepresentation, WireValue
+from python_introspect.nominal.json_schema import JsonNumber
 
 
 class CreationIdentityCollisionError(RelationViolationError):

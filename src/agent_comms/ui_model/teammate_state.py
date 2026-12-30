@@ -19,11 +19,8 @@ from metaclass_registry.declared_family import DeclaredFamily
 
 from agent_comms.execution.native_failures import NativePiUnavailable
 from agent_comms.messaging.messages import Message
-from agent_comms.nominal.field_codec import (
-    DisclosedRecord,
-    MalformedRecord,
-    ToolCallId,
-)
+from python_introspect.nominal.field_codec import DisclosedRecord, MalformedRecord
+from agent_comms.nominal.field_codec import ToolCallId
 from agent_comms.planning.goal_presentation import GoalSnapshot
 from agent_comms.planning.orders import (
     MergedProgress,

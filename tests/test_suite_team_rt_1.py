@@ -22,7 +22,8 @@ from agent_comms.cli_verbs.cli_command import PreparedTargetAction, TargetAction
 from agent_comms.cli_verbs.configure_rule_gate import ThreadRuleGateCliCommand
 from agent_comms.execution.context_reading import ContextUsage
 from agent_comms.execution.pi_counts import ReportedCount
-from agent_comms.nominal.field_codec import FieldCodec, ToolCallId
+from agent_comms.nominal.field_codec import ToolCallId
+from agent_comms.nominal.compact_text import FieldCodec
 from agent_comms.projects.rule_probes import (
     HuntProbe, NoEditsHuntProbe, Probe, ProbeContext,
 )

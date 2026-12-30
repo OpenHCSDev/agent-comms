@@ -17,8 +17,8 @@ from pydantic import BaseModel
 from agent_comms import package_stamp
 from agent_comms.coordination.errors import Refused
 from agent_comms.execution.questions import Question
-from agent_comms.nominal.field_codec import Hex256Text
-from agent_comms.nominal.field_codec import (
+from python_introspect.nominal.field_codec import Hex256Text
+from python_introspect.nominal.field_codec import (
     FieldCodec,
     MalformedRecord,
     NullMember,

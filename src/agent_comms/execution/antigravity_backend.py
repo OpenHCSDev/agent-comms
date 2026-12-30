@@ -73,13 +73,7 @@ from agent_comms.execution.turn_phase import (
 from agent_comms.installer.model_listing import AcpConfigKey
 from agent_comms.messaging.message_reference import MessageReference
 from agent_comms.messaging.messages import Message
-from agent_comms.nominal.field_codec import (
-    AcpSessionId,
-    AcpSessionSelection,
-    InputId,
-    NoAcpSessionId,
-    TurnId,
-)
+from agent_comms.nominal.field_codec import AcpSessionId, AcpSessionSelection, InputId, NoAcpSessionId, TurnId
 from agent_comms.registry.agent_settings import AgentSettings
 from agent_comms.registry.agent_settings_wire import ThreadSettingsScope
 from agent_comms.registry.thread_identity import ThreadIncarnation

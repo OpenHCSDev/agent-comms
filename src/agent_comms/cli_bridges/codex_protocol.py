@@ -61,12 +61,8 @@ from agent_comms.execution.turn_phase import (
     ToolRunningPhase,
     TurnPhase,
 )
-from agent_comms.nominal.field_codec import (
-    FieldCodec,
-    MessageId,
-    ToolCallId,
-    boundary_decoder,
-)
+from python_introspect.nominal.field_codec import FieldCodec, boundary_decoder
+from agent_comms.nominal.field_codec import MessageId, ToolCallId
 from agent_comms.storage.recorded_time import EventTime, UnrecordedEventTime
 from agent_comms.transcript.external_transcript_rows import EarlierPage, NoEarlierPage
 from agent_comms.transcript.transcript_events import (
