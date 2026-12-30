@@ -1651,6 +1651,13 @@ class TableSchema(ABC):
         return differences
 
     @classmethod
+    def acquire_schema_declarations(cls) -> None:
+        """Compile every row's declared SQL and column-choice families before taking a store lock."""
+        for row in cls.schema_rows():
+            row.schema_objects(if_not_exists=False)
+            row.schema_objects(if_not_exists=True)
+
+    @classmethod
     def install_schema(cls, db: sqlite3.Connection, change: SchemaChange) -> None:
         """Every writer's opening: a file with no stored schema gets its declaration, and
         ``change`` answers one that has a schema. The first read also attaches an existing
@@ -3365,7 +3372,9 @@ class ReconciledFile(SelfDeclaringRootFile, SQLiteFile, StoreLockFile):
             retained_bytes = sum(member.stat().st_size for member in cls.files(staged)
                                  if member.is_file())
             if retained_bytes > maximum_bytes:
-                raise RelationViolationError("Selected SQLite file group exceeds its byte allowance")
+                raise RelationViolationError(
+                    "Selected SQLite file group exceeds its byte allowance"
+                )
             ExclusiveAtomicFile(destination).replace(staged)
         finally:
             for member in cls.files(staged):

@@ -3,6 +3,7 @@ through the family, which yields the served class wherever the served module is 
 
 from agent_comms.nominal.field_codec import FieldCodec
 from agent_comms.transport.runtime_request import RuntimeRequest
+from agent_comms.transport.serving import served_requests as _served_requests  # noqa: F401
 
 
 def served[Request: RuntimeRequest](request: Request) -> Request:

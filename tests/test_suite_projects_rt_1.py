@@ -226,14 +226,14 @@ def test_canonical_sync_and_publication_preserve_source_and_prior_release(privat
     with pytest.raises(ValueError, match="physical path"):
         replace(sync, checkout=PublishingCheckout(alias)).apply(comms)
     synchronized = sync.apply(comms)
-    assert synchronized.receipt.head == repository.git(checkout.path, "rev-parse", "origin/main").strip()
+    assert synchronized.receipt.after.head == repository.git(checkout.path, "rev-parse", "origin/main").strip()
     source = rule.roots_of(worker).scratch / "staged"
     source.mkdir(parents=True)
     (source / "report").write_text("accepted report")
     (source / "report").chmod(0o640)
     command = PublishCheckoutCliCommand(caller=caller, checkout=checkout, source=source,
         destination=Path("release/new"), link=Path("current"), previous=Path("release/old"),
-        head=synchronized.receipt.head)
+        head=synchronized.receipt.after.head)
     published = command.apply(comms)
     assert published.files == 1
     assert (checkout.path / "current/report").read_text() == "accepted report"
@@ -260,10 +260,10 @@ def test_canonical_sync_and_publication_preserve_source_and_prior_release(privat
     with pytest.raises(ValueError, match="regular files"):
         replace(command, destination=Path("release/linked"), previous=Path("release/new")).apply(comms)
     assert not (checkout.path / "release/linked").exists()
-    # Dirty and locally-ahead source are both refused, not reset or declared synchronized.
+    # Unrelated tracked edits survive ordinary fast-forward; locally-ahead commits are refused.
     (checkout.path / "owner.py").write_text("local work\n")
-    with pytest.raises(ValueError, match="tracked changes"):
-        sync.apply(comms)
+    assert sync.apply(comms).receipt.after.head == synchronized.receipt.after.head
+    assert (checkout.path / "owner.py").read_text() == "local work\n"
     repository.commit_change("Unpublished local work", "owner.py")
     with pytest.raises(GitCommandError):
         sync.apply(comms)

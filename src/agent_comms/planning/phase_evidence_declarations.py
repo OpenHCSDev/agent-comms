@@ -180,6 +180,7 @@ class MainTree:
                         roots: tuple[str, ...]) -> Iterator[ModuleBindings]:
         """Per-blob declaration facts under their import roots, parsed only as requested."""
         blobs = self.selected(paths)
+        self._hydrate_bindings(blobs, roots)
         fresh = tuple((blob, name) for blob, name in blobs
                       if (roots, name) not in self.bindings
                       or not self.bindings[roots, name].retained(self))
@@ -196,6 +197,43 @@ class MainTree:
     shared_roots: ClassVar[tuple[str, ...]] = ("src",)
     """The import roots nearly every evidence reads: one parse records their bindings too."""
 
+    blob_cache_limit: ClassVar[int] = 8192
+    _blob_facts: ClassVar[dict[tuple[str, str], SourceFacts]] = {}
+    _blob_bindings: ClassVar[dict[tuple[tuple[str, ...], str, str], ModuleBindings]] = {}
+
+    @classmethod
+    def _remember_facts(cls, name: str, blob: str, facts: SourceFacts) -> SourceFacts:
+        if len(cls._blob_facts) >= cls.blob_cache_limit:
+            cls._blob_facts.pop(next(iter(cls._blob_facts)))
+        cls._blob_facts[name, blob] = facts
+        return facts
+
+    @classmethod
+    def _remember_bindings(
+        cls, roots: tuple[str, ...], name: str, blob: str, bindings: ModuleBindings
+    ) -> ModuleBindings:
+        if len(cls._blob_bindings) >= cls.blob_cache_limit:
+            cls._blob_bindings.pop(next(iter(cls._blob_bindings)))
+        cls._blob_bindings[roots, name, blob] = bindings
+        return bindings
+
+    def _hydrate_bindings(self, blobs: tuple[tuple[str, str], ...], roots: tuple[str, ...]) -> None:
+        for blob, name in blobs:
+            key = (roots, name)
+            if (
+                (key not in self.bindings or not self.bindings[key].retained(self))
+                and (roots, name, blob) in self._blob_bindings
+            ):
+                self.bindings[key] = self._blob_bindings[roots, name, blob]
+
+    def _hydrate_facts(self, blobs: tuple[tuple[str, str], ...]) -> None:
+        for blob, name in blobs:
+            if (
+                (name not in self.facts or not self.facts[name].retained(self))
+                and (name, blob) in self._blob_facts
+            ):
+                self.facts[name] = self._blob_facts[name, blob]
+
     def parse(self, name: str, blob: str, content: bytes) -> ast.Module:
         """One parse per blob for every ``src``-wide reader: a blob under the shared roots
         records its source facts and its shared bindings from the same tree, each only
@@ -203,7 +241,9 @@ class MainTree:
         tree = ast.parse(content.decode(), filename=name)
         if any(PurePosixPath(name).is_relative_to(root) for root in self.shared_roots):
             if name not in self.facts or not self.facts[name].retained(self):
-                self.facts[name] = SourceFacts.of(name, blob, tree)
+                self.facts[name] = self._remember_facts(
+                    name, blob, SourceFacts.of(name, blob, tree),
+                )
             shared = (self.shared_roots, name)
             if shared not in self.bindings or not self.bindings[shared].retained(self):
                 self.bind(self.shared_roots, name, blob, tree)
@@ -213,12 +253,13 @@ class MainTree:
         module, package = DeclaredScopes.dotted(name, roots)
         bindings = ModuleBindings(name, module, package, blob=blob)
         bindings.visit(tree)
-        self.bindings[roots, name] = bindings
+        self.bindings[roots, name] = self._remember_bindings(roots, name, blob, bindings)
 
     def source_facts(self, paths: tuple[str, ...]) -> Iterator[SourceFacts]:
         """Each Python blob's whole-module facts under ``paths``, from one parse per blob that
         every evidence shares: a later tree parses only the blobs it changed."""
         blobs = self.selected(paths)
+        self._hydrate_facts(blobs)
         fresh = tuple((blob, name) for blob, name in blobs
                       if name not in self.facts or not self.facts[name].retained(self))
         for batch in batched(fresh, self.blob_batch_size):
@@ -226,7 +267,9 @@ class MainTree:
             for (blob, name), content in zip(batch, contents, strict=True):
                 tree = self.parse(name, blob, content)
                 if name not in self.facts or not self.facts[name].retained(self):
-                    self.facts[name] = SourceFacts.of(name, blob, tree)
+                    self.facts[name] = self._remember_facts(
+                        name, blob, SourceFacts.of(name, blob, tree)
+                    )
         for _, name in blobs:
             yield self.facts[name]
 

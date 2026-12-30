@@ -172,7 +172,7 @@ class InstallLogs:
         """The names carry no time, so age is each directory's own modification time; a
         running unit's directory is its live output and is never retired."""
         logs = sorted((unit.logs for unit in self.units() if not unit.running()),
-                      key=lambda path: path.stat().st_mtime)
+                      key=lambda path: (path.stat().st_mtime_ns, path.name))
         retired = tuple(logs[:-StoreBackup.kept])
         for path in retired:
             shutil.rmtree(path)

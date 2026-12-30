@@ -67,12 +67,12 @@ class MeasuredSessionLoad(SessionLoad):
 @dataclass(frozen=True)
 class NativeStartupPolicy:
     # A cold extension can initialize a local stdio server before Pi answers get_state, and cold
-    # starts share the CPU: 21 of 29 starting together on two busy cores ran past 10 s. This
-    # bound finds a hung Pi; it must not time the scheduler.
-    readiness_seconds: float = 30.0
+    # starts share the CPU: 29 starting together on two busy cores under coverage ran 30.7 s.
+    # This bound finds a hung Pi; it must not time the scheduler.
+    readiness_seconds: float = 60.0
     readiness_step_bytes: int = 8 * 1024 * 1024
     readiness_step_seconds: float = 2.0
-    readiness_max_seconds: float = 55.0
+    readiness_max_seconds: float = 85.0
 
     def readiness_timeout(
         self, session_load: SessionLoad, *, base_seconds: float

@@ -17,7 +17,7 @@ from pydantic import JsonValue
 
 from agent_comms.coordination.database import CoordinationStore, ReadableStore
 from agent_comms.coordination.errors import StaleFence
-from agent_comms.coordination.schema import PrivateCoordinatorTable
+from agent_comms.coordination.schema import CoordinatorTable, PrivateCoordinatorTable
 from agent_comms.errors import RelationViolationError
 from agent_comms.execution.input_ingress import InputAuthorityCut, InputRegistryStore
 from agent_comms.execution.native_input_owner import RegistryOwner
@@ -454,7 +454,8 @@ class RegistryStore(
         # Guard-loss checks and row decoding must know every declaration before taking this
         # store's lock: a family's first acquisition imports its whole package tree, and a
         # reader doing that inside its first read held every writer out for seconds.
-        PrivateCoordinatorTable.declarations()
+        PrivateCoordinatorTable.acquire_schema_declarations()
+        CoordinatorTable.acquire_schema_declarations()
         RegistryRowStore.acquire_declarations()
         object.__setattr__(self, "cache", RegistryCache.for_path(self.path))
         object.__setattr__(self, "rows", RegistryRowStore(self.path.parent))

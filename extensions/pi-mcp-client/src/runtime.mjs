@@ -87,13 +87,29 @@ export class McpRuntime {
     }));
   }
 
+  async #closeTransport(transport) {
+    const child = transport?._process;
+    const exited = child && child.exitCode === null && child.signalCode === null
+      ? new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            try { child.kill('SIGKILL'); } catch { /* already gone */ }
+            resolve();
+          }, 5_000);
+          timer.unref?.();
+          child.once('exit', () => { clearTimeout(timer); resolve(); });
+        })
+      : Promise.resolve();
+    try { await transport.close(); } catch { /* child close was attempted */ }
+    await exited;
+  }
+
   async #disconnect(id) {
     const active = this.#connections.get(id);
     if (!active) return;
     this.#connections.delete(id);
     active.record.state = 'stale_restart_required';
     try { await active.client.close(); } catch { /* retain fail-closed state */ }
-    try { await active.transport.close(); } catch { /* child close was attempted */ }
+    await this.#closeTransport(active.transport);
   }
 
   /** Recheck the exact declaration and close stale children before remote operations. */
@@ -142,7 +158,7 @@ export class McpRuntime {
     const connections = [...this.#connections.values()];
     this.#connections.clear();
     await Promise.allSettled(connections.map(async ({ client, transport }) => {
-      try { await client.close(); } finally { await transport.close(); }
+      try { await client.close(); } finally { await this.#closeTransport(transport); }
     }));
     await this.#starting?.catch(() => {});
   }

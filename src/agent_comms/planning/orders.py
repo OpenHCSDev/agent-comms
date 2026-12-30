@@ -2401,7 +2401,7 @@ class CheckedProblemOrder(ProjectBoundOrder, CheckCorrectionSource, ProblemOrder
         return RecordedBuildIdentity.installed()
 
     def installation(self) -> CommitInstallation:
-        return self.installation_build.installation(
+        return InstalledBuild.read().containing(
             self.installation_commits, self.check.directory
         )
 
@@ -2707,11 +2707,21 @@ class AwaitingInstallationProblemOrder(OpenProblemOrder, declared_name=None):
     def installed_type(self) -> type[InstalledEvidence]:
         """The installed member retaining this order's required evidence."""
 
+    @property
+    @abstractmethod
+    def reviewed_type(self) -> type[ReviewedEvidence]:
+        """The source-reviewed member retaining this order's required evidence."""
+
     def installed(self, works: str, artifact: str, build: BuildIdentity) -> InstalledEvidence:
         self.run.require_closing(works)
         return self.copy_as(
             self.installed_type, works=works, artifact=artifact, application_build=build,
         )
+
+    def reviewed(self, works: str, artifact: str) -> ReviewedEvidence:
+        self.run.require_closing(works)
+        self.run.require_artifact(artifact)
+        return self.copy_as(self.reviewed_type, works=works, artifact=artifact)
 
     def waiting_on_install(self, todo: Todo, read: dict[str, OrderProgress]) -> tuple[Todo, ...]:
         return (todo,)
@@ -2815,6 +2825,10 @@ class MergedOrderBase(CommittedCheckSource, AwaitingInstallationProblemOrder, de
     @property
     def installed_type(self) -> type[InstalledMergedProblemOrder]:
         return InstalledMergedProblemOrder
+
+    @property
+    def reviewed_type(self) -> type[ReviewedMergedProblemOrder]:
+        return ReviewedMergedProblemOrder
 
     def closing_artifact(self) -> str:
         raise TodoError("A merged order records no delivered run; pass --artifact FILE "
@@ -3091,11 +3105,6 @@ class DeliveredOrderBase(AwaitingInstallationProblemOrder, declared_name=None):
     def story(self) -> tuple[StoryLine, ...]:
         return (*super().story(), *self.delivery.story())
 
-    def reviewed(self, works: str, artifact: str) -> ProblemOrder:
-        self.run.require_closing(works)
-        self.run.require_artifact(artifact)
-        return self.copy_as(ReviewedProblemOrder, works=works, artifact=artifact)
-
     def delivered(self, delivery):
         return replace(self, delivery=self.delivery.reproved(delivery))
 
@@ -3110,12 +3119,21 @@ class DeliveredOrderBase(AwaitingInstallationProblemOrder, declared_name=None):
     def installation_build(self) -> BuildIdentity:
         return self.delivery.installation_build
 
+    def installation(self) -> CommitInstallation:
+        return self.installation_build.installation(
+            self.installation_commits, self.check.directory
+        )
+
     def merged(self, sha: str) -> MergedProblemOrder:
         return self.copy_as(MergedDeliveredProblemOrder, sha=sha)
 
     @property
     def installed_type(self) -> type[InstalledProblemOrder]:
         return InstalledProblemOrder
+
+    @property
+    def reviewed_type(self) -> type[ReviewedProblemOrder]:
+        return ReviewedProblemOrder
 
     def require_checked(self, problem: str) -> None:
         """The delivery passed the order's check, so its result is recorded."""
@@ -3138,10 +3156,15 @@ class MergedDeliveredProblemOrder(DeliveredProblemOrder, MergedOrderBase):
     # Installation follows the observed merge and current build, not a pre-merge delivery proof.
     installation_commits = MergedOrderBase.installation_commits
     installation_build = MergedOrderBase.installation_build
+    installation = MergedOrderBase.installation
 
     @property
     def installed_type(self) -> type[InstalledMergedDeliveredProblemOrder]:
         return InstalledMergedDeliveredProblemOrder
+
+    @property
+    def reviewed_type(self) -> type[ReviewedMergedDeliveredProblemOrder]:
+        return ReviewedMergedDeliveredProblemOrder
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -3229,7 +3252,7 @@ class InstalledMergedDeliveredProblemOrder(
 
 
 @dataclass(frozen=True, kw_only=True)
-class ReviewedProblemOrder(CompletedRunEvidence, DeliveredProblemOrder):
+class ReviewedEvidence(CompletedRunEvidence, declared_name=None):
     """Source-backed review evidence makes no installation claim."""
 
     line: ClassVar[str] = "Reviewed, not installed"
@@ -3239,12 +3262,26 @@ class ReviewedProblemOrder(CompletedRunEvidence, DeliveredProblemOrder):
             raise TodoError("The order already records different review evidence.")
         return self
 
+
+@dataclass(frozen=True, kw_only=True)
+class ReviewedProblemOrder(ReviewedEvidence, DeliveredProblemOrder):
     def merged(self, sha: str) -> MergedProblemOrder:
         return self.copy_as(ReviewedMergedDeliveredProblemOrder, sha=sha)
 
 
 @dataclass(frozen=True, kw_only=True)
-class ReviewedMergedDeliveredProblemOrder(ReviewedProblemOrder, MergedDeliveredProblemOrder):
+class ReviewedMergedProblemOrder(ReviewedEvidence, MergedProblemOrder):
+    """An observed merge closed by checked source review without a separate delivery."""
+
+    @property
+    def delivered_type(self) -> type[ReviewedMergedDeliveredProblemOrder]:
+        return ReviewedMergedDeliveredProblemOrder
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReviewedMergedDeliveredProblemOrder(
+    ReviewedProblemOrder, ReviewedMergedProblemOrder, MergedDeliveredProblemOrder,
+):
     """An observed merge keeps its source review without becoming installed."""
 
 

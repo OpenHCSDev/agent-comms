@@ -828,12 +828,19 @@ def latest_addressed(bus, senders: frozenset[str], targets: frozenset[str]):
 
 
 def rollback_journal_coordination(path: Path) -> Path:
-    """Seed an uncarried rollback-journal coordinator file (pre-8e11a456c9 CoordinatorWal)
+    """Seed or switch a coordinator file to rollback-journal mode (pre-8e11a456c9 CoordinatorWal)
     so BEGIN EXCLUSIVE excludes concurrent SQLite readers under StoreBusy."""
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     from contextlib import closing as _closing
-    with _closing(sqlite3.connect(path)) as connection:
-        connection.execute("CREATE TABLE _uncarried_seed (x INT)")
-        connection.execute("DROP TABLE _uncarried_seed")
+    from agent_comms.coordination.database import ReadableStore
+
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if path.exists():
+        ReadableStore(path).idle_handles.retire()
+        with _closing(sqlite3.connect(path, isolation_level=None)) as connection:
+            assert connection.execute("PRAGMA journal_mode=DELETE").fetchone() == ("delete",)
+    else:
+        with _closing(sqlite3.connect(path)) as connection:
+            connection.execute("CREATE TABLE _uncarried_seed (x INT)")
+            connection.execute("DROP TABLE _uncarried_seed")
     path.chmod(0o600)
     return path

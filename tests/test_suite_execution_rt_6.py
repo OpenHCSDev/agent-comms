@@ -616,8 +616,8 @@ def test_a_terminal_before_any_claim_records_the_refusal_instead_of_failing_the_
         succeeded.finish("edit", False, tmp_path / "coordination.sqlite3", InputId.mint(), 0)
 
 
-def test_busy_coordination_database_is_reported_as_busy(tmp_path):
-    path = rollback_journal_coordination(CoordinationStore.path_in(tmp_path / "busy-root"))
+def test_busy_coordination_database_is_reported_as_busy(tmp_path, private_comms):
+    path = rollback_journal_coordination(CoordinationStore.path_in(private_comms.root))
     with Coordination(str(path)) as store:
         writer = sqlite3.connect(path, isolation_level=None)
         try:

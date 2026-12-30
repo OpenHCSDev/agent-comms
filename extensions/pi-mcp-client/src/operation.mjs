@@ -26,6 +26,7 @@ export async function confirmedClient(runtime, serverId, label, args, ctx, signa
   // answer it. Without a controller Pi itself defaults to denial at this bound.
   if (!await ctx.ui.confirm(`Run MCP ${serverId}/${label}?`,
     displayCall(serverId, label, args), { timeout: 15_000 })) {
+    await runtime.authorized(serverId, ctx);
     throw new Error('MCP operation denied by user');
   }
   if (signal.aborted || !await runtime.authorized(serverId, ctx)) {

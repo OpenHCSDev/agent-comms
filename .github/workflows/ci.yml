@@ -77,6 +77,10 @@ jobs:
         with:
           python-version-file: pyproject.toml
 
+      # Match nra-gate.yml: Qt/PySide6 modules imported by ClientImportsProbe need libEGL on headless Linux.
+      - name: Install headless Qt runtime libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+
       # The installer and its carries run under the stack, Toad included; so do the tests.
       - name: Install the stack
         uses: ./.github/actions/install-stack
@@ -105,6 +109,7 @@ jobs:
           COVERAGE_FILE: coverage.shard-${{ matrix.shard }}
           SHARD_INDEX: ${{ matrix.shard }}
           SHARD_TOTAL: "6"
+          QT_QPA_PLATFORM: offscreen
         run: |
           mapfile -t SHARD_FILES < <(python - << 'EOF'
           import os

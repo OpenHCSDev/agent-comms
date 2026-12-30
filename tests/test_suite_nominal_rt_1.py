@@ -291,27 +291,31 @@ def test_process_copies_share_only_class_fields_and_keep_occurrence_data(monkeyp
     first = deepcopy(alarm)
     reads = len(acquired)
     for _ in range(10):
-        for copied in (deepcopy(alarm), loads(dumps(alarm))):
+        in_process = deepcopy(alarm)
+        unpickled = loads(dumps(alarm))
+        for copied in (in_process, unpickled):
             assert FieldCodec.encode_record(copied) == before
             assert copied is not alarm
-            assert copied.subjects[0] is not alarm.subjects[0]
             assert "_encoded_text" not in copied.__dict__
+        assert in_process.subjects is alarm.subjects
+        assert unpickled.subjects[0] is not alarm.subjects[0]
     assert len(acquired) == reads
     assert FieldCodec.encode_record(first) == before
 
     @dataclass(frozen=True)
     class DetailedRulePing(RulePing):
-        details: list[str] = field(default_factory=list)
+        details: tuple[str, ...] = ("keep",)
         internal: str = field(default="init-false field", init=False)
 
     try:
-        detail = DetailedRulePing(OrderlessUnreviewedHead, TextDigest.of("detail"), text="detail",
-                                  details=["keep"])
+        detail = DetailedRulePing(OrderlessUnreviewedHead, TextDigest.of("detail"), text="detail")
+        FieldCodec.encode(detail)
         copied = deepcopy(detail)
+        assert copied is not detail
+        assert "_encoded_text" not in copied.__dict__
         assert copied.__getstate__().keys() == {item.name for item in fields(detail)}
         assert copied.internal == detail.internal
-        copied.details.append("private")
-        assert detail.details == ["keep"]
+        assert copied.details is detail.details
         assert FieldCodec.encode_record(alarm) == before
     finally:
         DetailedRulePing.withdraw()

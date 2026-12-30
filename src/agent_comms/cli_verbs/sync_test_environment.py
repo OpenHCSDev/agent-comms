@@ -31,6 +31,8 @@ class RetainedEnvironmentId(Id128):
 class TestEnvironmentDependencies:
     """The explicitly selected project extras and dependency groups, not all of them."""
 
+    __test__ = False
+
     extras: Annotated[tuple[str, ...], Argument(options={"nargs": "*"})] = ()
     groups: Annotated[tuple[str, ...], Argument(options={"nargs": "*"})] = ()
 
@@ -174,10 +176,14 @@ class LockedProjectTestEnvironment(DeclaredTestEnvironment):
         _, lock_revision, lock_digest = self.committed(self.requirements.with_name("uv.lock"))
         if lock_revision != revision:
             raise ValueError("The project declaration and lock changed revisions during capture")
+        if Repo.git(self.checkout.path, "status", "--porcelain", "--untracked-files=no").strip():
+            raise ValueError("Commit the project source before syncing the test environment.")
         return declaration, revision, TextDigest.hex_of(digest + lock_digest)
 
     def resolve(self, commands: InstallCommands, uv: Path, python: Path, directory: Path) -> Path:
         declaration, _, _ = self.source()
+        commands.run(uv, "lock", "--check", "--project", declaration.parent,
+                     "--python", python, cwd=self.checkout.path)
         lock = directory / "uv.lock"
         lock.write_bytes(declaration.with_name("uv.lock").read_bytes())
         return lock
