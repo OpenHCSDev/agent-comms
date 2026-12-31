@@ -42,11 +42,11 @@ from agent_comms.installer.runtime_record import (
     RuntimePackage,
 )
 from agent_comms.nominal.field_codec import FieldCodec, GitCommitText, boundary_decoder
+from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.projects.repo import Repo
 from agent_comms.projects.repository_name import RepositoryName
 from agent_comms.projects.work_branches import WorkBranches
 from agent_comms_hooks import ToolRefusedError
-from agent_comms.nominal.text_digest import TextDigest
 
 
 class RuntimeStackContract(ABC):
@@ -327,6 +327,14 @@ class UvRecord(BaseModel):
         extra="allow", strict=True, validate_by_alias=True, validate_by_name=False
     )
 
+    @classmethod
+    def decode(cls, text: str) -> Self:
+        return FieldCodec.decode(cls, tomllib.loads(text))
+
+    @classmethod
+    def read(cls, path: Path) -> Self:
+        return cls.decode(path.read_text())
+
     def document(self) -> dict[str, object]:
         # Python mode preserves TOML date/time and arrays, not just JSON-shaped options.
         return self.model_dump(mode="python", by_alias=True, exclude_unset=True)
@@ -489,6 +497,16 @@ class UvProjectSettings(UvRecord):
         self.overrides = result
 
 
+class BuildSystem(UvRecord):
+    requires: list[str]
+
+
+class ProjectBuild(UvRecord):
+    """The PEP 517 ``[build-system]`` table declared by a project's ``pyproject.toml``."""
+
+    build_system: BuildSystem = Field(alias="build-system")
+
+
 class UvProjectRoot(UvRecord):
     dependencies: list[str]
     requires_python: str = Field(default="", alias="requires-python")
@@ -503,14 +521,6 @@ class PrivateUvProject(UvRecord):
 
     project: UvProjectRoot
     tool: UvProjectTools
-
-    @classmethod
-    def decode(cls, text: str) -> PrivateUvProject:
-        return FieldCodec.decode(cls, tomllib.loads(text))
-
-    @classmethod
-    def read(cls, path: Path) -> PrivateUvProject:
-        return cls.decode(path.read_text())
 
     def enrich(self, metadata: ProjectMetadata) -> None:
         if not any(

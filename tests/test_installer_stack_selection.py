@@ -5,6 +5,11 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
+from nominal_refactor_advisor.runtime_layout import (
+    RuntimeLayout,
+    RuntimeManifest,
+    RuntimeRef,
+)
 
 from agent_comms.execution.launch_runtime import LaunchRuntime
 from agent_comms.installer.commands import InstallCommands
@@ -155,17 +160,9 @@ class ToolCommands(InstallCommands):
 
 
 def test_client_repair_passes_exact_git_inputs_to_nra(tmp_path: Path) -> None:
-    from nominal_refactor_advisor.runtime_layout import RuntimeLayout, RuntimeManifest, RuntimeRef
-
-    wheel = tmp_path / "agent_comms-1-py3-none-any.whl"
-    with ZipFile(wheel, "w") as archive:
-        archive.writestr("agent_comms-1.dist-info/METADATA",
-                         "Metadata-Version: 2.4\nName: agent-comms\nVersion: 1\n"
-                         "Requires-Dist: nominal-refactor-advisor @ git+https://example.invalid/nra@main\n")
     core = tmp_path / "core"
     client = tmp_path / "client"
-    local = tmp_path / ".local"
-    layout = RuntimeLayout(local / "share" / RuntimeLayout.application_name, local / "bin")
+    layout = RuntimeLayout.from_home(tmp_path)
     runtime_dir = layout.runtimes / "test-nra"
     (runtime_dir / "bin").mkdir(parents=True)
     RuntimeManifest(
@@ -175,7 +172,7 @@ def test_client_repair_passes_exact_git_inputs_to_nra(tmp_path: Path) -> None:
         wheel_sha256="b" * 64,
         environment_sha256="c" * 64,
         python_tag="cp314",
-    ).write(runtime_dir / RuntimeRef.manifest_filename)
+    ).write(RuntimeRef(runtime_dir).manifest_path)
     layout.current.symlink_to(runtime_dir)
     with ToolCommands() as commands:
         build = HistoricalRuntimeBuild(Checkout(core), commands, tmp_path)
@@ -190,12 +187,85 @@ def test_client_repair_passes_exact_git_inputs_to_nra(tmp_path: Path) -> None:
     }]
     (command,) = commands.calls
     assert command == (
-        str(layout.current / "bin" / "nra"),
+        str(layout.command("nra")),
         str(client),
         "--codemod-plan",
         str(tmp_path / "client-imports.plan.json"),
         "--codemod-apply",
     )
+
+
+def test_client_repair_refuses_without_published_nra(tmp_path: Path) -> None:
+    with ToolCommands() as commands:
+        build = HistoricalRuntimeBuild(Checkout(tmp_path / "core"), commands, tmp_path)
+        with pytest.raises(UpgradeRefused, match="published nra runtime"):
+            build.repair_client("a" * 40, "b" * 40, tmp_path / "client", tmp_path)
+    assert commands.calls == []
+
+
+def test_historical_build_wheel_uses_donor_packages_without_resolving_floating_deps(
+    tmp_path: Path, test_uv: Path,
+) -> None:
+    """Build a historical project against donor purelib without resolving floating Git URLs."""
+    home = tmp_path / "home"
+    uv = RuntimeHome.uv_path(home)
+    uv.parent.mkdir(parents=True)
+    uv.symlink_to(test_uv)
+    donor_prefix = tmp_path / "donor"
+    with InstallCommands() as commands:
+        commands.run(test_uv, "--offline", "venv", "--python",
+                     LaunchRuntime.running().interpreter, donor_prefix)
+    donor = LaunchRuntime.at_prefix(donor_prefix)
+    (donor.purelib / "donor_only_marker.py").write_text("VALUE = 'from-donor'\n")
+    pointer = LaunchRuntime.pointer_in(LaunchRuntime.state_directory(home))
+    pointer.parent.mkdir(parents=True)
+    pointer.symlink_to(donor_prefix)
+
+    project = tmp_path / "historical-project"
+    project.mkdir()
+    (project / "pyproject.toml").write_text(
+        "[build-system]\n"
+        "requires = []\n"
+        "build-backend = 'donor_backend'\n"
+        "backend-path = ['.']\n\n"
+        "[project]\n"
+        "name = 'historical-pkg'\n"
+        "version = '0.1.0'\n"
+        "dependencies = ['floating-dep @ git+https://example.invalid/floating.git@main']\n"
+    )
+    (project / "donor_backend.py").write_text(
+        "from pathlib import Path\n"
+        "from zipfile import ZipFile\n"
+        "import donor_only_marker\n\n"
+        "def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):\n"
+        "    assert donor_only_marker.VALUE == 'from-donor'\n"
+        "    name = 'historical_pkg-0.1.0-py3-none-any.whl'\n"
+        "    with ZipFile(Path(wheel_directory) / name, 'w') as zf:\n"
+        "        zf.writestr('historical_pkg/__init__.py', 'BUILT = True\\n')\n"
+        "        zf.writestr('historical_pkg-0.1.0.dist-info/METADATA',\n"
+        "                    'Metadata-Version: 2.4\\nName: historical-pkg\\nVersion: 0.1.0\\n')\n"
+        "        zf.writestr('historical_pkg-0.1.0.dist-info/WHEEL',\n"
+        "                    'Wheel-Version: 1.0\\nGenerator: test\\nRoot-Is-Purelib: true\\nTag: py3-none-any\\n')\n"
+        "        zf.writestr('historical_pkg-0.1.0.dist-info/RECORD', '')\n"
+        "    return name\n"
+    )
+    output = tmp_path / "out"
+    output.mkdir()
+    with InstallCommands() as commands:
+        build = HistoricalRuntimeBuild(Checkout(project), commands, home)
+        source = RuntimeStack(project, commands, home, runtime=LaunchRuntime.running())
+        build.build_wheel(source, project, output)
+    (wheel,) = output.glob("*.whl")
+    assert ProjectMetadata.from_wheel(wheel).name == "historical-pkg"
+
+    missing = tmp_path / "missing-build-system"
+    missing.mkdir()
+    (missing / "pyproject.toml").write_text("[project]\nname = 'missing'\nversion = '0.1.0'\n")
+    with InstallCommands() as commands:
+        build = HistoricalRuntimeBuild(Checkout(missing), commands, home)
+        source = RuntimeStack(missing, commands, home, runtime=LaunchRuntime.running())
+        with pytest.raises(UpgradeRefused, match=r"\[build-system\]\.requires"):
+            build.build_wheel(source, missing, output)
 
 
 def dependency_wheel(

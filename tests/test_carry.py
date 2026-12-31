@@ -1,9 +1,10 @@
 """The carry family: one chain of idempotent steps whose dry runs say what a bus still needs."""
 
 
+import json
 import os
+import shutil
 import sqlite3
-import subprocess
 from contextlib import closing
 from dataclasses import replace
 from functools import partial
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from agent_comms_project import AgentCommsProject
+from cutover.carry_install_resume_routing import InstallResumeRouting, StoredThreadRow
 from nominal_refactor_advisor import audit
 
 import fixture_git
@@ -19,16 +21,16 @@ from agent_comms.cli_verbs.cli_command import TargetBatchResult
 from agent_comms.cli_verbs.stop import StopCliCommand
 from agent_comms.comms import wire
 from agent_comms.coordination.coordinator import Coordination
-from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.launch_root import LaunchRoot
 from agent_comms.execution.launch_runtime import LaunchRuntime, RestoredRuntime
 from agent_comms.execution.native_arguments import GivenArguments, GivenBinary
+from agent_comms.execution.process_platform import ProcessIdentity
 from agent_comms.execution.root_runtime import RootRuntime, RootRuntimeStore
 from agent_comms.installer.backup import StoreBackup, bus_files
 from agent_comms.installer.carry import CarryChain, FinishedCarryStore
 from agent_comms.installer.commands import InstallCommands
-from agent_comms.installer.interpreter_operation import InstallClock, TargetProgram
 from agent_comms.installer.install_report import InstallReport
+from agent_comms.installer.interpreter_operation import InstallClock, TargetProgram
 from agent_comms.installer.practice import PracticeCopy
 from agent_comms.installer.probes.carry import Carried, Carry, MigrateOperation
 from agent_comms.installer.probes.commands import CliOutput, CliUndecodableError
@@ -52,8 +54,12 @@ from agent_comms.installer.upgrade_records import (
     StepRun,
     UnchangedRehearsal,
 )
+from agent_comms.messaging.routing import PendingInstallResume
+from agent_comms.nominal.field_codec import FieldCodec
+from agent_comms.planning.goal_ledger import StorageUncertainError
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.registry.registry_store import RegistryStore
+from agent_comms.registry.registry_tables import RegistryRowStore, RegistryThreads
 from agent_comms.registry.thread_status import RunningThreadStatus
 from agent_comms.registry.threads import ExternalThread, NativeThread
 from agent_comms.storage.locked_store import LiveFilesRequest
@@ -65,7 +71,6 @@ from agent_comms.storage.maintenance_barrier import (
 )
 from conftest import ledger_one_failure_short
 from native_backend_fixture import NativeBackendFixture, native_backend_fixture
-from agent_comms.planning.goal_ledger import StorageUncertainError
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -623,12 +628,74 @@ def test_an_earlier_retirement_survives_a_later_cancelled_interval(tmp_path: Pat
 
 
 def test_a_restored_carry_step_at_target_is_not_refused_as_skipped(tmp_path: Path) -> None:
-    """Restoring a prematurely retired carry step lets an uncrossed host run it directly."""
+    """Restoring a prematurely retired carry step lets an uncrossed host run it directly
+    at its original chronological slot before steps added after its retirement."""
     checkout, repository, format_source, before = started_history(tmp_path)
     format_source.write_text(record_source(2, "    renamed: str\n"))
     repository.commit({"carry_restored": step_source()})
     repository.commit({"carry_restored": None})
+    repository.commit({"carry_later": step_source()})
     target = repository.commit({"carry_restored": step_source()})
 
     stale = bus_installed_at(tmp_path / "before/bus", before)
     CarryChain.require_crossed(checkout, stale, target)
+
+    restored_path = (checkout / STEPS / "carry_restored.py").resolve()
+    later_path = (checkout / STEPS / "carry_later.py").resolve()
+
+    class RestoredOrderingStep(Carry):
+        opened_files = ()
+
+        @classmethod
+        def module(cls) -> Path:
+            return restored_path
+
+        def carry(self, *, apply: bool) -> Carried:
+            return Carried(0)
+
+    class LaterOrderingStep(Carry):
+        opened_files = ()
+
+        @classmethod
+        def module(cls) -> Path:
+            return later_path
+
+        def carry(self, *, apply: bool) -> Carried:
+            return Carried(0)
+
+    assert CarryChain.at(checkout).steps == (RestoredOrderingStep, LaterOrderingStep)
+
+
+def test_install_resume_routing_carries_retired_boolean_to_nominal_record(tmp_path: Path) -> None:
+    """InstallResumeRouting rewrites retired install_resume_due rows idempotently."""
+    source = tmp_path / "source"
+    comms = wire(source)
+    comms.registry.declare(ExternalThread("worker", frozenset(), Checkout(tmp_path)))
+    column = FieldCodec.field_plan(RegistryThreads, "value")
+    with (
+        closing(RegistryRowStore.writer(source / "registry.sqlite3")) as db,
+        RegistryRowStore.write_transaction(db),
+    ):
+        (row,) = [r for r in RegistryThreads.select(db, row_type=StoredThreadRow) if r.name == "worker"]
+        payload = {**row.value, "install_resume_due": True}
+        InstallResumeRouting(LiveFilesRequest(source), tmp_path / "spill").rewrite_stored(
+            db, RegistryThreads, column, [(json.dumps(payload), "worker")]
+        )
+
+    root = tmp_path / "migrated"
+    shutil.copytree(source, root)
+    registry = root / "registry.sqlite3"
+    step = InstallResumeRouting(LiveFilesRequest(root), tmp_path / "spill")
+
+    dry_run = step.carry(apply=False)
+    assert dry_run == Carried(1, detail={"threads": 1}, rewritten=())
+
+    applied = step.carry(apply=True)
+    assert applied == Carried(1, detail={"threads": 1}, rewritten=(Path("registry.sqlite3"),))
+    assert wire(root).registry.require("worker").install_resume == PendingInstallResume()
+    with closing(RegistryRowStore.read_snapshot(registry)) as db:
+        (after,) = [r for r in RegistryThreads.select(db, row_type=StoredThreadRow) if r.name == "worker"]
+    assert "install_resume_due" not in after.value
+
+    rerun = step.carry(apply=True)
+    assert rerun == Carried(0, detail={"threads": 0}, rewritten=())
