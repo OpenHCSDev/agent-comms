@@ -5,10 +5,10 @@ interpreter, so nothing here may import Core's bus composition (agent_comms.comm
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import tempfile
-import json
 from abc import (
     ABC,
     abstractmethod,
@@ -18,11 +18,13 @@ from inspect import getfile
 from pathlib import Path
 from secrets import token_hex
 
+from nominal_refactor_advisor.runtime_layout import RuntimeLayout
 from packaging.utils import canonicalize_name
 
 from agent_comms.execution.child_process import ResidentManager
 from agent_comms.execution.launch_runtime import LaunchRuntime, RestartEnvironment
 from agent_comms.execution.test_lease import LeaseStart, TestLease
+from agent_comms.installer import native_input_check
 from agent_comms.installer.build_artifact import BuildArtifact
 from agent_comms.installer.building_runtime import BuildingRuntime
 from agent_comms.installer.commands import InstallCommands
@@ -34,7 +36,6 @@ from agent_comms.installer.interpreter_operation import (
     RuntimeProbe,
     TargetProgram,
 )
-from agent_comms.installer import native_input_check
 from agent_comms.installer.native_package import NativePackageStore, pinned_package_for
 from agent_comms.installer.probes.imports import ClientImportsProbe
 from agent_comms.installer.probes.native import PrepareNativeProbe, PrepareProducerDigestsProbe
@@ -48,16 +49,18 @@ from agent_comms.installer.runtime_record import (
     ToadPackage,
 )
 from agent_comms.installer.runtime_resolution import (
+    ProjectBuild,
     ProjectMetadata,
     ResolvedLock,
     RuntimeResolution,
     RuntimeStackContract,
 )
 from agent_comms.installer.target_tree import STEPS
+from agent_comms.nominal.field_codec import MalformedRecord
+from agent_comms.nominal.text_digest import TextDigest
 from agent_comms.projects.checkout_allocations import StorageRule
 from agent_comms.projects.checkouts import Checkout
 from agent_comms.projects.repo import Repo
-from agent_comms.nominal.text_digest import TextDigest
 
 HOME = Path.home()
 
@@ -409,8 +412,52 @@ class MainRuntimeBuild(RuntimeBuild):
 class HistoricalRuntimeBuild(RuntimeBuild):
     """Use the installed dependencies, not an old lock or today's unrelated branch heads."""
 
+    @property
+    def donor(self) -> LaunchRuntime:
+        """The installed runtime in ``self.home`` that supplies historical dependencies."""
+        pointer = LaunchRuntime.pointer_in(LaunchRuntime.state_directory(self.home))
+        return LaunchRuntime.at_prefix(pointer.resolve(strict=True))
+
+    def build_wheel(
+        self,
+        source: RuntimeStack,
+        project: Path,
+        output: Path,
+    ) -> None:
+        """Build one historical wheel against the donor's installed packages.
+
+        Older checkouts declare ``require-runtime-dependencies = true`` with floating
+        ``@main`` Git URLs; isolated builds re-resolve today's unrelated branch heads
+        instead of the installed ancestor's dependencies.
+        """
+        pyproject = project / "pyproject.toml"
+        try:
+            build_requires = tuple(ProjectBuild.read(pyproject).build_system.requires)
+        except (FileNotFoundError, MalformedRecord) as error:
+            raise UpgradeRefused(
+                f"{pyproject} declares no valid [build-system].requires: {error}"
+            ) from error
+        donor = self.donor
+        env = source.environment()
+        build_env = LaunchRuntime.at_prefix(output / f"build-env-{token_hex(4)}")
+        # --offline keeps venv creation pinned to donor.interpreter without downloading Python.
+        self.commands.run(
+            source.uv, "--offline", "venv", "--python", donor.interpreter,
+            build_env.prefix, env=env,
+        )
+        (build_env.purelib / "_donor_runtime.pth").write_text(f"{donor.purelib}\n")
+        if build_requires:
+            self.commands.run(
+                source.uv, "pip", "install", "--python", build_env.interpreter,
+                *build_requires, env=env,
+            )
+        self.commands.run(
+            source.uv, "build", "--wheel", "--no-build-isolation",
+            "--out-dir", output, "--python", build_env.interpreter, project, env=env,
+        )
+
     def stage(self, source: RuntimeStack, core: str) -> HistoricalRuntime:
-        donor = LaunchRuntime.installed()
+        donor = self.donor
         recorded = RuntimeResolution.at(donor.prefix)
         if not Repo.descends(self.checkout.path, recorded.core_commit, core):
             raise UpgradeRefused(
@@ -421,8 +468,7 @@ class HistoricalRuntimeBuild(RuntimeBuild):
         prefix = runtimes / f"core-{core[:9]}-recorded-{token_hex(8)}"
         with tempfile.TemporaryDirectory(dir=runtimes, prefix="wheel-") as temporary:
             output = Path(temporary)
-            self.commands.run(source.uv, "build", "--wheel", "--out-dir", output,
-                              "--python", source.python, self.checkout.path)
+            self.build_wheel(source, self.checkout.path, output)
             wheels = tuple(output.glob("*.whl"))
             if len(wheels) != 1:
                 raise UpgradeRefused("Historical Core must produce exactly one wheel")
@@ -436,27 +482,25 @@ class HistoricalRuntimeBuild(RuntimeBuild):
             built.sync()
         return built
 
-    def client_wheel(self, source: RuntimeStack, recorded: RuntimeResolution,
-                     core: str, output: Path) -> Path:
+    def client_wheel(self, source: RuntimeStack,
+                     recorded: RuntimeResolution, core: str, output: Path) -> Path:
         """Rebuild the recorded client with only Git-proven provider import moves."""
         commit = ToadPackage.commit(recorded)
         client = output / ToadPackage.import_root
         repository = Repo.acquire_github(ToadPackage.repository, client)
         repository.acquire(commit)
         self.commands.git(client, "checkout", "--detach", commit)
-        self.repair_client(source, recorded.core_commit, core, client, output)
-        self.commands.run(source.uv, "build", "--wheel", "--out-dir", output,
-                          "--python", source.python, client)
+        self.repair_client(recorded.core_commit, core, client, output)
+        self.build_wheel(source, client, output)
         built = tuple(path for path in output.glob("*.whl")
                       if ProjectMetadata.from_wheel(path).name == ToadPackage.distribution)
         if len(built) != 1:
             raise UpgradeRefused("Historical client must produce exactly one wheel")
         return built[0]
 
-
-    def repair_client(self, source: RuntimeStack, previous: str, target: str,
+    def repair_client(self, previous: str, target: str,
                       client: Path, output: Path) -> None:
-        """Run the source runtime's installed compiler without resolving a second environment.
+        """Run the published NRA compiler without resolving a second environment.
 
         Wheel metadata omits uv's Git source declarations. Re-resolving its bare
         dependency through a package index loses the installed compiler's origin.
@@ -464,7 +508,10 @@ class HistoricalRuntimeBuild(RuntimeBuild):
         plan = output / "client-imports.plan.json"
         plan.write_text(json.dumps({"recipes": [{
             "recipe_id": "historical-client-provider-imports",
-            "reason": "Replay the provider's recorded module moves onto the recorded client; preserve its code and dependency set.",
+            "reason": (
+                "Replay the provider's recorded module moves onto the recorded client; "
+                "preserve its code and dependency set."
+            ),
             "operations": [{
                 "operation": "replay_git_module_imports",
                 "provider_repository": str(self.checkout.path),
@@ -473,6 +520,13 @@ class HistoricalRuntimeBuild(RuntimeBuild):
                 "caller_root": str(client),
             }],
         }]}))
-        self.commands.run(source.python, "-I", "-m", "nominal_refactor_advisor.cli",
-                          client, "--codemod-plan", plan,
-                          "--codemod-apply", "--json")
+        layout = RuntimeLayout.from_home(self.home)
+        try:
+            layout.current_ref()
+        except (FileNotFoundError, ValueError) as error:
+            raise UpgradeRefused(
+                f"Historical client repair requires a published nra runtime: {error}"
+            ) from error
+        self.commands.run(
+            layout.command("nra"), client, "--codemod-plan", plan, "--codemod-apply"
+        )
