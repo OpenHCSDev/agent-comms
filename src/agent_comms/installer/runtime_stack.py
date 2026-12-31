@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import shutil
 import tempfile
+import tomllib
 import json
 from abc import (
     ABC,
@@ -18,6 +19,7 @@ from inspect import getfile
 from pathlib import Path
 from secrets import token_hex
 
+from nominal_refactor_advisor.runtime_layout import RuntimeLayout
 from packaging.utils import canonicalize_name
 
 from agent_comms.execution.child_process import ResidentManager
@@ -409,6 +411,38 @@ class MainRuntimeBuild(RuntimeBuild):
 class HistoricalRuntimeBuild(RuntimeBuild):
     """Use the installed dependencies, not an old lock or today's unrelated branch heads."""
 
+    def build_wheel(
+        self,
+        source: RuntimeStack,
+        donor: LaunchRuntime,
+        project: Path,
+        output: Path,
+    ) -> None:
+        """Build one historical wheel against the donor's installed packages.
+
+        Older checkouts declare ``require-runtime-dependencies = true`` with floating
+        ``@main`` Git URLs; isolated builds re-resolve today's unrelated branch heads
+        instead of the installed ancestor's dependencies.
+        """
+        build_requires = tuple(
+            tomllib.loads((project / "pyproject.toml").read_text())
+            .get("build-system", {})
+            .get("requires", ())
+        )
+        build_env = LaunchRuntime.at_prefix(output / f"build-env-{token_hex(4)}")
+        self.commands.run(
+            source.uv, "--offline", "venv", "--python", donor.interpreter, build_env.prefix
+        )
+        (build_env.purelib / "_donor_runtime.pth").write_text(f"{donor.purelib}\n")
+        if build_requires:
+            self.commands.run(
+                source.uv, "pip", "install", "--python", build_env.interpreter, *build_requires
+            )
+        self.commands.run(
+            source.uv, "build", "--wheel", "--no-build-isolation",
+            "--out-dir", output, "--python", build_env.interpreter, project,
+        )
+
     def stage(self, source: RuntimeStack, core: str) -> HistoricalRuntime:
         donor = LaunchRuntime.installed()
         recorded = RuntimeResolution.at(donor.prefix)
@@ -421,13 +455,12 @@ class HistoricalRuntimeBuild(RuntimeBuild):
         prefix = runtimes / f"core-{core[:9]}-recorded-{token_hex(8)}"
         with tempfile.TemporaryDirectory(dir=runtimes, prefix="wheel-") as temporary:
             output = Path(temporary)
-            self.commands.run(source.uv, "build", "--wheel", "--out-dir", output,
-                              "--python", source.python, self.checkout.path)
+            self.build_wheel(source, donor, self.checkout.path, output)
             wheels = tuple(output.glob("*.whl"))
             if len(wheels) != 1:
                 raise UpgradeRefused("Historical Core must produce exactly one wheel")
             (core_wheel,) = wheels
-            client_wheel = self.client_wheel(source, recorded, core, output)
+            client_wheel = self.client_wheel(source, donor, recorded, core, output)
             wheels = (core_wheel, client_wheel)
             built = source.extended(
                 HistoricalRuntime, runtime=LaunchRuntime.at_prefix(prefix),
@@ -436,27 +469,25 @@ class HistoricalRuntimeBuild(RuntimeBuild):
             built.sync()
         return built
 
-    def client_wheel(self, source: RuntimeStack, recorded: RuntimeResolution,
-                     core: str, output: Path) -> Path:
+    def client_wheel(self, source: RuntimeStack, donor: LaunchRuntime,
+                     recorded: RuntimeResolution, core: str, output: Path) -> Path:
         """Rebuild the recorded client with only Git-proven provider import moves."""
         commit = ToadPackage.commit(recorded)
         client = output / ToadPackage.import_root
         repository = Repo.acquire_github(ToadPackage.repository, client)
         repository.acquire(commit)
         self.commands.git(client, "checkout", "--detach", commit)
-        self.repair_client(source, recorded.core_commit, core, client, output)
-        self.commands.run(source.uv, "build", "--wheel", "--out-dir", output,
-                          "--python", source.python, client)
+        self.repair_client(recorded.core_commit, core, client, output)
+        self.build_wheel(source, donor, client, output)
         built = tuple(path for path in output.glob("*.whl")
                       if ProjectMetadata.from_wheel(path).name == ToadPackage.distribution)
         if len(built) != 1:
             raise UpgradeRefused("Historical client must produce exactly one wheel")
         return built[0]
 
-
-    def repair_client(self, source: RuntimeStack, previous: str, target: str,
+    def repair_client(self, previous: str, target: str,
                       client: Path, output: Path) -> None:
-        """Run the source runtime's installed compiler without resolving a second environment.
+        """Run the published NRA compiler without resolving a second environment.
 
         Wheel metadata omits uv's Git source declarations. Re-resolving its bare
         dependency through a package index loses the installed compiler's origin.
@@ -473,6 +504,10 @@ class HistoricalRuntimeBuild(RuntimeBuild):
                 "caller_root": str(client),
             }],
         }]}))
-        self.commands.run(source.python, "-I", "-m", "nominal_refactor_advisor.cli",
-                          client, "--codemod-plan", plan,
-                          "--codemod-apply", "--json")
+        local = self.home / ".local"
+        layout = RuntimeLayout(local / "share" / RuntimeLayout.application_name, local / "bin")
+        if not layout.current.exists():
+            raise UpgradeRefused("Historical client repair requires a published nra runtime")
+        current = layout.current_ref()
+        program = layout.current / current.script("nra").relative_to(current.root)
+        self.commands.run(program, client, "--codemod-plan", plan, "--codemod-apply")

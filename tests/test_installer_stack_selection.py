@@ -155,6 +155,8 @@ class ToolCommands(InstallCommands):
 
 
 def test_client_repair_passes_exact_git_inputs_to_nra(tmp_path: Path) -> None:
+    from nominal_refactor_advisor.runtime_layout import RuntimeLayout, RuntimeManifest, RuntimeRef
+
     wheel = tmp_path / "agent_comms-1-py3-none-any.whl"
     with ZipFile(wheel, "w") as archive:
         archive.writestr("agent_comms-1.dist-info/METADATA",
@@ -162,10 +164,22 @@ def test_client_repair_passes_exact_git_inputs_to_nra(tmp_path: Path) -> None:
                          "Requires-Dist: nominal-refactor-advisor @ git+https://example.invalid/nra@main\n")
     core = tmp_path / "core"
     client = tmp_path / "client"
+    local = tmp_path / ".local"
+    layout = RuntimeLayout(local / "share" / RuntimeLayout.application_name, local / "bin")
+    runtime_dir = layout.runtimes / "test-nra"
+    (runtime_dir / "bin").mkdir(parents=True)
+    RuntimeManifest(
+        revision="a" * 40,
+        repository="https://example.invalid/nra",
+        package="nominal-refactor-advisor",
+        wheel_sha256="b" * 64,
+        environment_sha256="c" * 64,
+        python_tag="cp314",
+    ).write(runtime_dir / RuntimeRef.manifest_filename)
+    layout.current.symlink_to(runtime_dir)
     with ToolCommands() as commands:
         build = HistoricalRuntimeBuild(Checkout(core), commands, tmp_path)
-        source = RuntimeStack(core, commands, tmp_path, runtime=LaunchRuntime.running())
-        build.repair_client(source, "a" * 40, "b" * 40, client, tmp_path)
+        build.repair_client("a" * 40, "b" * 40, client, tmp_path)
     plan = json.loads((tmp_path / "client-imports.plan.json").read_text())
     assert plan["recipes"][0]["operations"] == [{
         "operation": "replay_git_module_imports",
@@ -175,8 +189,13 @@ def test_client_repair_passes_exact_git_inputs_to_nra(tmp_path: Path) -> None:
         "caller_root": str(client),
     }]
     (command,) = commands.calls
-    assert command[:4] == (str(source.python), "-I", "-m", "nominal_refactor_advisor.cli")
-    assert "--codemod-apply" in command and command[-1] == "--json"
+    assert command == (
+        str(layout.current / "bin" / "nra"),
+        str(client),
+        "--codemod-plan",
+        str(tmp_path / "client-imports.plan.json"),
+        "--codemod-apply",
+    )
 
 
 def dependency_wheel(

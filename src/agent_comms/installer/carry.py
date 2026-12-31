@@ -100,6 +100,8 @@ class CarryChain:
         current = RuntimeResolution.at(RootRuntimeStore.at(root).read().prefix).core_commit
         held = set(Repo.git(checkout, "ls-tree", "-r", "--name-only", current, "--",
                             str(STEPS)).split())
+        present_at_target = set(Repo.git(checkout, "ls-tree", "-r", "--name-only", target, "--",
+                                         str(STEPS)).split())
         effective = CarryChain.effective_revisions(checkout, current, target)
         deleted = Repo.git(
             checkout, "log", "-m", "--first-parent", "--no-renames", "--diff-filter=D",
@@ -110,7 +112,7 @@ class CarryChain:
             f"{path} (deleted by {commit[:12]}; install {commit[:12]}^ first)"
             for commit, *paths in (entry.split() for entry in deleted)
             if commit in effective
-            for path in paths if path not in held
+            for path in paths if path not in held and path not in present_at_target
         )
         if skipped:
             raise UpgradeRefused(

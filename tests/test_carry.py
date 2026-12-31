@@ -620,3 +620,15 @@ def test_an_earlier_retirement_survives_a_later_cancelled_interval(tmp_path: Pat
     with pytest.raises(UpgradeRefused) as refused:
         CarryChain.require_crossed(checkout, root, target)
     assert str(refused.value) == retired_refusal(before, "carry_required", retired)
+
+
+def test_a_restored_carry_step_at_target_is_not_refused_as_skipped(tmp_path: Path) -> None:
+    """Restoring a prematurely retired carry step lets an uncrossed host run it directly."""
+    checkout, repository, format_source, before = started_history(tmp_path)
+    format_source.write_text(record_source(2, "    renamed: str\n"))
+    repository.commit({"carry_restored": step_source()})
+    repository.commit({"carry_restored": None})
+    target = repository.commit({"carry_restored": step_source()})
+
+    stale = bus_installed_at(tmp_path / "before/bus", before)
+    CarryChain.require_crossed(checkout, stale, target)
